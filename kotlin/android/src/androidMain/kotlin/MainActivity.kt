@@ -15,6 +15,8 @@ import androidx.lifecycle.AndroidViewModel
 private class AndroidStorage(
   private val prefs: SharedPreferences,
 ) : Storage {
+  override fun keys() = prefs.all.keys.toList()
+
   override fun get(key: String) = prefs.getString(key, null)
 
   override fun put(

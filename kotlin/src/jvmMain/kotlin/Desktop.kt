@@ -7,6 +7,8 @@ import java.util.prefs.Preferences
 private object DesktopStorage : Storage {
   private val prefs = Preferences.userRoot().node("dev/molecule")
 
+  override fun keys() = prefs.keys().toList()
+
   override fun get(key: String): String? = prefs.get(key, null)
 
   override fun put(

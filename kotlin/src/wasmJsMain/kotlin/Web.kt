@@ -5,15 +5,37 @@ import androidx.compose.ui.window.ComposeViewport
 import kotlinx.browser.document
 import kotlinx.browser.window
 
-private object WebStorage : Storage {
-  override fun get(key: String) = window.localStorage.getItem(key)
+@OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
+internal object WebStorage : Storage {
+  private const val PREFIX = "dev.molecule."
+  private val store get() = window.localStorage
+  private val legacy = setOf("dark", "locale")
+
+  override fun keys(): List<String> =
+    (0 until store.length)
+      .mapNotNull { i ->
+        val raw = store.key(i) ?: return@mapNotNull null
+        when {
+          raw.startsWith(PREFIX) -> raw.removePrefix(PREFIX)
+          raw in legacy -> raw
+          else -> null
+        }
+      }.distinct()
+
+  override fun get(key: String): String? = store.getItem(PREFIX + key) ?: if (key in legacy) store.getItem(key) else null
 
   override fun put(
     key: String,
     value: String,
-  ) = window.localStorage.setItem(key, value)
+  ) {
+    store.setItem(PREFIX + key, value)
+    if (key in legacy) store.removeItem(key)
+  }
 
-  override fun remove(key: String) = window.localStorage.removeItem(key)
+  override fun remove(key: String) {
+    store.removeItem(PREFIX + key)
+    if (key in legacy) store.removeItem(key)
+  }
 }
 
 @OptIn(ExperimentalComposeUiApi::class, kotlin.js.ExperimentalWasmJsInterop::class)

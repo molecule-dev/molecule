@@ -48,6 +48,7 @@ fun registry(
   bond(clientSearchKey, LocalSearch)
   bond(commandPaletteKey, composeCommandPalette)
   bond(tourKey, ComposeTours)
+  bond(dataTableKey, ComposeTables)
   bond(keyboardKey, ComposeShortcuts())
   setCountryFlags(countryFlagIcons)
   bond(stepperKey, DefaultStepper)

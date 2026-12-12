@@ -34,6 +34,8 @@ class AndroidSecureStorage(
     SecureStorage(backing, key)
   }
 
+  override fun keys() = encrypted.keys()
+
   override fun get(key: String) = encrypted.get(key)
 
   override fun put(

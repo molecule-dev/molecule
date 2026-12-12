@@ -26,6 +26,7 @@ kotlin {
       }
     }
     androidMain.get().kotlin.srcDir("../src/jvmMain/kotlin/crypto")
+    androidMain.get().kotlin.srcDir("../src/jvmMain/kotlin/dates")
     androidMain.dependencies {
       implementation("androidx.activity:activity-compose:1.10.1")
       implementation("io.ktor:ktor-client-okhttp:3.3.2")

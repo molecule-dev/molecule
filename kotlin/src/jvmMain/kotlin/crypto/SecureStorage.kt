@@ -22,6 +22,8 @@ class SecureStorage(
     backing.put(key, Base64.getEncoder().encodeToString(encoded))
   }
 
+  override fun keys() = backing.keys()
+
   override fun get(key: String): String? {
     val bytes = Base64.getDecoder().decode(backing.get(key) ?: return null)
     require(bytes.size >= 28)

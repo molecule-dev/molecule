@@ -1,4 +1,59 @@
 {
+  "@molecule/app-achievement-card-angular": {
+    "evidence": [
+      {
+        "case": "achievementTransitionsFromLockedThroughProgressToEarned",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "7c87c854531ab2e7790b4faad394c3d4d1d38d52c2edcf6d8a7a403bedbf4fcc",
+    "status": "verified"
+  },
+  "@molecule/app-achievement-card-react": {
+    "evidence": [
+      {
+        "case": "achievementTransitionsFromLockedThroughProgressToEarned",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "50091a0cda30229035cc6703faf2d09e772c00adf96864a83aaaf814871d6e04",
+    "status": "verified"
+  },
+  "@molecule/app-achievement-card-solid": {
+    "evidence": [
+      {
+        "case": "achievementTransitionsFromLockedThroughProgressToEarned",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "9f3f195d25b7233561a6f26c69c6211f46148f7eb8bb487d61e47ef7992790ca",
+    "status": "verified"
+  },
+  "@molecule/app-achievement-card-svelte": {
+    "evidence": [
+      {
+        "case": "achievementTransitionsFromLockedThroughProgressToEarned",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "ea08b1602721ba5c9608b2ae09db900ad03a561a73f780d734e92cee5fe471f8",
+    "status": "verified"
+  },
+  "@molecule/app-achievement-card-vue": {
+    "evidence": [
+      {
+        "case": "achievementTransitionsFromLockedThroughProgressToEarned",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "eb2121bb2127ce8166058b2bc3b2cdd4c5cb889a771e60b98f2f62246af5bf5f",
+    "status": "verified"
+  },
   "@molecule/app-action-menu-angular": {
     "evidence": [
       {
@@ -48,6 +103,61 @@
     ],
     "implementation": ["src/commonMain/kotlin/Actions.kt"],
     "status": "partial"
+  },
+  "@molecule/app-address-display-angular": {
+    "evidence": [
+      {
+        "case": "addressFormatsMissingFieldsAndRoutesDialAndActions",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "0eb67cbd07d96d31af5868a343a3597a1d141b18e7090107eedc3b34d48364f1",
+    "status": "verified"
+  },
+  "@molecule/app-address-display-react": {
+    "evidence": [
+      {
+        "case": "addressFormatsMissingFieldsAndRoutesDialAndActions",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "75e2362c132b00720dcdb2641d957940b0d056b4ee4b9375288004a668b1a6d2",
+    "status": "verified"
+  },
+  "@molecule/app-address-display-solid": {
+    "evidence": [
+      {
+        "case": "addressFormatsMissingFieldsAndRoutesDialAndActions",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "d58bfddad55faf2f99a76c64716e3e1ad98a2cc71eab03317940ba5577193646",
+    "status": "verified"
+  },
+  "@molecule/app-address-display-svelte": {
+    "evidence": [
+      {
+        "case": "addressFormatsMissingFieldsAndRoutesDialAndActions",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "20e9e3c8b7f07a93aaa5428ccd21d2bca3b67c577008394579be0239bb1a0103",
+    "status": "verified"
+  },
+  "@molecule/app-address-display-vue": {
+    "evidence": [
+      {
+        "case": "addressFormatsMissingFieldsAndRoutesDialAndActions",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "ed1f0757cd61f585316d418124c842b98554aa2cd47ea5d958cc21f57b90f510",
+    "status": "verified"
   },
   "@molecule/app-adjustment-slider-angular": {
     "evidence": [
@@ -167,6 +277,61 @@
       "src/wasmJsMain/kotlin/WebDevice.kt"
     ],
     "status": "partial"
+  },
+  "@molecule/app-audit-log-row-angular": {
+    "evidence": [
+      {
+        "case": "auditLogShowsDeltasAndClickControlsWithoutSpuriousSeparators",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "72dca7ca6cff4740919145f0d4feb027bd96fc1a22cfd4f54a1f2e55ef63347e",
+    "status": "verified"
+  },
+  "@molecule/app-audit-log-row-react": {
+    "evidence": [
+      {
+        "case": "auditLogShowsDeltasAndClickControlsWithoutSpuriousSeparators",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "bb416ec68a839e4ab8ca19f974b74dbfd6fc0eb2ca401e1d3588d42fefd8eb6c",
+    "status": "verified"
+  },
+  "@molecule/app-audit-log-row-solid": {
+    "evidence": [
+      {
+        "case": "auditLogShowsDeltasAndClickControlsWithoutSpuriousSeparators",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "68b566836ee296efe115d37afd13c3d534f4b6efb62eabd1b1d75170e2fbe8d2",
+    "status": "verified"
+  },
+  "@molecule/app-audit-log-row-svelte": {
+    "evidence": [
+      {
+        "case": "auditLogShowsDeltasAndClickControlsWithoutSpuriousSeparators",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "98f24f63ce002f5447a4647cb3c253337c3e3f8b3067735b4cea11ddfbf6e7e8",
+    "status": "verified"
+  },
+  "@molecule/app-audit-log-row-vue": {
+    "evidence": [
+      {
+        "case": "auditLogShowsDeltasAndClickControlsWithoutSpuriousSeparators",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "34f5cbdf9847fca5342564c91382355d388eac4e8261efb2df456cfe35fb2603",
+    "status": "verified"
   },
   "@molecule/app-auth": {
     "evidence": [
@@ -424,6 +589,101 @@
     "sourceSha256": "45258432e0e0dbf9bdba9f6639caf56d85fb4f2304617cca1d3db1afadceaeba",
     "status": "verified"
   },
+  "@molecule/app-class-schedule-angular": {
+    "evidence": [
+      {
+        "case": "classScheduleDistinguishesOverlapsEmptySlotsAndHiddenWeekends",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "laneGroupsReuseFreeLanesAndPreserveInputOrderAcrossWeekdays",
+        "class": "dev.molecule.ScheduleTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Schedule.kt",
+      "src/jvmMain/kotlin/dates/CalendarJava.kt",
+      "src/wasmJsMain/kotlin/CalendarWeb.kt"
+    ],
+    "sourceSha256": "ac3e02536de0def15f028921e5c4fa4c946513aaaad33be8f38a7d7ae5411dd8",
+    "status": "verified"
+  },
+  "@molecule/app-class-schedule-react": {
+    "evidence": [
+      {
+        "case": "classScheduleDistinguishesOverlapsEmptySlotsAndHiddenWeekends",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "laneGroupsReuseFreeLanesAndPreserveInputOrderAcrossWeekdays",
+        "class": "dev.molecule.ScheduleTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Schedule.kt",
+      "src/jvmMain/kotlin/dates/CalendarJava.kt",
+      "src/wasmJsMain/kotlin/CalendarWeb.kt"
+    ],
+    "sourceSha256": "8d3bba0b7077759c51a90b57c54c10571b987757dc7d6dfab872a5d4f7dc18eb",
+    "status": "verified"
+  },
+  "@molecule/app-class-schedule-solid": {
+    "evidence": [
+      {
+        "case": "classScheduleDistinguishesOverlapsEmptySlotsAndHiddenWeekends",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "laneGroupsReuseFreeLanesAndPreserveInputOrderAcrossWeekdays",
+        "class": "dev.molecule.ScheduleTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Schedule.kt",
+      "src/jvmMain/kotlin/dates/CalendarJava.kt",
+      "src/wasmJsMain/kotlin/CalendarWeb.kt"
+    ],
+    "sourceSha256": "19850c89fcb89ea93a37795758af2d0648af2437a74a5d465194eb38fca9ec66",
+    "status": "verified"
+  },
+  "@molecule/app-class-schedule-svelte": {
+    "evidence": [
+      {
+        "case": "classScheduleDistinguishesOverlapsEmptySlotsAndHiddenWeekends",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "laneGroupsReuseFreeLanesAndPreserveInputOrderAcrossWeekdays",
+        "class": "dev.molecule.ScheduleTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Schedule.kt",
+      "src/jvmMain/kotlin/dates/CalendarJava.kt",
+      "src/wasmJsMain/kotlin/CalendarWeb.kt"
+    ],
+    "sourceSha256": "f2d9ddd9accb4dd11ab18ed9894935d903a39ed8538d6e5c2e6366a5597b37de",
+    "status": "verified"
+  },
+  "@molecule/app-class-schedule-vue": {
+    "evidence": [
+      {
+        "case": "classScheduleDistinguishesOverlapsEmptySlotsAndHiddenWeekends",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "laneGroupsReuseFreeLanesAndPreserveInputOrderAcrossWeekdays",
+        "class": "dev.molecule.ScheduleTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Schedule.kt",
+      "src/jvmMain/kotlin/dates/CalendarJava.kt",
+      "src/wasmJsMain/kotlin/CalendarWeb.kt"
+    ],
+    "sourceSha256": "8bfe7c76c3f63bddfbc0996c2ebfe2ec5647b362eb84a7ac0f7f17d5a02844ff",
+    "status": "verified"
+  },
   "@molecule/app-client-search": {
     "evidence": [
       {
@@ -655,6 +915,61 @@
     "sourceSha256": "db8960bf4ad8ddcf12fd6f62c4cd7f7c2e56bf0f83d959d694ffb74605428f61",
     "status": "verified"
   },
+  "@molecule/app-comparison-row-angular": {
+    "evidence": [
+      {
+        "case": "comparisonFormatsDirectionFiltersNonfiniteAndSupportsCustomLabels",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "30eeae59e051507ad56b46dda2b8fd471a5104fb8f37fb63c73cbeaf3ed475e5",
+    "status": "verified"
+  },
+  "@molecule/app-comparison-row-react": {
+    "evidence": [
+      {
+        "case": "comparisonFormatsDirectionFiltersNonfiniteAndSupportsCustomLabels",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "da1378024f327abf7047f51acd1ff644232347698b744f17e4f6ad62967a6007",
+    "status": "verified"
+  },
+  "@molecule/app-comparison-row-solid": {
+    "evidence": [
+      {
+        "case": "comparisonFormatsDirectionFiltersNonfiniteAndSupportsCustomLabels",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "8b02772c4936b24c9d2862bf4aeb59bf0b5bc34701071f9d4d474262bb79d378",
+    "status": "verified"
+  },
+  "@molecule/app-comparison-row-svelte": {
+    "evidence": [
+      {
+        "case": "comparisonFormatsDirectionFiltersNonfiniteAndSupportsCustomLabels",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "8ef349f8d98abef7d86be199dade25a4fef17ae630047f71379a28fe8bc52887",
+    "status": "verified"
+  },
+  "@molecule/app-comparison-row-vue": {
+    "evidence": [
+      {
+        "case": "comparisonFormatsDirectionFiltersNonfiniteAndSupportsCustomLabels",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "dff3e85e080f618d43d0bae4fb5b6172ffab40af20c738a715fedc04cab62065",
+    "status": "verified"
+  },
   "@molecule/app-copy-link-field-angular": {
     "evidence": [
       {
@@ -795,10 +1110,101 @@
       {
         "case": "tableSortsBothDirections",
         "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "dataTableSelectsOriginalRecordsAndSortsNumericCells",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "numericMultiSortAndPagingKeepOriginalRowIndices",
+        "class": "dev.molecule.DataTableTest"
+      },
+      {
+        "case": "dataReplacementResetsSelectionAndColumnEditsDiscardStaleFilters",
+        "class": "dev.molecule.DataTableTest"
       }
     ],
-    "implementation": ["src/commonMain/kotlin/Components.kt"],
+    "implementation": [
+      "src/commonMain/kotlin/Components.kt",
+      "src/commonMain/kotlin/DataTable.kt",
+      "src/commonMain/kotlin/Core.kt"
+    ],
     "status": "partial"
+  },
+  "@molecule/app-data-table-ui-angular": {
+    "evidence": [
+      {
+        "case": "tableCardSeparatesRowAndHeaderActionsAndAnnouncesEmptyState",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "toolbarAndFooterSlotsAndRowActionsStayIndependent",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableCard.kt", "src/commonMain/kotlin/DataTable.kt"],
+    "sourceSha256": "5827533895acebea56e25c7ef5d15cb944e3df0e3492a1358bb07e5c5741100f",
+    "status": "verified"
+  },
+  "@molecule/app-data-table-ui-react": {
+    "evidence": [
+      {
+        "case": "tableCardSeparatesRowAndHeaderActionsAndAnnouncesEmptyState",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "toolbarAndFooterSlotsAndRowActionsStayIndependent",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableCard.kt", "src/commonMain/kotlin/DataTable.kt"],
+    "sourceSha256": "c8020a316517a4c0d77e50fd2e204d20916bfedf0ca7e7c56d02b0bc048728e9",
+    "status": "verified"
+  },
+  "@molecule/app-data-table-ui-solid": {
+    "evidence": [
+      {
+        "case": "tableCardSeparatesRowAndHeaderActionsAndAnnouncesEmptyState",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "toolbarAndFooterSlotsAndRowActionsStayIndependent",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableCard.kt", "src/commonMain/kotlin/DataTable.kt"],
+    "sourceSha256": "c3c0c8fc424ff5c4949a5fe56bfb187104a7d23cca1a96988b76797e586bb3e1",
+    "status": "verified"
+  },
+  "@molecule/app-data-table-ui-svelte": {
+    "evidence": [
+      {
+        "case": "tableCardSeparatesRowAndHeaderActionsAndAnnouncesEmptyState",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "toolbarAndFooterSlotsAndRowActionsStayIndependent",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableCard.kt", "src/commonMain/kotlin/DataTable.kt"],
+    "sourceSha256": "75aab0c88e566fc721181bdf976ecb89eff4ed24beb02236b85bcaf0aecd124c",
+    "status": "verified"
+  },
+  "@molecule/app-data-table-ui-vue": {
+    "evidence": [
+      {
+        "case": "tableCardSeparatesRowAndHeaderActionsAndAnnouncesEmptyState",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "toolbarAndFooterSlotsAndRowActionsStayIndependent",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableCard.kt", "src/commonMain/kotlin/DataTable.kt"],
+    "sourceSha256": "34dd77b8eeac00b7ec44bce145d3e920d502e260fb0cd5e38800e622397e77bf",
+    "status": "verified"
   },
   "@molecule/app-date-range-picker": {
     "evidence": [
@@ -829,6 +1235,136 @@
       "src/commonMain/kotlin/Providers.kt"
     ],
     "sourceSha256": "52f6e85a82f3b7f231230b23698dd22c0ea809066e841ad6a1ee649258088dce",
+    "status": "verified"
+  },
+  "@molecule/app-day-timeline-angular": {
+    "evidence": [
+      {
+        "case": "dayTimelineRendersFractionalTimeAndClipsNonvisibleEvents",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "fractionalHoursCarryIntoNoonAndShortEventsAreBounded",
+        "class": "dev.molecule.ScheduleTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Schedule.kt"],
+    "sourceSha256": "c3f93983c9aa9b646359a01a408e83ea455ad254e0b506af2a21658d59c633d6",
+    "status": "verified"
+  },
+  "@molecule/app-day-timeline-react": {
+    "evidence": [
+      {
+        "case": "dayTimelineRendersFractionalTimeAndClipsNonvisibleEvents",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "fractionalHoursCarryIntoNoonAndShortEventsAreBounded",
+        "class": "dev.molecule.ScheduleTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Schedule.kt"],
+    "sourceSha256": "7258fdfba2bcab7489ddc0e1d6b0656b8f4648a6e755ac649b1126e0c02589cb",
+    "status": "verified"
+  },
+  "@molecule/app-day-timeline-solid": {
+    "evidence": [
+      {
+        "case": "dayTimelineRendersFractionalTimeAndClipsNonvisibleEvents",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "fractionalHoursCarryIntoNoonAndShortEventsAreBounded",
+        "class": "dev.molecule.ScheduleTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Schedule.kt"],
+    "sourceSha256": "2453dd2483573f5f88b0e069a4e0bfb7125e48051a45d71ec5e230ad31702087",
+    "status": "verified"
+  },
+  "@molecule/app-day-timeline-svelte": {
+    "evidence": [
+      {
+        "case": "dayTimelineRendersFractionalTimeAndClipsNonvisibleEvents",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "fractionalHoursCarryIntoNoonAndShortEventsAreBounded",
+        "class": "dev.molecule.ScheduleTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Schedule.kt"],
+    "sourceSha256": "df7c8fae2cc4464105261b4ce85b0fa8d9d9ffa13b26caaeae9b1f14974390e6",
+    "status": "verified"
+  },
+  "@molecule/app-day-timeline-vue": {
+    "evidence": [
+      {
+        "case": "dayTimelineRendersFractionalTimeAndClipsNonvisibleEvents",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "fractionalHoursCarryIntoNoonAndShortEventsAreBounded",
+        "class": "dev.molecule.ScheduleTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Schedule.kt"],
+    "sourceSha256": "71e289893f6ff204ae2762b2b429ee2c963defefa8fe66017e8ec68210f29534",
+    "status": "verified"
+  },
+  "@molecule/app-empty-state-angular": {
+    "evidence": [
+      {
+        "case": "emptyViewsAndHorizontalAndVerticalCallsToActionKeepSlots",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "916e041b3d1626dc711f64237af9becca491d2630d8da80fecc7faaa23273019",
+    "status": "verified"
+  },
+  "@molecule/app-empty-state-react": {
+    "evidence": [
+      {
+        "case": "emptyViewsAndHorizontalAndVerticalCallsToActionKeepSlots",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "76d9999dab8163478bc5b8573cc6a206bd539a97e166e90c929587897c6cd81b",
+    "status": "verified"
+  },
+  "@molecule/app-empty-state-solid": {
+    "evidence": [
+      {
+        "case": "emptyViewsAndHorizontalAndVerticalCallsToActionKeepSlots",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "8bb857fa9c86136987b1dcb2a035b2a30e25d1da788d83b13ff185e89207e193",
+    "status": "verified"
+  },
+  "@molecule/app-empty-state-svelte": {
+    "evidence": [
+      {
+        "case": "emptyViewsAndHorizontalAndVerticalCallsToActionKeepSlots",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "7b1d542e3983508644649920b3f804965a6e72e87729cef7622aa6b5fcce847c",
+    "status": "verified"
+  },
+  "@molecule/app-empty-state-vue": {
+    "evidence": [
+      {
+        "case": "emptyViewsAndHorizontalAndVerticalCallsToActionKeepSlots",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
+    "sourceSha256": "e21a87333cd8d53fee51dd10a8da2281afe725a674f3814c55e89acf898314ba",
     "status": "verified"
   },
   "@molecule/app-feature-flag-row-angular": {
@@ -3169,6 +3705,96 @@
     "implementation": ["src/commonMain/kotlin/Foundations.kt"],
     "status": "partial"
   },
+  "@molecule/app-map-drawing-angular": {
+    "evidence": [
+      {
+        "case": "polygonRingClosesExactlyOnceAndEmitsLongitudeFirst",
+        "class": "dev.molecule.MapDrawingTest"
+      },
+      {
+        "case": "greatCircleDistancesStayFiniteAcrossTheAntimeridian",
+        "class": "dev.molecule.MapDrawingTest"
+      },
+      {
+        "case": "draftsAreCancelableAndReversedDragBoundsSelectOnlyMatchingShapes",
+        "class": "dev.molecule.MapDrawingTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/MapDrawing.kt", "src/commonMain/kotlin/MapView.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-map-drawing-react": {
+    "evidence": [
+      {
+        "case": "polygonRingClosesExactlyOnceAndEmitsLongitudeFirst",
+        "class": "dev.molecule.MapDrawingTest"
+      },
+      {
+        "case": "greatCircleDistancesStayFiniteAcrossTheAntimeridian",
+        "class": "dev.molecule.MapDrawingTest"
+      },
+      {
+        "case": "draftsAreCancelableAndReversedDragBoundsSelectOnlyMatchingShapes",
+        "class": "dev.molecule.MapDrawingTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/MapDrawing.kt", "src/commonMain/kotlin/MapView.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-map-drawing-solid": {
+    "evidence": [
+      {
+        "case": "polygonRingClosesExactlyOnceAndEmitsLongitudeFirst",
+        "class": "dev.molecule.MapDrawingTest"
+      },
+      {
+        "case": "greatCircleDistancesStayFiniteAcrossTheAntimeridian",
+        "class": "dev.molecule.MapDrawingTest"
+      },
+      {
+        "case": "draftsAreCancelableAndReversedDragBoundsSelectOnlyMatchingShapes",
+        "class": "dev.molecule.MapDrawingTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/MapDrawing.kt", "src/commonMain/kotlin/MapView.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-map-drawing-svelte": {
+    "evidence": [
+      {
+        "case": "polygonRingClosesExactlyOnceAndEmitsLongitudeFirst",
+        "class": "dev.molecule.MapDrawingTest"
+      },
+      {
+        "case": "greatCircleDistancesStayFiniteAcrossTheAntimeridian",
+        "class": "dev.molecule.MapDrawingTest"
+      },
+      {
+        "case": "draftsAreCancelableAndReversedDragBoundsSelectOnlyMatchingShapes",
+        "class": "dev.molecule.MapDrawingTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/MapDrawing.kt", "src/commonMain/kotlin/MapView.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-map-drawing-vue": {
+    "evidence": [
+      {
+        "case": "polygonRingClosesExactlyOnceAndEmitsLongitudeFirst",
+        "class": "dev.molecule.MapDrawingTest"
+      },
+      {
+        "case": "greatCircleDistancesStayFiniteAcrossTheAntimeridian",
+        "class": "dev.molecule.MapDrawingTest"
+      },
+      {
+        "case": "draftsAreCancelableAndReversedDragBoundsSelectOnlyMatchingShapes",
+        "class": "dev.molecule.MapDrawingTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/MapDrawing.kt", "src/commonMain/kotlin/MapView.kt"],
+    "status": "partial"
+  },
   "@molecule/app-maps": {
     "evidence": [
       {
@@ -3188,6 +3814,106 @@
     ],
     "implementation": ["src/commonMain/kotlin/Features.kt"],
     "status": "partial"
+  },
+  "@molecule/app-mini-calendar-angular": {
+    "evidence": [
+      {
+        "case": "miniCalendarRespectsControlledMonthAndDisabledDates",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "sundayFirstGridIncludesLeapDateAndBothAdjacentMonths",
+        "class": "dev.molecule.MiniCalendarTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Calendar.kt",
+      "src/commonMain/kotlin/MiniCalendar.kt",
+      "src/jvmMain/kotlin/dates/CalendarJava.kt",
+      "src/wasmJsMain/kotlin/CalendarWeb.kt"
+    ],
+    "sourceSha256": "f0b078ea29b2ea4ad470ccc7779fa92b9cf4b6ada7cbf304e934f1da544e60fe",
+    "status": "verified"
+  },
+  "@molecule/app-mini-calendar-react": {
+    "evidence": [
+      {
+        "case": "miniCalendarRespectsControlledMonthAndDisabledDates",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "sundayFirstGridIncludesLeapDateAndBothAdjacentMonths",
+        "class": "dev.molecule.MiniCalendarTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Calendar.kt",
+      "src/commonMain/kotlin/MiniCalendar.kt",
+      "src/jvmMain/kotlin/dates/CalendarJava.kt",
+      "src/wasmJsMain/kotlin/CalendarWeb.kt"
+    ],
+    "sourceSha256": "27f1fb1c04c312888b1ee559205d83e70b7bd2604d726198e415fe1f7e7ff8ba",
+    "status": "verified"
+  },
+  "@molecule/app-mini-calendar-solid": {
+    "evidence": [
+      {
+        "case": "miniCalendarRespectsControlledMonthAndDisabledDates",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "sundayFirstGridIncludesLeapDateAndBothAdjacentMonths",
+        "class": "dev.molecule.MiniCalendarTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Calendar.kt",
+      "src/commonMain/kotlin/MiniCalendar.kt",
+      "src/jvmMain/kotlin/dates/CalendarJava.kt",
+      "src/wasmJsMain/kotlin/CalendarWeb.kt"
+    ],
+    "sourceSha256": "51134fa31225204ebccbe37dc3d873a34b6bfa368df4b5aade11d62c15156dfe",
+    "status": "verified"
+  },
+  "@molecule/app-mini-calendar-svelte": {
+    "evidence": [
+      {
+        "case": "miniCalendarRespectsControlledMonthAndDisabledDates",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "sundayFirstGridIncludesLeapDateAndBothAdjacentMonths",
+        "class": "dev.molecule.MiniCalendarTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Calendar.kt",
+      "src/commonMain/kotlin/MiniCalendar.kt",
+      "src/jvmMain/kotlin/dates/CalendarJava.kt",
+      "src/wasmJsMain/kotlin/CalendarWeb.kt"
+    ],
+    "sourceSha256": "d57485dd93a74bc047fd1305974d0429c435b869d07feefce176642c90b72063",
+    "status": "verified"
+  },
+  "@molecule/app-mini-calendar-vue": {
+    "evidence": [
+      {
+        "case": "miniCalendarRespectsControlledMonthAndDisabledDates",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "sundayFirstGridIncludesLeapDateAndBothAdjacentMonths",
+        "class": "dev.molecule.MiniCalendarTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Calendar.kt",
+      "src/commonMain/kotlin/MiniCalendar.kt",
+      "src/jvmMain/kotlin/dates/CalendarJava.kt",
+      "src/wasmJsMain/kotlin/CalendarWeb.kt"
+    ],
+    "sourceSha256": "0684c863b88a34c59e2653b30e9b5631a055650f76538f0b41c08665f3a56c0f",
+    "status": "verified"
   },
   "@molecule/app-network": {
     "evidence": [
@@ -3946,9 +4672,21 @@
       {
         "case": "flowAndSnapshotUpdatesEachTriggerRecomposition",
         "class": "dev.molecule.ProviderComposeTest"
+      },
+      {
+        "case": "bothProvidersPersistLogCombineAndDetach",
+        "class": "dev.molecule.StateToolsTest"
+      },
+      {
+        "case": "asyncExecutionReportsFailureWithoutReplacingData",
+        "class": "dev.molecule.StateToolsTest"
+      },
+      {
+        "case": "optimisticCommitsCoalesceIgnoreStaleFailuresAndKeepProgress",
+        "class": "dev.molecule.StateToolsTest"
       }
     ],
-    "implementation": ["src/commonMain/kotlin/Providers.kt"],
+    "implementation": ["src/commonMain/kotlin/Providers.kt", "src/commonMain/kotlin/StateTools.kt"],
     "status": "partial"
   },
   "@molecule/app-status-badge-angular": {
@@ -4041,11 +4779,20 @@
       {
         "case": "storageBindsEncryptedValuesToTheirKeysAndUsesFreshNonces",
         "class": "dev.molecule.PersistenceTest"
+      },
+      {
+        "case": "batchStorageOperationsPreserveMissingKeysAndClear",
+        "class": "dev.molecule.PreferencesTest"
+      },
+      {
+        "case": "typedPreferencesHydrateRefreshRebindAndIsolateListeners",
+        "class": "dev.molecule.PreferencesTest"
       }
     ],
     "implementation": [
       "src/commonMain/kotlin/Providers.kt",
-      "src/jvmMain/kotlin/crypto/SecureStorage.kt"
+      "src/jvmMain/kotlin/crypto/SecureStorage.kt",
+      "src/commonMain/kotlin/Preferences.kt"
     ],
     "status": "partial"
   },

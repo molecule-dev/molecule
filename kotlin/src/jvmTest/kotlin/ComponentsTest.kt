@@ -1,6 +1,8 @@
 package dev.molecule
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -467,5 +469,253 @@ class ComponentsTest {
         .boundsInRoot.left
     assertEquals(true, left("Start") < left("Center"))
     assertEquals(true, left("Center") < left("End"))
+  }
+
+  @Test fun dataTableSelectsOriginalRecordsAndSortsNumericCells() {
+    val table =
+      ComposeTables.createTable(
+        TableOptions(
+          listOf(10, 2, 30),
+          listOf(
+            TableColumn<Int>("number", "Count", {
+              it.toString()
+            }, naturalOrder()),
+          ),
+        ),
+      )
+    screen { MoleculeDataTable(table) }
+    compose.onNodeWithText("Count").performClick()
+    compose.onNodeWithText("Count ↑").assertIsDisplayed()
+    assertEquals(listOf(2, 10, 30), table.rows.map { it.value })
+    compose.onNodeWithContentDescription("Select row 2").performClick()
+    assertEquals(listOf(2), table.selectedRows)
+    compose.onNodeWithContentDescription("Select all").performClick()
+    assertEquals(setOf(0, 1, 2), table.selectedIndices)
+    compose.onNodeWithText("Count ↑").performClick()
+    assertEquals(listOf(30, 10, 2), table.rows.map { it.value })
+  }
+
+  @Test fun tableCardSeparatesRowAndHeaderActionsAndAnnouncesEmptyState() {
+    var rows by mutableStateOf(listOf("alpha", "beta"))
+    var loading by mutableStateOf(true)
+    var clicked = ""
+    screen {
+      MoleculeDataTableCard(
+        listOf(TableColumn<String>("name", "Name", { it })),
+        rows,
+        {
+          it
+        },
+        title = "Files",
+        titleAction = {
+          androidx.compose.material3.TextButton({ rows = emptyList() }) { androidx.compose.material3.Text("Clear table") }
+        },
+        loading = loading,
+        emptyMessage = "No documents",
+        onRowClick = { clicked = it },
+      )
+    }
+    compose.onNodeWithText("alpha").assertDoesNotExist()
+    compose.onNodeWithText("No documents").assertDoesNotExist()
+    loading = false
+    compose.onNodeWithText("beta").performClick()
+    assertEquals("beta", clicked)
+    compose.onNodeWithText("Clear table").performClick()
+    compose.onNodeWithText("No documents").assertIsDisplayed()
+    compose.onNodeWithText("alpha").assertDoesNotExist()
+    assertEquals("beta", clicked)
+  }
+
+  @Test fun toolbarAndFooterSlotsAndRowActionsStayIndependent() {
+    var rowClicks = 0
+    var edits = 0
+    screen {
+      androidx.compose.foundation.layout.Column {
+        MoleculeTableToolbar(left = {
+          androidx.compose.material3.Text("Filters")
+        }, right = { androidx.compose.material3.Text("Sort") }, below = { androidx.compose.material3.Text("Category") })
+        MoleculeRowWithActions(isSelected = true, onClick = {
+          rowClicks++
+        }, actions = {
+          androidx.compose.material3.TextButton({
+            edits++
+          }) { androidx.compose.material3.Text("Edit row") }
+        }) { androidx.compose.material3.Text("Selected row") }
+        MoleculeTableFooter(left = { androidx.compose.material3.Text("Total") }, right = { androidx.compose.material3.Text("More") })
+      }
+    }
+    for (text in listOf("Filters", "Sort", "Category", "Total", "More")) compose.onNodeWithText(text).assertIsDisplayed()
+    compose.onNodeWithText("Edit row").performClick()
+    assertEquals(1, edits)
+    assertEquals(0, rowClicks)
+    compose.onNodeWithText("Selected row").assertIsSelected().performClick()
+    assertEquals(1, rowClicks)
+  }
+
+  @Test fun miniCalendarRespectsControlledMonthAndDisabledDates() {
+    val initial = kotlinx.datetime.LocalDate(2024, 12, 31)
+    var month by mutableStateOf<kotlinx.datetime.LocalDate?>(initial)
+    var requested: kotlinx.datetime.LocalDate? = null
+    var picked by mutableStateOf(initial)
+    var locale by mutableStateOf("en")
+    screen {
+      MoleculeMiniCalendar(picked, month, locale, { it.day == 25 }, { requested = it }) { picked = it }
+    }
+    compose.onNodeWithContentDescription("2024-12-31").assertIsSelected()
+    compose.onNodeWithContentDescription("2024-12-25").assertIsNotEnabled()
+    compose.onNodeWithContentDescription("Next month").performClick()
+    compose.runOnIdle { assertEquals("2025-01-01", requested.toString()) }
+    compose.onNodeWithText("December 2024").assertIsDisplayed()
+    compose.runOnIdle {
+      month = requested
+      locale = "fr"
+    }
+    compose.onNodeWithText("janvier 2025").assertIsDisplayed()
+    compose.onNodeWithContentDescription("2025-01-15").performClick().assertIsSelected()
+    compose.runOnIdle {
+      assertEquals("2025-01-15", picked.toString())
+      month = null
+    }
+    compose.onNodeWithContentDescription("Previous month").performClick()
+    compose.onNodeWithText("novembre 2024").assertIsDisplayed()
+  }
+
+  @Test fun classScheduleDistinguishesOverlapsEmptySlotsAndHiddenWeekends() {
+    val events =
+      listOf(
+        ScheduleEvent("A", 1, 480, 555, "Chemistry"),
+        ScheduleEvent("B", 1, 525, 600, "English"),
+        ScheduleEvent("C", 6, 500, 600, "Sports"),
+      )
+    var clicked: ScheduleEvent? = null
+    var slot: ScheduleSlot? = null
+    screen {
+      MoleculeClassSchedule(events, endHour = 11, showWeekendCols = false, onEventClick = { clicked = it }, onSlotClick = { slot = it })
+    }
+    compose.onNodeWithText("Sports").assertDoesNotExist()
+    compose.onNodeWithText("Chemistry").performClick()
+    assertEquals(events[0], clicked)
+    compose.onNodeWithText("English").performClick()
+    assertEquals(events[1], clicked)
+    assertEquals(null, slot)
+    compose.onNodeWithContentDescription("Empty slot, Mon 10:00").performClick()
+    assertEquals(ScheduleSlot(1, 600), slot)
+  }
+
+  @Test fun dayTimelineRendersFractionalTimeAndClipsNonvisibleEvents() {
+    var clicks = 0
+    val events = listOf(DayEvent("a", "Teams", 9.5, 10.5, "Room B", onClick = { clicks++ }), DayEvent("b", "Dinner", 18.0, 19.0))
+    screen { MoleculeDayTimeline(events, 9.0, 11.0) }
+    compose.onNodeWithText("Dinner").assertDoesNotExist()
+    compose.onNodeWithText("10 AM").assertIsDisplayed()
+    compose.onNodeWithText("Room B").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Teams from 9:30 AM to 10:30 AM").performClick()
+    assertEquals(1, clicks)
+  }
+
+  @Test fun addressFormatsMissingFieldsAndRoutesDialAndActions() {
+    val address = Address("24 Garden", "Unit 4", "Boston", "MA", "02116", "USA")
+    assertEquals(listOf("02116"), Address(postalCode = "02116").lines())
+    var dialed = ""
+    var inline by mutableStateOf(false)
+    screen {
+      MoleculeAddressDisplay(
+        address,
+        "Ada",
+        "+1 555 0134",
+        inline,
+        leading = { Text("Home") },
+        actions = { TextButton({ inline = true }) { Text("Condense") } },
+        onDial = { dialed = it },
+      )
+    }
+    compose.onNodeWithText("Home").assertIsDisplayed()
+    compose.onNodeWithText("Ada").assertIsDisplayed()
+    compose.onNodeWithText("Boston, MA 02116").assertIsDisplayed()
+    compose.onNodeWithText("+1 555 0134").performClick()
+    assertEquals("+1 555 0134", dialed)
+    compose.onNodeWithText("Condense").performClick()
+    compose.onNodeWithText("24 Garden, Unit 4, Boston, MA 02116, USA").assertIsDisplayed()
+  }
+
+  @Test fun comparisonFormatsDirectionFiltersNonfiniteAndSupportsCustomLabels() {
+    assertEquals("▲ 4.3%", formatDeltaPercent(4.26))
+    assertEquals("– 0.0%", formatDeltaPercent(0.0))
+    var delta by mutableStateOf(-1.25)
+    screen {
+      MoleculeComparisonRow("Visitors", "40", "41", delta, "Week")
+      MoleculeComparisonRow("Subscribers", "10", deltaPct = delta, formatDelta = { "custom $it" })
+    }
+    for (label in listOf("Visitors", "40", "41", "Week", "▼ 1.3%", "custom -1.25")) compose.onNodeWithText(label).assertIsDisplayed()
+    compose.runOnIdle { delta = Double.NaN }
+    compose.onNodeWithText("▼ 1.3%").assertDoesNotExist()
+    compose.onNodeWithText("custom NaN").assertDoesNotExist()
+  }
+
+  @Test fun auditLogShowsDeltasAndClickControlsWithoutSpuriousSeparators() {
+    val change = AuditLogEntry("1", "Ada", "renamed", "Today", "Site", "Draft", "Public", "Stage", "Trace")
+    var selected by mutableStateOf(false)
+    screen {
+      if (!selected) {
+        MoleculeAuditLogRow(change) { selected = true }
+      } else {
+        MoleculeAuditLogRow(change.copy(oldValue = null))
+      }
+    }
+    for (label in listOf("Today · Stage", "Draft → Public", "Trace")) compose.onNodeWithText(label).assertIsDisplayed()
+    compose.onNodeWithText("Ada renamed Site").performClick()
+    compose.onNodeWithText("Public").assertIsDisplayed().assertHasNoClickAction()
+    compose.onNodeWithText("Draft → Public").assertDoesNotExist()
+  }
+
+  @Test fun achievementTransitionsFromLockedThroughProgressToEarned() {
+    var stage by mutableStateOf(0)
+    screen {
+      MoleculeAchievementCard(
+        "Champion",
+        "Three wins",
+        stage == 2,
+        "Monday",
+        "Bronze",
+        if (stage > 0) AchievementProgress(4.0, 3.0) else null,
+        lockedLabel = "Not yet",
+      ) { Text("Medal") }
+    }
+    for (label in listOf("Champion", "Three wins", "Bronze", "Medal", "Not yet"))compose.onNodeWithText(label).assertIsDisplayed()
+    compose.runOnIdle { stage = 1 }
+    val progress =
+      androidx.compose.ui.test.SemanticsMatcher.expectValue(
+        androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo,
+        androidx.compose.ui.semantics
+          .ProgressBarRangeInfo(1f, 0f..1f),
+      )
+    compose.onNode(progress).assertIsDisplayed()
+    compose.runOnIdle { stage = 2 }
+    compose.onNode(progress).assertDoesNotExist()
+    compose.onNodeWithText("Earned Monday").assertIsDisplayed()
+  }
+
+  @Test fun emptyViewsAndHorizontalAndVerticalCallsToActionKeepSlots() {
+    var stage by mutableStateOf(0)
+    screen {
+      when (stage) {
+        0 -> MoleculeEmptyState("Empty", "No entries", icon = { Text("Mailbox") }) { TextButton({ stage++ }) { Text("Retry") } }
+        1 -> MoleculeEmptyState(EmptyView("Offline", "Reconnect") { TextButton({ stage++ }) { Text("Connect") } })
+        else ->
+          MoleculeCtaCard("Start", "Add a contact", "New", stage == 2, media = {
+            Text("Photo")
+          }) { TextButton({ stage++ }) { Text("Create") } }
+      }
+    }
+    compose.onNodeWithText("Mailbox").assertIsDisplayed()
+    compose.onNodeWithText("No entries").assertIsDisplayed()
+    compose.onNodeWithText("Retry").performClick()
+    compose.onNodeWithText("Offline").assertIsDisplayed()
+    compose.onNodeWithText("Connect").performClick()
+    repeat(2) {
+      for (label in listOf("Start", "Add a contact", "New", "Photo")) compose.onNodeWithText(label).assertIsDisplayed()
+      compose.onNodeWithText("Create").performClick()
+    }
+    assertEquals(4, stage)
   }
 }

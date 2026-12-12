@@ -88,6 +88,16 @@ fun stateFactory(name: String = STATE_PROVIDER): StateProvider =
 fun <T> state(initial: T): MoleculeState<T> = stateFactory().createStore(initial)
 
 interface Storage {
+  fun keys(): List<String>
+
+  fun clear() = keys().forEach(::remove)
+
+  fun getMany(keys: List<String>) = keys.associateWith(::get)
+
+  fun setMany(values: Map<String, String>) = values.forEach { (key, value) -> put(key, value) }
+
+  fun removeMany(keys: List<String>) = keys.forEach(::remove)
+
   fun get(key: String): String?
 
   fun put(
@@ -100,6 +110,8 @@ interface Storage {
 
 class MemoryStorage : Storage {
   private val entries = mutableMapOf<String, String>()
+
+  override fun keys() = entries.keys.toList()
 
   override fun get(key: String): String? = entries[key]
 
