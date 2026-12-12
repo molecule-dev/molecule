@@ -112,7 +112,7 @@ defmodule Molecule.WebContent.Hosted do
     end
   end
 
-  defp request(opts, source, options, key, path) do
+  def validate_source(source) do
     unless is_map(source) and is_binary(source["url"]) != is_binary(source["html"]), do: invalid()
 
     if is_binary(source["url"]) do
@@ -132,7 +132,10 @@ defmodule Molecule.WebContent.Hosted do
             ~s("html" is #{size} characters; the limit is 2000000.)
           )
     end
+  end
 
+  defp request(opts, source, options, key, path) do
+    validate_source(source)
     if Map.has_key?(source, "baseUrl"), do: validate_url("baseUrl", source["baseUrl"])
 
     body =

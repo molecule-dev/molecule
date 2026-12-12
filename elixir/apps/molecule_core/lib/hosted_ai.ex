@@ -128,12 +128,20 @@ defmodule Molecule.Hosted.AI do
           end
 
         extra =
-          if service == "embeddings",
+          if service != "summarization",
             do: "broker.error.capacityPaused",
             else: "hostedServices.error.allowance"
 
         code = Enum.find([data["errorKey"], data["code"]], &(&1 in [extra | @keys]))
-        message = Hosted.hints("ai-" <> service)[status] || fallback.(status)
+
+        hints =
+          case service do
+            "pdf" -> "document-text"
+            "ocr" -> "ocr"
+            _ -> "ai-" <> service
+          end
+
+        message = Hosted.hints(hints)[status] || fallback.(status)
 
         raise Error,
           status: status,

@@ -3952,5 +3952,81 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-ai-speech-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_media.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted ai-speech limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_documents_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-image-generation-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_media.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted ai-image-generation limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_documents_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-document-text-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_documents.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted document-text limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_documents_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ocr-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_documents.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted ocr limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_documents_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-screenshots-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_documents.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex",
+      "elixir/apps/molecule_core/lib/hosted_web.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted screenshots limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_documents_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

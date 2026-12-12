@@ -754,7 +754,19 @@
       "source": "packages/api/bonds/ai-image-generation/molecule",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-ai-image-generation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published hosted ai-image-generation limits, inputs, HTTP payloads and service failures",
+          "path": "elixir/apps/molecule_core/test/hosted_documents_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/hosted_media.ex",
+        "elixir/apps/molecule_core/lib/hosted.ex",
+        "elixir/apps/molecule_core/lib/hosted_ai.ex"
+      ]
     },
     "@molecule/api-ai-image-generation-openai": {
       "group": "bonds",
@@ -971,7 +983,19 @@
       "source": "packages/api/bonds/ai-speech/molecule",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published hosted ai-speech limits, inputs, HTTP payloads and service failures",
+          "path": "elixir/apps/molecule_core/test/hosted_documents_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/hosted_media.ex",
+        "elixir/apps/molecule_core/lib/hosted.ex",
+        "elixir/apps/molecule_core/lib/hosted_ai.ex"
+      ]
     },
     "@molecule/api-ai-speech-nemo-speech": {
       "group": "bonds",
@@ -2374,7 +2398,19 @@
       "source": "packages/api/bonds/document-text/molecule",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-document-text", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published hosted document-text limits, inputs, HTTP payloads and service failures",
+          "path": "elixir/apps/molecule_core/test/hosted_documents_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/hosted_documents.ex",
+        "elixir/apps/molecule_core/lib/hosted.ex",
+        "elixir/apps/molecule_core/lib/hosted_ai.ex"
+      ]
     },
     "@molecule/api-document-text-pdfjs": {
       "group": "bonds",
@@ -4952,7 +4988,19 @@
       "source": "packages/api/bonds/ocr/molecule",
       "version": "1.1.4",
       "dependencies": ["@molecule/api-ocr", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published hosted ocr limits, inputs, HTTP payloads and service failures",
+          "path": "elixir/apps/molecule_core/test/hosted_documents_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/hosted_documents.ex",
+        "elixir/apps/molecule_core/lib/hosted.ex",
+        "elixir/apps/molecule_core/lib/hosted_ai.ex"
+      ]
     },
     "@molecule/api-ocr-teleocr": {
       "group": "bonds",
@@ -6583,7 +6631,20 @@
       "source": "packages/api/bonds/screenshots/molecule",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-screenshots", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published hosted screenshots limits, inputs, HTTP payloads and service failures",
+          "path": "elixir/apps/molecule_core/test/hosted_documents_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/hosted_documents.ex",
+        "elixir/apps/molecule_core/lib/hosted.ex",
+        "elixir/apps/molecule_core/lib/hosted_ai.ex",
+        "elixir/apps/molecule_core/lib/hosted_web.ex"
+      ]
     },
     "@molecule/api-screenshots-puppeteer": {
       "group": "bonds",
