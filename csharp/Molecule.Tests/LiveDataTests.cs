@@ -1,4 +1,6 @@
 using Amazon.S3;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Molecule.Api;
 using Molecule.Core;
 using MySqlConnector;
@@ -38,8 +40,9 @@ public sealed class LiveDataTests
   [Fact]
   public async Task ChromaNearestNeighbor()
   {
-    using var client = Client("CHROMA");
-    var vector = new Chroma(client);
+    var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["injected:0"] = "@molecule/api-ai-vector-store-chroma", ["CHROMA_URL"] = Setting("CHROMA") }).Build();
+    using var services = new ServiceCollection().AddMolecule().AddProviders(config).BuildServiceProvider();
+    var vector = services.GetRequiredService<Bonds>().Require<IVectorStore>("ai-vector-store");
     var name = NewId();
     var id = await vector.CreateAsync(name);
     try
@@ -89,23 +92,69 @@ public sealed class LiveDataTests
   [Fact]
   public async Task S3BinaryRoundTrip()
   {
-    using var client = new AmazonS3Client(Setting("S3_USER"), Setting("S3_PASSWORD"), new AmazonS3Config { ServiceURL = Setting("MINIO"), ForcePathStyle = true, AuthenticationRegion = "us-east-1" });
     var bucket = NewId();
+    var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+    {
+      ["injected:0"] = "@molecule/api-uploads-s3",
+      ["AWS_ACCESS_KEY_ID"] = Setting("S3_USER"),
+      ["AWS_SECRET_ACCESS_KEY"] = Setting("S3_PASSWORD"),
+      ["AWS_S3_ENDPOINT"] = Setting("MINIO"),
+      ["AWS_S3_FORCE_PATH_STYLE"] = "true",
+      ["AWS_S3_REGION"] = "us-east-1",
+      ["AWS_S3_BUCKET"] = bucket
+    }).Build();
+    using var services = new ServiceCollection().AddMolecule().AddProviders(config).BuildServiceProvider();
+    var client = services.GetRequiredService<IAmazonS3>();
+    var uploads = services.GetRequiredService<Bonds>().Require<IUploads>("uploads");
     await client.PutBucketAsync(bucket);
-    var uploads = new S3Uploads(client, bucket);
+    var raw = new S3Uploads(client, bucket);
     var key = "folder/file + name";
     try
     {
       using var input = new MemoryStream([0, 13, 10, 255]);
-      await uploads.PutAsync(key, input, "application/octet-stream");
+      await raw.PutAsync(key, input, "application/octet-stream");
       using var output = new MemoryStream();
-      await uploads.DownloadAsync(key, output);
+      await raw.DownloadAsync(key, output);
       Assert.Equal(input.ToArray(), output.ToArray());
+      Assert.False(await uploads.GetFileAsync(key, Stream.Null));
+      input.Position = 0;
+      var native = await uploads.UploadAsync(input, "application/octet-stream");
+      var response = await Published.Run("storage.mjs", JsonSerializer.Serialize(new { bucket, key = native, invalid = key }));
+      Assert.False(await uploads.GetFileAsync(native, Stream.Null));
+      foreach (var refusal in JsonSerializer.Deserialize<JsonElement>(response).GetProperty("refusals").EnumerateArray())
+      {
+        var error = await Assert.ThrowsAsync<UploadRefusedException>(() => uploads.UploadAsync(Stream.Null, refusal[0].GetString()!));
+        Assert.Equal(refusal[1].GetInt32(), error.Status);
+        Assert.Equal(refusal[2].GetString(), error.ErrorKey);
+        Assert.Equal(refusal[3].GetString(), error.Message);
+      }
+      var id = JsonSerializer.Deserialize<JsonElement>(response).GetProperty("id").GetString()!;
+      try
+      {
+        using var remote = new MemoryStream();
+        Assert.True(await uploads.GetFileAsync(id, remote));
+        Assert.Equal(new byte[] { 255, 0, 10, 13 }, remote.ToArray());
+      }
+      finally { await uploads.DeleteFileAsync(id); }
     }
     finally
     {
-      await uploads.DeleteAsync(key);
-      await client.DeleteBucketAsync(bucket);
+      await raw.DeleteAsync(key);
+      await DeleteTestBucket(client, bucket);
+    }
+  }
+
+  // Bucket deletion is idempotent. A lost response can mean the first request succeeded.
+  private static async Task DeleteTestBucket(IAmazonS3 client, string bucket)
+  {
+    for (int attempt = 0; ; attempt++)
+    {
+      try { await client.DeleteBucketAsync(bucket); return; }
+      catch (AmazonS3Exception e) when (attempt > 0 && e.ErrorCode == "NoSuchBucket") { return; }
+      catch (Exception e) when (attempt < 3 && e.GetBaseException() is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.ConnectionReset })
+      {
+        await Task.Delay(TimeSpan.FromMilliseconds(250 * (1 << attempt)));
+      }
     }
   }
 

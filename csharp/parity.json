@@ -942,7 +942,15 @@
       "version": "1.0.3",
       "sourceSha256": "3891d18c1a5ba3cabe82bfb9ca8d7e87070c42175fd4747fa66b7ee3e82147bf",
       "dependencies": ["@molecule/api-ai-vector-store"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedChromaMetrics",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/VectorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/Chroma.cs"]
     },
     "@molecule/api-ai-vector-store-memory": {
       "group": "bonds",
@@ -1348,7 +1356,15 @@
       "version": "1.1.3",
       "sourceSha256": "9137a7ce853ffcbbf1e7c3a27bd2cc0e7cecbcbe70c1e69b46b6f31fb2da2a78",
       "dependencies": ["@molecule/api-bond", "@molecule/api-cache", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedLiveCacheRoundTrips",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/CacheInteropTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/Caches.cs"]
     },
     "@molecule/api-cache-memory": {
       "group": "bonds",
@@ -1372,7 +1388,15 @@
       "version": "1.1.3",
       "sourceSha256": "84f37270cf0a7695ee161da44a92a163633b6ab9b012edf9af28fbd215072618",
       "dependencies": ["@molecule/api-bond", "@molecule/api-cache", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedLiveCacheRoundTrips",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/CacheInteropTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/Caches.cs"]
     },
     "@molecule/api-calendar": {
       "group": "core",
@@ -5321,7 +5345,15 @@
       "version": "1.0.5",
       "sourceSha256": "20f046adf364d0042ebc73041101e26d6dbf9458cab7513bbf67002b775f6268",
       "dependencies": ["@molecule/api-search", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedLiveSearch",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/SearchTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/Search.cs"]
     },
     "@molecule/api-search-postgres": {
       "group": "bonds",
@@ -5345,7 +5377,15 @@
       "version": "1.0.6",
       "sourceSha256": "b11da6ffd5cc73d300020ff8ea9ce95ec65710c614302d39f675507a4be44cc6",
       "dependencies": ["@molecule/api-search", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedLiveSearch",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/SearchTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/Search.cs"]
     },
     "@molecule/api-secrets": {
       "group": "core",
@@ -5804,7 +5844,15 @@
         "@molecule/api-secrets",
         "@molecule/api-uploads"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "S3BinaryRoundTrip",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/LiveDataTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/Storage.cs"]
     },
     "@molecule/api-upstream-balancer": {
       "group": "core",

@@ -200,6 +200,17 @@
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-vector-store-chroma": {
+    "checks": [
+      {
+        "case": "PublishedChromaMetrics",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/VectorTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/Chroma.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-video-generation": {
     "checks": [
       {
@@ -269,6 +280,17 @@
     "implementation": ["csharp/Molecule.Core/Cache.cs"],
     "status": "verified"
   },
+  "@molecule/api-cache-memcached": {
+    "checks": [
+      {
+        "case": "PublishedLiveCacheRoundTrips",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/CacheInteropTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/Caches.cs"],
+    "status": "partial"
+  },
   "@molecule/api-cache-memory": {
     "checks": [
       {
@@ -279,6 +301,17 @@
     ],
     "implementation": ["csharp/Molecule.Api/MemoryCache.cs"],
     "status": "verified"
+  },
+  "@molecule/api-cache-redis": {
+    "checks": [
+      {
+        "case": "PublishedLiveCacheRoundTrips",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/CacheInteropTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/Caches.cs"],
+    "status": "partial"
   },
   "@molecule/api-calendar": {
     "checks": [
@@ -1201,6 +1234,28 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-search-meilisearch": {
+    "checks": [
+      {
+        "case": "PublishedLiveSearch",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/SearchTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/Search.cs"],
+    "status": "partial"
+  },
+  "@molecule/api-search-typesense": {
+    "checks": [
+      {
+        "case": "PublishedLiveSearch",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/SearchTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/Search.cs"],
+    "status": "partial"
+  },
   "@molecule/api-shipping": {
     "checks": [
       {
@@ -1300,6 +1355,17 @@
       "csharp/Molecule.Core/ProviderFacade.cs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-uploads-s3": {
+    "checks": [
+      {
+        "case": "S3BinaryRoundTrip",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/LiveDataTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/Storage.cs"],
+    "status": "partial"
   },
   "@molecule/api-utilities-validation": {
     "checks": [

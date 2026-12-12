@@ -38,3 +38,35 @@ public interface ISearch
   Task<IReadOnlyList<SearchDocument>> SearchAsync(string index, string query);
   Task DropAsync(string index);
 }
+
+public sealed record VectorRecord(string Id, double[] Embedding, System.Text.Json.Nodes.JsonObject? Metadata = null, string? Content = null);
+public sealed record VectorMatch(VectorRecord Record, double Score);
+public sealed record VectorFilter(string Field, string Operator, System.Text.Json.Nodes.JsonNode Value);
+public sealed record VectorQuery(string Collection, double[] Embedding, int TopK = 10, double? MinScore = null, VectorFilter[]? Filter = null);
+public interface IVectorStore
+{
+  Task CreateCollectionAsync(string name, int dimension, string metric = "cosine");
+  Task DeleteCollectionAsync(string name);
+  Task<string[]> ListCollectionsAsync();
+  Task UpsertAsync(string collection, VectorRecord[] records);
+  Task<VectorMatch[]> QueryAsync(VectorQuery query);
+  Task<VectorRecord[]> FetchAsync(string collection, string[] ids);
+  Task DeleteAsync(string collection, string[] ids);
+  Task<Guid> CreateAsync(string collection);
+  Task UpsertAsync(Guid id, string[] ids, float[][] embeddings);
+  Task<string[]> NearestAsync(Guid id, float[] vector, int limit);
+  Task DropAsync(string collection);
+}
+
+public sealed class UploadRefusedException(string type) : Exception($"Files of type {type} cannot be uploaded.")
+{
+  public int Status => 415;
+  public string ErrorKey => "uploads.error.fileTypeBlocked";
+}
+
+public interface IUploads
+{
+  Task<string> UploadAsync(Stream stream, string contentType, bool allowActiveTypes = false, CancellationToken cancel = default);
+  Task<bool> GetFileAsync(string id, Stream destination, CancellationToken cancel = default);
+  Task DeleteFileAsync(string id, CancellationToken cancel = default);
+}
