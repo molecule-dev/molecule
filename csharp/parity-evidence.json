@@ -3531,6 +3531,17 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-sitemap-xml": {
+    "checks": [
+      {
+        "case": "PublishedXmlFeeds",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/SitemapTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/XmlSitemap.cs"],
+    "status": "verified"
+  },
   "@molecule/api-slug": {
     "checks": [
       {
@@ -3917,6 +3928,28 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/Captures.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-webhook-http": {
+    "checks": [
+      {
+        "case": "PublishedWebhookDeliveries",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/WebhookDeliveryTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/WebhookDelivery.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-webhook-queue": {
+    "checks": [
+      {
+        "case": "PublishedWebhookDeliveries",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/WebhookDeliveryTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/WebhookDelivery.cs"],
     "status": "verified"
   },
   "@molecule/api-workflow": {

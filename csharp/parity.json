@@ -7379,7 +7379,15 @@
       "version": "1.0.3",
       "sourceSha256": "d1aacea43fe11a66eb941d73fbcb11786f90bff63b237a1c9dc48fb299da312a",
       "dependencies": ["@molecule/api-sitemap"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedXmlFeeds",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/SitemapTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/XmlSitemap.cs"]
     },
     "@molecule/api-slug": {
       "group": "utilities",
@@ -8165,7 +8173,15 @@
       "version": "1.0.5",
       "sourceSha256": "98ee9acf64fa9f3086c3f2a3eb2d1ee57b5bf4dd40b2a0ab299ab414495fe9c5",
       "dependencies": ["@molecule/api-logger", "@molecule/api-webhook"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedWebhookDeliveries",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/WebhookDeliveryTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/WebhookDelivery.cs"]
     },
     "@molecule/api-webhook-queue": {
       "group": "bonds",
@@ -8173,7 +8189,15 @@
       "version": "1.0.5",
       "sourceSha256": "3616eafb15a8ec7ad47fb21c0a473eaf91fa0eb6a3a6843e445af457a6930bbc",
       "dependencies": ["@molecule/api-webhook"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedWebhookDeliveries",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/WebhookDeliveryTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/WebhookDelivery.cs"]
     },
     "@molecule/api-workflow": {
       "group": "core",

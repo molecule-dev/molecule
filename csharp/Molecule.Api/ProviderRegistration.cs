@@ -253,6 +253,12 @@ public static class ProviderRegistration
           services.AddBondFactory<Molecule.Core.Delegates.ISmsProvider>("sms", sp => new SmsCapture(sp.GetRequiredService<Activity>())); break;
         case "@molecule/api-push-capture":
           services.AddBondFactory<IWebPush>("push-notifications", sp => new PushCapture(sp.GetRequiredService<Activity>())); break;
+        case "@molecule/api-sitemap-xml":
+          services.AddBondFactory<Molecule.Core.Delegates.ISitemapProvider>("sitemap", _ => new XmlSitemap()); break;
+        case "@molecule/api-webhook-http":
+        case "@molecule/api-webhook-queue":
+          services.AddHttpClient("webhook").ConfigurePrimaryHttpMessageHandler(WebhookTransport.CreateHandler);
+          services.AddBondFactory<Molecule.Core.Delegates.IWebhookProvider>("webhook", sp => new WebhookDelivery(sp.GetRequiredService<IHttpClientFactory>().CreateClient("webhook"), new(Queued: package.EndsWith("-queue", StringComparison.Ordinal)))); break;
         case "@molecule/api-webhook-capture":
           services.AddBondFactory<Molecule.Core.Delegates.IWebhookProvider>("webhook", sp => new WebhookCapture(sp.GetRequiredService<Activity>())); break;
         case "@molecule/api-payments-capture":
