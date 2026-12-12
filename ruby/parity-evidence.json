@@ -416,5 +416,37 @@
         "case": "BondTest#test_registry"
       }
     ]
+  },
+  "@molecule/api-resource-user": {
+    "status": "partial",
+    "implementation": ["lib/molecule/rails/users_controller.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/rails_test.rb",
+        "case": "RailsTest#test_account"
+      },
+      {
+        "mode": "contract",
+        "path": "test/rails_test.rb",
+        "case": "RailsTest#test_password"
+      },
+      {
+        "mode": "contract",
+        "path": "test/rails_test.rb",
+        "case": "RailsTest#test_cookie_and_logout"
+      }
+    ]
+  },
+  "@molecule/api-resource-comment": {
+    "status": "partial",
+    "implementation": ["lib/molecule/rails/comments_controller.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/rails_test.rb",
+        "case": "RailsTest#test_comments"
+      }
+    ]
   }
 }

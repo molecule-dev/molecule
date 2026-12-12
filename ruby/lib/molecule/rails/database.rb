@@ -1,0 +1,87 @@
+# frozen_string_literal: true
+
+require 'active_record'
+require 'securerandom'
+
+module Molecule
+  # The same schema and queries run on SQLite and PostgreSQL.
+  class Database
+    # Keep application connections separate from the API pool.
+    class Record < ActiveRecord::Base
+      self.abstract_class = true
+      before_create { self.id ||= SecureRandom.uuid }
+    end
+
+    # Expose only public account fields.
+    class User < Record
+      self.table_name = 'molecule_users'
+
+      def profile
+        attributes.slice('id', 'username', 'email', 'name').merge(
+          createdAt: created_at.iso8601(3), updatedAt: updated_at.iso8601(3)
+        )
+      end
+    end
+
+    # One revocable session per sign-in.
+    class Device < Record
+      self.table_name = 'molecule_devices'
+    end
+
+    # A comment belongs to a target and an author.
+    class Comment < Record
+      self.table_name = 'molecule_comments'
+
+      def public_fields
+        { id:, body:, userId: user_id, targetType: target_type, targetId: target_id,
+          createdAt: created_at.iso8601(3), updatedAt: updated_at.iso8601(3) }
+      end
+    end
+
+    def initialize(connection)
+      Record.establish_connection(connection)
+    end
+
+    def prepare
+      Record.connection_pool.with_connection do |db|
+        create_users(db) unless db.table_exists?(User.table_name)
+        create_devices(db) unless db.table_exists?(Device.table_name)
+        create_comments(db) unless db.table_exists?(Comment.table_name)
+      end
+    end
+
+    def users = User
+    def devices = Device
+    def comments = Comment
+
+    private
+
+    def create_users(db)
+      db.create_table(User.table_name, id: :string) do |table|
+        table.string :email, index: { unique: true }
+        table.string :username, index: { unique: true }
+        table.string :name
+        table.string :password_digest, null: false
+        table.timestamps
+      end
+    end
+
+    def create_devices(db)
+      db.create_table(Device.table_name, id: :string) do |table|
+        table.string :user_id, null: false, index: true
+        table.timestamps
+      end
+    end
+
+    def create_comments(db)
+      db.create_table(Comment.table_name, id: :string) do |table|
+        table.string :user_id, null: false, index: true
+        table.string :target_type, null: false
+        table.string :target_id, null: false
+        table.text :body, null: false
+        table.index %i[target_type target_id]
+        table.timestamps
+      end
+    end
+  end
+end

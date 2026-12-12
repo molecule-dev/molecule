@@ -4185,7 +4185,7 @@
       "@molecule/api-logger",
       "@molecule/api-resource"
     ],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-resource-course": {
     "group": "resources",
@@ -4713,7 +4713,7 @@
       "@molecule/api-two-factor",
       "@molecule/api-uptime"
     ],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-resource-version-history": {
     "group": "resources",
