@@ -30,6 +30,8 @@ defmodule Molecule.AI.PipelinesTest do
   end
 
   setup_all do
+    Code.ensure_loaded!(DocumentExtraction)
+    Code.ensure_loaded!(RagQA)
     {raw, 0} = System.cmd("node", [Path.expand("../../../reference/pipelines.mjs", __DIR__)])
     %{ref: Jason.decode!(raw)}
   end

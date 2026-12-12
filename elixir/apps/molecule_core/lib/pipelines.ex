@@ -31,7 +31,10 @@ defmodule Molecule.AI.DocumentExtraction do
       """ <> p.text
 
     text = complete(prompt, p, 0)
+    parse_json(text, %{"data" => %{}, "reasoning" => "AI returned malformed JSON"})
+  end
 
+  def parse_json(text, fallback) do
     body =
       case Regex.run(~r/\x60{3}(?:json)?\s*([\s\S]*?)\x60{3}/i, text) do
         [_, part] -> part
@@ -54,7 +57,7 @@ defmodule Molecule.AI.DocumentExtraction do
 
     case Jason.decode(fragment) do
       {:ok, val} -> val
-      _ -> %{"data" => %{}, "reasoning" => "AI returned malformed JSON"}
+      _ -> fallback
     end
   end
 

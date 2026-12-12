@@ -1,0 +1,18 @@
+{
+  "LENGTH_GUIDANCE": {
+    "short": "3–5 sentences, no fluff",
+    "medium": "1–2 short paragraphs",
+    "long": "2–4 paragraphs, with context and a clear ask"
+  },
+  "TONE_GUIDANCE": {
+    "professional": "measured, neutral, polite",
+    "friendly": "warm, conversational, first names",
+    "concise": "bullet-pointed when helpful, direct, no preamble",
+    "persuasive": "lead with value, anticipate objections",
+    "apologetic": "acknowledges the issue early, owns it, offers remediation",
+    "enthusiastic": "energetic but not over-the-top"
+  },
+  "PROMPT_TEMPLATE": "You are drafting an email on behalf of {{SENDER}}.\n\nBrief: {{BRIEF}}\nAudience: {{AUDIENCE}}\nTone: {{TONE_LABEL}} — {{TONE}}\nLength: {{LENGTH_LABEL}} — {{LENGTH}}\n{{REPLY_BLOCK}}\nRespond with ONLY a JSON object:\n{\n  \"subject\": \"...\",\n  \"body\": \"...\",\n  \"reasoning\": \"...\"\n}\n\nBody should be the email text (no headers). Use \\n for line breaks. End with the sender's name if a sender was specified.",
+  "GENERATE_PROMPT": "Generate a quiz from the following source material.\n\nRequirements:\n- {{COUNT}} questions\n- Question types: {{TYPES}}\n- Difficulty: {{DIFFICULTY}}\n- Each question must be answerable from the source\n\nReturn ONLY a JSON object:\n{\n  \"source_summary\": \"1-2 sentence summary of the material\",\n  \"questions\": [\n    {\n      \"id\": \"q1\",\n      \"type\": \"multiple_choice\",\n      \"prompt\": \"...\",\n      \"options\": [\"A\", \"B\", \"C\", \"D\"],\n      \"answer\": \"B\",\n      \"explanation\": \"...\",\n      \"difficulty\": \"medium\"\n    }\n  ]\n}\n\nSource:\n{{SOURCE}}",
+  "GRADE_PROMPT": "Grade these student responses against the answer key.\n\nFor each response:\n- \"correct\" — boolean\n- \"score\" — 0..1 (partial credit for short_answer if substantively correct but not exact)\n- \"feedback\" — 1-2 sentences explaining the grade\n\nReturn ONLY a JSON array:\n[{\"question_id\": \"q1\", \"submitted\": \"...\", \"correct\": true, \"score\": 1.0, \"feedback\": \"...\"}]\n\nAnswer key:\n{{ANSWER_KEY}}\n\nStudent responses:\n{{RESPONSES}}"
+}

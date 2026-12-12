@@ -4704,5 +4704,33 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-ai-email-composer": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/composition.ex",
+      "elixir/apps/molecule_core/lib/pipelines.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published email composer tones, reply context and malformed output",
+        "path": "elixir/apps/molecule_core/test/composition_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-quiz-generation": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/composition.ex",
+      "elixir/apps/molecule_core/lib/pipelines.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published quiz generation, ordered answer keys, partial credit and malformed output",
+        "path": "elixir/apps/molecule_core/test/composition_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

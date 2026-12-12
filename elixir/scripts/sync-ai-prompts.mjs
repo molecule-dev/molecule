@@ -1,0 +1,39 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import assert from 'node:assert/strict'
+import { formatJson } from '../reference/format.mjs'
+const ts = createRequire(new URL('../reference/package.json', import.meta.url))('typescript')
+const prompts = {}
+for (const [pkg, names] of Object.entries({
+  'email-composer': ['LENGTH_GUIDANCE', 'TONE_GUIDANCE', 'PROMPT_TEMPLATE'],
+  'quiz-generation': ['GENERATE_PROMPT', 'GRADE_PROMPT'],
+})) {
+  const path = new URL('../../packages/api/ai/' + pkg + '/src/index.ts', import.meta.url)
+  const src = ts.createSourceFile(
+    path.pathname,
+    readFileSync(path, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+  )
+  for (const node of src.statements.filter(ts.isVariableStatement)) {
+    for (const { name, initializer } of node.declarationList.declarations) {
+      if (!names.includes(name.text)) continue
+      if (ts.isStringLiteralLike(initializer)) prompts[name.text] = initializer.text
+      else {
+        assert(ts.isObjectLiteralExpression(initializer))
+        prompts[name.text] = Object.fromEntries(
+          initializer.properties.map((p) => {
+            assert(ts.isPropertyAssignment(p) && ts.isStringLiteralLike(p.initializer))
+            return [p.name.text, p.initializer.text]
+          }),
+        )
+      }
+    }
+  }
+  for (const name of names) assert(prompts[name])
+}
+const path = new URL('../apps/molecule_core/priv/ai-prompts.json', import.meta.url)
+const output = await formatJson(JSON.stringify(prompts))
+if (process.argv.includes('--check'))
+  assert.equal(readFileSync(path, 'utf8'), output, 'Stale AI prompt templates')
+else writeFileSync(path, output)

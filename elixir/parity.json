@@ -664,7 +664,18 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published email composer tones, reply context and malformed output",
+          "path": "elixir/apps/molecule_core/test/composition_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/composition.ex",
+        "elixir/apps/molecule_core/lib/pipelines.ex"
+      ]
     },
     "@molecule/api-ai-embeddings": {
       "group": "core",
@@ -914,7 +925,18 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published quiz generation, ordered answer keys, partial credit and malformed output",
+          "path": "elixir/apps/molecule_core/test/composition_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/composition.ex",
+        "elixir/apps/molecule_core/lib/pipelines.ex"
+      ]
     },
     "@molecule/api-ai-rag": {
       "group": "core",
