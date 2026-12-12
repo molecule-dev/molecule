@@ -703,13 +703,17 @@
     ]
   },
   "@molecule/api-emails-mailgun": {
-    "status": "partial",
-    "implementation": ["lib/molecule/providers/email.rb"],
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/emails/envelope.rb",
+      "lib/molecule/providers/emails/mailgun.rb",
+      "lib/molecule/providers/http.rb"
+    ],
     "checks": [
       {
-        "mode": "contract",
-        "path": "test/providers_test.rb",
-        "case": "ProvidersTest#test_email"
+        "mode": "published-npm",
+        "path": "test/mailgun_test.rb",
+        "case": "MailgunTest#test_projection"
       }
     ]
   },

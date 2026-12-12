@@ -1169,7 +1169,7 @@
       "@molecule/api-emails",
       "@molecule/api-secrets"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-emails-resend": {
     "group": "bonds",
