@@ -2743,7 +2743,18 @@
       "version": "1.1.3",
       "sourceSha256": "c199cb6b740ff1c4037d625a36d22af9895349ac454943a64dd94bcf7880dfc9",
       "dependencies": ["@molecule/api-encryption", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedBidirectionalAesAndWebCrypto",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/EncryptionTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Encryption.cs",
+        "csharp/Molecule.Core/EncryptionStreams.cs"
+      ]
     },
     "@molecule/api-encryption-webcrypto": {
       "group": "bonds",
@@ -2751,7 +2762,15 @@
       "version": "1.0.0",
       "sourceSha256": "c389043429977c338074287c6ddee26b4239c30a6f2b493dded3afdf615f5c43",
       "dependencies": ["@molecule/api-encryption"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedBidirectionalAesAndWebCrypto",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/EncryptionTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Encryption.cs"]
     },
     "@molecule/api-entitlements": {
       "group": "core",

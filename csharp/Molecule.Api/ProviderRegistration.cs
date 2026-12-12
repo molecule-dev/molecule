@@ -86,6 +86,13 @@ public static class ProviderRegistration
       }
       switch (package)
       {
+        case "@molecule/api-encryption-aes":
+        case "@molecule/api-encryption-webcrypto":
+          services.AddBondFactory<Molecule.Core.Delegates.IEncryptionProvider>("encryption", _ =>
+          {
+            var key = config["ENCRYPTION_KEY"] ?? throw new InvalidOperationException("ENCRYPTION_KEY environment variable is required for AES encryption provider");
+            return package.EndsWith("-aes", StringComparison.Ordinal) ? new AesEncryption(key) : new WebCryptoAes(key);
+          }); break;
         case "@molecule/api-uploads-filesystem":
           services.AddBondFactory<IUploads>("uploads", _ => new FileUploads(config["FILE_UPLOAD_PATH"])); break;
         case "@molecule/api-realtime-ws":

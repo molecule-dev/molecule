@@ -1235,6 +1235,31 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-encryption-aes": {
+    "checks": [
+      {
+        "case": "PublishedBidirectionalAesAndWebCrypto",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/EncryptionTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Encryption.cs",
+      "csharp/Molecule.Core/EncryptionStreams.cs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-encryption-webcrypto": {
+    "checks": [
+      {
+        "case": "PublishedBidirectionalAesAndWebCrypto",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/EncryptionTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Encryption.cs"],
+    "status": "verified"
+  },
   "@molecule/api-entitlements": {
     "checks": [
       {
