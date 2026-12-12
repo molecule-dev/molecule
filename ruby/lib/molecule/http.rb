@@ -31,7 +31,7 @@ module Molecule
 
         request = Net::HTTPGenericRequest.new(method, !body.nil?, method != 'HEAD', uri.request_uri, headers)
         request.body = body
-        Net::HTTP.start(uri.hostname, uri.port, nil, use_ssl: uri.scheme == 'https') { |http| http.request(request) }
+        Net::HTTP.start(uri.hostname, uri.port, @proxy, use_ssl: uri.scheme == 'https') { |http| http.request(request) }
       end
 
       def exchange(uri, method, headers, body, redirect)
@@ -73,6 +73,10 @@ module Molecule
     # Request and response projection for the core HTTP interface.
     class Client
       include Transport
+
+      def initialize(use_env_proxy: false)
+        @proxy = use_env_proxy ? :ENV : nil
+      end
 
       def request(url, **options)
         full = expand(url, options)

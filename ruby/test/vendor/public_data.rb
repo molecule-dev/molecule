@@ -1,0 +1,65 @@
+# frozen_string_literal: true
+
+# Run explicitly in a credentialed environment. Only public city data is queried.
+require 'minitest/autorun'
+require_relative '../../lib/molecule/providers'
+
+class PublicDataTest < Minitest::Test
+  Providers = Molecule::Providers
+
+  def setup
+    Molecule::HTTP.client = Molecule::HTTP::Client.new(use_env_proxy: true)
+  end
+
+  def teardown
+    Molecule::Bond.reset
+  end
+
+  def test_brave
+    check('BRAVE_SEARCH_API_KEY') do
+      results = Providers::Brave.new.search('Ruby language documentation', count: 2)
+      refute_empty results.fetch(:results)
+      assert(results[:results].all? { |row| row.fetch(:url).start_with?('http') })
+    end
+  end
+
+  def test_mapbox
+    check('MAPBOX_ACCESS_TOKEN') { city(Providers::Geo::Mapbox.from_env) }
+  end
+
+  def test_google
+    check('GOOGLE_MAPS_API_KEY') { city(Providers::Geo::Google.from_env) }
+  end
+
+  def test_open_weather
+    check('OPENWEATHER_API_KEY') { conditions(Providers::Weather::OpenWeather.from_env) }
+  end
+
+  def test_open_meteo
+    check { conditions(Providers::Weather::OpenMeteo.new) }
+  end
+
+  private
+
+  def city(provider)
+    result = provider.geocode('Paris, France').fetch(0)
+    assert_in_delta 48.8566, result.fetch(:lat), 0.3
+    assert_in_delta 2.3522, result.fetch(:lng), 0.3
+    assert_equal 'FR', result.dig(:components, :countryCode)
+  end
+
+  def conditions(provider)
+    result = provider.get_current(lat: 48.8566, lon: 2.3522, timezone: 'UTC')
+    assert_instance_of Time, result.fetch(:time)
+    assert_kind_of Numeric, result.fetch(:temperatureC)
+    assert_kind_of Numeric, result.dig(:wind, :speedKmh)
+  end
+
+  def check(key = nil)
+    skip 'No credential configured' if key && ENV[key].to_s.empty?
+    yield
+  rescue StandardError => e
+    code = e.message[/status (\d{3})/, 1] || e.message[/API error: ([A-Z_]+)/, 1]
+    flunk "Vendor request failed (#{[e.class, code].compact.join(' ')})"
+  end
+end

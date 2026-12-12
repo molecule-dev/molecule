@@ -3839,5 +3839,33 @@
         "case": "VaultTest#test_concurrent_denial"
       }
     ]
+  },
+  "@molecule/api-weather-open-meteo": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/weather/base.rb",
+      "lib/molecule/providers/weather/open_meteo.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/weather_test.rb",
+        "case": "WeatherTest#test_open_meteo"
+      }
+    ]
+  },
+  "@molecule/api-weather-openweather": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/weather/base.rb",
+      "lib/molecule/providers/weather/open_weather.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/weather_test.rb",
+        "case": "WeatherTest#test_open_weather"
+      }
+    ]
   }
 }

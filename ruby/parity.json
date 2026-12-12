@@ -2628,7 +2628,7 @@
     "version": "1.0.3",
     "sha256": "44d50deac45e533d6939a9878f1cff994db9d51a9cf9838af9e6ce26bdd763d3",
     "dependencies": ["@molecule/api-weather"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-weather-openweather": {
     "group": "bonds",
@@ -2636,7 +2636,7 @@
     "version": "1.0.3",
     "sha256": "e5ffec53606c87e44c7d12ef9c15eecd97fcf92bdba998e4c0be8e68d476d114",
     "dependencies": ["@molecule/api-secrets", "@molecule/api-weather"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-web-content-molecule": {
     "group": "bonds",

@@ -34,6 +34,8 @@ require_relative 'providers/queue'
 require_relative 'providers/analytics'
 require_relative 'providers/secrets'
 require_relative 'providers/vault'
+require_relative 'providers/weather/open_weather'
+require_relative 'providers/weather/open_meteo'
 require_relative 'providers/email'
 require_relative 'providers/capture_network'
 require_relative 'providers/console'
@@ -45,6 +47,8 @@ module Molecule
   module Providers
     # A lazy factory keeps inactive adapters from binding clients or reading credentials.
     FACTORIES = {
+      'weather-open-meteo' => [:weather, -> { Weather::OpenMeteo.from_env }],
+      'weather-openweather' => [:weather, -> { Weather::OpenWeather.from_env }],
       'web-search-brave' => [:'web-search', -> { Brave.new }],
       'web-search-molecule' => [:'web-search', -> { Hosted::WebSearch.new }],
       **Geo::FACTORIES,
