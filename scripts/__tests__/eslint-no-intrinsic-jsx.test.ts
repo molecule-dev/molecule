@@ -318,7 +318,9 @@ describe('eslint-rules/intrinsic-jsx-pending.json', () => {
     }
   })
 
-  it('lists only packages that still render an intrinsic JSX element', () => {
+  // Parses every pending React feature and UI kit component across the repo with TypeScript;
+  // on a loaded CI runner that takes ~2.5s and approaches Vitest's 5s default limit.
+  it('lists only packages that still render an intrinsic JSX element', { timeout: 30_000 }, () => {
     const still = pendingWithIntrinsicJsx(ROOT)
     const stale = [
       ...pending.features
