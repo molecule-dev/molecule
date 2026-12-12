@@ -71,6 +71,7 @@ describe('CI npm installs do not download onnxruntime CUDA binaries', () => {
     const withCi = all.filter(({ text }) => npmCiIndents(text).length > 0)
     expect(withCi.map(({ name }) => name).sort()).toEqual([
       'ci.yml',
+      'fastify-runtime.yml',
       'hono-runtime.yml',
       'release.yml',
     ])
