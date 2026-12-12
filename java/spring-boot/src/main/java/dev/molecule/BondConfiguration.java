@@ -7,8 +7,35 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class BondConfiguration {
   @Bean
-  Registration domainProviders(org.springframework.beans.factory.ListableBeanFactory beans) {
+  Registration domainProviders(
+      org.springframework.beans.factory.ListableBeanFactory beans,
+      org.springframework.core.env.Environment env) {
     return registry -> {
+      var oauth = new OAuth(registry);
+      for (var server : OAuthAuthorization.Server.values()) {
+        if (!env.getProperty("molecule.oauth." + server.name(), Boolean.class, false)) continue;
+        var settings = new java.util.HashMap<String, String>();
+        String prefix = "OAUTH_" + server.name().toUpperCase(java.util.Locale.ROOT) + "_";
+        for (var suffix :
+            java.util.List.of(
+                "CLIENT_ID",
+                "CLIENT_SECRET",
+                "TENANT_ID",
+                "AUTHORIZE_URL",
+                "TOKEN_URL",
+                "USER_URL",
+                "EMAILS_URL",
+                "TEAM_ID",
+                "KEY_ID",
+                "PRIVATE_KEY")) {
+          var key = prefix + suffix;
+          String value = env.getProperty(key);
+          if (value != null) settings.put(key, value);
+        }
+        settings.put("APP_ORIGIN", env.getProperty("APP_ORIGIN", ""));
+        oauth.register(OAuthExchange.provider(server, settings, new Http(registry)));
+      }
+      beans.getBeanProvider(OAuth.ProviderConfig.class).orderedStream().forEach(oauth::register);
       beans
           .getBeanProvider(ProcessLifecycle.Provider.class)
           .ifAvailable(provider -> new ProcessLifecycle(registry).setProvider(provider));

@@ -214,7 +214,18 @@
     "@molecule/api-database-postgresql": "1.4.6",
     "@molecule/api-database-sqlite": "1.5.0",
     "@molecule/api-resource-comment": "1.7.2",
-    "@molecule/api-resource": "1.6.0"
+    "@molecule/api-resource": "1.6.0",
+    "@molecule/api-oauth": "1.1.2",
+    "@molecule/api-oauth-google": "1.2.4",
+    "@molecule/api-oauth-apple": "1.0.8",
+    "@molecule/api-oauth-discord": "1.0.0",
+    "@molecule/api-oauth-facebook": "1.0.0",
+    "@molecule/api-oauth-slack": "1.0.0",
+    "@molecule/api-oauth-twitter": "1.2.4",
+    "@molecule/api-oauth-github": "1.2.5",
+    "@molecule/api-oauth-gitlab": "1.2.4",
+    "@molecule/api-oauth-linkedin": "1.0.0",
+    "@molecule/api-oauth-microsoft": "1.0.6"
   },
   "devDependencies": {
     "typescript": "6.0.3"

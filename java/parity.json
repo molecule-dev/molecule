@@ -4222,7 +4222,15 @@
       "source": "packages/api/core/oauth",
       "version": "1.1.2",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedInterfaces",
+          "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/OAuth.java"]
     },
     "@molecule/api-oauth-apple": {
       "group": "bonds",
@@ -4235,7 +4243,23 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "authorizationRequests",
+          "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "signedAppleIdentity",
+          "path": "java/core/src/test/java/dev/molecule/AppleOAuthTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+        "java/core/src/main/java/dev/molecule/AppleOAuth.java"
+      ]
     },
     "@molecule/api-oauth-client": {
       "group": "core",
@@ -4270,7 +4294,23 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "authorizationRequests",
+          "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedCodeExchanges",
+          "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+        "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+      ]
     },
     "@molecule/api-oauth-facebook": {
       "group": "bonds",
@@ -4283,7 +4323,23 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "authorizationRequests",
+          "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedCodeExchanges",
+          "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+        "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+      ]
     },
     "@molecule/api-oauth-github": {
       "group": "bonds",
@@ -4296,7 +4352,23 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "authorizationRequests",
+          "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedCodeExchanges",
+          "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+        "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+      ]
     },
     "@molecule/api-oauth-gitlab": {
       "group": "bonds",
@@ -4309,7 +4381,23 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "authorizationRequests",
+          "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedCodeExchanges",
+          "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+        "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+      ]
     },
     "@molecule/api-oauth-google": {
       "group": "bonds",
@@ -4322,7 +4410,23 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "authorizationRequests",
+          "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedCodeExchanges",
+          "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+        "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+      ]
     },
     "@molecule/api-oauth-linkedin": {
       "group": "bonds",
@@ -4335,7 +4439,23 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "authorizationRequests",
+          "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedCodeExchanges",
+          "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+        "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+      ]
     },
     "@molecule/api-oauth-microsoft": {
       "group": "bonds",
@@ -4348,7 +4468,23 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "authorizationRequests",
+          "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedCodeExchanges",
+          "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+        "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+      ]
     },
     "@molecule/api-oauth-slack": {
       "group": "bonds",
@@ -4361,7 +4497,23 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "authorizationRequests",
+          "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedCodeExchanges",
+          "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+        "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+      ]
     },
     "@molecule/api-oauth-twitter": {
       "group": "bonds",
@@ -4374,7 +4526,23 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "authorizationRequests",
+          "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedCodeExchanges",
+          "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+        "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+      ]
     },
     "@molecule/api-ocr": {
       "group": "core",

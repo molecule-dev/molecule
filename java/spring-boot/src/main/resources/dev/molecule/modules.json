@@ -105,6 +105,7 @@
   "@molecule/api-notification-center",
   "@molecule/api-notifications",
   "@molecule/api-nutrition-database",
+  "@molecule/api-oauth",
   "@molecule/api-oauth-client",
   "@molecule/api-ocr",
   "@molecule/api-paracrine",
