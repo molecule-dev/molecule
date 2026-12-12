@@ -2,11 +2,15 @@
 
 require_relative '../providers/passwords'
 require_relative 'account_validation'
+require_relative 'factor_login'
+require_relative 'login_credentials'
 
 module Molecule
   # Account operations are restricted to the authenticated session owner.
   class UsersController < BaseController
     include AccountValidation
+    include FactorLogin
+    include LoginCredentials
 
     rescue_from Passwords::TooLong do
       fail_with('passwordTooLong', maximum: 72)
@@ -15,6 +19,8 @@ module Molecule
     skip_before_action :authenticate, only: %i[create login]
     before_action :check_owner, only: %i[show update password destroy]
     before_action :limit_attempts, only: %i[create login password]
+    before_action :reject_nested_credentials, only: :login
+    before_action :limit_email_change, only: :update
 
     def create
       validate_signup
@@ -33,10 +39,13 @@ module Molecule
     private :create_user
 
     def login
-      identifier = params[:email].presence || params[:username]
-      user = find_user(identifier.to_s.strip)
-      valid = passwords.matches?(user&.password_digest, params[:password].to_s)
-      return fail_with('invalidCredentials', 403) unless valid && user
+      user = find_user
+      method = login_method(user)
+      return fail_with('invalidCredentials', 403) unless method
+
+      check_factor(user)
+      return if performed?
+      return fail_with('invalidCredentials', 403) if method == :reset && !consume_reset?(user)
 
       issue_session(user, 200)
     end
@@ -82,18 +91,16 @@ module Molecule
     def email = params[:email].to_s.strip.downcase.presence
     def username = params[:username].to_s.strip[0, 255].presence || email
 
-    def limit_attempts
-      head :too_many_requests unless permitted_request?("auth:#{request.remote_ip}", 30)
-    end
-
     def check_owner
       fail_with('unauthorized', 403) unless [@user.id, 'me'].include?(params[:id])
     end
 
-    def find_user(identifier)
-      return if identifier.empty?
+    def find_user(body = request.request_parameters)
+      username = body['username']
+      return database.users.find_by(username:) if username.is_a?(String) && !username.empty?
 
-      database.users.find_by(email: identifier.downcase) || database.users.find_by(username: identifier)
+      address = body['email']
+      database.users.find_by(email: address.strip.downcase) if address.is_a?(String) && address.present?
     end
 
     def change_password

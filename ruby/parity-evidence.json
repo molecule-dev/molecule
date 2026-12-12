@@ -430,7 +430,12 @@
       "lib/molecule/rails/account_validation.rb",
       "lib/molecule/rails/recovery_controller.rb",
       "lib/molecule/rails/recovery_email.rb",
-      "lib/molecule/rails/database.rb"
+      "lib/molecule/rails/database.rb",
+      "lib/molecule/rails/account_limits.rb",
+      "lib/molecule/rails/factor_controller.rb",
+      "lib/molecule/rails/factor_credentials.rb",
+      "lib/molecule/rails/factor_login.rb",
+      "lib/molecule/rails/login_credentials.rb"
     ],
     "checks": [
       {
@@ -462,6 +467,36 @@
         "mode": "contract",
         "case": "RailsTest#test_expired_recovery",
         "path": "test/recovery_test.rb"
+      },
+      {
+        "mode": "published-npm",
+        "case": "RailsTest#test_factor_login",
+        "path": "test/factors_test.rb"
+      },
+      {
+        "mode": "published-npm",
+        "case": "RailsTest#test_factor_errors",
+        "path": "test/factors_test.rb"
+      },
+      {
+        "mode": "published-npm",
+        "case": "RailsTest#test_account_quota",
+        "path": "test/factors_test.rb"
+      },
+      {
+        "mode": "published-npm",
+        "case": "RailsTest#test_nested_credentials",
+        "path": "test/factors_test.rb"
+      },
+      {
+        "mode": "contract",
+        "case": "RailsTest#test_reset_challenge",
+        "path": "test/factors_test.rb"
+      },
+      {
+        "mode": "contract",
+        "case": "RailsTest#test_factor_unavailable",
+        "path": "test/factors_test.rb"
       }
     ]
   },

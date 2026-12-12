@@ -9,6 +9,7 @@ require_relative 'rails/presence'
 require_relative 'rails/base_controller'
 require_relative 'rails/users_controller'
 require_relative 'rails/recovery_controller'
+require_relative 'rails/factor_controller'
 require_relative 'rails/comments_controller'
 
 Molecule::Engine.routes.append do
@@ -17,6 +18,7 @@ Molecule::Engine.routes.append do
   post '/users/log-in', to: 'molecule/users#login'
   post '/users/forgot-password', to: 'molecule/recovery#forgot'
   post '/users/reset-password', to: 'molecule/recovery#reset'
+  post '/users/:id/verify-two-factor', to: 'molecule/factor#verify'
   post '/users/logout', to: 'molecule/users#logout'
   get '/users/:id', to: 'molecule/users#show'
   patch '/users/:id', to: 'molecule/users#update'

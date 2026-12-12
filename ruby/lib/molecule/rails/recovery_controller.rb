@@ -39,10 +39,6 @@ module Molecule
 
     private
 
-    def limit_attempts
-      head :too_many_requests unless permitted_request?("auth:#{request.remote_ip}", 30)
-    end
-
     def account(address)
       database.users.find_by(email: address.strip.downcase) if address.is_a?(String) && address.present?
     end

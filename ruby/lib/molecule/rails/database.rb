@@ -18,7 +18,7 @@ module Molecule
 
       def profile
         attributes.slice('id', 'username', 'email', 'name').merge(
-          createdAt: created_at.iso8601(3), updatedAt: updated_at.iso8601(3)
+          twoFactorEnabled: two_factor_enabled, createdAt: created_at.iso8601(3), updatedAt: updated_at.iso8601(3)
         )
       end
     end
@@ -46,6 +46,7 @@ module Molecule
       Record.connection_pool.with_connection do |db|
         create_users(db) unless db.table_exists?(User.table_name)
         prepare_recovery(db)
+        prepare_factors(db)
         create_devices(db) unless db.table_exists?(Device.table_name)
         create_comments(db) unless db.table_exists?(Comment.table_name)
       end
@@ -56,6 +57,17 @@ module Molecule
     def comments = Comment
 
     private
+
+    def prepare_factors(db)
+      table = User.table_name
+      { active_factor: :text, pending_factor: :text, factor_step: :bigint }.each do |column, type|
+        db.add_column(table, column, type) unless db.column_exists?(table, column)
+      end
+      unless db.column_exists?(table, :two_factor_enabled)
+        db.add_column(table, :two_factor_enabled, :boolean, null: false, default: false)
+      end
+      User.reset_column_information
+    end
 
     def prepare_recovery(db)
       table = User.table_name

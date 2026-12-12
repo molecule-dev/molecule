@@ -2,6 +2,7 @@
 
 require 'action_controller/railtie'
 require_relative 'session_cookies'
+require_relative 'account_limits'
 require_relative '../quota_headers'
 
 module Molecule
@@ -9,6 +10,7 @@ module Molecule
   class BaseController < ActionController::API
     include ActionController::Cookies
     include SessionCookies
+    include AccountLimits
 
     before_action :check_origin
     before_action :authenticate
