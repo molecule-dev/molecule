@@ -33,6 +33,7 @@ require_relative 'providers/vector/chroma'
 require_relative 'providers/queue'
 require_relative 'providers/analytics'
 require_relative 'providers/secrets'
+require_relative 'providers/vault'
 require_relative 'providers/email'
 require_relative 'providers/capture_network'
 require_relative 'providers/console'
@@ -116,6 +117,7 @@ module Molecule
       'emails-sendgrid' => [:email, -> { SendGrid.new }],
       'emails-mailgun' => [:email, -> { Mailgun.new }],
       'secrets-env' => [:secrets, -> { Environment.new }],
+      'secrets-molecule' => [:secrets, -> { Vault.new }],
       'secrets-doppler' => [:secrets, -> { Doppler.new }]
     }.merge(Transcripts::FACTORIES).merge(Chat::VENDORS.keys.to_h do |name|
                                             ["ai-#{name}", [:ai, lambda {

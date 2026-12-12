@@ -3818,5 +3818,26 @@
         "case": "HostedTest#test_brave"
       }
     ]
+  },
+  "@molecule/api-secrets-molecule": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/vault.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/vault_test.rb",
+        "case": "VaultTest#test_reference"
+      },
+      {
+        "mode": "contract",
+        "path": "test/vault_test.rb",
+        "case": "VaultTest#test_sync"
+      },
+      {
+        "mode": "contract",
+        "path": "test/vault_test.rb",
+        "case": "VaultTest#test_concurrent_denial"
+      }
+    ]
   }
 }
