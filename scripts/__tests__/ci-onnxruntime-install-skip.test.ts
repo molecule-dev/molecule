@@ -72,6 +72,7 @@ describe('CI npm installs do not download onnxruntime CUDA binaries', () => {
     expect(withCi.map(({ name }) => name).sort()).toEqual([
       'ci.yml',
       'hono-runtime.yml',
+      'nestjs-runtime.yml',
       'release.yml',
     ])
   })
