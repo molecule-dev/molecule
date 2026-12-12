@@ -40,7 +40,7 @@ for (const [name, provider] of Object.entries({ workspace, memory, redis })) {
     ['check', 'a'],
   ]
   if (name === 'redis') ops.push(['consume', 'a', 1001, { max: 1001 }])
-  if (name === 'workspace')
+  if (name === 'workspace' || name === 'memory')
     ops.push(
       ['consume', 'long', 2, { windowMs: 15000, max: 3 }],
       ['wait', 3000],

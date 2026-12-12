@@ -2282,7 +2282,7 @@
     "version": "1.1.2",
     "sha256": "6a8ad6b457e72f86d5ed6317e721ba5c58314b3f2156d42722b33b236d99c780",
     "dependencies": ["@molecule/api-rate-limit"],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-rate-limit-redis": {
     "group": "bonds",
@@ -3785,7 +3785,7 @@
       "@molecule/api-locales-resource",
       "@molecule/api-utilities-validation"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-server-default-express": {
     "group": "infrastructure",
@@ -5216,7 +5216,7 @@
     "version": "1.0.5",
     "sha256": "ea26574c667a030392c85c1b76eb94a4713d904f031b4b67dcb646560273e9c4",
     "dependencies": [],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-video-render": {
     "group": "utilities",
