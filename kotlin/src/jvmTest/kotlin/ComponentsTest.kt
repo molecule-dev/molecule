@@ -3475,4 +3475,186 @@ class ComponentsTest {
     compose.onNodeWithText("Journal").performClick()
     compose.runOnIdle { assertEquals(listOf("save true", "save true", "open"), calls) }
   }
+
+  @Test fun contactFormKeepsInvalidInputLocalAndRetainsFieldsUntilRetrySucceeds() {
+    val attempts = mutableListOf<ContactValues>()
+    val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+    screen {
+      MoleculeContactForm({
+        attempts.add(it)
+        if (attempts.size == 1) error("Please retry")
+        gate.await()
+      }, successContent = { Text("Received") }, extraFields = { Text("Contact preference") })
+    }
+    compose.onNodeWithText("Name").performTextReplacement("Sky")
+    compose.onNodeWithText("Email").performTextReplacement("invalid")
+    compose.onNodeWithText("Message").performTextReplacement("Hello")
+    compose.onNodeWithText("Send message").assertIsNotEnabled()
+    compose.onNodeWithText("Email").performTextReplacement("sky@example.org")
+    compose.onNodeWithText("Send message").performClick()
+    compose.onNodeWithText("Please retry").assertExists()
+    compose.onNodeWithText("Contact preference").assertExists()
+    compose.onNodeWithText("Send message").performClick()
+    compose.onNodeWithText("Sending…").assertIsNotEnabled()
+    gate.complete(Unit)
+    compose.onNodeWithText("Received").assertExists()
+    compose.runOnIdle { assertEquals(List(2) { ContactValues("Sky", "sky@example.org", "Hello") }, attempts) }
+  }
+
+  @Test fun onboardingSkipsWithoutCompletionAndFinishesBeforeClosing() {
+    var open by mutableStateOf(true)
+    val events = mutableListOf<String>()
+    screen {
+      MoleculeOnboardingModal(
+        open,
+        {
+          events.add("close")
+          open = false
+        },
+        listOf(
+          OnboardingStep("first", "Start", { Text("Intro") }, { Text("Cover") }),
+          OnboardingStep("second", "Finish", { Text("Last step") }),
+        ),
+        onComplete = { events.add("complete") },
+      )
+    }
+    compose.onNodeWithText("Cover").assertExists()
+    compose.onNodeWithText("Skip").performClick()
+    compose.runOnIdle {
+      assertEquals(listOf("close"), events)
+      open = true
+    }
+    compose.onNodeWithText("Next").performClick()
+    compose.onNodeWithText("Skip").assertDoesNotExist()
+    compose.onNodeWithText("Back").performClick()
+    compose.onNodeWithText("Intro").assertExists()
+    compose.onNodeWithText("Next").performClick()
+    compose.onNodeWithText("Get started").performClick()
+    compose.runOnIdle { assertEquals(listOf("close", "complete", "close"), events) }
+  }
+
+  @Test fun embedSubstitutionLeavesUnknownTagsAndNotifiesOnlyAfterClipboardSuccess() {
+    var copied: String? = null
+    var written: String? = null
+    var fail = true
+    val clipboard =
+      object : Clipboard {
+        override suspend fun write(value: String) {
+          if (fail) error("denied")
+          written = value
+        }
+
+        override suspend fun read() = written
+      }
+    var values by mutableStateOf(EmbedValues.pixels(120, 80))
+    screen {
+      MoleculeEmbedSnippet("{{ width }} {{height}} {{theme}} {{unknown}}", clipboard, values, {
+        values = it
+      }, widthControl = true, themeControl = true, onCopy = {
+        copied =
+          it
+      })
+    }
+    compose.onNodeWithText("120px 80px  {{unknown}}").assertExists()
+    compose.onNodeWithText("Width").performTextReplacement("100%")
+    compose.onNodeWithText("Theme").performClick()
+    compose.onNodeWithText("Dark").performClick()
+    compose.onNodeWithText("Copy").performClick()
+    compose.onNodeWithText("Unable to copy").assertExists()
+    compose.runOnIdle {
+      assertEquals(null, copied)
+      fail = false
+    }
+    compose.onNodeWithText("Copy").performClick()
+    compose.onNodeWithText("Copied!").assertExists()
+    compose.runOnIdle {
+      assertEquals("100% 80px dark {{unknown}}", written)
+      assertEquals(written, copied)
+    }
+  }
+
+  @Test fun wordCloudShowsEmptyStateThenReportsOriginalWord() {
+    val word = CloudWord("Cloud", 8.0)
+    var picked: CloudWord? = null
+    var words by mutableStateOf(emptyList<CloudWord>())
+    screen { MoleculeWordCloud(words, onWordClick = { picked = it }) }
+    compose.onNodeWithText("No words to display").assertExists()
+    compose.runOnIdle { words = listOf(word) }
+    compose.onNodeWithText("Cloud").performClick()
+    compose.runOnIdle { kotlin.test.assertTrue(picked === word) }
+  }
+
+  @Test fun diffSplitRendersContextInBothPanesAndHidesLineNumbers() {
+    var split by mutableStateOf(false)
+    screen { MoleculeDiffViewer("Header\nold", "Header\nnew", split, !split, "sample.txt") }
+    compose.onNodeWithText("sample.txt").assertExists()
+    compose.onNodeWithText("Header").assertExists()
+    compose.onNodeWithText("3").assertExists()
+    compose.runOnIdle { split = true }
+    compose.onAllNodesWithText("Header").assertCountEquals(2)
+    compose.onNodeWithText("1").assertDoesNotExist()
+    compose.onNodeWithText("old").assertExists()
+    compose.onNodeWithText("new").assertExists()
+    compose.onNodeWithText("+").assertExists()
+    compose.onNodeWithText("-").assertExists()
+  }
+
+  @Test fun editorPreservesCanvasAcrossPanelMovesAndSeparatesDisabledActionsAndLinks() {
+    var left by mutableStateOf(false)
+    var opened by mutableStateOf(true)
+    val calls = mutableListOf<String>()
+    screen {
+      MoleculeEditorLayout(topBar = {
+        MoleculeEditorToolbar(
+          "Document",
+          { calls.add(it) },
+          primary = listOf(EditorAction(MenuAction("save", "Save") { calls.add("save") }, ActionVariant.Solid)),
+          secondary =
+            listOf(
+              EditorAction(MenuAction("help", "Help", href = "/help")),
+              EditorAction(
+                MenuAction("locked", "Locked", disabled = true) {
+                  calls.add("unexpected")
+                },
+              ),
+            ),
+          badge = { Text("Draft") },
+        )
+      }, sidePanel = { Text("Layers") }, panelOpen = opened, panelOnLeft = left) { Text("Artboard") }
+    }
+
+    fun x(label: String) =
+      compose
+        .onNodeWithText(label)
+        .fetchSemanticsNode()
+        .boundsInRoot.left
+    kotlin.test.assertTrue(x("Artboard") < x("Layers"))
+    compose.runOnIdle { left = true }
+    kotlin.test.assertTrue(x("Artboard") > x("Layers"))
+    compose.onNodeWithText("Save").performClick()
+    compose.onNodeWithText("Locked").assertIsNotEnabled()
+    compose.onNodeWithText("Help").performClick()
+    compose.runOnIdle {
+      opened = false
+      assertEquals(listOf("save", "/help"), calls)
+    }
+    compose.onNodeWithText("Layers").assertDoesNotExist()
+    compose.onNodeWithText("Draft").assertExists()
+    compose.onNodeWithText("Artboard").assertExists()
+  }
+
+  @Test fun drawingToolbarReportsTheChosenIdAndStacksToolsVertically() {
+    var current by mutableStateOf("pen")
+    screen {
+      MoleculeDrawingToolbar(listOf(EditorTool("pen", "Pen"), EditorTool("box", "Box")), current, {
+        current = it
+      }, vertical = true) { Text("Extra") }
+    }
+    val pen = compose.onNodeWithContentDescription("Pen").assertIsSelected()
+    val box = compose.onNodeWithContentDescription("Box")
+    kotlin.test.assertTrue(pen.fetchSemanticsNode().boundsInRoot.top < box.fetchSemanticsNode().boundsInRoot.top)
+    box.performClick().assertIsSelected()
+    compose.onNodeWithText("Extra").assertExists()
+    compose.runOnIdle { assertEquals("box", current) }
+  }
 }

@@ -2354,6 +2354,61 @@
     "sourceSha256": "617d013b53e4b36949901b22fa7ae61b4ef21b47dcd9f2014bbd097d76a963b1",
     "status": "verified"
   },
+  "@molecule/app-contact-form-angular": {
+    "evidence": [
+      {
+        "case": "contactFormKeepsInvalidInputLocalAndRetainsFieldsUntilRetrySucceeds",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/ContactForm.kt"],
+    "sourceSha256": "47890994c61daecd4ca3a4e504058a85bc34919ce7f4c9a8c0a1f249fef6346d",
+    "status": "verified"
+  },
+  "@molecule/app-contact-form-react": {
+    "evidence": [
+      {
+        "case": "contactFormKeepsInvalidInputLocalAndRetainsFieldsUntilRetrySucceeds",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/ContactForm.kt"],
+    "sourceSha256": "db42744c4afcab765f2bb90e6bf656d9760e93535a9999fa29f7ee57fb602adc",
+    "status": "verified"
+  },
+  "@molecule/app-contact-form-solid": {
+    "evidence": [
+      {
+        "case": "contactFormKeepsInvalidInputLocalAndRetainsFieldsUntilRetrySucceeds",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/ContactForm.kt"],
+    "sourceSha256": "6bd4df95a0fa576c2f072992f9010d95a6d20e2dc2040fbe1d51edf192e00509",
+    "status": "verified"
+  },
+  "@molecule/app-contact-form-svelte": {
+    "evidence": [
+      {
+        "case": "contactFormKeepsInvalidInputLocalAndRetainsFieldsUntilRetrySucceeds",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/ContactForm.kt"],
+    "sourceSha256": "438b67e325ac566447ccdd750f22eca148189c03960e9f33efe1ff8894637454",
+    "status": "verified"
+  },
+  "@molecule/app-contact-form-vue": {
+    "evidence": [
+      {
+        "case": "contactFormKeepsInvalidInputLocalAndRetainsFieldsUntilRetrySucceeds",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/ContactForm.kt"],
+    "sourceSha256": "d719313a1471d4ab38e19bcd7db8d0a58c00a42ede67124a4cf247d4fa772384",
+    "status": "verified"
+  },
   "@molecule/app-cookie-banner-angular": {
     "evidence": [
       {
@@ -3121,6 +3176,81 @@
     "sourceSha256": "1ffd75cb63eba2c7991db16886dd8ddfed1ef69a415c48d19d7961e5c576e086",
     "status": "verified"
   },
+  "@molecule/app-diff-viewer-angular": {
+    "evidence": [
+      {
+        "case": "diffSplitRendersContextInBothPanesAndHidesLineNumbers",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "repeatedLinesTiesAndLongRowsReconstructBothInputs",
+        "class": "dev.molecule.DiffViewerTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DiffViewer.kt"],
+    "sourceSha256": "810160fbba8a7b36305ea9a4c59541b5ed7b4a390b65ca0f675b85d346f7c992",
+    "status": "verified"
+  },
+  "@molecule/app-diff-viewer-react": {
+    "evidence": [
+      {
+        "case": "diffSplitRendersContextInBothPanesAndHidesLineNumbers",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "repeatedLinesTiesAndLongRowsReconstructBothInputs",
+        "class": "dev.molecule.DiffViewerTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DiffViewer.kt"],
+    "sourceSha256": "7d388a7274c3954dcfcb46f2aa9e07bc6f3deb1e5cc3a0879393c21832b925b9",
+    "status": "verified"
+  },
+  "@molecule/app-diff-viewer-solid": {
+    "evidence": [
+      {
+        "case": "diffSplitRendersContextInBothPanesAndHidesLineNumbers",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "repeatedLinesTiesAndLongRowsReconstructBothInputs",
+        "class": "dev.molecule.DiffViewerTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DiffViewer.kt"],
+    "sourceSha256": "4b29d923eda630f180b4a415bd725d592d9345bbb1d001d1f54882a4a72fbbce",
+    "status": "verified"
+  },
+  "@molecule/app-diff-viewer-svelte": {
+    "evidence": [
+      {
+        "case": "diffSplitRendersContextInBothPanesAndHidesLineNumbers",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "repeatedLinesTiesAndLongRowsReconstructBothInputs",
+        "class": "dev.molecule.DiffViewerTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DiffViewer.kt"],
+    "sourceSha256": "713d6ad672e2b67186431a7925c54c6014f9f0cf654ef821c7ffa26b48adfa77",
+    "status": "verified"
+  },
+  "@molecule/app-diff-viewer-vue": {
+    "evidence": [
+      {
+        "case": "diffSplitRendersContextInBothPanesAndHidesLineNumbers",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "repeatedLinesTiesAndLongRowsReconstructBothInputs",
+        "class": "dev.molecule.DiffViewerTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/DiffViewer.kt"],
+    "sourceSha256": "eb53ebb95120bd7664f959ce68217a2198a022a3489e241204a6e266ee8e6058",
+    "status": "verified"
+  },
   "@molecule/app-drag-drop": {
     "evidence": [
       {
@@ -3143,6 +3273,246 @@
       "src/commonMain/kotlin/Bonds.kt"
     ],
     "status": "partial"
+  },
+  "@molecule/app-drawing-toolbar-angular": {
+    "evidence": [
+      {
+        "case": "drawingToolbarReportsTheChosenIdAndStacksToolsVertically",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/EditorChrome.kt", "src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "d6e2d5127a7ab364b1a0be6c43141155a7befcb2d5450c7421e43329b2251c97",
+    "status": "verified"
+  },
+  "@molecule/app-drawing-toolbar-react": {
+    "evidence": [
+      {
+        "case": "drawingToolbarReportsTheChosenIdAndStacksToolsVertically",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/EditorChrome.kt", "src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "655e5982ccbb4fdb533cbd0960b72d48d32eab352f93f15a117f8749f984c996",
+    "status": "verified"
+  },
+  "@molecule/app-drawing-toolbar-solid": {
+    "evidence": [
+      {
+        "case": "drawingToolbarReportsTheChosenIdAndStacksToolsVertically",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/EditorChrome.kt", "src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "3e96b76c202f7a643b0c74c97988d68a87b1fa63826b45a3d9969e966de5ed9c",
+    "status": "verified"
+  },
+  "@molecule/app-drawing-toolbar-svelte": {
+    "evidence": [
+      {
+        "case": "drawingToolbarReportsTheChosenIdAndStacksToolsVertically",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/EditorChrome.kt", "src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "336ab09bf88d2893c2ef6e015193c522726f0fca5856a723c44d904abad65f82",
+    "status": "verified"
+  },
+  "@molecule/app-drawing-toolbar-vue": {
+    "evidence": [
+      {
+        "case": "drawingToolbarReportsTheChosenIdAndStacksToolsVertically",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/EditorChrome.kt", "src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "71c01cb1b913696b9bde633af1bb127f8b9e1466afd3a2de410f3f69dd90b661",
+    "status": "verified"
+  },
+  "@molecule/app-editor-layout-angular": {
+    "evidence": [
+      {
+        "case": "editorPreservesCanvasAcrossPanelMovesAndSeparatesDisabledActionsAndLinks",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/EditorChrome.kt", "src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "9a3fb776a4b8ba948c8c73eaa6922e08b31058a95147fbe3b2c703eda0919459",
+    "status": "verified"
+  },
+  "@molecule/app-editor-layout-react": {
+    "evidence": [
+      {
+        "case": "editorPreservesCanvasAcrossPanelMovesAndSeparatesDisabledActionsAndLinks",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/EditorChrome.kt", "src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "f1096fe68b4d4795e1399da5e03781cc450470beb50cd3041c059f235261d70d",
+    "status": "verified"
+  },
+  "@molecule/app-editor-layout-solid": {
+    "evidence": [
+      {
+        "case": "editorPreservesCanvasAcrossPanelMovesAndSeparatesDisabledActionsAndLinks",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/EditorChrome.kt", "src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "757efd1b3217c2ce9fd3e747ecb71a20c3fcd99d660a42f43057dc008ac41806",
+    "status": "verified"
+  },
+  "@molecule/app-editor-layout-svelte": {
+    "evidence": [
+      {
+        "case": "editorPreservesCanvasAcrossPanelMovesAndSeparatesDisabledActionsAndLinks",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/EditorChrome.kt", "src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "6f237be46f11d55545d92a1656536a714bcac9cc165d2d44a0d8c49d9af73cf4",
+    "status": "verified"
+  },
+  "@molecule/app-editor-layout-vue": {
+    "evidence": [
+      {
+        "case": "editorPreservesCanvasAcrossPanelMovesAndSeparatesDisabledActionsAndLinks",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/EditorChrome.kt", "src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "53bb53fbccdfe7f73ba1ddeefc42fd4aeefd78974fe6de88d794e5476203652e",
+    "status": "verified"
+  },
+  "@molecule/app-editor-toolbar-angular": {
+    "evidence": [
+      {
+        "case": "editorPreservesCanvasAcrossPanelMovesAndSeparatesDisabledActionsAndLinks",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/EditorChrome.kt", "src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "5c596a39884d9c5042357fc176db3487ef771ca2a230be5249a6f84678451c74",
+    "status": "verified"
+  },
+  "@molecule/app-editor-toolbar-react": {
+    "evidence": [
+      {
+        "case": "editorPreservesCanvasAcrossPanelMovesAndSeparatesDisabledActionsAndLinks",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/EditorChrome.kt", "src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "c34debb9927172ec8422f9d9299948c370458e30a7c8d6c5bd75212d3deef697",
+    "status": "verified"
+  },
+  "@molecule/app-editor-toolbar-solid": {
+    "evidence": [
+      {
+        "case": "editorPreservesCanvasAcrossPanelMovesAndSeparatesDisabledActionsAndLinks",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/EditorChrome.kt", "src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "edc959c53ebcd61d4810a2e826b9aa759124d7bb5c7bfcf870b9225afea9aa56",
+    "status": "verified"
+  },
+  "@molecule/app-editor-toolbar-svelte": {
+    "evidence": [
+      {
+        "case": "editorPreservesCanvasAcrossPanelMovesAndSeparatesDisabledActionsAndLinks",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/EditorChrome.kt", "src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "43022e5677e64adeb9849017a4a9ca8797f2d8e9b204623f266180d99dde9e13",
+    "status": "verified"
+  },
+  "@molecule/app-editor-toolbar-vue": {
+    "evidence": [
+      {
+        "case": "editorPreservesCanvasAcrossPanelMovesAndSeparatesDisabledActionsAndLinks",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/EditorChrome.kt", "src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "507bc258bcce7abed2a1a2cfe98092bf3240ff64ea9d21293175f01ea211d6fb",
+    "status": "verified"
+  },
+  "@molecule/app-embed-snippet-angular": {
+    "evidence": [
+      {
+        "case": "embedSubstitutionLeavesUnknownTagsAndNotifiesOnlyAfterClipboardSuccess",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/EmbedSnippet.kt",
+      "src/commonMain/kotlin/Device.kt",
+      "src/commonMain/kotlin/Components.kt"
+    ],
+    "sourceSha256": "769c89508dcf96947836a432f46314e7a537c58feb4bef538b1483866d0f2153",
+    "status": "verified"
+  },
+  "@molecule/app-embed-snippet-react": {
+    "evidence": [
+      {
+        "case": "embedSubstitutionLeavesUnknownTagsAndNotifiesOnlyAfterClipboardSuccess",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/EmbedSnippet.kt",
+      "src/commonMain/kotlin/Device.kt",
+      "src/commonMain/kotlin/Components.kt"
+    ],
+    "sourceSha256": "43d110378a7922af96a55f9f9038265202379a47a726eedb592fa12870a990cd",
+    "status": "verified"
+  },
+  "@molecule/app-embed-snippet-solid": {
+    "evidence": [
+      {
+        "case": "embedSubstitutionLeavesUnknownTagsAndNotifiesOnlyAfterClipboardSuccess",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/EmbedSnippet.kt",
+      "src/commonMain/kotlin/Device.kt",
+      "src/commonMain/kotlin/Components.kt"
+    ],
+    "sourceSha256": "ae4503cecc052fd28150ff5def9ca1001d0c7e76aef9b072c87c9ae02ab18846",
+    "status": "verified"
+  },
+  "@molecule/app-embed-snippet-svelte": {
+    "evidence": [
+      {
+        "case": "embedSubstitutionLeavesUnknownTagsAndNotifiesOnlyAfterClipboardSuccess",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/EmbedSnippet.kt",
+      "src/commonMain/kotlin/Device.kt",
+      "src/commonMain/kotlin/Components.kt"
+    ],
+    "sourceSha256": "779029ff92da7735ac95c8e561fc4096db8c5135000779cd4b692ffd842bf5a7",
+    "status": "verified"
+  },
+  "@molecule/app-embed-snippet-vue": {
+    "evidence": [
+      {
+        "case": "embedSubstitutionLeavesUnknownTagsAndNotifiesOnlyAfterClipboardSuccess",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/EmbedSnippet.kt",
+      "src/commonMain/kotlin/Device.kt",
+      "src/commonMain/kotlin/Components.kt"
+    ],
+    "sourceSha256": "384e85d9297fa2463d5d2d495f3f1d054d6cf31e35803c43aeacd6c8a202e777",
+    "status": "verified"
   },
   "@molecule/app-emoji-reactions-angular": {
     "evidence": [
@@ -9717,6 +10087,61 @@
     "sourceSha256": "bc8a70ea2bfb36fb6e338f05f2c80d3141b77b191bcd6073da96a5adee4205e3",
     "status": "verified"
   },
+  "@molecule/app-onboarding-modal-angular": {
+    "evidence": [
+      {
+        "case": "onboardingSkipsWithoutCompletionAndFinishesBeforeClosing",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/ContactForm.kt"],
+    "sourceSha256": "6db85aca41c8a160ca4e787b8690048606f8f7c7deac2af65ee942b5d9ccbd02",
+    "status": "verified"
+  },
+  "@molecule/app-onboarding-modal-react": {
+    "evidence": [
+      {
+        "case": "onboardingSkipsWithoutCompletionAndFinishesBeforeClosing",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/ContactForm.kt"],
+    "sourceSha256": "bca982654fce8f0a4326bb495f299f62d80bdbbd1b902ff888c953ec8fa9e3f3",
+    "status": "verified"
+  },
+  "@molecule/app-onboarding-modal-solid": {
+    "evidence": [
+      {
+        "case": "onboardingSkipsWithoutCompletionAndFinishesBeforeClosing",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/ContactForm.kt"],
+    "sourceSha256": "7f9b7bab348fc9d13c3cd8a6e7bc098ff7659e96fc5832dd1e8b4fd2ccb140a6",
+    "status": "verified"
+  },
+  "@molecule/app-onboarding-modal-svelte": {
+    "evidence": [
+      {
+        "case": "onboardingSkipsWithoutCompletionAndFinishesBeforeClosing",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/ContactForm.kt"],
+    "sourceSha256": "fb4a9497c4d587f7acbc69d23c509bc0552d86fb2eb34ad0c34e8b2ce0848ecc",
+    "status": "verified"
+  },
+  "@molecule/app-onboarding-modal-vue": {
+    "evidence": [
+      {
+        "case": "onboardingSkipsWithoutCompletionAndFinishesBeforeClosing",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/ContactForm.kt"],
+    "sourceSha256": "5827b377776d5f93b9aa56f5f4df32a5d90eae5a559251784cc96c4edfc73c48",
+    "status": "verified"
+  },
   "@molecule/app-order-timeline-angular": {
     "evidence": [
       {
@@ -13569,6 +13994,81 @@
       "src/commonMain/kotlin/DetailViews.kt"
     ],
     "sourceSha256": "29f8d3908a377f392023df85ef4e294c05a3d86c1f9797bcbfc0c68590421841",
+    "status": "verified"
+  },
+  "@molecule/app-word-cloud-angular": {
+    "evidence": [
+      {
+        "case": "wordCloudShowsEmptyStateThenReportsOriginalWord",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "spiralPackingOrdersByValueFitsBoundsRotatesAndSkipsOversizedWords",
+        "class": "dev.molecule.WordCloudTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/WordCloud.kt"],
+    "sourceSha256": "2dd376f4aedf12bc260fb63f580881ccf4e46720663875938600a534df0d3b28",
+    "status": "verified"
+  },
+  "@molecule/app-word-cloud-react": {
+    "evidence": [
+      {
+        "case": "wordCloudShowsEmptyStateThenReportsOriginalWord",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "spiralPackingOrdersByValueFitsBoundsRotatesAndSkipsOversizedWords",
+        "class": "dev.molecule.WordCloudTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/WordCloud.kt"],
+    "sourceSha256": "d04c72557901e8b4b496fb8ed6ac8bd015325a86df542cafc2ea2a277e1d7fe1",
+    "status": "verified"
+  },
+  "@molecule/app-word-cloud-solid": {
+    "evidence": [
+      {
+        "case": "wordCloudShowsEmptyStateThenReportsOriginalWord",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "spiralPackingOrdersByValueFitsBoundsRotatesAndSkipsOversizedWords",
+        "class": "dev.molecule.WordCloudTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/WordCloud.kt"],
+    "sourceSha256": "bb238c566348853dde4c75b382c7339704c5863884b860c64c2f1d5f1019ec3b",
+    "status": "verified"
+  },
+  "@molecule/app-word-cloud-svelte": {
+    "evidence": [
+      {
+        "case": "wordCloudShowsEmptyStateThenReportsOriginalWord",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "spiralPackingOrdersByValueFitsBoundsRotatesAndSkipsOversizedWords",
+        "class": "dev.molecule.WordCloudTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/WordCloud.kt"],
+    "sourceSha256": "73571bcab85f5b882aadce85c1de3b5300d1798c7c4acde9322d9683950f92cc",
+    "status": "verified"
+  },
+  "@molecule/app-word-cloud-vue": {
+    "evidence": [
+      {
+        "case": "wordCloudShowsEmptyStateThenReportsOriginalWord",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "spiralPackingOrdersByValueFitsBoundsRotatesAndSkipsOversizedWords",
+        "class": "dev.molecule.WordCloudTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/WordCloud.kt"],
+    "sourceSha256": "1c2862974791da38737a02ff60f53a9bdc8ba2193a3565a4c0e3b92285a68218",
     "status": "verified"
   }
 }
