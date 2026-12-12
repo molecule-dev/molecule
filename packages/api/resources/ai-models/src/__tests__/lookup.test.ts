@@ -1200,11 +1200,25 @@ const INTENTIONAL_FAMILY_OVERLAPS: { older: string; newer: string; why: string }
       'astra is the flagship tier ($8/$40).',
   },
   {
+    older: 'gpt-6.2-sol',
+    newer: 'gpt-6.3-astra-healthcare',
+    why:
+      "OpenAI's coding & agentic tier ($2/$10); GPT-6.3 ships no sol-tier id — " +
+      'astra-healthcare is a specialized flagship healthcare configuration ($8/$40).',
+  },
+  {
     older: 'gpt-6.1-terra',
     newer: 'gpt-6.3-astra',
     why:
       "OpenAI's balanced tier ($1/$5); GPT-6.3 ships no terra-tier id — " +
       'astra is the flagship tier ($8/$40).',
+  },
+  {
+    older: 'gpt-6.1-terra',
+    newer: 'gpt-6.3-astra-healthcare',
+    why:
+      "OpenAI's balanced tier ($1/$5); GPT-6.3 ships no terra-tier id — " +
+      'astra-healthcare is a specialized flagship healthcare configuration ($8/$40).',
   },
   {
     older: 'gpt-6.1-terra',
@@ -1217,6 +1231,13 @@ const INTENTIONAL_FAMILY_OVERLAPS: { older: string; newer: string; why: string }
     older: 'gpt-6-luna',
     newer: 'gpt-6.3-astra',
     why: "OpenAI's cheap tier ($0.10/$0.50); GPT-6.3 ships no luna-tier id.",
+  },
+  {
+    older: 'gpt-6-luna',
+    newer: 'gpt-6.3-astra-healthcare',
+    why:
+      "OpenAI's cheap tier ($0.10/$0.50); GPT-6.3 ships no luna-tier id — " +
+      'astra-healthcare is a specialized flagship healthcare configuration ($8/$40).',
   },
   {
     older: 'gpt-6-luna',
@@ -1419,6 +1440,34 @@ describe('resolveSelectableModelId', () => {
     })
     expect(astra!.rejectsForcedToolChoice).toBeUndefined()
     expect(astra!.toolsRequireReasoningOff).toBeUndefined()
+  })
+
+  it('carries gpt-6.3-astra-healthcare with verified pricing, effort levels, and temperature flag', () => {
+    const healthcare = getModel('gpt-6.3-astra-healthcare')
+    expect(healthcare).toMatchObject({
+      id: 'gpt-6.3-astra-healthcare',
+      provider: 'openai',
+      contextWindow: 1_000_000,
+      maxOutputTokens: 128_000,
+      supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+      defaultEffortLevel: 'medium',
+      rejectsTemperature: true,
+      supportsVision: true,
+      supportsPromptCaching: true,
+      supportsTools: true,
+      webSearchToolType: 'web_search',
+      webSearchPricePer1k: 10,
+      codeExecutionToolType: 'code_interpreter',
+      inputPricePerMTok: 8,
+      outputPricePerMTok: 40,
+      cacheReadPricePerMTok: 0.4,
+      cacheWritePricePerMTok: 10,
+      knowledgeCutoff: '2026-05-18',
+    })
+    expect(healthcare!.rejectsForcedToolChoice).toBeUndefined()
+    expect(healthcare!.toolsRequireReasoningOff).toBeUndefined()
+    expect(MODEL_IDS.has('gpt-6.3-astra-healthcare')).toBe(true)
+    expect(resolveSelectableModelId('gpt-6.3-astra-healthcare')).toBe('gpt-6.3-astra-healthcare')
   })
 
   it('returns a selectable id unchanged', () => {

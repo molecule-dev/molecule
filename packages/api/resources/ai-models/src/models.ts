@@ -348,6 +348,22 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   flagship tier, newer generation); gpt-6-astra repointed one hop to it. No
  *   GPT-6.3 sol, terra or luna id exists on the pricing page. Every other
  *   cataloged OpenAI entry and web search ($10/1k) are unchanged.)
+ *   (verified 2026-12-12 on developers.openai.com/api/docs/pricing.md
+ *   (#healthcare-model-configurations and Tools), /api/docs/changelog.md (Dec
+ *   11 entry), help.openai.com/en/articles/20001656-healthcare-model-configurations-in-the-openai-api,
+ *   and base /api/docs/models/gpt-6.3-astra.md: ADDED gpt-6.3-astra-healthcare
+ *   ($8/$40, cached $0.40 — 5% of input — 30m cache writes $10; promotional
+ *   pricing available at least through December 31, 2026 per pricing footnote,
+ *   no separate post-promo card published — re-verify after 2026-12-31; >272K
+ *   band $16/$60, cached $0.80, 30m writes $20 not modeled; inherits base
+ *   gpt-6.3-astra 1.05M ctx / 922K max input / 128K out, vision, and May 18
+ *   2026 knowledge cutoff; no standalone model page exists, 404). Live-probed
+ *   2026-12-12 on /v1/responses: effort low|medium|high|xhigh|max default
+ *   medium with NO 'none' (error names exactly those five) and 'minimal'
+ *   rejected with web_search; temperature → 400; forced tool_choice → 200;
+ *   vision image → 200; code_interpreter → 200; streaming web_search beside a
+ *   function tool ran a real web_search_call ($10/1k). Domain-specialized
+ *   healthcare configuration — does not supersede gpt-6.3-astra.)
  * - Google: https://ai.google.dev/gemini-api/docs/pricing (gemini-3.6-flash GA
  *   2026-07-21 $1.50/$7.50 supersedes 3.5-flash as the agentic flagship;
  *   gemini-3.1-pro-preview still the pro tier — "3.5 Pro" has NOT shipped as
@@ -1486,6 +1502,17 @@ export const MODELS: readonly ModelDefinition[] = [
   // tool_choice → 200. It supersedes gpt-6.2-astra (same flagship tier and
   // price); gpt-6-astra repoints one hop to it. No GPT-6.3 sol, terra or luna
   // id exists.
+  //
+  // gpt-6.3-astra-healthcare (released 2026-12-11, added 2026-12-12) is
+  // OpenAI's healthcare model configuration of gpt-6.3-astra on /v1/responses,
+  // pairing clinical instructions with a dedicated medical web-search index at
+  // the same $8/$40 card (cached $0.40, 30m writes $10; pricing page footnote:
+  // promotional pricing available at least through 2026-12-31, no higher
+  // post-promo rate published). Same live probe shape as gpt-6.3-astra: effort
+  // low|medium|high|xhigh|max default medium (no 'none'), temperature → 400,
+  // forced tool_choice → 200, vision → 200, code_interpreter → 200, streaming
+  // web_search beside a function tool emits web_search_call. Coexists with
+  // gpt-6.3-astra as a domain-specialized variant rather than superseding it.
   // ---------------------------------------------------------------------------
   {
     id: 'gpt-6.3-astra',
@@ -1515,6 +1542,42 @@ export const MODELS: readonly ModelDefinition[] = [
     webSearchPricePer1k: 10,
     codeExecutionToolType: 'code_interpreter',
     // Standard tier; >272K band ($16/$60, cached $0.80, 30m writes $20) not modeled.
+    inputPricePerMTok: 8,
+    outputPricePerMTok: 40,
+    cacheReadPricePerMTok: 0.4,
+    cacheWritePricePerMTok: 10,
+    knowledgeCutoff: '2026-05-18',
+  },
+  {
+    id: 'gpt-6.3-astra-healthcare',
+    provider: 'openai',
+    label: 'GPT-6.3 Astra Healthcare',
+    description: 'OpenAI flagship for healthcare — clinical reasoning with medical web search',
+    // Inherits base gpt-6.3-astra 1.05M (922K max input); floored to 1M like the other OpenAI entries.
+    contextWindow: 1_000_000,
+    maxOutputTokens: 128_000,
+    supportsThinking: true,
+    thinkingBudgetTokens: 16_000,
+    thinkingConfigurable: true,
+    // No 'none' on this model. All five levels verified accepted with tools +
+    // web_search on /v1/responses (2026-12-12) — the 'none' rejection's own
+    // error message lists exactly these values.
+    supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+    defaultEffortLevel: 'medium',
+    // temperature → 400 "Unsupported parameter: 'temperature' is not supported
+    // with this model." (probed live 2026-12-12).
+    rejectsTemperature: true,
+    supportsVision: true,
+    supportsPromptCaching: true,
+    supportsTools: true,
+    webSearchToolType: 'web_search',
+    // $10 per 1,000 web_search_call items (pricing page tool table);
+    // search-result tokens bill as input. Searches OpenAI's medical index.
+    webSearchPricePer1k: 10,
+    codeExecutionToolType: 'code_interpreter',
+    // Standard tier (promotional pricing available at least through 2026-12-31
+    // per pricing footnote; no separate post-promo card published); >272K band
+    // ($16/$60, cached $0.80, 30m writes $20) not modeled.
     inputPricePerMTok: 8,
     outputPricePerMTok: 40,
     cacheReadPricePerMTok: 0.4,
