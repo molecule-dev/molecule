@@ -66,7 +66,12 @@ class Translations extends ChangeNotifier {
     }
   }
 
-  Translations({this.loader = loadLocalePack});
+  Translations({this.loader = loadLocalePack, this.primaryLocale = 'en'})
+    : _locale = primaryLocale {
+    if (!languageNames.containsKey(primaryLocale))
+      throw ArgumentError.value(primaryLocale);
+  }
+  final String primaryLocale;
   final Future<LocalePack> Function(String) loader;
   final _content = <String, Future<Dictionary> Function(String)>{};
   final _loaded = <String, Dictionary>{};
@@ -91,10 +96,10 @@ class Translations extends ChangeNotifier {
   }
 
   int _revision = 0;
-  String _locale = 'en';
+  String _locale;
   String get locale => _locale;
   final _overrides = <String, Dictionary>{};
-  LocalePack _packs = {}, _english = {};
+  LocalePack _packs = {}, _primary = {};
   Dictionary _fallback = {};
   Dictionary _current = {};
 
@@ -115,7 +120,7 @@ class Translations extends ChangeNotifier {
         fallback: 'Locale "{{locale}}" not found',
       );
     }
-    final locale = _catalog.containsKey(code) ? code : 'en';
+    final locale = _catalog.containsKey(code) ? code : primaryLocale;
     final lazy = _catalog[locale]?.loader;
     if (lazy != null) {
       final task = _pending.putIfAbsent(locale, lazy);
@@ -129,10 +134,11 @@ class Translations extends ChangeNotifier {
       }
     }
     await initializeDateFormatting(locale);
-    final english = await loader('en');
+    final primaryCode = primaryLocale == 'es-MX' ? 'es' : primaryLocale;
+    final primary = await loader(primaryCode);
     final packCode = locale == 'es-MX' ? 'es' : locale;
-    final local = packCode == 'en'
-        ? english
+    final local = packCode == primaryCode
+        ? primary
         : supportedLocales.contains(packCode)
         ? await loader(packCode)
         : <String, Dictionary>{};
@@ -145,9 +151,9 @@ class Translations extends ChangeNotifier {
     _loaded
       ..clear()
       ..addEntries(content);
-    _english = english;
+    _primary = primary;
     _packs = local;
-    _fallback = {for (final dict in english.values) ...dict};
+    _fallback = {for (final dict in primary.values) ...dict};
     _current = {for (final dict in local.values) ...dict};
     _locale = locale;
     notifyListeners();
@@ -188,12 +194,13 @@ class Translations extends ChangeNotifier {
     final override = _overrides[language]?[key];
     if (override != null) return override;
     if (module == null) return (fallback ? _fallback : _current)[key];
-    if (fallback) return _english[module]?[key];
+    if (fallback) return _primary[module]?[key];
     return _loaded[module]?[key] ?? _packs[module]?[key];
   }
 
   bool exists(String key, {String? module}) =>
-      _read(key, module, _locale) != null || _read(key, module, 'en') != null;
+      _read(key, module, _locale) != null ||
+      _read(key, module, primaryLocale) != null;
   String translate(
     String key, {
     String? module,
@@ -219,8 +226,10 @@ class Translations extends ChangeNotifier {
 
     final template =
         lookup(_locale) ??
-        lookup('en') ??
-        (count == null ? null : pluralDefaults[getPluralForm(count, 'en')]) ??
+        lookup(primaryLocale) ??
+        (count == null
+            ? null
+            : pluralDefaults[getPluralForm(count, primaryLocale)]) ??
         defaultValue ??
         key;
     if (skipInterpolation || count == null && values.isEmpty) return template;

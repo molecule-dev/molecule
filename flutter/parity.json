@@ -2714,42 +2714,162 @@
       "source": "packages/app/infrastructure/bonds-default",
       "sourceSha256": "84ee0007b1587e1c4985ec2720c042da87ccdba56ab0c3d18d4925e968d5aa71",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/defaults.dart",
+        "packages/molecule_providers/lib/src/presentation.dart",
+        "packages/molecule_providers/lib/src/state.dart",
+        "packages/molecule_providers/lib/src/storage.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Default bonds install shared services once and preserve selected providers"
+        },
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Default session shares rotated credentials with HTTP and keeps later replacements on disposal"
+        },
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Bootstrap mounts after setup, reports restore errors asynchronously and never mounts on setup failure"
+        }
+      ]
     },
     "@molecule/app-bonds-default-angular": {
       "group": "infrastructure",
       "source": "packages/app/infrastructure/bonds-default-angular",
       "sourceSha256": "148de2475290c57e983800d2e8bb206d6927b968a7c47ea599df9a5ca139381a",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/defaults.dart",
+        "packages/molecule_providers/lib/src/presentation.dart",
+        "packages/molecule_providers/lib/src/state.dart",
+        "packages/molecule_providers/lib/src/storage.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Default bonds install shared services once and preserve selected providers"
+        },
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Default session shares rotated credentials with HTTP and keeps later replacements on disposal"
+        },
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Bootstrap mounts after setup, reports restore errors asynchronously and never mounts on setup failure"
+        }
+      ]
     },
     "@molecule/app-bonds-default-react": {
       "group": "infrastructure",
       "source": "packages/app/infrastructure/bonds-default-react",
       "sourceSha256": "42613466212822c4656170d4cae664ea59574a8a74193c71dc010b2f05f740c2",
       "version": "3.1.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/defaults.dart",
+        "packages/molecule_providers/lib/src/presentation.dart",
+        "packages/molecule_providers/lib/src/state.dart",
+        "packages/molecule_providers/lib/src/storage.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Default bonds install shared services once and preserve selected providers"
+        },
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Default session shares rotated credentials with HTTP and keeps later replacements on disposal"
+        },
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Bootstrap mounts after setup, reports restore errors asynchronously and never mounts on setup failure"
+        }
+      ]
     },
     "@molecule/app-bonds-default-solid": {
       "group": "infrastructure",
       "source": "packages/app/infrastructure/bonds-default-solid",
       "sourceSha256": "f77f07acd6712442974cad68480853f087ad374c1007420333bc182da234041c",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/defaults.dart",
+        "packages/molecule_providers/lib/src/presentation.dart",
+        "packages/molecule_providers/lib/src/state.dart",
+        "packages/molecule_providers/lib/src/storage.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Default bonds install shared services once and preserve selected providers"
+        },
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Default session shares rotated credentials with HTTP and keeps later replacements on disposal"
+        },
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Bootstrap mounts after setup, reports restore errors asynchronously and never mounts on setup failure"
+        }
+      ]
     },
     "@molecule/app-bonds-default-svelte": {
       "group": "infrastructure",
       "source": "packages/app/infrastructure/bonds-default-svelte",
       "sourceSha256": "ccf33a582ea73bbba91945b3b10b80a1c901f46b96ec1fe427cdc45079dd808e",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/defaults.dart",
+        "packages/molecule_providers/lib/src/presentation.dart",
+        "packages/molecule_providers/lib/src/state.dart",
+        "packages/molecule_providers/lib/src/storage.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Default bonds install shared services once and preserve selected providers"
+        },
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Default session shares rotated credentials with HTTP and keeps later replacements on disposal"
+        },
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Bootstrap mounts after setup, reports restore errors asynchronously and never mounts on setup failure"
+        }
+      ]
     },
     "@molecule/app-bonds-default-vue": {
       "group": "infrastructure",
       "source": "packages/app/infrastructure/bonds-default-vue",
       "sourceSha256": "c4fac51726cb40c6ae8a20245b86f69abfbd732229b5e95c1ca110be2fc11acb",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/defaults.dart",
+        "packages/molecule_providers/lib/src/presentation.dart",
+        "packages/molecule_providers/lib/src/state.dart",
+        "packages/molecule_providers/lib/src/storage.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Default bonds install shared services once and preserve selected providers"
+        },
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Default session shares rotated credentials with HTTP and keeps later replacements on disposal"
+        },
+        {
+          "path": "packages/molecule_providers/test/defaults_test.dart",
+          "case": "Bootstrap mounts after setup, reports restore errors asynchronously and never mounts on setup failure"
+        }
+      ]
     },
     "@molecule/app-breadcrumb-angular": {
       "group": "features",
@@ -10235,12 +10355,22 @@
       "source": "packages/app/features/i18n-default",
       "sourceSha256": "fbee4d279b990057b08254ef80220d2dae7a9ff7ec23f380f0641d5d45d0f5b8",
       "version": "1.3.0",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
+        "packages/molecule_providers/lib/src/default_locale.dart",
+        "packages/molecule_providers/lib/src/storage.dart",
         "packages/molecule_core/lib/src/i18n.dart",
         "packages/molecule_core/lib/src/languages.dart"
       ],
       "evidence": [
+        {
+          "path": "packages/molecule_providers/test/default_locale_test.dart",
+          "case": "Default locale restores saved language, orders companion modules and preserves app overrides despite loader errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/default_locale_test.dart",
+          "case": "Default locale probes six at a time, prunes empty and failed catalogs and rejects an unknown primary"
+        },
         {
           "path": "packages/molecule_core/test/catalog_test.dart",
           "case": "lazy modules are shared, removable, and superseded by newer locale requests"
@@ -10252,6 +10382,26 @@
         {
           "path": "packages/molecule_core/test/languages_test.dart",
           "case": "canonical language choice and regional translation fallback"
+        },
+        {
+          "path": "packages/molecule_core/test/primary_locale_test.dart",
+          "case": "Non-English primary locale supplies regional, module and unsupported language fallbacks"
+        },
+        {
+          "path": "packages/molecule_core/test/catalog_test.dart",
+          "case": "lazy modules are shared, removable, and superseded by newer locale requests"
+        },
+        {
+          "path": "packages/molecule_core/test/catalog_test.dart",
+          "case": "a failed lazy dictionary retries without replacing the active locale"
+        },
+        {
+          "path": "packages/molecule_core/test/languages_test.dart",
+          "case": "canonical language choice and regional translation fallback"
+        },
+        {
+          "path": "packages/molecule_core/test/primary_locale_test.dart",
+          "case": "Non-English primary locale supplies regional, module and unsupported language fallbacks"
         }
       ]
     },
@@ -10260,7 +10410,55 @@
       "source": "packages/app/features/i18n-default-react",
       "sourceSha256": "9d326268aa4deb8ce5871bec9c28143c8cb4c620f38c2637f64042936a73b7fd",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/default_locale.dart",
+        "packages/molecule_providers/lib/src/storage.dart",
+        "packages/molecule_core/lib/src/i18n.dart",
+        "packages/molecule_core/lib/src/languages.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/default_locale_test.dart",
+          "case": "Default locale restores saved language, orders companion modules and preserves app overrides despite loader errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/default_locale_test.dart",
+          "case": "Default locale probes six at a time, prunes empty and failed catalogs and rejects an unknown primary"
+        },
+        {
+          "path": "packages/molecule_core/test/catalog_test.dart",
+          "case": "lazy modules are shared, removable, and superseded by newer locale requests"
+        },
+        {
+          "path": "packages/molecule_core/test/catalog_test.dart",
+          "case": "a failed lazy dictionary retries without replacing the active locale"
+        },
+        {
+          "path": "packages/molecule_core/test/languages_test.dart",
+          "case": "canonical language choice and regional translation fallback"
+        },
+        {
+          "path": "packages/molecule_core/test/primary_locale_test.dart",
+          "case": "Non-English primary locale supplies regional, module and unsupported language fallbacks"
+        },
+        {
+          "path": "packages/molecule_core/test/catalog_test.dart",
+          "case": "lazy modules are shared, removable, and superseded by newer locale requests"
+        },
+        {
+          "path": "packages/molecule_core/test/catalog_test.dart",
+          "case": "a failed lazy dictionary retries without replacing the active locale"
+        },
+        {
+          "path": "packages/molecule_core/test/languages_test.dart",
+          "case": "canonical language choice and regional translation fallback"
+        },
+        {
+          "path": "packages/molecule_core/test/primary_locale_test.dart",
+          "case": "Non-English primary locale supplies regional, module and unsupported language fallbacks"
+        }
+      ]
     },
     "@molecule/app-i18n-i18next": {
       "group": "bonds",
