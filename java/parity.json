@@ -2691,11 +2691,17 @@
           "mode": "contract",
           "case": "publishedSessionTokens",
           "path": "java/spring-boot/src/test/java/dev/molecule/SessionTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedJwt",
+          "path": "java/core/src/test/java/dev/molecule/WebCryptoJwtTest.java"
         }
       ],
       "implementation": [
         "java/core/src/main/java/dev/molecule/SessionTokens.java",
-        "java/spring-boot/src/main/java/dev/molecule/RsaSessionTokens.java"
+        "java/spring-boot/src/main/java/dev/molecule/RsaSessionTokens.java",
+        "java/core/src/main/java/dev/molecule/WebCryptoJwt.java"
       ]
     },
     "@molecule/api-jwt-jsonwebtoken": {
@@ -2721,7 +2727,15 @@
       "source": "packages/api/bonds/jwt/webcrypto",
       "version": "1.0.0",
       "dependencies": ["@molecule/api-jwt"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedJwt",
+          "path": "java/core/src/test/java/dev/molecule/WebCryptoJwtTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/WebCryptoJwt.java"]
     },
     "@molecule/api-kyc": {
       "group": "core",

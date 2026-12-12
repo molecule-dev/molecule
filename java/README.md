@@ -17,7 +17,7 @@ The wrapper checks the Maven archive's SHA-256. Maven runs Spotless, treats comp
 
 The [Java CI job](../.github/workflows/ci.yml) lists the service images and environment variables for live integration tests. Enable `MOLECULE_JAVA_POSTGRES=true` for PostgreSQL and pgvector and `MOLECULE_JAVA_SERVICES=true` for the other Docker services. Use Mailpit for the SMTP tests.
 
-For the optional authenticated vendor suite, supply `OPENAI_API_KEY`, `DEEPSEEK_API_KEY` and `SENDGRID_API_KEY` through the environment and set `MOLECULE_JAVA_VENDOR_LIVE=true`. It reads model identifiers and account scopes. It sends no messages or inference requests. Keep raw Surefire reports private.
+For the optional authenticated vendor suite, supply `OPENAI_API_KEY`, `DEEPSEEK_API_KEY` and `SENDGRID_API_KEY` through the environment and set `MOLECULE_JAVA_VENDOR_LIVE=true`. Also supply `MOONSHOT_API_KEY`, `XAI_API_KEY`, `DASHSCOPE_API_KEY`, `MINIMAX_API_KEY` and `ZHIPU_API_KEY` for the corresponding model catalogs. It reads model identifiers and account scopes. It sends no messages or inference requests. Keep raw Surefire reports private.
 
 ## Spring Boot integration
 
@@ -67,3 +67,5 @@ The AES provider reads and writes `mol-aead-chunked-v2`. It verifies each chunk 
 ## Configuration reports
 
 Inject `@molecule/api-secrets` to load the common definitions and metadata for selected adapters. `java/scripts/sync-secret-definitions.mjs` reads static TypeScript literals only. The generated catalog contains public descriptions and examples. Runtime values never belong in the catalog or in reports. `EnvSecrets` reads layers in order and writes only the final layer by atomic replacement. Java uses an application-local environment map for `syncToEnv` and `resolveAll` because the JVM does not support modifying process environment variables.
+
+To use the Web Crypto session provider, set `molecule.jwt=webcrypto` and supply a random `JWT_SECRET` of at least 32 bytes. Keep `molecule.jwt=jsonwebtoken` for the default RSA provider. Switching algorithms invalidates existing tokens. The Java provider exposes synchronous operations and represents failed verification with `Optional.empty()`.

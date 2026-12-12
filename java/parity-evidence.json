@@ -900,13 +900,19 @@
     "status": "partial",
     "implementation": [
       "java/core/src/main/java/dev/molecule/SessionTokens.java",
-      "java/spring-boot/src/main/java/dev/molecule/RsaSessionTokens.java"
+      "java/spring-boot/src/main/java/dev/molecule/RsaSessionTokens.java",
+      "java/core/src/main/java/dev/molecule/WebCryptoJwt.java"
     ],
     "checks": [
       {
         "mode": "contract",
         "case": "publishedSessionTokens",
         "path": "java/spring-boot/src/test/java/dev/molecule/SessionTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedJwt",
+        "path": "java/core/src/test/java/dev/molecule/WebCryptoJwtTest.java"
       }
     ]
   },
@@ -921,6 +927,17 @@
         "mode": "contract",
         "case": "publishedSessionTokens",
         "path": "java/spring-boot/src/test/java/dev/molecule/SessionTest.java"
+      }
+    ]
+  },
+  "@molecule/api-jwt-webcrypto": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/WebCryptoJwt.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedJwt",
+        "path": "java/core/src/test/java/dev/molecule/WebCryptoJwtTest.java"
       }
     ]
   },

@@ -110,7 +110,15 @@ public class ResourceConfiguration {
   @ConditionalOnMissingBean
   SessionTokens sessionTokens(Environment env)
       throws java.io.IOException, java.security.GeneralSecurityException {
-    return RsaSessionTokens.load(env);
+    return switch (env.getProperty("molecule.jwt", "jsonwebtoken")) {
+      case "jsonwebtoken" -> RsaSessionTokens.load(env);
+      case "webcrypto" ->
+          new WebCryptoJwt(
+              env.getRequiredProperty("JWT_SECRET"),
+              env.getProperty("JWT_EXPIRES_TIME", Long.class, 604800L),
+              java.time.Clock.systemUTC());
+      default -> throw new IllegalArgumentException("Unknown JWT bond");
+    };
   }
 
   @Bean

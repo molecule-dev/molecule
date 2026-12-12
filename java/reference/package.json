@@ -155,7 +155,8 @@
     "@molecule/api-weather": "1.0.5",
     "@molecule/api-web-content": "1.1.1",
     "@molecule/api-web-search": "1.1.2",
-    "@molecule/api-workflow": "1.0.4"
+    "@molecule/api-workflow": "1.0.4",
+    "@molecule/api-jwt-webcrypto": "1.0.0"
   },
   "devDependencies": {
     "typescript": "6.0.3"

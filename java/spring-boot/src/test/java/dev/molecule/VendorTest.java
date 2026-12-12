@@ -36,4 +36,30 @@ class VendorTest {
   void sendGridScopes() throws IOException {
     verify("SENDGRID_API_KEY", "https://api.sendgrid.com/v3/scopes", "scopes");
   }
+
+  @Test
+  void moonshotModels() throws IOException {
+    verify("MOONSHOT_API_KEY", "https://api.moonshot.ai/v1/models", "data");
+  }
+
+  @Test
+  void xaiModels() throws IOException {
+    verify("XAI_API_KEY", "https://api.x.ai/v1/models", "data");
+  }
+
+  @Test
+  void alibabaModels() throws IOException {
+    verify(
+        "DASHSCOPE_API_KEY", "https://dashscope-us.aliyuncs.com/compatible-mode/v1/models", "data");
+  }
+
+  @Test
+  void minimaxModels() throws IOException {
+    verify("MINIMAX_API_KEY", "https://api.minimax.io/v1/models", "data");
+  }
+
+  @Test
+  void zhipuModels() throws IOException {
+    verify("ZHIPU_API_KEY", "https://api.z.ai/api/paas/v4/models", "data");
+  }
 }
