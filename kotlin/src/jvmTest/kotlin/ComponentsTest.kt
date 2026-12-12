@@ -2977,4 +2977,287 @@ class ComponentsTest {
     compose.onNodeWithText("Provider declined").assertDoesNotExist()
     compose.runOnIdle { assertEquals(listOf("Provider declined", "success"), outcomes) }
   }
+
+  @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+  @Test
+  fun autocompleteWrapsKeyboardSelectionAndDismissesWithoutChangingTheQuery() {
+    val first = SuggestionItem("one", "Orange", 1)
+    val last = SuggestionItem("two", "Pear", 2) { Text("Fresh") }
+    val picked = mutableListOf<SuggestionItem<Int>>()
+    var query by mutableStateOf("fruit")
+    screen {
+      MoleculeSearchAutocomplete(query, { query = it }, { picked.add(it) }, suggestions = listOf(first, last), ariaLabel = "Find fruit")
+    }
+    val field = compose.onNodeWithText("Find fruit")
+    field.performClick()
+    field.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionUp) }
+    compose.onNodeWithText("Pear").assertIsSelected()
+    field.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionDown) }
+    compose.onNodeWithText("Orange").assertIsSelected()
+    field.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Enter) }
+    compose.onNodeWithText("Pear").assertDoesNotExist()
+    field.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionDown) }
+    compose.onNodeWithText("Fresh").assertExists()
+    field.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Escape) }
+    compose.onNodeWithText("Pear").assertDoesNotExist()
+    compose.runOnIdle {
+      assertEquals("fruit", query)
+      assertEquals(listOf(first), picked)
+    }
+  }
+
+  @Test fun autocompleteDebouncesAndDiscardsAnObsoleteRequest() {
+    var query by mutableStateOf("")
+    val requests = mutableListOf<String>()
+    val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+    var picked = ""
+    screen {
+      MoleculeSearchAutocomplete<String>(query, { query = it }, { picked = it.data }, onSearch = { term ->
+        requests.add(term)
+        if (term == "old") gate.await()
+        listOf(SuggestionItem(term, term.uppercase(), term))
+      }, minChars = 2, debounceMs = 50, ariaLabel = "Lookup")
+    }
+    val field = compose.onNodeWithText("Lookup")
+    field.performClick()
+    field.performTextReplacement("o")
+    compose.mainClock.advanceTimeBy(100)
+    compose.runOnIdle { assertEquals(emptyList(), requests) }
+    field.performTextReplacement("old")
+    compose.mainClock.advanceTimeBy(150)
+    field.performTextReplacement("new")
+    compose.mainClock.advanceTimeBy(150)
+    gate.complete(Unit)
+    compose.onNodeWithText("OLD").assertDoesNotExist()
+    compose.onNodeWithText("NEW").performClick()
+    compose.runOnIdle {
+      assertEquals(listOf("old", "new"), requests)
+      assertEquals("new", picked)
+    }
+  }
+
+  @Test fun filtersMergeFieldChangesWithoutDiscardingTheOtherRangeBoundary() {
+    val fields =
+      listOf(
+        FilterField("title", "Title", FilterKind.Text),
+        FilterField("type", "Type", FilterKind.Select, listOf(FilterOption("task", "Task"))),
+        FilterField("tags", "Tags", FilterKind.Multi, listOf(FilterOption("todo", "Todo"))),
+        FilterField("date", "Date", FilterKind.DateRange),
+      )
+    var values by mutableStateOf(emptyMap<String, FilterValue>())
+    screen {
+      MoleculeFilterBar(fields, values, { values = it }, { values = emptyMap() }, showLabels = true)
+    }
+    compose.onNodeWithContentDescription("Title").performTextReplacement("Roadmap")
+    compose.onAllNodesWithText("Type")[1].performClick()
+    compose.onNodeWithText("Task").performClick()
+    val tags = compose.onNodeWithContentDescription("Tags")
+    tags.performClick()
+    tags.performTextInput("a")
+    tags.performTextInput(",")
+    tags.performTextInput("b")
+    compose.runOnIdle { assertEquals(FilterValue.Multiple(listOf("a", "b")), values["tags"]) }
+    tags.performTextReplacement(" a, , b ")
+    compose.onNodeWithText("Todo").performClick()
+    compose.onNodeWithText("Date to").performTextReplacement("2028-05-06")
+    compose.onNodeWithText("Date from").performTextReplacement("2028-04-04")
+    compose.runOnIdle {
+      assertEquals(FilterValue.Single("Roadmap"), values["title"])
+      assertEquals(FilterValue.Single("task"), values["type"])
+      assertEquals(FilterValue.Multiple(listOf("a", "b", "todo")), values["tags"])
+      assertEquals(FilterValue.Dates("2028-04-04", "2028-05-06"), values["date"])
+    }
+    compose.onNodeWithText("Clear filters").performClick()
+    compose.runOnIdle { kotlin.test.assertTrue(values.isEmpty()) }
+  }
+
+  @Test fun facetedControlsExposeCurrentSegmentAndOpenTheFilterPanel() {
+    var current by mutableStateOf(1)
+    var chosen = false
+    screen {
+      MoleculeFacetedSearchBar {
+        MoleculeSegmentedControl(listOf(FilterOption(1, "Open"), FilterOption(2, "Closed")), current) { current = it }
+        MoleculeFilterPill("Region", alignEnd = true) { TextButton({ chosen = true }) { Text("West") } }
+      }
+    }
+    compose.onNodeWithText("Open").assertIsSelected()
+    compose.onNodeWithText("Closed").performClick().assertIsSelected()
+    compose.onNodeWithText("West").assertDoesNotExist()
+    compose.onNodeWithText("Region").performClick()
+    compose.onNodeWithText("West").performClick()
+    compose.runOnIdle { kotlin.test.assertTrue(chosen && current == 2) }
+  }
+
+  @Test fun gradebookReportsTheExactCellAndDisplaysWeightedResultsAndTrend() {
+    val grade = Grade("math", "Geometry", 24.0, "A", 25.0, 0.3, 1.125, "Oct 1")
+    var clicked: Pair<Grade, GradeColumn>? = null
+    var grades by mutableStateOf(emptyList<Grade>())
+    screen {
+      androidx.compose.foundation.layout.Column {
+        MoleculeGpaCard(3.8, GpaScale.Four, trend = Trend.Up) { Text("Spring") }
+        MoleculeGradebook(grades, GpaScale.Four) { row, cell -> clicked = row to cell }
+      }
+    }
+    compose.onNodeWithText("No grades yet.").assertExists()
+    compose.runOnIdle { grades = listOf(grade) }
+    for (label in listOf("3.80", "out of 4.00", "Spring", "24 / 25", "30%", "1.13", "Oct 1")) compose.onNodeWithText(label).assertExists()
+    compose.onNodeWithText("Geometry").performClick()
+    compose.runOnIdle { assertEquals(grade to GradeColumn.Title, clicked) }
+  }
+
+  @Test fun adminTableSelectionAndActionMenusNeverOpenTheUnderlyingRow() {
+    val calls = mutableListOf<String>()
+    val columns = listOf(AdminTableColumn<String>("title", "Title") { Text(it) })
+    var selected by mutableStateOf(listOf("B"))
+    var loading by mutableStateOf(true)
+    screen {
+      MoleculeAdminTable(
+        listOf("A", "B"),
+        columns,
+        { it },
+        loading,
+        skeletonRowCount = 2,
+        onRowClick = { calls.add("open " + it) },
+        bulkSelect = true,
+        selectedIds = selected,
+        onSelectedIdsChange = { selected = it },
+        rowActions = { row -> listOf(MenuAction("remove", "Remove", destructive = true) { calls.add("remove " + row) }) },
+        rowActionsLabel = { "Actions " + it },
+        footer = { Text("Two rows") },
+      )
+    }
+    compose.onNodeWithText("A").assertDoesNotExist()
+    compose.runOnIdle { loading = false }
+    compose.onNodeWithContentDescription("Select row A").performClick()
+    compose.runOnIdle { assertEquals(listOf("B", "A"), selected) }
+    compose.onNodeWithContentDescription("Select row B").performClick()
+    compose.onNodeWithContentDescription("Actions B").performClick()
+    compose.onNodeWithText("Remove").performClick()
+    compose.onNodeWithText("A").performClick()
+    compose.onNodeWithText("Two rows").assertExists()
+    compose.runOnIdle {
+      assertEquals(listOf("A"), selected)
+      assertEquals(listOf("remove B", "open A"), calls)
+    }
+  }
+
+  @Test fun transactionStatesPrioritizeLoadingRetryAndEmptyBeforeLocaleAndRowOverrides() {
+    val item = TransactionRow("a", 0L, "Train", "TRAVEL", "Travel", "Bank", -35.0, true)
+    var clicked: TransactionRow? = null
+    var loading by mutableStateOf(true)
+    var failed by mutableStateOf(true)
+    var rows by mutableStateOf(emptyList<TransactionRow>())
+    screen {
+      MoleculeTransactionsTable(
+        rows,
+        loading,
+        error =
+          if (failed) {
+            { Text("Offline") }
+          } else {
+            null
+          },
+        onRetry = { failed = false },
+        categoryStyles = mapOf("travel" to CategoryStyle(Tone.Primary) { Text("Rail") }),
+        formatDate = { "Day " + it },
+        formatAmount = { value ->
+          kotlin.math
+            .abs(value)
+            .toInt()
+            .toString() + " EUR"
+        },
+        onRowClick = { clicked = it },
+        headers = mapOf("description" to "Merchant"),
+        emptyState = { Text("No items") },
+        footer = { Text("Page 1") },
+      )
+    }
+    compose.onNodeWithText("Offline").assertDoesNotExist()
+    compose.runOnIdle { loading = false }
+    compose.onNodeWithText("Offline").assertExists()
+    compose.onNodeWithText("Try again").performClick()
+    compose.onNodeWithText("No items").assertExists()
+    compose.runOnIdle { rows = listOf(item) }
+    for (label in listOf(
+      "Merchant",
+      "Rail",
+      "Train",
+      "Day 0",
+      "Travel",
+      "Bank",
+      "+35 EUR",
+      "Page 1",
+    )) {
+      compose.onNodeWithText(label).assertExists()
+    }
+    compose.onNodeWithText("Train").performClick()
+    compose.runOnIdle { kotlin.test.assertTrue(clicked === item) }
+    assertEquals("", item.copy(amount = Double.NaN).formattedAmount { formatCurrency(it) })
+    assertEquals("-35", item.copy(isIncome = null).formattedAmount { "35" })
+  }
+
+  @Test fun pricingTableUsesPlanIdsAndGivesLinkDestinationsPriorityOverCallbacks() {
+    val visits = mutableListOf<String>()
+    val plans =
+      listOf(
+        PricingPlan(
+          "plus",
+          "Plus",
+          "15",
+          "monthly",
+          "Extra space",
+          true,
+          PlanAction("Choose plus", "/upgrade") { visits.add("unexpected") },
+        ),
+        PricingPlan("base", "Basic", "0", action = PlanAction("Choose basic") { visits.add("basic") }),
+      )
+    val features =
+      listOf(
+        PricingFeature("Backups", mapOf("base" to PlanValue.Included(false), "plus" to PlanValue.Included(true)), "Files"),
+        PricingFeature("Quota", mapOf("plus" to PlanValue.Content { Text("High") }, "base" to PlanValue.Label("1 GB"))),
+      )
+    screen { MoleculePricingTable(plans, features, { visits.add(it) }) }
+    for (label in listOf(
+      "Recommended",
+      "Files",
+      "Backups",
+      "High",
+      "1 GB",
+      "Extra space",
+      "monthly",
+    )) {
+      compose.onNodeWithText(label).assertExists()
+    }
+    val included = compose.onNodeWithText("✓").fetchSemanticsNode().boundsInRoot
+    val absent = compose.onNodeWithText("—").fetchSemanticsNode().boundsInRoot
+    kotlin.test.assertTrue(included.left < absent.left)
+    compose.onNodeWithText("Choose plus").performClick()
+    compose.onNodeWithText("Choose basic").performClick()
+    compose.runOnIdle { assertEquals(listOf("/upgrade", "basic"), visits) }
+  }
+
+  @Test fun planReturnWaitsForIdentityAndAllowsRetryBeforeShowingReceipt() {
+    var initialized by mutableStateOf(false)
+    val checks = mutableListOf<String?>()
+    val visits = mutableListOf<String>()
+    screen {
+      MoleculePlanUpdated(initialized, { visits.add(it) }, {
+        checks.add(it)
+        checks.size == 2
+      }, provider = "billing", receiptHref = "/receipts", message = "Updated")
+    }
+    compose.onNodeWithText("Updated").assertDoesNotExist()
+    compose.runOnIdle {
+      kotlin.test.assertTrue(checks.isEmpty())
+      initialized = true
+    }
+    compose.onNodeWithText("Updated").assertDoesNotExist()
+    compose.onNodeWithText("Try again").performClick()
+    compose.onNodeWithText("Updated").assertExists()
+    compose.onNodeWithText("View receipt").performClick()
+    compose.runOnIdle {
+      assertEquals(listOf<String?>("billing", "billing"), checks)
+      assertEquals(listOf("/receipts"), visits)
+    }
+  }
 }

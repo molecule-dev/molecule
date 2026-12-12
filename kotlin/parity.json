@@ -446,35 +446,70 @@
       "source": "packages/app/features/admin-table-angular",
       "sourceSha256": "c6778bd7123aae32691db529de29d4d02a8eccce10e75fdf300d4c479ed10c47",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/AdminTable.kt", "src/commonMain/kotlin/Actions.kt"],
+      "evidence": [
+        {
+          "case": "adminTableSelectionAndActionMenusNeverOpenTheUnderlyingRow",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-admin-table-react": {
       "group": "features",
       "source": "packages/app/features/admin-table-react",
       "sourceSha256": "e83be6b4a9115b786159998e183a076b1f21044f543d44f0c0243318ca9b7b4e",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/AdminTable.kt", "src/commonMain/kotlin/Actions.kt"],
+      "evidence": [
+        {
+          "case": "adminTableSelectionAndActionMenusNeverOpenTheUnderlyingRow",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-admin-table-solid": {
       "group": "features",
       "source": "packages/app/features/admin-table-solid",
       "sourceSha256": "1baa7b9b60bd7184dcb1656ea65c122c76b8a86bc0cda605c3f868403b8400f1",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/AdminTable.kt", "src/commonMain/kotlin/Actions.kt"],
+      "evidence": [
+        {
+          "case": "adminTableSelectionAndActionMenusNeverOpenTheUnderlyingRow",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-admin-table-svelte": {
       "group": "features",
       "source": "packages/app/features/admin-table-svelte",
       "sourceSha256": "892e4a6af69c4a1c0703163219703dc770597542d27f74a9a14990d73bbf13da",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/AdminTable.kt", "src/commonMain/kotlin/Actions.kt"],
+      "evidence": [
+        {
+          "case": "adminTableSelectionAndActionMenusNeverOpenTheUnderlyingRow",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-admin-table-vue": {
       "group": "features",
       "source": "packages/app/features/admin-table-vue",
       "sourceSha256": "4865d210f7d485ce0c77709b7a1e7b5b2206e8c3abe6ab0209ad54c1d11132b5",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/AdminTable.kt", "src/commonMain/kotlin/Actions.kt"],
+      "evidence": [
+        {
+          "case": "adminTableSelectionAndActionMenusNeverOpenTheUnderlyingRow",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-ai-assistant": {
       "group": "core",
@@ -4879,35 +4914,70 @@
       "source": "packages/app/features/faceted-search-angular",
       "sourceSha256": "678de8d96928dc17df44372710901d02b9019eac5992ccf66d5054915fa62f79",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Filters.kt", "src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "facetedControlsExposeCurrentSegmentAndOpenTheFilterPanel",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-faceted-search-react": {
       "group": "features",
       "source": "packages/app/features/faceted-search-react",
       "sourceSha256": "ce4bda8b1777e281441323f6883dcfb35306a66755f2aee8eae1adeaf21635c8",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Filters.kt", "src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "facetedControlsExposeCurrentSegmentAndOpenTheFilterPanel",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-faceted-search-solid": {
       "group": "features",
       "source": "packages/app/features/faceted-search-solid",
       "sourceSha256": "17aefb21407520659c67dc26d45989bea253b979b43475edf04617bb14eabfe4",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Filters.kt", "src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "facetedControlsExposeCurrentSegmentAndOpenTheFilterPanel",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-faceted-search-svelte": {
       "group": "features",
       "source": "packages/app/features/faceted-search-svelte",
       "sourceSha256": "dc1411219a0f0116853247749c5f3d9642e766189b84176825faae659bac3891",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Filters.kt", "src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "facetedControlsExposeCurrentSegmentAndOpenTheFilterPanel",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-faceted-search-vue": {
       "group": "features",
       "source": "packages/app/features/faceted-search-vue",
       "sourceSha256": "2b126dbf3f4c11972292e8a8f20e76706669631246d8455489db63a09dbfc5f0",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Filters.kt", "src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "facetedControlsExposeCurrentSegmentAndOpenTheFilterPanel",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-animation-canvas-angular": {
       "group": "features",
@@ -5960,35 +6030,70 @@
       "source": "packages/app/features/filter-bar-angular",
       "sourceSha256": "0c739ff5105c4d047cc14e2eaf58cddc966320e8c62ee42f76f6ec90bb8d641a",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Filters.kt", "src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "filtersMergeFieldChangesWithoutDiscardingTheOtherRangeBoundary",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-filter-bar-react": {
       "group": "features",
       "source": "packages/app/features/filter-bar-react",
       "sourceSha256": "09ae238d946a96a247731b06c8047eb138b51c2b3116b2df54d359271075e8b0",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Filters.kt", "src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "filtersMergeFieldChangesWithoutDiscardingTheOtherRangeBoundary",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-filter-bar-solid": {
       "group": "features",
       "source": "packages/app/features/filter-bar-solid",
       "sourceSha256": "4803f6f67029f69ef8360fa9a79dae96d31ffc9d7b4fe83ba598b396f1ba64c0",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Filters.kt", "src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "filtersMergeFieldChangesWithoutDiscardingTheOtherRangeBoundary",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-filter-bar-svelte": {
       "group": "features",
       "source": "packages/app/features/filter-bar-svelte",
       "sourceSha256": "5728a73da5f877162b2c007f82556744a0d5ba1191c53dc0cd51f1f005fadb0c",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Filters.kt", "src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "filtersMergeFieldChangesWithoutDiscardingTheOtherRangeBoundary",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-filter-bar-vue": {
       "group": "features",
       "source": "packages/app/features/filter-bar-vue",
       "sourceSha256": "fdbbfe0da2145c5657924ddce838fd3094dda65a39cb68ce66c928d1072cb0b2",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Filters.kt", "src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "filtersMergeFieldChangesWithoutDiscardingTheOtherRangeBoundary",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-flashcard-card-angular": {
       "group": "features",
@@ -6945,7 +7050,8 @@
         "src/commonMain/kotlin/MapDrawing.kt",
         "src/commonMain/kotlin/MapView.kt",
         "src/wasmJsMain/kotlin/WebServices.kt",
-        "src/wasmJsMain/kotlin/WebLocation.kt"
+        "src/wasmJsMain/kotlin/WebLocation.kt",
+        "android/src/androidMain/kotlin/AndroidLocation.kt"
       ],
       "evidence": [
         {
@@ -6963,35 +7069,140 @@
       "source": "packages/app/features/gradebook-angular",
       "sourceSha256": "71b4215520e129172c66ee9e1bf915103f0c534c99e3f3c19fde13e8ddf407f0",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Gradebook.kt",
+        "src/commonMain/kotlin/Indicators.kt",
+        "src/jvmMain/kotlin/dates/GpaJvm.kt",
+        "src/wasmJsMain/kotlin/GpaWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "gradebookReportsTheExactCellAndDisplaysWeightedResultsAndTrend",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "gradeBoundariesAndFixedRoundingMatchTheDisplayedScale",
+          "class": "dev.molecule.GradebookTest"
+        },
+        {
+          "case": "gradeBoundariesAndFixedRoundingMatchTheDisplayedScale",
+          "class": "dev.molecule.GradebookTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-gradebook-react": {
       "group": "features",
       "source": "packages/app/features/gradebook-react",
       "sourceSha256": "c0c6fc5c386d8fb99720e678012c9a13edfc7a4950e2f46941289b66f5983763",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Gradebook.kt",
+        "src/commonMain/kotlin/Indicators.kt",
+        "src/jvmMain/kotlin/dates/GpaJvm.kt",
+        "src/wasmJsMain/kotlin/GpaWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "gradebookReportsTheExactCellAndDisplaysWeightedResultsAndTrend",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "gradeBoundariesAndFixedRoundingMatchTheDisplayedScale",
+          "class": "dev.molecule.GradebookTest"
+        },
+        {
+          "case": "gradeBoundariesAndFixedRoundingMatchTheDisplayedScale",
+          "class": "dev.molecule.GradebookTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-gradebook-solid": {
       "group": "features",
       "source": "packages/app/features/gradebook-solid",
       "sourceSha256": "3923100cca47202b3f779dc142b7edcf992d0c14e9b2d181a7750b0e55df6775",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Gradebook.kt",
+        "src/commonMain/kotlin/Indicators.kt",
+        "src/jvmMain/kotlin/dates/GpaJvm.kt",
+        "src/wasmJsMain/kotlin/GpaWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "gradebookReportsTheExactCellAndDisplaysWeightedResultsAndTrend",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "gradeBoundariesAndFixedRoundingMatchTheDisplayedScale",
+          "class": "dev.molecule.GradebookTest"
+        },
+        {
+          "case": "gradeBoundariesAndFixedRoundingMatchTheDisplayedScale",
+          "class": "dev.molecule.GradebookTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-gradebook-svelte": {
       "group": "features",
       "source": "packages/app/features/gradebook-svelte",
       "sourceSha256": "5a438bcfdbf853b1d26d4dd75b0afddc0c52a87ae08babf3abec3ee03030a902",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Gradebook.kt",
+        "src/commonMain/kotlin/Indicators.kt",
+        "src/jvmMain/kotlin/dates/GpaJvm.kt",
+        "src/wasmJsMain/kotlin/GpaWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "gradebookReportsTheExactCellAndDisplaysWeightedResultsAndTrend",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "gradeBoundariesAndFixedRoundingMatchTheDisplayedScale",
+          "class": "dev.molecule.GradebookTest"
+        },
+        {
+          "case": "gradeBoundariesAndFixedRoundingMatchTheDisplayedScale",
+          "class": "dev.molecule.GradebookTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-gradebook-vue": {
       "group": "features",
       "source": "packages/app/features/gradebook-vue",
       "sourceSha256": "65b3694f94195abe44e49e62945d1ffae7b2ef1b9333627b8ae51a486c6cbf45",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Gradebook.kt",
+        "src/commonMain/kotlin/Indicators.kt",
+        "src/jvmMain/kotlin/dates/GpaJvm.kt",
+        "src/wasmJsMain/kotlin/GpaWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "gradebookReportsTheExactCellAndDisplaysWeightedResultsAndTrend",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "gradeBoundariesAndFixedRoundingMatchTheDisplayedScale",
+          "class": "dev.molecule.GradebookTest"
+        },
+        {
+          "case": "gradeBoundariesAndFixedRoundingMatchTheDisplayedScale",
+          "class": "dev.molecule.GradebookTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-habit-streak-card-angular": {
       "group": "features",
@@ -14042,35 +14253,70 @@
       "source": "packages/app/features/plan-updated-page-angular",
       "sourceSha256": "072e05b0fdcbf798d0857de976eafafac68b40b3152bde2aa66c4a838afe23d9",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Plans.kt", "src/commonMain/kotlin/Indicators.kt"],
+      "evidence": [
+        {
+          "case": "planReturnWaitsForIdentityAndAllowsRetryBeforeShowingReceipt",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-plan-updated-page-react": {
       "group": "features",
       "source": "packages/app/features/plan-updated-page-react",
       "sourceSha256": "fa14b1d56f034d9675f2a64b2ea9cfa93bdb559c79f0d5d4b3123503c02d819e",
       "version": "4.3.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Plans.kt", "src/commonMain/kotlin/Indicators.kt"],
+      "evidence": [
+        {
+          "case": "planReturnWaitsForIdentityAndAllowsRetryBeforeShowingReceipt",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-plan-updated-page-solid": {
       "group": "features",
       "source": "packages/app/features/plan-updated-page-solid",
       "sourceSha256": "8562044a465cab648717dfe0ee164e2fda6282c25886e304e219b74fddb0b030",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Plans.kt", "src/commonMain/kotlin/Indicators.kt"],
+      "evidence": [
+        {
+          "case": "planReturnWaitsForIdentityAndAllowsRetryBeforeShowingReceipt",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-plan-updated-page-svelte": {
       "group": "features",
       "source": "packages/app/features/plan-updated-page-svelte",
       "sourceSha256": "90abcba96235a03d934685a2ca36da7dadd73f1ef2362c5e346de9f622b4d5d5",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Plans.kt", "src/commonMain/kotlin/Indicators.kt"],
+      "evidence": [
+        {
+          "case": "planReturnWaitsForIdentityAndAllowsRetryBeforeShowingReceipt",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-plan-updated-page-vue": {
       "group": "features",
       "source": "packages/app/features/plan-updated-page-vue",
       "sourceSha256": "1e1623c728f8e8d1b392aab686639c97bc393eb2ce5b7bea3cd683bc2e8802dd",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Plans.kt", "src/commonMain/kotlin/Indicators.kt"],
+      "evidence": [
+        {
+          "case": "planReturnWaitsForIdentityAndAllowsRetryBeforeShowingReceipt",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-platform": {
       "group": "core",
@@ -14302,35 +14548,70 @@
       "source": "packages/app/features/pricing-table-angular",
       "sourceSha256": "7ad983d96b6eee21ed9155f9e5ac308c870f5d9fd5ec8ab55d8c1c3a10b5942d",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Plans.kt", "src/commonMain/kotlin/Indicators.kt"],
+      "evidence": [
+        {
+          "case": "pricingTableUsesPlanIdsAndGivesLinkDestinationsPriorityOverCallbacks",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-pricing-table-react": {
       "group": "features",
       "source": "packages/app/features/pricing-table-react",
       "sourceSha256": "f3598ca1d18f9bcd1e035e47de628a003fc5e4d9fa2b28009a11a1cd7ec6392d",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Plans.kt", "src/commonMain/kotlin/Indicators.kt"],
+      "evidence": [
+        {
+          "case": "pricingTableUsesPlanIdsAndGivesLinkDestinationsPriorityOverCallbacks",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-pricing-table-solid": {
       "group": "features",
       "source": "packages/app/features/pricing-table-solid",
       "sourceSha256": "970fbf8602ef2fa69305c26191e70ef6146516a8b416a5719737b468448dcb91",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Plans.kt", "src/commonMain/kotlin/Indicators.kt"],
+      "evidence": [
+        {
+          "case": "pricingTableUsesPlanIdsAndGivesLinkDestinationsPriorityOverCallbacks",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-pricing-table-svelte": {
       "group": "features",
       "source": "packages/app/features/pricing-table-svelte",
       "sourceSha256": "09bcb25d8ff2ea1ef2dc58a4bb00b10bd91b0881292e0b9b464d2e3c306334ff",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Plans.kt", "src/commonMain/kotlin/Indicators.kt"],
+      "evidence": [
+        {
+          "case": "pricingTableUsesPlanIdsAndGivesLinkDestinationsPriorityOverCallbacks",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-pricing-table-vue": {
       "group": "features",
       "source": "packages/app/features/pricing-table-vue",
       "sourceSha256": "404a2ba426f47f360f16cee6162a2a5007c0de0059616f73696190790d1558cc",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Plans.kt", "src/commonMain/kotlin/Indicators.kt"],
+      "evidence": [
+        {
+          "case": "pricingTableUsesPlanIdsAndGivesLinkDestinationsPriorityOverCallbacks",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-progress-bar-angular": {
       "group": "features",
@@ -15735,35 +16016,90 @@
       "source": "packages/app/features/search-autocomplete-angular",
       "sourceSha256": "10ceda2ee28fd88d035f492fbdeafb40e65d0560bb25fb97f5eee50c472fe40f",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Autocomplete.kt"],
+      "evidence": [
+        {
+          "case": "autocompleteWrapsKeyboardSelectionAndDismissesWithoutChangingTheQuery",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "autocompleteDebouncesAndDiscardsAnObsoleteRequest",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-search-autocomplete-react": {
       "group": "features",
       "source": "packages/app/features/search-autocomplete-react",
       "sourceSha256": "fff44c5a819f7a2fb4447e7a950f8dce4bd8d1bddfb6b4fb8deca83c0d5d9cfb",
       "version": "4.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Autocomplete.kt"],
+      "evidence": [
+        {
+          "case": "autocompleteWrapsKeyboardSelectionAndDismissesWithoutChangingTheQuery",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "autocompleteDebouncesAndDiscardsAnObsoleteRequest",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-search-autocomplete-solid": {
       "group": "features",
       "source": "packages/app/features/search-autocomplete-solid",
       "sourceSha256": "b401dbce07ff021e6ef4c40d1ccd36f50b04ca6793c4f3530b1527c5a47958c2",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Autocomplete.kt"],
+      "evidence": [
+        {
+          "case": "autocompleteWrapsKeyboardSelectionAndDismissesWithoutChangingTheQuery",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "autocompleteDebouncesAndDiscardsAnObsoleteRequest",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-search-autocomplete-svelte": {
       "group": "features",
       "source": "packages/app/features/search-autocomplete-svelte",
       "sourceSha256": "41af3a62a735fbaf037c80bf2141bfc1f5bb2341c7be7bd1d496bbdfce76257b",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Autocomplete.kt"],
+      "evidence": [
+        {
+          "case": "autocompleteWrapsKeyboardSelectionAndDismissesWithoutChangingTheQuery",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "autocompleteDebouncesAndDiscardsAnObsoleteRequest",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-search-autocomplete-vue": {
       "group": "features",
       "source": "packages/app/features/search-autocomplete-vue",
       "sourceSha256": "d919218b9adb1d996928dd826b662b73a9928cc711b87e065c7404de5bf05f58",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Autocomplete.kt"],
+      "evidence": [
+        {
+          "case": "autocompleteWrapsKeyboardSelectionAndDismissesWithoutChangingTheQuery",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "autocompleteDebouncesAndDiscardsAnObsoleteRequest",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-search-ui-angular": {
       "group": "features",
@@ -17452,35 +17788,70 @@
       "source": "packages/app/features/subscription-plan-card-angular",
       "sourceSha256": "baa138d6c30d08a8f06585b7477434a293bf2e872fa1e765238f308e44df3cee",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Plans.kt", "src/commonMain/kotlin/Indicators.kt"],
+      "evidence": [
+        {
+          "case": "pricingTableUsesPlanIdsAndGivesLinkDestinationsPriorityOverCallbacks",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-subscription-plan-card-react": {
       "group": "features",
       "source": "packages/app/features/subscription-plan-card-react",
       "sourceSha256": "f8082bae5bb3b7f5b7ca5f32ef4206b7feb96d653414815d548560e277b50b77",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Plans.kt", "src/commonMain/kotlin/Indicators.kt"],
+      "evidence": [
+        {
+          "case": "pricingTableUsesPlanIdsAndGivesLinkDestinationsPriorityOverCallbacks",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-subscription-plan-card-solid": {
       "group": "features",
       "source": "packages/app/features/subscription-plan-card-solid",
       "sourceSha256": "039ad131bace7da39939799287ba8ed682fcb73b7d1a2857215a6403e86833c9",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Plans.kt", "src/commonMain/kotlin/Indicators.kt"],
+      "evidence": [
+        {
+          "case": "pricingTableUsesPlanIdsAndGivesLinkDestinationsPriorityOverCallbacks",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-subscription-plan-card-svelte": {
       "group": "features",
       "source": "packages/app/features/subscription-plan-card-svelte",
       "sourceSha256": "799345c770a33231d1ab2074511048bdb5727de2e4da1d315e45b2d04f8c9fe7",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Plans.kt", "src/commonMain/kotlin/Indicators.kt"],
+      "evidence": [
+        {
+          "case": "pricingTableUsesPlanIdsAndGivesLinkDestinationsPriorityOverCallbacks",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-subscription-plan-card-vue": {
       "group": "features",
       "source": "packages/app/features/subscription-plan-card-vue",
       "sourceSha256": "7b4f4d3feca59336337bda28bb028c1755fa830dcdc702811dbdb011fc5357a1",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Plans.kt", "src/commonMain/kotlin/Indicators.kt"],
+      "evidence": [
+        {
+          "case": "pricingTableUsesPlanIdsAndGivesLinkDestinationsPriorityOverCallbacks",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-survey-question-angular": {
       "group": "features",
@@ -18222,35 +18593,105 @@
       "source": "packages/app/features/transactions-table-angular",
       "sourceSha256": "20ca6f0cb4eb31a57b557582f9745014c89a242a4f230f563e8278382ad956b5",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Transactions.kt",
+        "src/commonMain/kotlin/AdminTable.kt",
+        "src/commonMain/kotlin/Money.kt",
+        "src/commonMain/kotlin/Indicators.kt",
+        "src/jvmMain/kotlin/dates/TimeLabelsJvm.kt",
+        "src/wasmJsMain/kotlin/TimeLabelsWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "transactionStatesPrioritizeLoadingRetryAndEmptyBeforeLocaleAndRowOverrides",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-transactions-table-react": {
       "group": "features",
       "source": "packages/app/features/transactions-table-react",
       "sourceSha256": "a10ba93209ccb97200d62c51b00ff6362d045059d1c2496aad50d020fb01dfce",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Transactions.kt",
+        "src/commonMain/kotlin/AdminTable.kt",
+        "src/commonMain/kotlin/Money.kt",
+        "src/commonMain/kotlin/Indicators.kt",
+        "src/jvmMain/kotlin/dates/TimeLabelsJvm.kt",
+        "src/wasmJsMain/kotlin/TimeLabelsWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "transactionStatesPrioritizeLoadingRetryAndEmptyBeforeLocaleAndRowOverrides",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-transactions-table-solid": {
       "group": "features",
       "source": "packages/app/features/transactions-table-solid",
       "sourceSha256": "783c6c634e32bae9930c5e2fb30078b78f0244d1d0efe58b0f270ea358b64a9b",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Transactions.kt",
+        "src/commonMain/kotlin/AdminTable.kt",
+        "src/commonMain/kotlin/Money.kt",
+        "src/commonMain/kotlin/Indicators.kt",
+        "src/jvmMain/kotlin/dates/TimeLabelsJvm.kt",
+        "src/wasmJsMain/kotlin/TimeLabelsWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "transactionStatesPrioritizeLoadingRetryAndEmptyBeforeLocaleAndRowOverrides",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-transactions-table-svelte": {
       "group": "features",
       "source": "packages/app/features/transactions-table-svelte",
       "sourceSha256": "d36840436e3db536c1af386c379b6572275ffdafa5d0bc02487f45ba64749b3c",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Transactions.kt",
+        "src/commonMain/kotlin/AdminTable.kt",
+        "src/commonMain/kotlin/Money.kt",
+        "src/commonMain/kotlin/Indicators.kt",
+        "src/jvmMain/kotlin/dates/TimeLabelsJvm.kt",
+        "src/wasmJsMain/kotlin/TimeLabelsWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "transactionStatesPrioritizeLoadingRetryAndEmptyBeforeLocaleAndRowOverrides",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-transactions-table-vue": {
       "group": "features",
       "source": "packages/app/features/transactions-table-vue",
       "sourceSha256": "08df456d03cbe1a4756ddb6b5a86e0432521cc832881088757d17a4e077f7caa",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Transactions.kt",
+        "src/commonMain/kotlin/AdminTable.kt",
+        "src/commonMain/kotlin/Money.kt",
+        "src/commonMain/kotlin/Indicators.kt",
+        "src/jvmMain/kotlin/dates/TimeLabelsJvm.kt",
+        "src/wasmJsMain/kotlin/TimeLabelsWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "transactionStatesPrioritizeLoadingRetryAndEmptyBeforeLocaleAndRowOverrides",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-tree-view": {
       "group": "core",

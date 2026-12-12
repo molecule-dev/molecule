@@ -112,6 +112,8 @@ For multipart uploads, configure `UploadDestination` with your server’s endpoi
 
 ## Status, device events and local files
 
+On Android, use `geolocationKey` for foreground location. Call `requestPermission()` only from a user action. A watch never opens a permission prompt. Approximate location uses the network provider and precise location can use GPS. Watches stop when the activity stops. Dispose each watch when its consumer closes.
+
 Resolve `statusDashboardKey` from the application registry. The HTTP provider reads `/status`, `/status/incidents` and `/status/uptime` relative to the configured base. Supply the URL of a service implementing those endpoints. Each call to `startPolling` returns its own cancellation function. Use `stopPolling()` when closing the dashboard.
 
 Web and Android register `orientationKey`. Read `position`, `dimensions` and `capabilities` before requesting a lock. A browser can reject a supported lock, for example outside fullscreen mode. Dispose the change listener when its screen closes. Android observations follow the current activity. A rotation can recreate the activity.
@@ -121,6 +123,14 @@ Desktop and Android expose `filesystemKey` for app-private data, cache, document
 ## Interactive lists and scheduling
 
 Pass stable item identifiers to `MoleculeReorderableList` and update your list in `onReorder`. Rows can be moved by dragging the handle or by activating the move buttons. Use `MoleculeDetailList` to keep a `MoleculeDetailHeader` visible while scrolling. When using `detailHeader` inside your own lazy list, give the list a stable width so short rows cannot clip the pinned header. `MoleculeTimeSlotPicker` uses one column for a list and two to four for a grid. The host owns the selected identifier.
+
+## Search and account views
+
+`MoleculeSearchAutocomplete` accepts either a controlled list or a suspending search function. It debounces requests and discards results that arrive after the query changes. Arrow keys move the active suggestion, Enter selects and Escape closes the list. Selection leaves the query under host control.
+
+`MoleculeFilterBar` reports a complete map keyed by field identifier. A change to one end of a date range preserves the other. `MoleculeAdminTable` uses stable row keys. Pass both `selectedIds` and `onSelectedIdsChange` for controlled selection. Row menu actions and checkboxes operate independently of the row opener. `MoleculeTransactionsTable` accepts timestamps in milliseconds and signed amounts. Supply an unsigned display string from a custom amount formatter. The table applies the sign using the income flag or the original amount.
+
+Use `MoleculePricingTable` to compare plans by identifier. Your navigation callback owns link destinations. `MoleculePlanUpdated` waits for session initialization and the host’s suspending payment verification callback before displaying a receipt link. Return true only after verification succeeds on the server. The component tests simulate the callback. They do not execute payments.
 
 ## Verification
 

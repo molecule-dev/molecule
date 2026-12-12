@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity() {
     signals = session.lifecycleFor(intent?.dataString, savedInstanceState == null)
     session.services.setProvider(filePickerKey, AndroidFilePicker(this))
     session.services.setProvider(orientationKey, AndroidOrientation(this))
+    session.services.setProvider(geolocationKey, AndroidLocation(this))
     setContent {
       Box(Modifier.safeDrawingPadding()) {
         MoleculeApp(

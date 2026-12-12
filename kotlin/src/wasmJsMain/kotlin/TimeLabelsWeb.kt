@@ -27,3 +27,14 @@ internal actual fun localTimestamp(
   epoch: Double,
   locale: String?,
 ) = timestamp(epoch, locale.orEmpty())
+
+@JsFun("""(epoch,locale)=>new Date(epoch).toLocaleDateString(locale || undefined,{month:'short',day:'numeric',year:'numeric'})""")
+private external fun shortDate(
+  epoch: Double,
+  locale: String,
+): String
+
+internal actual fun transactionDate(
+  epoch: Long,
+  locale: String,
+) = shortDate(epoch.toDouble(), locale)

@@ -35,3 +35,11 @@ internal actual fun localTimestamp(
         Locale.forLanguageTag(it)
       } ?: Locale.getDefault(),
     ).format(Date(epoch.toLong()))
+
+internal actual fun transactionDate(
+  epoch: Long,
+  locale: String,
+): String =
+  com.ibm.icu.text.DateFormat
+    .getInstanceForSkeleton("yMMMd", ULocale.forLanguageTag(locale))
+    .format(Date(epoch))
