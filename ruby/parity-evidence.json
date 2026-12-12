@@ -5002,5 +5002,38 @@
         "case": "SummarizationTest#test_summarize"
       }
     ]
+  },
+  "@molecule/api-ai-classification-llm": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/structured/completion.rb",
+      "lib/molecule/providers/structured/classification.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/structured_test.rb",
+        "case": "StructuredTest#test_classification"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-llm": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/structured/completion.rb",
+      "lib/molecule/providers/structured/decisions.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/structured_test.rb",
+        "case": "StructuredTest#test_decisions"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/structured_test.rb",
+        "case": "StructuredTest#test_objects"
+      }
+    ]
   }
 }

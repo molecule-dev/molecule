@@ -252,7 +252,7 @@
     "version": "1.0.5",
     "sha256": "ef90375d28092970349b9351287112a2a83e01b37e8b6a184393eb2d35d4a25e",
     "dependencies": ["@molecule/api-ai", "@molecule/api-ai-classification", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-decisions-intern-decision": {
     "group": "bonds",
@@ -308,7 +308,7 @@
     "version": "1.2.3",
     "sha256": "d4437c7ba29c716e7c7a80c11c1b59cbfd99332beec89eacd87bc7edd6ad9a1b",
     "dependencies": ["@molecule/api-ai", "@molecule/api-ai-decisions"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-decisions-molecule": {
     "group": "bonds",
