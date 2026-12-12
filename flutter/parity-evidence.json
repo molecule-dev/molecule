@@ -6259,6 +6259,81 @@
     ],
     "sourceSha256": "a0a1d964ec2caecfb60c669fd349176bbcbdc84965a79985debef5a94ae0d775"
   },
+  "@molecule/app-footer-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+      },
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "footer routes to custom destinations, reports version and changes locale"
+      }
+    ],
+    "sourceSha256": "3a2838ca775b29e7ced9a9d34b4199e3e0b4ba148ef40f6c2aa279e4187e4b2e"
+  },
+  "@molecule/app-footer-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+      },
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "footer routes to custom destinations, reports version and changes locale"
+      }
+    ],
+    "sourceSha256": "33a6daf4e61f9c93886872a70c710dba42383e829a635e8545e8a739e4e269a1"
+  },
+  "@molecule/app-footer-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+      },
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "footer routes to custom destinations, reports version and changes locale"
+      }
+    ],
+    "sourceSha256": "5b0626e580cd9ca43259c96836c7051962d44a56ca734b4f8c39ec646556534e"
+  },
+  "@molecule/app-footer-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+      },
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "footer routes to custom destinations, reports version and changes locale"
+      }
+    ],
+    "sourceSha256": "9a63b8895928e8aeebbd26587d362e5c109fe23637b0f69e23e1cd00bcfd96aa"
+  },
+  "@molecule/app-footer-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+      },
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "footer routes to custom destinations, reports version and changes locale"
+      }
+    ],
+    "sourceSha256": "accf31490fe4f4aad730cc3250a119b979e3eb5e2588a410f6a2af7d7a15b560"
+  },
   "@molecule/app-forms": {
     "status": "verified",
     "implementation": ["packages/molecule_providers/lib/src/forms.dart"],
@@ -8096,6 +8171,81 @@
       }
     ],
     "sourceSha256": "517ae779ff90c7a88aae1e7da3cf937fb54f1baac6a5ecd4b7fbcda3e7eadb6b"
+  },
+  "@molecule/app-legal-pages-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+      },
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "legal section composition, custom labels and blank policy fallback"
+      }
+    ],
+    "sourceSha256": "2a0d7d24f0f9fe2f5ebde8402b934180d51a7651c152b0498d007e97d31f31c7"
+  },
+  "@molecule/app-legal-pages-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+      },
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "legal section composition, custom labels and blank policy fallback"
+      }
+    ],
+    "sourceSha256": "0766017a94a8a5f574a7721bfa9a2d72b78907d2524953cf23ad4c79d2a0354f"
+  },
+  "@molecule/app-legal-pages-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+      },
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "legal section composition, custom labels and blank policy fallback"
+      }
+    ],
+    "sourceSha256": "c33e524c3e86fc3acc13988148f321d42d1f6004f4222e80ff0c3b3a248f40b4"
+  },
+  "@molecule/app-legal-pages-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+      },
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "legal section composition, custom labels and blank policy fallback"
+      }
+    ],
+    "sourceSha256": "2c76161b3a0d9e3d914b1a53d5f81271c0891405dac7c15fa4eeda817e950ed4"
+  },
+  "@molecule/app-legal-pages-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+      },
+      {
+        "path": "packages/molecule_features/test/legal_test.dart",
+        "case": "legal section composition, custom labels and blank policy fallback"
+      }
+    ],
+    "sourceSha256": "c6b4665b4fdd63ac38e76e88652d21d1939d01f36dec6c3cf2e63bbdc2c5df26"
   },
   "@molecule/app-lifecycle": {
     "status": "verified",

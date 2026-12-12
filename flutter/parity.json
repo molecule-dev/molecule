@@ -8145,35 +8145,90 @@
       "source": "packages/app/features/footer-angular",
       "sourceSha256": "3a2838ca775b29e7ced9a9d34b4199e3e0b4ba148ef40f6c2aa279e4187e4b2e",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+        },
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "footer routes to custom destinations, reports version and changes locale"
+        }
+      ]
     },
     "@molecule/app-footer-react": {
       "group": "features",
       "source": "packages/app/features/footer-react",
       "sourceSha256": "33a6daf4e61f9c93886872a70c710dba42383e829a635e8545e8a739e4e269a1",
       "version": "4.3.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+        },
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "footer routes to custom destinations, reports version and changes locale"
+        }
+      ]
     },
     "@molecule/app-footer-solid": {
       "group": "features",
       "source": "packages/app/features/footer-solid",
       "sourceSha256": "5b0626e580cd9ca43259c96836c7051962d44a56ca734b4f8c39ec646556534e",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+        },
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "footer routes to custom destinations, reports version and changes locale"
+        }
+      ]
     },
     "@molecule/app-footer-svelte": {
       "group": "features",
       "source": "packages/app/features/footer-svelte",
       "sourceSha256": "9a63b8895928e8aeebbd26587d362e5c109fe23637b0f69e23e1cd00bcfd96aa",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+        },
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "footer routes to custom destinations, reports version and changes locale"
+        }
+      ]
     },
     "@molecule/app-footer-vue": {
       "group": "features",
       "source": "packages/app/features/footer-vue",
       "sourceSha256": "accf31490fe4f4aad730cc3250a119b979e3eb5e2588a410f6a2af7d7a15b560",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+        },
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "footer routes to custom destinations, reports version and changes locale"
+        }
+      ]
     },
     "@molecule/app-forms": {
       "group": "core",
@@ -10586,35 +10641,90 @@
       "source": "packages/app/features/legal-pages-angular",
       "sourceSha256": "2a0d7d24f0f9fe2f5ebde8402b934180d51a7651c152b0498d007e97d31f31c7",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+        },
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "legal section composition, custom labels and blank policy fallback"
+        }
+      ]
     },
     "@molecule/app-legal-pages-react": {
       "group": "features",
       "source": "packages/app/features/legal-pages-react",
       "sourceSha256": "0766017a94a8a5f574a7721bfa9a2d72b78907d2524953cf23ad4c79d2a0354f",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+        },
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "legal section composition, custom labels and blank policy fallback"
+        }
+      ]
     },
     "@molecule/app-legal-pages-solid": {
       "group": "features",
       "source": "packages/app/features/legal-pages-solid",
       "sourceSha256": "c33e524c3e86fc3acc13988148f321d42d1f6004f4222e80ff0c3b3a248f40b4",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+        },
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "legal section composition, custom labels and blank policy fallback"
+        }
+      ]
     },
     "@molecule/app-legal-pages-svelte": {
       "group": "features",
       "source": "packages/app/features/legal-pages-svelte",
       "sourceSha256": "2c76161b3a0d9e3d914b1a53d5f81271c0891405dac7c15fa4eeda817e950ed4",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+        },
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "legal section composition, custom labels and blank policy fallback"
+        }
+      ]
     },
     "@molecule/app-legal-pages-vue": {
       "group": "features",
       "source": "packages/app/features/legal-pages-vue",
       "sourceSha256": "c6b4665b4fdd63ac38e76e88652d21d1939d01f36dec6c3cf2e63bbdc2c5df26",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/legal.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "legal page and footer share native rich text, escape app names and exclude embedded script"
+        },
+        {
+          "path": "packages/molecule_features/test/legal_test.dart",
+          "case": "legal section composition, custom labels and blank policy fallback"
+        }
+      ]
     },
     "@molecule/app-lifecycle": {
       "group": "native",
