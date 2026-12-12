@@ -18598,6 +18598,29 @@
     ],
     "sourceSha256": "eae369e0af4327fc9dc32503c7dfa6e5b2573bdfb4369525ab0d2a2bc24922dc"
   },
+  "@molecule/app-storage-capacitor": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/capacitor_storage.dart",
+      "packages/molecule_providers/lib/src/preferences.dart",
+      "packages/molecule_providers/lib/src/local_storage.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/capacitor_storage_test.dart",
+        "case": "Capacitor Preferences configures once for parallel reads and scopes batch operations by prefix"
+      },
+      {
+        "path": "packages/molecule_providers/test/capacitor_storage_test.dart",
+        "case": "Capacitor Preferences retries configuration, reports read failures and propagates write failures"
+      },
+      {
+        "path": "packages/molecule_providers/test/capacitor_storage_test.dart",
+        "case": "Capacitor Preferences browser fallback honors serializers and preserves adjacent keys"
+      }
+    ],
+    "sourceSha256": "b4922d1c0a50bfe15597c86ceb8c79e1a71a7691e90922a42ebc1ed31b2f8fe9"
+  },
   "@molecule/app-storage-localstorage": {
     "status": "verified",
     "implementation": [

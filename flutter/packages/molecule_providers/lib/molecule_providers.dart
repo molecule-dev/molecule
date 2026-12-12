@@ -51,3 +51,4 @@ export 'src/overlay_geometry.dart';
 export 'src/pointer_samples.dart';
 export 'src/defaults.dart';
 export 'src/default_locale.dart';
+export 'src/capacitor_storage.dart';
