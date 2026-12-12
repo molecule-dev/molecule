@@ -2732,7 +2732,15 @@
         "@molecule/api-i18n",
         "@molecule/api-rate-limit"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedRegistryExpiryAndHttpLimits",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/EntitlementTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Entitlements.cs", "csharp/Molecule.Core/Database.cs"]
     },
     "@molecule/api-equity-prices": {
       "group": "core",
@@ -4623,7 +4631,19 @@
       "version": "1.1.2",
       "sourceSha256": "a4ab2bd008cd20d866af0b9cd080eee2fd159dd2e8b10f69c32d030a336f0ddd",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedSignaturesAndProfiles",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthContractTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/OAuthContracts.cs",
+        "csharp/Molecule.Core/OAuthAuthorization.cs",
+        "csharp/Molecule.Core/OAuthProfile.cs"
+      ]
     },
     "@molecule/api-oauth-apple": {
       "group": "bonds",

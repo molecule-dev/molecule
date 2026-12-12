@@ -101,6 +101,7 @@
     "@molecule/api-emails-mailgun": "1.0.12",
     "@molecule/api-emails-sendgrid": "1.0.9",
     "@molecule/api-encryption": "1.1.4",
+    "@molecule/api-entitlements": "1.1.5",
     "@molecule/api-equity-prices": "1.0.4",
     "@molecule/api-error-tracking": "1.0.4",
     "@molecule/api-error-tracking-console": "1.0.3",
@@ -271,7 +272,8 @@
     "jsqr": "1.4.0",
     "otplib": "13.5.0",
     "pg": "8.23.1",
-    "pngjs": "7.0.0"
+    "pngjs": "7.0.0",
+    "typescript": "6.0.3"
   },
   "devDependencies": {
     "prettier": "3.9.10"

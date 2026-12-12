@@ -1235,6 +1235,17 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-entitlements": {
+    "checks": [
+      {
+        "case": "PublishedRegistryExpiryAndHttpLimits",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/EntitlementTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Entitlements.cs", "csharp/Molecule.Core/Database.cs"],
+    "status": "verified"
+  },
   "@molecule/api-equity-prices": {
     "checks": [
       {
@@ -2223,6 +2234,21 @@
     "implementation": [
       "csharp/Molecule.Core/Delegates.g.cs",
       "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-oauth": {
+    "checks": [
+      {
+        "case": "PublishedSignaturesAndProfiles",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/OAuthContractTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/OAuthContracts.cs",
+      "csharp/Molecule.Core/OAuthAuthorization.cs",
+      "csharp/Molecule.Core/OAuthProfile.cs"
     ],
     "status": "verified"
   },
