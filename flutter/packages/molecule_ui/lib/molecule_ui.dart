@@ -33,3 +33,5 @@ export 'src/layouts.dart';
 export 'src/grids.dart';
 export 'src/indicators.dart';
 export 'src/mini_charts.dart';
+export 'src/social.dart';
+export 'src/messages.dart';

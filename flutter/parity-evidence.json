@@ -2203,6 +2203,61 @@
     ],
     "sourceSha256": "71df6af141f4fcfd0efed66cc28b2e5ef76c3f9ee706639825e65a07be9e198d"
   },
+  "@molecule/app-emoji-reactions-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "emoji reactions toggle selected chips and add only the picked emoji"
+      }
+    ],
+    "sourceSha256": "0c79d96876f6a9ea9ce6de5a1bedc0c03e86d956a51e91244968875bbcf2190b"
+  },
+  "@molecule/app-emoji-reactions-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "emoji reactions toggle selected chips and add only the picked emoji"
+      }
+    ],
+    "sourceSha256": "9e50e2cfc74daea7f4b66d8c6636b159f9db0cdd9e27f92a43e646978d5207d5"
+  },
+  "@molecule/app-emoji-reactions-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "emoji reactions toggle selected chips and add only the picked emoji"
+      }
+    ],
+    "sourceSha256": "e8fea4878fcf9b61a5d57f1c2a751d7a1093cc3ad9a42d747f55e59e5bca0f90"
+  },
+  "@molecule/app-emoji-reactions-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "emoji reactions toggle selected chips and add only the picked emoji"
+      }
+    ],
+    "sourceSha256": "ac603d25f1e2cb3daa1bc65fadf1ad3a413e778dab7527145d515e5258f44ae7"
+  },
+  "@molecule/app-emoji-reactions-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "emoji reactions toggle selected chips and add only the picked emoji"
+      }
+    ],
+    "sourceSha256": "ae722ea2654a1c2fb43c28499a11886ebc9ecf2e4dff758e4ee51bbe769ea776"
+  },
   "@molecule/app-empty-state-angular": {
     "status": "verified",
     "implementation": [
@@ -5652,6 +5707,166 @@
     ],
     "sourceSha256": "87eb7dd84b8f74fe2a6606dc1f4c79507e6647dcba460a9d5296afb77bb0e0c1"
   },
+  "@molecule/app-message-bubble-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/messages.dart",
+      "packages/molecule_ui/lib/src/social.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "message list aligns self, renders file and thread actions and handles empty data"
+      },
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "message composer trims, guards empty submits, supports Ctrl+Enter and clears on send"
+      }
+    ],
+    "sourceSha256": "ed3bbe93447c6180050a7b3fe0fd27d2c32f77247d00c5e456bf7a2aae1a6a0d"
+  },
+  "@molecule/app-message-bubble-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/messages.dart",
+      "packages/molecule_ui/lib/src/social.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "message list aligns self, renders file and thread actions and handles empty data"
+      },
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "message composer trims, guards empty submits, supports Ctrl+Enter and clears on send"
+      }
+    ],
+    "sourceSha256": "b1f4a2de8f6c5e7ce748ad9aedee6638b54493cf99acbed3a0d03c50c287243e"
+  },
+  "@molecule/app-message-bubble-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/messages.dart",
+      "packages/molecule_ui/lib/src/social.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "message list aligns self, renders file and thread actions and handles empty data"
+      },
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "message composer trims, guards empty submits, supports Ctrl+Enter and clears on send"
+      }
+    ],
+    "sourceSha256": "a7faf3266ad4556ffb332bd1e8b6b0a1b714c8b600a4822fc5603f209c741abd"
+  },
+  "@molecule/app-message-bubble-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/messages.dart",
+      "packages/molecule_ui/lib/src/social.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "message list aligns self, renders file and thread actions and handles empty data"
+      },
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "message composer trims, guards empty submits, supports Ctrl+Enter and clears on send"
+      }
+    ],
+    "sourceSha256": "fc9c05f35a6b84ff20cbeec17fe828f03da83b11fd4700ae64dfa78c200736e4"
+  },
+  "@molecule/app-message-bubble-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/messages.dart",
+      "packages/molecule_ui/lib/src/social.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "message list aligns self, renders file and thread actions and handles empty data"
+      },
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "message composer trims, guards empty submits, supports Ctrl+Enter and clears on send"
+      }
+    ],
+    "sourceSha256": "b23027989027e750f68f6bdb8f7cfd1b055dc9fd10943e73f2f3919bc4526b2d"
+  },
+  "@molecule/app-message-preview-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/messages.dart",
+      "packages/molecule_ui/lib/src/social.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "message preview derives initials, announces unread state and opens its route"
+      }
+    ],
+    "sourceSha256": "a62db7ccba214e8cc768cd648ca940a9bdf7ddeb8fc4a13487b90b0066acbe19"
+  },
+  "@molecule/app-message-preview-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/messages.dart",
+      "packages/molecule_ui/lib/src/social.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "message preview derives initials, announces unread state and opens its route"
+      }
+    ],
+    "sourceSha256": "1a5ab44974f950f06b1e3d8d67ebfc12a3bac7938524f83ccd87d6cf06f2c011"
+  },
+  "@molecule/app-message-preview-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/messages.dart",
+      "packages/molecule_ui/lib/src/social.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "message preview derives initials, announces unread state and opens its route"
+      }
+    ],
+    "sourceSha256": "c1954c21cdcb3b1fc0a10be4eb567cfd36bcaa323325213e4a190d0b7ed39bbf"
+  },
+  "@molecule/app-message-preview-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/messages.dart",
+      "packages/molecule_ui/lib/src/social.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "message preview derives initials, announces unread state and opens its route"
+      }
+    ],
+    "sourceSha256": "c33457768c2bbda767f4ec7f740dd7d081f93c6f424097945232d5f7edb441ce"
+  },
+  "@molecule/app-message-preview-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/messages.dart",
+      "packages/molecule_ui/lib/src/social.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "message preview derives initials, announces unread state and opens its route"
+      }
+    ],
+    "sourceSha256": "15160e63549312f25c2f8a12434f93302477731784e7fdee33fd507c47e2ef49"
+  },
   "@molecule/app-network": {
     "status": "verified",
     "implementation": [
@@ -6054,6 +6269,61 @@
       }
     ],
     "sourceSha256": "ff51dcc2f3caaffcf8af9c003efb693032b6b0c24f74fa9e084340ebe0e49095"
+  },
+  "@molecule/app-presence-indicator-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "presence attaches a labeled dot to the requested avatar corner"
+      }
+    ],
+    "sourceSha256": "7506bf6b3bc35f8f0500460ef7988d7d3879ac478258a1b271ab42c4dc839b37"
+  },
+  "@molecule/app-presence-indicator-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "presence attaches a labeled dot to the requested avatar corner"
+      }
+    ],
+    "sourceSha256": "db5d44c90c2a93ee5f35b672f493fe6142dc6ba8208b8dfa071ab41e6c083f3c"
+  },
+  "@molecule/app-presence-indicator-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "presence attaches a labeled dot to the requested avatar corner"
+      }
+    ],
+    "sourceSha256": "d3c08ba8ce32173c17cdd3b63adc50b7295baaae35f1defa2744c4613b1c91a4"
+  },
+  "@molecule/app-presence-indicator-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "presence attaches a labeled dot to the requested avatar corner"
+      }
+    ],
+    "sourceSha256": "730c8eab81b463cc150362426ad1281a1f038a5a71092b6f4a189836d44e1a4f"
+  },
+  "@molecule/app-presence-indicator-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "presence attaches a labeled dot to the requested avatar corner"
+      }
+    ],
+    "sourceSha256": "0bd0bbeb4f048d141b2b14adb55a0f75fcd5fe62d429486cafe840325079ccdc"
   },
   "@molecule/app-progress-bar-angular": {
     "status": "verified",
@@ -7719,6 +7989,61 @@
     ],
     "sourceSha256": "8994aff22ec4431aed1fc6d40b6583268c5387f496148945fef796eda67065a8"
   },
+  "@molecule/app-typing-indicator-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "typing indicator pulses, respects reduced motion and can be hidden"
+      }
+    ],
+    "sourceSha256": "e4008f7b52c343d1a27f91f9794d5f6f122dfb41b896b30d640fa9af431a82f9"
+  },
+  "@molecule/app-typing-indicator-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "typing indicator pulses, respects reduced motion and can be hidden"
+      }
+    ],
+    "sourceSha256": "96b6e944e84747d673c4635a4121cba6b21bd21207de1ee24ba0414228b1328c"
+  },
+  "@molecule/app-typing-indicator-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "typing indicator pulses, respects reduced motion and can be hidden"
+      }
+    ],
+    "sourceSha256": "263c61e922ed86bbab68a363d73e1a4a0e6ef23b8d5d896c46b7459e9091502d"
+  },
+  "@molecule/app-typing-indicator-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "typing indicator pulses, respects reduced motion and can be hidden"
+      }
+    ],
+    "sourceSha256": "eca171644d297c5c63b5d16f5f64075c3c01e854efc3f619fd1df074102ee146"
+  },
+  "@molecule/app-typing-indicator-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "typing indicator pulses, respects reduced motion and can be hidden"
+      }
+    ],
+    "sourceSha256": "5839d2c7a7b8c97cd66baae66631b6aeee265711fa4f6a31c1cef7061ea67b29"
+  },
   "@molecule/app-ui": {
     "status": "partial",
     "implementation": [
@@ -7813,6 +8138,61 @@
       }
     ],
     "sourceSha256": "944d88922de74900593f6ec98ce1741ee2b37de4f33134971d8568e07a76acdd"
+  },
+  "@molecule/app-vote-cluster-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "vote cluster supports toggling, controlled values and disabled actions"
+      }
+    ],
+    "sourceSha256": "2470a277e03658466dbf873658882bdedab71048e81d73ce8b29ab25f84c8bd0"
+  },
+  "@molecule/app-vote-cluster-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "vote cluster supports toggling, controlled values and disabled actions"
+      }
+    ],
+    "sourceSha256": "edf99ce9e4862e0c877b9c4661e3cbfbe329d7783a1925604c863303dff2e428"
+  },
+  "@molecule/app-vote-cluster-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "vote cluster supports toggling, controlled values and disabled actions"
+      }
+    ],
+    "sourceSha256": "70a0f848214f4dec75a37b7c6a22094c265b5c86639e070fad193e06ea11fd04"
+  },
+  "@molecule/app-vote-cluster-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "vote cluster supports toggling, controlled values and disabled actions"
+      }
+    ],
+    "sourceSha256": "cc6ded2ff8feed6c9fbff0de30df7c36e7f5e557572564fc7d77bf92a64bfc51"
+  },
+  "@molecule/app-vote-cluster-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/social.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/messages_test.dart",
+        "case": "vote cluster supports toggling, controlled values and disabled actions"
+      }
+    ],
+    "sourceSha256": "7fce462268f9e86624c07e4a388bf85957149f88d35a02a4f182abbc7e138ddf"
   },
   "@molecule/app-word-cloud-angular": {
     "status": "verified",
