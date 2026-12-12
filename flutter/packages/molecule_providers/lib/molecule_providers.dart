@@ -33,3 +33,5 @@ export 'src/push.dart';
 export 'src/ai.dart';
 export 'src/models.dart';
 export 'src/iap.dart';
+export 'src/version.dart';
+export 'src/update_banner.dart';

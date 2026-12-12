@@ -18008,7 +18008,18 @@
       "source": "packages/app/features/pwa-default",
       "sourceSha256": "903ba5a383d37d22259aec899f4a03bb885a2e7ccee390c50b0bdf64efccf806",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/version.dart",
+        "packages/molecule_providers/lib/src/update_banner.dart",
+        "packages/molecule_providers/lib/web_version.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/update_banner_test.dart",
+          "case": "PWA banner announces a waiting version, shortens long summaries and blocks repeat activation"
+        }
+      ]
     },
     "@molecule/app-qr-code-angular": {
       "group": "features",
@@ -23510,7 +23521,25 @@
       "source": "packages/app/core/version",
       "sourceSha256": "f89fcf3871e2b88f4f228b9db0f1835710b2cb78ef63040544ea3d1b5a700f30",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/version.dart",
+        "packages/molecule_providers/lib/web_version.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/version_test.dart",
+          "case": "Version checks join concurrent readers, seed the first build and retain it across failures"
+        },
+        {
+          "path": "packages/molecule_providers/test/version_test.dart",
+          "case": "Version interval stops and a waiting worker reloads exactly once after activation"
+        },
+        {
+          "path": "packages/molecule_providers/test/version_test.dart",
+          "case": "Version notes exclude the running build, use specific text and shorten long summaries"
+        }
+      ]
     },
     "@molecule/app-video": {
       "group": "features",
