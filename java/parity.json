@@ -1453,14 +1453,30 @@
       "source": "packages/api/core/config",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedEnvironment",
+          "path": "java/core/src/test/java/dev/molecule/ConfigTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Config.java"]
     },
     "@molecule/api-config-env": {
       "group": "bonds",
       "source": "packages/api/bonds/config/env",
       "version": "1.1.0",
       "dependencies": ["@molecule/api-config", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedEnvironment",
+          "path": "java/core/src/test/java/dev/molecule/ConfigTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/EnvConfig.java"]
     },
     "@molecule/api-content": {
       "group": "core",
@@ -1862,12 +1878,6 @@
           "mode": "contract",
           "case": "providerRequests",
           "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
-        },
-        {
-          "mode": "vendor-live",
-          "case": "sendGridScopes",
-          "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
-          "receipt": "java/evidence/vendor/sendGridScopes.json"
         }
       ],
       "implementation": [
@@ -4102,7 +4112,15 @@
       "source": "packages/api/utilities/recurring-schedule",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSchedule",
+          "path": "java/core/src/test/java/dev/molecule/RecurringTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/RecurringSchedule.java"]
     },
     "@molecule/api-reporting": {
       "group": "core",
@@ -4724,6 +4742,16 @@
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/48958492153",
           "runtimeCommit": "c4a3ca4897bd7e5acacd187cc1242c49faa8ae2b",
           "receipt": "java/evidence/chromium-48958492153.json"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedSignup",
+          "path": "java/spring-boot/src/test/java/dev/molecule/UserHttpTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedCookies",
+          "path": "java/spring-boot/src/test/java/dev/molecule/UserHttpTest.java"
         }
       ],
       "implementation": ["java/spring-boot/src/main/java/dev/molecule/UserRoutes.java"]
@@ -5073,7 +5101,15 @@
       "source": "packages/api/utilities/stack-fingerprint",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedStacks",
+          "path": "java/core/src/test/java/dev/molecule/StackTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/StackFingerprint.java"]
     },
     "@molecule/api-staging": {
       "group": "core",

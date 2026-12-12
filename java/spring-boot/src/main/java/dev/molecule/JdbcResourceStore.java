@@ -72,12 +72,12 @@ public final class JdbcResourceStore implements ResourceStore {
         expires);
   }
 
-  public boolean renew(String previous, String next, long expires) {
+  public boolean renew(String digest, long expires) {
     return db.update(
-            "UPDATE molecule_sessions SET digest=?,expires=? WHERE digest=?",
-            next,
+            "UPDATE molecule_sessions SET expires=CASE WHEN expires<? THEN ? ELSE expires END WHERE digest=?",
             expires,
-            previous)
+            expires,
+            digest)
         == 1;
   }
 

@@ -1,0 +1,199 @@
+package dev.molecule;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.fasterxml.jackson.databind.*;
+import java.net.URI;
+import java.net.http.*;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.core.env.*;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+
+class UserHttpTest {
+  private static final ObjectMapper JSON = new ObjectMapper();
+  private static JsonNode reference;
+
+  @BeforeAll
+  static void published() throws Exception {
+    var process =
+        new ProcessBuilder("node", "../reference/user.mjs")
+            .redirectError(ProcessBuilder.Redirect.INHERIT)
+            .start();
+    reference = JSON.readTree(process.getInputStream());
+    assertEquals(0, process.waitFor());
+  }
+
+  private static HttpRequest.Builder request(URI base, String path) {
+    return HttpRequest.newBuilder(base.resolve(path))
+        .header("Content-Type", "application/json")
+        .timeout(Duration.ofSeconds(15));
+  }
+
+  @Test
+  void publishedSignup(@TempDir Path temp) throws Exception {
+    try (var context =
+            (ServletWebServerApplicationContext)
+                SpringApplication.run(
+                    BootTest.App.class,
+                    "--server.address=127.0.0.1",
+                    "--server.port=0",
+                    "--SALT_ROUNDS=10",
+                    "--SQLITE_PATH=" + temp.resolve("users.db"));
+        var http = HttpClient.newHttpClient()) {
+      var base = URI.create("http://127.0.0.1:" + context.getWebServer().getPort());
+      var rows = reference.required("rows");
+      assertEquals(11, rows.size());
+      for (var row : rows) {
+        var response =
+            http.send(
+                request(base, "/api/users")
+                    .POST(HttpRequest.BodyPublishers.ofString(row.required("body").toString()))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString());
+        var expected = row.required("expected");
+        assertEquals(expected.required("statusCode").asInt(), response.statusCode());
+        assertEquals(expected.required("body"), JSON.readTree(response.body()));
+        assertTrue(response.headers().allValues("Set-Cookie").isEmpty());
+      }
+      var body =
+          JSON.writeValueAsString(
+              Map.of("email", "reader@example.invalid", "password", UUID.randomUUID().toString()));
+      var signup =
+          http.send(
+              request(base, "/api/users").POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+              HttpResponse.BodyHandlers.ofString());
+      assertEquals(201, signup.statusCode());
+      String token = JSON.readTree(signup.body()).required("accessToken").asText();
+      assertTrue(
+          signup.headers().firstValue("Authorization").orElseThrow().equals("Bearer " + token));
+      for (String label : List.of("token", "Bearer", "bearer", "Token")) {
+        var self =
+            http.send(
+                request(base, "/api/users/me")
+                    .header("Authorization", label + "  " + token)
+                    .GET()
+                    .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, self.statusCode());
+        assertTrue(token.equals(JSON.readTree(self.body()).required("accessToken").textValue()));
+      }
+      // Simulate overlapping browser requests that were dispatched with the same prior JWT.
+      var tokens = context.getBean(SessionTokens.class);
+      long now = java.time.Instant.now().getEpochSecond();
+      var session = tokens.verify(token, now).orElseThrow();
+      var prior =
+          tokens.sign(
+              new SessionTokens.Claims(
+                  session.id(),
+                  session.userId(),
+                  session.deviceId(),
+                  session.iat() - 7200,
+                  session.exp() - 7200));
+      var read = request(base, "/api/users/me").header("Cookie", "token=" + prior).GET().build();
+      var first = http.sendAsync(read, HttpResponse.BodyHandlers.ofString());
+      var second = http.sendAsync(read, HttpResponse.BodyHandlers.ofString());
+      for (var response : List.of(first.get(), second.get())) {
+        assertEquals(200, response.statusCode());
+        assertTrue(response.headers().firstValue("Authorization").isEmpty());
+        assertFalse(JSON.readTree(response.body()).has("accessToken"));
+        var newCookie =
+            response.headers().allValues("Set-Cookie").stream()
+                .filter(c -> c.startsWith("token="))
+                .findFirst()
+                .orElseThrow();
+        assertTrue(newCookie.contains("HttpOnly"));
+        var rotated =
+            tokens.verify(newCookie.substring(6, newCookie.indexOf(';')), now).orElseThrow();
+        assertEquals(session.id(), rotated.id());
+        assertEquals(session.deviceId(), rotated.deviceId());
+        assertEquals(session.userId(), rotated.userId());
+        assertTrue(rotated.iat() > session.iat() - 7200);
+      }
+      var logout =
+          request(base, "/api/users/logout")
+              .header("Cookie", "token=" + token)
+              .POST(HttpRequest.BodyPublishers.noBody());
+      assertEquals(
+          401,
+          http.send(
+                  logout
+                      .copy()
+                      .header("Sec-Fetch-Site", "cross-site")
+                      .header("Origin", "https://untrusted.invalid")
+                      .build(),
+                  HttpResponse.BodyHandlers.discarding())
+              .statusCode());
+      assertEquals(
+          200, http.send(logout.build(), HttpResponse.BodyHandlers.discarding()).statusCode());
+      assertEquals(401, http.send(read, HttpResponse.BodyHandlers.discarding()).statusCode());
+      assertEquals(
+          401,
+          http.send(
+                  request(base, "/api/users/me")
+                      .header("Authorization", "Bearer " + token)
+                      .GET()
+                      .build(),
+                  HttpResponse.BodyHandlers.discarding())
+              .statusCode());
+    }
+  }
+
+  @Test
+  void publishedCookies(@TempDir Path temp) throws Exception {
+    var cases = reference.required("cookies");
+    assertEquals(4, cases.size());
+    var registry = new BondRegistry();
+    var env = new StandardEnvironment();
+    env.getPropertySources().remove("systemEnvironment");
+    registry.bond("jwt", RsaSessionTokens.load(env));
+    registry.bond(
+        "database",
+        new JdbcResourceStore(
+            new DriverManagerDataSource("jdbc:sqlite:" + temp.resolve("cookies.db"))));
+    registry.bond("password", new PasswordBonds("bcrypt", "10"));
+    for (var c : cases) {
+      env.getPropertySources()
+          .addFirst(
+              new MapPropertySource(
+                  "mode",
+                  Map.of(
+                      "NODE_ENV",
+                      c.required("production").asBoolean() ? "production" : "development",
+                      "MOL_CROSS_SITE_COOKIES",
+                      c.required("preview").asBoolean() ? "1" : "0")));
+      var response =
+          new UserRoutes(registry, env)
+              .signup(
+                  Map.of(
+                      "username",
+                      UUID.randomUUID().toString(),
+                      "password",
+                      UUID.randomUUID().toString()));
+      assertEquals(201, response.getStatusCode().value());
+      var cookies = response.getHeaders().get("Set-Cookie");
+      assertNotNull(cookies);
+      assertEquals(3, cookies.size());
+      var options = c.required("options");
+      for (String name :
+          List.of(c.required("token").asText(), c.required("session").asText(), "mol_auth")) {
+        var cookie =
+            cookies.stream().filter(s -> s.startsWith(name + "=")).findFirst().orElseThrow();
+        assertEquals(!name.equals("mol_auth"), cookie.contains("; HttpOnly"));
+        assertEquals(options.required("secure").asBoolean(), cookie.contains("; Secure"));
+        assertEquals(
+            options.path("partitioned").asBoolean(false), cookie.contains("; Partitioned"));
+        assertTrue(
+            cookie
+                .toLowerCase(Locale.ROOT)
+                .contains("samesite=" + options.required("sameSite").asText()));
+        assertTrue(cookie.contains("; Path=" + options.required("path").asText()));
+      }
+    }
+  }
+}

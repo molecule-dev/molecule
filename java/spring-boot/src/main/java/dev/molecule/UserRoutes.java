@@ -63,7 +63,8 @@ public class UserRoutes {
     return ResponseEntity.status(code).body(Map.of("errorKey", id, "error", message));
   }
 
-  private static String digest(String value) {
+  private static String sessionKey(SessionTokens.Claims claims) {
+    String value = claims.id() + "\n" + claims.userId() + "\n" + claims.deviceId();
     try {
       return HexFormat.of()
           .formatHex(
@@ -143,8 +144,9 @@ public class UserRoutes {
     long now = Instant.now().getEpochSecond();
     var claims = tokens.verify(value, now);
     if (claims.isEmpty()) return null;
+    request.setAttribute(SessionTokens.Claims.class.getName(), claims.orElseThrow());
     return store
-        .session(digest(value), now)
+        .session(sessionKey(claims.orElseThrow()), now)
         .filter(a -> a.profile().id().equals(claims.get().userId()))
         .orElse(null);
   }
@@ -152,11 +154,11 @@ public class UserRoutes {
   private ResponseEntity<?> issue(Profile profile, int status) {
     String sessionId = UUID.randomUUID().toString();
     long now = Instant.now().getEpochSecond();
-    String value =
-        tokens.sign(
-            new SessionTokens.Claims(
-                sessionId, profile.id(), UUID.randomUUID().toString(), now, now + lifetime));
-    store.issue(sessionId, digest(value), profile.id(), now + lifetime);
+    var claims =
+        new SessionTokens.Claims(
+            sessionId, profile.id(), UUID.randomUUID().toString(), now, now + lifetime);
+    String value = tokens.sign(claims);
+    store.issue(sessionId, sessionKey(claims), profile.id(), now + lifetime);
     var builder =
         ResponseEntity.status(status)
             .header(HttpHeaders.AUTHORIZATION, scheme + " " + value)
@@ -187,12 +189,15 @@ public class UserRoutes {
   @PostMapping(value = "/api/users", consumes = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<?> signup(@RequestBody Map<String, Object> body) {
     var password = text(body, "password");
-    var reason = validate(password);
-    if (reason != null) return error(400, reason);
     var email = limit(text(body, "email").strip().toLowerCase(Locale.ROOT), 1023);
     var username = limit(text(body, "username").strip(), 255);
-    if (!username.isEmpty() && !username.matches("[a-zA-Z0-9._-]+"))
+    if (!username.isEmpty() && !username.matches("[a-zA-Z0-9][a-zA-Z0-9._-]*"))
       return error(400, "usernameInvalid");
+    if (password.isEmpty()
+        && body.get("user") instanceof Map<?, ?> user
+        && user.containsKey("password")) return error(400, "bodyNestedUnderUser");
+    var reason = validate(password);
+    if (reason != null) return error(400, reason);
     if (email.isEmpty() && username.isEmpty()) return error(400, "usernameRequired");
     if (!email.isEmpty() && !Validation.isEmail(email)) return error(400, "emailInvalid");
     var profile =
@@ -248,7 +253,7 @@ public class UserRoutes {
               now.getEpochSecond(),
               now.getEpochSecond() + lifetime);
       var renewed = tokens.sign(next);
-      if (store.renew(digest(value), digest(renewed), next.exp())) {
+      if (store.renew(sessionKey(claims), next.exp())) {
         value = renewed;
         if (header) builder.header(HttpHeaders.AUTHORIZATION, scheme + " " + value);
         else
@@ -290,7 +295,12 @@ public class UserRoutes {
     var previous = text(body, "currentPassword");
     if (previous.isEmpty()) return error(400, "currentPasswordRequired");
     if (!passwords.matches(previous, a.hash())
-        || !store.changePassword(id, a.hash(), passwords.encode(next), digest(token(request))))
+        || !store.changePassword(
+            id,
+            a.hash(),
+            passwords.encode(next),
+            sessionKey(
+                (SessionTokens.Claims) request.getAttribute(SessionTokens.Claims.class.getName()))))
       return error(403, "currentPasswordIncorrect");
     return ResponseEntity.ok(Map.of("success", true));
   }
@@ -298,7 +308,9 @@ public class UserRoutes {
   @PostMapping("/api/users/logout")
   public ResponseEntity<?> logout(HttpServletRequest request) {
     if (current(request) == null) return error(401, "unauthorized");
-    store.revoke(digest(token(request)));
+    store.revoke(
+        sessionKey(
+            (SessionTokens.Claims) request.getAttribute(SessionTokens.Claims.class.getName())));
     return ResponseEntity.ok()
         .header(HttpHeaders.SET_COOKIE, cookie("", 0), sessionCookie("", 0), hint(0))
         .body(Map.of("success", true));

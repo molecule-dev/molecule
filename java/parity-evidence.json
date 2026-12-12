@@ -317,6 +317,28 @@
       }
     ]
   },
+  "@molecule/api-config": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Config.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedEnvironment",
+        "path": "java/core/src/test/java/dev/molecule/ConfigTest.java"
+      }
+    ]
+  },
+  "@molecule/api-config-env": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/EnvConfig.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedEnvironment",
+        "path": "java/core/src/test/java/dev/molecule/ConfigTest.java"
+      }
+    ]
+  },
   "@molecule/api-database-postgresql": {
     "status": "partial",
     "implementation": [
@@ -395,12 +417,6 @@
         "mode": "contract",
         "case": "providerRequests",
         "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
-      },
-      {
-        "mode": "vendor-live",
-        "case": "sendGridScopes",
-        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
-        "receipt": "java/evidence/vendor/sendGridScopes.json"
       }
     ]
   },
@@ -1089,6 +1105,17 @@
       }
     ]
   },
+  "@molecule/api-recurring-schedule": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/RecurringSchedule.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSchedule",
+        "path": "java/core/src/test/java/dev/molecule/RecurringTest.java"
+      }
+    ]
+  },
   "@molecule/api-resource-comment": {
     "status": "partial",
     "implementation": ["java/spring-boot/src/main/java/dev/molecule/CommentRoutes.java"],
@@ -1114,6 +1141,16 @@
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/48958492153",
         "runtimeCommit": "c4a3ca4897bd7e5acacd187cc1242c49faa8ae2b",
         "receipt": "java/evidence/chromium-48958492153.json"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedSignup",
+        "path": "java/spring-boot/src/test/java/dev/molecule/UserHttpTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedCookies",
+        "path": "java/spring-boot/src/test/java/dev/molecule/UserHttpTest.java"
       }
     ]
   },
@@ -1178,6 +1215,17 @@
         "mode": "contract",
         "case": "reviewSchedules",
         "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-stack-fingerprint": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/StackFingerprint.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedStacks",
+        "path": "java/core/src/test/java/dev/molecule/StackTest.java"
       }
     ]
   },

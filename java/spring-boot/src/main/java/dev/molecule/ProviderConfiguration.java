@@ -119,4 +119,15 @@ public class ProviderConfiguration {
       }
     };
   }
+
+  @Bean
+  @ConditionalOnMissingBean
+  Config.Provider configProvider() {
+    return new EnvConfig(new java.util.concurrent.ConcurrentHashMap<>(System.getenv()));
+  }
+
+  @Bean
+  BondConfiguration.Registration configRegistration(Config.Provider config) {
+    return registry -> registry.bond("config", config);
+  }
 }
