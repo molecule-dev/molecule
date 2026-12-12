@@ -10454,10 +10454,52 @@
     ],
     "sourceSha256": "b2d73e8e56a78133ecfdf68b8ea21ffbb68d01196ac0082fb4c82b1c136a7fe4"
   },
+  "@molecule/app-rich-text": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_features/lib/src/rich_text.dart",
+      "packages/molecule_features/lib/src/plugin_material.dart",
+      "packages/molecule_features/lib/src/content.dart",
+      "packages/molecule_features/lib/src/markdown.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rich_text_test.dart",
+        "case": "Quill converts text, strips active HTML and retains emphasis and safe links"
+      },
+      {
+        "path": "packages/molecule_features/test/rich_text_test.dart",
+        "case": "Quill edits content, tracks previous values, formats ranges and unsubscribes"
+      },
+      {
+        "path": "packages/molecule_features/test/rich_text_test.dart",
+        "case": "Quill mounts real toolbar and editor, handles focus and toggles read-only"
+      }
+    ],
+    "sourceSha256": "20ea6134b20193df371a1db4a41ad83dcf36898073b7d92f1e2e0f059ea3f477"
+  },
   "@molecule/app-rich-text-quill": {
     "status": "partial",
-    "implementation": ["packages/molecule_features/lib/src/content.dart"],
-    "evidence": [],
+    "implementation": [
+      "packages/molecule_features/lib/src/rich_text.dart",
+      "packages/molecule_features/lib/src/plugin_material.dart",
+      "packages/molecule_features/lib/src/content.dart",
+      "packages/molecule_features/lib/src/markdown.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rich_text_test.dart",
+        "case": "Quill converts text, strips active HTML and retains emphasis and safe links"
+      },
+      {
+        "path": "packages/molecule_features/test/rich_text_test.dart",
+        "case": "Quill edits content, tracks previous values, formats ranges and unsubscribes"
+      },
+      {
+        "path": "packages/molecule_features/test/rich_text_test.dart",
+        "case": "Quill mounts real toolbar and editor, handles focus and toggles read-only"
+      }
+    ],
     "sourceSha256": "38a1b547d33b3ea0db85e3aa331942b5bd7b6c05a6132ed5d4f84d9abbfe7914"
   },
   "@molecule/app-routing": {

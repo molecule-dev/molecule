@@ -23,6 +23,9 @@ dependencies:
   latlong2: 0.10.1
   video_player: 2.14.1
   flutter_quill: 11.6.0
+  dart_quill_delta: 10.8.3
+  flutter_quill_delta_from_html: 1.5.3
+  vsc_quill_delta_to_html: 1.0.5
   flutter_code_editor: 0.3.5
   highlight: 0.7.0
   http: 1.7.0

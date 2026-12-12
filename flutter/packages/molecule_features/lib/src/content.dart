@@ -49,11 +49,13 @@ class FlutterContent implements ContentProvider {
   Widget code(CodeController controller) =>
       PluginMaterial(child: CodeField(controller: controller));
   @override
-  Widget richText(QuillController controller) => Column(
-    children: [
-      QuillSimpleToolbar(controller: controller),
-      Expanded(child: QuillEditor.basic(controller: controller)),
-    ],
+  Widget richText(QuillController controller) => PluginMaterial(
+    child: Column(
+      children: [
+        QuillSimpleToolbar(controller: controller),
+        Expanded(child: QuillEditor.basic(controller: controller)),
+      ],
+    ),
   );
   @override
   Widget lineChart(List<double> values, {required String label}) => Builder(
