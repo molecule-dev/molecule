@@ -21,6 +21,7 @@ swift test -Xswiftc -warnings-as-errors | tee .build/tests.log
 python3 scripts/parity.py --check --reports .build/tests.log
 node scripts/sync-locales.mjs --check
 node scripts/sync-theme.mjs --check
+python3 scripts/sync-fonts.py --check
 ```
 
 For live verification, set `MOLECULE_API_URL` to a disposable development API ending in `/api` and run `swift test --filter AuthLiveTests`. The tests create two users. CI generates a standard Express API with PostgreSQL via the pinned mlcl runner and checks server response codes separately.
@@ -29,4 +30,4 @@ For live verification, set `MOLECULE_API_URL` to a disposable development API en
 
 `parity.json` inventories the app workspaces and hashes package metadata and source files. A verified entry names an implemented native contract and passing tests in `parity-evidence.json`. Framework variants can share one native implementation when they expose the same behavior. Partial entries identify narrower implementations. Unported entries have no recorded coverage. Apple-only UI compilation is a separate CI gate.
 
-To update the catalogs and tokens, run the two Node scripts without `--check`. Review upstream changes before updating any source hash in the evidence file. Regenerate the inventory with `python3 scripts/parity.py --reports .build/tests.log` and format both manifests using Prettier.
+To update the catalogs and tokens, run both Node scripts and `python3 scripts/sync-fonts.py` without `--check`. Review upstream changes before updating any source hash in the evidence file. Regenerate the inventory with `python3 scripts/parity.py --reports .build/tests.log` and format both manifests using Prettier.
