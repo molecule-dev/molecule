@@ -3,17 +3,23 @@ import { readFileSync, writeFileSync, realpathSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 
 import { pathToFileURL } from 'node:url'
-const root = pathToFileURL(
-  realpathSync(new URL('../../packages/app/frameworks/conformance/src/', import.meta.url)) + '/',
+const appPackages = pathToFileURL(
+  realpathSync(new URL('../../packages/app/', import.meta.url)) + '/',
 )
+const root = new URL('frameworks/conformance/src/', appPackages)
+const workspacePackages = new Map([
+  ['@molecule/app-i18n', new URL('core/i18n/src/index.ts', appPackages).href],
+  ['@molecule/app-bond', new URL('infrastructure/bond/src/index.ts', appPackages).href],
+  ['@molecule/app-logger', new URL('core/logger/src/index.ts', appPackages).href],
+])
 const hooks = registerHooks({
   resolve(specifier, context, next) {
-    if (
-      context.parentURL?.startsWith(root.href) &&
-      specifier.startsWith('.') &&
-      specifier.endsWith('.js')
-    )
-      return next(specifier.slice(0, -3) + '.ts', context)
+    if (context.parentURL?.startsWith(appPackages.href)) {
+      const mapped = workspacePackages.get(specifier)
+      if (mapped) return next(mapped, context)
+      if (specifier.startsWith('.') && specifier.endsWith('.js'))
+        return next(specifier.slice(0, -3) + '.ts', context)
+    }
     return next(specifier, context)
   },
 })
