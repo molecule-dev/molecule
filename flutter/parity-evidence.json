@@ -9121,6 +9121,144 @@
     ],
     "sourceSha256": "8f0b5767408cd1fbf45066c3f886fc9920e845261289aecf9b7378bd670b4bf5"
   },
+  "@molecule/app-video": {
+    "status": "partial",
+    "implementation": ["packages/molecule_features/lib/src/video.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video utilities format hours, parse time and identify streams with signed query strings"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video session falls back, fences late loads and keeps time and rate when changing quality"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video widget switches fullscreen without reopening the stream and reports playback events"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video widget shows localized playback failure when no source opens"
+      }
+    ],
+    "sourceSha256": "2eedceffcb552eedb3941b583e7515af5c474955ca2a101b694bdf794e4bcb70"
+  },
+  "@molecule/app-video-player-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/video.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video utilities format hours, parse time and identify streams with signed query strings"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video session falls back, fences late loads and keeps time and rate when changing quality"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video widget switches fullscreen without reopening the stream and reports playback events"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video widget shows localized playback failure when no source opens"
+      }
+    ],
+    "sourceSha256": "ea76ee5904f264df25377fc1cc9c16e5ecfe2e5fd7c786317e3aebc26fbc526d"
+  },
+  "@molecule/app-video-player-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/video.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video utilities format hours, parse time and identify streams with signed query strings"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video session falls back, fences late loads and keeps time and rate when changing quality"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video widget switches fullscreen without reopening the stream and reports playback events"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video widget shows localized playback failure when no source opens"
+      }
+    ],
+    "sourceSha256": "ff8b13102a88cdd3019c5d4c18344f24051550016cebe70eaa067ca274f0dd24"
+  },
+  "@molecule/app-video-player-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/video.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video utilities format hours, parse time and identify streams with signed query strings"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video session falls back, fences late loads and keeps time and rate when changing quality"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video widget switches fullscreen without reopening the stream and reports playback events"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video widget shows localized playback failure when no source opens"
+      }
+    ],
+    "sourceSha256": "0af01ff707564824d96f9ff3d8ce2450ce4b1da697cb83875e552efa4617bbd9"
+  },
+  "@molecule/app-video-player-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/video.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video utilities format hours, parse time and identify streams with signed query strings"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video session falls back, fences late loads and keeps time and rate when changing quality"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video widget switches fullscreen without reopening the stream and reports playback events"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video widget shows localized playback failure when no source opens"
+      }
+    ],
+    "sourceSha256": "32be09cf7542d167ea4597ff6b6f46389ae0c542f388e77b008ef1572f3e0df4"
+  },
+  "@molecule/app-video-player-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/video.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video utilities format hours, parse time and identify streams with signed query strings"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video session falls back, fences late loads and keeps time and rate when changing quality"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video widget switches fullscreen without reopening the stream and reports playback events"
+      },
+      {
+        "path": "packages/molecule_features/test/video_test.dart",
+        "case": "video widget shows localized playback failure when no source opens"
+      }
+    ],
+    "sourceSha256": "15529536fea4fa0217cf137f6a146cd728b43b537c0f2077e2d30c3f9fd2cd1b"
+  },
   "@molecule/app-virtual-scroll": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/virtual.dart"],

@@ -8,3 +8,4 @@ export 'src/virtual.dart';
 export 'src/drag.dart';
 export 'src/audio.dart';
 export 'src/recording.dart';
+export 'src/video.dart';
