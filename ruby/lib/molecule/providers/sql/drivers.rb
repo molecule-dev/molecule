@@ -2,6 +2,8 @@
 
 require 'json'
 require 'uri'
+require 'time'
+require_relative 'dialect'
 
 module Molecule
   module Providers
@@ -39,11 +41,9 @@ module Molecule
         end
 
         def query(text, values)
-          if values.empty? && %w[BEGIN COMMIT ROLLBACK].include?(text)
-            @client.query(text)
-            return { rows: [], rowCount: 0 }
-          end
+          return command(text) if values.empty? && %w[BEGIN COMMIT ROLLBACK].include?(text)
 
+          text, values = Dialect.convert(text, values, mysql: true)
           statement = @client.prepare(text)
           result = statement.execute(*values)
           rows = result ? result.to_a : []
@@ -61,6 +61,11 @@ module Molecule
 
         private
 
+        def command(text)
+          @client.query(text)
+          { rows: [], rowCount: 0 }
+        end
+
         def decode(value) = value && URI::DEFAULT_PARSER.unescape(value)
       end
 
@@ -74,26 +79,44 @@ module Molecule
         end
 
         def query(text, values)
-          if values.empty? && %w[BEGIN COMMIT ROLLBACK].include?(text)
-            @client.query(text)
-            return { rows: [], rowCount: 0 }
-          end
-
+          text, values = Dialect.convert(text, values)
           statement = @client.prepare(text)
           results = statement.execute(values.map { |value| convert(value) })
-          rows = results.to_a
+          rows = normalize(results.to_a, statement)
           { rows:, rowCount: statement.column_count.positive? ? rows.size : @client.changes }
         ensure
           statement&.close
         end
 
-        def script(sql) = @client.execute_batch(sql)
+        def script(sql) = @client.execute_batch(Dialect.sqlite_ddl(sql))
         def close = @client.close
 
         private
 
+        def normalize(rows, statement)
+          statement.columns.zip(statement.types).each do |name, type|
+            rows.each { |row| row[name] = normalize_value(type.to_s.upcase, row[name]) }
+          end
+          rows
+        end
+
+        def normalize_value(type, value)
+          return !value.zero? if %w[BOOLEAN BOOL].include?(type) && value.is_a?(Numeric)
+          return parse(value) if %w[JSON JSONB].include?(type) && value.is_a?(String)
+
+          value
+        end
+
+        def parse(value)
+          JSON.parse(value)
+        rescue JSON::ParserError
+          value
+        end
+
         def convert(value)
           case value
+          when Hash, Array then JSON.generate(value)
+          when Time then value.getutc.iso8601(3)
           when true then 1
           when false then 0
           else value

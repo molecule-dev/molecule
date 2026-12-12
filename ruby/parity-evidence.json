@@ -2398,7 +2398,8 @@
       "lib/molecule/providers/sql/statement.rb",
       "lib/molecule/providers/sql/drivers.rb",
       "lib/molecule/providers/sql/pool.rb",
-      "lib/molecule/providers/sql/migrator.rb"
+      "lib/molecule/providers/sql/migrator.rb",
+      "lib/molecule/providers/sql/dialect.rb"
     ],
     "checks": [
       {
@@ -2422,7 +2423,8 @@
       "lib/molecule/providers/sql/statement.rb",
       "lib/molecule/providers/sql/drivers.rb",
       "lib/molecule/providers/sql/pool.rb",
-      "lib/molecule/providers/sql/migrator.rb"
+      "lib/molecule/providers/sql/migrator.rb",
+      "lib/molecule/providers/sql/dialect.rb"
     ],
     "checks": [
       {
@@ -2434,6 +2436,21 @@
         "mode": "published-npm",
         "path": "test/live/migrations_test.rb",
         "case": "MigrationsTest#test_sqlite"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/sqlite_test.rb",
+        "case": "SqliteTest#test_placeholders"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/sqlite_test.rb",
+        "case": "SqliteTest#test_ddl"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/sqlite_test.rb",
+        "case": "SqliteTest#test_rows"
       }
     ]
   }
