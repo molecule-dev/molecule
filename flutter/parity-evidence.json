@@ -854,6 +854,141 @@
     ],
     "sourceSha256": "fb22593ef4e8db66940110052926da3148c85e08c856c3fd892c5563c6ce0e9d"
   },
+  "@molecule/app-angular": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_providers/lib/src/chat_history.dart",
+      "packages/molecule_providers/lib/src/state.dart",
+      "packages/molecule_providers/lib/src/store_selection.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 messages only the server has are added in its order"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a tie keeps the local copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 the further-along server copy wins"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a further-along local copy wins and keeps streaming"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a further-along server copy inherits the local streaming flag"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a queued local copy defers to the server copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a queued server copy defers to the local copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a local-only message stays after the merged history"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 the optimistic echo of a persisted user message is dropped"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 an empty history keeps only local-only messages"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a message with tool calls scores ahead of equal-length text"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 messages the server lacks are kept"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 a user message echoed by the server is dropped"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 a queued user message is never an echo"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 an assistant message with the same content is kept"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 reads the initial state"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an outside write updates the subscribed value"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 a selector receives the whole state and derives the result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an equal selected value keeps the previous result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an equality function without a selector compares whole states"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 unmount removes the subscription"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 switching stores reads the new store"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 without a state provider"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 reads the initial state"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an outside write updates the subscribed value"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 a selector receives the whole state and derives the result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an equal selected value keeps the previous result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an equality function without a selector compares whole states"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 unmount removes the subscription"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 switching stores reads the new store"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 without a state provider"
+      }
+    ],
+    "sourceSha256": "216d831bd9ee7b10389d041d65ba2b7a68c542b357715900d46f0ee349671bbf"
+  },
   "@molecule/app-annotation-pin-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/annotation.dart"],
@@ -8142,6 +8277,141 @@
       }
     ],
     "sourceSha256": "dc5d22acb79a0312103cf658bc59bf0b2f327b67407a56d4e29a97010f410451"
+  },
+  "@molecule/app-framework-conformance": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_providers/lib/src/chat_history.dart",
+      "packages/molecule_providers/lib/src/state.dart",
+      "packages/molecule_providers/lib/src/store_selection.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 messages only the server has are added in its order"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a tie keeps the local copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 the further-along server copy wins"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a further-along local copy wins and keeps streaming"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a further-along server copy inherits the local streaming flag"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a queued local copy defers to the server copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a queued server copy defers to the local copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a local-only message stays after the merged history"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 the optimistic echo of a persisted user message is dropped"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 an empty history keeps only local-only messages"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a message with tool calls scores ahead of equal-length text"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 messages the server lacks are kept"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 a user message echoed by the server is dropped"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 a queued user message is never an echo"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 an assistant message with the same content is kept"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 reads the initial state"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an outside write updates the subscribed value"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 a selector receives the whole state and derives the result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an equal selected value keeps the previous result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an equality function without a selector compares whole states"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 unmount removes the subscription"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 switching stores reads the new store"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 without a state provider"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 reads the initial state"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an outside write updates the subscribed value"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 a selector receives the whole state and derives the result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an equal selected value keeps the previous result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an equality function without a selector compares whole states"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 unmount removes the subscription"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 switching stores reads the new store"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 without a state provider"
+      }
+    ],
+    "sourceSha256": "f91230312e2f7c8e0387c60682425026aaf2fba309de7c29f313472fe121fc44"
   },
   "@molecule/app-gallery": {
     "status": "verified",
@@ -16477,6 +16747,141 @@
     ],
     "sourceSha256": "4db9ea4342df14449741e1af038edfe7eb75fd7a38149c2eb8d98680e2163174"
   },
+  "@molecule/app-react": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_providers/lib/src/chat_history.dart",
+      "packages/molecule_providers/lib/src/state.dart",
+      "packages/molecule_providers/lib/src/store_selection.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 messages only the server has are added in its order"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a tie keeps the local copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 the further-along server copy wins"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a further-along local copy wins and keeps streaming"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a further-along server copy inherits the local streaming flag"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a queued local copy defers to the server copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a queued server copy defers to the local copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a local-only message stays after the merged history"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 the optimistic echo of a persisted user message is dropped"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 an empty history keeps only local-only messages"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a message with tool calls scores ahead of equal-length text"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 messages the server lacks are kept"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 a user message echoed by the server is dropped"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 a queued user message is never an echo"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 an assistant message with the same content is kept"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 reads the initial state"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an outside write updates the subscribed value"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 a selector receives the whole state and derives the result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an equal selected value keeps the previous result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an equality function without a selector compares whole states"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 unmount removes the subscription"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 switching stores reads the new store"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 without a state provider"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 reads the initial state"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an outside write updates the subscribed value"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 a selector receives the whole state and derives the result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an equal selected value keeps the previous result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an equality function without a selector compares whole states"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 unmount removes the subscription"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 switching stores reads the new store"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 without a state provider"
+      }
+    ],
+    "sourceSha256": "2a610ee4f6a1fb0d559c01ea3e310b2c5732dd786aeca38c04b3721f238504b0"
+  },
   "@molecule/app-reading-progress-bar-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/paging.dart"],
@@ -18228,6 +18633,141 @@
     ],
     "sourceSha256": "2c52f5fdcb821e4034ab2100078905697efd32670b1bf2244060f3448d017472"
   },
+  "@molecule/app-solid": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_providers/lib/src/chat_history.dart",
+      "packages/molecule_providers/lib/src/state.dart",
+      "packages/molecule_providers/lib/src/store_selection.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 messages only the server has are added in its order"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a tie keeps the local copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 the further-along server copy wins"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a further-along local copy wins and keeps streaming"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a further-along server copy inherits the local streaming flag"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a queued local copy defers to the server copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a queued server copy defers to the local copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a local-only message stays after the merged history"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 the optimistic echo of a persisted user message is dropped"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 an empty history keeps only local-only messages"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a message with tool calls scores ahead of equal-length text"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 messages the server lacks are kept"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 a user message echoed by the server is dropped"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 a queued user message is never an echo"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 an assistant message with the same content is kept"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 reads the initial state"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an outside write updates the subscribed value"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 a selector receives the whole state and derives the result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an equal selected value keeps the previous result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an equality function without a selector compares whole states"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 unmount removes the subscription"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 switching stores reads the new store"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 without a state provider"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 reads the initial state"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an outside write updates the subscribed value"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 a selector receives the whole state and derives the result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an equal selected value keeps the previous result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an equality function without a selector compares whole states"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 unmount removes the subscription"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 switching stores reads the new store"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 without a state provider"
+      }
+    ],
+    "sourceSha256": "aa3805fe97f2a5b4e63fcf14b1fad565bcd5abac81787f65a5e28cc624c40727"
+  },
   "@molecule/app-sort-picker-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/choices.dart"],
@@ -19361,6 +19901,141 @@
       }
     ],
     "sourceSha256": "6160412908e6769f787641556cd58570a0ffa62e52d3b5953c81692f2cd4b71b"
+  },
+  "@molecule/app-svelte": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_providers/lib/src/chat_history.dart",
+      "packages/molecule_providers/lib/src/state.dart",
+      "packages/molecule_providers/lib/src/store_selection.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 messages only the server has are added in its order"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a tie keeps the local copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 the further-along server copy wins"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a further-along local copy wins and keeps streaming"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a further-along server copy inherits the local streaming flag"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a queued local copy defers to the server copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a queued server copy defers to the local copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a local-only message stays after the merged history"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 the optimistic echo of a persisted user message is dropped"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 an empty history keeps only local-only messages"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a message with tool calls scores ahead of equal-length text"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 messages the server lacks are kept"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 a user message echoed by the server is dropped"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 a queued user message is never an echo"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 an assistant message with the same content is kept"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 reads the initial state"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an outside write updates the subscribed value"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 a selector receives the whole state and derives the result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an equal selected value keeps the previous result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an equality function without a selector compares whole states"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 unmount removes the subscription"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 switching stores reads the new store"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 without a state provider"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 reads the initial state"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an outside write updates the subscribed value"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 a selector receives the whole state and derives the result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an equal selected value keeps the previous result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an equality function without a selector compares whole states"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 unmount removes the subscription"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 switching stores reads the new store"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 without a state provider"
+      }
+    ],
+    "sourceSha256": "ba969868252d837fbb8078209248912ab91fabd84de2fce0e0ecf1ee6d9a38cf"
   },
   "@molecule/app-tab-filter-angular": {
     "status": "verified",
@@ -20898,6 +21573,141 @@
       }
     ],
     "sourceSha256": "d51e2035458af5f8c9b47d1b3ac886ba00a17936a85c388703ad07a80a7aa0ee"
+  },
+  "@molecule/app-vue": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_providers/lib/src/chat_history.dart",
+      "packages/molecule_providers/lib/src/state.dart",
+      "packages/molecule_providers/lib/src/store_selection.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 messages only the server has are added in its order"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a tie keeps the local copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 the further-along server copy wins"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a further-along local copy wins and keeps streaming"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a further-along server copy inherits the local streaming flag"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a queued local copy defers to the server copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a queued server copy defers to the local copy"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a local-only message stays after the merged history"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 the optimistic echo of a persisted user message is dropped"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 an empty history keeps only local-only messages"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "convergeHistory \u2014 a message with tool calls scores ahead of equal-length text"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 messages the server lacks are kept"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 a user message echoed by the server is dropped"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 a queued user message is never an echo"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "localOnlyMessages \u2014 an assistant message with the same content is kept"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 reads the initial state"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an outside write updates the subscribed value"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 a selector receives the whole state and derives the result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an equal selected value keeps the previous result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 an equality function without a selector compares whole states"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 unmount removes the subscription"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 switching stores reads the new store"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore ValueNotifier \u2014 without a state provider"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 reads the initial state"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an outside write updates the subscribed value"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 a selector receives the whole state and derives the result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an equal selected value keeps the previous result"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 an equality function without a selector compares whole states"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 unmount removes the subscription"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 switching stores reads the new store"
+      },
+      {
+        "path": "packages/molecule_providers/test/bindings_test.dart",
+        "case": "useStore Riverpod \u2014 without a state provider"
+      }
+    ],
+    "sourceSha256": "ab8962ae32febe7a7c8a023c60ee83745631b0305cb71bf63d55965a86e1f7fc"
   },
   "@molecule/app-weather-card-angular": {
     "status": "verified",

@@ -3072,6 +3072,7 @@ jobs:
       - run: node scripts/sync-margin-notes.mjs --check
       - run: node scripts/sync-e2e.mjs --check
       - run: node scripts/sync-showcase.mjs --check
+      - run: node scripts/sync-bindings.mjs --check
       - run: node scripts/sync-fonts.mjs --check
       - run: node scripts/sync-locales.mjs --check
       - run: node scripts/sync-formats.mjs --check

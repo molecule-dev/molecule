@@ -21,6 +21,7 @@ node scripts/sync-effects.mjs --check
 node scripts/sync-margin-notes.mjs --check
 node scripts/sync-e2e.mjs --check
 node scripts/sync-showcase.mjs --check
+node scripts/sync-bindings.mjs --check
 node scripts/sync-fonts.mjs --check
 node scripts/sync-locales.mjs --check
 node scripts/sync-formats.mjs --check
@@ -426,3 +427,9 @@ to the caller. Convert a platform selection with `UploadSource.fromFile` or
 provide a fresh byte stream per attempt. Progress reports bytes read from the
 source. Use `onComplete` for server acknowledgement. Call `destroy()` to
 cancel outstanding requests and discard the queue.
+
+The binding conformance suite reads inputs and expected values from the
+shared framework cases on `main`. It checks chat history merges and local
+messages against all 15 examples, then replays eight store cases with both
+ValueNotifier and Riverpod. The remaining framework bindings are still
+partial. Run `node scripts/sync-bindings.mjs` when these fixtures change.

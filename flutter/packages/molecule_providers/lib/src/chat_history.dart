@@ -17,6 +17,34 @@ class ChatMessage {
   final bool queued, streaming;
   final List<AiJson> toolCalls, blocks;
   final AiJson metadata;
+
+  /// Binding snapshots represent in-memory messages, including running tools.
+  /// Decoding a persisted transcript instead synthesizes blocks and statuses.
+  factory ChatMessage.fromBinding(AiJson row) => ChatMessage(
+    row['id'] as String,
+    row['role'] as String,
+    row['content'] as String,
+    timestamp: (row['timestamp'] as num).toInt(),
+    queued: row['queued'] == true,
+    streaming: row['isStreaming'] == true,
+    toolCalls: (row['toolCalls'] as List?)?.cast<AiJson>() ?? const [],
+    blocks: (row['blocks'] as List?)?.cast<AiJson>() ?? const [],
+    metadata: Map.unmodifiable(row),
+  );
+
+  AiJson toBinding() => {
+    ...metadata,
+    'id': id,
+    'role': role,
+    'content': content,
+    'timestamp': timestamp,
+    if (queued || metadata.containsKey('queued')) 'queued': queued,
+    if (streaming || metadata.containsKey('isStreaming'))
+      'isStreaming': streaming,
+    if (toolCalls.isNotEmpty || metadata.containsKey('toolCalls'))
+      'toolCalls': toolCalls,
+    if (blocks.isNotEmpty || metadata.containsKey('blocks')) 'blocks': blocks,
+  };
   factory ChatMessage.fromJson(AiJson row, {String? fallbackId}) {
     final raw = row['timestamp'];
     final timestamp = raw is num
@@ -103,11 +131,6 @@ List<ChatMessage> convergeHistory(
   List<ChatMessage> history,
 ) {
   final local = {for (final m in previous) m.id: m};
-  final ids = {for (final m in history) m.id};
-  final users = {
-    for (final m in history)
-      if (m.role == 'user') m.content,
-  };
   ChatMessage merge(ChatMessage server) {
     final old = local[server.id];
     if (old == null || old.queued) return server;
@@ -119,6 +142,20 @@ List<ChatMessage> convergeHistory(
 
   return [
     for (final m in history) merge(m),
+    ...localOnlyMessages(previous, history),
+  ];
+}
+
+List<ChatMessage> localOnlyMessages(
+  List<ChatMessage> previous,
+  List<ChatMessage> history,
+) {
+  final ids = {for (final m in history) m.id};
+  final users = {
+    for (final m in history)
+      if (m.role == 'user') m.content,
+  };
+  return [
     for (final m in previous)
       if (!ids.contains(m.id) &&
           !(m.role == 'user' && !m.queued && users.contains(m.content)))

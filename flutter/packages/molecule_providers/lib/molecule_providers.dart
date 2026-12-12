@@ -3,6 +3,7 @@ export 'package:go_router/go_router.dart'
 
 export 'src/presentation.dart';
 export 'src/state.dart';
+export 'src/store_selection.dart';
 export 'src/storage.dart';
 export 'src/query.dart';
 export 'src/forms.dart';
