@@ -347,23 +347,44 @@
   },
   "@molecule/api-analytics-mixpanel": {
     "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/services.ex",
+      "elixir/apps/molecule_core/lib/telemetry_providers.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
         "case": "analytics sends event identity and properties to the selected transport",
         "path": "elixir/apps/molecule_core/test/services_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "published Mixpanel identities, event properties, page views and group traits",
+        "path": "elixir/apps/molecule_core/test/telemetry_providers_test.exs"
       }
     ]
   },
   "@molecule/api-analytics-posthog": {
     "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/services.ex",
+      "elixir/apps/molecule_core/lib/telemetry_providers.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
         "case": "analytics sends event identity and properties to the selected transport",
         "path": "elixir/apps/molecule_core/test/services_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "published PostHog batched identity, capture, group, page, reset and explicit flush",
+        "path": "elixir/apps/molecule_core/test/telemetry_providers_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "PostHog flushes by count and timer and drains pending events on shutdown",
+        "path": "elixir/apps/molecule_core/test/telemetry_providers_test.exs"
       }
     ]
   },
