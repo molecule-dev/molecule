@@ -13,9 +13,16 @@ abstract readonly class Service
 
     abstract protected function missing(): string;
 
+    protected function required(): bool
+    {
+        return true;
+    }
+
     final public function __construct(private Bonds $bonds)
     {
-        $bonds->expectBond($this->category());
+        if ($this->required()) {
+            $bonds->expectBond($this->category());
+        }
     }
 
     final public function hasProvider(): bool

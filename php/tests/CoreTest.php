@@ -74,7 +74,7 @@ final class CoreTest extends TestCase
         self::assertSame($expected['methods'], $methods);
         $responses = [];
         foreach ($expected['samples'] as [$method,$args]) {
-            $responses[] = $core->$method(...$args);
+            $responses[] = method_exists($core, 'getOptionalProvider') && $method === 'getOptionalProvider' ? $core->getOptionalProvider() === $first : $core->$method(...$args);
         }
         self::assertSame($expected['calls'], $first->calls);
         self::assertSame($expected['responses'], $responses);
@@ -90,15 +90,39 @@ final class CoreTest extends TestCase
         $state[] = $core->getProvider() === $second;
         foreach ($expected['samples'] as [$method,$args]) {
             try {
-                $core->$method(...$args);
+                if (method_exists($core, 'getOptionalProvider') && $method === 'getOptionalProvider') {
+                    $state[] = $core->getOptionalProvider() === $second;
+                } else {
+                    $core->$method(...$args);
+                }
             } catch (RuntimeException $error) {
                 $state[] = $error->getMessage();
             }
         }
         $registry->unbond($category);
         $state[] = $core->hasProvider();
+        if (method_exists($core, 'getOptionalProvider')) {
+            $state[] = $core->getOptionalProvider();
+        }
         self::assertSame($expected['state'], $state);
-        $this->expectException(LogicException::class);
-        $registry->validateBonds();
+        $validation = null;
+        try {
+            $registry->validateBonds();
+        } catch (LogicException $e) {
+            $validation = $e->getMessage();
+        }
+        self::assertSame($expected['validation'], $validation);
+        $core->setProvider(new \stdClass);
+        foreach ($expected['samples'] as [$method,$args]) {
+            if (! array_key_exists($method, $expected['unsupported'])) {
+                continue;
+            }
+            try {
+                $outcome = $core->$method(...$args);
+            } catch (LogicException $e) {
+                $outcome = $e->getMessage();
+            }
+            self::assertSame($expected['unsupported'][$method], $outcome);
+        }
     }
 }

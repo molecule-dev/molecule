@@ -1392,7 +1392,16 @@
       "version": "1.0.3",
       "digest": "2aaeb2d0cf6c55a4418101e530b97161a21df8ed55670ddc900a0dad992dd690",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/calendar/src/Core/Calendar.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-calendar\""
+        }
+      ],
+      "composer": "molecule/api-calendar"
     },
     "@molecule/api-calendar-google": {
       "group": "bonds",
@@ -1434,7 +1443,16 @@
       "version": "1.0.4",
       "digest": "c8d0007e25326fd57ba286eccbd27c10a1ccd80ec819bc094afe50b35cfffd34",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/channel/src/Core/Channel.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/NamedTest.php",
+          "case": "test_named_providers"
+        }
+      ],
+      "composer": "molecule/api-channel"
     },
     "@molecule/api-channel-capture": {
       "group": "bonds",
@@ -1657,7 +1675,16 @@
       "version": "1.0.4",
       "digest": "f327a674475fe30b54d54c66a57991a12a34b6a964317eac86fe3a54f2f27a36",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/cron/src/Core/Cron.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-cron\""
+        }
+      ],
+      "composer": "molecule/api-cron"
     },
     "@molecule/api-cron-bullmq": {
       "group": "bonds",
@@ -2419,7 +2446,16 @@
       "version": "1.0.4",
       "digest": "73a242836a42ff6c77a052b2874704d1d31298ac07d89d566126888221ffcd1b",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/geolocation/src/Core/Geolocation.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-geolocation\""
+        }
+      ],
+      "composer": "molecule/api-geolocation"
     },
     "@molecule/api-geolocation-google": {
       "group": "bonds",
@@ -2600,7 +2636,16 @@
       "version": "1.0.4",
       "digest": "f404c3490bb20a73883838ed17ff06f50403e6dfce8ed2575fe3876c73ef6118",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/image/src/Core/Image.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-image\""
+        }
+      ],
+      "composer": "molecule/api-image"
     },
     "@molecule/api-image-compositor": {
       "group": "utilities",
@@ -2721,7 +2766,16 @@
       "version": "1.0.5",
       "digest": "4a4af6026da2c1ee1ab19ad15f88d703eb81e9741a4dd2d9b8677086ae995cee",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/kyc/src/Core/Kyc.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-kyc\""
+        }
+      ],
+      "composer": "molecule/api-kyc"
     },
     "@molecule/api-kyc-stripe-identity": {
       "group": "bonds",
@@ -3718,7 +3772,16 @@
       "version": "1.0.3",
       "digest": "0f6302e4cbf4d3648b28f4d6fcb13ca4e896854be7cc7c327cd7afded5f62c1c",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/notifications/src/Core/Notifications.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/NamedTest.php",
+          "case": "test_named_providers"
+        }
+      ],
+      "composer": "molecule/api-notifications"
     },
     "@molecule/api-notifications-preferences": {
       "group": "resources",
@@ -5391,7 +5454,16 @@
       "version": "1.1.1",
       "digest": "d1d35a3d754655aa9c231ff2566c1420a510600145cc57b45df3ccc27894ccea",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/scheduler/src/Core/Scheduler.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-scheduler\""
+        }
+      ],
+      "composer": "molecule/api-scheduler"
     },
     "@molecule/api-scheduler-cloudflare": {
       "group": "bonds",
@@ -5459,7 +5531,16 @@
       "version": "1.0.5",
       "digest": "c7c0a999467204e5306d1e3a64d836f8caf5d6721bce28d5fea8b55f76629d8a",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/search/src/Core/Search.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-search\""
+        }
+      ],
+      "composer": "molecule/api-search"
     },
     "@molecule/api-search-elasticsearch": {
       "group": "bonds",
@@ -5811,7 +5892,16 @@
       "version": "1.0.3",
       "digest": "d7a47529fcff9e317a00c342c8750ebc4d25bbbf81b84db856d9dfada81e8eda",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/templating/src/Core/Templating.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-templating\""
+        }
+      ],
+      "composer": "molecule/api-templating"
     },
     "@molecule/api-templating-handlebars": {
       "group": "bonds",
@@ -6142,7 +6232,16 @@
       "version": "1.0.4",
       "digest": "3afe54889db0a45039816a6afc3a9c514f142967108e6ffad371df179c0abf44",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/wearable/src/Core/Wearable.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/NamedTest.php",
+          "case": "test_named_providers"
+        }
+      ],
+      "composer": "molecule/api-wearable"
     },
     "@molecule/api-wearable-fitbit": {
       "group": "bonds",

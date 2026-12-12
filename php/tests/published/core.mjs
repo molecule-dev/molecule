@@ -36,7 +36,8 @@ for (const name of Object.keys(classes)) {
   for (const method of methods) {
     const args = Array.from({ length: service[method].length }, (_, index) => method + '-' + index)
     samples.push([method, args])
-    responses.push(await service[method](...args))
+    if (method === 'getOptionalProvider') responses.push(service.getOptionalProvider() === first)
+    else responses.push(await service[method](...args))
   }
   const second = new Proxy(
     {},
@@ -50,15 +51,37 @@ for (const name of Object.keys(classes)) {
   state.push(service.getProvider() === second)
   for (const [method, args] of samples) {
     try {
-      await service[method](...args)
+      if (method === 'getOptionalProvider') state.push(service.getOptionalProvider() === second)
+      else await service[method](...args)
     } catch (error) {
       state.push(error.message)
     }
   }
   unbond(name)
   state.push(service.hasProvider())
+  let validation = null
+  try {
+    validateBonds()
+  } catch (error) {
+    validation = error.message
+  }
+  if (service.getOptionalProvider) state.push(service.getOptionalProvider())
+  const unsupported = {}
+  service.setProvider({})
+  for (const [method, args] of samples) {
+    if (
+      !['geolocation', 'image', 'cron'].includes(name) ||
+      !['rotate', 'flip', 'flop', 'autocomplete', 'getTimezone', 'close'].includes(method)
+    )
+      continue
+    try {
+      unsupported[method] = (await service[method](...args)) ?? null
+    } catch (e) {
+      unsupported[method] = e.message
+    }
+  }
   service.setProvider(first)
-  results[pkg] = { samples, methods, state, calls, responses }
+  results[pkg] = { samples, methods, state, calls, responses, validation, unsupported }
 }
 validateBonds()
 process.stdout.write(JSON.stringify(results))

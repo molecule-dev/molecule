@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9937be00c53888b149df5dae3d78c899",
+    "content-hash": "0e4f878ba794d9ff4552b72d7a021004",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -2663,6 +2663,60 @@
             }
         },
         {
+            "name": "molecule/api-calendar",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/calendar",
+                "reference": "9c0191d5b0758e1e48f110788983924c348c7002"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Calendar core interface for molecule.dev — OAuth-backed calendar bonds (Google, Microsoft, iCloud)",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-channel",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/channel",
+                "reference": "5e45bee19061c895aee1c61563e6059fcbe48777"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Outbound messaging channel core interface (Slack/Discord/WhatsApp/Telegram/Messenger)",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-code-sandbox",
             "version": "0.1.0",
             "dist": {
@@ -2765,6 +2819,33 @@
                 "Apache-2.0"
             ],
             "description": "Environment variables configuration provider",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-cron",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/cron",
+                "reference": "80d0781b7116f923b4d8c976922dbd9330b8b520"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Cron scheduling core interface for molecule.dev — schedule, pause, resume, and manage recurring jobs",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -3096,6 +3177,33 @@
             }
         },
         {
+            "name": "molecule/api-geolocation",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/geolocation",
+                "reference": "3cbda20bf5c54373753a49bd053171cab7235a04"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Geolocation core interface for molecule.dev — geocoding, reverse geocoding, distance calculation, autocomplete, and timezone lookups",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-git-provider",
             "version": "0.1.0",
             "dist": {
@@ -3150,6 +3258,33 @@
             }
         },
         {
+            "name": "molecule/api-image",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/image",
+                "reference": "5a1aec3f268790bd9feec8e61f77e425561ef935"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Image processing core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-import-export",
             "version": "0.1.0",
             "dist": {
@@ -3171,6 +3306,33 @@
                 "Apache-2.0"
             ],
             "description": "Data import/export core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-kyc",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/kyc",
+                "reference": "cd710751c3cefc712d5a0fd4262725584d2164eb"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "KYC / identity verification core interface for molecule.dev — provider-neutral contract for Stripe Identity, Persona, Onfido, Sumsub.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -4063,6 +4225,33 @@
             }
         },
         {
+            "name": "molecule/api-notifications",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/notifications",
+                "reference": "eb12727e938b38fdb8140af679418188412b8a0e"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Multi-channel notification delivery",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-nutrition-database",
             "version": "0.1.0",
             "dist": {
@@ -4419,6 +4608,33 @@
             }
         },
         {
+            "name": "molecule/api-scheduler",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/scheduler",
+                "reference": "9beb9e0f3941f88aea9fe60cb1a73df433fa2249"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Task scheduling and cron jobs",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-screenshots",
             "version": "0.1.0",
             "dist": {
@@ -4440,6 +4656,33 @@
                 "Apache-2.0"
             ],
             "description": "Screenshot capture core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-search",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/search",
+                "reference": "9fe5961ba8d3037eb4d1190e4a5feaf4f27f66ec"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Full-text search core interface for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -4581,6 +4824,33 @@
             }
         },
         {
+            "name": "molecule/api-templating",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/templating",
+                "reference": "dd884a991a7a36bcbdf2b0aaa017dfeffb4d3f14"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Template rendering core interface for molecule.dev — compile, render, helpers, and partials",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-text-provenance",
             "version": "0.1.0",
             "dist": {
@@ -4710,6 +4980,33 @@
                 "Apache-2.0"
             ],
             "description": "Real-time video rooms core interface — room lifecycle, signed meeting tokens, and cloud recordings — with swappable provider bonds (Daily.co default; LiveKit, Twilio Video, Agora alternates). Used by virtual-classroom, telemedicine, video-conferencing, and screen-sharing apps.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-wearable",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/wearable",
+                "reference": "7b76a17bc998591637c29607cb39565c90352365"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Wearable cloud-API ingestion core — normalized contract for Fitbit, Oura, Withings, and other consumer wearable providers (daily activity, sleep, heart-rate, weight).",
             "transport-options": {
                 "symlink": true,
                 "relative": true

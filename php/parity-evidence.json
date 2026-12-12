@@ -241,6 +241,26 @@
       }
     ]
   },
+  "@molecule/api-calendar": {
+    "implementation": ["php/packages/calendar/src/Core/Calendar.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-calendar\""
+      }
+    ]
+  },
+  "@molecule/api-channel": {
+    "implementation": ["php/packages/channel/src/Core/Channel.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/NamedTest.php",
+        "case": "test_named_providers"
+      }
+    ]
+  },
   "@molecule/api-code-sandbox": {
     "implementation": [
       "php/packages/code-sandbox/src/Core/CodeSandbox.php",
@@ -284,6 +304,16 @@
         "mode": "contract",
         "path": "php/tests/ConfigXmlTest.php",
         "case": "test_config"
+      }
+    ]
+  },
+  "@molecule/api-cron": {
+    "implementation": ["php/packages/cron/src/Core/Cron.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-cron\""
       }
     ]
   },
@@ -470,6 +500,16 @@
       }
     ]
   },
+  "@molecule/api-geolocation": {
+    "implementation": ["php/packages/geolocation/src/Core/Geolocation.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-geolocation\""
+      }
+    ]
+  },
   "@molecule/api-git-provider": {
     "implementation": ["php/packages/git-provider/src/Core/GitProvider.php"],
     "checks": [
@@ -493,6 +533,16 @@
       }
     ]
   },
+  "@molecule/api-image": {
+    "implementation": ["php/packages/image/src/Core/Image.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-image\""
+      }
+    ]
+  },
   "@molecule/api-import-export": {
     "implementation": [
       "php/packages/import-export/src/Core/ImportExport.php",
@@ -503,6 +553,16 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-import-export\""
+      }
+    ]
+  },
+  "@molecule/api-kyc": {
+    "implementation": ["php/packages/kyc/src/Core/Kyc.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-kyc\""
       }
     ]
   },
@@ -922,6 +982,16 @@
       }
     ]
   },
+  "@molecule/api-notifications": {
+    "implementation": ["php/packages/notifications/src/Core/Notifications.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/NamedTest.php",
+        "case": "test_named_providers"
+      }
+    ]
+  },
   "@molecule/api-nutrition-database": {
     "implementation": [
       "php/packages/nutrition-database/src/Core/NutritionDatabase.php",
@@ -1149,6 +1219,16 @@
       }
     ]
   },
+  "@molecule/api-scheduler": {
+    "implementation": ["php/packages/scheduler/src/Core/Scheduler.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-scheduler\""
+      }
+    ]
+  },
   "@molecule/api-screenshots": {
     "implementation": [
       "php/packages/screenshots/src/Core/Screenshots.php",
@@ -1159,6 +1239,16 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-screenshots\""
+      }
+    ]
+  },
+  "@molecule/api-search": {
+    "implementation": ["php/packages/search/src/Core/Search.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-search\""
       }
     ]
   },
@@ -1253,6 +1343,16 @@
       }
     ]
   },
+  "@molecule/api-templating": {
+    "implementation": ["php/packages/templating/src/Core/Templating.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-templating\""
+      }
+    ]
+  },
   "@molecule/api-text-provenance": {
     "implementation": [
       "php/packages/text-provenance/src/Core/TextProvenance.php",
@@ -1325,6 +1425,16 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-video-rooms\""
+      }
+    ]
+  },
+  "@molecule/api-wearable": {
+    "implementation": ["php/packages/wearable/src/Core/Wearable.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/NamedTest.php",
+        "case": "test_named_providers"
       }
     ]
   },
