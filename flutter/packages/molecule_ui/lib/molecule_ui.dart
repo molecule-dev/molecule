@@ -65,3 +65,4 @@ export 'src/thread.dart';
 export 'src/margin_notes.dart';
 export 'src/tour.dart';
 export 'src/embedded_chat.dart';
+export 'src/margin_html.dart';

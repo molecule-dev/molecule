@@ -12808,6 +12808,25 @@
     ],
     "sourceSha256": "af24e9d81b244e528613866303ee8c12f3362059772bf85a7d48a38a8d6c211f"
   },
+  "@molecule/app-margin-notes-html": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/margin_notes.dart",
+      "packages/molecule_ui/lib/src/margin_html.dart",
+      "packages/molecule_ui/lib/src/margin_assets.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/margin_html_test.dart",
+        "case": "HTML margin notes escape labels and content, preserve trusted markup and omit empty controls"
+      },
+      {
+        "path": "packages/molecule_ui/test/margin_html_test.dart",
+        "case": "HTML margin notes merge repeated content and separate tap-only notes without losing section references"
+      }
+    ],
+    "sourceSha256": "9ad261a905ed2809a72bcd908bc06844cd5fa772ef2f1bf6c48e1af789b2d892"
+  },
   "@molecule/app-margin-notes-react": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/margin_notes.dart"],

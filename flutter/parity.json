@@ -15649,7 +15649,22 @@
       "source": "packages/app/features/margin-notes-html",
       "sourceSha256": "9ad261a905ed2809a72bcd908bc06844cd5fa772ef2f1bf6c48e1af789b2d892",
       "version": "1.0.11",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/margin_notes.dart",
+        "packages/molecule_ui/lib/src/margin_html.dart",
+        "packages/molecule_ui/lib/src/margin_assets.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/margin_html_test.dart",
+          "case": "HTML margin notes escape labels and content, preserve trusted markup and omit empty controls"
+        },
+        {
+          "path": "packages/molecule_ui/test/margin_html_test.dart",
+          "case": "HTML margin notes merge repeated content and separate tap-only notes without losing section references"
+        }
+      ]
     },
     "@molecule/app-margin-notes-react": {
       "group": "features",

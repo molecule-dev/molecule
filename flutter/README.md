@@ -18,6 +18,7 @@ node scripts/sync-icons.mjs --check
 node scripts/sync-oauth.mjs --check
 node scripts/sync-badges.mjs --check
 node scripts/sync-effects.mjs --check
+node scripts/sync-margin-notes.mjs --check
 node scripts/sync-fonts.mjs --check
 node scripts/sync-locales.mjs --check
 node scripts/sync-formats.mjs --check
@@ -28,6 +29,7 @@ for package in packages/*; do
 done
 python3 scripts/parity.py --check --reports "$reports"
 (cd packages/molecule_auth && flutter test --no-pub --platform chrome)
+(cd packages/molecule_ui && flutter test --no-pub --platform chrome test/margin_chrome.dart)
 (
   cd packages/molecule_providers
   flutter test --no-pub --platform chrome test/blob_portable_test.dart test/web_push_chrome.dart test/version_chrome.dart test/local_storage_chrome.dart test/voice_chrome.dart test/style_chrome.dart test/overlay_chrome.dart test/pointer_chrome.dart
@@ -249,3 +251,25 @@ cd packages/molecule_providers
 flutter test --no-pub test/service_worker_chromium.dart
 flutter test --no-pub --platform chrome test/version_chrome.dart
 ```
+
+## Application startup
+
+Call `setupAllDefaultBonds()` after registering any app-specific choices. To
+share a session with the HTTP client, create a `DefaultSession` with an
+absolute API base and call `install()` before initializing the auth client.
+Release it with `dispose()` on teardown. The HTTP client reads the current
+credential on each request. Web builds send the session cookie.
+
+Use `setupI18nDefault` with the primary UI dictionary, a lazy loader and an
+optional set of offered locales. Without that set, startup checks application
+dictionaries in groups of up to six. App translations take priority over
+package translations. A failed companion loader is reported to `onError`.
+
+## Publishing margin notes
+
+Use `MarginNotes` for native widget layouts. For a static web page, call
+`renderMarginNotes` with `HtmlBlock` and `HtmlNote` values. Include
+`marginNotesStyleTag` once in the document head, place `switchesHtml` and
+`html` in the body and include `marginNotesScriptTag` after the last block.
+Assign each layout a unique ID. `NoteContent` escapes plain text. Use
+`NoteContent.trusted` only with HTML the publisher has already sanitized.

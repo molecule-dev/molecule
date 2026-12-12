@@ -3069,6 +3069,7 @@ jobs:
       - run: node scripts/sync-oauth.mjs --check
       - run: node scripts/sync-badges.mjs --check
       - run: node scripts/sync-effects.mjs --check
+      - run: node scripts/sync-margin-notes.mjs --check
       - run: node scripts/sync-fonts.mjs --check
       - run: node scripts/sync-locales.mjs --check
       - run: node scripts/sync-formats.mjs --check
@@ -3095,6 +3096,9 @@ jobs:
         run: |
           flutter build web --no-pub --no-web-resources-cdn --no-wasm-dry-run --target test/live_preview_chrome.dart
           flutter test --no-pub test/live_preview_chromium.dart
+      - name: Exercise exported margin note controls in Chrome
+        working-directory: flutter/packages/molecule_ui
+        run: flutter test --no-pub --platform chrome test/margin_chrome.dart
       - name: Verify rich clipboard item encoding in Chrome
         working-directory: flutter/packages/molecule_device
         run: flutter test --no-pub --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart
