@@ -7190,15 +7190,72 @@
     "sourceSha256": "c2c7b20abcec0018260dfbeefc7147399fa2f651cef13ecd11b632df11ac0058"
   },
   "@molecule/app-file-upload": {
-    "status": "partial",
-    "implementation": ["packages/molecule_features/lib/src/upload.dart"],
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/upload_queue.dart",
+      "packages/molecule_features/lib/src/upload.dart"
+    ],
     "evidence": [
+      {
+        "path": "packages/molecule_features/test/upload_queue_test.dart",
+        "case": "Filepond removal aborts the HTTP request and suppresses late errors"
+      },
+      {
+        "path": "packages/molecule_features/test/upload_queue_test.dart",
+        "case": "Filepond streams multipart fields, method and headers to a live HTTP destination"
+      },
+      {
+        "path": "packages/molecule_features/test/upload_queue_test.dart",
+        "case": "Filepond cancellation frees one slot and late responses cannot overwrite retries"
+      },
+      {
+        "path": "packages/molecule_features/test/upload_queue_test.dart",
+        "case": "Filepond validates size, extension, MIME wildcard, custom policy and count before making a scaled preview"
+      },
+      {
+        "path": "packages/molecule_features/test/upload_queue_test.dart",
+        "case": "Filepond times out, retries one file and aborts in-flight requests on teardown"
+      },
       {
         "path": "packages/molecule_features/test/features_test.dart",
         "case": "upload streams native selection, reports bytes and rejects excess size"
       }
     ],
     "sourceSha256": "326f15b973d5adfd0e0e1528488a3b3c484f03103a9cc8959cb2728dca18c0d0"
+  },
+  "@molecule/app-file-upload-filepond": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/upload_queue.dart",
+      "packages/molecule_features/lib/src/upload.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/upload_queue_test.dart",
+        "case": "Filepond removal aborts the HTTP request and suppresses late errors"
+      },
+      {
+        "path": "packages/molecule_features/test/upload_queue_test.dart",
+        "case": "Filepond streams multipart fields, method and headers to a live HTTP destination"
+      },
+      {
+        "path": "packages/molecule_features/test/upload_queue_test.dart",
+        "case": "Filepond cancellation frees one slot and late responses cannot overwrite retries"
+      },
+      {
+        "path": "packages/molecule_features/test/upload_queue_test.dart",
+        "case": "Filepond validates size, extension, MIME wildcard, custom policy and count before making a scaled preview"
+      },
+      {
+        "path": "packages/molecule_features/test/upload_queue_test.dart",
+        "case": "Filepond times out, retries one file and aborts in-flight requests on teardown"
+      },
+      {
+        "path": "packages/molecule_features/test/features_test.dart",
+        "case": "upload streams native selection, reports bytes and rejects excess size"
+      }
+    ],
+    "sourceSha256": "064f9d18ae8e10bbda7f73bef7f093f7a9d4b8fa551a6db22ca8d4bb3220c7af"
   },
   "@molecule/app-filesystem": {
     "status": "verified",

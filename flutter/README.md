@@ -419,3 +419,10 @@ For Leaflet on Flutter Web, load Leaflet's JavaScript and stylesheet
 controller. The widget handles resize and disposal. Set `MapConfig.style`
 to use your own tile server and attribution. Without a style the provider
 requests OpenStreetMap tiles. The browser test uses a loopback tile server.
+
+For queued multipart uploads, bond `FilepondProvider(client)` to `fileUpload`
+and call `createUploader(FileUploadOptions(destination))`. The client belongs
+to the caller. Convert a platform selection with `UploadSource.fromFile` or
+provide a fresh byte stream per attempt. Progress reports bytes read from the
+source. Use `onComplete` for server acknowledgement. Call `destroy()` to
+cancel outstanding requests and discard the queue.
