@@ -35,3 +35,25 @@ teardown.env = {
 }
 teardown.run = 'npx mlcl stage down --branch "$MOLECULE_STAGE_BRANCH" --force'
 await sync('ci-workflows.json', expected)
+
+// Placeholders keep variable options separate from the generated YAML.
+const mobile = {
+  nodeVersion: '__NODE__',
+  rubyVersion: '__RUBY__',
+  javaVersion: '__JAVA__',
+  macosRunner: '__MACOS__',
+  tagPattern: '__TAG__',
+  androidTrack: '__TRACK__',
+}
+await sync('../packages/ci-github-actions/data/workflows.json', {
+  ...expected,
+  common: Object.fromEntries(Object.entries(commonSteps).map(([name, fn]) => [name, fn()])),
+  project: [
+    workflows.projectCi(),
+    workflows.projectCi({ database: true }),
+    workflows.projectCi({ e2e: true }),
+    expected.projectCi,
+  ],
+  mobile: workflows.mobileRelease({ ...mobile, appDir: '__APP__' }),
+  mobileRoot: workflows.mobileRelease({ ...mobile, appDir: '.' }),
+})

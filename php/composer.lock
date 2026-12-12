@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e29a07cc2b68e94510c15248b7bb7fb6",
+    "content-hash": "65d89e40ca1cf6ea0e2a38a2df021f62",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -4400,6 +4400,32 @@
                 "Apache-2.0"
             ],
             "description": "Channel capture provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ci-github-actions",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ci-github-actions",
+                "reference": "2b1b2d3256506739544aecff304af3c0c67cc420"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "GitHub Actions CI/CD workflows",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -9144,11 +9170,12 @@
             "dist": {
                 "type": "path",
                 "url": "packages/realtime",
-                "reference": "fb94da4bce73f7725ab2097d18824957fb1b8f94"
+                "reference": "222acaaf19f17d8dc9daf9dd7fb181c7696a7388"
             },
             "require": {
                 "molecule/api-bond": "^0.1",
-                "php": "^8.4"
+                "php": "^8.4",
+                "workerman/workerman": "^5.1"
             },
             "type": "library",
             "autoload": {
@@ -9160,6 +9187,35 @@
                 "Apache-2.0"
             ],
             "description": "Realtime core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-realtime-sse",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/realtime-sse",
+                "reference": "5635b8686e92f628b92182f04d28955efe9dca29"
+            },
+            "require": {
+                "molecule/api-realtime": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7",
+                "workerman/workerman": "^5.1"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Server-Sent Events (SSE) realtime provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true

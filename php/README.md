@@ -142,3 +142,7 @@ Set `DATABASE_URL` for the PostgreSQL scheduler and instance leadership provider
 The project, product, property and address bonds enable `/api/projects`, `/api/products`, `/api/properties` and `/api/addresses`. Projects and addresses belong to the authenticated user. The catalog exposes public product reads. Mutations require a verified administrator claim or permission to manage products. Property owners can publish listings and manage units, photos and amenities. Public reads require active listings. Run migrations after adding a resource.
 
 The SQLite contract suite starts Express with the published route handlers and compares 143 requests against Laravel. It checks tenant isolation, product permissions, price and inventory bounds, Unicode validation, property visibility, slug collisions and address defaults.
+
+## Server-sent events
+
+Select `@molecule/api-realtime-sse` in place of `@molecule/api-realtime-ws` to serve an EventSource stream at `/sse` on the realtime worker. Configure `SSE_CORS_ORIGIN` for credentialed browser clients. Register join guards before starting the worker. Send JSON POST requests to the same endpoint with the connected client ID and matching credentials. The live test uses two clients, checks delivery and membership changes, and verifies that a second client cannot reuse an ID with different credentials.

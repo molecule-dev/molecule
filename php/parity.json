@@ -2112,7 +2112,16 @@
       "version": "1.1.1",
       "digest": "2a60498e5820134fbd839bf59b308cad0d011971c721730e1a15dca612610e9e",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ci-github-actions/src/CI/Actions.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/WorkflowTest.php",
+          "case": "test_workflow_factories_and_yaml"
+        }
+      ],
+      "composer": "molecule/api-ci-github-actions"
     },
     "@molecule/api-code-sandbox": {
       "group": "core",
@@ -6407,7 +6416,19 @@
       "version": "1.0.4",
       "digest": "dd6a7e3e0727955cc10c2877e9df3ae98adbd35f1d8767292ac1458809c52cce",
       "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/realtime-sse/src/Realtime/SseProvider.php",
+        "php/packages/realtime/src/Realtime/RoomServer.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/RealtimeTest.php",
+          "case": "test_live_sse"
+        }
+      ],
+      "composer": "molecule/api-realtime-sse"
     },
     "@molecule/api-realtime-ws": {
       "group": "bonds",
@@ -6416,7 +6437,10 @@
       "digest": "e9f4a68c50cedd0d1309bd0c6b9b125440b7b2fbcb3ea30e09cca33fe4575976",
       "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
       "status": "verified",
-      "implementation": ["php/packages/realtime-ws/src/Realtime/WebSocketProvider.php"],
+      "implementation": [
+        "php/packages/realtime-ws/src/Realtime/WebSocketProvider.php",
+        "php/packages/realtime/src/Realtime/RoomServer.php"
+      ],
       "evidence": [
         {
           "mode": "contract",

@@ -57,6 +57,26 @@ final class RealtimeTest extends TestCase
         self::assertSame($expected, $actual);
     }
 
+    public function test_live_sse(): void
+    {
+        $socket = stream_socket_server('tcp://127.0.0.1:0');
+        self::assertIsResource($socket);
+        $address = stream_socket_get_name($socket, false);
+        self::assertIsString($address);
+        fclose($socket);
+        $server = new Process([PHP_BINARY, __DIR__.'/fixtures/sse.php', $address]);
+        $server->start();
+        try {
+            $node = new Process(['node', __DIR__.'/published/sse.mjs', $address], null, ['LOG_LEVEL' => 'silent']);
+            $node->setTimeout(20);
+            $result = json_decode($node->mustRun()->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+            self::assertCount(49, $result['expected']);
+            self::assertSame($result['expected'], $result['actual']);
+        } finally {
+            $server->stop();
+        }
+    }
+
     public function test_live_presence_against_published_provider(): void
     {
         $socket = stream_socket_server('tcp://127.0.0.1:0');

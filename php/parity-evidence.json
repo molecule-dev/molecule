@@ -841,6 +841,16 @@
       }
     ]
   },
+  "@molecule/api-ci-github-actions": {
+    "implementation": ["php/packages/ci-github-actions/src/CI/Actions.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/WorkflowTest.php",
+        "case": "test_workflow_factories_and_yaml"
+      }
+    ]
+  },
   "@molecule/api-code-sandbox": {
     "implementation": [
       "php/packages/code-sandbox/src/Core/CodeSandbox.php",
@@ -2899,8 +2909,24 @@
       }
     ]
   },
+  "@molecule/api-realtime-sse": {
+    "implementation": [
+      "php/packages/realtime-sse/src/Realtime/SseProvider.php",
+      "php/packages/realtime/src/Realtime/RoomServer.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/RealtimeTest.php",
+        "case": "test_live_sse"
+      }
+    ]
+  },
   "@molecule/api-realtime-ws": {
-    "implementation": ["php/packages/realtime-ws/src/Realtime/WebSocketProvider.php"],
+    "implementation": [
+      "php/packages/realtime-ws/src/Realtime/WebSocketProvider.php",
+      "php/packages/realtime/src/Realtime/RoomServer.php"
+    ],
     "checks": [
       {
         "mode": "contract",

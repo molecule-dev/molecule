@@ -21,7 +21,10 @@ final class BondServiceProvider extends ServiceProvider
         $this->app->singleton(Core\Secrets::class);
         $this->app->singleton(Catalogs\EmailTemplates::class);
         $this->app->singleton(Realtime\Realtime::class);
-        if (in_array('@molecule/api-realtime-ws', config('bonds'), true)) {
+        if (in_array('@molecule/api-realtime-sse', config('bonds'), true)) {
+            $this->app->singleton(Realtime\RealtimeServer::class, static fn () => new Realtime\SseProvider(corsOrigin: env('SSE_CORS_ORIGIN', env('APP_ORIGIN', env('SITE_ORIGIN')))));
+            $this->app->make(Realtime\Realtime::class)->setProvider($this->app->make(Realtime\RealtimeServer::class));
+        } elseif (in_array('@molecule/api-realtime-ws', config('bonds'), true)) {
             $this->app->singleton(Realtime\RealtimeServer::class, Realtime\WebSocketProvider::class);
             $this->app->make(Realtime\Realtime::class)->setProvider($this->app->make(Realtime\RealtimeServer::class));
         }
