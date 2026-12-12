@@ -9,6 +9,28 @@ defmodule Molecule.Services do
     request = Keyword.merge([retry: false, redirect: false, receive_timeout: 10000], args)
     request = Keyword.merge(request, Keyword.take(opts, [:plug]))
 
+    request =
+      if String.starts_with?(request[:url] || "", "https://") do
+        case URI.parse(System.get_env("HTTPS_PROXY", "")) do
+          %URI{scheme: "http", host: host, port: port} when is_binary(host) ->
+            tls =
+              case System.get_env("SSL_CERT_FILE") do
+                nil -> []
+                file -> [cacertfile: String.to_charlist(file)]
+              end
+
+            Keyword.put(request, :connect_options,
+              proxy: {:http, host, port, []},
+              transport_opts: tls
+            )
+
+          _ ->
+            request
+        end
+      else
+        request
+      end
+
     case Req.request(request) do
       {:ok, %{status: status, body: body}} when status in 200..299 -> {:ok, body}
       {:ok, %{status: status}} -> {:error, {:http, status}}

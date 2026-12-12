@@ -16,6 +16,20 @@ defmodule Molecule.ModelsTest do
     providers = Enum.map(Models.all(), & &1["provider"]) |> Enum.uniq()
     assert Enum.map(Models.available(providers), & &1["id"]) == published["ids"]
 
+    assert Models.ids() == MapSet.new(published["ids"])
+
+    for row <- published["providers"] do
+      assert Models.by_provider(row["id"]) == row["all"]
+      assert Models.available(MapSet.new([row["id"]])) == row["selectable"]
+    end
+
+    for row <- published["tiers"] do
+      {:ok, at, _} = DateTime.from_iso8601(row["time"])
+      assert Models.base_rates(fixture["model"], at) == row["base"]
+      assert Models.peak_pricing(fixture["model"], at) == row["peak"]
+      assert Models.long_context_pricing(fixture["model"], at) == row["long"]
+    end
+
     for row <- published["successors"] do
       assert Models.resolve(row["id"]) == row["replacement"]
     end

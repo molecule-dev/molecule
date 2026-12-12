@@ -848,13 +848,98 @@
     ]
   },
   "@molecule/api-resource-ai-models": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/models.ex"],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/models.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
         "case": "catalog, successors and pricing agree with published model definitions",
         "path": "elixir/apps/molecule_core/test/models_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published model list enforces authentication and named provider filtering",
+        "path": "elixir/apps/molecule_web/test/account_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-anthropic": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "the Anthropic adapter maps a local Messages response to normalized events",
+        "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-openai": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "named compatible providers use a normalized usage envelope",
+        "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-deepseek": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "named compatible providers use a normalized usage envelope",
+        "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-moonshot": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "named compatible providers use a normalized usage envelope",
+        "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-xai": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "named compatible providers use a normalized usage envelope",
+        "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-alibaba": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "named compatible providers use a normalized usage envelope",
+        "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-zhipu": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "named compatible providers use a normalized usage envelope",
+        "path": "elixir/apps/molecule_core/test/ai_test.exs"
       }
     ]
   }

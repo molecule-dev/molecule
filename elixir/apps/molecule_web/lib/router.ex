@@ -26,6 +26,7 @@ defmodule MoleculeWeb.Router do
     get("/comments/:id", CommentController, :show)
     put("/comments/:id", CommentController, :edit)
     delete("/comments/:id", CommentController, :remove)
+    get("/ai/models", ModelController, :list)
     get("/users/me", AccountController, :me)
     post("/users/logout", AccountController, :logout)
     patch("/users/:id", AccountController, :update)
@@ -52,4 +53,15 @@ defmodule MoleculeWeb.Endpoint do
   plug(Plug.RequestId)
   plug(Plug.Parsers, parsers: [:urlencoded, :multipart, :json], json_decoder: Jason)
   plug(MoleculeWeb.Router)
+end
+
+defmodule MoleculeWeb.ModelController do
+  use Phoenix.Controller, formats: [:json]
+
+  def list(conn, _) do
+    now = DateTime.utc_now()
+    providers = Molecule.Bond.get_all("ai") |> Map.keys()
+    models = Molecule.Models.available(providers) |> Enum.map(&Molecule.Models.effective(&1, now))
+    json(conn, %{models: models})
+  end
 end

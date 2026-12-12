@@ -1,6 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import {
   MODELS,
+  getModelsByProvider,
+  getAvailableModels,
+  effectiveBaseRates,
+  effectivePeakPricing,
+  effectiveLongContextPricing,
   MODEL_IDS,
   resolveSelectableModelId,
   withEffectivePricing,
@@ -25,4 +30,20 @@ const prices = pricing.map(({ time, region, promptTokens }) => {
     multiplier: priceMultiplierAt(model, at, region),
   }
 })
-console.log(JSON.stringify({ models: MODELS, ids: [...MODEL_IDS], successors, prices }))
+const providers = [...new Set(MODELS.map((m) => m.provider)), 'unknown'].map((id) => ({
+  id,
+  all: getModelsByProvider(id),
+  selectable: getAvailableModels([id]),
+}))
+const tiers = pricing.map(({ time }) => {
+  const at = new Date(time)
+  return {
+    time,
+    base: effectiveBaseRates(model, at),
+    peak: effectivePeakPricing(model, at),
+    long: effectiveLongContextPricing(model, at),
+  }
+})
+console.log(
+  JSON.stringify({ providers, tiers, models: MODELS, ids: [...MODEL_IDS], successors, prices }),
+)

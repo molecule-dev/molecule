@@ -6,3 +6,4 @@ else
 end
 
 unless System.get_env("MOLECULE_LIVE") == "1", do: ExUnit.configure(exclude: [:live])
+unless System.get_env("MOLECULE_VENDOR") == "1", do: ExUnit.configure(exclude: [:vendor])

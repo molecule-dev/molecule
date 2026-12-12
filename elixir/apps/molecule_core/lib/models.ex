@@ -12,6 +12,11 @@ defmodule Molecule.Models do
   def available(providers),
     do: Enum.filter(all(), &(&1["provider"] in providers and selectable?(&1)))
 
+  def ids, do: MapSet.new(Enum.filter(all(), &selectable?/1), & &1["id"])
+  def base_rates(model, at), do: Map.take(effective(model, at), @rates)
+  def peak_pricing(model, at), do: effective(model, at)["peakPricing"]
+  def long_context_pricing(model, at), do: effective(model, at)["longContextPricing"]
+
   def resolve(id), do: resolve(get(id), map_size(@by_id))
   defp resolve(nil, _), do: nil
   defp resolve(_, 0), do: nil
@@ -26,7 +31,10 @@ defmodule Molecule.Models do
     with %{"effectiveFrom" => date} <- scheduled,
          {:ok, from, _} <- DateTime.from_iso8601(date),
          true <- DateTime.compare(at, from) != :lt do
-      Map.merge(base, Map.take(scheduled, @rates ++ ["peakPricing", "longContextPricing"]))
+      Map.merge(
+        Map.drop(base, @rates),
+        Map.take(scheduled, @rates ++ ["peakPricing", "longContextPricing"])
+      )
     else
       _ -> base
     end
@@ -81,6 +89,7 @@ defmodule Molecule.Models do
   end
 
   defp active?(window, at, excluded) do
+    at = DateTime.shift_zone!(at, "Etc/UTC")
     minute = at.hour * 60 + at.minute
     start = window["startMinuteUtc"]
     stop = window["endMinuteUtc"]

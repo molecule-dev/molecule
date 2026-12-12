@@ -49,4 +49,28 @@ defmodule MoleculeWeb.AccountTest do
     assert invalid.status == 400
     assert Jason.decode!(invalid.resp_body)["errorKey"] == "user.error.passwordTooShort"
   end
+
+  test "published model list enforces authentication and named provider filtering" do
+    {json, 0} = System.cmd("node", [Path.expand("../../../reference/model-list.mjs", __DIR__)])
+    expected = Jason.decode!(json)
+
+    account = %{
+      "email" => Ecto.UUID.generate() <> "@example.test",
+      "password" => Ecto.UUID.generate()
+    }
+
+    {:ok, {_, token}} = Molecule.Accounts.register(account)
+
+    call = fn credential ->
+      response = request(:get, "/api/ai/models", %{}, credential)
+      %{"status" => response.status, "body" => Jason.decode!(response.resp_body)}
+    end
+
+    assert call.(nil) == expected["denied"]
+    assert call.(token) == expected["empty"]
+    Molecule.Bond.bond("ai", "openai", {Molecule.AI.Compatible, [provider: "openai"]})
+    on_exit(fn -> Molecule.Bond.unbond("ai", "openai") end)
+    assert call.(token) == expected["allowed"]
+    assert expected["allowed"]["body"]["models"] != []
+  end
 end

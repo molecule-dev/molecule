@@ -22,3 +22,11 @@ comparisons use separately installed npm releases in `reference`.
 For a local health check, run
 `PHX_SERVER=true SECRET_KEY_BASE="$(mix phx.gen.secret)" mix phx.server`
 and request `http://127.0.0.1:4000/health`.
+
+## Optional model provider checks
+
+`MOLECULE_VENDOR=1 mix test apps/molecule_core/test/ai_test.exs` checks the
+authenticated model catalogs for OpenAI, xAI, Moonshot, DeepSeek, Alibaba
+and Zhipu. Each requires its corresponding API key. Configure `HTTPS_PROXY`
+and `SSL_CERT_FILE` when the environment uses a trusted corporate proxy.
+The Anthropic contract uses a fixed local response and the published npm adapter.
