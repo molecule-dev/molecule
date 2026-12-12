@@ -9775,6 +9775,27 @@
     ],
     "sourceSha256": "ba1a0b4d8d7aef8df4e013a5adf8a2fa69703dba195dbb95f31f5a8eb75bec54"
   },
+  "@molecule/app-keyboard-capacitor": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_device/lib/src/capacitor.dart",
+      "packages/molecule_device/lib/src/keyboard.dart",
+      "packages/molecule_device/lib/web_capacitor.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/capacitor_events_test.dart",
+        "case": "Capacitor keyboard follows listener changes and releases both handles on teardown"
+      }
+    ],
+    "sourceSha256": "bf00a3ef0413c8346d18858b220bfafc775d4860b815b544720b2834dc451d76",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_device/test/capacitor_chrome.dart",
+        "case": "Capacitor keyboard receives JavaScript height changes and removes asynchronous listeners"
+      }
+    ]
+  },
   "@molecule/app-keyboard-shortcuts": {
     "status": "verified",
     "implementation": ["packages/molecule_providers/lib/src/shortcuts.dart"],
@@ -17539,6 +17560,21 @@
       }
     ],
     "sourceSha256": "91851a6883037fa1e45206f8313e3075cf39a2d592cb7aca65afdb22f38ffcfc"
+  },
+  "@molecule/app-share-capacitor": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_device/lib/src/capacitor.dart",
+      "packages/molecule_device/lib/src/share.dart",
+      "packages/molecule_device/lib/web_capacitor.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/capacitor_events_test.dart",
+        "case": "Capacitor share preserves file paths, activity type, cancellation and browser limits"
+      }
+    ],
+    "sourceSha256": "0d66d4105ef9e353f8511f6d483a2b195458a815c0d2b1ab91be71fd34a01dad"
   },
   "@molecule/app-share-link-card-angular": {
     "status": "verified",

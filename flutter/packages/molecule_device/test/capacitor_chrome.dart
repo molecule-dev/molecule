@@ -39,4 +39,34 @@ void main() {
     expect(splash.animating, isFalse);
     expect(splash.visible, isFalse);
   });
+
+  test('Capacitor keyboard receives JavaScript height changes and removes asynchronous listeners', () async {
+    final handlers = <String, JSFunction>{};
+    final proxy = JSObject();
+    proxy['addListener'] = ((JSString event, JSFunction callback) {
+      handlers[event.toDart] = callback;
+      final handle = JSObject()
+        ..['remove'] = (() {
+          handlers.remove(event.toDart);
+          return Future<JSAny?>.value(null).toJS;
+        }).toJS;
+      return Future.value(handle).toJS;
+    }).toJS;
+    final kb = await CapacitorKeyboard.open(
+      BrowserCapacitorPlugin(proxy),
+      platform: 'ios',
+      screenHeight: () => 640,
+    );
+    final heights = <double>[];
+    kb.onHeightChange(heights.add);
+    handlers['keyboardWillShow']!.callAsFunction(
+      null,
+      {'keyboardHeight': 214}.jsify(),
+    );
+    expect(kb.state.height, 214);
+    handlers['keyboardWillHide']!.callAsFunction(null);
+    expect(heights, [214, 0]);
+    await kb.close();
+    expect(handlers, isEmpty);
+  });
 }

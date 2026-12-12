@@ -85,6 +85,8 @@ abstract interface class ShareProvider {
   ShareCapabilities get capabilities;
 }
 
+abstract interface class TitleShareProvider implements ShareProvider {}
+
 const shareBond = Bond<ShareProvider>('share');
 
 extension ShareActions on ShareProvider {
@@ -92,7 +94,8 @@ extension ShareActions on ShareProvider {
   bool canShareContent(ShareOptions options) {
     final files = options.files;
     return canShare &&
-        (options.text?.isNotEmpty == true ||
+        ((options.title?.isNotEmpty == true && this is TitleShareProvider) ||
+            options.text?.isNotEmpty == true ||
             options.url != null ||
             files.isNotEmpty) &&
         (files.isEmpty || capabilities.fileSharing) &&

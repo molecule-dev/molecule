@@ -1,3 +1,5 @@
+import 'package:molecule_core/molecule_core.dart' show t;
+
 import 'dart:math' show max;
 
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'badge.dart';
 import 'haptics.dart';
 import 'splash.dart';
+import 'share.dart';
+import 'keyboard.dart';
 import 'status_bar.dart';
 
 /// A Capacitor plugin proxy. Arguments and results are JSON values.
@@ -336,5 +340,264 @@ class CapacitorBadge implements BadgeProvider {
       supportsText: false,
       canClear: supported,
     );
+  }
+}
+
+class CapacitorShare implements TitleShareProvider {
+  CapacitorShare._(this.plugin, this.webShare, this.capabilities);
+  final CapacitorPlugin? plugin;
+  final Future<void> Function(Map<String, Object?>)? webShare;
+  @override
+  final ShareCapabilities capabilities;
+  static Future<CapacitorShare> open(
+    CapacitorPlugin? plugin, {
+    Future<void> Function(Map<String, Object?>)? webShare,
+  }) async {
+    final supported = plugin == null
+        ? webShare != null
+        : (await plugin.call('canShare'))['value'] == true;
+    final files = supported && plugin != null;
+    return CapacitorShare._(plugin, webShare, (
+      supported: supported,
+      fileSharing: files,
+      multipleFiles: files,
+    ));
+  }
+
+  @override
+  Future<ShareResult> share(ShareOptions options) async {
+    if (!canShareContent(options))
+      return (
+        completed: false,
+        activityType: null,
+        error: t(
+          'share.error.unsupported',
+          defaultValue: 'This content cannot be shared.',
+        ),
+      );
+    final data = <String, Object?>{
+      if (options.title != null) 'title': options.title,
+      if (options.text != null) 'text': options.text,
+      if (options.url != null) 'url': options.url.toString(),
+    };
+    try {
+      if (plugin == null) {
+        await webShare!(data);
+        return (completed: true, activityType: null, error: null);
+      }
+      final result = await plugin!.call('share', {
+        ...data,
+        if (options.dialogTitle != null) 'dialogTitle': options.dialogTitle,
+        if (options.files.isNotEmpty)
+          'files': [for (final f in options.files) f.path],
+      });
+      return (
+        completed: true,
+        activityType: result['activityType'] as String?,
+        error: null,
+      );
+    } catch (e) {
+      final message = e.toString();
+      return (
+        completed: false,
+        activityType: null,
+        error:
+            RegExp('AbortError|cancel', caseSensitive: false).hasMatch(message)
+            ? null
+            : message,
+      );
+    }
+  }
+}
+
+typedef RemovePluginListener = Future<void> Function();
+
+abstract interface class CapacitorEvents implements CapacitorPlugin {
+  Future<RemovePluginListener> listen(
+    String event,
+    void Function(Map<String, Object?> payload) receive,
+  );
+}
+
+class CapacitorKeyboard extends ChangeNotifier implements KeyboardProvider {
+  CapacitorKeyboard._(this.plugin, this.platform, this.screenHeight);
+  final CapacitorEvents plugin;
+  final String platform;
+  final double Function() screenHeight;
+  final _removers = <RemovePluginListener>[];
+  final _show = <ValueChanged<double>>{};
+  final _hide = <VoidCallback>{};
+  final _height = <ValueChanged<double>>{};
+  bool _closed = false;
+  bool _visible = false;
+  double _pixels = 0;
+  static Future<CapacitorKeyboard> open(
+    CapacitorEvents plugin, {
+    required String platform,
+    required double Function() screenHeight,
+  }) async {
+    final keyboard = CapacitorKeyboard._(plugin, platform, screenHeight);
+    try {
+      keyboard._removers.add(
+        await plugin.listen(
+          'keyboardWillShow',
+          (data) =>
+              keyboard._event(true, (data['keyboardHeight'] as num).toDouble()),
+        ),
+      );
+      keyboard._removers.add(
+        await plugin.listen(
+          'keyboardWillHide',
+          (_) => keyboard._event(false, 0),
+        ),
+      );
+      return keyboard;
+    } catch (_) {
+      await keyboard.close();
+      rethrow;
+    }
+  }
+
+  void _event(bool visible, double pixels) {
+    if (_closed) return;
+    _visible = visible;
+    _pixels = pixels;
+    notifyListeners();
+    if (visible) {
+      for (final callback in _show.toList()) {
+        callback(pixels);
+      }
+    } else {
+      for (final callback in _hide.toList()) {
+        callback();
+      }
+    }
+    for (final callback in _height.toList()) {
+      callback(pixels);
+    }
+  }
+
+  @override
+  KeyboardState get state =>
+      (isVisible: _visible, height: _pixels, screenHeight: screenHeight());
+  @override
+  KeyboardCapabilities get capabilities {
+    final ios = platform == 'ios', native = ios || platform == 'android';
+    return (
+      supported: native,
+      canShowHide: native,
+      canSetResizeMode: ios,
+      canSetStyle: ios,
+      canControlAccessoryBar: ios,
+      canControlScroll: ios,
+    );
+  }
+
+  @override
+  Future<void> show() async {
+    await plugin.call('show');
+    if (!_closed && !_visible) {
+      _visible = true;
+      notifyListeners();
+    }
+  }
+
+  @override
+  Future<void> hide() async {
+    await plugin.call('hide');
+    if (!_closed && _visible) {
+      _visible = false;
+      _pixels = 0;
+      notifyListeners();
+    }
+  }
+
+  @override
+  Future<void> toggle() => _visible ? hide() : show();
+  @override
+  KeyboardResizeMode get resizeMode => _resize;
+  KeyboardResizeMode _resize = KeyboardResizeMode.native;
+  @override
+  Future<void> setResizeMode(KeyboardResizeMode mode) async {
+    await plugin.call('setResizeMode', {'mode': mode.name});
+    if (!_closed) {
+      _resize = mode;
+      notifyListeners();
+    }
+  }
+
+  @override
+  Brightness? get style => _style;
+  Brightness? _style;
+  @override
+  Future<void> setStyle(Brightness? value) async {
+    await plugin.call('setStyle', {
+      'style': value?.name.toUpperCase() ?? 'DEFAULT',
+    });
+    if (!_closed) {
+      _style = value;
+      notifyListeners();
+    }
+  }
+
+  @override
+  bool get accessoryVisible => _accessory;
+  bool _accessory = true;
+  @override
+  Future<void> setAccessoryBar(bool visible) async {
+    await plugin.call('setAccessoryBarVisible', {'isVisible': visible});
+    if (!_closed) {
+      _accessory = visible;
+      notifyListeners();
+    }
+  }
+
+  @override
+  EdgeInsets get scrollPadding => _padding;
+  EdgeInsets _padding = EdgeInsets.zero;
+  @override
+  Future<void> setScroll(bool enabled, {double padding = 0}) async {
+    await plugin.call('setScroll', {'isDisabled': !enabled});
+    if (!_closed) {
+      _padding = enabled ? EdgeInsets.all(padding) : EdgeInsets.zero;
+      notifyListeners();
+    }
+  }
+
+  @override
+  VoidCallback onShow(ValueChanged<double> callback) {
+    _show.add(callback);
+    return () => _show.remove(callback);
+  }
+
+  @override
+  VoidCallback onHide(VoidCallback callback) {
+    _hide.add(callback);
+    return () => _hide.remove(callback);
+  }
+
+  @override
+  VoidCallback onHeightChange(ValueChanged<double> callback) {
+    _height.add(callback);
+    return () => _height.remove(callback);
+  }
+
+  Future<void>? _closing;
+  Future<void> close() {
+    dispose();
+    return _closing!;
+  }
+
+  @override
+  void dispose() {
+    if (_closed) return;
+    _closed = true;
+    _show.clear();
+    _hide.clear();
+    _height.clear();
+    super.dispose();
+    _closing = Future.wait([
+      for (final remove in _removers) Future.sync(remove),
+    ]).then((_) {});
   }
 }

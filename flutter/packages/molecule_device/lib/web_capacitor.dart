@@ -6,9 +6,30 @@ import 'package:web/web.dart' as web;
 import 'src/capacitor.dart';
 
 /// Accepts either an imported plugin proxy or one registered by the host.
-class BrowserCapacitorPlugin implements CapacitorPlugin {
+class BrowserCapacitorPlugin implements CapacitorEvents {
   BrowserCapacitorPlugin(this.proxy);
   final JSObject proxy;
+  @override
+  Future<RemovePluginListener> listen(
+    String event,
+    void Function(Map<String, Object?> payload) receive,
+  ) async {
+    final handler = (([JSAny? raw]) {
+      final data = raw?.dartify();
+      receive(data == null ? {} : Map<String, Object?>.from(data as Map));
+    }).toJS;
+    final handle = await proxy
+        .callMethod<JSPromise<JSObject>>(
+          'addListener'.toJS,
+          event.toJS,
+          handler,
+        )
+        .toDart;
+    return () async {
+      await handle.callMethod<JSPromise<JSAny?>>('remove'.toJS).toDart;
+    };
+  }
+
   static BrowserCapacitorPlugin? find(String name) {
     final capacitor = globalContext['Capacitor'] as JSObject?;
     final plugins = capacitor?['Plugins'] as JSObject?;
@@ -54,6 +75,20 @@ CapacitorBadge browserBadge() {
                   .callMethod<JSPromise<JSAny?>>('setAppBadge'.toJS, n.toJS)
                   .toDart;
             }
+          }
+        : null,
+  );
+}
+
+Future<CapacitorShare> browserShare() {
+  final nav = web.window.navigator;
+  return CapacitorShare.open(
+    BrowserCapacitorPlugin.find('Share'),
+    webShare: nav.has('share')
+        ? (data) async {
+            await nav
+                .callMethod<JSPromise<JSAny?>>('share'.toJS, data.jsify())
+                .toDart;
           }
         : null,
   );
