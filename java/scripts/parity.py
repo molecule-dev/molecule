@@ -2,6 +2,7 @@
 
 import argparse
 import subprocess
+import xml.etree.ElementTree as ET
 import json
 import re
 from collections import Counter
@@ -379,8 +380,25 @@ def main() -> None:
     parser.add_argument(
         "--check", action="store_true", help="fail if the generated files differ"
     )
+    parser.add_argument("--reports", action="store_true", help="require passing Surefire results")
     args = parser.parse_args()
     packages = scan_packages()
+    if args.reports:
+        passed = set()
+        for report in JAVA.glob("*/target/surefire-reports/TEST-*.xml"):
+            for test in ET.parse(report).iter("testcase"):
+                if not any(test.find(tag) is not None for tag in ("error", "skipped", "failure")):
+                    passed.add((test.attrib["classname"],test.attrib["name"].removesuffix("()")))
+        for name, port in packages.items():
+            if port["status"] != "verified":
+                continue
+            contracts = [case for case in port["evidence"] if case.get("path", "").endswith(".java")]
+            if not contracts:
+                parser.error(f"{name} needs a Java contract")
+            for case in contracts:
+                class_name = case["path"].split("/src/test/java/")[-1][:-5].replace("/", ".")
+                if (class_name, case["case"]) not in passed:
+                    parser.error(f"{name} has no passing result for {class_name}.{case['case']}")
     outputs = {
         JAVA / "parity.json": subprocess.run(["node_modules/.bin/prettier", "--parser", "json"], cwd=ROOT, text=True, capture_output=True, check=True, input=json.dumps(
             {"schemaVersion": 1, "packages": packages}, indent=2

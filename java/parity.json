@@ -2058,259 +2058,666 @@
       "source": "packages/api/locales/ai",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/ai.json"
+      ]
     },
     "@molecule/api-locales-ai-anthropic": {
       "group": "locales",
       "source": "packages/api/locales/ai-anthropic",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/ai-anthropic.json"
+      ]
     },
     "@molecule/api-locales-ai-conversation": {
       "group": "locales",
       "source": "packages/api/locales/ai-conversation",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/ai-conversation.json"
+      ]
     },
     "@molecule/api-locales-analytics": {
       "group": "locales",
       "source": "packages/api/locales/analytics",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/analytics.json"
+      ]
     },
     "@molecule/api-locales-body-parser": {
       "group": "locales",
       "source": "packages/api/locales/body-parser",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/body-parser.json"
+      ]
     },
     "@molecule/api-locales-cache": {
       "group": "locales",
       "source": "packages/api/locales/cache",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/cache.json"
+      ]
     },
     "@molecule/api-locales-code-sandbox": {
       "group": "locales",
       "source": "packages/api/locales/code-sandbox",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/code-sandbox.json"
+      ]
     },
     "@molecule/api-locales-code-sandbox-docker": {
       "group": "locales",
       "source": "packages/api/locales/code-sandbox-docker",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/code-sandbox-docker.json"
+      ]
     },
     "@molecule/api-locales-config": {
       "group": "locales",
       "source": "packages/api/locales/config",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/config.json"
+      ]
     },
     "@molecule/api-locales-database": {
       "group": "locales",
       "source": "packages/api/locales/database",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/database.json"
+      ]
     },
     "@molecule/api-locales-device": {
       "group": "locales",
       "source": "packages/api/locales/device",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/device.json"
+      ]
     },
     "@molecule/api-locales-emails": {
       "group": "locales",
       "source": "packages/api/locales/emails",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/emails.json"
+      ]
     },
     "@molecule/api-locales-monitoring": {
       "group": "locales",
       "source": "packages/api/locales/monitoring",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/monitoring.json"
+      ]
     },
     "@molecule/api-locales-notifications": {
       "group": "locales",
       "source": "packages/api/locales/notifications",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/notifications.json"
+      ]
     },
     "@molecule/api-locales-payment": {
       "group": "locales",
       "source": "packages/api/locales/payment",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/payment.json"
+      ]
     },
     "@molecule/api-locales-payments-google": {
       "group": "locales",
       "source": "packages/api/locales/payments-google",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/payments-google.json"
+      ]
     },
     "@molecule/api-locales-payments-stripe": {
       "group": "locales",
       "source": "packages/api/locales/payments-stripe",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/payments-stripe.json"
+      ]
     },
     "@molecule/api-locales-product": {
       "group": "locales",
       "source": "packages/api/locales/product",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/product.json"
+      ]
     },
     "@molecule/api-locales-project": {
       "group": "locales",
       "source": "packages/api/locales/project",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/project.json"
+      ]
     },
     "@molecule/api-locales-property": {
       "group": "locales",
       "source": "packages/api/locales/property",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/property.json"
+      ]
     },
     "@molecule/api-locales-queue": {
       "group": "locales",
       "source": "packages/api/locales/queue",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/queue.json"
+      ]
     },
     "@molecule/api-locales-queue-rabbitmq": {
       "group": "locales",
       "source": "packages/api/locales/queue-rabbitmq",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/queue-rabbitmq.json"
+      ]
     },
     "@molecule/api-locales-resource": {
       "group": "locales",
       "source": "packages/api/locales/resource",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/resource.json"
+      ]
     },
     "@molecule/api-locales-resource-api-key": {
       "group": "locales",
       "source": "packages/api/locales/resource-api-key",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/resource-api-key.json"
+      ]
     },
     "@molecule/api-locales-resource-course": {
       "group": "locales",
       "source": "packages/api/locales/resource-course",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/resource-course.json"
+      ]
     },
     "@molecule/api-locales-resource-grade": {
       "group": "locales",
       "source": "packages/api/locales/resource-grade",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/resource-grade.json"
+      ]
     },
     "@molecule/api-locales-resource-message": {
       "group": "locales",
       "source": "packages/api/locales/resource-message",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/resource-message.json"
+      ]
     },
     "@molecule/api-locales-resource-version-history": {
       "group": "locales",
       "source": "packages/api/locales/resource-version-history",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/resource-version-history.json"
+      ]
     },
     "@molecule/api-locales-scheduler": {
       "group": "locales",
       "source": "packages/api/locales/scheduler",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/scheduler.json"
+      ]
     },
     "@molecule/api-locales-secrets": {
       "group": "locales",
       "source": "packages/api/locales/secrets",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/secrets.json"
+      ]
     },
     "@molecule/api-locales-secrets-doppler": {
       "group": "locales",
       "source": "packages/api/locales/secrets-doppler",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/secrets-doppler.json"
+      ]
     },
     "@molecule/api-locales-status-page": {
       "group": "locales",
       "source": "packages/api/locales/status-page",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/status-page.json"
+      ]
     },
     "@molecule/api-locales-tag": {
       "group": "locales",
       "source": "packages/api/locales/tag",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/tag.json"
+      ]
     },
     "@molecule/api-locales-trash": {
       "group": "locales",
       "source": "packages/api/locales/trash",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/trash.json"
+      ]
     },
     "@molecule/api-locales-uploads": {
       "group": "locales",
       "source": "packages/api/locales/uploads",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/uploads.json"
+      ]
     },
     "@molecule/api-locales-user": {
       "group": "locales",
       "source": "packages/api/locales/user",
       "version": "1.2.2",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/user.json"
+      ]
     },
     "@molecule/api-locales-user-payments": {
       "group": "locales",
       "source": "packages/api/locales/user-payments",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "allPublishedDictionaries",
+          "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+        "java/core/src/main/resources/dev/molecule/locales/user-payments.json"
+      ]
     },
     "@molecule/api-logger": {
       "group": "core",

@@ -67,6 +67,8 @@ jobs:
       - name: Run Spotless, strict compilation and JUnit contracts against npm
         working-directory: java
         run: ./mvnw -B clean verify
+      - name: Require passing JUnit evidence for every verified package
+        run: python3 java/scripts/parity.py --check --reports
 
   changes:
     runs-on: ubuntu-latest
