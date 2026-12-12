@@ -470,6 +470,16 @@ defmodule Molecule.Resource.Schema do
     end
   end
 
+  defp check({:integer, min, max}, v) do
+    cond do
+      not is_number(v) -> {:error, invalid("number", v)}
+      trunc(v) != v -> {:error, "Invalid input: expected int, received number"}
+      v < min -> {:error, "Too small: expected number to be >=#{min}"}
+      v > max -> {:error, "Too big: expected number to be <=#{max}"}
+      true -> {:ok, trunc(v)}
+    end
+  end
+
   defp check({:enum, values}, v) do
     if v in values,
       do: {:ok, v},
@@ -533,14 +543,14 @@ defmodule Molecule.Resource.Page do
 
   defp integer(_, fallback), do: fallback
 
-  def fetch(table, where, opts) do
+  def fetch(table, where, opts, field \\ "createdAt", direction \\ "desc") do
     limit = opts["limit"] || 20
     offset = opts["offset"] || 0
 
     data =
       DB.find_many(table, %{
         "where" => where,
-        "orderBy" => [%{"field" => "createdAt", "direction" => "desc"}],
+        "orderBy" => [%{"field" => field, "direction" => direction}],
         "limit" => limit,
         "offset" => offset
       })

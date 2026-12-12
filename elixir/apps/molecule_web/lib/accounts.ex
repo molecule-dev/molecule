@@ -69,15 +69,30 @@ defmodule MoleculeWeb.Security do
     )
   end
 
-  def auth(conn, _) do
+  def viewer(%{assigns: %{user: user}}), do: user.id
+
+  def viewer(conn) do
     conn = fetch_cookies(conn)
 
-    header =
-      case get_req_header(conn, "authorization") do
-        ["Bearer " <> token] -> token
-        ["Token " <> token] -> token
-        _ -> nil
-      end
+    token = header_token(conn) || conn.req_cookies[cookie(conn)]
+
+    case Accounts.authenticate(token) do
+      {:ok, user, _, _} -> user.id
+      _ -> nil
+    end
+  end
+
+  defp header_token(conn) do
+    case get_req_header(conn, "authorization") do
+      ["Bearer " <> token] -> token
+      ["Token " <> token] -> token
+      _ -> nil
+    end
+  end
+
+  def auth(conn, _) do
+    conn = fetch_cookies(conn)
+    header = header_token(conn)
 
     case Accounts.authenticate(header || conn.req_cookies[cookie(conn)]) do
       {:ok, user, device, iat} ->

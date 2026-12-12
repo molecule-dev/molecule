@@ -6196,7 +6196,20 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published reaction routes, access policies, actor summaries and removal",
+          "path": "elixir/apps/molecule_web/test/reaction_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/reactions.ex",
+        "elixir/apps/molecule_core/lib/resource.ex",
+        "elixir/apps/molecule_web/lib/reaction_controller.ex",
+        "elixir/apps/molecule_web/lib/router.ex"
+      ]
     },
     "@molecule/api-resource-readings": {
       "group": "resources",
@@ -6219,7 +6232,20 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published review ownership, rating distributions, sorting and idempotent votes",
+          "path": "elixir/apps/molecule_web/test/review_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/reviews.ex",
+        "elixir/apps/molecule_core/lib/resource.ex",
+        "elixir/apps/molecule_web/lib/review_controller.ex",
+        "elixir/apps/molecule_web/lib/router.ex"
+      ]
     },
     "@molecule/api-resource-room-type": {
       "group": "resources",

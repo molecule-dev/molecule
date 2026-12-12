@@ -26,27 +26,9 @@ defmodule MoleculeWeb.CommentController do
     Route.rate_limit(conn, scope, conn.assigns.user.id)
   end
 
-  defp viewer(%{assigns: %{user: user}}), do: user.id
-
-  defp viewer(conn) do
-    conn = fetch_cookies(conn)
-
-    token =
-      case get_req_header(conn, "authorization") do
-        ["Bearer " <> token] -> token
-        ["Token " <> token] -> token
-        _ -> conn.req_cookies[Security.cookie(conn)]
-      end
-
-    case Molecule.Accounts.authenticate(token) do
-      {:ok, user, _, _} -> user.id
-      _ -> nil
-    end
-  end
-
   def action(conn, _) do
     action = action_name(conn)
-    uid = viewer(conn)
+    uid = Security.viewer(conn)
 
     if action in [:create, :list, :count] do
       type = Resource.query_string(conn.path_params["resourceType"])

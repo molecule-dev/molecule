@@ -185,7 +185,9 @@ defmodule Molecule.Database do
                  {2_026_121_210, Molecule.Database.FollowMigration},
                  {2_026_121_211, Molecule.Database.AddressMigration},
                  {2_026_121_212, Molecule.Database.ThreadMigration},
-                 {2_026_121_213, Molecule.Database.CommentSequenceMigration}
+                 {2_026_121_213, Molecule.Database.CommentSequenceMigration},
+                 {2_026_121_214, Molecule.Database.ReactionMigration},
+                 {2_026_121_215, Molecule.Database.ReviewMigration}
                ],
                d,
                o

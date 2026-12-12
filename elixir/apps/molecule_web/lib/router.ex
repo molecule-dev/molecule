@@ -33,6 +33,12 @@ defmodule MoleculeWeb.Router do
     patch("/addresses/:id", AddressController, :update)
     post("/addresses/:id/default", AddressController, :default)
     delete("/addresses/:id", AddressController, :del)
+    post("/:resourceType/:resourceId/reactions", ReactionController, :create)
+    delete("/:resourceType/:resourceId/reactions", ReactionController, :del)
+    post("/:resourceType/:resourceId/reviews", ReviewController, :create)
+    put("/reviews/:id", ReviewController, :update)
+    post("/reviews/:id/helpful", ReviewController, :helpful)
+    delete("/reviews/:id", ReviewController, :del)
     post("/bookmarks", BookmarkController, :create)
     get("/bookmarks", BookmarkController, :list)
     get("/bookmarks/folders", BookmarkController, :folders)
@@ -58,6 +64,10 @@ defmodule MoleculeWeb.Router do
     get("/:resourceType/:resourceId/comments/count", CommentController, :count)
     get("/comments/:id", CommentController, :show)
     get("/comments/:id/replies", CommentController, :replies)
+    get("/:resourceType/:resourceId/reactions", ReactionController, :list)
+    get("/:resourceType/:resourceId/reviews", ReviewController, :list)
+    get("/:resourceType/:resourceId/reviews/rating", ReviewController, :rating)
+    get("/reviews/:id", ReviewController, :read)
     get("/:targetType/:targetId/followers", FollowController, :list)
   end
 

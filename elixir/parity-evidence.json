@@ -3707,5 +3707,37 @@
         "path": "elixir/apps/molecule_web/test/comment_test.exs"
       }
     ]
+  },
+  "@molecule/api-resource-review": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/reviews.ex",
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_web/lib/review_controller.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published review ownership, rating distributions, sorting and idempotent votes",
+        "path": "elixir/apps/molecule_web/test/review_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-resource-reaction": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/reactions.ex",
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_web/lib/reaction_controller.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published reaction routes, access policies, actor summaries and removal",
+        "path": "elixir/apps/molecule_web/test/reaction_test.exs"
+      }
+    ]
   }
 }
