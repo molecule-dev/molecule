@@ -12197,9 +12197,29 @@
       "source": "packages/app/core/query",
       "sourceSha256": "d07d1523fd2ac27f181425ab38c312fb919429027f107ea819891156e6957573",
       "version": "1.5.0",
-      "status": "partial",
-      "implementation": ["packages/molecule_providers/lib/src/query.dart"],
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/query.dart",
+        "packages/molecule_providers/lib/src/query_client.dart",
+        "packages/molecule_providers/lib/src/query_resource.dart"
+      ],
       "evidence": [
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query documents normalize reads, share demand, expire and collect only when unobserved"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query cancellation releases abandoned reads but retains demand and fences superseded data"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query prefetch honors data saver and idle cancellation and publishes errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query resources isolate viewers, project removals onto stale lists and pages and refresh writes"
+        },
         {
           "path": "packages/molecule_providers/test/services_test.dart",
           "case": "query cache canonicalizes, deduplicates, expires, and fences stale responses"
@@ -12211,16 +12231,76 @@
       "source": "packages/app/features/query-angular",
       "sourceSha256": "fe96e35eb3a81acfe4f090e30ee627b82ce4253cb574887adf9983f1135296f7",
       "version": "1.5.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/query.dart",
+        "packages/molecule_providers/lib/src/query_client.dart",
+        "packages/molecule_providers/lib/src/query_widgets.dart",
+        "packages/molecule_providers/lib/src/query_resource.dart",
+        "packages/molecule_providers/lib/src/list_route.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "query observer retains earlier pages only for the same viewer and drops older replies"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "list query gates unauthenticated routes and forwards the viewer, filters, size and offset"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "query content distinguishes previous records, missing objects, empty lists and errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "query intent prefetch handles touch, pointer entry and focus while deduplicating"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query documents normalize reads, share demand, expire and collect only when unobserved"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query cancellation releases abandoned reads but retains demand and fences superseded data"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query prefetch honors data saver and idle cancellation and publishes errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query resources isolate viewers, project removals onto stale lists and pages and refresh writes"
+        },
+        {
+          "path": "packages/molecule_providers/test/services_test.dart",
+          "case": "query cache canonicalizes, deduplicates, expires, and fences stale responses"
+        }
+      ]
     },
     "@molecule/app-query-memory": {
       "group": "bonds",
       "source": "packages/app/bonds/query/memory",
       "sourceSha256": "1580601bde9a66ae3eea120ae9be30fc442aaefb7776f114d119b05a09c5930c",
       "version": "1.2.0",
-      "status": "partial",
-      "implementation": ["packages/molecule_providers/lib/src/query.dart"],
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/query.dart",
+        "packages/molecule_providers/lib/src/query_client.dart"
+      ],
       "evidence": [
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query documents normalize reads, share demand, expire and collect only when unobserved"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query cancellation releases abandoned reads but retains demand and fences superseded data"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query prefetch honors data saver and idle cancellation and publishes errors"
+        },
         {
           "path": "packages/molecule_providers/test/services_test.dart",
           "case": "query cache canonicalizes, deduplicates, expires, and fences stale responses"
@@ -12232,21 +12312,156 @@
       "source": "packages/app/features/query-react",
       "sourceSha256": "638fa3981af8c30b8db0ba75f8ba68f29e4d21d55600d67e1a1099650492373b",
       "version": "1.9.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/query.dart",
+        "packages/molecule_providers/lib/src/query_client.dart",
+        "packages/molecule_providers/lib/src/query_widgets.dart",
+        "packages/molecule_providers/lib/src/query_resource.dart",
+        "packages/molecule_providers/lib/src/list_route.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "query observer retains earlier pages only for the same viewer and drops older replies"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "list query gates unauthenticated routes and forwards the viewer, filters, size and offset"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "query content distinguishes previous records, missing objects, empty lists and errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "query intent prefetch handles touch, pointer entry and focus while deduplicating"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query documents normalize reads, share demand, expire and collect only when unobserved"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query cancellation releases abandoned reads but retains demand and fences superseded data"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query prefetch honors data saver and idle cancellation and publishes errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query resources isolate viewers, project removals onto stale lists and pages and refresh writes"
+        },
+        {
+          "path": "packages/molecule_providers/test/services_test.dart",
+          "case": "query cache canonicalizes, deduplicates, expires, and fences stale responses"
+        }
+      ]
     },
     "@molecule/app-query-solid": {
       "group": "features",
       "source": "packages/app/features/query-solid",
       "sourceSha256": "3eed82ea4e395ec1bdd26c0843c46ec14a0802207b59d7e661d4e2625c5ca291",
       "version": "1.5.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/query.dart",
+        "packages/molecule_providers/lib/src/query_client.dart",
+        "packages/molecule_providers/lib/src/query_widgets.dart",
+        "packages/molecule_providers/lib/src/query_resource.dart",
+        "packages/molecule_providers/lib/src/list_route.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "query observer retains earlier pages only for the same viewer and drops older replies"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "list query gates unauthenticated routes and forwards the viewer, filters, size and offset"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "query content distinguishes previous records, missing objects, empty lists and errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "query intent prefetch handles touch, pointer entry and focus while deduplicating"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query documents normalize reads, share demand, expire and collect only when unobserved"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query cancellation releases abandoned reads but retains demand and fences superseded data"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query prefetch honors data saver and idle cancellation and publishes errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query resources isolate viewers, project removals onto stale lists and pages and refresh writes"
+        },
+        {
+          "path": "packages/molecule_providers/test/services_test.dart",
+          "case": "query cache canonicalizes, deduplicates, expires, and fences stale responses"
+        }
+      ]
     },
     "@molecule/app-query-svelte": {
       "group": "features",
       "source": "packages/app/features/query-svelte",
       "sourceSha256": "5bea441f28a780154d9f41d1d003f95ce48a117ee34e604cf557227d5c65cc2f",
       "version": "1.5.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/query.dart",
+        "packages/molecule_providers/lib/src/query_client.dart",
+        "packages/molecule_providers/lib/src/query_widgets.dart",
+        "packages/molecule_providers/lib/src/query_resource.dart",
+        "packages/molecule_providers/lib/src/list_route.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "query observer retains earlier pages only for the same viewer and drops older replies"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "list query gates unauthenticated routes and forwards the viewer, filters, size and offset"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "query content distinguishes previous records, missing objects, empty lists and errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "query intent prefetch handles touch, pointer entry and focus while deduplicating"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query documents normalize reads, share demand, expire and collect only when unobserved"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query cancellation releases abandoned reads but retains demand and fences superseded data"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query prefetch honors data saver and idle cancellation and publishes errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query resources isolate viewers, project removals onto stale lists and pages and refresh writes"
+        },
+        {
+          "path": "packages/molecule_providers/test/services_test.dart",
+          "case": "query cache canonicalizes, deduplicates, expires, and fences stale responses"
+        }
+      ]
     },
     "@molecule/app-query-tanstack": {
       "group": "bonds",
@@ -12260,7 +12475,52 @@
       "source": "packages/app/features/query-vue",
       "sourceSha256": "3c4ce7e1098ff5b7b36b73eec66fb348eec72b5ee7c49bdfa92e44857f0895fc",
       "version": "1.5.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/query.dart",
+        "packages/molecule_providers/lib/src/query_client.dart",
+        "packages/molecule_providers/lib/src/query_widgets.dart",
+        "packages/molecule_providers/lib/src/query_resource.dart",
+        "packages/molecule_providers/lib/src/list_route.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "query observer retains earlier pages only for the same viewer and drops older replies"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "list query gates unauthenticated routes and forwards the viewer, filters, size and offset"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "query content distinguishes previous records, missing objects, empty lists and errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_widgets_test.dart",
+          "case": "query intent prefetch handles touch, pointer entry and focus while deduplicating"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query documents normalize reads, share demand, expire and collect only when unobserved"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query cancellation releases abandoned reads but retains demand and fences superseded data"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query prefetch honors data saver and idle cancellation and publishes errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/query_client_test.dart",
+          "case": "query resources isolate viewers, project removals onto stale lists and pages and refresh writes"
+        },
+        {
+          "path": "packages/molecule_providers/test/services_test.dart",
+          "case": "query cache canonicalizes, deduplicates, expires, and fences stale responses"
+        }
+      ]
     },
     "@molecule/app-quiz-card-angular": {
       "group": "features",

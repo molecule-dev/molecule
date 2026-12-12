@@ -3,6 +3,10 @@ import 'dart:collection';
 import 'dart:convert';
 
 import 'package:molecule_core/molecule_core.dart';
+import 'package:molecule_http/molecule_http.dart';
+
+part 'query_client.dart';
+part 'query_resource.dart';
 
 const queryBond = Bond<QueryProvider>('query');
 typedef QueryKey = List<Object?>;
@@ -21,6 +25,8 @@ bool keyStartsWith(QueryKey key, QueryKey prefix) =>
     hashQueryKey(key.sublist(0, prefix.length)) == hashQueryKey(prefix);
 
 abstract interface class QueryProvider {
+  String get name;
+  QueryClient createClient({Duration staleTime, Duration gcTime});
   Future<T> fetch<T>(
     QueryKey key,
     Future<T> Function() load, {
@@ -39,6 +45,13 @@ class _Entry<T> {
 
 /// Deduplicates requests and protects replacements from late or failed reads.
 class QueryCache implements QueryProvider {
+  @override
+  String get name => 'memory';
+  @override
+  QueryClient createClient({
+    Duration staleTime = const Duration(minutes: 5),
+    Duration gcTime = const Duration(minutes: 30),
+  }) => MemoryQueryClient(staleTime: staleTime, gcTime: gcTime, clock: _clock);
   QueryCache({DateTime Function()? clock, this.capacity = 256})
     : _clock = clock ?? DateTime.now {
     if (capacity < 1) throw ArgumentError.value(capacity, 'capacity');
