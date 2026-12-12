@@ -3359,6 +3359,17 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-uploads-encrypted": {
+    "checks": [
+      {
+        "case": "PublishedMirroredEncryptedFiles",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/UploadLayerTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/UploadLayers.cs"],
+    "status": "partial"
+  },
   "@molecule/api-uploads-filesystem": {
     "checks": [
       {
@@ -3368,6 +3379,17 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/FileUploads.cs", "csharp/Molecule.Core/Uploads.cs"],
+    "status": "partial"
+  },
+  "@molecule/api-uploads-mirror": {
+    "checks": [
+      {
+        "case": "PublishedMirroredEncryptedFiles",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/UploadLayerTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/UploadLayers.cs"],
     "status": "partial"
   },
   "@molecule/api-uploads-s3": {

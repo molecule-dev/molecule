@@ -96,8 +96,9 @@ public static class MultipartUploads
         await using var buffer = new FileBufferingReadStream(part.Body, 65536, null, Path.GetTempPath);
         long bytes = await Copy(buffer, Stream.Null, options.MaxFileBytes, true, cancel);
         buffer.Position = 0;
-        var id = await storage.UploadAsync(buffer, mime, options.AllowActiveTypes, cancel);
-        files.Add(new(id, field, Path.GetFileName((filename ?? "").Replace('\\', '/')), part.Headers?.GetValueOrDefault("Content-Transfer-Encoding").FirstOrDefault() ?? "7bit", mime, bytes));
+        var name = Path.GetFileName((filename ?? "").Replace('\\', '/'));
+        var id = await storage.UploadAsync(buffer, new UploadInfo(field, name, mime), options.AllowActiveTypes, cancel);
+        files.Add(new(id, field, name, part.Headers?.GetValueOrDefault("Content-Transfer-Encoding").FirstOrDefault() ?? "7bit", mime, bytes));
       }
       if (files.Count == 0 && options.Required) throw new BodyParserError($"Send a file in the \"{options.Field}\" field.", 400, "middleware.error.fileMissing");
       ctx.Items[BodyParser.BodyKey] = fields;

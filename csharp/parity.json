@@ -7469,7 +7469,15 @@
         "@molecule/api-encryption",
         "@molecule/api-uploads"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedMirroredEncryptedFiles",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/UploadLayerTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/UploadLayers.cs"]
     },
     "@molecule/api-uploads-filesystem": {
       "group": "bonds",
@@ -7493,7 +7501,15 @@
       "version": "1.1.8",
       "sourceSha256": "6ba6931c7b9bdcd1fbc2e0e00bd9ac45cf9f7bbcbdb80c2a3aa9238509eeab00",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-uploads"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedMirroredEncryptedFiles",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/UploadLayerTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/UploadLayers.cs"]
     },
     "@molecule/api-uploads-s3": {
       "group": "bonds",

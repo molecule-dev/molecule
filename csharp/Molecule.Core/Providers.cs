@@ -92,6 +92,7 @@ public sealed class UploadRefusedException(string type) : Exception($"Files of t
 public interface IUploads
 {
   Task<string> UploadAsync(Stream stream, string contentType, bool allowActiveTypes = false, CancellationToken cancel = default);
+  Task<string> UploadAsync(Stream stream, UploadInfo info, bool allowActiveTypes = false, CancellationToken cancel = default) => UploadAsync(stream, info.MimeType, allowActiveTypes, cancel);
   Task<bool> GetFileAsync(string id, Stream destination, CancellationToken cancel = default);
   Task DeleteFileAsync(string id, CancellationToken cancel = default);
 }
