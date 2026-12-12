@@ -537,6 +537,61 @@
     ],
     "status": "partial"
   },
+  "@molecule/app-annotation-pin-angular": {
+    "evidence": [
+      {
+        "case": "annotationClickSelectsThePinAndSurfaceCoordinatesStayNormalized",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+    "sourceSha256": "ab7f1178224876204bff397eeda9ed83ea08a5b433f56a5c15dc814631b7523d",
+    "status": "verified"
+  },
+  "@molecule/app-annotation-pin-react": {
+    "evidence": [
+      {
+        "case": "annotationClickSelectsThePinAndSurfaceCoordinatesStayNormalized",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+    "sourceSha256": "afec4aeaee1c53166677a0e4d36eec19a7f75ab33117bbf4428aacd5eb23b9f7",
+    "status": "verified"
+  },
+  "@molecule/app-annotation-pin-solid": {
+    "evidence": [
+      {
+        "case": "annotationClickSelectsThePinAndSurfaceCoordinatesStayNormalized",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+    "sourceSha256": "305e72591a59de7579594787b0d6600b31c7e6f3b2fc17655287e52bb6f5b536",
+    "status": "verified"
+  },
+  "@molecule/app-annotation-pin-svelte": {
+    "evidence": [
+      {
+        "case": "annotationClickSelectsThePinAndSurfaceCoordinatesStayNormalized",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+    "sourceSha256": "05a52a1f7dfb13c7e0246037e33ab4e27d2fb6642a919afd232aa8cf37df678b",
+    "status": "verified"
+  },
+  "@molecule/app-annotation-pin-vue": {
+    "evidence": [
+      {
+        "case": "annotationClickSelectsThePinAndSurfaceCoordinatesStayNormalized",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+    "sourceSha256": "20fd8ef1c3a23fb8427a1d6e8abfb33a15d78eb265beeb5578e8dcec4d73bd94",
+    "status": "verified"
+  },
   "@molecule/app-announcement-bar-angular": {
     "evidence": [
       {
@@ -1547,6 +1602,61 @@
       "src/commonMain/kotlin/Bonds.kt"
     ],
     "status": "partial"
+  },
+  "@molecule/app-carousel-angular": {
+    "evidence": [
+      {
+        "case": "carouselLoopsAndHonorsControlledNonWrappingSelection",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+    "sourceSha256": "cb3b5257da7c76f0ee802b5218c6dace340c4b643d6eda8741a8fb292d644c9e",
+    "status": "verified"
+  },
+  "@molecule/app-carousel-react": {
+    "evidence": [
+      {
+        "case": "carouselLoopsAndHonorsControlledNonWrappingSelection",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+    "sourceSha256": "0e4d69fd077b8e99f8ce827a1e4cfd1eb0f5d9124d5e905b31abdd525cd76604",
+    "status": "verified"
+  },
+  "@molecule/app-carousel-solid": {
+    "evidence": [
+      {
+        "case": "carouselLoopsAndHonorsControlledNonWrappingSelection",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+    "sourceSha256": "d665092600b70613f21062abb128f1617a55ae6c5e74920f0030fa2a05a0b494",
+    "status": "verified"
+  },
+  "@molecule/app-carousel-svelte": {
+    "evidence": [
+      {
+        "case": "carouselLoopsAndHonorsControlledNonWrappingSelection",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+    "sourceSha256": "c2cdbff2cdf95d01788ab7b020edc2e09460cedf5a667e92696e304b3372798a",
+    "status": "verified"
+  },
+  "@molecule/app-carousel-vue": {
+    "evidence": [
+      {
+        "case": "carouselLoopsAndHonorsControlledNonWrappingSelection",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+    "sourceSha256": "5b436b3dc80065573056878a51bc64d06e4b0c7bb9f7bb9751c9e042f60f002c",
+    "status": "verified"
   },
   "@molecule/app-chart-wrapper-angular": {
     "evidence": [
@@ -5043,6 +5153,141 @@
     "sourceSha256": "6a2388d7e9ea3691fd89f1fc90edeb257115250a7038fb337a55735a854ad85f",
     "status": "verified"
   },
+  "@molecule/app-image-gallery-angular": {
+    "evidence": [
+      {
+        "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+    "sourceSha256": "90dc5f8b980410a260b05c535f11834f95ba9a617c3b61823399f8b11a7143fa",
+    "status": "verified"
+  },
+  "@molecule/app-image-gallery-editor-angular": {
+    "evidence": [
+      {
+        "case": "galleryEditorDecodesPickedImagesAndRequiresConfirmationForRemoval",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/GalleryEditor.kt",
+      "src/commonMain/kotlin/FilePicker.kt",
+      "src/commonMain/kotlin/FileCards.kt",
+      "src/commonMain/kotlin/Actions.kt"
+    ],
+    "sourceSha256": "f0f9330f7388fbcc5e3c686d19827d4243d712c851a41f86ae3808c79219f6a7",
+    "status": "verified"
+  },
+  "@molecule/app-image-gallery-editor-react": {
+    "evidence": [
+      {
+        "case": "galleryEditorDecodesPickedImagesAndRequiresConfirmationForRemoval",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/GalleryEditor.kt",
+      "src/commonMain/kotlin/FilePicker.kt",
+      "src/commonMain/kotlin/FileCards.kt",
+      "src/commonMain/kotlin/Actions.kt"
+    ],
+    "sourceSha256": "82a4f260d2b395e9d5c6af0416f0b36d3d0e0dc6356647bf9873a09f7aa7d14f",
+    "status": "verified"
+  },
+  "@molecule/app-image-gallery-editor-solid": {
+    "evidence": [
+      {
+        "case": "galleryEditorDecodesPickedImagesAndRequiresConfirmationForRemoval",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/GalleryEditor.kt",
+      "src/commonMain/kotlin/FilePicker.kt",
+      "src/commonMain/kotlin/FileCards.kt",
+      "src/commonMain/kotlin/Actions.kt"
+    ],
+    "sourceSha256": "4a020be3491ead1fdb4ec89e120828719eda2613aab7a6f5be438694a278ef0f",
+    "status": "verified"
+  },
+  "@molecule/app-image-gallery-editor-svelte": {
+    "evidence": [
+      {
+        "case": "galleryEditorDecodesPickedImagesAndRequiresConfirmationForRemoval",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/GalleryEditor.kt",
+      "src/commonMain/kotlin/FilePicker.kt",
+      "src/commonMain/kotlin/FileCards.kt",
+      "src/commonMain/kotlin/Actions.kt"
+    ],
+    "sourceSha256": "0b6b80bfb4c5b7e921f2edae0dcd0b3d79ea40317ca952fb4016d1e0c75d95fd",
+    "status": "verified"
+  },
+  "@molecule/app-image-gallery-editor-vue": {
+    "evidence": [
+      {
+        "case": "galleryEditorDecodesPickedImagesAndRequiresConfirmationForRemoval",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/GalleryEditor.kt",
+      "src/commonMain/kotlin/FilePicker.kt",
+      "src/commonMain/kotlin/FileCards.kt",
+      "src/commonMain/kotlin/Actions.kt"
+    ],
+    "sourceSha256": "bb46171b131b02952d976a7ada3196b1c252c1965ebd75178a62b90a120e134e",
+    "status": "verified"
+  },
+  "@molecule/app-image-gallery-react": {
+    "evidence": [
+      {
+        "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+    "sourceSha256": "743528a9ced67d3c1ca08a91374762eff195bf6dc459c4e953c3e8b7e7b3310c",
+    "status": "verified"
+  },
+  "@molecule/app-image-gallery-solid": {
+    "evidence": [
+      {
+        "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+    "sourceSha256": "0f4f19113aed0478833f0ba74211cd089a0e786cfba5fa598cebc07f7e95afb0",
+    "status": "verified"
+  },
+  "@molecule/app-image-gallery-svelte": {
+    "evidence": [
+      {
+        "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+    "sourceSha256": "1e03c37d10b4d64cf9e5fb0118313a333a8e2def4d1e38eeaafa3c7c050c4da7",
+    "status": "verified"
+  },
+  "@molecule/app-image-gallery-vue": {
+    "evidence": [
+      {
+        "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+    "sourceSha256": "b4c1b6e87b3f0c8452f9e007f5e62b433b62cbdaaa522abb79b5d6fecf2772ce",
+    "status": "verified"
+  },
   "@molecule/app-inbox-row-angular": {
     "evidence": [
       {
@@ -5777,6 +6022,61 @@
     ],
     "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
     "sourceSha256": "9ad5091e7cd708098fc053efb24afd410b2f7b965fd192397e565fadceae575b",
+    "status": "verified"
+  },
+  "@molecule/app-listing-card-angular": {
+    "evidence": [
+      {
+        "case": "listingToggleRollsBackFailureAndAcceptsTheAuthoritativeCountWithoutOpeningCard",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Listings.kt", "src/commonMain/kotlin/StateTools.kt"],
+    "sourceSha256": "390352d07a735c89f815945721f8360a104d7fed9c5e4efdef04b37f385b02ea",
+    "status": "verified"
+  },
+  "@molecule/app-listing-card-react": {
+    "evidence": [
+      {
+        "case": "listingToggleRollsBackFailureAndAcceptsTheAuthoritativeCountWithoutOpeningCard",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Listings.kt", "src/commonMain/kotlin/StateTools.kt"],
+    "sourceSha256": "14e573ace59baee20f9518f5ddb2f33cd74d9d2ab295916b78c39bb28f7c512d",
+    "status": "verified"
+  },
+  "@molecule/app-listing-card-solid": {
+    "evidence": [
+      {
+        "case": "listingToggleRollsBackFailureAndAcceptsTheAuthoritativeCountWithoutOpeningCard",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Listings.kt", "src/commonMain/kotlin/StateTools.kt"],
+    "sourceSha256": "25c91e91ee4a3ae7685e3a3c8f59e9aa80f5c36011a26b39d33ef3e84612b054",
+    "status": "verified"
+  },
+  "@molecule/app-listing-card-svelte": {
+    "evidence": [
+      {
+        "case": "listingToggleRollsBackFailureAndAcceptsTheAuthoritativeCountWithoutOpeningCard",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Listings.kt", "src/commonMain/kotlin/StateTools.kt"],
+    "sourceSha256": "e9856d7ea610241ca2793bc6c6ff31f37bf25a54ec6d7e8b4bfb72fce6178912",
+    "status": "verified"
+  },
+  "@molecule/app-listing-card-vue": {
+    "evidence": [
+      {
+        "case": "listingToggleRollsBackFailureAndAcceptsTheAuthoritativeCountWithoutOpeningCard",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Listings.kt", "src/commonMain/kotlin/StateTools.kt"],
+    "sourceSha256": "39e1e8c9d61d7f48cceaeaebe73c130ecb78bdc867a3c10fe2aec82a53224865",
     "status": "verified"
   },
   "@molecule/app-local-blob-store": {
@@ -8251,6 +8551,81 @@
     ],
     "status": "partial"
   },
+  "@molecule/app-margin-notes-angular": {
+    "evidence": [
+      {
+        "case": "readerPinsTapOnlyNotesAndRespectsControlledKindSelection",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "repeatedAdjacentContentSharesItsFirstAnchorAndOverlapsNeverChain",
+        "class": "dev.molecule.MarginNotesTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/MarginNotes.kt"],
+    "sourceSha256": "af24e9d81b244e528613866303ee8c12f3362059772bf85a7d48a38a8d6c211f",
+    "status": "verified"
+  },
+  "@molecule/app-margin-notes-react": {
+    "evidence": [
+      {
+        "case": "readerPinsTapOnlyNotesAndRespectsControlledKindSelection",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "repeatedAdjacentContentSharesItsFirstAnchorAndOverlapsNeverChain",
+        "class": "dev.molecule.MarginNotesTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/MarginNotes.kt"],
+    "sourceSha256": "1453264e894fa5f570bebf9c6009d93e1bda52a0d77781135559bfaded9768e4",
+    "status": "verified"
+  },
+  "@molecule/app-margin-notes-solid": {
+    "evidence": [
+      {
+        "case": "readerPinsTapOnlyNotesAndRespectsControlledKindSelection",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "repeatedAdjacentContentSharesItsFirstAnchorAndOverlapsNeverChain",
+        "class": "dev.molecule.MarginNotesTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/MarginNotes.kt"],
+    "sourceSha256": "1718ee7c99d043754d8a01213260020b67b1fa992c6d8bfdfde2213ace2031e0",
+    "status": "verified"
+  },
+  "@molecule/app-margin-notes-svelte": {
+    "evidence": [
+      {
+        "case": "readerPinsTapOnlyNotesAndRespectsControlledKindSelection",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "repeatedAdjacentContentSharesItsFirstAnchorAndOverlapsNeverChain",
+        "class": "dev.molecule.MarginNotesTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/MarginNotes.kt"],
+    "sourceSha256": "2e1ba479c92e74b02403ec15dc059607b11d46e7f072645a2ac66ec727c28847",
+    "status": "verified"
+  },
+  "@molecule/app-margin-notes-vue": {
+    "evidence": [
+      {
+        "case": "readerPinsTapOnlyNotesAndRespectsControlledKindSelection",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "repeatedAdjacentContentSharesItsFirstAnchorAndOverlapsNeverChain",
+        "class": "dev.molecule.MarginNotesTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/MarginNotes.kt"],
+    "sourceSha256": "35f1ecb03ed8f55307cc4716e7d5f50c6959b870455726e2657646b3f1b68901",
+    "status": "verified"
+  },
   "@molecule/app-markdown": {
     "evidence": [
       {
@@ -9600,6 +9975,61 @@
     ],
     "implementation": ["src/commonMain/kotlin/PasswordStrength.kt"],
     "sourceSha256": "342202102f9ea6455dbaaaedd243ec4836d65a1f9d56b21208b253b16c0d9239",
+    "status": "verified"
+  },
+  "@molecule/app-photo-lightbox-angular": {
+    "evidence": [
+      {
+        "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+    "sourceSha256": "70d91fdfc8d4a20a8221711353ee6f8c473a224573192083b05ed13d0608757d",
+    "status": "verified"
+  },
+  "@molecule/app-photo-lightbox-react": {
+    "evidence": [
+      {
+        "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+    "sourceSha256": "cf7c5d4cbbf710e693ffc6a6d72c61488533054da6636c11ba94224c98b724aa",
+    "status": "verified"
+  },
+  "@molecule/app-photo-lightbox-solid": {
+    "evidence": [
+      {
+        "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+    "sourceSha256": "a29b0a16f7bb58d00f919e445d479a61888bde7f709ba8c60f5a159998defa5d",
+    "status": "verified"
+  },
+  "@molecule/app-photo-lightbox-svelte": {
+    "evidence": [
+      {
+        "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+    "sourceSha256": "4ac51fa1103f775609d421f9bfc8f0fe4edcf60cd956eb3d923168f80e631abd",
+    "status": "verified"
+  },
+  "@molecule/app-photo-lightbox-vue": {
+    "evidence": [
+      {
+        "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+    "sourceSha256": "ac50f183b2d09ddae3881bed8d66745252c7bd022b830ad0a5b0b28f3fe3013d",
     "status": "verified"
   },
   "@molecule/app-plan-updated-page-angular": {
@@ -11309,6 +11739,61 @@
     ],
     "implementation": ["src/commonMain/kotlin/Layouts.kt"],
     "sourceSha256": "4478d43bba59d6f8aff6e4a665fa2268fda6bea48213d3eca66b229ee611cad6",
+    "status": "verified"
+  },
+  "@molecule/app-slide-thumbnail-angular": {
+    "evidence": [
+      {
+        "case": "slideThumbnailExposesIndexSelectionAndSquareBounds",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+    "sourceSha256": "595ceb985159c2a7c9ac88228f4c0f7856b3b5d8e40b9b9fd519d7169f82d4f5",
+    "status": "verified"
+  },
+  "@molecule/app-slide-thumbnail-react": {
+    "evidence": [
+      {
+        "case": "slideThumbnailExposesIndexSelectionAndSquareBounds",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+    "sourceSha256": "32bdbca114b9ca3b7f52bb5bc5ccc16a45a397e65e65120505a3f2afe3dd5614",
+    "status": "verified"
+  },
+  "@molecule/app-slide-thumbnail-solid": {
+    "evidence": [
+      {
+        "case": "slideThumbnailExposesIndexSelectionAndSquareBounds",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+    "sourceSha256": "e5bc35cd72fea86a731030ec3ddf337335f75b9d868efd2dc4ed1b1abd09cef6",
+    "status": "verified"
+  },
+  "@molecule/app-slide-thumbnail-svelte": {
+    "evidence": [
+      {
+        "case": "slideThumbnailExposesIndexSelectionAndSquareBounds",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+    "sourceSha256": "a1a1f7ae88ceb561b71e0e66edaa67ff2eadff7f8e7dcd04e89b13b1a3873e75",
+    "status": "verified"
+  },
+  "@molecule/app-slide-thumbnail-vue": {
+    "evidence": [
+      {
+        "case": "slideThumbnailExposesIndexSelectionAndSquareBounds",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+    "sourceSha256": "517a477fd75c664b4f2e2c8a9b0bfa0224509d471b044c564b2c7fe5e594d059",
     "status": "verified"
   },
   "@molecule/app-social-share-buttons-angular": {

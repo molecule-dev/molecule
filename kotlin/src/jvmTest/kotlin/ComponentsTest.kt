@@ -3260,4 +3260,219 @@ class ComponentsTest {
       assertEquals(listOf("/receipts"), visits)
     }
   }
+
+  @Test fun annotationClickSelectsThePinAndSurfaceCoordinatesStayNormalized() {
+    var active by mutableStateOf<String?>(null)
+    var surface: androidx.compose.ui.geometry.Offset? = null
+    var small by mutableStateOf(false)
+    val pins =
+      listOf(
+        AnnotationPin(
+          "first",
+          androidx.compose.ui.geometry
+            .Offset(0.25f, 0.25f),
+          "A",
+        ) { Text("Note A") },
+      )
+    screen {
+      MoleculeAnnotationLayer(
+        pins,
+        androidx.compose.ui.Modifier.size(
+          if (small) LocalTokens.current.width / 2 else LocalTokens.current.width,
+        ),
+        active,
+        {
+          active =
+            it
+        },
+        { surface = it },
+      )
+    }
+
+    fun verifyPosition() {
+      val layer = compose.onNodeWithContentDescription("Annotation layer").fetchSemanticsNode().boundsInRoot
+      val marker =
+        compose
+          .onNodeWithContentDescription("A")
+          .fetchSemanticsNode()
+          .boundsInRoot.center
+      assertEquals(0.25f, (marker.x - layer.left) / layer.width, 0.01f)
+      assertEquals(0.25f, (marker.y - layer.top) / layer.height, 0.01f)
+    }
+    verifyPosition()
+    compose.runOnIdle { small = true }
+    verifyPosition()
+    compose.runOnIdle { small = false }
+    compose.onNodeWithText("Note A").assertDoesNotExist()
+    compose.onNodeWithContentDescription("A").performClick().assertIsSelected()
+    compose.onNodeWithText("Note A").assertIsDisplayed()
+    compose.runOnIdle { assertEquals(null, surface) }
+    compose.onNodeWithContentDescription("Annotation layer").performTouchInput { click(center) }
+    compose.runOnIdle {
+      val position = requireNotNull(surface)
+      assertEquals(0.5f, position.x, 0.01f)
+      assertEquals(0.5f, position.y, 0.01f)
+      val pixels =
+        androidx.compose.ui.geometry
+          .Offset(10f, 40f)
+      assertEquals(
+        pixels,
+        annotationPosition(
+          pixels,
+          androidx.compose.ui.unit
+            .IntSize(100, 50),
+          false,
+        ),
+      )
+    }
+  }
+
+  @Test fun slideThumbnailExposesIndexSelectionAndSquareBounds() {
+    var current by mutableStateOf(false)
+    screen { MoleculeSlideThumbnail(7, current, { current = true }, SlideAspect.Square) { Text("Preview") } }
+    val node = compose.onNodeWithContentDescription("Slide 7")
+    val bounds = node.fetchSemanticsNode().boundsInRoot
+    assertEquals(bounds.width, bounds.height)
+    node.performClick().assertIsSelected()
+    compose.onNodeWithText("Preview").assertExists()
+  }
+
+  @Test fun readerPinsTapOnlyNotesAndRespectsControlledKindSelection() {
+    var shown by mutableStateOf(setOf("tap"))
+    screen {
+      androidx.compose.foundation.layout.Box(
+        androidx.compose.ui.Modifier
+          .size(LocalTokens.current.width),
+      ) {
+        MoleculeMarginNotes(
+          listOf(MarginBlock("a", listOf("one", "two"), true) { Text("Paragraph") }),
+          listOf(MarginNote("one", "tap", "Glossary content"), MarginNote("two", "extra", "Reference content")),
+          listOf(NoteKind("tap", "Glossary", tapOnly = true), NoteKind("extra", "References", defaultOn = false)),
+          shown,
+          { shown = it },
+          "Marked",
+        )
+      }
+    }
+    compose.onNodeWithText("Marked").assertExists()
+    compose.onNodeWithText("Glossary content").assertDoesNotExist()
+    compose.onNodeWithText("Pin the notes for this section").performClick()
+    compose.onNodeWithText("Glossary content").assertExists()
+    compose.onNodeWithText("References").performClick()
+    compose.onNodeWithText("Reference content").assertExists()
+    compose.onNodeWithText("Hide notes").performClick()
+    compose.onNodeWithText("Glossary content").assertDoesNotExist()
+    compose.onNodeWithText("Reference content").assertExists()
+    compose.runOnIdle { assertEquals(setOf("tap", "extra"), shown) }
+  }
+
+  @Test fun carouselLoopsAndHonorsControlledNonWrappingSelection() {
+    var controlled by mutableStateOf<Int?>(null)
+    val visits = mutableListOf<Int>()
+    screen {
+      MoleculeCarousel(listOf({ Text("First slide") }, { Text("Second slide") }), controlled, { visits.add(it) }, loop = controlled == null)
+    }
+    compose.onNodeWithText("Previous").performClick()
+    compose.onNodeWithText("Second slide").assertExists()
+    compose.onNodeWithContentDescription("Go to slide 2").assertIsSelected()
+    compose.onNodeWithText("Next").performClick()
+    compose.onNodeWithText("First slide").assertExists()
+    compose.runOnIdle { controlled = 0 }
+    compose.onNodeWithText("Previous").performClick()
+    compose.onNodeWithContentDescription("Go to slide 2").performClick()
+    compose.onNodeWithText("First slide").assertExists()
+    compose.runOnIdle { assertEquals(listOf(1, 0, 0, 1), visits) }
+  }
+
+  @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+  @Test
+  fun galleryOverflowAndLightboxWrapAndResetOnReopen() {
+    val images = listOf("Lake", "Fields", "Sky").map { GalleryItem(it, 400, 300, alt = it, caption = "Photo " + it) }
+    var open by mutableStateOf(false)
+    var first by mutableStateOf(0)
+    val indexes = mutableListOf<Int>()
+    val painter: @androidx.compose.runtime.Composable (String) -> androidx.compose.ui.graphics.painter.Painter = {
+      androidx.compose.ui.graphics.painter
+        .ColorPainter(MaterialTheme.colorScheme.primary)
+    }
+    screen {
+      MoleculeImageGallery(images, painter, onSelect = {
+        first = it
+        open = true
+      }, maxThumbnails = 2)
+      MoleculePhotoLightbox(images, open, { open = false }, painter, first, { indexes.add(it) })
+    }
+    compose.onNodeWithText("+1").assertExists()
+    compose.onNodeWithContentDescription("Fields").performClick()
+    compose.onNodeWithText("Photo Fields").assertExists()
+    compose.onNodeWithText("Close").performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionLeft) }
+    compose.onNodeWithText("Photo Lake").assertExists()
+    compose.onNodeWithText("Previous").performClick()
+    compose.onNodeWithText("Photo Sky").assertExists()
+    compose.onNodeWithText("Close").performClick()
+    compose.runOnIdle { open = true }
+    compose.onNodeWithText("Photo Fields").assertExists()
+    compose.runOnIdle { assertEquals(listOf(0, 2), indexes) }
+  }
+
+  @Test fun galleryEditorDecodesPickedImagesAndRequiresConfirmationForRemoval() {
+    val pixels = java.awt.image.BufferedImage(3, 2, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+    val png =
+      java.io.ByteArrayOutputStream().use { output ->
+        kotlin.test.assertTrue(javax.imageio.ImageIO.write(pixels, "png", output))
+        output.toByteArray()
+      }
+    val image = PickedFile("small.png", png.size.toLong(), "image/png") { png }
+    var slots by mutableStateOf(List<EditableImage?>(3) { null })
+    val picker = FilePickerProvider { options -> options.select(listOf(image, image)) }
+    screen { MoleculeImageGalleryEditor(slots, { slots = it }, picker, maxImages = 2) }
+    compose.onNodeWithContentDescription("Add image 3").assertDoesNotExist()
+    compose.onNodeWithContentDescription("Add image 2").performClick()
+    compose.runOnIdle {
+      assertEquals(2, slots.size)
+      assertEquals(null, slots[0])
+      assertEquals(3f, slots[1]?.painter?.intrinsicSize?.width)
+    }
+    compose.onNodeWithContentDescription("Remove image 2").performClick()
+    compose.onNodeWithText("Cancel").performClick()
+    compose.runOnIdle { assertEquals("small.png", slots[1]?.name) }
+    compose.onNodeWithContentDescription("Remove image 2").performClick()
+    compose.onNodeWithText("Confirm").performClick()
+    compose.runOnIdle { kotlin.test.assertTrue(slots.all { it == null }) }
+    assertEquals(listOf("a", "b", "c"), placeImages(listOf(null, "b", null), listOf("a", "c", "d"), null, 3))
+  }
+
+  @Test fun listingToggleRollsBackFailureAndAcceptsTheAuthoritativeCountWithoutOpeningCard() {
+    val calls = mutableListOf<String>()
+    val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+    var failed = false
+    screen {
+      MoleculeListingGrid(
+        listOf({
+          val toggle =
+            ListingToggle(ListingSelection(false, 2), "Saved", "Save", { failed = true }) {
+              calls.add("save " + it)
+              if (!failed) {
+                gate.await()
+                error("offline")
+              }
+              ListingSelection(true, 9)
+            }
+          MoleculeListingCard(toggle, { calls.add("open") }) {
+            MoleculeListingCardMedia(overlay = { Text("New") }) { Text("Cover") }
+            MoleculeListingCardBody("Journal", price = { Text("10 EUR") })
+          }
+        }),
+        columns = 3,
+      )
+    }
+    compose.onNodeWithText("Save 2").performClick()
+    compose.onNodeWithText("Saved 3").assertIsSelected()
+    gate.complete(Unit)
+    compose.waitUntil(10000) { compose.onAllNodesWithText("Save 2").fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithText("Save 2").performClick()
+    compose.onNodeWithText("Saved 9").assertIsSelected()
+    compose.onNodeWithText("Journal").performClick()
+    compose.runOnIdle { assertEquals(listOf("save true", "save true", "open"), calls) }
+  }
 }

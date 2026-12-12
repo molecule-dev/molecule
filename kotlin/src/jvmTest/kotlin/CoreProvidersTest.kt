@@ -11,6 +11,8 @@ class CoreProvidersTest {
       val services = appRegistry(MemoryStorage(), client, "https://example.test/api", false)
       assertSame(composeCalendar, services.getProvider(calendarKey))
       assertSame(NativeForms, services.getProvider(formKey))
+      assertTrue(services.getProvider(statusDashboardKey) is HttpStatusDashboard)
+      assertTrue(services.getProvider(dragDropKey) is DragContext)
       assertTrue(services.isBonded(uploadProviderKey))
       assertSame(MemoryQueries, services.getProvider(Services.query))
       assertSame(ComposeMarkdown, services.getProvider(markdownKey))

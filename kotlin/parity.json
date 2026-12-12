@@ -832,35 +832,70 @@
       "source": "packages/app/features/annotation-pin-angular",
       "sourceSha256": "ab7f1178224876204bff397eeda9ed83ea08a5b433f56a5c15dc814631b7523d",
       "version": "1.1.5",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+      "evidence": [
+        {
+          "case": "annotationClickSelectsThePinAndSurfaceCoordinatesStayNormalized",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-annotation-pin-react": {
       "group": "features",
       "source": "packages/app/features/annotation-pin-react",
       "sourceSha256": "afec4aeaee1c53166677a0e4d36eec19a7f75ab33117bbf4428aacd5eb23b9f7",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+      "evidence": [
+        {
+          "case": "annotationClickSelectsThePinAndSurfaceCoordinatesStayNormalized",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-annotation-pin-solid": {
       "group": "features",
       "source": "packages/app/features/annotation-pin-solid",
       "sourceSha256": "305e72591a59de7579594787b0d6600b31c7e6f3b2fc17655287e52bb6f5b536",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+      "evidence": [
+        {
+          "case": "annotationClickSelectsThePinAndSurfaceCoordinatesStayNormalized",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-annotation-pin-svelte": {
       "group": "features",
       "source": "packages/app/features/annotation-pin-svelte",
       "sourceSha256": "05a52a1f7dfb13c7e0246037e33ab4e27d2fb6642a919afd232aa8cf37df678b",
       "version": "1.1.5",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+      "evidence": [
+        {
+          "case": "annotationClickSelectsThePinAndSurfaceCoordinatesStayNormalized",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-annotation-pin-vue": {
       "group": "features",
       "source": "packages/app/features/annotation-pin-vue",
       "sourceSha256": "20fd8ef1c3a23fb8427a1d6e8abfb33a15d78eb265beeb5578e8dcec4d73bd94",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+      "evidence": [
+        {
+          "case": "annotationClickSelectsThePinAndSurfaceCoordinatesStayNormalized",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-announcement-bar-angular": {
       "group": "features",
@@ -2387,35 +2422,70 @@
       "source": "packages/app/features/carousel-angular",
       "sourceSha256": "cb3b5257da7c76f0ee802b5218c6dace340c4b643d6eda8741a8fb292d644c9e",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+      "evidence": [
+        {
+          "case": "carouselLoopsAndHonorsControlledNonWrappingSelection",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-carousel-react": {
       "group": "features",
       "source": "packages/app/features/carousel-react",
       "sourceSha256": "0e4d69fd077b8e99f8ce827a1e4cfd1eb0f5d9124d5e905b31abdd525cd76604",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+      "evidence": [
+        {
+          "case": "carouselLoopsAndHonorsControlledNonWrappingSelection",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-carousel-solid": {
       "group": "features",
       "source": "packages/app/features/carousel-solid",
       "sourceSha256": "d665092600b70613f21062abb128f1617a55ae6c5e74920f0030fa2a05a0b494",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+      "evidence": [
+        {
+          "case": "carouselLoopsAndHonorsControlledNonWrappingSelection",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-carousel-svelte": {
       "group": "features",
       "source": "packages/app/features/carousel-svelte",
       "sourceSha256": "c2cdbff2cdf95d01788ab7b020edc2e09460cedf5a667e92696e304b3372798a",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+      "evidence": [
+        {
+          "case": "carouselLoopsAndHonorsControlledNonWrappingSelection",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-carousel-vue": {
       "group": "features",
       "source": "packages/app/features/carousel-vue",
       "sourceSha256": "5b436b3dc80065573056878a51bc64d06e4b0c7bb9f7bb9751c9e042f60f002c",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+      "evidence": [
+        {
+          "case": "carouselLoopsAndHonorsControlledNonWrappingSelection",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-chart-wrapper-angular": {
       "group": "features",
@@ -7899,70 +7969,165 @@
       "source": "packages/app/features/image-gallery-angular",
       "sourceSha256": "90dc5f8b980410a260b05c535f11834f95ba9a617c3b61823399f8b11a7143fa",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+      "evidence": [
+        {
+          "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-image-gallery-editor-angular": {
       "group": "features",
       "source": "packages/app/features/image-gallery-editor-angular",
       "sourceSha256": "f0f9330f7388fbcc5e3c686d19827d4243d712c851a41f86ae3808c79219f6a7",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/GalleryEditor.kt",
+        "src/commonMain/kotlin/FilePicker.kt",
+        "src/commonMain/kotlin/FileCards.kt",
+        "src/commonMain/kotlin/Actions.kt"
+      ],
+      "evidence": [
+        {
+          "case": "galleryEditorDecodesPickedImagesAndRequiresConfirmationForRemoval",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-image-gallery-editor-react": {
       "group": "features",
       "source": "packages/app/features/image-gallery-editor-react",
       "sourceSha256": "82a4f260d2b395e9d5c6af0416f0b36d3d0e0dc6356647bf9873a09f7aa7d14f",
       "version": "5.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/GalleryEditor.kt",
+        "src/commonMain/kotlin/FilePicker.kt",
+        "src/commonMain/kotlin/FileCards.kt",
+        "src/commonMain/kotlin/Actions.kt"
+      ],
+      "evidence": [
+        {
+          "case": "galleryEditorDecodesPickedImagesAndRequiresConfirmationForRemoval",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-image-gallery-editor-solid": {
       "group": "features",
       "source": "packages/app/features/image-gallery-editor-solid",
       "sourceSha256": "4a020be3491ead1fdb4ec89e120828719eda2613aab7a6f5be438694a278ef0f",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/GalleryEditor.kt",
+        "src/commonMain/kotlin/FilePicker.kt",
+        "src/commonMain/kotlin/FileCards.kt",
+        "src/commonMain/kotlin/Actions.kt"
+      ],
+      "evidence": [
+        {
+          "case": "galleryEditorDecodesPickedImagesAndRequiresConfirmationForRemoval",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-image-gallery-editor-svelte": {
       "group": "features",
       "source": "packages/app/features/image-gallery-editor-svelte",
       "sourceSha256": "0b6b80bfb4c5b7e921f2edae0dcd0b3d79ea40317ca952fb4016d1e0c75d95fd",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/GalleryEditor.kt",
+        "src/commonMain/kotlin/FilePicker.kt",
+        "src/commonMain/kotlin/FileCards.kt",
+        "src/commonMain/kotlin/Actions.kt"
+      ],
+      "evidence": [
+        {
+          "case": "galleryEditorDecodesPickedImagesAndRequiresConfirmationForRemoval",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-image-gallery-editor-vue": {
       "group": "features",
       "source": "packages/app/features/image-gallery-editor-vue",
       "sourceSha256": "bb46171b131b02952d976a7ada3196b1c252c1965ebd75178a62b90a120e134e",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/GalleryEditor.kt",
+        "src/commonMain/kotlin/FilePicker.kt",
+        "src/commonMain/kotlin/FileCards.kt",
+        "src/commonMain/kotlin/Actions.kt"
+      ],
+      "evidence": [
+        {
+          "case": "galleryEditorDecodesPickedImagesAndRequiresConfirmationForRemoval",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-image-gallery-react": {
       "group": "features",
       "source": "packages/app/features/image-gallery-react",
       "sourceSha256": "743528a9ced67d3c1ca08a91374762eff195bf6dc459c4e953c3e8b7e7b3310c",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+      "evidence": [
+        {
+          "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-image-gallery-solid": {
       "group": "features",
       "source": "packages/app/features/image-gallery-solid",
       "sourceSha256": "0f4f19113aed0478833f0ba74211cd089a0e786cfba5fa598cebc07f7e95afb0",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+      "evidence": [
+        {
+          "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-image-gallery-svelte": {
       "group": "features",
       "source": "packages/app/features/image-gallery-svelte",
       "sourceSha256": "1e03c37d10b4d64cf9e5fb0118313a333a8e2def4d1e38eeaafa3c7c050c4da7",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+      "evidence": [
+        {
+          "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-image-gallery-vue": {
       "group": "features",
       "source": "packages/app/features/image-gallery-vue",
       "sourceSha256": "b4c1b6e87b3f0c8452f9e007f5e62b433b62cbdaaa522abb79b5d6fecf2772ce",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+      "evidence": [
+        {
+          "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-inbox-row-angular": {
       "group": "features",
@@ -9057,35 +9222,85 @@
       "source": "packages/app/features/listing-card-angular",
       "sourceSha256": "390352d07a735c89f815945721f8360a104d7fed9c5e4efdef04b37f385b02ea",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Listings.kt",
+        "src/commonMain/kotlin/StateTools.kt"
+      ],
+      "evidence": [
+        {
+          "case": "listingToggleRollsBackFailureAndAcceptsTheAuthoritativeCountWithoutOpeningCard",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-listing-card-react": {
       "group": "features",
       "source": "packages/app/features/listing-card-react",
       "sourceSha256": "14e573ace59baee20f9518f5ddb2f33cd74d9d2ab295916b78c39bb28f7c512d",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Listings.kt",
+        "src/commonMain/kotlin/StateTools.kt"
+      ],
+      "evidence": [
+        {
+          "case": "listingToggleRollsBackFailureAndAcceptsTheAuthoritativeCountWithoutOpeningCard",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-listing-card-solid": {
       "group": "features",
       "source": "packages/app/features/listing-card-solid",
       "sourceSha256": "25c91e91ee4a3ae7685e3a3c8f59e9aa80f5c36011a26b39d33ef3e84612b054",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Listings.kt",
+        "src/commonMain/kotlin/StateTools.kt"
+      ],
+      "evidence": [
+        {
+          "case": "listingToggleRollsBackFailureAndAcceptsTheAuthoritativeCountWithoutOpeningCard",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-listing-card-svelte": {
       "group": "features",
       "source": "packages/app/features/listing-card-svelte",
       "sourceSha256": "e9856d7ea610241ca2793bc6c6ff31f37bf25a54ec6d7e8b4bfb72fce6178912",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Listings.kt",
+        "src/commonMain/kotlin/StateTools.kt"
+      ],
+      "evidence": [
+        {
+          "case": "listingToggleRollsBackFailureAndAcceptsTheAuthoritativeCountWithoutOpeningCard",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-listing-card-vue": {
       "group": "features",
       "source": "packages/app/features/listing-card-vue",
       "sourceSha256": "39e1e8c9d61d7f48cceaeaebe73c130ecb78bdc867a3c10fe2aec82a53224865",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Listings.kt",
+        "src/commonMain/kotlin/StateTools.kt"
+      ],
+      "evidence": [
+        {
+          "case": "listingToggleRollsBackFailureAndAcceptsTheAuthoritativeCountWithoutOpeningCard",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-live-preview": {
       "group": "core",
@@ -12244,7 +12459,18 @@
       "source": "packages/app/features/margin-notes-angular",
       "sourceSha256": "af24e9d81b244e528613866303ee8c12f3362059772bf85a7d48a38a8d6c211f",
       "version": "1.3.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/MarginNotes.kt"],
+      "evidence": [
+        {
+          "case": "readerPinsTapOnlyNotesAndRespectsControlledKindSelection",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "repeatedAdjacentContentSharesItsFirstAnchorAndOverlapsNeverChain",
+          "class": "dev.molecule.MarginNotesTest"
+        }
+      ]
     },
     "@molecule/app-margin-notes-html": {
       "group": "features",
@@ -12258,28 +12484,72 @@
       "source": "packages/app/features/margin-notes-react",
       "sourceSha256": "1453264e894fa5f570bebf9c6009d93e1bda52a0d77781135559bfaded9768e4",
       "version": "5.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/MarginNotes.kt"],
+      "evidence": [
+        {
+          "case": "readerPinsTapOnlyNotesAndRespectsControlledKindSelection",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "repeatedAdjacentContentSharesItsFirstAnchorAndOverlapsNeverChain",
+          "class": "dev.molecule.MarginNotesTest"
+        }
+      ]
     },
     "@molecule/app-margin-notes-solid": {
       "group": "features",
       "source": "packages/app/features/margin-notes-solid",
       "sourceSha256": "1718ee7c99d043754d8a01213260020b67b1fa992c6d8bfdfde2213ace2031e0",
       "version": "1.3.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/MarginNotes.kt"],
+      "evidence": [
+        {
+          "case": "readerPinsTapOnlyNotesAndRespectsControlledKindSelection",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "repeatedAdjacentContentSharesItsFirstAnchorAndOverlapsNeverChain",
+          "class": "dev.molecule.MarginNotesTest"
+        }
+      ]
     },
     "@molecule/app-margin-notes-svelte": {
       "group": "features",
       "source": "packages/app/features/margin-notes-svelte",
       "sourceSha256": "2e1ba479c92e74b02403ec15dc059607b11d46e7f072645a2ac66ec727c28847",
       "version": "1.3.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/MarginNotes.kt"],
+      "evidence": [
+        {
+          "case": "readerPinsTapOnlyNotesAndRespectsControlledKindSelection",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "repeatedAdjacentContentSharesItsFirstAnchorAndOverlapsNeverChain",
+          "class": "dev.molecule.MarginNotesTest"
+        }
+      ]
     },
     "@molecule/app-margin-notes-vue": {
       "group": "features",
       "source": "packages/app/features/margin-notes-vue",
       "sourceSha256": "35f1ecb03ed8f55307cc4716e7d5f50c6959b870455726e2657646b3f1b68901",
       "version": "1.3.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/MarginNotes.kt"],
+      "evidence": [
+        {
+          "case": "readerPinsTapOnlyNotesAndRespectsControlledKindSelection",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "repeatedAdjacentContentSharesItsFirstAnchorAndOverlapsNeverChain",
+          "class": "dev.molecule.MarginNotesTest"
+        }
+      ]
     },
     "@molecule/app-markdown": {
       "group": "core",
@@ -14218,35 +14488,70 @@
       "source": "packages/app/features/photo-lightbox-angular",
       "sourceSha256": "70d91fdfc8d4a20a8221711353ee6f8c473a224573192083b05ed13d0608757d",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+      "evidence": [
+        {
+          "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-photo-lightbox-react": {
       "group": "features",
       "source": "packages/app/features/photo-lightbox-react",
       "sourceSha256": "cf7c5d4cbbf710e693ffc6a6d72c61488533054da6636c11ba94224c98b724aa",
       "version": "4.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+      "evidence": [
+        {
+          "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-photo-lightbox-solid": {
       "group": "features",
       "source": "packages/app/features/photo-lightbox-solid",
       "sourceSha256": "a29b0a16f7bb58d00f919e445d479a61888bde7f709ba8c60f5a159998defa5d",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+      "evidence": [
+        {
+          "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-photo-lightbox-svelte": {
       "group": "features",
       "source": "packages/app/features/photo-lightbox-svelte",
       "sourceSha256": "4ac51fa1103f775609d421f9bfc8f0fe4edcf60cd956eb3d923168f80e631abd",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+      "evidence": [
+        {
+          "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-photo-lightbox-vue": {
       "group": "features",
       "source": "packages/app/features/photo-lightbox-vue",
       "sourceSha256": "ac50f183b2d09ddae3881bed8d66745252c7bd022b830ad0a5b0b28f3fe3013d",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/PhotoViews.kt", "src/commonMain/kotlin/Gallery.kt"],
+      "evidence": [
+        {
+          "case": "galleryOverflowAndLightboxWrapAndResetOnReopen",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-plan-updated-page-angular": {
       "group": "features",
@@ -16738,35 +17043,70 @@
       "source": "packages/app/features/slide-thumbnail-angular",
       "sourceSha256": "595ceb985159c2a7c9ac88228f4c0f7856b3b5d8e40b9b9fd519d7169f82d4f5",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+      "evidence": [
+        {
+          "case": "slideThumbnailExposesIndexSelectionAndSquareBounds",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-slide-thumbnail-react": {
       "group": "features",
       "source": "packages/app/features/slide-thumbnail-react",
       "sourceSha256": "32bdbca114b9ca3b7f52bb5bc5ccc16a45a397e65e65120505a3f2afe3dd5614",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+      "evidence": [
+        {
+          "case": "slideThumbnailExposesIndexSelectionAndSquareBounds",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-slide-thumbnail-solid": {
       "group": "features",
       "source": "packages/app/features/slide-thumbnail-solid",
       "sourceSha256": "e5bc35cd72fea86a731030ec3ddf337335f75b9d868efd2dc4ed1b1abd09cef6",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+      "evidence": [
+        {
+          "case": "slideThumbnailExposesIndexSelectionAndSquareBounds",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-slide-thumbnail-svelte": {
       "group": "features",
       "source": "packages/app/features/slide-thumbnail-svelte",
       "sourceSha256": "a1a1f7ae88ceb561b71e0e66edaa67ff2eadff7f8e7dcd04e89b13b1a3873e75",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+      "evidence": [
+        {
+          "case": "slideThumbnailExposesIndexSelectionAndSquareBounds",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-slide-thumbnail-vue": {
       "group": "features",
       "source": "packages/app/features/slide-thumbnail-vue",
       "sourceSha256": "517a477fd75c664b4f2e2c8a9b0bfa0224509d471b044c564b2c7fe5e594d059",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Annotations.kt"],
+      "evidence": [
+        {
+          "case": "slideThumbnailExposesIndexSelectionAndSquareBounds",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-social-share-buttons-angular": {
       "group": "features",
