@@ -80,6 +80,23 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
   private BeanDefinitionBuilder definition(String key) {
     if (key.startsWith("locales-")) return locale(key.substring("locales-".length()));
     return switch (key) {
+      case "calendar" -> bound(Calendars.class);
+      case "compliance" -> bound(Compliance.class);
+      case "crypto-prices" -> bound(CryptoPrices.class);
+      case "drug-database" -> bound(DrugDatabase.class);
+      case "equity-prices" -> bound(EquityPrices.class);
+      case "flights" -> bound(Flights.class);
+      case "fx-rates" -> bound(FxRates.class);
+      case "hotels" -> bound(Hotels.class);
+      case "kyc" -> bound(Kyc.class);
+      case "media-streaming" -> bound(MediaStreaming.class);
+      case "nutrition-database" -> bound(NutritionDatabase.class);
+      case "reporting" -> bound(Reporting.class);
+      case "sitemap" -> bound(Sitemap.class);
+      case "travel" -> bound(Travel.class);
+      case "weather" -> bound(Weather.class);
+      case "web-content" -> bound(WebContent.class);
+      case "workflow" -> bound(Workflows.class);
       case "activity" -> bound(Activity.class);
       case "audit" -> bound(Audit.class);
       case "error-tracking" -> bound(ErrorTracking.class);

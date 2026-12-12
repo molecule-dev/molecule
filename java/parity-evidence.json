@@ -469,6 +469,17 @@
       }
     ]
   },
+  "@molecule/api-calendar": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Calendars.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "calendars",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
   "@molecule/api-channel": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/NamedProviders.java"],
@@ -488,6 +499,17 @@
         "mode": "contract",
         "case": "publishedProviderAccess",
         "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-compliance": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Compliance.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "compliance",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
       }
     ]
   },
@@ -521,6 +543,17 @@
         "mode": "contract",
         "case": "publishedRegistries",
         "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-crypto-prices": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CryptoPrices.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "cryptoPrices",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
       }
     ]
   },
@@ -574,6 +607,17 @@
         "mode": "contract",
         "case": "publishedDelegation",
         "path": "java/core/src/test/java/dev/molecule/DelegationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-drug-database": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DrugDatabase.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "drugDatabase",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
       }
     ]
   },
@@ -638,6 +682,17 @@
         "mode": "contract",
         "case": "providerRequests",
         "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/EquityPrices.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "equityPrices",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
       }
     ]
   },
@@ -709,6 +764,28 @@
       }
     ]
   },
+  "@molecule/api-flights": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Flights.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "flights",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-fx-rates": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/FxRates.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "fxRates",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
   "@molecule/api-git-provider": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/GitProviders.java"],
@@ -717,6 +794,17 @@
         "mode": "contract",
         "case": "publishedRegistries",
         "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-hotels": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Hotels.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hotels",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
       }
     ]
   },
@@ -775,6 +863,17 @@
         "mode": "contract",
         "case": "publishedSessionTokens",
         "path": "java/spring-boot/src/test/java/dev/molecule/SessionTest.java"
+      }
+    ]
+  },
+  "@molecule/api-kyc": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Kyc.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "kyc",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
       }
     ]
   },
@@ -1329,6 +1428,28 @@
       }
     ]
   },
+  "@molecule/api-media-streaming": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/MediaStreaming.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "mediaStreaming",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-nutrition-database": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/NutritionDatabase.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "nutritionDatabase",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
   "@molecule/api-ocr": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
@@ -1563,6 +1684,17 @@
       }
     ]
   },
+  "@molecule/api-reporting": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Reporting.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "reporting",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
   "@molecule/api-resource-comment": {
     "status": "partial",
     "implementation": ["java/spring-boot/src/main/java/dev/molecule/CommentRoutes.java"],
@@ -1662,6 +1794,17 @@
         "mode": "contract",
         "case": "providerRequests",
         "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-sitemap": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Sitemap.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sitemap",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
       }
     ]
   },
@@ -1767,6 +1910,17 @@
       }
     ]
   },
+  "@molecule/api-travel": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Travel.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "travel",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
   "@molecule/api-two-factor": {
     "status": "verified",
     "implementation": [
@@ -1803,6 +1957,28 @@
       }
     ]
   },
+  "@molecule/api-weather": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Weather.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "weather",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-web-content": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/WebContent.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "webContent",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
   "@molecule/api-web-search": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
@@ -1811,6 +1987,17 @@
         "mode": "contract",
         "case": "publishedProviderAccess",
         "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-workflow": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Workflows.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "workflows",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
       }
     ]
   }

@@ -127,6 +127,23 @@
     "@molecule/api-error-tracking": "1.0.4",
     "@molecule/api-error-tracking-console": "1.0.3",
     "@molecule/api-audit": "1.0.5",
-    "@molecule/api-audit-file": "1.0.4"
+    "@molecule/api-audit-file": "1.0.4",
+    "@molecule/api-calendar": "1.0.3",
+    "@molecule/api-compliance": "1.0.3",
+    "@molecule/api-crypto-prices": "1.0.5",
+    "@molecule/api-drug-database": "1.0.5",
+    "@molecule/api-equity-prices": "1.0.4",
+    "@molecule/api-flights": "1.0.5",
+    "@molecule/api-fx-rates": "1.0.4",
+    "@molecule/api-hotels": "1.0.5",
+    "@molecule/api-kyc": "1.0.5",
+    "@molecule/api-media-streaming": "1.0.5",
+    "@molecule/api-nutrition-database": "1.0.5",
+    "@molecule/api-reporting": "1.0.4",
+    "@molecule/api-sitemap": "1.0.4",
+    "@molecule/api-travel": "1.0.4",
+    "@molecule/api-weather": "1.0.5",
+    "@molecule/api-web-content": "1.1.1",
+    "@molecule/api-workflow": "1.0.4"
   }
 }
