@@ -26,6 +26,18 @@ class ProvidersTest < Minitest::Test
     Molecule::Bond.reset
   end
 
+  def test_encryption_swap
+    ENV['ENCRYPTION_KEY'] = SecureRandom.hex(32)
+    P.install(%w[@molecule/api-encryption-aes])
+    ciphertext = Molecule::Bond.require(:encryption).encrypt('message', 'context')
+    P.install(%w[@molecule/api-encryption-webcrypto])
+    provider = Molecule::Bond.require(:encryption)
+    assert_instance_of P::WebCrypto, provider
+    assert_equal 'message', provider.decrypt(ciphertext, 'context')
+  ensure
+    Molecule::Bond.unexpect_bond(:encryption)
+  end
+
   def test_password_migration
     P.install(%w[@molecule/api-password-bcrypt])
     digest = Molecule::Bond.require(:password).hash_password('migration', 4)

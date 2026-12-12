@@ -1225,7 +1225,7 @@
     "version": "1.1.3",
     "sha256": "d2756fd93cb6d5d13e56e2f90e81e417f2461531e535c6c83ad9099881c76418",
     "dependencies": ["@molecule/api-encryption", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-encryption-webcrypto": {
     "group": "bonds",
@@ -1233,7 +1233,7 @@
     "version": "1.0.0",
     "sha256": "9ba37e5c4ac873abe42d4fa4cc1527c91cb64714504f947f03f3f5088f700c7c",
     "dependencies": ["@molecule/api-encryption"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-equity-prices-alpha-vantage": {
     "group": "bonds",
@@ -2973,7 +2973,7 @@
     "version": "1.1.4",
     "sha256": "f305d21a02103924cdc0e546d9cb5447fe20269fe3e434ade42896fa3f480035",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-entitlements": {
     "group": "core",

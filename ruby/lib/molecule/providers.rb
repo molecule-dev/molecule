@@ -16,6 +16,8 @@ module Molecule
     # A lazy factory keeps inactive adapters from binding clients or reading credentials.
     FACTORIES = {
       'ai-anthropic' => [:ai, -> { Anthropic.new }],
+      'encryption-aes' => [:encryption, -> { encryption_provider(:Aes) }],
+      'encryption-webcrypto' => [:encryption, -> { encryption_provider(:WebCrypto) }],
       'password-bcrypt' => [:password, -> { Passwords.new }],
       'password-scrypt' => [:password, -> { Scrypt.new }],
       'cache-memory' => [:cache, -> { MemoryCache.new }],
@@ -33,6 +35,11 @@ module Molecule
       'secrets-env' => [:secrets, -> { Environment.new }],
       'secrets-doppler' => [:secrets, -> { Doppler.new }]
     }.merge(Chat::VENDORS.keys.to_h { |name| ["ai-#{name}", [:ai, -> { Chat.new(name) }]] }).freeze
+
+    def self.encryption_provider(type)
+      require_relative 'providers/encryption/aes'
+      const_get(type, false).new(key: ENV.fetch('ENCRYPTION_KEY'))
+    end
 
     def self.install(packages)
       packages.each do |package|

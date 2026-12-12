@@ -1770,5 +1770,71 @@
         "case": "DiagnosticsTest#test_notifications"
       }
     ]
+  },
+  "@molecule/api-encryption": {
+    "status": "verified",
+    "implementation": ["lib/molecule/encryption.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/encryption_test.rb",
+        "case": "EncryptionTest#test_web"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/encryption_test.rb",
+        "case": "EncryptionTest#test_aes"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/encryption_test.rb",
+        "case": "EncryptionTest#test_streams"
+      }
+    ]
+  },
+  "@molecule/api-encryption-webcrypto": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/encryption/gcm.rb",
+      "lib/molecule/providers/encryption/web_crypto.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/encryption_test.rb",
+        "case": "EncryptionTest#test_web"
+      },
+      {
+        "mode": "contract",
+        "path": "test/providers_test.rb",
+        "case": "ProvidersTest#test_encryption_swap"
+      }
+    ]
+  },
+  "@molecule/api-encryption-aes": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/encryption/gcm.rb",
+      "lib/molecule/providers/encryption/web_crypto.rb",
+      "lib/molecule/providers/encryption/aes.rb",
+      "lib/molecule/providers/encryption/stream.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/encryption_test.rb",
+        "case": "EncryptionTest#test_aes"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/encryption_test.rb",
+        "case": "EncryptionTest#test_streams"
+      },
+      {
+        "mode": "contract",
+        "path": "test/providers_test.rb",
+        "case": "ProvidersTest#test_encryption_swap"
+      }
+    ]
   }
 }
