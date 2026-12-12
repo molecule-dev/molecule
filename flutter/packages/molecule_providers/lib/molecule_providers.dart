@@ -42,3 +42,5 @@ export 'src/atoms.dart';
 export 'src/reducers.dart';
 export 'src/live_preview.dart';
 export 'src/workspace.dart';
+export 'src/ide_picker.dart';
+export 'src/voice.dart';

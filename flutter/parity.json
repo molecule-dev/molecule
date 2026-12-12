@@ -674,14 +674,47 @@
       "source": "packages/app/core/ai-voice",
       "sourceSha256": "ce5a6c4bdb408ec1c2976ee7441adffb9145c0554b27d5cdea308015bfb92e58",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/voice.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/voice_test.dart",
+          "case": "Voice engine selection swaps the bond, preserves unknown IDs and matches regional languages"
+        },
+        {
+          "path": "packages/molecule_providers/test/voice_test.dart",
+          "case": "Voice continuous recognition restarts after silence and rejects late callbacks after cancellation"
+        },
+        {
+          "path": "packages/molecule_providers/test/voice_test.dart",
+          "case": "Voice synthesis propagates options, completion, cancellation, errors and unsupported states"
+        }
+      ]
     },
     "@molecule/app-ai-voice-default": {
       "group": "bonds",
       "source": "packages/app/bonds/ai-voice/default",
       "sourceSha256": "6168b97cce0a7ef41fc933d919c5f9ab90825e483917a3e951ed6ddc8b52122f",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/voice.dart",
+        "packages/molecule_providers/lib/web_voice.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/voice_test.dart",
+          "case": "Voice engine selection swaps the bond, preserves unknown IDs and matches regional languages"
+        },
+        {
+          "path": "packages/molecule_providers/test/voice_test.dart",
+          "case": "Voice continuous recognition restarts after silence and rejects late callbacks after cancellation"
+        },
+        {
+          "path": "packages/molecule_providers/test/voice_test.dart",
+          "case": "Voice synthesis propagates options, completion, cancellation, errors and unsupported states"
+        }
+      ]
     },
     "@molecule/app-ai-voice-parakeet": {
       "group": "bonds",
@@ -10311,7 +10344,25 @@
       "source": "packages/app/features/ide-angular",
       "sourceSha256": "448efe07e87abcca1825d42bb491fc64b84b222358f01bf8abc484fe4158f287",
       "version": "1.1.9",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/ide_picker.dart",
+        "packages/molecule_providers/lib/src/preferences.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Explorer keeps local edits across hydration and shares folder changes until disposal"
+        },
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Quick picker scores consecutive, separated and missing matches"
+        },
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Quick picker ranks results, clamps keyboard selection, dismisses and handles empty queries"
+        }
+      ]
     },
     "@molecule/app-ide-default": {
       "group": "bonds",
@@ -10340,11 +10391,22 @@
       "sourceSha256": "debed4239fbb2a25ff82d2d974181f0e7ac87c60150f42a406f9c0a4ecdb6b16",
       "version": "1.4.3",
       "status": "partial",
-      "implementation": ["packages/molecule_providers/lib/src/workspace.dart"],
+      "implementation": [
+        "packages/molecule_providers/lib/src/ide_picker.dart",
+        "packages/molecule_providers/lib/src/preferences.dart"
+      ],
       "evidence": [
         {
-          "path": "packages/molecule_providers/test/workspace_test.dart",
-          "case": "Workspace updates one position-relative size without mutating earlier snapshots"
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Explorer keeps local edits across hydration and shares folder changes until disposal"
+        },
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Quick picker scores consecutive, separated and missing matches"
+        },
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Quick picker ranks results, clamps keyboard selection, dismisses and handles empty queries"
         }
       ]
     },
@@ -10353,28 +10415,100 @@
       "source": "packages/app/features/ide-react",
       "sourceSha256": "ec998c0d163abd2640289c99913655fc4939c5935ada550207313d3055e11b53",
       "version": "4.4.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/ide_picker.dart",
+        "packages/molecule_providers/lib/src/preferences.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Explorer keeps local edits across hydration and shares folder changes until disposal"
+        },
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Quick picker scores consecutive, separated and missing matches"
+        },
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Quick picker ranks results, clamps keyboard selection, dismisses and handles empty queries"
+        }
+      ]
     },
     "@molecule/app-ide-solid": {
       "group": "features",
       "source": "packages/app/features/ide-solid",
       "sourceSha256": "e60d028c174fc0c5255555ef4c54123d2ef0fdb55fe4ddac2595ec753246a82e",
       "version": "1.1.9",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/ide_picker.dart",
+        "packages/molecule_providers/lib/src/preferences.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Explorer keeps local edits across hydration and shares folder changes until disposal"
+        },
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Quick picker scores consecutive, separated and missing matches"
+        },
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Quick picker ranks results, clamps keyboard selection, dismisses and handles empty queries"
+        }
+      ]
     },
     "@molecule/app-ide-svelte": {
       "group": "features",
       "source": "packages/app/features/ide-svelte",
       "sourceSha256": "ae900a4869f75d6500b88fa412d595dd0dd5919d4677d467803989783a5eb977",
       "version": "2.0.9",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/ide_picker.dart",
+        "packages/molecule_providers/lib/src/preferences.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Explorer keeps local edits across hydration and shares folder changes until disposal"
+        },
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Quick picker scores consecutive, separated and missing matches"
+        },
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Quick picker ranks results, clamps keyboard selection, dismisses and handles empty queries"
+        }
+      ]
     },
     "@molecule/app-ide-vue": {
       "group": "features",
       "source": "packages/app/features/ide-vue",
       "sourceSha256": "2e8043b587ff0a689fcab6cf00418ba56e480d5f95e237d2d0e036b83f9e026a",
       "version": "1.1.7",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/ide_picker.dart",
+        "packages/molecule_providers/lib/src/preferences.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Explorer keeps local edits across hydration and shares folder changes until disposal"
+        },
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Quick picker scores consecutive, separated and missing matches"
+        },
+        {
+          "path": "packages/molecule_providers/test/ide_picker_test.dart",
+          "case": "Quick picker ranks results, clamps keyboard selection, dismisses and handles empty queries"
+        }
+      ]
     },
     "@molecule/app-image-crop": {
       "group": "core",
