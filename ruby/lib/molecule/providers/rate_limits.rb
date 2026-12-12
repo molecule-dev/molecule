@@ -1,0 +1,128 @@
+# frozen_string_literal: true
+
+require 'securerandom'
+require_relative '../analytics'
+
+module Molecule
+  module Providers
+    # Limits and time arithmetic are expressed in milliseconds to match the wire contract.
+    class RateLimits
+      SAFE = 0..9_007_199_254_740_991
+      INVALID = 'Rate limit windowMs must be a positive safe integer and max a nonnegative safe integer'
+
+      def initialize(clock: -> { (Time.now.to_r * 1000).floor }, **options)
+        @clock = clock
+        @config = { max: 100, windowMs: 60_000 }
+        configure(options)
+      end
+
+      def configure(options)
+        @config = validate(@config.merge(options)).freeze
+      end
+
+      def remaining(key) = check(key).fetch(:remaining)
+
+      private
+
+      def safe?(value) = value.is_a?(Integer) && SAFE.cover?(value)
+
+      def validate(options)
+        window = options[:windowMs]
+        raise RangeError, INVALID unless safe?(window) && window.positive? && safe?(options[:max])
+
+        options
+      end
+
+      def limits(options)
+        options ? validate(@config.merge(options.slice(:windowMs, :max).compact)) : @config
+      end
+
+      def validate_cost(cost)
+        raise RangeError, 'Rate limit cost must be a positive safe integer' unless safe?(cost) && cost.positive?
+      end
+
+      def key_for(key)
+        prefix = @config[:keyPrefix]
+        prefix.to_s.empty? ? key : "#{prefix}:#{key}"
+      end
+
+      def result(count, allowed, start, options)
+        total = options.fetch(:max)
+        deadline = start + options.fetch(:windowMs)
+        data = { total:, allowed:, remaining: [total - count, 0].max, resetAt: Time.at(0, deadline, :millisecond).utc }
+        data[:retryAfter] = [1, ((deadline - @clock.call) / 1000.0).ceil].max unless allowed
+        data
+      end
+    end
+
+    # Bounded fixed-window storage. A full table never evicts an active quota.
+    class MemoryRateLimit < RateLimits
+      def initialize(**)
+        super
+        @lock = Mutex.new
+        @store = {}
+      end
+
+      def check(key)
+        @lock.synchronize do
+          count, start = bucket(key_for(key), @config)
+          result(count, count < @config[:max], start, @config)
+        end
+      end
+
+      def consume(key, cost = 1, options = nil)
+        validate_cost(cost)
+        settings = limits(options)
+        @lock.synchronize { debit(key_for(key), cost, settings) }
+      end
+
+      def reset(key)
+        @lock.synchronize { @store.delete(key_for(key)) }
+        nil
+      end
+
+      def refund(key, cost = 1)
+        return if cost <= 0
+        raise RangeError, 'Refund cost must be a safe integer' unless safe?(cost)
+
+        @lock.synchronize { credit(key_for(key), cost) }
+      end
+
+      private
+
+      def credit(key, cost)
+        count, start = @store[key]
+        return unless start && @clock.call - start < @config[:windowMs]
+
+        count > cost ? @store[key] = [count - cost, start] : @store.delete(key)
+        nil
+      end
+
+      def debit(key, cost, settings)
+        count, start = bucket(key, settings)
+        allowed = count + cost <= settings[:max]
+        if allowed
+          count += cost
+          @store[key] = [count, start]
+        end
+        result(count, allowed, start, settings)
+      end
+
+      def bucket(key, settings)
+        now = @clock.call
+        window = settings[:windowMs]
+        existing = @store[key]
+        return existing if existing && now - existing.last < window
+
+        @store.delete(key)
+        return [0, now] if @store.size < 10_000
+
+        oldest = @store.first.last.last
+        return [settings[:max], oldest] if now - oldest < window
+
+        @store.shift
+        [0, now]
+      end
+    end
+  end
+end

@@ -1,0 +1,476 @@
+{
+  "af": {
+    "export": "af",
+    "messages": {
+      "emails.error.noProvider": "E-posvervoer is nie gekonfigureer nie. Roep eers setTransport() aan."
+    }
+  },
+  "am": {
+    "export": "am",
+    "messages": {
+      "emails.error.noProvider": "የኢሜይል ማጓጓዣ አልተዋቀረም። መጀመሪያ setTransport() ይደውሉ።"
+    }
+  },
+  "ar": {
+    "export": "ar",
+    "messages": {
+      "emails.error.noProvider": "لم يتم تكوين نقل البريد الإلكتروني. استدعِ setTransport() أولاً."
+    }
+  },
+  "az": {
+    "export": "az",
+    "messages": {
+      "emails.error.noProvider": "E-poçt nəqliyyatı konfiqurasiya edilməyib. Əvvəlcə setTransport() çağırın."
+    }
+  },
+  "be": {
+    "export": "be",
+    "messages": {
+      "emails.error.noProvider": "Транспарт электроннай пошты не наладжаны. Спачатку выклічце setTransport()."
+    }
+  },
+  "bg": {
+    "export": "bg",
+    "messages": {
+      "emails.error.noProvider": "Транспортът за имейл не е конфигуриран. Първо извикайте setTransport()."
+    }
+  },
+  "bn": {
+    "export": "bn",
+    "messages": {
+      "emails.error.noProvider": "ইমেইল ট্রান্সপোর্ট কনফিগার করা হয়নি। প্রথমে setTransport() কল করুন।"
+    }
+  },
+  "bs": {
+    "export": "bs",
+    "messages": {
+      "emails.error.noProvider": "Transport e-pošte nije konfigurisan. Prvo pozovite setTransport()."
+    }
+  },
+  "ca": {
+    "export": "ca",
+    "messages": {
+      "emails.error.noProvider": "El transport de correu no està configurat. Primer crideu setTransport()."
+    }
+  },
+  "cs": {
+    "export": "cs",
+    "messages": {
+      "emails.error.noProvider": "Přenos e-mailů není nakonfigurován. Nejprve zavolejte setTransport()."
+    }
+  },
+  "cy": {
+    "export": "cy",
+    "messages": {
+      "emails.error.noProvider": "Nid yw cludiant e-bost wedi'i ffurfweddu. Galwch setTransport() yn gyntaf."
+    }
+  },
+  "da": {
+    "export": "da",
+    "messages": {
+      "emails.error.noProvider": "E-mailtransport er ikke konfigureret. Kald setTransport() først."
+    }
+  },
+  "de": {
+    "export": "de",
+    "messages": {
+      "emails.error.noProvider": "E-Mail-Transport nicht konfiguriert. Rufen Sie zuerst setTransport() auf."
+    }
+  },
+  "el": {
+    "export": "el",
+    "messages": {
+      "emails.error.noProvider": "Η μεταφορά email δεν έχει ρυθμιστεί. Καλέστε πρώτα setTransport()."
+    }
+  },
+  "en": {
+    "export": "en",
+    "messages": {
+      "emails.error.noProvider": "Email transport not configured. Call setTransport() first."
+    }
+  },
+  "es": {
+    "export": "es",
+    "messages": {
+      "emails.error.noProvider": "El transporte de correo no está configurado. Llame primero a setTransport()."
+    }
+  },
+  "et": {
+    "export": "et",
+    "messages": {
+      "emails.error.noProvider": "E-posti transport pole seadistatud. Kutsuge esmalt setTransport()."
+    }
+  },
+  "eu": {
+    "export": "eu",
+    "messages": {
+      "emails.error.noProvider": "Posta elektronikoaren garraioa ez dago konfiguratuta. Lehenik deitu setTransport()."
+    }
+  },
+  "fa": {
+    "export": "fa",
+    "messages": {
+      "emails.error.noProvider": "انتقال ایمیل پیکربندی نشده است. ابتدا setTransport() را فراخوانی کنید."
+    }
+  },
+  "fi": {
+    "export": "fi",
+    "messages": {
+      "emails.error.noProvider": "Sähköpostikuljetusta ei ole määritetty. Kutsu ensin setTransport()."
+    }
+  },
+  "fil": {
+    "export": "fil",
+    "messages": {
+      "emails.error.noProvider": "Hindi naka-configure ang email transport. Tawagan muna ang setTransport()."
+    }
+  },
+  "fr": {
+    "export": "fr",
+    "messages": {
+      "emails.error.noProvider": "Le transport de courrier n'est pas configuré. Appelez d'abord setTransport()."
+    }
+  },
+  "ga": {
+    "export": "ga",
+    "messages": {
+      "emails.error.noProvider": "Níl iompar ríomhphoist cumraithe. Glaoigh ar setTransport() ar dtús."
+    }
+  },
+  "gl": {
+    "export": "gl",
+    "messages": {
+      "emails.error.noProvider": "O transporte de correo non está configurado. Chame primeiro a setTransport()."
+    }
+  },
+  "gu": {
+    "export": "gu",
+    "messages": {
+      "emails.error.noProvider": "ઇમેઇલ ટ્રાન્સપોર્ટ ગોઠવાયેલ નથી. પહેલા setTransport() કૉલ કરો."
+    }
+  },
+  "ha": {
+    "export": "ha",
+    "messages": {
+      "emails.error.noProvider": "Ba a saita sufurin imel ba. Da fari a kira setTransport()."
+    }
+  },
+  "he": {
+    "export": "he",
+    "messages": {
+      "emails.error.noProvider": "תעבורת דוא\"ל לא מוגדרת. קרא קודם ל-setTransport()."
+    }
+  },
+  "hi": {
+    "export": "hi",
+    "messages": {
+      "emails.error.noProvider": "ईमेल ट्रांसपोर्ट कॉन्फ़िगर नहीं किया गया है। पहले setTransport() कॉल करें।"
+    }
+  },
+  "hr": {
+    "export": "hr",
+    "messages": {
+      "emails.error.noProvider": "Transport e-pošte nije konfiguriran. Prvo pozovite setTransport()."
+    }
+  },
+  "hu": {
+    "export": "hu",
+    "messages": {
+      "emails.error.noProvider": "Az e-mail szállítás nincs konfigurálva. Először hívja meg a setTransport()-t."
+    }
+  },
+  "hy": {
+    "export": "hy",
+    "messages": {
+      "emails.error.noProvider": "Email pahestvatsqi transporty karganvorvatc che. Najkh kancheck setTransport()."
+    }
+  },
+  "id": {
+    "export": "id",
+    "messages": {
+      "emails.error.noProvider": "Transportasi email belum dikonfigurasi. Panggil setTransport() terlebih dahulu."
+    }
+  },
+  "ig": {
+    "export": "ig",
+    "messages": {
+      "emails.error.noProvider": "Nbufe email adighikota. Kpoo setTransport() na mbu."
+    }
+  },
+  "is": {
+    "export": "is",
+    "messages": {
+      "emails.error.noProvider": "Tolvupostflutningur er ekki stilltur. Kalladhu a setTransport() fyrst."
+    }
+  },
+  "it": {
+    "export": "it",
+    "messages": {
+      "emails.error.noProvider": "Il trasporto email non configurato. Chiamare prima setTransport()."
+    }
+  },
+  "ja": {
+    "export": "ja",
+    "messages": {
+      "emails.error.noProvider": "メールトランスポートが設定されていません。先にsetTransport()を呼び出してください。"
+    }
+  },
+  "ka": {
+    "export": "ka",
+    "messages": {
+      "emails.error.noProvider": "ელფოსტის ტრანსპორტი არ არის კონფიგურირებული. ჯერ გამოიძახეთ setTransport()."
+    }
+  },
+  "kk": {
+    "export": "kk",
+    "messages": {
+      "emails.error.noProvider": "Электрондық пошта тасымалы конфигурацияланбаған. Алдымен setTransport() шақырыңыз."
+    }
+  },
+  "km": {
+    "export": "km",
+    "messages": {
+      "emails.error.noProvider": "ការដឹកជញ្ជូនអ៊ីមែលមិនត្រូវបានកំណត់រចនាសម្ព័ន្ធទេ។ សូមហៅ setTransport() ជាមុនសិន។"
+    }
+  },
+  "kn": {
+    "export": "kn",
+    "messages": {
+      "emails.error.noProvider": "ಇಮೇಲ್ ಸಾರಿಗೆ ಕಾನ್ಫಿಗರ್ ಆಗಿಲ್ಲ. ಮೊದಲು setTransport() ಕರೆ ಮಾಡಿ."
+    }
+  },
+  "ko": {
+    "export": "ko",
+    "messages": {
+      "emails.error.noProvider": "이메일 전송이 구성되지 않았습니다. 먼저 setTransport()를 호출하세요."
+    }
+  },
+  "ky": {
+    "export": "ky",
+    "messages": {
+      "emails.error.noProvider": "Электрондук почта транспорту конфигурацияланган эмес. Алгач setTransport() чакырыңыз."
+    }
+  },
+  "lo": {
+    "export": "lo",
+    "messages": {
+      "emails.error.noProvider": "ການຂົນສົ່ງອີເມວບໍ່ໄດ້ຕັ້ງຄ່າ. ກະລຸນາໂທ setTransport() ກ່ອນ."
+    }
+  },
+  "lt": {
+    "export": "lt",
+    "messages": {
+      "emails.error.noProvider": "El. pasto transportas nesukonfigiruotas. Pirmiausiai iskvieskite setTransport()."
+    }
+  },
+  "lv": {
+    "export": "lv",
+    "messages": {
+      "emails.error.noProvider": "E-pasta transports nav konfigurits. Vispirms izsauciet setTransport()."
+    }
+  },
+  "mk": {
+    "export": "mk",
+    "messages": {
+      "emails.error.noProvider": "Транспортот за е-пошта не е конфигуриран. Прво повикајте setTransport()."
+    }
+  },
+  "ml": {
+    "export": "ml",
+    "messages": {
+      "emails.error.noProvider": "ഇമെയില്‍ ട്രാന്‍സ്പോര്‍ട്ട് കോണ്‍ഫിഗര്‍ ചെയ്തിട്ടില്ല. ആദ്യം setTransport() കോള്‍ ചെയ്യുക."
+    }
+  },
+  "mn": {
+    "export": "mn",
+    "messages": {
+      "emails.error.noProvider": "Имэйл тээвэрлэлт тохируулагдаагүй байна. Эхлээд setTransport() дуудна уу."
+    }
+  },
+  "mr": {
+    "export": "mr",
+    "messages": {
+      "emails.error.noProvider": "ईमेल ट्रान्सपोर्ट कॉन्फिगर केलेला नाही. प्रथम setTransport() कॉल करा."
+    }
+  },
+  "ms": {
+    "export": "ms",
+    "messages": {
+      "emails.error.noProvider": "Pengangkutan e-mel tidak dikonfigurasi. Panggil setTransport() terlebih dahulu."
+    }
+  },
+  "mt": {
+    "export": "mt",
+    "messages": {
+      "emails.error.noProvider": "It-trasport tal-email mhux ikkonfigurat. Sejjah setTransport() l-ewwel."
+    }
+  },
+  "my": {
+    "export": "my",
+    "messages": {
+      "emails.error.noProvider": "Email transport ကို configure မလုပ်ရသေးပါ။ setTransport() ကို အရင်ခေါ်ပါ။"
+    }
+  },
+  "nb": {
+    "export": "nb",
+    "messages": {
+      "emails.error.noProvider": "E-posttransport er ikke konfigurert. Kall setTransport() forst."
+    }
+  },
+  "ne": {
+    "export": "ne",
+    "messages": {
+      "emails.error.noProvider": "इमेल ट्रान्सपोर्ट कन्फिगर गरिएको छैन। पहिले setTransport() कल गर्नुहोस्।"
+    }
+  },
+  "nl": {
+    "export": "nl",
+    "messages": {
+      "emails.error.noProvider": "E-mailtransport is niet geconfigureerd. Roep eerst setTransport() aan."
+    }
+  },
+  "pa": {
+    "export": "pa",
+    "messages": {
+      "emails.error.noProvider": "ਈਮੇਲ ਟ੍ਰਾਂਸਪੋਰਟ ਕੌਂਫਿਗਰ ਨਹੀਂ ਕੀਤਾ ਗਿਆ। ਪਹਿਲਾਂ setTransport() ਕਾਲ ਕਰੋ।"
+    }
+  },
+  "pl": {
+    "export": "pl",
+    "messages": {
+      "emails.error.noProvider": "Transport e-mail nie jest skonfigurowany. Najpierw wywolaj setTransport()."
+    }
+  },
+  "pt": {
+    "export": "pt",
+    "messages": {
+      "emails.error.noProvider": "O transporte de e-mail nao esta configurado. Chame setTransport() primeiro."
+    }
+  },
+  "ro": {
+    "export": "ro",
+    "messages": {
+      "emails.error.noProvider": "Transportul de e-mail nu este configurat. Apelati mai intai setTransport()."
+    }
+  },
+  "ru": {
+    "export": "ru",
+    "messages": {
+      "emails.error.noProvider": "Транспорт электронной почты не настроен. Сначала вызовите setTransport()."
+    }
+  },
+  "si": {
+    "export": "si",
+    "messages": {
+      "emails.error.noProvider": "ඊමේල් ප්‍රවාහනය වින්‍යාස කර නැත. පළමුව setTransport() අමතන්න."
+    }
+  },
+  "sk": {
+    "export": "sk",
+    "messages": {
+      "emails.error.noProvider": "Transport e-mailov nie je nakonfigurovany. Najprv zavolajte setTransport()."
+    }
+  },
+  "sl": {
+    "export": "sl",
+    "messages": {
+      "emails.error.noProvider": "Transport e-poste ni konfiguriran. Najprej poklicite setTransport()."
+    }
+  },
+  "sq": {
+    "export": "sq",
+    "messages": {
+      "emails.error.noProvider": "Transporti i email-it nuk eshte konfiguruar. Thirrni fillimisht setTransport()."
+    }
+  },
+  "sr": {
+    "export": "sr",
+    "messages": {
+      "emails.error.noProvider": "Transport e-poste nije konfigurisan. Prvo pozovite setTransport()."
+    }
+  },
+  "sv": {
+    "export": "sv",
+    "messages": {
+      "emails.error.noProvider": "E-posttransport ar inte konfigurerad. Anropa setTransport() forst."
+    }
+  },
+  "sw": {
+    "export": "sw",
+    "messages": {
+      "emails.error.noProvider": "Usafiri wa barua pepe haujasanidiwa. Ita setTransport() kwanza."
+    }
+  },
+  "ta": {
+    "export": "ta",
+    "messages": {
+      "emails.error.noProvider": "மின்னஞ்சல் போக்குவரத்து கட்டமைக்கப்படவில்லை. முதலில் setTransport() அழைக்கவும்."
+    }
+  },
+  "te": {
+    "export": "te",
+    "messages": {
+      "emails.error.noProvider": "ఇమెయిల్ రవాణా కాన్ఫిగర్ చేయబడలేదు. ముందుగా setTransport() కాల్ చేయండి."
+    }
+  },
+  "th": {
+    "export": "th",
+    "messages": {
+      "emails.error.noProvider": "ยังไม่ได้กำหนดค่าการขนส่งอีเมล เรียก setTransport() ก่อน"
+    }
+  },
+  "tr": {
+    "export": "tr",
+    "messages": {
+      "emails.error.noProvider": "E-posta aktarimi yapilandirilmamis. Once setTransport() cagirin."
+    }
+  },
+  "uk": {
+    "export": "uk",
+    "messages": {
+      "emails.error.noProvider": "Транспорт електронної пошти не налаштований. Спочатку викличте setTransport()."
+    }
+  },
+  "ur": {
+    "export": "ur",
+    "messages": {
+      "emails.error.noProvider": "ای میل ٹرانسپورٹ ترتیب نہیں دیا گیا۔ پہلے setTransport() کال کریں۔"
+    }
+  },
+  "uz": {
+    "export": "uz",
+    "messages": {
+      "emails.error.noProvider": "Email transporti sozlanmagan. Avval setTransport() ni chaqiring."
+    }
+  },
+  "vi": {
+    "export": "vi",
+    "messages": {
+      "emails.error.noProvider": "Van chuyen email chua duoc cau hinh. Hay goi setTransport() truoc."
+    }
+  },
+  "yo": {
+    "export": "yo",
+    "messages": {
+      "emails.error.noProvider": "Gbigbe imeeli ko ti ni atunto. Pe setTransport() ni akoko."
+    }
+  },
+  "zh": {
+    "export": "zh",
+    "messages": {
+      "emails.error.noProvider": "邮件传输未配置。请先调用 setTransport()。"
+    }
+  },
+  "zh-TW": {
+    "export": "zhTW",
+    "messages": {
+      "emails.error.noProvider": "電子郵件傳輸未設定。請先呼叫 setTransport()。"
+    }
+  },
+  "zu": {
+    "export": "zu",
+    "messages": {
+      "emails.error.noProvider": "Ukuthutha kwe-imeyili akulungisiwe. Shayela setTransport() kuqala."
+    }
+  }
+}

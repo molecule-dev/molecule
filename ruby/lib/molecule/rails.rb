@@ -1,0 +1,90 @@
+# frozen_string_literal: true
+
+require 'rails'
+require_relative '../molecule'
+require_relative 'engine'
+require_relative 'rails/database'
+require_relative 'rails/tokens'
+require_relative 'rails/presence'
+require_relative 'rails/base_controller'
+require_relative 'rails/users_controller'
+require_relative 'rails/recovery_controller'
+require_relative 'rails/factor_controller'
+require_relative 'rails/resource_access'
+require_relative 'rails/comments_controller'
+require_relative 'rails/devices_controller'
+require_relative 'rails/follows_controller'
+require_relative 'rails/articles_controller'
+require_relative 'rails/bookmarks_controller'
+require_relative 'rails/tags_controller'
+require_relative 'rails/reactions_controller'
+
+Molecule::Engine.routes.append do
+  post '/follow/:type/:target', to: 'molecule/follows#create'
+  delete '/follow/:type/:target', to: 'molecule/follows#destroy'
+  get '/:type/:target/followers', to: 'molecule/follows#index'
+  get '/following', to: 'molecule/follows#following'
+  get '/follow/check/:type/:target', to: 'molecule/follows#check'
+  get '/devices/push/public-key', to: 'molecule/devices#push_key'
+  get '/devices', to: 'molecule/devices#index'
+  get '/devices/:id', to: 'molecule/devices#show'
+  patch '/devices/:id', to: 'molecule/devices#update'
+  delete '/devices/:id', to: 'molecule/devices#destroy'
+end
+
+Molecule::Engine.routes.append do
+  get '/realtime', to: ->(env) { Molecule::Bond.require(:realtime).call(env) }
+  post '/users', to: 'molecule/users#create'
+  post '/users/log-in', to: 'molecule/users#login'
+  post '/users/forgot-password', to: 'molecule/recovery#forgot'
+  post '/users/reset-password', to: 'molecule/recovery#reset'
+  post '/users/:id/verify-two-factor', to: 'molecule/factor#verify'
+  post '/users/logout', to: 'molecule/users#logout'
+  get '/users/:id', to: 'molecule/users#show'
+  patch '/users/:id', to: 'molecule/users#update'
+  patch '/users/:id/password', to: 'molecule/users#password'
+  delete '/users/:id', to: 'molecule/users#destroy'
+  get '/:type/:target/comments', to: 'molecule/comments#index'
+  get '/:type/:target/comments/count', to: 'molecule/comments#count'
+  post '/:type/:target/comments', to: 'molecule/comments#create'
+  get '/comments/:id', to: 'molecule/comments#show'
+  put '/comments/:id', to: 'molecule/comments#update'
+  delete '/comments/:id', to: 'molecule/comments#destroy'
+end
+
+Molecule::Engine.routes.append do
+  post '/articles', to: 'molecule/articles#create'
+  get '/articles', to: 'molecule/articles#index'
+  get '/articles/feed', to: 'molecule/articles#feed'
+  get '/articles/tags', to: 'molecule/articles#tags'
+  get '/articles/:slug', to: 'molecule/articles#show'
+  put '/articles/:slug', to: 'molecule/articles#update'
+  delete '/articles/:slug', to: 'molecule/articles#destroy'
+  match '/articles/:slug/favorite', via: %i[post delete], to: 'molecule/articles#favorite'
+end
+
+Molecule::Engine.routes.append do
+  post '/:resource_type/:resource_id/reactions', to: 'molecule/reactions#create'
+  get '/:resource_type/:resource_id/reactions', to: 'molecule/reactions#index'
+  delete '/:resource_type/:resource_id/reactions', to: 'molecule/reactions#destroy'
+end
+
+Molecule::Engine.routes.append do
+  post '/bookmarks', to: 'molecule/bookmarks#create'
+  get '/bookmarks', to: 'molecule/bookmarks#index'
+  get '/bookmarks/folders', to: 'molecule/bookmarks#folders'
+  get '/bookmarks/check/:resource_type/:resource_id', to: 'molecule/bookmarks#check'
+  delete '/bookmarks/:resource_type/:resource_id', to: 'molecule/bookmarks#destroy'
+end
+
+Molecule::Engine.routes.append do
+  post '/tags', to: 'molecule/tags#create'
+  get '/tags', to: 'molecule/tags#index'
+  get '/tags/popular', to: 'molecule/tags#popular'
+  get '/tags/:id', to: 'molecule/tags#show'
+  patch '/tags/:id', to: 'molecule/tags#update'
+  delete '/tags/:id', to: 'molecule/tags#destroy'
+  get '/tags/:slug/resources', to: 'molecule/tags#resources'
+  post '/:resource_type/:resource_id/tags', to: 'molecule/tags#attach'
+  delete '/:resource_type/:resource_id/tags/:tag_id', to: 'molecule/tags#detach'
+end

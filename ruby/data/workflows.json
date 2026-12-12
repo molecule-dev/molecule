@@ -1,0 +1,382 @@
+{
+  "ci": {
+    "name": "CI",
+    "on": {
+      "push": {
+        "branches": ["main"]
+      },
+      "pull_request": {
+        "branches": ["main"]
+      }
+    },
+    "jobs": {
+      "build": {
+        "runs-on": "ubuntu-latest",
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "20",
+              "cache": "npm"
+            }
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Build",
+            "run": "npm run build"
+          },
+          {
+            "name": "Run tests",
+            "run": "npm test"
+          }
+        ]
+      }
+    }
+  },
+  "ciMatrix": {
+    "name": "CI Matrix",
+    "on": {
+      "push": {
+        "branches": ["main"]
+      },
+      "pull_request": {
+        "branches": ["main"]
+      }
+    },
+    "jobs": {
+      "test": {
+        "runs-on": "ubuntu-latest",
+        "strategy": {
+          "matrix": {
+            "node-version": ["20", "22", "24"]
+          },
+          "fail-fast": false
+        },
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js ${{ matrix.node-version }}",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "${{ matrix.node-version }}",
+              "cache": "npm"
+            }
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Build",
+            "run": "npm run build"
+          },
+          {
+            "name": "Run tests",
+            "run": "npm test"
+          }
+        ]
+      }
+    }
+  },
+  "integrationTests": {
+    "name": "Integration Tests",
+    "on": {
+      "push": {
+        "branches": ["main"]
+      },
+      "pull_request": {
+        "branches": ["main"]
+      }
+    },
+    "jobs": {
+      "test": {
+        "runs-on": "ubuntu-latest",
+        "services": {
+          "postgres": {
+            "image": "postgres:16",
+            "ports": ["5432:5432"],
+            "env": {
+              "POSTGRES_USER": "test",
+              "POSTGRES_PASSWORD": "test",
+              "POSTGRES_DB": "test"
+            },
+            "options": "--health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5"
+          },
+          "redis": {
+            "image": "redis:7",
+            "ports": ["6379:6379"]
+          }
+        },
+        "env": {
+          "DATABASE_URL": "postgresql://test:test@localhost:5432/test",
+          "REDIS_URL": "redis://localhost:6379"
+        },
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "20",
+              "cache": "npm"
+            }
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Build",
+            "run": "npm run build"
+          },
+          {
+            "name": "Run integration tests",
+            "run": "npm run test:integration"
+          }
+        ]
+      }
+    }
+  },
+  "projectCi": {
+    "name": "CI",
+    "on": {
+      "push": {
+        "branches": ["main"]
+      },
+      "pull_request": {
+        "branches": ["main"]
+      }
+    },
+    "jobs": {
+      "build": {
+        "runs-on": "ubuntu-latest",
+        "services": {
+          "postgres": {
+            "image": "postgres:16",
+            "env": {
+              "POSTGRES_USER": "molecule",
+              "POSTGRES_PASSWORD": "molecule",
+              "POSTGRES_DB": "app_test"
+            },
+            "ports": ["5432:5432"],
+            "options": "--health-cmd \"pg_isready -U molecule\" --health-interval 5s --health-timeout 5s --health-retries 10"
+          }
+        },
+        "env": {
+          "DATABASE_URL": "postgres://molecule:molecule@localhost:5432/app_test"
+        },
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "20",
+              "cache": "npm"
+            }
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Lint",
+            "run": "npm run lint"
+          },
+          {
+            "name": "Type-check",
+            "run": "npm run typecheck"
+          },
+          {
+            "name": "Build",
+            "run": "npm run build"
+          },
+          {
+            "name": "Run database migrations",
+            "run": "npm run db:setup"
+          },
+          {
+            "name": "Run tests",
+            "run": "npm test"
+          },
+          {
+            "name": "Install Playwright browsers",
+            "run": "npx playwright install --with-deps chromium"
+          },
+          {
+            "name": "Run E2E tests",
+            "run": "npm run test:e2e"
+          }
+        ]
+      }
+    }
+  },
+  "release": {
+    "name": "Release",
+    "on": {
+      "push": {
+        "tags": ["v*"]
+      }
+    },
+    "jobs": {
+      "release": {
+        "runs-on": "ubuntu-latest",
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "20",
+              "cache": "npm",
+              "registry-url": "https://registry.npmjs.org"
+            }
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Build",
+            "run": "npm run build"
+          },
+          {
+            "name": "Run tests",
+            "run": "npm test"
+          },
+          {
+            "name": "Publish to npm",
+            "run": "npm publish --access public",
+            "env": {
+              "NODE_AUTH_TOKEN": "${{ secrets.NPM_TOKEN }}"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "stagingDeploy": {
+    "name": "Staging Deploy",
+    "on": {
+      "push": {
+        "branches": ["**"],
+        "paths-ignore": ["docs/**", "*.md"]
+      }
+    },
+    "concurrency": {
+      "group": "staging-${{ github.ref_name }}",
+      "cancel-in-progress": true
+    },
+    "jobs": {
+      "deploy": {
+        "runs-on": "ubuntu-latest",
+        "if": "github.ref != 'refs/heads/main'",
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "20",
+              "cache": "npm"
+            }
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Build",
+            "run": "npm run build"
+          },
+          {
+            "name": "Deploy staging environment",
+            "run": "npx mlcl stage up --branch \"$MOLECULE_STAGE_BRANCH\"",
+            "env": {
+              "MOLECULE_STAGE_BRANCH": "${{ github.ref_name }}"
+            }
+          },
+          {
+            "name": "Comment PR with staging URL",
+            "uses": "actions/github-script@v7",
+            "with": {
+              "script": "const fs = require('fs');\ntry {\n  const state = JSON.parse(fs.readFileSync('.molecule/staging.json', 'utf-8'));\n  const branch = process.env.GITHUB_REF_NAME;\n  const slug = branch\n    .toLowerCase()\n    .replace(/^refs\\/heads\\//, '')\n    .replace(/[^a-z0-9-]/g, '-')\n    .replace(/-+/g, '-')\n    .replace(/^-|-$/g, '')\n    .slice(0, 40)\n    .replace(/-$/, '');\n  const env = state.environments[slug];\n  if (!env) {\n    console.log(`No staging state found for slug \"${slug}\" (branch \"${branch}\")`);\n    return;\n  }\n  const { data: prs } = await github.rest.pulls.list({\n    ...context.repo,\n    head: `${context.repo.owner}:${branch}`,\n    state: 'open',\n  });\n  if (prs.length === 0) {\n    console.log(`No open pull request found for branch \"${branch}\"`);\n    return;\n  }\n  const body = `## Staging Environment\\n\\n- API: ${env.urls.api || 'N/A'}\\n- App: ${env.urls.app || 'N/A'}`;\n  await Promise.all(\n    prs.map((pr) =>\n      github.rest.issues.createComment({ ...context.repo, issue_number: pr.number, body }),\n    ),\n  );\n} catch (e) { console.log('Could not comment staging URL on PR: ' + e.message); }"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "stagingTeardown": {
+    "name": "Staging Teardown",
+    "on": {
+      "pull_request": {
+        "types": ["closed"]
+      },
+      "delete": {}
+    },
+    "jobs": {
+      "teardown": {
+        "runs-on": "ubuntu-latest",
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "20",
+              "cache": "npm"
+            }
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Tear down staging environment",
+            "run": "npx mlcl stage down --branch \"$MOLECULE_STAGE_BRANCH\" --force",
+            "env": {
+              "MOLECULE_STAGE_BRANCH": "${{ github.head_ref || github.event.ref }}"
+            },
+            "continue-on-error": true
+          }
+        ]
+      }
+    }
+  },
+  "cacheNodeModules": {
+    "name": "Cache node_modules",
+    "uses": "actions/cache@v4",
+    "with": {
+      "path": "node_modules",
+      "key": "${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}",
+      "restore-keys": "${{ runner.os }}-node-"
+    }
+  }
+}
