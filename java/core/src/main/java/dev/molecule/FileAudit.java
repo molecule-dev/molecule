@@ -13,7 +13,6 @@ import java.nio.file.attribute.*;
 import java.time.*;
 import java.time.format.*;
 import java.util.*;
-import java.util.stream.Collectors;
 
 public final class FileAudit implements Audit.Provider {
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -161,34 +160,7 @@ public final class FileAudit implements Audit.Provider {
         limit == 0 ? null : Math.ceilDiv(n, limit));
   }
 
-  private static String escape(String text) {
-    if (text == null) return "";
-    if (text.contains("\"") || text.contains(",") || text.contains("\r") || text.contains("\n"))
-      return "\"" + text.replace("\"", "\"\"") + "\"";
-    return text;
-  }
-
   public byte[] export(Query q, Format format) throws IOException {
-    var rows = read(q);
-    if (format == Format.json) return JsonOutput.pretty(JSON.valueToTree(rows), "").getBytes(UTF_8);
-    var lines =
-        new StringJoiner("\n")
-            .add("id,actor,action,resource,resourceId,details,ip,userAgent,timestamp");
-    for (var row : rows)
-      lines.add(
-          Arrays.asList(
-                  row.id(),
-                  row.actor(),
-                  row.action(),
-                  row.resource(),
-                  row.resourceId(),
-                  row.details() == null ? null : JSON.writeValueAsString(row.details()),
-                  row.ip(),
-                  row.userAgent(),
-                  row.timestamp())
-              .stream()
-              .map(FileAudit::escape)
-              .collect(Collectors.joining(",")));
-    return lines.toString().getBytes(UTF_8);
+    return AuditExport.encode(read(q), format, false);
   }
 }

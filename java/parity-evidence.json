@@ -995,6 +995,17 @@
       }
     ]
   },
+  "@molecule/api-audit-database": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DatabaseAudit.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sharedDatabase",
+        "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseAuditTest.java"
+      }
+    ]
+  },
   "@molecule/api-audit-file": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/FileAudit.java"],
@@ -4766,6 +4777,28 @@
         "mode": "contract",
         "case": "publishedDelivery",
         "path": "java/core/src/test/java/dev/molecule/DeliveryTest.java"
+      }
+    ]
+  },
+  "@molecule/api-webhook-http": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/WebhookDeliveryService.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelivery",
+        "path": "java/core/src/test/java/dev/molecule/WebhookTest.java"
+      }
+    ]
+  },
+  "@molecule/api-webhook-queue": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/WebhookDeliveryService.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelivery",
+        "path": "java/core/src/test/java/dev/molecule/WebhookTest.java"
       }
     ]
   },

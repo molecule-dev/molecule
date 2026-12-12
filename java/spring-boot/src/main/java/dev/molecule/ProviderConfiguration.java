@@ -10,6 +10,36 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnMissingBean(Audit.Provider.class)
+  @ConditionalOnProperty(name = "molecule.audit", havingValue = "database")
+  Audit.Provider databaseAudit(javax.sql.DataSource source, Environment env)
+      throws java.sql.SQLException {
+    var db = new JdbcDatabase(source);
+    var table = env.getProperty("AUDIT_TABLE_NAME", "audit_log");
+    var audit = new DatabaseAudit(db, table);
+    db.query(
+        "CREATE TABLE IF NOT EXISTS \""
+            + table
+            + "\" (id VARCHAR(36) PRIMARY KEY, actor TEXT NOT NULL, action TEXT NOT NULL, resource TEXT NOT NULL,resource_id TEXT, details TEXT,ip TEXT,user_agent TEXT,timestamp VARCHAR(24) NOT NULL)",
+        java.util.List.of());
+    return audit;
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.webhook", havingValue = "queue")
+  @ConditionalOnMissingBean(Webhook.Provider.class)
+  WebhookDeliveryService queueWebhooks() {
+    return new WebhookDeliveryService(WebhookDeliveryService.Config.queue());
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.webhook", havingValue = "http")
+  @ConditionalOnMissingBean(Webhook.Provider.class)
+  WebhookDeliveryService httpWebhooks() {
+    return new WebhookDeliveryService(WebhookDeliveryService.Config.http());
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.emails", havingValue = "ses")
   @ConditionalOnMissingBean(Emails.Transport.class)
   SesEmail sesEmail(Environment env) {

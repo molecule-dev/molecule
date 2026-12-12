@@ -1628,7 +1628,15 @@
       "source": "packages/api/bonds/audit/database",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-audit", "@molecule/api-database"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "sharedDatabase",
+          "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseAuditTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/DatabaseAudit.java"]
     },
     "@molecule/api-audit-file": {
       "group": "bonds",
@@ -8417,14 +8425,30 @@
       "source": "packages/api/bonds/webhook/http",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-logger", "@molecule/api-webhook"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedDelivery",
+          "path": "java/core/src/test/java/dev/molecule/WebhookTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/WebhookDeliveryService.java"]
     },
     "@molecule/api-webhook-queue": {
       "group": "bonds",
       "source": "packages/api/bonds/webhook/queue",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-webhook"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedDelivery",
+          "path": "java/core/src/test/java/dev/molecule/WebhookTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/WebhookDeliveryService.java"]
     },
     "@molecule/api-workflow": {
       "group": "core",

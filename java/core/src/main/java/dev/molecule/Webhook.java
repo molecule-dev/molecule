@@ -25,7 +25,22 @@ public final class Webhook extends RequiredBond<Webhook.Provider> {
       Double status,
       Boolean success,
       Double duration,
-      java.time.Instant createdAt) {}
+      java.time.Instant createdAt,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          String deliveryKey) {
+    public WebhookDelivery(
+        String id,
+        String webhookId,
+        String event,
+        Object payload,
+        Double status,
+        Boolean success,
+        Double duration,
+        java.time.Instant createdAt) {
+      this(id, webhookId, event, payload, status, success, duration, createdAt, null);
+    }
+  }
 
   public record PaginationOptions(Double limit, Double offset) {}
 
