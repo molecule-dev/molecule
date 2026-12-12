@@ -11039,6 +11039,101 @@
     ],
     "sourceSha256": "bffb46d77b2088f824ecac280cd7d5abfd16f5cb9186a527b6465ea343f83097"
   },
+  "@molecule/app-margin-notes-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/margin_notes.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/margin_notes_test.dart",
+        "case": "margin rows merge adjacent repeated notes and avoid transitive or duplicate placements"
+      },
+      {
+        "path": "packages/molecule_ui/test/margin_notes_test.dart",
+        "case": "margin phone follows scroll, pins tap-only content and returns to the reading position"
+      },
+      {
+        "path": "packages/molecule_ui/test/margin_notes_test.dart",
+        "case": "margin wide gutters render markers and controlled filters wait for the owner"
+      }
+    ],
+    "sourceSha256": "af24e9d81b244e528613866303ee8c12f3362059772bf85a7d48a38a8d6c211f"
+  },
+  "@molecule/app-margin-notes-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/margin_notes.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/margin_notes_test.dart",
+        "case": "margin rows merge adjacent repeated notes and avoid transitive or duplicate placements"
+      },
+      {
+        "path": "packages/molecule_ui/test/margin_notes_test.dart",
+        "case": "margin phone follows scroll, pins tap-only content and returns to the reading position"
+      },
+      {
+        "path": "packages/molecule_ui/test/margin_notes_test.dart",
+        "case": "margin wide gutters render markers and controlled filters wait for the owner"
+      }
+    ],
+    "sourceSha256": "1453264e894fa5f570bebf9c6009d93e1bda52a0d77781135559bfaded9768e4"
+  },
+  "@molecule/app-margin-notes-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/margin_notes.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/margin_notes_test.dart",
+        "case": "margin rows merge adjacent repeated notes and avoid transitive or duplicate placements"
+      },
+      {
+        "path": "packages/molecule_ui/test/margin_notes_test.dart",
+        "case": "margin phone follows scroll, pins tap-only content and returns to the reading position"
+      },
+      {
+        "path": "packages/molecule_ui/test/margin_notes_test.dart",
+        "case": "margin wide gutters render markers and controlled filters wait for the owner"
+      }
+    ],
+    "sourceSha256": "1718ee7c99d043754d8a01213260020b67b1fa992c6d8bfdfde2213ace2031e0"
+  },
+  "@molecule/app-margin-notes-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/margin_notes.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/margin_notes_test.dart",
+        "case": "margin rows merge adjacent repeated notes and avoid transitive or duplicate placements"
+      },
+      {
+        "path": "packages/molecule_ui/test/margin_notes_test.dart",
+        "case": "margin phone follows scroll, pins tap-only content and returns to the reading position"
+      },
+      {
+        "path": "packages/molecule_ui/test/margin_notes_test.dart",
+        "case": "margin wide gutters render markers and controlled filters wait for the owner"
+      }
+    ],
+    "sourceSha256": "9246ca041ebabfea5524360ba7610d79cc3eeede67f71337ead32eeb347ee63d"
+  },
+  "@molecule/app-margin-notes-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/margin_notes.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/margin_notes_test.dart",
+        "case": "margin rows merge adjacent repeated notes and avoid transitive or duplicate placements"
+      },
+      {
+        "path": "packages/molecule_ui/test/margin_notes_test.dart",
+        "case": "margin phone follows scroll, pins tap-only content and returns to the reading position"
+      },
+      {
+        "path": "packages/molecule_ui/test/margin_notes_test.dart",
+        "case": "margin wide gutters render markers and controlled filters wait for the owner"
+      }
+    ],
+    "sourceSha256": "eeccd25e67fd46498fda411967fca715fa33d2df881348f92789bfc9b484a92b"
+  },
   "@molecule/app-markdown": {
     "status": "verified",
     "implementation": [
