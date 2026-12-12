@@ -81,6 +81,9 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
     if (key.startsWith("locales-")) return locale(key.substring("locales-".length()));
     return switch (key) {
       case "activity" -> bound(Activity.class);
+      case "audit" -> bound(Audit.class);
+      case "error-tracking" -> bound(ErrorTracking.class);
+      case "permissions" -> bound(Permissions.class);
       case "agent-transcript" -> bound(AgentTranscript.class);
       case "analytics" -> bound(Analytics.class);
       case "cache" -> bound(CacheService.class);
@@ -88,6 +91,7 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
       case "content-moderation" -> bound(ContentModeration.class, Object.class, Object.class);
       case "deploy-target" -> bound(DeployTargets.class, Object.class);
       case "document-text" -> bound(DocumentText.class);
+      case "email-templates" -> bound(EmailTemplates.class);
       case "emails" -> bound(Emails.class);
       case "external-auth" -> bound(ExternalAuth.class);
       case "feature-flags" -> bound(FeatureFlags.class);

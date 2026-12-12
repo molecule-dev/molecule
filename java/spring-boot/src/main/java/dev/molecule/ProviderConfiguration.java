@@ -10,6 +10,40 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.audit", havingValue = "file")
+  @ConditionalOnMissingBean
+  Audit.Provider fileAudit(Environment env) {
+    return new FileAudit(
+        java.nio.file.Path.of(env.getProperty("AUDIT_LOG_DIRECTORY", "./audit-logs")),
+        env.getProperty("AUDIT_MAX_FILE_SIZE", Long.class, 10485760L),
+        env.getProperty("AUDIT_FILE_PREFIX", "audit"));
+  }
+
+  @Bean
+  BondConfiguration.Registration auditBinding(ObjectProvider<Audit.Provider> provider) {
+    return registry -> provider.ifAvailable(value -> new Audit(registry).setProvider(value));
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.error-tracking", havingValue = "console")
+  BondConfiguration.Registration consoleTracking() {
+    return registry -> new ErrorTracking(registry).setProvider(new ErrorTracking.Console(registry));
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.permissions", havingValue = "custom")
+  @ConditionalOnMissingBean
+  Permissions.Provider permissions(Environment env) {
+    return new CustomPermissions(
+        env.getProperty("molecule.permissions.wildcards", Boolean.class, true));
+  }
+
+  @Bean
+  BondConfiguration.Registration permissionBinding(ObjectProvider<Permissions.Provider> provider) {
+    return registry -> provider.ifAvailable(value -> new Permissions(registry).setProvider(value));
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.logger")
   @ConditionalOnMissingBean
   Logging.Logger logger(Environment env) {

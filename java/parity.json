@@ -1118,7 +1118,15 @@
       "source": "packages/api/core/audit",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "sharedFiles",
+          "path": "java/core/src/test/java/dev/molecule/AuditTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Audit.java"]
     },
     "@molecule/api-audit-database": {
       "group": "bonds",
@@ -1132,7 +1140,15 @@
       "source": "packages/api/bonds/audit/file",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-audit"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "sharedFiles",
+          "path": "java/core/src/test/java/dev/molecule/AuditTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/FileAudit.java"]
     },
     "@molecule/api-billing-routes": {
       "group": "middleware",
@@ -1902,7 +1918,15 @@
       "source": "packages/api/core/email-templates",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-emails", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedTemplates",
+          "path": "java/core/src/test/java/dev/molecule/TemplatesTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/EmailTemplates.java"]
     },
     "@molecule/api-emails": {
       "group": "core",
@@ -2117,14 +2141,30 @@
       "source": "packages/api/core/error-tracking",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "consoleAndFailures",
+          "path": "java/core/src/test/java/dev/molecule/TrackingTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ErrorTracking.java"]
     },
     "@molecule/api-error-tracking-console": {
       "group": "bonds",
       "source": "packages/api/bonds/error-tracking/console",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-error-tracking"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "consoleAndFailures",
+          "path": "java/core/src/test/java/dev/molecule/TrackingTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ErrorTracking.java"]
     },
     "@molecule/api-error-tracking-sentry": {
       "group": "bonds",
@@ -4020,7 +4060,15 @@
       "source": "packages/api/core/permissions",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "scopedRoles",
+          "path": "java/core/src/test/java/dev/molecule/PermissionsTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Permissions.java"]
     },
     "@molecule/api-permissions-casbin": {
       "group": "bonds",
@@ -4034,7 +4082,15 @@
       "source": "packages/api/bonds/permissions/custom",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-permissions"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "scopedRoles",
+          "path": "java/core/src/test/java/dev/molecule/PermissionsTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/CustomPermissions.java"]
     },
     "@molecule/api-process-lifecycle": {
       "group": "core",

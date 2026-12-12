@@ -351,6 +351,28 @@
       }
     ]
   },
+  "@molecule/api-audit": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Audit.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sharedFiles",
+        "path": "java/core/src/test/java/dev/molecule/AuditTest.java"
+      }
+    ]
+  },
+  "@molecule/api-audit-file": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/FileAudit.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sharedFiles",
+        "path": "java/core/src/test/java/dev/molecule/AuditTest.java"
+      }
+    ]
+  },
   "@molecule/api-bond": {
     "status": "partial",
     "implementation": [
@@ -555,6 +577,17 @@
       }
     ]
   },
+  "@molecule/api-email-templates": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/EmailTemplates.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTemplates",
+        "path": "java/core/src/test/java/dev/molecule/TemplatesTest.java"
+      }
+    ]
+  },
   "@molecule/api-emails": {
     "status": "verified",
     "implementation": [
@@ -605,6 +638,28 @@
         "mode": "contract",
         "case": "providerRequests",
         "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-error-tracking": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ErrorTracking.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "consoleAndFailures",
+        "path": "java/core/src/test/java/dev/molecule/TrackingTest.java"
+      }
+    ]
+  },
+  "@molecule/api-error-tracking-console": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ErrorTracking.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "consoleAndFailures",
+        "path": "java/core/src/test/java/dev/molecule/TrackingTest.java"
       }
     ]
   },
@@ -1346,6 +1401,28 @@
         "mode": "contract",
         "case": "publishedRegistries",
         "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-permissions": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Permissions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "scopedRoles",
+        "path": "java/core/src/test/java/dev/molecule/PermissionsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-permissions-custom": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CustomPermissions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "scopedRoles",
+        "path": "java/core/src/test/java/dev/molecule/PermissionsTest.java"
       }
     ]
   },

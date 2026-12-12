@@ -120,6 +120,13 @@
     "@molecule/api-project-archive": "1.0.3",
     "@molecule/api-wearable": "1.0.4",
     "@molecule/api-content-moderation": "1.1.1",
-    "@molecule/api-payments": "1.2.4"
+    "@molecule/api-payments": "1.2.4",
+    "@molecule/api-email-templates": "1.0.5",
+    "@molecule/api-permissions": "1.0.4",
+    "@molecule/api-permissions-custom": "1.0.5",
+    "@molecule/api-error-tracking": "1.0.4",
+    "@molecule/api-error-tracking-console": "1.0.3",
+    "@molecule/api-audit": "1.0.5",
+    "@molecule/api-audit-file": "1.0.4"
   }
 }
