@@ -1406,6 +1406,31 @@
       }
     ]
   },
+  "@molecule/api-i18n": {
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php",
+      "php/packages/i18n/src/Core/Dictionary.php",
+      "php/packages/i18n/src/Core/I18n.php",
+      "php/packages/i18n/src/Core/LocaleFormats.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/IntlTest.php",
+        "case": "test_core"
+      }
+    ]
+  },
+  "@molecule/api-i18n-simple": {
+    "implementation": ["php/packages/i18n-simple/src/Providers/SimpleI18n.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/IntlTest.php",
+        "case": "test_simple"
+      }
+    ]
+  },
   "@molecule/api-image": {
     "implementation": ["php/packages/image/src/Core/Image.php"],
     "checks": [

@@ -118,6 +118,7 @@
   "@molecule/api-http-axios",
   "@molecule/api-http-fetch",
   "@molecule/api-i18n",
+  "@molecule/api-i18n-simple",
   "@molecule/api-image",
   "@molecule/api-import-export",
   "@molecule/api-instance-leadership",

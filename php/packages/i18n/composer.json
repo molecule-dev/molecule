@@ -5,7 +5,8 @@
   "license": "Apache-2.0",
   "require": {
     "php": "^8.4",
-    "molecule/api-bond": "^0.1"
+    "molecule/api-bond": "^0.1",
+    "ext-intl": "*"
   },
   "autoload": {
     "psr-4": {

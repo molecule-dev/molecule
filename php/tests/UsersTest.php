@@ -123,14 +123,28 @@ final class UsersTest extends TestCase
 
     public function test_session_sources_refresh_only_active_devices(): void
     {
+        $this->assertSessionRefresh();
+    }
+
+    public function test_session_sources_refresh_with_webcrypto(): void
+    {
+        app(Bonds::class)->bond('jwt', new WebCryptoJwt(env('JWT_SECRET')));
+        $this->assertSessionRefresh();
+    }
+
+    private function assertSessionRefresh(): void
+    {
         $signup = $this->send('POST', '', ['email' => 'refresh@example.test', 'password' => bin2hex(random_bytes(16))])->assertCreated();
         $jwt = app(Jwt::class);
         $claims = $jwt->verify($signup->json('accessToken'), [], env('JWT_SECRET'));
         $this->send('GET', '/me', [], ['token' => $signup->json('accessToken')])->assertOk()->assertHeaderMissing('Authorization')->assertCookieMissing('token');
         $claims['iat'] = time() - 1900;
         $claims['nbf'] = time() - 1200;
-        unset($claims['exp']);
-        $old = $jwt->sign($claims, [], env('JWT_SECRET'));
+        // The WebCrypto signer timestamps every token at issuance. Create an
+        // independently signed, still-valid historical token for both drivers.
+        $claims['exp'] = time() + 300;
+        $old = \Firebase\JWT\JWT::encode($claims, env('JWT_SECRET'), 'HS256');
+        self::assertSame($claims['iat'], $jwt->verify($old, [], env('JWT_SECRET'))['iat']);
         $response = $this->send('GET', '/me', [], ['token' => $old])->assertOk()->assertJsonMissingPath('accessToken');
         $new = $response->getCookie('token', false);
         self::assertNotNull($new);

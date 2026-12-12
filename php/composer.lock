@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "629f25bf7bce9fbc46dba58de6a6b6c8",
+    "content-hash": "360e053d5cf8d4ce6668824ff5f2aa93",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -5672,9 +5672,10 @@
             "dist": {
                 "type": "path",
                 "url": "packages/i18n",
-                "reference": "232c98b2d23dc1181bbf3e547c2a3b01fc5c66d2"
+                "reference": "8cf9c8129f6fe092ac9e7edf4afbfbb6e98041fd"
             },
             "require": {
+                "ext-intl": "*",
                 "molecule/api-bond": "^0.1",
                 "php": "^8.4"
             },
@@ -5688,6 +5689,33 @@
                 "Apache-2.0"
             ],
             "description": "Multi-language support with translations",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-i18n-simple",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/i18n-simple",
+                "reference": "e4933e25707a7d6134a1ea35273d3c81bf7c80b1"
+            },
+            "require": {
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Simple built-in i18n provider using Intl APIs",
             "transport-options": {
                 "symlink": true,
                 "relative": true

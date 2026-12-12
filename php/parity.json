@@ -3460,7 +3460,20 @@
       "version": "1.0.7",
       "digest": "7c16126458285a7a1c02074e3c575a660b4ad4bd869cf589513bb5c0de73bbe7",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported",
+      "status": "verified",
+      "implementation": [
+        "php/packages/i18n/src/Catalogs/Locales.php",
+        "php/packages/i18n/src/Core/Dictionary.php",
+        "php/packages/i18n/src/Core/I18n.php",
+        "php/packages/i18n/src/Core/LocaleFormats.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/IntlTest.php",
+          "case": "test_core"
+        }
+      ],
       "composer": "molecule/api-i18n"
     },
     "@molecule/api-i18n-simple": {
@@ -3469,7 +3482,16 @@
       "version": "1.0.4",
       "digest": "de0130328264b351ce3b520c008311ec5c14acf743e00f86494c1dbe6e35db6a",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/i18n-simple/src/Providers/SimpleI18n.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/IntlTest.php",
+          "case": "test_simple"
+        }
+      ],
+      "composer": "molecule/api-i18n-simple"
     },
     "@molecule/api-image": {
       "group": "core",
