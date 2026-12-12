@@ -18,6 +18,7 @@
   "@molecule/api-ai-rag-qa",
   "@molecule/api-ai-speech",
   "@molecule/api-ai-summarization",
+  "@molecule/api-ai-tools",
   "@molecule/api-ai-translation",
   "@molecule/api-ai-vector-store",
   "@molecule/api-ai-video-generation",

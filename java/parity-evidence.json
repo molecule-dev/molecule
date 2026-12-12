@@ -767,6 +767,17 @@
       }
     ]
   },
+  "@molecule/api-ai-tools": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/AiTools.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAiTools",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
   "@molecule/api-ai-translation": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
@@ -1091,6 +1102,50 @@
         "mode": "contract",
         "case": "publishedObservability",
         "path": "java/core/src/test/java/dev/molecule/ObservabilityTest.java"
+      }
+    ]
+  },
+  "@molecule/api-bonds-default-express": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-bonds-default-fastify": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-bonds-default-hono": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-bonds-default-nestjs": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
       }
     ]
   },
@@ -2961,6 +3016,39 @@
       }
     ]
   },
+  "@molecule/api-middleware-body-parser-fastify": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser-hono": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser-nestjs": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
   "@molecule/api-middleware-cookie-parser": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/CookieParser.java"],
@@ -2980,6 +3068,39 @@
         "mode": "contract",
         "case": "signedCookies",
         "path": "java/spring-boot/src/test/java/dev/molecule/ExpressTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser-fastify": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser-hono": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser-nestjs": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
       }
     ]
   },
@@ -3010,6 +3131,39 @@
       }
     ]
   },
+  "@molecule/api-middleware-cors-fastify": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors-hono": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors-nestjs": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
   "@molecule/api-middleware-request-logging": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Middleware.java"],
@@ -3029,6 +3183,17 @@
         "mode": "contract",
         "case": "publishedSchemas",
         "path": "java/core/src/test/java/dev/molecule/ValidationMiddlewareTest.java"
+      }
+    ]
+  },
+  "@molecule/api-mock-server": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/MockApiServer.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedMockServerAndTestingUtils",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
       }
     ]
   },
@@ -4388,6 +4553,50 @@
       }
     ]
   },
+  "@molecule/api-server-default-express": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-server-default-fastify": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-server-default-hono": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-server-default-nestjs": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpFrameworkAdapters.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHttpFrameworkAdapters",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
   "@molecule/api-shipping": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Shipping.java"],
@@ -4525,6 +4734,17 @@
       }
     ]
   },
+  "@molecule/api-staging-docker-compose": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DockerComposeStaging.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDockerComposeStaging",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
+      }
+    ]
+  },
   "@molecule/api-staging-state": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/StagingState.java"],
@@ -4559,6 +4779,17 @@
         "mode": "contract",
         "case": "contractTemplating",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-testing": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/TestingUtils.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedMockServerAndTestingUtils",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step3ContractTest.java"
       }
     ]
   },
