@@ -55,6 +55,9 @@ module Molecule
         prepare_recovery(db)
         prepare_factors(db)
         prepare_devices(db)
+        Follow.prepare(db)
+        Reaction.prepare(db)
+        Article.prepare(db)
         create_comments(db) unless db.table_exists?(Comment.table_name)
       end
     end
@@ -125,3 +128,7 @@ module Molecule
     end
   end
 end
+
+require_relative 'follow'
+require_relative 'reaction'
+require_relative 'article'

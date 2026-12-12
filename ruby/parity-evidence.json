@@ -3615,5 +3615,64 @@
         "case": "RailsTest#test_device_service"
       }
     ]
+  },
+  "@molecule/api-resource-follow": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/rails.rb",
+      "lib/molecule/rails/follow.rb",
+      "lib/molecule/rails/follows_controller.rb",
+      "lib/molecule/rails/resource_controller.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/follows_test.rb",
+        "case": "RailsTest#test_follow"
+      }
+    ]
+  },
+  "@molecule/api-resource-article": {
+    "status": "partial",
+    "implementation": [
+      "lib/molecule/rails.rb",
+      "lib/molecule/rails/article.rb",
+      "lib/molecule/rails/article_input.rb",
+      "lib/molecule/rails/articles_controller.rb",
+      "lib/molecule/rails/resource_access.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/articles_test.rb",
+        "case": "RailsTest#test_articles"
+      },
+      {
+        "mode": "contract",
+        "path": "test/reactions_test.rb",
+        "case": "RailsTest#test_article_access"
+      }
+    ]
+  },
+  "@molecule/api-resource-reaction": {
+    "status": "partial",
+    "implementation": [
+      "lib/molecule/rails.rb",
+      "lib/molecule/rails/reaction.rb",
+      "lib/molecule/rails/reactions_controller.rb",
+      "lib/molecule/rails/resource_access.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/reactions_test.rb",
+        "case": "RailsTest#test_reactions"
+      },
+      {
+        "mode": "contract",
+        "path": "test/reactions_test.rb",
+        "case": "RailsTest#test_article_access"
+      }
+    ]
   }
 }

@@ -3,6 +3,7 @@
 module Molecule
   # Target-scoped comments with owner-only edits and removal.
   class CommentsController < BaseController
+    before_action :authorize_target, only: %i[index count create]
     before_action :load_comment, only: %i[show update destroy]
 
     def index
@@ -44,6 +45,17 @@ module Molecule
 
     private
 
+    def authorize_target
+      action = action_name == 'create' ? :create : :read
+      head :not_found unless allowed?(params[:type], params[:target], action)
+    end
+
+    def allowed?(type, id, action)
+      return true if type == 'project' && !Bond.get('resource-access', type)
+
+      ResourceAccess.allowed?(type, id, action, @user.id)
+    end
+
     def scope
       database.comments.where(target_type: params[:type], target_id: params[:target])
     end
@@ -54,7 +66,7 @@ module Molecule
 
     def load_comment
       @comment = database.comments.find_by(id: params[:id])
-      return head :not_found unless @comment
+      return head :not_found unless @comment && allowed?(@comment.target_type, @comment.target_id, :read)
 
       head :forbidden unless action_name == 'show' || @comment.user_id == @user.id
     end

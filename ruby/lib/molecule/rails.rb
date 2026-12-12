@@ -10,15 +10,27 @@ require_relative 'rails/base_controller'
 require_relative 'rails/users_controller'
 require_relative 'rails/recovery_controller'
 require_relative 'rails/factor_controller'
+require_relative 'rails/resource_access'
 require_relative 'rails/comments_controller'
 require_relative 'rails/devices_controller'
+require_relative 'rails/follows_controller'
+require_relative 'rails/articles_controller'
+require_relative 'rails/reactions_controller'
 
 Molecule::Engine.routes.append do
+  post '/follow/:type/:target', to: 'molecule/follows#create'
+  delete '/follow/:type/:target', to: 'molecule/follows#destroy'
+  get '/:type/:target/followers', to: 'molecule/follows#index'
+  get '/following', to: 'molecule/follows#following'
+  get '/follow/check/:type/:target', to: 'molecule/follows#check'
   get '/devices/push/public-key', to: 'molecule/devices#push_key'
   get '/devices', to: 'molecule/devices#index'
   get '/devices/:id', to: 'molecule/devices#show'
   patch '/devices/:id', to: 'molecule/devices#update'
   delete '/devices/:id', to: 'molecule/devices#destroy'
+end
+
+Molecule::Engine.routes.append do
   get '/realtime', to: ->(env) { Molecule::Bond.require(:realtime).call(env) }
   post '/users', to: 'molecule/users#create'
   post '/users/log-in', to: 'molecule/users#login'
@@ -36,4 +48,21 @@ Molecule::Engine.routes.append do
   get '/comments/:id', to: 'molecule/comments#show'
   put '/comments/:id', to: 'molecule/comments#update'
   delete '/comments/:id', to: 'molecule/comments#destroy'
+end
+
+Molecule::Engine.routes.append do
+  post '/articles', to: 'molecule/articles#create'
+  get '/articles', to: 'molecule/articles#index'
+  get '/articles/feed', to: 'molecule/articles#feed'
+  get '/articles/tags', to: 'molecule/articles#tags'
+  get '/articles/:slug', to: 'molecule/articles#show'
+  put '/articles/:slug', to: 'molecule/articles#update'
+  delete '/articles/:slug', to: 'molecule/articles#destroy'
+  match '/articles/:slug/favorite', via: %i[post delete], to: 'molecule/articles#favorite'
+end
+
+Molecule::Engine.routes.append do
+  post '/:resource_type/:resource_id/reactions', to: 'molecule/reactions#create'
+  get '/:resource_type/:resource_id/reactions', to: 'molecule/reactions#index'
+  delete '/:resource_type/:resource_id/reactions', to: 'molecule/reactions#destroy'
 end

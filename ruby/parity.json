@@ -4212,7 +4212,7 @@
       "@molecule/api-search",
       "@molecule/api-slug"
     ],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-resource-booking": {
     "group": "resources",
@@ -4353,7 +4353,7 @@
       "@molecule/api-logger",
       "@molecule/api-resource"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-resource-forum-thread": {
     "group": "resources",
@@ -4589,7 +4589,7 @@
       "@molecule/api-logger",
       "@molecule/api-resource"
     ],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-resource-readings": {
     "group": "resources",
