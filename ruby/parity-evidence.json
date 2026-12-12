@@ -4685,5 +4685,22 @@
         "case": "RailsTest#test_task_routes"
       }
     ]
+  },
+  "@molecule/api-resource-address": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/rails/address.rb",
+      "lib/molecule/rails/address_input.rb",
+      "lib/molecule/rails/resource_input.rb",
+      "lib/molecule/rails/addresses_controller.rb",
+      "lib/molecule/rails.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/addresses_test.rb",
+        "case": "RailsTest#test_addresses"
+      }
+    ]
   }
 }

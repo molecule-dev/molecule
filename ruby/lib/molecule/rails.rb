@@ -18,6 +18,7 @@ require_relative 'rails/articles_controller'
 require_relative 'rails/bookmarks_controller'
 require_relative 'rails/tags_controller'
 require_relative 'rails/tasks_controller'
+require_relative 'rails/addresses_controller'
 require_relative 'rails/reactions_controller'
 
 Molecule::Engine.routes.append do
@@ -97,4 +98,13 @@ Molecule::Engine.routes.append do
   get '/tasks/:id', to: 'molecule/tasks#show'
   put '/tasks/:id', to: 'molecule/tasks#update'
   delete '/tasks/:id', to: 'molecule/tasks#destroy'
+end
+
+Molecule::Engine.routes.append do
+  get '/addresses', to: 'molecule/addresses#index'
+  post '/addresses', to: 'molecule/addresses#create'
+  get '/addresses/:id', to: 'molecule/addresses#show'
+  patch '/addresses/:id', to: 'molecule/addresses#update'
+  post '/addresses/:id/default', to: 'molecule/addresses#set_default'
+  delete '/addresses/:id', to: 'molecule/addresses#destroy'
 end
