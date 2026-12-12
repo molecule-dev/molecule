@@ -95,7 +95,7 @@ fun <T> MoleculeReorderableList(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           val gesture =
-            if (disabled) {
+            if (disabled || item.locked) {
               Modifier
             } else {
               Modifier.pointerInput(id, sortable) {
@@ -129,10 +129,16 @@ fun <T> MoleculeReorderableList(
           Column(Modifier.weight(1f)) { renderItem(item, dragging) }
           IconButton({
             move(index, index - 1)
-          }, Modifier.semantics { contentDescription = "$up, $label" }, enabled = !disabled && index > 0) { Text("↑") }
-          IconButton({
-            move(index, index + 1)
-          }, Modifier.semantics { contentDescription = "$down, $label" }, enabled = !disabled && index < items.lastIndex) { Text("↓") }
+          }, Modifier.semantics { contentDescription = "$up, $label" }, enabled = !disabled && !item.locked && index > 0) { Text("↑") }
+          IconButton(
+            {
+              move(index, index + 1)
+            },
+            Modifier.semantics {
+              contentDescription = "$down, $label"
+            },
+            enabled = !disabled && !item.locked && index < items.lastIndex,
+          ) { Text("↓") }
         }
       }
     }

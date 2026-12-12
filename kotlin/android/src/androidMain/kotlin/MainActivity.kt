@@ -122,6 +122,8 @@ class MainActivity : ComponentActivity() {
     session.services.setProvider(filePickerKey, AndroidFilePicker(this))
     session.services.setProvider(orientationKey, AndroidOrientation(this))
     session.services.setProvider(geolocationKey, AndroidLocation(this))
+    session.services.setProvider(recordingKey, AndroidRecording(this))
+    session.services.setProvider(brightnessKey, AndroidBrightness(this))
     setContent {
       Box(Modifier.safeDrawingPadding()) {
         MoleculeApp(

@@ -44,8 +44,10 @@ fun main() {
   val services = appRegistry(WebStorage, client, window.location.origin + "/api", true)
   services.bond(platformKey, PlatformInfo(Platform.Web, userAgent = window.navigator.userAgent))
   services.bond(Device.audio, WebAudio)
+  services.bond(recordingKey, BrowserRecording)
   services.bond(Device.clipboard, WebClipboard)
   services.bond(filePickerKey, WebPicker)
+  services.bond(localBlobProviderKey, WebBlobProvider("molecule"))
   val auth = services.getProvider(Services.auth)
 
   val providers =

@@ -26,6 +26,7 @@ data class DragCallbacks(
 data class ReorderableItem<T>(
   val id: String,
   val data: T,
+  val locked: Boolean = false,
 )
 
 class SortableList<T>(
@@ -52,7 +53,7 @@ class SortableList<T>(
   fun replace(next: List<ReorderableItem<T>>) {
     check(!closed)
     items = validated(next)
-    if (items.none { it.id == activeId }) cancel()
+    if (items.none { it.id == activeId && !it.locked }) cancel()
   }
 
   fun disable(value: Boolean) {
@@ -61,7 +62,7 @@ class SortableList<T>(
   }
 
   fun begin(id: String): Boolean {
-    if (disabled || closed || activeId != null || items.none { it.id == id }) return false
+    if (disabled || closed || activeId != null || items.none { it.id == id && !it.locked }) return false
     activeId = id
     return true
   }
@@ -71,7 +72,7 @@ class SortableList<T>(
   }
 
   fun drop(over: String?): Boolean {
-    val from = items.indexOfFirst { it.id == activeId }
+    val from = items.indexOfFirst { it.id == activeId && !it.locked }
     val to = items.indexOfFirst { it.id == over }
     cancel()
     if (closed || disabled || from < 0 || to < 0 || from == to) return false

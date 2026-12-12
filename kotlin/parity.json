@@ -1115,42 +1115,174 @@
       "source": "packages/app/features/audio-recorder-angular",
       "sourceSha256": "7326c8a4535dd6f87c0f907e8aad5c30a99f37ed630d94d48593b732251d31c7",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/AudioRecording.kt",
+        "src/commonMain/kotlin/FilePicker.kt",
+        "src/wasmJsMain/kotlin/BrowserRecording.kt",
+        "src/wasmJsMain/kotlin/Web.kt"
+      ],
+      "evidence": [
+        {
+          "case": "recorderRetriesDeniedCaptureThenPausesAndStopsAtLimit",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "browserEncodesAudioFreezesDuringPauseAndReleasesTracks",
+          "class": "dev.molecule.BrowserRecordingTest",
+          "target": "wasmJs"
+        },
+        {
+          "case": "discardSuppressesPendingStopAndReleasesCaptureImmediately",
+          "class": "dev.molecule.BrowserRecordingTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-audio-recorder-react": {
       "group": "features",
       "source": "packages/app/features/audio-recorder-react",
       "sourceSha256": "e79e15d03be85c08ece587d28330652f3c5557e8e1d1cb3bb6f4d395d9a6b367",
       "version": "4.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/AudioRecording.kt",
+        "src/commonMain/kotlin/FilePicker.kt",
+        "src/wasmJsMain/kotlin/BrowserRecording.kt",
+        "src/wasmJsMain/kotlin/Web.kt"
+      ],
+      "evidence": [
+        {
+          "case": "recorderRetriesDeniedCaptureThenPausesAndStopsAtLimit",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "browserEncodesAudioFreezesDuringPauseAndReleasesTracks",
+          "class": "dev.molecule.BrowserRecordingTest",
+          "target": "wasmJs"
+        },
+        {
+          "case": "discardSuppressesPendingStopAndReleasesCaptureImmediately",
+          "class": "dev.molecule.BrowserRecordingTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-audio-recorder-solid": {
       "group": "features",
       "source": "packages/app/features/audio-recorder-solid",
       "sourceSha256": "b4c2d116e097844770d61fcc32a47b1a2cf24c371009209eba5e8b706930d440",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/AudioRecording.kt",
+        "src/commonMain/kotlin/FilePicker.kt",
+        "src/wasmJsMain/kotlin/BrowserRecording.kt",
+        "src/wasmJsMain/kotlin/Web.kt"
+      ],
+      "evidence": [
+        {
+          "case": "recorderRetriesDeniedCaptureThenPausesAndStopsAtLimit",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "browserEncodesAudioFreezesDuringPauseAndReleasesTracks",
+          "class": "dev.molecule.BrowserRecordingTest",
+          "target": "wasmJs"
+        },
+        {
+          "case": "discardSuppressesPendingStopAndReleasesCaptureImmediately",
+          "class": "dev.molecule.BrowserRecordingTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-audio-recorder-svelte": {
       "group": "features",
       "source": "packages/app/features/audio-recorder-svelte",
       "sourceSha256": "d550b12d046ce2b63c486f637fbd15cc15ba9960a344ea386cc7075719fb7060",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/AudioRecording.kt",
+        "src/commonMain/kotlin/FilePicker.kt",
+        "src/wasmJsMain/kotlin/BrowserRecording.kt",
+        "src/wasmJsMain/kotlin/Web.kt"
+      ],
+      "evidence": [
+        {
+          "case": "recorderRetriesDeniedCaptureThenPausesAndStopsAtLimit",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "browserEncodesAudioFreezesDuringPauseAndReleasesTracks",
+          "class": "dev.molecule.BrowserRecordingTest",
+          "target": "wasmJs"
+        },
+        {
+          "case": "discardSuppressesPendingStopAndReleasesCaptureImmediately",
+          "class": "dev.molecule.BrowserRecordingTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-audio-recorder-vue": {
       "group": "features",
       "source": "packages/app/features/audio-recorder-vue",
       "sourceSha256": "4fea5b8727d8d3c8e750cef7cfe2196c3734673bd9d3dae0fce4f93a47d5efaa",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/AudioRecording.kt",
+        "src/commonMain/kotlin/FilePicker.kt",
+        "src/wasmJsMain/kotlin/BrowserRecording.kt",
+        "src/wasmJsMain/kotlin/Web.kt"
+      ],
+      "evidence": [
+        {
+          "case": "recorderRetriesDeniedCaptureThenPausesAndStopsAtLimit",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "browserEncodesAudioFreezesDuringPauseAndReleasesTracks",
+          "class": "dev.molecule.BrowserRecordingTest",
+          "target": "wasmJs"
+        },
+        {
+          "case": "discardSuppressesPendingStopAndReleasesCaptureImmediately",
+          "class": "dev.molecule.BrowserRecordingTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-audio-recording": {
       "group": "core",
       "source": "packages/app/core/audio-recording",
       "sourceSha256": "45d050e1414aaf5d58e8cf256df667cf3ce6c821967ee9938060ab99235a06e3",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/AudioRecording.kt",
+        "src/commonMain/kotlin/FilePicker.kt",
+        "src/wasmJsMain/kotlin/BrowserRecording.kt",
+        "src/wasmJsMain/kotlin/Web.kt"
+      ],
+      "evidence": [
+        {
+          "case": "recorderRetriesDeniedCaptureThenPausesAndStopsAtLimit",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "browserEncodesAudioFreezesDuringPauseAndReleasesTracks",
+          "class": "dev.molecule.BrowserRecordingTest",
+          "target": "wasmJs"
+        },
+        {
+          "case": "discardSuppressesPendingStopAndReleasesCaptureImmediately",
+          "class": "dev.molecule.BrowserRecordingTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-audio-recording-expo": {
       "group": "bonds",
@@ -1164,7 +1296,29 @@
       "source": "packages/app/bonds/audio-recording/media-recorder",
       "sourceSha256": "df278156a9a36a0f810ac5d0dac0cfdc4564bde02d007fd92e7a486b477345dc",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/AudioRecording.kt",
+        "src/commonMain/kotlin/FilePicker.kt",
+        "src/wasmJsMain/kotlin/BrowserRecording.kt",
+        "src/wasmJsMain/kotlin/Web.kt"
+      ],
+      "evidence": [
+        {
+          "case": "recorderRetriesDeniedCaptureThenPausesAndStopsAtLimit",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "browserEncodesAudioFreezesDuringPauseAndReleasesTracks",
+          "class": "dev.molecule.BrowserRecordingTest",
+          "target": "wasmJs"
+        },
+        {
+          "case": "discardSuppressesPendingStopAndReleasesCaptureImmediately",
+          "class": "dev.molecule.BrowserRecordingTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-audit-log-row-angular": {
       "group": "features",
@@ -2199,7 +2353,17 @@
       "source": "packages/app/native/brightness",
       "sourceSha256": "c048b9bd6be39eab22d532dfb85f19add3aedda4098bdc279bae676ce449f2da",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "src/commonMain/kotlin/Brightness.kt",
+        "android/src/androidMain/kotlin/AndroidBrightness.kt"
+      ],
+      "evidence": [
+        {
+          "case": "controllerRestoresAutomaticModeAndSupersedesRunningRamps",
+          "class": "dev.molecule.BrightnessTest"
+        }
+      ]
     },
     "@molecule/app-bulk-action-toolbar-angular": {
       "group": "features",
@@ -5244,35 +5408,85 @@
       "source": "packages/app/features/exif-panel-angular",
       "sourceSha256": "7911b6e1f797f9c2d14f8bf59177d5542e4778ba89dbe4eadc15add4d5899748",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ExifPanel.kt",
+        "src/commonMain/kotlin/TimeLabels.kt"
+      ],
+      "evidence": [
+        {
+          "case": "exifHidesPrivateLocationsAndAvoidsRepeatedCameraNames",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-exif-panel-react": {
       "group": "features",
       "source": "packages/app/features/exif-panel-react",
       "sourceSha256": "f4638199595fa9f90e23b8254e2aadcae4000afdac64419bb0313a12ddd2a413",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ExifPanel.kt",
+        "src/commonMain/kotlin/TimeLabels.kt"
+      ],
+      "evidence": [
+        {
+          "case": "exifHidesPrivateLocationsAndAvoidsRepeatedCameraNames",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-exif-panel-solid": {
       "group": "features",
       "source": "packages/app/features/exif-panel-solid",
       "sourceSha256": "0cb96b18740d9a2b168b500e680c86aeb36b109ca143c2d7071b2d63fac95339",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ExifPanel.kt",
+        "src/commonMain/kotlin/TimeLabels.kt"
+      ],
+      "evidence": [
+        {
+          "case": "exifHidesPrivateLocationsAndAvoidsRepeatedCameraNames",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-exif-panel-svelte": {
       "group": "features",
       "source": "packages/app/features/exif-panel-svelte",
       "sourceSha256": "01a3c8b08870ad860cb611705cb876eaa67199171217b79a9e064777f28c0c73",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ExifPanel.kt",
+        "src/commonMain/kotlin/TimeLabels.kt"
+      ],
+      "evidence": [
+        {
+          "case": "exifHidesPrivateLocationsAndAvoidsRepeatedCameraNames",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-exif-panel-vue": {
       "group": "features",
       "source": "packages/app/features/exif-panel-vue",
       "sourceSha256": "b235bbcae18db03323926ee309b09315fa0e1056a9c1610fb4034b0a68f98155",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ExifPanel.kt",
+        "src/commonMain/kotlin/TimeLabels.kt"
+      ],
+      "evidence": [
+        {
+          "case": "exifHidesPrivateLocationsAndAvoidsRepeatedCameraNames",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-faceted-search-angular": {
       "group": "features",
@@ -9197,35 +9411,90 @@
       "source": "packages/app/features/layer-panel-angular",
       "sourceSha256": "8074f0360b19db76a4b0f5cb641f4d9f9cad947bb04c72e1ca60eaa5f05a3c05",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/LayerPanel.kt",
+        "src/commonMain/kotlin/ReorderableList.kt",
+        "src/commonMain/kotlin/DragDrop.kt"
+      ],
+      "evidence": [
+        {
+          "case": "layersProtectLockedSourcesAndCommitTrimmedNames",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-layer-panel-react": {
       "group": "features",
       "source": "packages/app/features/layer-panel-react",
       "sourceSha256": "232f0523c1597ac3bdb87f27b4e43ebfca4231ddb115583e8243af2ab27b96db",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/LayerPanel.kt",
+        "src/commonMain/kotlin/ReorderableList.kt",
+        "src/commonMain/kotlin/DragDrop.kt"
+      ],
+      "evidence": [
+        {
+          "case": "layersProtectLockedSourcesAndCommitTrimmedNames",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-layer-panel-solid": {
       "group": "features",
       "source": "packages/app/features/layer-panel-solid",
       "sourceSha256": "af46d08cbd30118f83bbafd1b3e2dfdea94ef9e23854a51835898db47a540b16",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/LayerPanel.kt",
+        "src/commonMain/kotlin/ReorderableList.kt",
+        "src/commonMain/kotlin/DragDrop.kt"
+      ],
+      "evidence": [
+        {
+          "case": "layersProtectLockedSourcesAndCommitTrimmedNames",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-layer-panel-svelte": {
       "group": "features",
       "source": "packages/app/features/layer-panel-svelte",
       "sourceSha256": "8b0a1eb0168f2634e5059659c828533433db8bc3237a6b3055e0c2f93f21434e",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/LayerPanel.kt",
+        "src/commonMain/kotlin/ReorderableList.kt",
+        "src/commonMain/kotlin/DragDrop.kt"
+      ],
+      "evidence": [
+        {
+          "case": "layersProtectLockedSourcesAndCommitTrimmedNames",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-layer-panel-vue": {
       "group": "features",
       "source": "packages/app/features/layer-panel-vue",
       "sourceSha256": "4e933df0a700dbaff5a56edcb4ef454d61c6b21622adaf45e926b72b3d2dd3af",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/LayerPanel.kt",
+        "src/commonMain/kotlin/ReorderableList.kt",
+        "src/commonMain/kotlin/DragDrop.kt"
+      ],
+      "evidence": [
+        {
+          "case": "layersProtectLockedSourcesAndCommitTrimmedNames",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-leaderboard-list-angular": {
       "group": "features",
@@ -9616,20 +9885,33 @@
       "source": "packages/app/core/local-blob-store",
       "sourceSha256": "66f4245c07b0139a0df6fd06fa6b969cc03fbe2fac9123c27598d6477379678a",
       "version": "1.0.0",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/LocalBlobs.kt",
         "src/commonMain/kotlin/Persistence.kt",
-        "src/jvmMain/kotlin/SqliteDatabase.kt",
-        "src/jvmMain/kotlin/Desktop.kt"
+        "src/commonMain/kotlin/Registry.kt",
+        "src/wasmJsMain/kotlin/WebBlobProvider.kt",
+        "src/wasmJsMain/kotlin/Web.kt"
       ],
       "evidence": [
         {
-          "case": "databaseRollsBackAtomicallyAndBlobsSurviveReopen",
-          "class": "dev.molecule.PersistenceTest"
+          "case": "caseEscapesPrefixCollisionsAndByteLimitsAreStable",
+          "class": "dev.molecule.BlobNameTest"
         },
         {
-          "case": "desktopBindingsUseDiskOnlyForPersistentDataAndScopeSecretsToTheProcess",
-          "class": "dev.molecule.PersistenceTest"
+          "case": "originPrivateFilesSurviveReopenAndAbortIncompleteWrites",
+          "class": "dev.molecule.WebBlobsTest",
+          "target": "wasmJs"
+        },
+        {
+          "case": "indexedDbSurvivesReopenAndAbortsIncompleteWrites",
+          "class": "dev.molecule.WebBlobsTest",
+          "target": "wasmJs"
+        },
+        {
+          "case": "bondedProviderIsScopedToItsAccountAndSupersedesOldHandles",
+          "class": "dev.molecule.WebBlobsTest",
+          "target": "wasmJs"
         }
       ]
     },
@@ -9638,7 +9920,33 @@
       "source": "packages/app/bonds/local-blob-store/web",
       "sourceSha256": "91e2087849122cfffacb140864b15ab7cccda49ceea6afff519774532c7b59f3",
       "version": "1.0.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "src/commonMain/kotlin/LocalBlobs.kt",
+        "src/wasmJsMain/kotlin/WebBlobProvider.kt",
+        "src/wasmJsMain/kotlin/Web.kt"
+      ],
+      "evidence": [
+        {
+          "case": "caseEscapesPrefixCollisionsAndByteLimitsAreStable",
+          "class": "dev.molecule.BlobNameTest"
+        },
+        {
+          "case": "originPrivateFilesSurviveReopenAndAbortIncompleteWrites",
+          "class": "dev.molecule.WebBlobsTest",
+          "target": "wasmJs"
+        },
+        {
+          "case": "indexedDbSurvivesReopenAndAbortsIncompleteWrites",
+          "class": "dev.molecule.WebBlobsTest",
+          "target": "wasmJs"
+        },
+        {
+          "case": "bondedProviderIsScopedToItsAccountAndSupersedesOldHandles",
+          "class": "dev.molecule.WebBlobsTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-local-database": {
       "group": "core",
@@ -13353,35 +13661,70 @@
       "source": "packages/app/features/muscle-group-badge-angular",
       "sourceSha256": "e1d343a476aaf1914b369c0f692ca69ab298635fbc476c34be474378ef27b437",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/MuscleBadge.kt"],
+      "evidence": [
+        {
+          "case": "muscleBadgesExposeGroupNamesAndScaleTheSilhouette",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-muscle-group-badge-react": {
       "group": "features",
       "source": "packages/app/features/muscle-group-badge-react",
       "sourceSha256": "246fcb9364ef23da2a2fc7ecba7cd87defb9bae3565cb1a58a38d0fe6a6cf78e",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/MuscleBadge.kt"],
+      "evidence": [
+        {
+          "case": "muscleBadgesExposeGroupNamesAndScaleTheSilhouette",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-muscle-group-badge-solid": {
       "group": "features",
       "source": "packages/app/features/muscle-group-badge-solid",
       "sourceSha256": "481f713b2413219d508f0aaf7fce234a86858e8f7715504da4a965f2f761501d",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/MuscleBadge.kt"],
+      "evidence": [
+        {
+          "case": "muscleBadgesExposeGroupNamesAndScaleTheSilhouette",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-muscle-group-badge-svelte": {
       "group": "features",
       "source": "packages/app/features/muscle-group-badge-svelte",
       "sourceSha256": "aa335e0c45f29fa600b228968ad7796653c5b4e07b4a920ac7760c0426d0c2ab",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/MuscleBadge.kt"],
+      "evidence": [
+        {
+          "case": "muscleBadgesExposeGroupNamesAndScaleTheSilhouette",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-muscle-group-badge-vue": {
       "group": "features",
       "source": "packages/app/features/muscle-group-badge-vue",
       "sourceSha256": "38f9bc2c9e341191fe0e7270ed5f8c068ee3e076c2b68a726a24baac8ac0bcdf",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/MuscleBadge.kt"],
+      "evidence": [
+        {
+          "case": "muscleBadgesExposeGroupNamesAndScaleTheSilhouette",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-nav-chrome-angular": {
       "group": "features",
@@ -14673,35 +15016,140 @@
       "source": "packages/app/features/password-generator-angular",
       "sourceSha256": "c06a318213c3e31d3354da1f005a62df2614ca079eb7434eda154b43cdc9e83b",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/PasswordGenerator.kt",
+        "src/commonMain/kotlin/Device.kt",
+        "src/jvmMain/kotlin/crypto/RandomJvm.kt",
+        "src/wasmJsMain/kotlin/RandomWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "generatedCredentialsRequireExplicitCopyAndPickTheDisplayedValue",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "secureGeneratedOutputRespectsBoundariesFiltersAndFallback",
+          "class": "dev.molecule.PasswordGeneratorTest"
+        },
+        {
+          "case": "secureGeneratedOutputRespectsBoundariesFiltersAndFallback",
+          "class": "dev.molecule.PasswordGeneratorTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-password-generator-react": {
       "group": "features",
       "source": "packages/app/features/password-generator-react",
       "sourceSha256": "254c33cdc00ede331304611c6e275b878452b5e82a2935413817009a9dd6e8cd",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/PasswordGenerator.kt",
+        "src/commonMain/kotlin/Device.kt",
+        "src/jvmMain/kotlin/crypto/RandomJvm.kt",
+        "src/wasmJsMain/kotlin/RandomWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "generatedCredentialsRequireExplicitCopyAndPickTheDisplayedValue",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "secureGeneratedOutputRespectsBoundariesFiltersAndFallback",
+          "class": "dev.molecule.PasswordGeneratorTest"
+        },
+        {
+          "case": "secureGeneratedOutputRespectsBoundariesFiltersAndFallback",
+          "class": "dev.molecule.PasswordGeneratorTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-password-generator-solid": {
       "group": "features",
       "source": "packages/app/features/password-generator-solid",
       "sourceSha256": "69ac678efbe29de5f6365bb2dc4eeb1d0bfa09c7c31035ebfb26c89afbc43590",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/PasswordGenerator.kt",
+        "src/commonMain/kotlin/Device.kt",
+        "src/jvmMain/kotlin/crypto/RandomJvm.kt",
+        "src/wasmJsMain/kotlin/RandomWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "generatedCredentialsRequireExplicitCopyAndPickTheDisplayedValue",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "secureGeneratedOutputRespectsBoundariesFiltersAndFallback",
+          "class": "dev.molecule.PasswordGeneratorTest"
+        },
+        {
+          "case": "secureGeneratedOutputRespectsBoundariesFiltersAndFallback",
+          "class": "dev.molecule.PasswordGeneratorTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-password-generator-svelte": {
       "group": "features",
       "source": "packages/app/features/password-generator-svelte",
       "sourceSha256": "2d70389bef34dfb31a83a55e82f220bc2d5c5fcfea2f89a3ab536c236a89e13b",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/PasswordGenerator.kt",
+        "src/commonMain/kotlin/Device.kt",
+        "src/jvmMain/kotlin/crypto/RandomJvm.kt",
+        "src/wasmJsMain/kotlin/RandomWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "generatedCredentialsRequireExplicitCopyAndPickTheDisplayedValue",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "secureGeneratedOutputRespectsBoundariesFiltersAndFallback",
+          "class": "dev.molecule.PasswordGeneratorTest"
+        },
+        {
+          "case": "secureGeneratedOutputRespectsBoundariesFiltersAndFallback",
+          "class": "dev.molecule.PasswordGeneratorTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-password-generator-vue": {
       "group": "features",
       "source": "packages/app/features/password-generator-vue",
       "sourceSha256": "832bc76ee19c6e6608b7cbcbb46c61f2e2b5edd319f14e0d84455a604e0e0880",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/PasswordGenerator.kt",
+        "src/commonMain/kotlin/Device.kt",
+        "src/jvmMain/kotlin/crypto/RandomJvm.kt",
+        "src/wasmJsMain/kotlin/RandomWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "generatedCredentialsRequireExplicitCopyAndPickTheDisplayedValue",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "secureGeneratedOutputRespectsBoundariesFiltersAndFallback",
+          "class": "dev.molecule.PasswordGeneratorTest"
+        },
+        {
+          "case": "secureGeneratedOutputRespectsBoundariesFiltersAndFallback",
+          "class": "dev.molecule.PasswordGeneratorTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-password-strength-meter-angular": {
       "group": "features",
@@ -19228,35 +19676,105 @@
       "source": "packages/app/features/trace-waterfall-angular",
       "sourceSha256": "ffa3fdba93fa770e35ddbbcd8685df17c660878a0e608e0213edc713b8a24c51",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/TraceWaterfall.kt",
+        "src/commonMain/kotlin/Money.kt"
+      ],
+      "evidence": [
+        {
+          "case": "traceWaterfallSelectsByIdentityAndExposesMicroseconds",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "missingParentsSubtreesAndCyclesPreserveBoundedTraceGeometry",
+          "class": "dev.molecule.TraceLayoutTest"
+        }
+      ]
     },
     "@molecule/app-trace-waterfall-react": {
       "group": "features",
       "source": "packages/app/features/trace-waterfall-react",
       "sourceSha256": "f861b9ca654dd6608fc0bc39074f0ff6900104d86bea6ac2bd8214db03aac922",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/TraceWaterfall.kt",
+        "src/commonMain/kotlin/Money.kt"
+      ],
+      "evidence": [
+        {
+          "case": "traceWaterfallSelectsByIdentityAndExposesMicroseconds",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "missingParentsSubtreesAndCyclesPreserveBoundedTraceGeometry",
+          "class": "dev.molecule.TraceLayoutTest"
+        }
+      ]
     },
     "@molecule/app-trace-waterfall-solid": {
       "group": "features",
       "source": "packages/app/features/trace-waterfall-solid",
       "sourceSha256": "0abc3203f388727f46d7a37e7c5eb28a539bf07791de299cf8aa75767d7145f1",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/TraceWaterfall.kt",
+        "src/commonMain/kotlin/Money.kt"
+      ],
+      "evidence": [
+        {
+          "case": "traceWaterfallSelectsByIdentityAndExposesMicroseconds",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "missingParentsSubtreesAndCyclesPreserveBoundedTraceGeometry",
+          "class": "dev.molecule.TraceLayoutTest"
+        }
+      ]
     },
     "@molecule/app-trace-waterfall-svelte": {
       "group": "features",
       "source": "packages/app/features/trace-waterfall-svelte",
       "sourceSha256": "aeab4b03bc590eaac05d869b551548a509978bb75dc30e78accd2c5b084a7a4a",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/TraceWaterfall.kt",
+        "src/commonMain/kotlin/Money.kt"
+      ],
+      "evidence": [
+        {
+          "case": "traceWaterfallSelectsByIdentityAndExposesMicroseconds",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "missingParentsSubtreesAndCyclesPreserveBoundedTraceGeometry",
+          "class": "dev.molecule.TraceLayoutTest"
+        }
+      ]
     },
     "@molecule/app-trace-waterfall-vue": {
       "group": "features",
       "source": "packages/app/features/trace-waterfall-vue",
       "sourceSha256": "411c0c0d73c30295b68cc885cf189cc3bb46d92bb774da59fc6e5155843daeb6",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/TraceWaterfall.kt",
+        "src/commonMain/kotlin/Money.kt"
+      ],
+      "evidence": [
+        {
+          "case": "traceWaterfallSelectsByIdentityAndExposesMicroseconds",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "missingParentsSubtreesAndCyclesPreserveBoundedTraceGeometry",
+          "class": "dev.molecule.TraceLayoutTest"
+        }
+      ]
     },
     "@molecule/app-transactions-table-angular": {
       "group": "features",
@@ -20034,35 +20552,70 @@
       "source": "packages/app/features/weather-card-angular",
       "sourceSha256": "98e7b28d6ee5d5525fa1a94c3426c610776ec5e96b5b2bb7d48b5e2cde3274b3",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/WeatherCard.kt", "src/commonMain/kotlin/Glyphs.kt"],
+      "evidence": [
+        {
+          "case": "weatherRoundsBelowZeroAndExposesTraceAndAlertAlternatives",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-weather-card-react": {
       "group": "features",
       "source": "packages/app/features/weather-card-react",
       "sourceSha256": "e6df5ccbfca15d53c0cb44c4e7bf009226cfc0429f51ef61739c53f86ca7cfb2",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/WeatherCard.kt", "src/commonMain/kotlin/Glyphs.kt"],
+      "evidence": [
+        {
+          "case": "weatherRoundsBelowZeroAndExposesTraceAndAlertAlternatives",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-weather-card-solid": {
       "group": "features",
       "source": "packages/app/features/weather-card-solid",
       "sourceSha256": "2181136423c2a99901485301a0a6d34028ee628a01c49db3707929dc2f214f60",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/WeatherCard.kt", "src/commonMain/kotlin/Glyphs.kt"],
+      "evidence": [
+        {
+          "case": "weatherRoundsBelowZeroAndExposesTraceAndAlertAlternatives",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-weather-card-svelte": {
       "group": "features",
       "source": "packages/app/features/weather-card-svelte",
       "sourceSha256": "9bae1381eff5bc960cdeaea24552fe1a0d5c60fd2e01e8988444cb6f8738ea3b",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/WeatherCard.kt", "src/commonMain/kotlin/Glyphs.kt"],
+      "evidence": [
+        {
+          "case": "weatherRoundsBelowZeroAndExposesTraceAndAlertAlternatives",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-weather-card-vue": {
       "group": "features",
       "source": "packages/app/features/weather-card-vue",
       "sourceSha256": "6ad5a53879bd695c9aece855486aee0abebbb4d009aba3bd7c673ed8e36ada90",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/WeatherCard.kt", "src/commonMain/kotlin/Glyphs.kt"],
+      "evidence": [
+        {
+          "case": "weatherRoundsBelowZeroAndExposesTraceAndAlertAlternatives",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-webhook-inspector-angular": {
       "group": "features",

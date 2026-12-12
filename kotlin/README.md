@@ -158,3 +158,13 @@ The parity gate runs every resource sync check. Passing explicit JVM reports als
 Run the sync scripts without `--check` to regenerate the locale, font, glyph, icon, OAuth and theme resources after merging upstream changes. `python3 scripts/parity.py` discovers app workspaces and fingerprints the source tree of each package. Format the resulting JSON with Prettier using the repository settings.
 
 The default status is `unported`. A partial entry describes an implementation with remaining gaps. Only promote an entry after reviewing its upstream contract, recording the matching source digest and implementation files in `parity-evidence.json`, and running the associated tests. The evidence check rejects missing, skipped, failing and outdated claims. Locale tests compare packaged resources with the synced translations and exercise interpolation and fallback separately for each package.
+
+### Browser files and account isolation
+
+The Web host registers `localBlobProviderKey`. Call `registry.getProvider(localBlobProviderKey).open(accountName)` with a stable account identifier. Opening the same name again on that provider closes the previous handle. Close the store on sign-out. Call `destroy` only when removing that account’s local blobs.
+
+The browser probes the origin-private file system first and IndexedDB second. Use `store.info` to see which backend accepted writes. Call `put` with a byte array or a flow of byte arrays. Use `stream` for chunked reads. IndexedDB buffers an entire upload before committing the data and its size together. Browser data remains subject to eviction. The Web host uses asynchronous browser APIs and does not coordinate writers across tabs.
+
+### Editors and metadata
+
+`MoleculeLayerPanel` accepts topmost-first layers and reports reordered lists. Locked layers can still be selected. The EXIF panel consumes parsed metadata and accepts `showGps = false` to omit the location and map link. Pass an explicit clipboard to `MoleculePasswordGenerator`. Automatic copying is off by default. Generated values stay in Compose state until the host chooses to use them.

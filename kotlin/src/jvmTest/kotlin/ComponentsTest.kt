@@ -3657,4 +3657,214 @@ class ComponentsTest {
     compose.onNodeWithText("Extra").assertExists()
     compose.runOnIdle { assertEquals("box", current) }
   }
+
+  @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+  @Test
+  fun layersProtectLockedSourcesAndCommitTrimmedNames() {
+    var layers by mutableStateOf(
+      listOf(EditorLayer("a", "Sky", opacity = 0.356, blendMode = "Screen"), EditorLayer("b", "Ground", locked = true)),
+    )
+    var current by mutableStateOf("b")
+    val events = mutableListOf<String>()
+    screen {
+      MoleculeLayerPanel(layers, current, {
+        current = it
+      }, { id, name -> events.add("$id=$name") }, { events.add("hide $it") }, { events.add("lock $it") }, {
+        layers =
+          it
+      })
+    }
+    compose.onNodeWithText("Screen · 36%").assertExists()
+    compose.onNodeWithContentDescription("Rename layer, Ground").assertDoesNotExist()
+    compose.onNodeWithContentDescription("Move up, Item 2 of 2").assertIsNotEnabled()
+    compose.onNodeWithContentDescription("Move down, Item 1 of 2").performClick()
+    compose.runOnIdle { assertEquals(listOf("b", "a"), layers.map { it.id }) }
+    compose.onNodeWithText("Sky").performClick().assertIsSelected()
+    compose.onNodeWithContentDescription("Hide layer, Sky").performClick()
+    compose.onNodeWithContentDescription("Unlock layer, Ground").performClick()
+
+    fun edit(
+      value: String,
+      key: androidx.compose.ui.input.key.Key,
+    ) {
+      compose.onNodeWithContentDescription("Rename layer, Sky").performClick()
+      compose.onNodeWithContentDescription("Rename layer").performTextReplacement(value)
+      compose.onNodeWithContentDescription("Rename layer").performKeyInput { pressKey(key) }
+    }
+    edit("Lost", androidx.compose.ui.input.key.Key.Escape)
+    edit("   ", androidx.compose.ui.input.key.Key.Enter)
+    edit(" Cloud ", androidx.compose.ui.input.key.Key.Enter)
+    compose.runOnIdle {
+      assertEquals(listOf("hide a", "lock b", "a=Cloud"), events)
+      assertEquals(layers.reversed(), moveLayer(layers, -1, 50))
+    }
+  }
+
+  @Test fun muscleBadgesExposeGroupNamesAndScaleTheSilhouette() {
+    screen {
+      androidx.compose.foundation.layout.Column {
+        MoleculeMuscleGroupBadge(MuscleGroup.FullBody, compact = true, size = MuscleSize.Small)
+        MoleculeMuscleGroupBadge(MuscleGroup.Quads, "Upper legs", size = MuscleSize.Large)
+      }
+    }
+    val small = compose.onNodeWithContentDescription("Full body muscle group").fetchSemanticsNode()
+    val large = compose.onNodeWithContentDescription("Upper legs muscle group").fetchSemanticsNode()
+    kotlin.test.assertTrue(small.boundsInRoot.height < large.boundsInRoot.height)
+    compose.onNodeWithText("Upper legs").assertExists()
+    compose.onNodeWithText("Quads").assertDoesNotExist()
+  }
+
+  @Test fun weatherRoundsBelowZeroAndExposesTraceAndAlertAlternatives() {
+    var alert by mutableStateOf<WeatherAlert?>(WeatherAlert.Warning)
+    screen {
+      MoleculeWeatherCard(
+        "Reykjavík",
+        -2.5,
+        unit = "°C",
+        condition = "Snow",
+        alertLevel = alert,
+        alertLabel = {
+          Text("High winds")
+        },
+        highLowLabel = { Text("3° / -5°") },
+        trace = listOf(WeatherPoint("10h", -2.6), WeatherPoint("11h", -2.6)),
+      )
+    }
+    compose.onNodeWithText("-2°C").assertExists()
+    compose.onNodeWithText("Snow").assertExists()
+    compose.onNodeWithText("3° / -5°").assertExists()
+    compose.onNodeWithContentDescription("10h -3°C, 11h -3°C").assertExists()
+    compose.onNodeWithText("High winds").assertExists()
+    compose.runOnIdle { alert = null }
+    compose.onNodeWithText("High winds").assertDoesNotExist()
+  }
+
+  @Test fun generatedCredentialsRequireExplicitCopyAndPickTheDisplayedValue() {
+    var picked = ""
+    var copied = ""
+    val clip =
+      object : Clipboard {
+        override suspend fun write(value: String) {
+          copied = value
+        }
+
+        override suspend fun read() = copied
+      }
+    screen {
+      MoleculePasswordGenerator(
+        clip,
+        defaultLength = 5,
+        defaultCharset = PasswordCharset(false, false, true, false),
+      ) { picked = it }
+    }
+    compose.onNodeWithText("Length: 8").assertExists()
+    compose.onNodeWithText("Skip similar (0/O/1/l/I)").performClick()
+    compose.onNodeWithText("Regenerate").performClick()
+    compose.onNodeWithText("Use this password").performClick()
+    compose.runOnIdle {
+      assertEquals("", copied)
+      kotlin.test.assertTrue(picked.length == 8 && picked.all { it in '2'..'9' })
+    }
+    compose.onNodeWithText(picked).assertExists()
+    compose.onNodeWithText("Copy").performClick()
+    compose.runOnIdle { assertEquals(picked, copied) }
+  }
+
+  @OptIn(kotlin.time.ExperimentalTime::class)
+  @Test
+  fun exifHidesPrivateLocationsAndAvoidsRepeatedCameraNames() {
+    var show by mutableStateOf(false)
+    var opened = ""
+    val exif =
+      ExifData(
+        "Sony",
+        "SONY Alpha",
+        fNumber = 2.8,
+        exposureTime = 0.008,
+        iso = 199.9,
+        focalLength = 35.0,
+        focalLength35mm = Double.NaN,
+        gpsLatitude = 1.5,
+        gpsLongitude = -2.25,
+      )
+    screen { MoleculeExifPanel(exif, showGps = show) { opened = it } }
+    compose.onNodeWithText("SONY Alpha").assertExists()
+    compose.onNodeWithText("f/2.8 · 1/125 s · ISO 200 · 35 mm").assertExists()
+    compose.onNodeWithText("35 mm equivalent").assertDoesNotExist()
+    compose.onNodeWithText("GPS").assertDoesNotExist()
+    compose.runOnIdle { show = true }
+    compose.onNodeWithText("1° 30' 0.00\" N, 2° 15' 0.00\" W").performClick()
+    compose.runOnIdle {
+      assertEquals("https://www.openstreetmap.org/?mlat=1.500000&mlon=-2.250000#map=15/1.500000/-2.250000", opened)
+      assertEquals(null, exif.copy(gpsLongitude = null).coordinates())
+    }
+  }
+
+  @Test fun traceWaterfallSelectsByIdentityAndExposesMicroseconds() {
+    val child = TraceSpan("b", "query", 0.0, 0.15, "a", "db", TraceStatus.Error)
+    var picked by mutableStateOf<TraceSpan?>(null)
+    var spans by mutableStateOf(listOf(child, TraceSpan("a", "request", 0.0, 1500.0)))
+    screen { MoleculeTraceWaterfall(spans, selectedSpanId = picked?.id) { picked = it } }
+    compose.onNodeWithText("Total: 1.5s").assertExists()
+    compose.onNodeWithContentDescription("db · query · 150µs").performClick().assertIsSelected()
+    compose.runOnIdle {
+      assertEquals(child, picked)
+      spans = emptyList()
+    }
+    compose.onNodeWithText("No spans to display.").assertExists()
+  }
+
+  @Test fun recorderRetriesDeniedCaptureThenPausesAndStopsAtLimit() {
+    var calls = 0
+    var paused = false
+    var elapsed = 0.0
+    val errors = mutableListOf<RecordingError>()
+    val recordings = mutableListOf<AudioRecording>()
+    val active =
+      object : RecordingSession {
+        override val result = kotlinx.coroutines.CompletableDeferred<RecordingResult>()
+
+        override fun getDurationSeconds() = elapsed
+
+        override fun pause() {
+          paused = true
+        }
+
+        override fun resume() {
+          paused = false
+        }
+
+        override fun stop() {
+          val file = PickedFile("note.wav", 1, "audio/wav") { byteArrayOf(1) }
+          result.complete(RecordingResult.Recorded(AudioRecording(file, elapsed.toInt())))
+        }
+
+        override fun discard() {
+          result.complete(RecordingResult.Discarded)
+        }
+      }
+    val provider =
+      RecordingProvider {
+        if (calls++ == 0) throw RecordingFailure(RecordingError.PermissionDenied)
+        active
+      }
+    screen { MoleculeAudioRecorder(provider, { recordings.add(it) }, { errors.add(it) }, maxDurationSeconds = 2) }
+    compose.onNodeWithText("Record").performClick()
+    compose.onNodeWithText("Microphone permission denied. Allow access and try again.").assertExists()
+    compose.onNodeWithText("Record").performClick()
+    compose.onNodeWithText("Pause").performClick()
+    compose.runOnIdle { kotlin.test.assertTrue(paused) }
+    compose.onNodeWithText("Resume").performClick()
+    compose.runOnIdle {
+      kotlin.test.assertFalse(paused)
+      elapsed = 2.2
+    }
+    compose.mainClock.advanceTimeBy(500)
+    compose.onNodeWithText("Recorded").assertExists()
+    compose.onNodeWithText("Elapsed 0:02").assertExists()
+    compose.runOnIdle {
+      assertEquals(listOf(RecordingError.PermissionDenied), errors)
+      assertEquals(2, recordings.single().durationSeconds)
+    }
+  }
 }
