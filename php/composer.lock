@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b32d21be0c0fc6a8abd4696032678fce",
+    "content-hash": "f55e0af9cf6b874386ce4c95772b9e90",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -4766,6 +4766,89 @@
                 "Apache-2.0"
             ],
             "description": "Typesense search provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-secrets",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/secrets",
+                "reference": "b6faa1258ea56b5eb960d7bbebc5956e09f85f0a"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Secrets management interface",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-secrets-doppler",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/secrets-doppler",
+                "reference": "cbe2d5802a290ffb940bd199de8b218ebeef4c38"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/http": "^13.0",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Doppler secrets provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-secrets-env",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/secrets-env",
+                "reference": "e229d64226f3d9907305882e80a408c72d406173"
+            },
+            "require": {
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Environment variables secrets provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true

@@ -1286,8 +1286,32 @@
       }
     ]
   },
+  "@molecule/api-secrets": {
+    "implementation": [
+      "php/packages/secrets/src/Core/ConfigurationError.php",
+      "php/packages/secrets/src/Core/Secrets.php",
+      "php/packages/secrets/src/Providers/Secrets.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/SecretsTest.php",
+        "case": "test_report"
+      }
+    ]
+  },
+  "@molecule/api-secrets-doppler": {
+    "implementation": ["php/packages/secrets-doppler/src/Providers/Doppler.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/SecretsTest.php",
+        "case": "test_doppler"
+      }
+    ]
+  },
   "@molecule/api-secrets-env": {
-    "implementation": ["php/src/Providers/Environment.php"],
+    "implementation": ["php/packages/secrets-env/src/Providers/Environment.php"],
     "checks": [
       {
         "mode": "contract",

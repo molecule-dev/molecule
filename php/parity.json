@@ -5619,7 +5619,20 @@
       "version": "1.0.2",
       "digest": "14265c854369b3f8e66428e03abae4fd85bb78c1d885d16e03b39bc88cccc6ad",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/secrets/src/Core/ConfigurationError.php",
+        "php/packages/secrets/src/Core/Secrets.php",
+        "php/packages/secrets/src/Providers/Secrets.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/SecretsTest.php",
+          "case": "test_report"
+        }
+      ],
+      "composer": "molecule/api-secrets"
     },
     "@molecule/api-secrets-doppler": {
       "group": "bonds",
@@ -5632,7 +5645,16 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/secrets-doppler/src/Providers/Doppler.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/SecretsTest.php",
+          "case": "test_doppler"
+        }
+      ],
+      "composer": "molecule/api-secrets-doppler"
     },
     "@molecule/api-secrets-env": {
       "group": "bonds",
@@ -5641,7 +5663,7 @@
       "digest": "8c67a4afe1175ec7647f994dac3c5a79bc6317bc492d7613822f74b610f3e76a",
       "dependencies": ["@molecule/api-secrets"],
       "status": "verified",
-      "implementation": ["php/src/Providers/Environment.php"],
+      "implementation": ["php/packages/secrets-env/src/Providers/Environment.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -5653,7 +5675,8 @@
           "path": "php/tests/ProviderTest.php",
           "case": "test_env_read_contract"
         }
-      ]
+      ],
+      "composer": "molecule/api-secrets-env"
     },
     "@molecule/api-secrets-molecule": {
       "group": "bonds",
