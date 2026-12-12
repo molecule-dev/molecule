@@ -86,6 +86,15 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
   P? _user, _pendingUser;
   String? _token, _refreshToken, _pendingToken;
   int _session = 0;
+  int _generation = 0, _active = 0, _pending = 0;
+
+  void _checkOwner() {
+    _checkOpen();
+    if (_active != _generation) {
+      throw const AuthException('auth.error.profileSessionChanged');
+    }
+  }
+
   bool _closed = false;
   Future<void> _tail = Future.value();
   Future<void>? _initialization, _refreshing;
@@ -129,44 +138,59 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
 
   // Serialize cookie mutations too. A late Set-Cookie can overwrite a newer
   // browser session even if Dart discards the stale response.
-  Future<T> _queue<T>(Future<T> Function() action, {bool validating = false}) {
-    final result = _tail.then((_) async {
-      _checkOpen();
-      _state.value = AuthState(
-        status: _state.value.status,
-        user: _user,
-        loading: true,
-      );
-      try {
-        final value = await action();
-        if (!_closed) _state.value = AuthState(status: _resolved, user: _user);
-        return value;
-      } catch (error) {
-        if (!_closed) {
-          final key = error is AuthException
-              ? error.key
-              : 'auth.error.requestFailed';
-          final rejected =
-              error is AuthException && _rejected(error.statusCode);
-          _state.value = AuthState(
-            status: validating && !rejected
-                ? AuthStatus.unavailable
-                : _resolved,
-            user: _user,
-            error: key,
-          );
-          _events.add(AuthEvent(AuthEventType.error, error: key));
-        }
-        rethrow;
-      }
-    });
+  Future<T> _queue<T>(
+    Future<T> Function() action, {
+    bool validating = false,
+    bool silentStart = false,
+  }) {
+    final generation = _generation;
+    _pending++;
+    final result = _tail
+        .then((_) async {
+          _active = generation;
+          _checkOwner();
+          if (!silentStart)
+            _state.value = AuthState(
+              status: _state.value.status,
+              user: _user,
+              loading: true,
+            );
+          try {
+            _checkOwner();
+            final value = await action();
+            _checkOwner();
+            if (!_closed)
+              _state.value = AuthState(status: _resolved, user: _user);
+            return value;
+          } catch (error) {
+            if (!_closed && generation == _generation) {
+              final key = error is AuthException
+                  ? error.key
+                  : 'auth.error.requestFailed';
+              final rejected =
+                  error is AuthException && _rejected(error.statusCode);
+              _state.value = AuthState(
+                status: validating && !rejected
+                    ? AuthStatus.unavailable
+                    : _resolved,
+                user: _user,
+                error: key,
+              );
+              _events.add(AuthEvent(AuthEventType.error, error: key));
+            }
+            rethrow;
+          }
+        })
+        .whenComplete(() {
+          if (generation == _generation) _pending--;
+        });
     // The returned result carries failures. The queue stays usable.
     _tail = result.then<void>((_) {}, onError: (Object _) {});
     return result;
   }
 
   void _publish(P? profile, {AuthEventType? event}) {
-    _checkOpen();
+    if (event != AuthEventType.logout) _checkOwner();
     _user = profile;
     _pendingUser = null;
     _pendingToken = null;
@@ -184,18 +208,29 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
       throw const AuthException('auth.error.invalidResponse');
     if (replace || refresh != null) {
       await _refreshStore?.write(refresh);
+      _checkOwner();
       _refreshToken = refresh;
     }
     await _store?.write(token);
+    _checkOwner();
     _token = token;
   }
 
   Future<void> _clear() async {
+    _checkOwner();
+    _forget();
+    await _erase();
+  }
+
+  void _forget() {
     _timer?.cancel();
     _cookieCandidate = false;
     _session++;
     _token = _refreshToken = null;
     _publish(null, event: AuthEventType.logout);
+  }
+
+  Future<void> _erase() async {
     if (_tokens)
       await Future.wait([
         if (_store != null) _store.write(null),
@@ -237,8 +272,20 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
           if (authenticated && error.statusCode == 401) await _clear();
           Error.throwWithStackTrace(error, stack);
         });
-    _checkOpen();
     final body = response.body;
+    if (!_closed &&
+        _active != _generation &&
+        establish != null &&
+        body['twoFactorRequired'] != true) {
+      await _revoke(
+        response.token ??
+            _tryMap(body)?.accessToken ??
+            (body['accessToken'] is String
+                ? body['accessToken'] as String
+                : null),
+      );
+    }
+    _checkOwner();
     if (body['twoFactorRequired'] == true) return body;
     if (establish != null) {
       await _adopt(_decode(body, response.token), event: establish);
@@ -297,7 +344,7 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
     AuthSession<P> value, {
     required AuthEventType event,
   }) async {
-    _checkOpen();
+    _checkOwner();
     final renewing = event == AuthEventType.refresh;
     if (renewing &&
         _user != null &&
@@ -310,8 +357,9 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
       refresh: value.refreshToken,
       replace: !renewing,
     );
+    _checkOwner();
+    _marker.signedOut = false;
     if (!_tokens) {
-      _marker.signedOut = false;
       _cookieCandidate = true;
     }
     if (!renewing) _session++;
@@ -354,12 +402,16 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
     }
   }
 
-  Future<void> _validate() async {
+  Future<void> _validate({bool rethrowRejected = false}) async {
     _pendingUser = null;
     _pendingToken = null;
+    if (_tokens && _marker.signedOut) return;
     if (_tokens) {
-      _token ??= await _store?.read();
-      _refreshToken ??= await _refreshStore?.read();
+      final token = _token ?? await _store?.read();
+      final refresh = _refreshToken ?? await _refreshStore?.read();
+      _checkOwner();
+      _token = token;
+      _refreshToken = refresh;
     }
     if (_tokens &&
         _refreshToken != null &&
@@ -384,6 +436,7 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
         adapter.currentUserEndpoint,
         authenticated: true,
       );
+      _checkOwner();
       final profile = _tryMap(response)?.user ?? adapter.readProfile(response);
       if (!_tokens) {
         if (_marker.signedOut || shouldRestoreUser?.call(profile) == false) {
@@ -401,6 +454,7 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
     } on AuthException catch (error) {
       if (!_rejected(error.statusCode)) rethrow;
       if (error.statusCode != 401) await _clear();
+      if (rethrowRejected) rethrow;
     }
   }
 
@@ -420,7 +474,7 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
   Future<void> _renew() async {
     final endpoint = adapter.refreshEndpoint;
     if (endpoint == null || _refreshToken == null) {
-      await _validate();
+      await _validate(rethrowRejected: true);
       if (_user == null) throw const AuthException('auth.error.noRefreshToken');
       return;
     }
@@ -430,10 +484,10 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
         endpoint,
         data: {'refreshToken': _refreshToken},
       );
-      await _adopt(
-        _decode(response.body, response.token, renewing: true),
-        event: AuthEventType.refresh,
-      );
+      final session = _decode(response.body, response.token, renewing: true);
+      if (!_closed && _active != _generation)
+        await _revoke(session.accessToken);
+      await _adopt(session, event: AuthEventType.refresh);
     } on AuthException catch (error) {
       if (_rejected(error.statusCode)) await _clear();
       rethrow;
@@ -441,14 +495,18 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
   }
 
   @override
-  Future<void> refresh() =>
-      _refreshing ??= _queue(_renew, validating: true).whenComplete(() {
-        _refreshing = null;
-      });
+  Future<void> refresh() {
+    final generation = _generation;
+    return _refreshing ??= _queue(_renew, validating: true).whenComplete(() {
+      if (generation == _generation) _refreshing = null;
+    });
+  }
 
   @override
-  Future<void> setSession(AuthSession<P> session) =>
-      _queue(() => _adopt(session, event: AuthEventType.login));
+  Future<void> setSession(AuthSession<P> session) => _queue(
+    () => _adopt(session, event: AuthEventType.login),
+    silentStart: true,
+  );
 
   @override
   Future<void> setAccessToken(String? token) => _queue(() async {
@@ -468,24 +526,27 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
   });
 
   @override
-  Future<void> setUser(P? profile) => _queue(() async {
+  Future<void> setUser(P? profile) {
     if (profile == null) {
-      await _clear();
-      return;
+      if (_pending > 0 || isAuthenticated) return _endSession(remote: false);
+      _pendingUser = null;
+      return Future.value();
     }
-    if (_user != null) {
-      if (adapter.identity(profile) != adapter.identity(_user!))
-        throw const AuthException('auth.error.profileSessionChanged');
-      _publish(profile);
-      return;
-    }
-    _pendingUser = profile;
-    if (_pendingToken != null)
-      await _adopt(
-        AuthSession(profile, accessToken: _pendingToken),
-        event: AuthEventType.login,
-      );
-  });
+    return _queue(() async {
+      if (_user != null) {
+        if (adapter.identity(profile) != adapter.identity(_user!))
+          throw const AuthException('auth.error.profileSessionChanged');
+        _publish(profile);
+        return;
+      }
+      _pendingUser = profile;
+      if (_pendingToken != null)
+        await _adopt(
+          AuthSession(profile, accessToken: _pendingToken),
+          event: AuthEventType.login,
+        );
+    }, silentStart: true);
+  }
 
   @override
   Future<void> registerAccount(R registration) => _queue(() async {
@@ -622,21 +683,41 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
   }, scope: 'password');
 
   @override
-  Future<void> logout() => _queue(() async {
+  Future<void> logout() => _endSession(remote: true);
+
+  Future<void> _revoke(String? credential) async {
     final path = adapter.logoutEndpoint;
-    final token = _token;
-    final revoke = token != null || isAuthenticated || _cookieCandidate;
-    if (!_tokens) _marker.signedOut = true;
-    await _clear();
-    if (!_closed) _state.value = AuthState(status: AuthStatus.unauthenticated);
-    if (revoke && path != null && path.isNotEmpty) {
-      try {
-        await _transport.send('POST', path, credential: token);
-      } on AuthException {
-        // A failed remote revocation must never restore the signed-out user.
-      }
+    if (path == null || path.isEmpty || _closed) return;
+    try {
+      await _transport.send('POST', path, credential: credential);
+    } on Exception {
+      // Local logout is final even when the server is unreachable.
     }
-  });
+  }
+
+  Future<void> _endSession({required bool remote}) {
+    _checkOpen();
+    final token = _token;
+    final revoke =
+        remote && (token != null || isAuthenticated || _cookieCandidate);
+    final interrupted = _pending > 0;
+    _generation++;
+    _pending = 0;
+    _refreshing = _restoring = null;
+    _marker.signedOut = true;
+    // Keep new exchanges behind any late Set-Cookie and secure-store writes.
+    // The local transition never waits for the interrupted HTTP operation.
+    final erased = _erase();
+    final cleanup = _tail.then((_) async {
+      await erased;
+      if (interrupted) await _erase();
+      if (revoke) await _revoke(token);
+    });
+    _tail = cleanup.then<void>((_) {}, onError: (Object _) {});
+    _forget();
+    _state.value = AuthState(status: AuthStatus.unauthenticated);
+    return interrupted ? erased : cleanup;
+  }
 }
 
 String _userPath(User user) => 'users/${Uri.encodeComponent(user.id)}';

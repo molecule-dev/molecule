@@ -1334,6 +1334,34 @@
     ],
     "evidence": [
       {
+        "path": "packages/molecule_auth/test/ownership_test.dart",
+        "case": "sign-out invalidates pending and queued exchanges in cookie mode"
+      },
+      {
+        "path": "packages/molecule_auth/test/ownership_test.dart",
+        "case": "sign-out invalidates pending and queued exchanges in token mode"
+      },
+      {
+        "path": "packages/molecule_auth/test/ownership_test.dart",
+        "case": "local sign-out fences an outstanding storage write before reload"
+      },
+      {
+        "path": "packages/molecule_auth/test/ownership_test.dart",
+        "case": "clearing an anonymous profile preserves an explicit token until its matching user arrives"
+      },
+      {
+        "path": "packages/molecule_auth/test/ownership_test.dart",
+        "case": "cookie refresh retains the server status and session policy for 401"
+      },
+      {
+        "path": "packages/molecule_auth/test/ownership_test.dart",
+        "case": "cookie refresh retains the server status and session policy for 403"
+      },
+      {
+        "path": "packages/molecule_auth/test/ownership_test.dart",
+        "case": "cookie refresh retains the server status and session policy for 503"
+      },
+      {
         "path": "packages/molecule_auth/test/envelope_test.dart",
         "case": "Envelope diagnostics require exclusively missing fields with actual top-level values"
       },
@@ -1459,6 +1487,26 @@
       {
         "path": "packages/molecule_auth/test/restoration_test.dart",
         "case": "browser sign-out marker survives client recreation and stays scoped to storage prefix"
+      },
+      {
+        "path": "packages/molecule_auth/test/ownership_test.dart",
+        "case": "sign-out invalidates pending and queued exchanges in cookie mode"
+      },
+      {
+        "path": "packages/molecule_auth/test/ownership_test.dart",
+        "case": "sign-out invalidates pending and queued exchanges in token mode"
+      },
+      {
+        "path": "packages/molecule_auth/test/ownership_test.dart",
+        "case": "cookie refresh retains the server status and session policy for 401"
+      },
+      {
+        "path": "packages/molecule_auth/test/ownership_test.dart",
+        "case": "cookie refresh retains the server status and session policy for 403"
+      },
+      {
+        "path": "packages/molecule_auth/test/ownership_test.dart",
+        "case": "cookie refresh retains the server status and session policy for 503"
       }
     ]
   },
