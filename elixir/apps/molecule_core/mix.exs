@@ -30,6 +30,7 @@ defmodule MoleculeCore.MixProject do
       {:decimal, "~> 3.2"},
       {:eqrcode, "~> 0.3.0"},
       {:req, "~> 0.7.5"},
+      {:plug, "~> 1.20"},
       {:gen_smtp, "~> 1.2"},
       {:ecto_sql, "~> 3.15"},
       {:ecto_sqlite3, "~> 0.27.0"},

@@ -2788,5 +2788,54 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-http": {
+    "implementation": ["elixir/apps/molecule_core/lib/http.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published default HTTP methods, URLs, response data, redirect and timeout errors",
+        "path": "elixir/apps/molecule_core/test/http_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-http-fetch": {
+    "implementation": ["elixir/apps/molecule_core/lib/http.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published fetch HTTP methods, URLs, response data, redirect and timeout errors",
+        "path": "elixir/apps/molecule_core/test/http_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-http-axios": {
+    "implementation": ["elixir/apps/molecule_core/lib/http.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published axios HTTP methods, URLs, response data, redirect and timeout errors",
+        "path": "elixir/apps/molecule_core/test/http_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "published Axios defaults, ordered interceptors and removal",
+        "path": "elixir/apps/molecule_core/test/http_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-activity-http": {
+    "implementation": ["elixir/apps/molecule_core/lib/http.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published HTTP activity sink headers, delivery and warning on rejection",
+        "path": "elixir/apps/molecule_core/test/http_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

@@ -57,7 +57,15 @@
       "source": "packages/api/bonds/activity/http",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-activity", "@molecule/api-logger", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published HTTP activity sink headers, delivery and warning on rejection",
+          "path": "elixir/apps/molecule_core/test/http_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/http.ex"]
     },
     "@molecule/api-agent-run": {
       "group": "core",
@@ -2678,21 +2686,50 @@
       "source": "packages/api/core/http",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published default HTTP methods, URLs, response data, redirect and timeout errors",
+          "path": "elixir/apps/molecule_core/test/http_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/http.ex"]
     },
     "@molecule/api-http-axios": {
       "group": "bonds",
       "source": "packages/api/bonds/http/axios",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published axios HTTP methods, URLs, response data, redirect and timeout errors",
+          "path": "elixir/apps/molecule_core/test/http_test.exs"
+        },
+        {
+          "mode": "stub-server",
+          "case": "published Axios defaults, ordered interceptors and removal",
+          "path": "elixir/apps/molecule_core/test/http_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/http.ex"]
     },
     "@molecule/api-http-fetch": {
       "group": "bonds",
       "source": "packages/api/bonds/http/fetch",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published fetch HTTP methods, URLs, response data, redirect and timeout errors",
+          "path": "elixir/apps/molecule_core/test/http_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/http.ex"]
     },
     "@molecule/api-http-relay": {
       "group": "bonds",
