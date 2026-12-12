@@ -45,6 +45,7 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
     }
     else if (await Database.EnsureCreatedAsync()) return;
     await EnsureLinks();
+    await EnsureRecovery();
     if (!comments) return;
     // Projects scaffolded before numbering already have a Comments table.
     if (Database.IsSqlite())
@@ -64,6 +65,8 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
   }
   protected override void OnModelCreating(ModelBuilder builder)
   {
+    builder.Entity<Recovery>().HasOne<Account>().WithOne().HasForeignKey<Recovery>(r => r.AccountId).OnDelete(DeleteBehavior.Cascade);
+    builder.Entity<Recovery>().HasIndex(r => r.Digest).IsUnique();
     builder.Entity<Account>().HasIndex(a => a.Email).IsUnique();
     builder.Entity<Account>().HasIndex(a => a.Username).IsUnique();
     builder.Entity<Account>().Property(a => a.PasswordHash).IsConcurrencyToken();

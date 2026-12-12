@@ -73,6 +73,7 @@ public sealed record VectorFilter(string Field, string Operator, System.Text.Jso
 public sealed record VectorQuery(string Collection, double[] Embedding, int TopK = 10, double? MinScore = null, VectorFilter[]? Filter = null);
 public interface IVectorStore
 {
+  Task CreateCollectionAsync(string name, int dimension) => CreateCollectionAsync(name, dimension, "cosine");
   Task CreateCollectionAsync(string name, int dimension, string metric = "cosine");
   Task DeleteCollectionAsync(string name);
   Task<string[]> ListCollectionsAsync();
@@ -80,10 +81,6 @@ public interface IVectorStore
   Task<VectorMatch[]> QueryAsync(VectorQuery query);
   Task<VectorRecord[]> FetchAsync(string collection, string[] ids);
   Task DeleteAsync(string collection, string[] ids);
-  Task<Guid> CreateAsync(string collection);
-  Task UpsertAsync(Guid id, string[] ids, float[][] embeddings);
-  Task<string[]> NearestAsync(Guid id, float[] vector, int limit);
-  Task DropAsync(string collection);
 }
 
 public sealed class UploadRefusedException(string type) : Exception($"Files of type {type} cannot be uploaded.")

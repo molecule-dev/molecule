@@ -310,6 +310,28 @@
     "implementation": ["csharp/Molecule.Api/Chroma.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-vector-store-memory": {
+    "checks": [
+      {
+        "case": "PublishedMemoryMetrics",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/VectorTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/MemoryVectors.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-vector-store-pgvector": {
+    "checks": [
+      {
+        "case": "PublishedPostgresMetrics",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/VectorTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/PgVectors.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-video-generation": {
     "checks": [
       {
@@ -664,6 +686,17 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-email-templates": {
+    "checks": [
+      {
+        "case": "PublishedTemplatesAndTranslations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TemplateTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/EmailTemplates.cs"],
+    "status": "verified"
+  },
   "@molecule/api-emails": {
     "checks": [
       {
@@ -945,6 +978,17 @@
     ],
     "implementation": ["csharp/Molecule.Core/HttpApi.cs"],
     "status": "verified"
+  },
+  "@molecule/api-i18n": {
+    "checks": [
+      {
+        "case": "PublishedTemplatesAndTranslations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TemplateTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Translation.cs"],
+    "status": "partial"
   },
   "@molecule/api-import-export": {
     "checks": [
@@ -1895,12 +1939,19 @@
         "case": "ProductionCookieAndOriginPolicies",
         "mode": "contract",
         "path": "csharp/Molecule.Tests/JwtTests.cs"
+      },
+      {
+        "case": "PublishedAccountRecovery",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/RecoveryTests.cs"
       }
     ],
     "implementation": [
       "csharp/Molecule.Api/SessionPolicy.cs",
       "csharp/Molecule.Api/Sessions.cs",
-      "csharp/Molecule.Api/Users.cs"
+      "csharp/Molecule.Api/Users.cs",
+      "csharp/Molecule.Api/Recovery.cs",
+      "csharp/Molecule.Api/Store.cs"
     ],
     "status": "partial"
   },

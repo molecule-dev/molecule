@@ -49,6 +49,8 @@ public static class BondServices
     services.AddSingleton<AnalyticsApi>();
     services.AddSingleton<Secrets>();
     services.AddSingleton<Emails>();
+    services.AddSingleton<Translation>();
+    services.AddSingleton<EmailTemplates>();
     services.AddSingleton<Cache>();
     services.AddSingleton<QueueApi>();
     services.AddSingleton<Passwords>();

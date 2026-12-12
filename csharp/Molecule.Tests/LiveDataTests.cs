@@ -10,6 +10,7 @@ using System.Text.Json;
 
 namespace Molecule.Tests;
 
+[Collection("pgvector initialization")]
 public sealed class LiveDataTests
 {
   private static string Setting(string name) => Environment.GetEnvironmentVariable("MOLECULE_TEST_" + name) ?? throw new InvalidOperationException($"Set MOLECULE_TEST_{name}");
@@ -42,7 +43,7 @@ public sealed class LiveDataTests
   {
     var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["injected:0"] = "@molecule/api-ai-vector-store-chroma", ["CHROMA_URL"] = Setting("CHROMA") }).Build();
     using var services = new ServiceCollection().AddMolecule().AddProviders(config).BuildServiceProvider();
-    var vector = services.GetRequiredService<Bonds>().Require<IVectorStore>("ai-vector-store");
+    var vector = Assert.IsType<Chroma>(services.GetRequiredService<Bonds>().Require<IVectorStore>("ai-vector-store"));
     var name = NewId();
     var id = await vector.CreateAsync(name);
     try

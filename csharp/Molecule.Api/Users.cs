@@ -9,13 +9,13 @@ public sealed record Credentials(string? Username, string? Email, string? Name, 
 public sealed record PasswordChange(string? CurrentPassword, string? NewPassword);
 public sealed record ProfileChange(string? Name);
 
-public static class Users
+public static partial class Users
 {
-  private static IResult Error(string code, int status = 400)
+  private static IResult Error(string code, int status = 400, string maximum = "1024")
   {
     var errorKey = "user.error." + code;
     var error = Locales.Load("@molecule/api-locales-user")["en"].Messages.GetValueOrDefault(errorKey, errorKey)
-        .Replace("{{min}}", "8").Replace("{{max}}", "1024");
+        .Replace("{{min}}", "8").Replace("{{max}}", maximum);
     return Results.Json(new { errorKey, error }, statusCode: status);
   }
 
@@ -36,10 +36,12 @@ public static class Users
     {
       ctx.HttpContext.Response.Headers.CacheControl = "no-store";
       try { return await next(ctx); }
-      catch (PasswordLengthException) { return Error("passwordTooLong"); }
+      catch (PasswordLengthException) { return Error("passwordTooLong", maximum: "72"); }
     });
     users.MapPost("", Signup);
     users.MapPost("/log-in", Login);
+    users.MapPost("/forgot-password", ForgotPassword);
+    users.MapPost("/reset-password", ResetPassword);
     var secured = users.MapGroup("");
     secured.AddEndpointFilter(async (ctx, next) =>
     {
@@ -51,6 +53,7 @@ public static class Users
       return await next(ctx);
     });
     secured.MapGet("/me", Profile);
+    secured.MapDelete("/{id:guid}", DeleteAccount);
     secured.MapGet("/{id:guid}", Profile);
     secured.MapPatch("/{id:guid}", Update);
     secured.MapPatch("/{id:guid}/password", ChangePassword);

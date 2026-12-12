@@ -30,6 +30,8 @@ internal static class DataBonds
         client.DefaultRequestHeaders.Add("X-TYPESENSE-API-KEY", config.Required("TYPESENSE_API_KEY"));
         return new Typesense(client);
       });
+    if (packages.Contains("@molecule/api-ai-vector-store-memory")) services.AddBondFactory<IVectorStore>("ai-vector-store", _ => new MemoryVectors());
+    if (packages.Contains("@molecule/api-ai-vector-store-pgvector")) services.AddBondFactory<IVectorStore>("ai-vector-store", _ => new PgVectors(config.GetConnectionString("Vectors") ?? config.GetConnectionString("Database") ?? config.Required("DATABASE_URL"), config["PGVECTOR_SCHEMA"] ?? "public", config["PGVECTOR_PREFIX"] ?? "mol_vectors_"));
     if (packages.Contains("@molecule/api-ai-vector-store-chroma"))
       services.AddBondFactory<IVectorStore>("ai-vector-store", sp =>
       {

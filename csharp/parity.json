@@ -1033,7 +1033,15 @@
       "version": "1.0.4",
       "sourceSha256": "93b3b62a83f58ce8575076839236c892bb568178a68805103f35ba2072476696",
       "dependencies": ["@molecule/api-ai-vector-store"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedMemoryMetrics",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/VectorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/MemoryVectors.cs"]
     },
     "@molecule/api-ai-vector-store-pgvector": {
       "group": "bonds",
@@ -1041,7 +1049,15 @@
       "version": "1.0.5",
       "sourceSha256": "7dd486ad23c01cd50b777cb704b4e2c6fc9bb6b57662babbcc7128940c41183c",
       "dependencies": ["@molecule/api-ai-vector-store"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedPostgresMetrics",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/VectorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/PgVectors.cs"]
     },
     "@molecule/api-ai-vector-store-pinecone": {
       "group": "bonds",
@@ -2139,7 +2155,15 @@
       "version": "1.0.5",
       "sourceSha256": "8e8d8f38120da2f3d04894b2de7dc49b7dd0fd4d243b6f33d11ef10db8e9e36d",
       "dependencies": ["@molecule/api-emails", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedTemplatesAndTranslations",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TemplateTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/EmailTemplates.cs"]
     },
     "@molecule/api-emails": {
       "group": "core",
@@ -2852,7 +2876,15 @@
       "version": "1.0.7",
       "sourceSha256": "5940acf31c1d818dfdafb53265f6bd55cf60870315ea84ade05d9d50ba9ae943",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedTemplatesAndTranslations",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TemplateTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Translation.cs"]
     },
     "@molecule/api-i18n-simple": {
       "group": "bonds",
@@ -5739,12 +5771,19 @@
           "case": "ProductionCookieAndOriginPolicies",
           "mode": "contract",
           "path": "csharp/Molecule.Tests/JwtTests.cs"
+        },
+        {
+          "case": "PublishedAccountRecovery",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/RecoveryTests.cs"
         }
       ],
       "implementation": [
         "csharp/Molecule.Api/SessionPolicy.cs",
         "csharp/Molecule.Api/Sessions.cs",
-        "csharp/Molecule.Api/Users.cs"
+        "csharp/Molecule.Api/Users.cs",
+        "csharp/Molecule.Api/Recovery.cs",
+        "csharp/Molecule.Api/Store.cs"
       ]
     },
     "@molecule/api-resource-version-history": {
