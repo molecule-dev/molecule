@@ -4786,5 +4786,25 @@
         "case": "RailsTest#test_reputation"
       }
     ]
+  },
+  "@molecule/api-streak": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/rails/streak.rb",
+      "lib/molecule/rails/streaks_controller.rb",
+      "lib/molecule/rails.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/streak_test.rb",
+        "case": "RailsTest#test_streak_service"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/streak_test.rb",
+        "case": "RailsTest#test_streak_routes"
+      }
+    ]
   }
 }

@@ -4762,7 +4762,7 @@
       "@molecule/api-logger",
       "@molecule/api-resource"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-resource-subscriber": {
     "group": "resources",

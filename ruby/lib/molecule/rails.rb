@@ -22,6 +22,7 @@ require_relative 'rails/addresses_controller'
 require_relative 'rails/wiki_pages_controller'
 require_relative 'rails/notification_preferences_controller'
 require_relative 'rails/reputation_controller'
+require_relative 'rails/streaks_controller'
 require_relative 'rails/reactions_controller'
 
 Molecule::Engine.routes.append do
@@ -130,4 +131,10 @@ end
 Molecule::Engine.routes.append do
   get '/users/:id/reputation', to: 'molecule/reputation#score'
   get '/users/:id/badges', to: 'molecule/reputation#badges'
+end
+
+Molecule::Engine.routes.append do
+  get '/streaks/:activity_kind', to: 'molecule/streaks#show'
+  post '/streaks/:activity_kind', to: 'molecule/streaks#record'
+  post '/streaks/:activity_kind/freeze', to: 'molecule/streaks#consume'
 end
