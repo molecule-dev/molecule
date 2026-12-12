@@ -33,7 +33,11 @@ public sealed class Config(Bonds bonds)
   };
   public double? GetNumber(string key, double? fallback = null)
   {
-    var value = Get(key)?.Trim();
+    return ParseNumber(Get(key), fallback);
+  }
+  internal static double? ParseNumber(string? raw, double? fallback = null)
+  {
+    var value = raw?.Trim();
     if (value == null) return fallback;
     if (value.Length == 0) return 0;
     var radix = value.Length > 2 && value[0] == '0' ? char.ToLowerInvariant(value[1]) switch { 'x' => 16, 'o' => 8, 'b' => 2, _ => 0 } : 0;
@@ -48,6 +52,7 @@ public sealed class Config(Bonds bonds)
       }
       return result;
     }
+    if (value.EndsWith("Infinity", StringComparison.OrdinalIgnoreCase) && value is not ("Infinity" or "-Infinity" or "+Infinity")) return fallback;
     return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && !double.IsNaN(number) ? number : fallback;
   }
   public JsonNode? GetJson(string key, JsonNode? fallback = null)

@@ -29,6 +29,8 @@ public sealed class SimpleTranslator : ITranslator
     AddLocale(new(current, current));
   }
   public string GetLocale() { lock (locales) return current; }
+  internal string? Lookup(string code, string key) { lock (locales) return GetNestedValue(translations.GetValueOrDefault(code), key); }
+  internal void Replace(LocaleConfig config) { lock (locales) { AddLocale(config); translations[config.Code] = new(); } }
   public void SetLocale(string locale)
   {
     lock (locales)

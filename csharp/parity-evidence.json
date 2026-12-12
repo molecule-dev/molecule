@@ -906,6 +906,20 @@
     "implementation": ["csharp/Molecule.Core/Config.cs"],
     "status": "verified"
   },
+  "@molecule/api-config-env": {
+    "checks": [
+      {
+        "case": "PublishedConfigurationAndPermissions",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/AccessTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Config.cs",
+      "csharp/Molecule.Core/EnvironmentConfig.cs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-content": {
     "checks": [
       {
@@ -1511,6 +1525,21 @@
     "implementation": ["csharp/Molecule.Core/Translation.cs"],
     "status": "partial"
   },
+  "@molecule/api-i18n-simple": {
+    "checks": [
+      {
+        "case": "PublishedCardinalsAndNestedTranslations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/SimpleLocaleTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Translation.cs",
+      "csharp/Molecule.Core/LocaleTranslator.cs",
+      "csharp/Molecule.Core/CardinalRules.g.cs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-image": {
     "checks": [
       {
@@ -1591,6 +1620,20 @@
       }
     ],
     "implementation": ["csharp/Molecule.Api/RsaSessionTokens.cs"],
+    "status": "partial"
+  },
+  "@molecule/api-jwt-webcrypto": {
+    "checks": [
+      {
+        "case": "PublishedWebCryptoSignatureAndClaims",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/WebJwtTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/SessionTokens.cs",
+      "csharp/Molecule.Api/WebCryptoJwt.cs"
+    ],
     "status": "partial"
   },
   "@molecule/api-kyc": {
@@ -2706,6 +2749,17 @@
       "csharp/Molecule.Core/Delegates.g.cs",
       "csharp/Molecule.Core/ProviderFacade.cs"
     ],
+    "status": "verified"
+  },
+  "@molecule/api-permissions-custom": {
+    "checks": [
+      {
+        "case": "PublishedConfigurationAndPermissions",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/AccessTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/CustomPermissions.cs"],
     "status": "verified"
   },
   "@molecule/api-process-lifecycle": {

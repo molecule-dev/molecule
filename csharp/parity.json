@@ -2063,7 +2063,18 @@
       "version": "1.1.0",
       "sourceSha256": "b3656b942ca267b82ef16a4e43497408f45ad609eb7736085b725485fc242d74",
       "dependencies": ["@molecule/api-config", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedConfigurationAndPermissions",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/AccessTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Config.cs",
+        "csharp/Molecule.Core/EnvironmentConfig.cs"
+      ]
     },
     "@molecule/api-content": {
       "group": "core",
@@ -3325,7 +3336,19 @@
       "version": "1.0.4",
       "sourceSha256": "d25819ff5c69974313cc4b9622ea1652e3227fa67071356e79980d82600747d8",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedCardinalsAndNestedTranslations",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/SimpleLocaleTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Translation.cs",
+        "csharp/Molecule.Core/LocaleTranslator.cs",
+        "csharp/Molecule.Core/CardinalRules.g.cs"
+      ]
     },
     "@molecule/api-image": {
       "group": "core",
@@ -3498,7 +3521,18 @@
       "version": "1.0.0",
       "sourceSha256": "1bef1d379c85f9104bf820a5d33eacffa0e45d54575f261638bf6c43f924d392",
       "dependencies": ["@molecule/api-jwt"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedWebCryptoSignatureAndClaims",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/WebJwtTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/SessionTokens.cs",
+        "csharp/Molecule.Api/WebCryptoJwt.cs"
+      ]
     },
     "@molecule/api-kyc": {
       "group": "core",
@@ -5486,7 +5520,15 @@
       "version": "1.0.5",
       "sourceSha256": "182abe0303ebd50a08d2aa852a0173768c3e00ad1d96dac76f7293cbf0c7b0fa",
       "dependencies": ["@molecule/api-permissions"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedConfigurationAndPermissions",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/AccessTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CustomPermissions.cs"]
     },
     "@molecule/api-process-lifecycle": {
       "group": "core",

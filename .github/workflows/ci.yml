@@ -815,6 +815,7 @@ jobs:
       - run: python3 scripts/sync-providers.py --check
       - run: node scripts/sync-secret-definitions.mjs --check
       - run: node scripts/sync-ai-prompts.mjs --check
+      - run: node scripts/sync-plurals.mjs --check
       - run: node scripts/sync-catalogs.mjs --check
       - run: dotnet format --verify-no-changes
       - run: dotnet build -warnaserror

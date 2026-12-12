@@ -11,6 +11,8 @@ public static class ProviderRegistration
     services.AddHttpClient(string.Empty).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
     var packages = config.GetSection("injected").Get<string[]>() ?? [];
     services.RegisterDataServices(config, packages);
+    if (packages.Contains("@molecule/api-jwt-webcrypto")) services.AddBondFactory<ISessionTokens>("jwt", sp => new WebCryptoJwt(config.Required("JWT_SECRET"), config.GetValue("JWT_EXPIRES_TIME", 604800), sp.GetRequiredService<TimeProvider>()));
+    else services.AddBondFactory<ISessionTokens>("jwt", sp => ActivatorUtilities.CreateInstance<RsaSessionTokens>(sp));
     if (packages.Contains("@molecule/api-cache-redis") || packages.Contains("@molecule/api-rate-limit-redis"))
       services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(config["REDIS_CONNECTION"] ?? "localhost:6379"));
     services.AddSingleton(new InstalledBonds(packages));
@@ -86,6 +88,12 @@ public static class ProviderRegistration
       }
       switch (package)
       {
+        case "@molecule/api-i18n-simple":
+          services.AddBond<ITranslator>("i18n", new LocaleTranslator()); break;
+        case "@molecule/api-config-env":
+          services.AddBondFactory<IConfigProvider>("config", _ => new EnvironmentConfig(Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>().ToDictionary(pair => (string)pair.Key, pair => (string?)pair.Value))); break;
+        case "@molecule/api-permissions-custom":
+          services.AddBond<Molecule.Core.Delegates.IPermissionsProvider>("permissions", new CustomPermissions()); break;
         case "@molecule/api-encryption-aes":
         case "@molecule/api-encryption-webcrypto":
           services.AddBondFactory<Molecule.Core.Delegates.IEncryptionProvider>("encryption", _ =>
