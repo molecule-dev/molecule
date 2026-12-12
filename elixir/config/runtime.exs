@@ -18,6 +18,9 @@ database =
       {Molecule.Database.SQLite,
        [database: filename, pool_size: 2, journal_mode: :delete, busy_timeout: 5000, log: false]}
 
+    "mysql" ->
+      {Molecule.Database.MySQL, [url: System.fetch_env!("MYSQL_URL"), log: false]}
+
     "postgresql" ->
       {Molecule.Database.PostgreSQL, [url: System.fetch_env!("DATABASE_URL"), log: false]}
   end

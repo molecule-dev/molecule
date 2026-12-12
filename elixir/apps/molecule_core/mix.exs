@@ -32,6 +32,7 @@ defmodule MoleculeCore.MixProject do
       {:ecto_sql, "~> 3.15"},
       {:ecto_sqlite3, "~> 0.27.0"},
       {:postgrex, "~> 0.21"},
+      {:myxql, "~> 0.8"},
       {:bcrypt_elixir, "~> 3.3"},
       {:jose, "~> 1.11"},
       {:jason, "~> 1.4"},

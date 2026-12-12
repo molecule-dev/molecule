@@ -710,7 +710,15 @@
       "source": "packages/api/bonds/ai-vector-store/chroma",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-ai-vector-store"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "Chroma ranks the closest vector first",
+          "path": "elixir/apps/molecule_core/test/storage_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/storage.ex"]
     },
     "@molecule/api-ai-vector-store-memory": {
       "group": "bonds",
@@ -724,7 +732,15 @@
       "source": "packages/api/bonds/ai-vector-store/pgvector",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-ai-vector-store"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "pgvector upserts and cosine ordering respect namespaces",
+          "path": "elixir/apps/molecule_core/test/database_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/database.ex"]
     },
     "@molecule/api-ai-vector-store-pinecone": {
       "group": "bonds",
@@ -1409,7 +1425,15 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "MySQL binds parameters and rolls back transactional writes",
+          "path": "elixir/apps/molecule_core/test/database_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/database.ex"]
     },
     "@molecule/api-database-pglite": {
       "group": "bonds",
@@ -1433,7 +1457,15 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "pgvector upserts and cosine ordering respect namespaces",
+          "path": "elixir/apps/molecule_core/test/database_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/database.ex"]
     },
     "@molecule/api-database-remote": {
       "group": "utilities",
@@ -4499,7 +4531,15 @@
       "source": "packages/api/bonds/search/meilisearch",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-search", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "Molecule.Search.Meilisearch indexes and searches a document",
+          "path": "elixir/apps/molecule_core/test/storage_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/search.ex"]
     },
     "@molecule/api-search-postgres": {
       "group": "bonds",
@@ -4520,7 +4560,15 @@
       "source": "packages/api/bonds/search/typesense",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-search", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "Molecule.Search.Typesense indexes and searches a document",
+          "path": "elixir/apps/molecule_core/test/storage_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/search.ex"]
     },
     "@molecule/api-secrets": {
       "group": "core",
@@ -4895,7 +4943,15 @@
         "@molecule/api-secrets",
         "@molecule/api-uploads"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "signed MinIO object round trip preserves binary content",
+          "path": "elixir/apps/molecule_core/test/storage_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/storage.ex"]
     },
     "@molecule/api-upstream-balancer": {
       "group": "core",
