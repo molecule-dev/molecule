@@ -31,6 +31,7 @@ defmodule MoleculeWeb.Router do
     get("/users/:id", AccountController, :read)
     delete("/users/:id", AccountController, :delete)
     patch("/users/:id", AccountController, :update)
+    post("/users/:id/verify-two-factor", AccountController, :factor)
     patch("/users/:id/password", AccountController, :password)
   end
 

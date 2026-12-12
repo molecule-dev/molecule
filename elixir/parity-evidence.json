@@ -2225,12 +2225,19 @@
     "implementation": [
       "elixir/apps/molecule_core/lib/accounts.ex",
       "elixir/apps/molecule_web/lib/accounts.ex",
-      "elixir/apps/molecule_web/lib/router.ex"
+      "elixir/apps/molecule_web/lib/router.ex",
+      "elixir/apps/molecule_core/lib/factors.ex",
+      "elixir/apps/molecule_core/lib/database.ex"
     ],
     "checks": [
       {
         "mode": "contract",
         "case": "published user read and delete enforce self access and revoke all devices",
+        "path": "elixir/apps/molecule_web/test/account_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published two-factor actions, single-use login, concurrent replay and disable",
         "path": "elixir/apps/molecule_web/test/account_test.exs"
       }
     ]

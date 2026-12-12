@@ -81,6 +81,79 @@ defmodule MoleculeWeb.AccountTest do
     end
   end
 
+  defmodule ClockProvider do
+    @behaviour Molecule.TwoFactor
+    alias Molecule.TwoFactor.TOTP
+    @impl true
+    def generate_secret(opts), do: opts["secret"]
+    @impl true
+    def get_urls(_, params), do: TOTP.get_urls([], params)
+    @impl true
+    def verify(opts, params), do: TOTP.verify([clock: fn :second -> opts["epoch"] end], params)
+  end
+
+  test "published two-factor actions, single-use login, concurrent replay and disable" do
+    {raw, 0} = System.cmd("node", [Path.expand("../../../reference/factors.mjs", __DIR__)])
+    ref = Jason.decode!(raw)
+    on_exit(fn -> Molecule.Bond.unbond("two-factor") end)
+    Molecule.TwoFactor.set_provider(ClockProvider, ref)
+
+    credentials = %{
+      email: Ecto.UUID.generate() <> "@example.test",
+      password: Ecto.UUID.generate()
+    }
+
+    signup = request(:post, "/api/users", credentials)
+    first = signup.resp_cookies["token"].value
+    id = Jason.decode!(signup.resp_body)["props"]["id"]
+    path = "/api" <> String.replace(ref["route"]["path"], ":id", id)
+    assert ref["route"]["method"] == "post"
+
+    for [body, expected] <- ref["cases"] do
+      response = request(:post, path, body, first)
+      assert response.status == expected["statusCode"]
+      actual = Jason.decode!(response.resp_body)
+
+      if body["action"] == "setup" do
+        assert response.status == 200
+        assert actual["keyUrl"] == String.replace(expected["body"]["keyUrl"], "demo", id)
+        assert actual["secret"] == expected["body"]["secret"]
+        assert "data:image/png;base64," <> _ = actual["QRImageUrl"]
+      else
+        assert actual == expected["body"]
+      end
+    end
+
+    me = request(:get, "/api/users/me", %{}, first)
+
+    assert %{"twoFactorEnabled" => true, "hasPendingTwoFactor" => false} =
+             Jason.decode!(me.resp_body)
+
+    refute String.contains?(me.resp_body, ref["secret"])
+    login = fn attrs -> request(:post, "/api/users/log-in", attrs) end
+    challenge = login.(credentials)
+    assert challenge.status == 206
+    assert Jason.decode!(challenge.resp_body) == %{"twoFactorRequired" => true}
+    assert challenge.resp_cookies == %{}
+    [used, fresh, disable] = ref["codes"]
+    assert login.(Map.put(credentials, :twoFactorToken, used)).status == 403
+
+    statuses =
+      1..2
+      |> Task.async_stream(
+        fn _ -> login.(Map.put(credentials, :twoFactorToken, fresh)).status end,
+        timeout: 30_000
+      )
+      |> Enum.map(fn {:ok, status} -> status end)
+      |> Enum.sort()
+
+    assert statuses == [200, 403]
+    Molecule.TwoFactor.set_provider(ClockProvider, Map.update!(ref, "epoch", &(&1 + 60)))
+    disabled = request(:post, path, %{action: "disable", token: disable}, first)
+    assert Jason.decode!(disabled.resp_body) == %{"twoFactorEnabled" => false}
+    assert login.(credentials).status == 200
+  end
+
   test "deny cross-origin browser writes and short passwords" do
     rejected =
       conn(:post, "/api/users", "{}")

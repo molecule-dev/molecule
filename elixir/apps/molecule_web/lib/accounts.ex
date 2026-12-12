@@ -134,21 +134,39 @@ defmodule MoleculeWeb.AccountController do
     |> json(%{props: user, user: user, accessToken: token})
   end
 
+  defp respond(conn, :challenge, _),
+    do: conn |> put_status(206) |> json(%{twoFactorRequired: true})
+
   defp respond(conn, {:error, reason}, _), do: error(conn, reason)
 
   def me(conn, _) do
     user = Accounts.public(conn.assigns.user)
-    body = %{props: user, user: user, twoFactorEnabled: false, hasPendingTwoFactor: false}
+    body = Map.merge(%{props: user, user: user}, Accounts.Factors.status(conn.assigns.user))
     token = conn.assigns.header_token
     json(conn, if(token, do: Map.put(body, :accessToken, token), else: body))
   end
 
   def read(conn, _) do
-    json(conn, %{
-      props: Accounts.public(conn.assigns.user),
-      twoFactorEnabled: false,
-      hasPendingTwoFactor: false
-    })
+    user = conn.assigns.user
+    json(conn, Map.put(Accounts.Factors.status(user), :props, Accounts.public(user)))
+  end
+
+  def factor(conn, _) do
+    user = conn.assigns.user
+
+    cond do
+      not Molecule.TwoFactor.has_provider?() ->
+        send_resp(conn, 404, "")
+
+      MoleculeWeb.Limits.take({:factor, user.id}, 10) < 0 ->
+        send_resp(conn, 429, "")
+
+      true ->
+        case Accounts.Factors.change(user, conn.body_params) do
+          {:ok, body} -> json(conn, body)
+          {:error, reason} -> error(conn, reason)
+        end
+    end
   end
 
   def delete(conn, _) do

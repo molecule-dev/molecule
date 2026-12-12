@@ -61,7 +61,15 @@ defmodule Molecule.Database do
           {Ecto.Migrator,
            repos: [repo],
            migrator: fn r, d, o ->
-             Ecto.Migrator.run(r, [{2_026_121_201, Molecule.Database.AccountsMigration}], d, o)
+             Ecto.Migrator.run(
+               r,
+               [
+                 {2_026_121_201, Molecule.Database.AccountsMigration},
+                 {2_026_121_202, Molecule.Database.FactorMigration}
+               ],
+               d,
+               o
+             )
            end}
         ]
     end

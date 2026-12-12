@@ -4,6 +4,9 @@ defmodule Molecule.Accounts.User do
   schema "molecule_users" do
     field(:email, :string)
     field(:name, :string)
+    field(:pending_factor, :string, redact: true)
+    field(:active_factor, :string, redact: true)
+    field(:last_factor_step, :integer, redact: true)
     field(:password_hash, :string, redact: true)
     timestamps(type: :utc_datetime_usec)
   end
@@ -93,7 +96,8 @@ defmodule Molecule.Accounts do
         {:error, {403, "invalidCredentials"}}
 
       Password.compare(attrs["password"], user.password_hash) ->
-        {:ok, open(user)}
+        with :ok <- Molecule.Accounts.Factors.authenticate(user, attrs["twoFactorToken"]),
+             do: {:ok, open(user)}
 
       true ->
         {:error, {403, "invalidCredentials"}}
