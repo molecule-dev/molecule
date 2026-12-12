@@ -2621,5 +2621,21 @@
         "case": "CorsTest#test_hono"
       }
     ]
+  },
+  "@molecule/api-middleware-validation": {
+    "status": "verified",
+    "implementation": ["lib/molecule/middleware/validation.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/request_validation_test.rb",
+        "case": "RequestValidationTest#test_responses"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/request_validation_test.rb",
+        "case": "RequestValidationTest#test_requests"
+      }
+    ]
   }
 }

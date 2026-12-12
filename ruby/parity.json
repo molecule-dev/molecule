@@ -4053,7 +4053,7 @@
     "version": "1.2.0",
     "sha256": "01952c19d0b8d2f231296be347b973ba5706d19ba8756fbc8a1f53b94638abc9",
     "dependencies": ["@molecule/api-i18n", "@molecule/api-resource"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-resource-activity-feed": {
     "group": "resources",
