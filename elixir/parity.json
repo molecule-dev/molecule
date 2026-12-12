@@ -1629,7 +1629,14 @@
       "source": "packages/api/utilities/animation-renderer",
       "version": "1.0.7",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/animation_renderer_test.exs",
+          "case": "published animation interpolation, snapshots, Lottie output, queue and request validation"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/animation_renderer.ex"]
     },
     "@molecule/api-audio-render": {
       "group": "utilities",
@@ -1700,7 +1707,14 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_web/test/billing_routes_test.exs",
+          "case": "published billing routes defineTiers, /tiers, /status, /checkout, /cancel and open-redirect guard"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_web/lib/billing_routes.ex"]
     },
     "@molecule/api-bond": {
       "group": "infrastructure",
@@ -2069,7 +2083,14 @@
         "@molecule/api-http",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/calendars_test.exs",
+          "case": "published Google Calendar CRUD, 401 token refresh and free-slot computation"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/calendars.ex"]
     },
     "@molecule/api-calendar-microsoft": {
       "group": "bonds",
@@ -2081,7 +2102,14 @@
         "@molecule/api-http",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/calendars_test.exs",
+          "case": "published Microsoft Graph Calendar CRUD, schedule lookup and free-slot computation"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/calendars.ex"]
     },
     "@molecule/api-canvas-render": {
       "group": "utilities",
@@ -2129,42 +2157,87 @@
       "source": "packages/api/bonds/channel/discord",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/channels_test.exs",
+          "case": "published Discord channel sends, Ed25519 webhook verification and inbound parsing"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/channels.ex"]
     },
     "@molecule/api-channel-messenger": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/messenger",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/channels_test.exs",
+          "case": "published Messenger channel sends, HMAC verification and inbound parsing"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/channels.ex"]
     },
     "@molecule/api-channel-slack": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/slack",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/channels_test.exs",
+          "case": "published Slack channel sends, signing verification and slash/event inbound parsing"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/channels.ex"]
     },
     "@molecule/api-channel-telegram": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/telegram",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/channels_test.exs",
+          "case": "published Telegram channel sends, secret header verification and update parsing"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/channels.ex"]
     },
     "@molecule/api-channel-whatsapp": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/whatsapp",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/channels_test.exs",
+          "case": "published WhatsApp channel sends, HMAC verification and Cloud API webhook parsing"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/channels.ex"]
     },
     "@molecule/api-ci-github-actions": {
       "group": "ci",
       "source": "packages/api/ci/github-actions",
       "version": "1.1.1",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/ci_github_actions_test.exs",
+          "case": "published GitHub Actions workflow templates, step builders and YAML serialization"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ci_github_actions.ex",
+        "elixir/apps/molecule_core/priv/workflows.json"
+      ]
     },
     "@molecule/api-code-sandbox": {
       "group": "core",
@@ -2829,7 +2902,14 @@
       "source": "packages/api/bonds/emails-inbound/agentmail",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-emails-inbound", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
+          "case": "published AgentMail inbound webhook signature, parsing and reply parity"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/emails_inbound.ex"]
     },
     "@molecule/api-emails-inbound-mailgun": {
       "group": "bonds",
@@ -2840,7 +2920,14 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
+          "case": "published Mailgun inbound HMAC verification and form parsing parity"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/emails_inbound.ex"]
     },
     "@molecule/api-emails-inbound-ses": {
       "group": "bonds",
@@ -2851,7 +2938,14 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
+          "case": "published SES inbound SNS canonical string, cert URL guard and notification parsing"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/emails_inbound.ex"]
     },
     "@molecule/api-emails-mailgun": {
       "group": "bonds",
@@ -2965,7 +3059,14 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
+          "case": "published SES outbound SigV4 MIME delivery and error normalization"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/emails_inbound.ex"]
     },
     "@molecule/api-encryption": {
       "group": "core",
@@ -3161,7 +3262,14 @@
         "@molecule/api-error-tracking",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
+          "case": "published Sentry no-op/envelope, HelloSign webhooks, HTTP Relay and Stripe Identity KYC"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/misc_http_bonds.ex"]
     },
     "@molecule/api-esign": {
       "group": "core",
@@ -3187,7 +3295,14 @@
       "source": "packages/api/bonds/esign/hellosign",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-bond", "@molecule/api-esign", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
+          "case": "published Sentry no-op/envelope, HelloSign webhooks, HTTP Relay and Stripe Identity KYC"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/misc_http_bonds.ex"]
     },
     "@molecule/api-export-pptx": {
       "group": "utilities",
@@ -3342,7 +3457,14 @@
       "source": "packages/api/bonds/flights/amadeus",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-flights", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
+          "case": "published Amadeus flights, hotels and travel search/pricing parity"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/amadeus.ex"]
     },
     "@molecule/api-formula-engine": {
       "group": "utilities",
@@ -3622,7 +3744,14 @@
       "source": "packages/api/bonds/hotels/amadeus",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-hotels", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
+          "case": "published Amadeus flights, hotels and travel search/pricing parity"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/amadeus.ex"]
     },
     "@molecule/api-http": {
       "group": "core",
@@ -3679,7 +3808,14 @@
       "source": "packages/api/bonds/http/relay",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-http", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
+          "case": "published Sentry no-op/envelope, HelloSign webhooks, HTTP Relay and Stripe Identity KYC"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/misc_http_bonds.ex"]
     },
     "@molecule/api-i18n": {
       "group": "core",
@@ -3962,7 +4098,14 @@
       "source": "packages/api/bonds/kyc/stripe-identity",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-bond", "@molecule/api-kyc", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
+          "case": "published Sentry no-op/envelope, HelloSign webhooks, HTTP Relay and Stripe Identity KYC"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/misc_http_bonds.ex"]
     },
     "@molecule/api-leaderboard": {
       "group": "utilities",
@@ -5386,7 +5529,14 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
+          "case": "published Apple OAuth authorize URL, ES256 client secret, JWKS RS256 ID-token verify"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/oauth_bonds.ex"]
     },
     "@molecule/api-oauth-client": {
       "group": "core",
@@ -5412,7 +5562,14 @@
       "source": "packages/api/bonds/oauth-client/generic",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-oauth-client"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
+          "case": "published generic OAuth client auth URL, Basic header token exchange and resource calls"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/oauth_bonds.ex"]
     },
     "@molecule/api-oauth-discord": {
       "group": "bonds",
@@ -5551,7 +5708,14 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
+          "case": "published Microsoft OAuth authorize URL, tenant-pinned RS256 verify and Graph profile"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/oauth_bonds.ex"]
     },
     "@molecule/api-oauth-slack": {
       "group": "bonds",
@@ -5791,14 +5955,28 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/payments_billing_test.exs",
+          "case": "published Apple payments status descriptions, subscription normalization and verifyReceipt"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"]
     },
     "@molecule/api-payments-capture": {
       "group": "bonds",
       "source": "packages/api/bonds/payments/capture",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-payments"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/payments_billing_test.exs",
+          "case": "published Payments Capture in-memory checkout, verifySubscription and signed webhooks"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"]
     },
     "@molecule/api-payments-google": {
       "group": "bonds",
@@ -5810,14 +5988,28 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/payments_billing_test.exs",
+          "case": "published Google Play billing normalization, verifyPurchase and RTDN parsing"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"]
     },
     "@molecule/api-payments-paypal": {
       "group": "bonds",
       "source": "packages/api/bonds/payments/paypal",
       "version": "1.0.11",
       "dependencies": ["@molecule/api-bond", "@molecule/api-payments", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/payments_billing_test.exs",
+          "case": "published PayPal OAuth2 token, status mapping and verifySubscription"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"]
     },
     "@molecule/api-payments-revenuecat": {
       "group": "bonds",
@@ -5829,7 +6021,14 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/payments_billing_test.exs",
+          "case": "published RevenueCat subscriber lookup, normalization and HMAC webhook parsing"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"]
     },
     "@molecule/api-payments-stripe": {
       "group": "bonds",
@@ -5844,14 +6043,31 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/payments_billing_test.exs",
+          "case": "published Stripe subscription normalization, webhook signing, off-session charge and Connect"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"]
     },
     "@molecule/api-payroll-tax-us": {
       "group": "utilities",
       "source": "packages/api/utilities/payroll-tax-us",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/payroll_tax_us_test.exs",
+          "case": "published US payroll tax 22,400-case SHA-256 contract, helpers and state registry"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/payroll_tax_us.ex",
+        "elixir/apps/molecule_core/priv/payroll-tax.json"
+      ]
     },
     "@molecule/api-pdf": {
       "group": "core",
@@ -6129,7 +6345,14 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
+          "case": "published FCM message builder, RS256 token exchange and 410 UNREGISTERED normalization"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/push_bonds.ex"]
     },
     "@molecule/api-push-notifications-molecule": {
       "group": "bonds",
@@ -6165,14 +6388,28 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
+          "case": "published Web Push VAPID keygen, ES256 auth header and RFC 8291 aes128gcm send"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/push_bonds.ex"]
     },
     "@molecule/api-qr-code": {
       "group": "utilities",
       "source": "packages/api/utilities/qr-code",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/qr_code_test.exs",
+          "case": "published QR code SVG, PNG, dataUrl, color parsing and HTTP handler contracts"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/qr_code.ex"]
     },
     "@molecule/api-queue": {
       "group": "core",
@@ -7700,14 +7937,28 @@
       "source": "packages/api/bonds/shipping/easypost",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-secrets", "@molecule/api-shipping"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
+          "case": "published EasyPost and Shippo carrier lists, unit conversion and shipment quoting"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/shipping.ex"]
     },
     "@molecule/api-shipping-shippo": {
       "group": "bonds",
       "source": "packages/api/bonds/shipping/shippo",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-secrets", "@molecule/api-shipping"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
+          "case": "published EasyPost and Shippo carrier lists, unit conversion and shipment quoting"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/shipping.ex"]
     },
     "@molecule/api-sitemap": {
       "group": "core",
@@ -8073,7 +8324,14 @@
       "source": "packages/api/bonds/travel/amadeus",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-travel"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
+          "case": "published Amadeus flights, hotels and travel search/pricing parity"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/amadeus.ex"]
     },
     "@molecule/api-two-factor": {
       "group": "core",
@@ -8367,7 +8625,14 @@
       "source": "packages/api/bonds/video-meetings/zoom",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-video-meetings"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
+          "case": "published Zoom meetings, Daily.co rooms and LiveKit rooms/JWT tokens"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/video_bonds.ex"]
     },
     "@molecule/api-video-render": {
       "group": "utilities",
@@ -8400,14 +8665,28 @@
       "source": "packages/api/bonds/video-rooms/daily-co",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-video-rooms"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
+          "case": "published Zoom meetings, Daily.co rooms and LiveKit rooms/JWT tokens"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/video_bonds.ex"]
     },
     "@molecule/api-video-rooms-livekit": {
       "group": "bonds",
       "source": "packages/api/bonds/video-rooms/livekit",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-video-rooms"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
+          "case": "published Zoom meetings, Daily.co rooms and LiveKit rooms/JWT tokens"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/video_bonds.ex"]
     },
     "@molecule/api-wallet-pass": {
       "group": "utilities",
@@ -8444,7 +8723,14 @@
         "@molecule/api-secrets",
         "@molecule/api-wearable"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
+          "case": "published Fitbit and Oura wearable normalizers and hypnogram decoding"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/wearables.ex"]
     },
     "@molecule/api-wearable-oura": {
       "group": "bonds",
@@ -8456,7 +8742,14 @@
         "@molecule/api-secrets",
         "@molecule/api-wearable"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
+          "case": "published Fitbit and Oura wearable normalizers and hypnogram decoding"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/wearables.ex"]
     },
     "@molecule/api-weather": {
       "group": "core",
