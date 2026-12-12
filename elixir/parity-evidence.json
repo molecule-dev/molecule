@@ -2706,5 +2706,30 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-encryption-aes": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/aes.ex",
+      "elixir/apps/molecule_core/lib/chunked.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published aes exchanges authenticated ciphertext, hashes and rotated keys",
+        "path": "elixir/apps/molecule_core/test/aes_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-encryption-webcrypto": {
+    "implementation": ["elixir/apps/molecule_core/lib/aes.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published webcrypto exchanges authenticated ciphertext, hashes and rotated keys",
+        "path": "elixir/apps/molecule_core/test/aes_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

@@ -1,7 +1,7 @@
 defmodule Molecule.Encryption do
   use Molecule.Provider, "encryption"
-  @callback encrypt_stream(term(), keyword()) :: Enumerable.t()
-  @callback decrypt_stream(term(), keyword()) :: Enumerable.t()
+  @callback encrypt_stream(term(), keyword()) :: (Enumerable.t() -> Enumerable.t())
+  @callback decrypt_stream(term(), keyword()) :: (Enumerable.t() -> Enumerable.t())
   @optional_callbacks encrypt_stream: 2, decrypt_stream: 2
   @codes ~w(bad-header unknown-key-version unknown-key auth truncated overflow internal)
   defmodule StreamError do

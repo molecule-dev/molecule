@@ -2195,14 +2195,33 @@
       "source": "packages/api/bonds/encryption/aes",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-encryption", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published aes exchanges authenticated ciphertext, hashes and rotated keys",
+          "path": "elixir/apps/molecule_core/test/aes_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/aes.ex",
+        "elixir/apps/molecule_core/lib/chunked.ex"
+      ]
     },
     "@molecule/api-encryption-webcrypto": {
       "group": "bonds",
       "source": "packages/api/bonds/encryption/webcrypto",
       "version": "1.0.0",
       "dependencies": ["@molecule/api-encryption"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published webcrypto exchanges authenticated ciphertext, hashes and rotated keys",
+          "path": "elixir/apps/molecule_core/test/aes_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/aes.ex"]
     },
     "@molecule/api-entitlements": {
       "group": "core",
