@@ -3132,13 +3132,18 @@
     ]
   },
   "@molecule/api-quiz-grading": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/QuizGrading.java"],
     "checks": [
       {
         "mode": "contract",
         "case": "publishedGrading",
         "path": "java/core/src/test/java/dev/molecule/QuizTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedGrading",
+        "path": "java/core/src/test/java/dev/molecule/QuizGradingTest.java"
       }
     ]
   },
@@ -3519,6 +3524,17 @@
       }
     ]
   },
+  "@molecule/api-semantic-search": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SemanticSearch.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSearch",
+        "path": "java/core/src/test/java/dev/molecule/SemanticSearchTest.java"
+      }
+    ]
+  },
   "@molecule/api-shipping": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Shipping.java"],
@@ -3637,6 +3653,17 @@
         "mode": "contract",
         "case": "publishedRegistries",
         "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-staging-state": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/StagingState.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "stateExchange",
+        "path": "java/core/src/test/java/dev/molecule/StagingStateTest.java"
       }
     ]
   },

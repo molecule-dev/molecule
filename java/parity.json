@@ -5662,12 +5662,17 @@
       "source": "packages/api/utilities/quiz-grading",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "case": "publishedGrading",
           "path": "java/core/src/test/java/dev/molecule/QuizTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedGrading",
+          "path": "java/core/src/test/java/dev/molecule/QuizGradingTest.java"
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/QuizGrading.java"]
@@ -6833,7 +6838,15 @@
       "source": "packages/api/utilities/semantic-search",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-ai-embeddings", "@molecule/api-ai-vector-store"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSearch",
+          "path": "java/core/src/test/java/dev/molecule/SemanticSearchTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/SemanticSearch.java"]
     },
     "@molecule/api-server-default-express": {
       "group": "infrastructure",
@@ -7081,7 +7094,15 @@
       "source": "packages/api/utilities/staging-state",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "stateExchange",
+          "path": "java/core/src/test/java/dev/molecule/StagingStateTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/StagingState.java"]
     },
     "@molecule/api-streak": {
       "group": "resources",

@@ -211,6 +211,11 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
           BeanDefinitionBuilder.genericBeanDefinition(PodcastFeed.class, PodcastFeed::new);
       case "feed-rss" ->
           BeanDefinitionBuilder.genericBeanDefinition(Syndication.class, Syndication::new);
+      case "quiz-grading" ->
+          BeanDefinitionBuilder.genericBeanDefinition(QuizGrading.class, QuizGrading::new);
+      case "semantic-search" -> bound(SemanticSearch.class);
+      case "staging-state" ->
+          BeanDefinitionBuilder.genericBeanDefinition(StagingState.class, StagingState::new);
       case "slug" ->
           BeanDefinitionBuilder.genericBeanDefinition(Slugifier.class, () -> Slugs::slugify);
       case "spaced-repetition" ->

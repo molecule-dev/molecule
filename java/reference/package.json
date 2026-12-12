@@ -297,7 +297,10 @@
     "@molecule/api-streak": "1.0.8",
     "@molecule/api-feed-podcast": "1.0.4",
     "@molecule/api-feed-rss": "1.0.4",
-    "@molecule/api-feed-rss-parser": "1.0.6"
+    "@molecule/api-feed-rss-parser": "1.0.6",
+    "@molecule/api-semantic-search": "1.0.3",
+    "@molecule/api-staging-state": "1.0.3",
+    "@molecule/api-realtime-rooms": "1.0.5"
   },
   "devDependencies": {
     "typescript": "6.0.3"
