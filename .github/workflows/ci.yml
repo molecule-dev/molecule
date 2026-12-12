@@ -770,6 +770,38 @@ jobs:
         options: >-
           --health-cmd "rabbitmq-diagnostics -q ping"
           --health-interval 5s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: csharp_test
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      meilisearch:
+        image: getmeili/meilisearch:v1.13
+        env:
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700/tcp
+      typesense:
+        image: typesense/typesense:28.0
+        env:
+          TYPESENSE_API_KEY: csharp-conformance
+          TYPESENSE_DATA_DIR: /tmp
+        ports:
+          - 8108/tcp
+      chroma:
+        image: chromadb/chroma:1.0.20
+        ports:
+          - 8000/tcp
+      mailpit:
+        image: axllent/mailpit:v1.24.0
+        ports:
+          - 1025/tcp
+          - 8025/tcp
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -783,18 +815,34 @@ jobs:
       - run: node scripts/sync-catalogs.mjs --check
       - run: dotnet format --verify-no-changes
       - run: dotnet build -warnaserror
-      - run: dotnet test --no-build
-      - name: Run HTTP session contracts on PostgreSQL
-        env:
-          MOLECULE_TEST_POSTGRES: Host=127.0.0.1;Port=${{ job.services.postgres.ports[5432] }};Database=csharp_test;Username=postgres
+      - name: Run SQLite account contracts
         run: dotnet test --no-build --filter FullyQualifiedName~UserTests
-      - name: Exercise Redis, Memcached and RabbitMQ bonds
+      - name: Run all contracts with live backing services
         env:
           MOLECULE_LIVE_SERVICES: '1'
+          MOLECULE_TEST_POSTGRES: Host=127.0.0.1;Port=${{ job.services.postgres.ports[5432] }};Database=csharp_test;Username=postgres
+          MOLECULE_TEST_MYSQL: Server=127.0.0.1;Port=${{ job.services.mysql.ports[3306] }};Database=csharp_test;User ID=root
           MOLECULE_TEST_MEMCACHED_PORT: ${{ job.services.memcached.ports[11211] }}
           MOLECULE_TEST_REDIS: 127.0.0.1:${{ job.services.redis.ports[6379] }}
           MOLECULE_TEST_RABBITMQ: amqp://127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}
-        run: dotnet test --no-build --filter FullyQualifiedName~BackingServices
+          MOLECULE_TEST_MEILISEARCH: http://127.0.0.1:${{ job.services.meilisearch.ports[7700] }}
+          MOLECULE_TEST_TYPESENSE: http://127.0.0.1:${{ job.services.typesense.ports[8108] }}
+          MOLECULE_TEST_TYPESENSE_KEY: csharp-conformance
+          MOLECULE_TEST_CHROMA: http://127.0.0.1:${{ job.services.chroma.ports[8000] }}
+          MOLECULE_TEST_MAILPIT: http://127.0.0.1:${{ job.services.mailpit.ports[8025] }}
+          MOLECULE_TEST_SMTP_PORT: ${{ job.services.mailpit.ports[1025] }}
+          MOLECULE_TEST_MINIO: http://127.0.0.1:19000
+        run: |
+          export MINIO_ROOT_USER=csharp-conformance
+          MINIO_ROOT_PASSWORD=$(openssl rand -hex 32)
+          export MINIO_ROOT_PASSWORD
+          export MOLECULE_TEST_S3_USER="$MINIO_ROOT_USER" MOLECULE_TEST_S3_PASSWORD="$MINIO_ROOT_PASSWORD"
+          docker run --detach --rm --name csharp-minio -p 127.0.0.1:19000:9000 \
+            -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
+            bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c
+          trap 'docker stop csharp-minio' EXIT
+          curl -fsS --retry 30 --retry-connrefused --retry-delay 1 "$MOLECULE_TEST_MINIO/minio/health/ready"
+          dotnet test --no-build
 
   rust-parity:
     runs-on: ubuntu-latest

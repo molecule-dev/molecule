@@ -27,3 +27,12 @@ public interface ISecrets
 {
   Task<string?> GetAsync(string name, CancellationToken cancel = default);
 }
+
+public sealed record SearchDocument(string Id, string Title);
+public interface ISearch
+{
+  Task CreateAsync(string index);
+  Task IndexAsync(string index, SearchDocument document);
+  Task<IReadOnlyList<SearchDocument>> SearchAsync(string index, string query);
+  Task DropAsync(string index);
+}
