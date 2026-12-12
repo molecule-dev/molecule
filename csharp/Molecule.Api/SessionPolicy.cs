@@ -40,12 +40,18 @@ public sealed class SessionPolicy(IConfiguration config, IWebHostEnvironment hos
   {
     if (token.Length > 0) response.Headers.Authorization = Scheme + " " + token;
     if (!AllowsCookies) return;
-    var preview = config["MOL_CROSS_SITE_COOKIES"] == "1";
-    var options = new CookieOptions { Path = "/", Secure = preview || host.IsProduction(), HttpOnly = true, SameSite = preview ? SameSiteMode.None : SameSiteMode.Lax, MaxAge = token.Length == 0 ? TimeSpan.Zero : TimeSpan.FromDays(7) };
-    if (preview) options.Extensions.Add("Partitioned");
+    var options = CookieOptions(token.Length == 0 ? TimeSpan.Zero : TimeSpan.FromDays(7));
     response.Cookies.Append(Prefix + "token", token, options);
     response.Cookies.Append(Prefix + "sessionId", sessionId, options);
     options.HttpOnly = false;
     response.Cookies.Append("mol_auth", token.Length == 0 ? "" : "1", options);
+  }
+  internal string CookieName(string name) => Prefix + name;
+  internal CookieOptions CookieOptions(TimeSpan age)
+  {
+    var preview = config["MOL_CROSS_SITE_COOKIES"] == "1";
+    var options = new CookieOptions { Path = "/", Secure = preview || host.IsProduction(), HttpOnly = true, SameSite = preview ? SameSiteMode.None : SameSiteMode.Lax, MaxAge = age };
+    if (preview) options.Extensions.Add("Partitioned");
+    return options;
   }
 }

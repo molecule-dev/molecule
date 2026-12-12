@@ -4337,7 +4337,18 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedAuthorization",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/OAuthAuthorization.cs",
+        "csharp/Molecule.Core/OAuthClient.cs"
+      ]
     },
     "@molecule/api-oauth-client": {
       "group": "core",
@@ -4364,7 +4375,15 @@
       "version": "1.0.4",
       "sourceSha256": "f91e99400198f925dd43c91637fbc8a7b9465c68997f49a8797cf304d1bfafda",
       "dependencies": ["@molecule/api-oauth-client"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedClientRequests",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthClientTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/OAuthClient.cs"]
     },
     "@molecule/api-oauth-discord": {
       "group": "bonds",
@@ -4378,7 +4397,24 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedAuthorization",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthTests.cs"
+        },
+        {
+          "case": "PublishedProfiles",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/OAuthAuthorization.cs",
+        "csharp/Molecule.Core/OAuthClient.cs",
+        "csharp/Molecule.Core/OAuthProfile.cs"
+      ]
     },
     "@molecule/api-oauth-facebook": {
       "group": "bonds",
@@ -4392,7 +4428,24 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedAuthorization",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthTests.cs"
+        },
+        {
+          "case": "PublishedProfiles",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/OAuthAuthorization.cs",
+        "csharp/Molecule.Core/OAuthClient.cs",
+        "csharp/Molecule.Core/OAuthProfile.cs"
+      ]
     },
     "@molecule/api-oauth-github": {
       "group": "bonds",
@@ -4406,7 +4459,24 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedAuthorization",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthTests.cs"
+        },
+        {
+          "case": "PublishedProfiles",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/OAuthAuthorization.cs",
+        "csharp/Molecule.Core/OAuthClient.cs",
+        "csharp/Molecule.Core/OAuthProfile.cs"
+      ]
     },
     "@molecule/api-oauth-gitlab": {
       "group": "bonds",
@@ -4420,7 +4490,24 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedAuthorization",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthTests.cs"
+        },
+        {
+          "case": "PublishedProfiles",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/OAuthAuthorization.cs",
+        "csharp/Molecule.Core/OAuthClient.cs",
+        "csharp/Molecule.Core/OAuthProfile.cs"
+      ]
     },
     "@molecule/api-oauth-google": {
       "group": "bonds",
@@ -4434,7 +4521,24 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedAuthorization",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthTests.cs"
+        },
+        {
+          "case": "PublishedProfiles",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/OAuthAuthorization.cs",
+        "csharp/Molecule.Core/OAuthClient.cs",
+        "csharp/Molecule.Core/OAuthProfile.cs"
+      ]
     },
     "@molecule/api-oauth-linkedin": {
       "group": "bonds",
@@ -4448,7 +4552,24 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedAuthorization",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthTests.cs"
+        },
+        {
+          "case": "PublishedProfiles",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/OAuthAuthorization.cs",
+        "csharp/Molecule.Core/OAuthClient.cs",
+        "csharp/Molecule.Core/OAuthProfile.cs"
+      ]
     },
     "@molecule/api-oauth-microsoft": {
       "group": "bonds",
@@ -4462,7 +4583,18 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedAuthorization",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/OAuthAuthorization.cs",
+        "csharp/Molecule.Core/OAuthClient.cs"
+      ]
     },
     "@molecule/api-oauth-slack": {
       "group": "bonds",
@@ -4476,7 +4608,24 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedAuthorization",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthTests.cs"
+        },
+        {
+          "case": "PublishedProfiles",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/OAuthAuthorization.cs",
+        "csharp/Molecule.Core/OAuthClient.cs",
+        "csharp/Molecule.Core/OAuthProfile.cs"
+      ]
     },
     "@molecule/api-oauth-twitter": {
       "group": "bonds",
@@ -4490,7 +4639,24 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedAuthorization",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthTests.cs"
+        },
+        {
+          "case": "PublishedProfiles",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/OAuthAuthorization.cs",
+        "csharp/Molecule.Core/OAuthClient.cs",
+        "csharp/Molecule.Core/OAuthProfile.cs"
+      ]
     },
     "@molecule/api-ocr": {
       "group": "core",
@@ -6020,6 +6186,11 @@
           "case": "PublishedFactorRoutes",
           "mode": "local-live",
           "path": "csharp/Molecule.Tests/AccountFactorTests.cs"
+        },
+        {
+          "case": "PublishedAuthorization",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthTests.cs"
         }
       ],
       "implementation": [
@@ -6030,7 +6201,8 @@
         "csharp/Molecule.Api/Store.cs",
         "csharp/Molecule.Api/AuthLimits.cs",
         "csharp/Molecule.Api/BillingPortal.cs",
-        "csharp/Molecule.Api/TwoFactor.cs"
+        "csharp/Molecule.Api/TwoFactor.cs",
+        "csharp/Molecule.Api/OAuth.cs"
       ]
     },
     "@molecule/api-resource-version-history": {

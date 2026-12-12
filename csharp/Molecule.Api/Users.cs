@@ -38,6 +38,8 @@ public static partial class Users
       try { return await next(ctx); }
       catch (PasswordLengthException) { return Error("passwordTooLong", maximum: "72"); }
     });
+    if (app.Services.GetRequiredService<Bonds>().GetAll<IOAuthAuthorization>("oauth").Count > 0)
+      users.MapGet("/oauth/{provider}", AuthorizeOAuth).AddEndpointFilter(Throttle);
     users.MapPost("", Signup).AddEndpointFilter(Throttle);
     users.MapPost("/log-in", Login).AddEndpointFilter(Throttle);
     users.MapPost("/forgot-password", ForgotPassword).AddEndpointFilter(Throttle);

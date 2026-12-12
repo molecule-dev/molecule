@@ -26,6 +26,14 @@ public static class ProviderRegistration
     });
     foreach (var package in packages)
     {
+      const string oauthPrefix = "@molecule/api-oauth-";
+      if (package.StartsWith(oauthPrefix, StringComparison.Ordinal) && OAuthAuthorization.Supports(package[oauthPrefix.Length..]))
+      {
+        var provider = package[oauthPrefix.Length..];
+        services.AddBond<IOAuthAuthorization>("oauth", new OAuthAuthorization(provider, config), provider);
+        if (OAuthProfile.Supports(provider)) services.AddBondFactory<IOAuthVerifier>("oauth-verify", sp => new OAuthProfile(provider, config, sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual")), provider);
+        continue;
+      }
       const string decisionPrefix = "@molecule/api-ai-decisions-";
       if (package.StartsWith(decisionPrefix, StringComparison.Ordinal) && Decisions.Defaults.ContainsKey(package[decisionPrefix.Length..]))
       {
@@ -113,6 +121,8 @@ public static class ProviderRegistration
         case "@molecule/api-cache-memcached":
           services.AddBond<ICache>("cache", new MemcachedCache(config["MEMCACHED_HOST"] ?? "localhost", config.GetValue("MEMCACHED_PORT", 11211)));
           break;
+        case "@molecule/api-oauth-client-generic":
+          services.AddBondFactory<Molecule.Core.Delegates.IOauthClientProvider>("oauth-client", sp => new OAuthClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), sp.GetService<TimeProvider>() ?? TimeProvider.System)); break;
         case "@molecule/api-two-factor-otplib":
           services.AddBondFactory<Molecule.Core.Delegates.ITwoFactorProvider>("two-factor", sp => new Totp(sp.GetService<TimeProvider>() ?? TimeProvider.System)); break;
         case "@molecule/api-ocr-molecule":
