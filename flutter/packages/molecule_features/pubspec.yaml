@@ -31,8 +31,11 @@ dependencies:
   http: 1.7.0
   audioplayers: ^6.8.1
   record: ^7.2.0
+  qr: ^4.0.1
+  mobile_scanner: ^7.5.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  zxing2: ^0.2.4
 flutter:
   uses-material-design: true

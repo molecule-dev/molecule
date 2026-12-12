@@ -30,3 +30,5 @@ export 'src/video_timeline.dart';
 export 'src/mixer.dart';
 export 'src/piano.dart';
 export 'src/calls.dart';
+export 'src/qr_code.dart';
+export 'src/barcode_scanner.dart';

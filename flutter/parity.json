@@ -6062,35 +6062,110 @@
       "source": "packages/app/features/feature-barcode-scanner-angular",
       "sourceSha256": "f317c6370ca22b2dfd595937ef1de86a88dc050c5549fdd08a4f39543022128a",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_features/lib/src/barcode_scanner.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/barcode_scanner_test.dart",
+          "case": "scanner filters formats and releases the reader after a single scan"
+        },
+        {
+          "path": "packages/molecule_features/test/barcode_scanner_test.dart",
+          "case": "scanner cooldown applies to consecutive codes and expires at the boundary"
+        },
+        {
+          "path": "packages/molecule_features/test/barcode_scanner_test.dart",
+          "case": "scanner replaces an active reader and reports localized errors once"
+        }
+      ]
     },
     "@molecule/app-feature-barcode-scanner-react": {
       "group": "features",
       "source": "packages/app/features/barcode-scanner-react",
       "sourceSha256": "508a99356c470ea7998c01e033e26395b94e9d671a34d814061d40233036be82",
       "version": "5.0.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_features/lib/src/barcode_scanner.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/barcode_scanner_test.dart",
+          "case": "scanner filters formats and releases the reader after a single scan"
+        },
+        {
+          "path": "packages/molecule_features/test/barcode_scanner_test.dart",
+          "case": "scanner cooldown applies to consecutive codes and expires at the boundary"
+        },
+        {
+          "path": "packages/molecule_features/test/barcode_scanner_test.dart",
+          "case": "scanner replaces an active reader and reports localized errors once"
+        }
+      ]
     },
     "@molecule/app-feature-barcode-scanner-solid": {
       "group": "features",
       "source": "packages/app/features/feature-barcode-scanner-solid",
       "sourceSha256": "057af2f098c95129afe2fa838b3ab6b530264f99713e2003a6747814de2538d5",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_features/lib/src/barcode_scanner.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/barcode_scanner_test.dart",
+          "case": "scanner filters formats and releases the reader after a single scan"
+        },
+        {
+          "path": "packages/molecule_features/test/barcode_scanner_test.dart",
+          "case": "scanner cooldown applies to consecutive codes and expires at the boundary"
+        },
+        {
+          "path": "packages/molecule_features/test/barcode_scanner_test.dart",
+          "case": "scanner replaces an active reader and reports localized errors once"
+        }
+      ]
     },
     "@molecule/app-feature-barcode-scanner-svelte": {
       "group": "features",
       "source": "packages/app/features/feature-barcode-scanner-svelte",
       "sourceSha256": "e8e1507f420b0eb1cea40cb021fee51b6a91f97ff99bea85a64655d79e216035",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_features/lib/src/barcode_scanner.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/barcode_scanner_test.dart",
+          "case": "scanner filters formats and releases the reader after a single scan"
+        },
+        {
+          "path": "packages/molecule_features/test/barcode_scanner_test.dart",
+          "case": "scanner cooldown applies to consecutive codes and expires at the boundary"
+        },
+        {
+          "path": "packages/molecule_features/test/barcode_scanner_test.dart",
+          "case": "scanner replaces an active reader and reports localized errors once"
+        }
+      ]
     },
     "@molecule/app-feature-barcode-scanner-vue": {
       "group": "features",
       "source": "packages/app/features/feature-barcode-scanner-vue",
       "sourceSha256": "096f9670de3dcd01f9c345323f9c7b581338bb410fb2d71454e860cdee23a2e6",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_features/lib/src/barcode_scanner.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/barcode_scanner_test.dart",
+          "case": "scanner filters formats and releases the reader after a single scan"
+        },
+        {
+          "path": "packages/molecule_features/test/barcode_scanner_test.dart",
+          "case": "scanner cooldown applies to consecutive codes and expires at the boundary"
+        },
+        {
+          "path": "packages/molecule_features/test/barcode_scanner_test.dart",
+          "case": "scanner replaces an active reader and reports localized errors once"
+        }
+      ]
     },
     "@molecule/app-feature-canvas-angular": {
       "group": "features",
@@ -15888,35 +15963,110 @@
       "source": "packages/app/features/qr-code-angular",
       "sourceSha256": "a9f804965159d3fa2518c7fdf5c725ed14d209274af24f3f8b8ce7dd81c7ca99",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/qr_code.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/qr_code_test.dart",
+          "case": "QR runs preserve every dark module and symmetric margins"
+        },
+        {
+          "path": "packages/molecule_features/test/qr_code_test.dart",
+          "case": "QR renders scannable dark-theme pixels at all correction levels"
+        },
+        {
+          "path": "packages/molecule_features/test/qr_code_test.dart",
+          "case": "QR reports a single image with decorative logo and custom accessible name"
+        }
+      ]
     },
     "@molecule/app-qr-code-react": {
       "group": "features",
       "source": "packages/app/features/qr-code-react",
       "sourceSha256": "9d94b534e88fc1ead1fefdf714f4451eae5be0f8dabb76ac168ffc0209bc0fad",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/qr_code.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/qr_code_test.dart",
+          "case": "QR runs preserve every dark module and symmetric margins"
+        },
+        {
+          "path": "packages/molecule_features/test/qr_code_test.dart",
+          "case": "QR renders scannable dark-theme pixels at all correction levels"
+        },
+        {
+          "path": "packages/molecule_features/test/qr_code_test.dart",
+          "case": "QR reports a single image with decorative logo and custom accessible name"
+        }
+      ]
     },
     "@molecule/app-qr-code-solid": {
       "group": "features",
       "source": "packages/app/features/qr-code-solid",
       "sourceSha256": "9dfeb8418f83369308f96ee7f276f2b6ee09f353f1436ec0a502840a95b48620",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/qr_code.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/qr_code_test.dart",
+          "case": "QR runs preserve every dark module and symmetric margins"
+        },
+        {
+          "path": "packages/molecule_features/test/qr_code_test.dart",
+          "case": "QR renders scannable dark-theme pixels at all correction levels"
+        },
+        {
+          "path": "packages/molecule_features/test/qr_code_test.dart",
+          "case": "QR reports a single image with decorative logo and custom accessible name"
+        }
+      ]
     },
     "@molecule/app-qr-code-svelte": {
       "group": "features",
       "source": "packages/app/features/qr-code-svelte",
       "sourceSha256": "c18935fe7855f24f0ee40e9e1df22cd471d0f1397e6cfd8753896fd3665395c6",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/qr_code.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/qr_code_test.dart",
+          "case": "QR runs preserve every dark module and symmetric margins"
+        },
+        {
+          "path": "packages/molecule_features/test/qr_code_test.dart",
+          "case": "QR renders scannable dark-theme pixels at all correction levels"
+        },
+        {
+          "path": "packages/molecule_features/test/qr_code_test.dart",
+          "case": "QR reports a single image with decorative logo and custom accessible name"
+        }
+      ]
     },
     "@molecule/app-qr-code-vue": {
       "group": "features",
       "source": "packages/app/features/qr-code-vue",
       "sourceSha256": "caf048932dd5387f3c80b98bb7ad02a16c58e55ad1e40fee77754e2a79925d55",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/qr_code.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/qr_code_test.dart",
+          "case": "QR runs preserve every dark module and symmetric margins"
+        },
+        {
+          "path": "packages/molecule_features/test/qr_code_test.dart",
+          "case": "QR renders scannable dark-theme pixels at all correction levels"
+        },
+        {
+          "path": "packages/molecule_features/test/qr_code_test.dart",
+          "case": "QR reports a single image with decorative logo and custom accessible name"
+        }
+      ]
     },
     "@molecule/app-query": {
       "group": "core",
