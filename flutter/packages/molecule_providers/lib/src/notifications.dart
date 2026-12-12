@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:molecule_core/molecule_core.dart';
 
+import 'realtime.dart';
+
 const notificationCenterBond = Bond<NotificationCenterProvider>(
   'notification-center',
 );
@@ -24,6 +26,27 @@ class AppNotification {
   final bool read;
   final Uri? actionUrl, avatar;
   final Map<String, Object?> metadata;
+  static AppNotification? tryParse(Object? data) {
+    if (data is! Map || data['id'] is! String || data['title'] is! String)
+      return null;
+    String text(String key) => data[key] is String ? data[key] as String : '';
+    Uri? url(String key) => text(key).isEmpty ? null : Uri.tryParse(text(key));
+    final metadata = data['metadata'];
+    return AppNotification(
+      id: text('id'),
+      title: text('title'),
+      type: text('type'),
+      body: text('body'),
+      createdAt: DateTime.tryParse(text('createdAt')) ?? DateTime.now(),
+      read: data['read'] == true,
+      actionUrl: url('actionUrl'),
+      avatar: url('avatar'),
+      metadata: metadata is Map<String, Object?>
+          ? Map.unmodifiable(metadata)
+          : const {},
+    );
+  }
+
   AppNotification markRead() => AppNotification(
     id: id,
     type: type,
@@ -43,7 +66,38 @@ typedef NotificationPage = ({
   int unread,
 });
 
+typedef NotificationState = ({
+  List<AppNotification> notifications,
+  int unreadCount,
+  bool loading,
+  bool hasMore,
+  Object? lastError,
+});
+typedef NotificationFetch =
+    Future<({List<AppNotification> items, String? nextCursor})> Function(
+      String? cursor,
+      int limit,
+    );
+
+Stream<AppNotification> notificationEvents(
+  Stream<RealtimeEvent> events, {
+  String eventName = 'notification',
+}) => events
+    .where((event) => event.event == eventName)
+    .map((event) => AppNotification.tryParse(event.data))
+    .where((item) => item != null)
+    .cast<AppNotification>();
+
 abstract interface class NotificationCenterProvider {
+  NotificationCenter createNotificationCenter({
+    required NotificationFetch fetchNotifications,
+    required Future<int> Function() fetchUnreadCount,
+    required Future<void> Function(String id) markAsRead,
+    required Future<void> Function() markAllAsRead,
+    ValueChanged<AppNotification>? onNotification,
+    Stream<AppNotification>? events,
+    Duration? pollInterval,
+  });
   NotificationCenter create({
     required Future<NotificationPage> Function(String? cursor) fetch,
     required Future<void> Function(String? id) markRead,
@@ -53,7 +107,35 @@ abstract interface class NotificationCenterProvider {
 }
 
 class InboxProvider implements NotificationCenterProvider {
-  const InboxProvider();
+  const InboxProvider({this.pageSize = 20, this.refreshUnreadOnPoll = true})
+    : assert(pageSize > 0);
+  final int pageSize;
+  final bool refreshUnreadOnPoll;
+
+  @override
+  NotificationCenter createNotificationCenter({
+    required NotificationFetch fetchNotifications,
+    required Future<int> Function() fetchUnreadCount,
+    required Future<void> Function(String id) markAsRead,
+    required Future<void> Function() markAllAsRead,
+    ValueChanged<AppNotification>? onNotification,
+    Stream<AppNotification>? events,
+    Duration? pollInterval,
+  }) => NotificationCenter(
+    (cursor, refresh, poll) async {
+      final result = await fetchNotifications(cursor, pageSize);
+      final readCount = refresh && (!poll || refreshUnreadOnPoll);
+      return (
+        items: result.items,
+        nextCursor: result.nextCursor,
+        unread: readCount ? await fetchUnreadCount() : null,
+      );
+    },
+    (id) => id == null ? markAllAsRead() : markAsRead(id),
+    events,
+    pollInterval,
+    onNotification,
+  );
 
   @override
   NotificationCenter create({
@@ -61,17 +143,24 @@ class InboxProvider implements NotificationCenterProvider {
     required Future<void> Function(String? id) markRead,
     Stream<AppNotification>? events,
     Duration? pollInterval,
-  }) => NotificationCenter._(fetch, markRead, events, pollInterval);
+  }) => NotificationCenter(
+    (cursor, _, _) => fetch(cursor),
+    markRead,
+    events,
+    pollInterval,
+    null,
+  );
 }
 
 /// Fetch returns the authoritative unread count for the inbox across all
 /// pages. A null markRead ID acknowledges the entire inbox.
 class NotificationCenter extends ChangeNotifier {
-  NotificationCenter._(
+  NotificationCenter(
     this._fetch,
     this._markRead,
     Stream<AppNotification>? events,
     Duration? interval,
+    this._notify,
   ) {
     _subscription = events?.listen(
       _receive,
@@ -86,7 +175,23 @@ class NotificationCenter extends ChangeNotifier {
       });
     }
   }
-  final Future<NotificationPage> Function(String?) _fetch;
+  final Future<({List<AppNotification> items, String? nextCursor, int? unread})>
+  Function(String?, bool, bool)
+  _fetch;
+  final ValueChanged<AppNotification>? _notify;
+  NotificationState getState() => (
+    notifications: notifications,
+    unreadCount: unreadCount,
+    loading: loading,
+    hasMore: hasMore,
+    lastError: lastError,
+  );
+  VoidCallback onUpdate(ValueChanged<NotificationState> handler) {
+    void notify() => handler(getState());
+    addListener(notify);
+    return () => removeListener(notify);
+  }
+
   final Future<void> Function(String?) _markRead;
   final _items = <String, AppNotification>{};
   final _incoming = <String, AppNotification>{};
@@ -107,12 +212,13 @@ class NotificationCenter extends ChangeNotifier {
   Object? get lastError => _error;
 
   void _receive(AppNotification item) {
-    final prior = _items[item.id];
+    if (_disposed || _items.containsKey(item.id)) return;
     if (_loading) _incoming[item.id] = item;
-    if (prior != null && !prior.read) _unread--;
+
     if (!item.read) _unread++;
     _items[item.id] = item;
-    notifyListeners();
+    _notify?.call(item);
+    if (!_disposed) notifyListeners();
   }
 
   Future<void> refresh() => _load(refresh: true);
@@ -122,17 +228,22 @@ class NotificationCenter extends ChangeNotifier {
     _loading = true;
     notifyListeners();
     try {
-      final page = await _fetch(refresh ? null : _cursor);
+      final page = await _fetch(refresh ? null : _cursor, refresh, keepPages);
       if (_disposed) return;
       if (refresh && !keepPages) _items.clear();
       if (!keepPages || _initial) _cursor = page.nextCursor;
       _initial = false;
-      _unread = page.unread;
+      _unread = page.unread ?? _unread;
       for (final item in page.items) {
+        if (_items.containsKey(item.id)) continue;
         _items[item.id] = item;
+        if (keepPages) _notify?.call(item);
+        if (_disposed) return;
       }
       for (final item in _incoming.values) {
-        if (!item.read && !page.items.any((other) => other.id == item.id))
+        if (page.unread != null &&
+            !item.read &&
+            !page.items.any((other) => other.id == item.id))
           _unread++;
         _items[item.id] = item;
       }
@@ -141,7 +252,7 @@ class NotificationCenter extends ChangeNotifier {
       }
       _error = null;
     } catch (error) {
-      _error = error;
+      if (!_disposed) _error = error;
     } finally {
       _incoming.clear();
       _readDuringFetch.clear();
@@ -159,7 +270,7 @@ class NotificationCenter extends ChangeNotifier {
   }
 
   Future<void> markAsRead(String id) async {
-    if (_items[id]?.read != false) return;
+    if (_disposed) return;
     await _markRead(id);
     if (_disposed) return;
     if (_loading) _readDuringFetch.add(id);
@@ -168,6 +279,7 @@ class NotificationCenter extends ChangeNotifier {
   }
 
   Future<void> markAllAsRead() async {
+    if (_disposed) return;
     final before = _items.keys.toSet();
     await _markRead(null);
     if (_disposed) return;
@@ -181,7 +293,16 @@ class NotificationCenter extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_disposed) return;
     _disposed = true;
+    _items.clear();
+    _incoming.clear();
+    _readDuringFetch.clear();
+    _unread = 0;
+    _initial = false;
+    _loading = false;
+    _cursor = null;
+    _error = null;
     _timer?.cancel();
     _subscription?.cancel();
     super.dispose();

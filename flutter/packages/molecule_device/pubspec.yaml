@@ -1,0 +1,19 @@
+name: molecule_device
+description: Native device capability bonds for Molecule.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+environment:
+  sdk: ^3.14.0
+dependencies:
+  flutter:
+    sdk: flutter
+  molecule_core: 0.1.0
+  battery_plus: 7.1.2
+  connectivity_plus: 7.3.1
+  device_info_plus: 13.3.0
+  geolocator: 14.2.0
+  image_picker: 1.2.4
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

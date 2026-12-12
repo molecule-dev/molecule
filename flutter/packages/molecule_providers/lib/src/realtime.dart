@@ -10,13 +10,60 @@ const realtimeBond = Bond<RealtimeProvider>('realtime');
 enum RealtimeState { connecting, connected, reconnecting, disconnected }
 
 typedef RealtimeEvent = ({String event, Object? data});
-typedef RoomPresence = ({String room, List<Map<String, Object?>> members});
+typedef RealtimeEventHandler = void Function(Object? data);
+typedef PresenceChangeHandler = void Function(
+  List<PresenceInfo> members,
+  String room,
+);
+typedef RoomPresence = ({String room, List<PresenceInfo> members});
+
+@immutable
+class PresenceInfo {
+  const PresenceInfo(this.clientId, {this.metadata});
+  final String clientId;
+  final Map<String, Object?>? metadata;
+  static PresenceInfo? tryParse(Object? data) {
+    if (data is! Map || data['clientId'] is! String) return null;
+    final metadata = data['metadata'];
+    return PresenceInfo(
+      data['clientId'] as String,
+      metadata: metadata is Map<String, Object?>
+          ? Map.unmodifiable(metadata)
+          : null,
+    );
+  }
+}
+
+class ConnectionOptions {
+  const ConnectionOptions({
+    this.auth = const {},
+    this.autoReconnect = true,
+    this.maxRetries = 10,
+    this.reconnectDelay = const Duration(seconds: 1),
+  });
+  final Map<String, Object?> auth;
+  final bool autoReconnect;
+  final int maxRetries;
+  final Duration reconnectDelay;
+}
+
+Future<RealtimeConnection> connectRealtime(
+  Uri server, {
+  ConnectionOptions options = const ConnectionOptions(),
+}) async => getProvider(realtimeBond).connect(
+  server,
+  auth: options.auth,
+  autoReconnect: options.autoReconnect,
+  maxRetries: options.maxRetries,
+  reconnectDelay: options.reconnectDelay,
+);
 
 abstract interface class RealtimeProvider {
   RealtimeConnection connect(
     Uri server, {
     Map<String, Object?> auth,
-    int retries,
+    bool autoReconnect,
+    int maxRetries,
     Duration reconnectDelay,
   });
 }
@@ -25,9 +72,17 @@ abstract interface class RealtimeConnection {
   ValueListenable<RealtimeState> get state;
   Stream<RealtimeEvent> get events;
   Stream<RoomPresence> get presenceChanges;
-  List<Map<String, Object?>> getPresence(String room);
+  List<PresenceInfo> getPresence(String room);
   Future<void> joinRoom(String room);
-  void leaveRoom(String room);
+  Future<void> leaveRoom(String room);
+  void on(String event, RealtimeEventHandler handler);
+  void off(String event, [RealtimeEventHandler? handler]);
+  VoidCallback onPresenceChange(PresenceChangeHandler handler);
+  VoidCallback onStateChange(ValueChanged<RealtimeState> handler);
+  VoidCallback onReconnect(VoidCallback handler);
+  RealtimeState getState();
+  bool isConnected();
+  bool wasRecovered();
   void send(String event, Object? data);
   void sendTo(String room, String event, Object? data);
   void disconnect();
@@ -38,34 +93,46 @@ class SocketIoProvider implements RealtimeProvider {
   const SocketIoProvider({
     this.joinTimeout = const Duration(seconds: 15),
     this.maxBufferSize = 100,
+    this.bufferEvents = true,
+    this.transports = const ['websocket'],
+    this.path = '/socket.io',
   });
   final Duration joinTimeout;
   final int maxBufferSize;
+  final bool bufferEvents;
+  final List<String> transports;
+  final String path;
   @override
   RealtimeConnection connect(
     Uri server, {
     Map<String, Object?> auth = const {},
-    int retries = 10,
+    bool autoReconnect = true,
+    int maxRetries = 10,
     Duration reconnectDelay = const Duration(seconds: 1),
   }) {
     final options = io.OptionBuilder()
         .enableForceNew()
         .disableAutoConnect()
-        .setTransports(['websocket'])
+        .setTransports(transports)
+        .setPath(path)
         .setAuth(auth);
-    if (retries > 0) {
+    final retry = autoReconnect && maxRetries > 0;
+    if (retry) {
       options
           .enableReconnection()
-          .setReconnectionAttempts(retries)
+          .setReconnectionAttempts(maxRetries)
           .setReconnectionDelay(reconnectDelay.inMilliseconds);
     } else {
       options.disableReconnection();
     }
     return _SocketConnection(
-      io.io(server.toString(), options.build()),
+      io.io(
+        (server.hasScheme ? server : Uri.base.resolveUri(server)).toString(),
+        options.build(),
+      ),
       joinTimeout,
-      maxBufferSize,
-      retries > 0,
+      bufferEvents ? maxBufferSize : 0,
+      retry,
     );
   }
 }
@@ -73,11 +140,15 @@ class SocketIoProvider implements RealtimeProvider {
 class _SocketConnection implements RealtimeConnection {
   _SocketConnection(this._socket, this._timeout, this._capacity, this._retry) {
     _socket.onConnect((_) {
-      state.value = RealtimeState.connected;
+      if (_closed) return;
+      final reconnect = _joinedOnce;
+      _joinedOnce = true;
       for (final room in _rooms) {
         _requestJoin(room);
       }
       _flush(null);
+      state.value = RealtimeState.connected;
+      if (reconnect && !_closed) _reconnects.add(null);
     });
     _socket.onAny(_receive);
     _socket.onDisconnect((reason) {
@@ -94,17 +165,82 @@ class _SocketConnection implements RealtimeConnection {
     _socket.onConnectError((_) {
       if (!_retry) disconnect();
     });
-    _socket.onReconnectFailed((_) => disconnect());
+    _stopRetryListener = _socket.onReconnectFailed((_) => disconnect());
     _socket.connect();
   }
 
+  late final VoidCallback _stopRetryListener;
   final io.Socket _socket;
+  bool _joinedOnce = false;
+  final _reconnects = StreamController<void>.broadcast();
+  final _subscriptions =
+      <String, Map<RealtimeEventHandler, StreamSubscription<RealtimeEvent>>>{};
+  final _stateCallbacks = <VoidCallback>{};
+  @override
+  void on(String event, RealtimeEventHandler handler) {
+    if (_closed) throw StateError('Disconnected');
+    final handlers = _subscriptions.putIfAbsent(event, () => {});
+    handlers.putIfAbsent(
+      handler,
+      () => events
+          .where((item) => item.event == event)
+          .listen((item) => handler(item.data)),
+    );
+  }
+
+  @override
+  void off(String event, [RealtimeEventHandler? handler]) {
+    final handlers = _subscriptions[event];
+    if (handlers == null) return;
+    if (handler != null) {
+      handlers.remove(handler)?.cancel();
+      if (handlers.isNotEmpty) return;
+    }
+    _subscriptions.remove(event);
+    for (final subscription in handlers.values) {
+      subscription.cancel();
+    }
+  }
+
+  @override
+  VoidCallback onPresenceChange(PresenceChangeHandler handler) {
+    final subscription = presenceChanges.listen(
+      (event) => handler(event.members, event.room),
+    );
+    return () => subscription.cancel();
+  }
+
+  @override
+  VoidCallback onReconnect(VoidCallback handler) {
+    final subscription = _reconnects.stream.listen((_) => handler());
+    return () => subscription.cancel();
+  }
+
+  @override
+  VoidCallback onStateChange(ValueChanged<RealtimeState> handler) {
+    if (_closed) throw StateError('Disconnected');
+    void notify() => handler(state.value);
+    state.addListener(notify);
+    _stateCallbacks.add(notify);
+    return () {
+      _stateCallbacks.remove(notify);
+      state.removeListener(notify);
+    };
+  }
+
+  @override
+  bool isConnected() => state.value == RealtimeState.connected;
+  @override
+  bool wasRecovered() => _socket.recovered;
+  @override
+  RealtimeState getState() => state.value;
+
   final Duration _timeout;
   final int _capacity;
   final bool _retry;
   final _events = StreamController<RealtimeEvent>.broadcast();
   final _presence = StreamController<RoomPresence>.broadcast();
-  final _members = <String, List<Map<String, Object?>>>{};
+  final _members = <String, List<PresenceInfo>>{};
   final _rooms = <String>{};
   final _confirmed = <String>{};
   final _pending = <String, Completer<void>>{};
@@ -121,11 +257,10 @@ class _SocketConnection implements RealtimeConnection {
   @override
   Stream<RoomPresence> get presenceChanges => _presence.stream;
   @override
-  List<Map<String, Object?>> getPresence(String room) =>
-      _members[room] ?? const [];
+  List<PresenceInfo> getPresence(String room) => _members[room] ?? const [];
 
-  void _update(String room, List<Map<String, Object?>> members) {
-    final snapshot = List<Map<String, Object?>>.unmodifiable(members);
+  void _update(String room, List<PresenceInfo> members) {
+    final snapshot = List<PresenceInfo>.unmodifiable(members);
     if (snapshot.isEmpty) {
       _members.remove(room);
     } else {
@@ -154,11 +289,15 @@ class _SocketConnection implements RealtimeConnection {
         _forget(room, StateError('Room unavailable'));
       case 'molecule:presence':
         final members = data['presence'];
-        if (members is List)
-          _update(room, [
-            for (final item in members.whereType<Map<String, Object?>>())
-              Map.unmodifiable(item),
-          ]);
+        _update(
+          room,
+          members is List
+              ? members
+                    .map(PresenceInfo.tryParse)
+                    .whereType<PresenceInfo>()
+                    .toList()
+              : const [],
+        );
     }
   }
 
@@ -191,7 +330,7 @@ class _SocketConnection implements RealtimeConnection {
   }
 
   @override
-  void leaveRoom(String room) {
+  Future<void> leaveRoom(String room) async {
     if (!_rooms.contains(room)) return;
     _forget(room, StateError('Left room'));
     if (_socket.connected) _socket.emit('molecule:leave', {'room': room});
@@ -212,7 +351,7 @@ class _SocketConnection implements RealtimeConnection {
     if (room != null && !_rooms.contains(room))
       throw StateError('Join room before sending');
     if (!_socket.connected || room != null && !_confirmed.contains(room)) {
-      if (_queue.length >= _capacity) throw StateError('Realtime queue full');
+      if (_queue.length >= _capacity) return;
       _queue.add((room: room, event: event, data: data));
     } else if (room == null) {
       _socket.emit(event, data);
@@ -240,7 +379,16 @@ class _SocketConnection implements RealtimeConnection {
     }
     _queue.clear();
     state.value = RealtimeState.disconnected;
+    for (final event in _subscriptions.keys.toList()) {
+      off(event);
+    }
+    for (final callback in _stateCallbacks) {
+      state.removeListener(callback);
+    }
+    _stateCallbacks.clear();
+    _stopRetryListener();
     _socket.dispose();
+    _reconnects.close();
     _events.close();
     _presence.close();
   }

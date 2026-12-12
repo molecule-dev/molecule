@@ -19,8 +19,10 @@ void main() {
         setProvider(stateBond, provider);
         final trace = <(int, int)>[];
         final changes = <(int, int)>[];
-        final store = getProvider(stateBond).createStore<int>(
+        expect(getProvider(stateBond), same(provider));
+        final store = createStore<int>(
           1,
+          name: 'counter',
           middleware: [
             (set, get) => (next) {
               trace.add((get(), next));
@@ -31,6 +33,8 @@ void main() {
         final unsubscribe = store.subscribe(
           (next, previous) => changes.add((next, previous)),
         );
+        expect(store.name, 'counter');
+        expect(store.getState(), 1);
         store.update((value) => value + 1);
         store.setState(12);
         store.setState(10);

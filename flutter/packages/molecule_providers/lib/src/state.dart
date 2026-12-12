@@ -4,9 +4,19 @@ import 'package:riverpod/riverpod.dart' as riverpod;
 
 const stateBond = Bond<StateProvider>('state');
 
+const simpleProvider = ValueNotifierStateProvider();
+Store<T> createStore<T>(
+  T initialState, {
+  String? name,
+  List<StoreMiddleware<T>> middleware = const [],
+}) =>
+    getProvider(stateBond)
+        .createStore<T>(initialState, name: name, middleware: middleware);
+
 abstract interface class StateProvider {
   Store<T> createStore<T>(
     T initialState, {
+    String? name,
     List<StoreMiddleware<T>> middleware = const [],
   });
 }
@@ -17,15 +27,19 @@ typedef StoreMiddleware<T> = ValueChanged<T> Function(
 );
 
 abstract class Store<T> extends ChangeNotifier implements ValueListenable<T> {
-  Store(List<StoreMiddleware<T>> middleware) {
+  Store(List<StoreMiddleware<T>> middleware, {this.name}) {
     _set = middleware.reversed.fold<ValueChanged<T>>(
-      _write,
+      writeState,
       (next, wrap) => wrap(next, () => value),
     );
   }
+  final String? name;
   late final ValueChanged<T> _set;
   bool _disposed = false;
-  void _write(T value);
+  @protected
+  void writeState(T value);
+  T getState() => value;
+  void destroy() => dispose();
   void setState(T value) {
     if (_disposed) throw StateError('Store disposed');
     _set(value);
@@ -56,12 +70,13 @@ class ValueNotifierStateProvider implements StateProvider {
   @override
   Store<T> createStore<T>(
     T initialState, {
+    String? name,
     List<StoreMiddleware<T>> middleware = const [],
-  }) => _ValueStore(initialState, middleware);
+  }) => _ValueStore(initialState, middleware, name: name);
 }
 
 class _ValueStore<T> extends Store<T> {
-  _ValueStore(T initialState, super.middleware)
+  _ValueStore(T initialState, super.middleware, {super.name})
     : _notifier = ValueNotifier(initialState) {
     _notifier.addListener(notifyListeners);
   }
@@ -69,7 +84,7 @@ class _ValueStore<T> extends Store<T> {
   @override
   T get value => _notifier.value;
   @override
-  void _write(T value) => _notifier.value = value;
+  void writeState(T value) => _notifier.value = value;
   @override
   void dispose() {
     _notifier.dispose();
@@ -82,8 +97,9 @@ class RiverpodStateProvider implements StateProvider {
   @override
   Store<T> createStore<T>(
     T initialState, {
+    String? name,
     List<StoreMiddleware<T>> middleware = const [],
-  }) => _RiverpodStore(initialState, middleware);
+  }) => _RiverpodStore(initialState, middleware, name: name);
 }
 
 class _Notifier<T> extends riverpod.Notifier<T> {
@@ -95,7 +111,7 @@ class _Notifier<T> extends riverpod.Notifier<T> {
 }
 
 class _RiverpodStore<T> extends Store<T> {
-  _RiverpodStore(T initialState, super.middleware)
+  _RiverpodStore(T initialState, super.middleware, {super.name})
     : _provider = riverpod.NotifierProvider<_Notifier<T>, T>(
         () => _Notifier(initialState),
       ) {
@@ -106,7 +122,7 @@ class _RiverpodStore<T> extends Store<T> {
   @override
   T get value => _container.read(_provider);
   @override
-  void _write(T value) => _container.read(_provider.notifier).write(value);
+  void writeState(T value) => _container.read(_provider.notifier).write(value);
   @override
   void dispose() {
     _container.dispose();

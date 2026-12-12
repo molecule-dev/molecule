@@ -384,7 +384,25 @@
       "source": "packages/app/core/analytics",
       "sourceSha256": "7ac601a3701a1b8698dfe5aa06d84c530561b86b0ad9b585618e7043e8a6178f",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/telemetry.dart",
+        "packages/molecule_providers/lib/src/auto_tracking.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/analytics_test.dart",
+          "case": "analytics captures auth, page, lifecycle, HTTP and push events across provider swaps"
+        },
+        {
+          "path": "packages/molecule_providers/test/analytics_test.dart",
+          "case": "analytics flush waits for transports and snapshots redact URL credentials and encoded secrets"
+        },
+        {
+          "path": "packages/molecule_providers/test/services_test.dart",
+          "case": "telemetry gates analytics, isolates identities, and redacts recursive credentials"
+        }
+      ]
     },
     "@molecule/app-analytics-angular": {
       "group": "features",
@@ -952,7 +970,14 @@
       "source": "packages/app/native/battery",
       "sourceSha256": "196599267a5fbbf8bfffe3a8c98f8d94b74df4b1daf44062fe7831e6cbc2a960",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/src/power.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/device_test.dart",
+          "case": "power policy honors levels, threshold events, timeout and fallback"
+        }
+      ]
     },
     "@molecule/app-bias-indicator-angular": {
       "group": "features",
@@ -1176,7 +1201,14 @@
       "source": "packages/app/core/calendar",
       "sourceSha256": "219d0dd373e0b72786fc9741c5876e84dc86ea8b3a6058ea4dc13dbc70d84458",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_features/lib/src/content.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "calendar selection, markdown content and chart data"
+        }
+      ]
     },
     "@molecule/app-calendar-fullcalendar": {
       "group": "bonds",
@@ -1190,7 +1222,9 @@
       "source": "packages/app/native/camera",
       "sourceSha256": "1bd2f51f214a9bc72123485e516ba18a5dd7aa8c720605a4ed7ca1a6730bf21b",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/src/device.dart"],
+      "evidence": []
     },
     "@molecule/app-canvas-engine-angular": {
       "group": "features",
@@ -1512,7 +1546,14 @@
       "source": "packages/app/native/clipboard",
       "sourceSha256": "a586d6febe6c277886acd15141409179c6fa3bf9fb7bbc3cccf9a6ac03158e05",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/src/device.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/device_test.dart",
+          "case": "platform clipboard and haptic messages"
+        }
+      ]
     },
     "@molecule/app-clipboard-react-native": {
       "group": "bonds",
@@ -1568,7 +1609,9 @@
       "source": "packages/app/core/code-editor",
       "sourceSha256": "6a0918105e66a31990aa1a38952ba237ce09aa4a09c6e3a6936ccaa9fbeecf21",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_features/lib/src/content.dart"],
+      "evidence": []
     },
     "@molecule/app-code-editor-monaco": {
       "group": "bonds",
@@ -2184,7 +2227,9 @@
       "source": "packages/app/core/device",
       "sourceSha256": "96fa04046fdeb1916d3158a6763e7672b933345ba9dd68ef9477c11dacc5fd47",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/src/device.dart"],
+      "evidence": []
     },
     "@molecule/app-device-calendar": {
       "group": "native",
@@ -3255,7 +3300,9 @@
       "source": "packages/app/core/file-picker",
       "sourceSha256": "c2c7b20abcec0018260dfbeefc7147399fa2f651cef13ecd11b632df11ac0058",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_features/lib/src/upload.dart"],
+      "evidence": []
     },
     "@molecule/app-file-picker-expo": {
       "group": "bonds",
@@ -3269,7 +3316,14 @@
       "source": "packages/app/core/file-upload",
       "sourceSha256": "326f15b973d5adfd0e0e1528488a3b3c484f03103a9cc8959cb2728dca18c0d0",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_features/lib/src/upload.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "upload streams native selection, reports bytes and rejects excess size"
+        }
+      ]
     },
     "@molecule/app-file-upload-filepond": {
       "group": "bonds",
@@ -3668,7 +3722,14 @@
       "source": "packages/app/core/forms",
       "sourceSha256": "83f096bb37293153ffd30a493e9d3388d5eef83e4502a2de171e59a6fe3d242f",
       "version": "2.4.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_providers/lib/src/forms.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/services_test.dart",
+          "case": "form validation prevents stale submission and handles asynchronous cross-field errors"
+        }
+      ]
     },
     "@molecule/app-forum-thread-row-angular": {
       "group": "features",
@@ -3731,7 +3792,9 @@
       "source": "packages/app/native/geolocation",
       "sourceSha256": "6001bf5db85447d89067dc7942d6ec4f8d4029ea03c375af55aab602fbfc2935",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/src/device.dart"],
+      "evidence": []
     },
     "@molecule/app-gradebook-angular": {
       "group": "features",
@@ -3808,7 +3871,14 @@
       "source": "packages/app/native/haptics",
       "sourceSha256": "6a1fd427ecf3d8c356ae2c792802814b9b4c06edfb51dd47b8ad54db1b3f2af5",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/src/device.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/device_test.dart",
+          "case": "platform clipboard and haptic messages"
+        }
+      ]
     },
     "@molecule/app-haptics-capacitor": {
       "group": "bonds",
@@ -4004,7 +4074,52 @@
       "source": "packages/app/core/http",
       "sourceSha256": "e70a829aa8b3ee856648fd8bb68ddacb8f667b6217210fd4134a806e271b0627",
       "version": "1.11.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_http/lib/src/browser.dart",
+        "packages/molecule_http/lib/src/client.dart",
+        "packages/molecule_http/lib/src/contract.dart",
+        "packages/molecule_http/lib/src/native.dart",
+        "packages/molecule_http/lib/src/retry.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_http/test/http_test.dart",
+          "case": "bonded client resolves paths, parameters and JSON bodies"
+        },
+        {
+          "path": "packages/molecule_http/test/http_test.dart",
+          "case": "awaits restoration before resolving credentials and removes interceptors"
+        },
+        {
+          "path": "packages/molecule_http/test/http_test.dart",
+          "case": "rejects cross-origin URLs before sending any credentials"
+        },
+        {
+          "path": "packages/molecule_http/test/http_test.dart",
+          "case": "retries transient idempotent requests with Retry-After and a bounded budget"
+        },
+        {
+          "path": "packages/molecule_http/test/http_test.dart",
+          "case": "unkeyed mutations and server errors never replay, keyed PATCH replays identical bytes"
+        },
+        {
+          "path": "packages/molecule_http/test/http_test.dart",
+          "case": "401 events omit secrets and error interceptors receive sanitized failures"
+        },
+        {
+          "path": "packages/molecule_http/test/http_test.dart",
+          "case": "aborting the auth gate prevents dispatch"
+        },
+        {
+          "path": "packages/molecule_http/test/http_test.dart",
+          "case": "streaming preserves byte sequences and supports binary uploads"
+        },
+        {
+          "path": "packages/molecule_http/test/http_test.dart",
+          "case": "timeouts terminate unkeyed writes and invalid JSON has a typed error"
+        }
+      ]
     },
     "@molecule/app-http-axios": {
       "group": "bonds",
@@ -4480,7 +4595,14 @@
       "source": "packages/app/core/kanban",
       "sourceSha256": "51c443b6d0949999d1733615c83204241f1b3016283572bd8292e5b8f500ccbc",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_features/lib/src/kanban.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "board snapshots, insertion, event order, subscription and teardown"
+        }
+      ]
     },
     "@molecule/app-kanban-board-angular": {
       "group": "features",
@@ -4522,7 +4644,14 @@
       "source": "packages/app/bonds/kanban/default",
       "sourceSha256": "e06bdfbab8c46c3caa3867d5facb0b9e1f498da1d1e7cdf1a63bcd7c7442e10f",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_features/lib/src/kanban.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "board snapshots, insertion, event order, subscription and teardown"
+        }
+      ]
     },
     "@molecule/app-keyboard": {
       "group": "native",
@@ -4879,7 +5008,22 @@
       "source": "packages/app/core/local-blob-store",
       "sourceSha256": "66f4245c07b0139a0df6fd06fa6b969cc03fbe2fac9123c27598d6477379678a",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/local.dart",
+        "packages/molecule_providers/lib/src/local_io.dart",
+        "packages/molecule_providers/lib/src/local_web.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/blob_test.dart",
+          "case": "native blob provider verifies streamed bytes, isolates accounts, reports and releases persistence"
+        },
+        {
+          "path": "packages/molecule_providers/test/services_test.dart",
+          "case": "blob writes copy bytes, persist across reopen, enforce keys and report usage"
+        }
+      ]
     },
     "@molecule/app-local-blob-store-web": {
       "group": "bonds",
@@ -4893,7 +5037,28 @@
       "source": "packages/app/core/local-database",
       "sourceSha256": "b57a71ee5d751987a8fe0cb7ba7a83b5ec7408b4a67c35fc16062c8e0ef4e1e9",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_sqlite/lib/src/contracts.dart",
+        "packages/molecule_sqlite/lib/src/provider.dart",
+        "packages/molecule_sqlite/lib/src/native.dart",
+        "packages/molecule_sqlite/lib/src/web.dart",
+        "packages/molecule_sqlite/lib/src/connection.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_sqlite/test/sqlite_test.dart",
+          "case": "SQLite migrations, typed values, batch rollback and reopen persist on disk"
+        },
+        {
+          "path": "packages/molecule_sqlite/test/sqlite_test.dart",
+          "case": "transactions serialize handles, roll back failures and invalidate escaped executors"
+        },
+        {
+          "path": "packages/molecule_sqlite/test/sqlite_test.dart",
+          "case": "failed migrations leave both schema and user version unchanged"
+        }
+      ]
     },
     "@molecule/app-local-database-sqlite-wasm": {
       "group": "bonds",
@@ -6321,12 +6486,16 @@
       "source": "packages/app/locales/legal-default",
       "sourceSha256": "6e75955f070f7cab8c7a413ebc5165e26e05d610c2a014045a1d969c8268113a",
       "version": "1.1.0",
-      "status": "partial",
+      "status": "verified",
       "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
       "evidence": [
         {
           "path": "packages/molecule_core/test/locales_test.dart",
           "case": "locale contract @molecule/app-locales-legal-default"
+        },
+        {
+          "path": "packages/molecule_core/test/legal_test.dart",
+          "case": "legal content reloads before notification and falls back safely"
         }
       ]
     },
@@ -7644,7 +7813,14 @@
       "source": "packages/app/core/logger",
       "sourceSha256": "e8116eccbbf19cf7715a8d6828ae6a41f96636aaa9b2eaa3a19ca223ebf70fbd",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_providers/lib/src/telemetry.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/services_test.dart",
+          "case": "telemetry gates analytics, isolates identities, and redacts recursive credentials"
+        }
+      ]
     },
     "@molecule/app-loyalty-tier-badge-angular": {
       "group": "features",
@@ -7777,7 +7953,14 @@
       "source": "packages/app/core/markdown",
       "sourceSha256": "87eb7dd84b8f74fe2a6606dc1f4c79507e6647dcba460a9d5296afb77bb0e0c1",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_features/lib/src/content.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "calendar selection, markdown content and chart data"
+        }
+      ]
     },
     "@molecule/app-markdown-marked": {
       "group": "bonds",
@@ -8085,7 +8268,9 @@
       "source": "packages/app/native/network",
       "sourceSha256": "51960721e379825ea19c9500b9617cfa27b637bcc6e70b1d51eec62fe8f9b255",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/src/device.dart"],
+      "evidence": []
     },
     "@molecule/app-network-react-native": {
       "group": "bonds",
@@ -8246,7 +8431,22 @@
       "source": "packages/app/core/notification-center",
       "sourceSha256": "53a693c0f2194e5bca240b9fdb5fd242bfaf7f308597862251f3366a9496a396",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/notifications.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/notifications_test.dart",
+          "case": "notification polling skips overlapping ticks, surfaces failures and cancels subscriptions"
+        },
+        {
+          "path": "packages/molecule_providers/test/notifications_test.dart",
+          "case": "notification realtime parses custom events once, preserves stale inbox, and paginates by cursor"
+        },
+        {
+          "path": "packages/molecule_providers/test/services_test.dart",
+          "case": "notification center recovers from fetch failure, merges pages and realtime, acknowledges reads"
+        }
+      ]
     },
     "@molecule/app-notification-center-angular": {
       "group": "features",
@@ -8260,7 +8460,22 @@
       "source": "packages/app/bonds/notification-center/default",
       "sourceSha256": "2fd72b3fa585c9b9c04dc63e75b1b67cc4e3d9bb31cc9d38950cf26f57d62580",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/notifications.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/notifications_test.dart",
+          "case": "notification polling skips overlapping ticks, surfaces failures and cancels subscriptions"
+        },
+        {
+          "path": "packages/molecule_providers/test/notifications_test.dart",
+          "case": "notification realtime parses custom events once, preserves stale inbox, and paginates by cursor"
+        },
+        {
+          "path": "packages/molecule_providers/test/services_test.dart",
+          "case": "notification center recovers from fetch failure, merges pages and realtime, acknowledges reads"
+        }
+      ]
     },
     "@molecule/app-notification-center-react": {
       "group": "features",
@@ -9079,7 +9294,14 @@
       "source": "packages/app/core/query",
       "sourceSha256": "d07d1523fd2ac27f181425ab38c312fb919429027f107ea819891156e6957573",
       "version": "1.5.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_providers/lib/src/query.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/services_test.dart",
+          "case": "query cache canonicalizes, deduplicates, expires, and fences stale responses"
+        }
+      ]
     },
     "@molecule/app-query-angular": {
       "group": "features",
@@ -9093,7 +9315,14 @@
       "source": "packages/app/bonds/query/memory",
       "sourceSha256": "1580601bde9a66ae3eea120ae9be30fc442aaefb7776f114d119b05a09c5930c",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_providers/lib/src/query.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/services_test.dart",
+          "case": "query cache canonicalizes, deduplicates, expires, and fences stale responses"
+        }
+      ]
     },
     "@molecule/app-query-react": {
       "group": "features",
@@ -9296,14 +9525,28 @@
       "source": "packages/app/core/realtime",
       "sourceSha256": "2181a45a2b04db4334348d3bbb665fc3e1a6b17f99416239b667ea46710a66ac",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/realtime.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/realtime_test.dart",
+          "case": "Socket.IO WebSocket confirms joins, buffers sends, isolates presence and rejects denied rooms"
+        }
+      ]
     },
     "@molecule/app-realtime-socketio": {
       "group": "bonds",
       "source": "packages/app/bonds/realtime/socketio",
       "sourceSha256": "39712066ee25dd324dec1d2438eb4020c0956f7ca33faf6ec32607c6e47123b9",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_providers/lib/src/realtime.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/realtime_test.dart",
+          "case": "Socket.IO WebSocket confirms joins, buffers sends, isolates presence and rejects denied rooms"
+        }
+      ]
     },
     "@molecule/app-related-items-card-angular": {
       "group": "features",
@@ -9457,7 +9700,9 @@
       "source": "packages/app/bonds/rich-text/quill",
       "sourceSha256": "38a1b547d33b3ea0db85e3aa331942b5bd7b6c05a6132ed5d4f84d9abbfe7914",
       "version": "1.0.10",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_features/lib/src/content.dart"],
+      "evidence": []
     },
     "@molecule/app-root-error-boundary-angular": {
       "group": "features",
@@ -9499,7 +9744,14 @@
       "source": "packages/app/core/routing",
       "sourceSha256": "fb3f7b26bbdf64e15fe3adb9ac6abf2b2d773241f67bc5ab2bf91ccbc41ecc41",
       "version": "1.5.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_providers/lib/src/presentation.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/providers_test.dart",
+          "case": "routing redirect reevaluates when authentication changes"
+        }
+      ]
     },
     "@molecule/app-routing-angular-router": {
       "group": "bonds",
@@ -10241,7 +10493,42 @@
       "source": "packages/app/core/state",
       "sourceSha256": "5ee5e040d376a75bfa6eef8292033dc2ac7ca96706e19b4583749609666a119b",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/state.dart",
+        "packages/molecule_providers/lib/src/state_tools.dart",
+        "packages/molecule_providers/lib/src/optimistic.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/state_tools_test.dart",
+          "case": "optimistic saves serialize and coalesce edits while preserving confirmed progress"
+        },
+        {
+          "path": "packages/molecule_providers/test/state_tools_test.dart",
+          "case": "optimistic listener edits and server-normalized results settle in order"
+        },
+        {
+          "path": "packages/molecule_providers/test/state_tools_test.dart",
+          "case": "async state records failures, propagates exceptions and resets"
+        },
+        {
+          "path": "packages/molecule_providers/test/state_tools_test.dart",
+          "case": "combined, partial and immutable updates preserve unrelated fields and listeners"
+        },
+        {
+          "path": "packages/molecule_providers/test/state_tools_test.dart",
+          "case": "persistence rehydrates both stores and logger middleware captures redacted transitions"
+        },
+        {
+          "path": "packages/molecule_providers/test/providers_test.dart",
+          "case": "ValueNotifierStateProvider store updates, middleware, subscriptions and disposal"
+        },
+        {
+          "path": "packages/molecule_providers/test/providers_test.dart",
+          "case": "RiverpodStateProvider store updates, middleware, subscriptions and disposal"
+        }
+      ]
     },
     "@molecule/app-state-jotai": {
       "group": "bonds",
@@ -10458,7 +10745,14 @@
       "source": "packages/app/core/storage",
       "sourceSha256": "eae369e0af4327fc9dc32503c7dfa6e5b2573bdfb4369525ab0d2a2bc24922dc",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_providers/lib/src/storage.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/providers_test.dart",
+          "case": "storage swaps preserve separate namespaces and delete native tokens on logout"
+        }
+      ]
     },
     "@molecule/app-storage-async-storage": {
       "group": "bonds",
@@ -10696,14 +10990,28 @@
       "source": "packages/app/bonds/theme/css-variables",
       "sourceSha256": "ab9963514f7f578a9c7b7ae725fb9045181b09ded0a3d7a78bbf4b4b848f36c3",
       "version": "1.0.8",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_providers/lib/src/presentation.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/providers_test.dart",
+          "case": "both theme bonds retain tokens across brightness changes"
+        }
+      ]
     },
     "@molecule/app-theme-css-variables-liquid-glass": {
       "group": "bonds",
       "source": "packages/app/bonds/theme/css-variables-liquid-glass",
       "sourceSha256": "f9f836755c0f54869da819d039e9eec72b6a3386a301c20791432f3d293e5c0b",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_providers/lib/src/presentation.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/providers_test.dart",
+          "case": "both theme bonds retain tokens across brightness changes"
+        }
+      ]
     },
     "@molecule/app-theme-nativewind": {
       "group": "bonds",

@@ -1,0 +1,267 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
+import 'contract.dart';
+import 'native.dart' if (dart.library.js_interop) 'browser.dart' as platform;
+import 'retry.dart';
+
+/// Origin-bound transport. Construct a second client for a different origin;
+/// the default headers and auth resolver are never forwarded across origins.
+final class HttpClient implements HttpProvider {
+  HttpClient({
+    required Uri baseUrl,
+    this.defaultHeaders = const {},
+    this.timeout = const Duration(seconds: 30),
+    this.retry = const RetryPolicy(),
+    this.authScheme = 'Bearer',
+    this.tokenResolver,
+    this.authGate,
+    this.withCredentials = false,
+    http.Client? transport,
+    Future<void> Function(Duration)? delay,
+  }) : baseUrl = baseUrl.path.endsWith('/')
+           ? baseUrl
+           : baseUrl.replace(path: '${baseUrl.path}/'),
+       _transport = transport ?? platform.defaultClient(withCredentials),
+       _owned = transport == null,
+       _delay = delay ?? Future<void>.delayed {
+    if (!{'http', 'https'}.contains(baseUrl.scheme) ||
+        baseUrl.host.isEmpty ||
+        baseUrl.userInfo.isNotEmpty ||
+        baseUrl.hasQuery ||
+        baseUrl.hasFragment) {
+      throw ArgumentError('Expected absolute HTTP(S) base URL');
+    }
+  }
+
+  final Uri baseUrl;
+  final Map<String, String> defaultHeaders;
+  final Duration timeout;
+  final RetryPolicy retry;
+  final String authScheme;
+  final bool withCredentials;
+  final http.Client _transport;
+  final bool _owned;
+  final Future<void> Function(Duration) _delay;
+  Future<void> Function()? authGate;
+  String? Function()? tokenResolver;
+  String? authToken;
+  final _requests = <RequestInterceptor>[];
+  final _responses = <ResponseInterceptor>[];
+  final _errors = <ErrorInterceptor>[];
+  final _failures = <void Function(AuthFailure)>[];
+  bool _closed = false;
+
+  @override
+  void close() {
+    _closed = true;
+    authToken = null;
+    tokenResolver = null;
+    authGate = null;
+    _requests.clear();
+    _responses.clear();
+    _errors.clear();
+    _failures.clear();
+    if (_owned) _transport.close();
+  }
+
+  Remove _add<T>(List<T> list, T handler) {
+    list.add(handler);
+    return () => list.remove(handler);
+  }
+
+  @override
+  Remove addRequestInterceptor(RequestInterceptor handler) =>
+      _add(_requests, handler);
+  @override
+  Remove addResponseInterceptor(ResponseInterceptor handler) =>
+      _add(_responses, handler);
+  @override
+  Remove addErrorInterceptor(ErrorInterceptor handler) =>
+      _add(_errors, handler);
+  @override
+  Remove onAuthError(void Function(AuthFailure) handler) =>
+      _add(_failures, handler);
+
+  Uri _uri(RequestConfig config) {
+    final path = config.path;
+    if (path.startsWith('//') || path.contains('\\'))
+      throw ArgumentError('Invalid request path');
+    final uri = baseUrl.resolve(
+      path.startsWith('/') ? path.substring(1) : path,
+    );
+    if (uri.origin != baseUrl.origin || uri.userInfo.isNotEmpty)
+      throw ArgumentError('Cross-origin request rejected');
+    if (config.params.isEmpty) return uri;
+    return uri.replace(
+      queryParameters: {
+        ...uri.queryParametersAll,
+        for (final entry in config.params.entries)
+          if (entry.value != null) entry.key: entry.value.toString(),
+      },
+    );
+  }
+
+  void _check(RequestConfig config) {
+    if (_closed || config.cancellation?.isCancelled == true)
+      throw HttpError(HttpFailure.aborted, config.method);
+  }
+
+  Future<T> _untilAbort<T>(RequestConfig request, Future<T> task) {
+    final signal = request.cancellation;
+    if (signal == null) return task;
+    return Future.any([
+      task,
+      signal.cancelled.then<T>(
+        (_) => throw HttpError(HttpFailure.aborted, request.method),
+      ),
+    ]);
+  }
+
+  Future<HttpResponse<T>> _send<T>(
+    RequestConfig original,
+    Future<T> Function(Stream<List<int>>) consume,
+  ) async {
+    try {
+      var config = original;
+      _check(config);
+      if (!config.skipAuthGate && authGate != null)
+        await _untilAbort(config, authGate!());
+      for (final interceptor in _requests.toList()) {
+        config = await interceptor(config);
+      }
+      final method = config.method;
+      final uri = _uri(config);
+      final policy = config.retry ?? retry;
+      final headers = <String, String>{
+        for (final header in defaultHeaders.entries)
+          header.key.toLowerCase(): header.value,
+        for (final header in config.headers.entries)
+          header.key.toLowerCase(): header.value,
+      };
+      final token = tokenResolver == null ? authToken : tokenResolver!();
+      if (token != null && token.isNotEmpty)
+        headers.putIfAbsent('authorization', () => '$authScheme $token');
+
+      final body = switch (config.data) {
+        null => null,
+        Uint8List bytes => Uint8List.fromList(bytes),
+        String text => utf8.encode(text),
+        final data => utf8.encode(jsonEncode(data)),
+      };
+      if (body != null) {
+        headers.putIfAbsent(
+          'content-type',
+          () => switch (config.data) {
+            Uint8List _ => 'application/octet-stream',
+            String _ => 'text/plain; charset=utf-8',
+            _ => 'application/json; charset=utf-8',
+          },
+        );
+      }
+      for (var attempt = 0; ; attempt++) {
+        _check(config);
+        final abort = Completer<void>();
+        final signal = config.cancellation;
+        final request =
+            http.AbortableRequest(
+                method.name.toUpperCase(),
+                uri,
+                abortTrigger: signal == null
+                    ? abort.future
+                    : Future.any([abort.future, signal.cancelled]),
+              )
+              ..followRedirects = false
+              ..headers.addAll(headers);
+        if (body != null) request.bodyBytes = body;
+        final repeatable = policy.allows(method, headers, attempt);
+        String? retryAfter;
+        Future<HttpResponse<T>?> attemptRequest() async {
+          final response = await _transport.send(request);
+          final status = response.statusCode;
+          final normalizedHeaders = {
+            for (final entry in response.headers.entries)
+              entry.key.toLowerCase(): entry.value,
+          };
+          if (status >= 200 && status < 300) {
+            final result = await consume(response.stream);
+            return HttpResponse<T>(
+              result,
+              status,
+              Map.unmodifiable(normalizedHeaders),
+              response.reasonPhrase ?? '',
+            );
+          }
+          await response.stream.drain<void>();
+          if (abort.isCompleted) _checkTimedOut(method);
+          _check(config);
+          if (status == 401) {
+            for (final handler in _failures.toList()) {
+              handler((
+                method: method,
+                sentCredentials:
+                    headers.containsKey('authorization') || withCredentials,
+              ));
+            }
+          }
+          if (!repeatable || !policy.statuses.contains(status))
+            throw HttpError(HttpFailure.response, method, status: status);
+          retryAfter = normalizedHeaders['retry-after'];
+          return null;
+        }
+
+        try {
+          final response = await _untilAbort(
+            config,
+            attemptRequest().timeout(config.timeout ?? timeout),
+          );
+          if (response != null) return response;
+        } on TimeoutException {
+          abort.complete();
+          if (!repeatable) _checkTimedOut(method);
+        } on http.RequestAbortedException {
+          throw HttpError(HttpFailure.aborted, method);
+        } on http.ClientException catch (error) {
+          final transient = RegExp(
+            r'connection (reset|refused|closed)|timed? out|failed to fetch|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|network ?error',
+            caseSensitive: false,
+          ).hasMatch(error.message);
+          if (!repeatable || !transient)
+            throw HttpError(HttpFailure.network, method);
+        }
+        _check(config);
+        await _untilAbort(config, _delay(policy.delay(attempt, retryAfter)));
+      }
+    } on HttpError catch (error) {
+      var failure = error;
+      for (final interceptor in _errors.toList()) {
+        failure = await interceptor(failure);
+      }
+      throw failure;
+    }
+  }
+
+  Never _checkTimedOut(HttpMethod method) =>
+      throw HttpError(HttpFailure.timeout, method);
+
+  @override
+  Future<HttpResponse<Uint8List>> request(RequestConfig request) async {
+    var response = await _send(
+      request,
+      (stream) => http.ByteStream(stream).toBytes(),
+    );
+    for (final interceptor in _responses.toList()) {
+      response = await interceptor(response);
+    }
+    return response;
+  }
+
+  /// Stream timeout governs headers only. Cancel the subscription to stop
+  /// reading. Streaming data is not buffered for response interceptors.
+  @override
+  Future<HttpResponse<Stream<List<int>>>> stream(RequestConfig request) =>
+      _send(request, (body) async => body);
+}

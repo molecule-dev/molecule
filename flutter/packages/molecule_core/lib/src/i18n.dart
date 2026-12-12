@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'bond.dart';
 import 'languages.dart';
 export 'languages.dart';
 
@@ -21,6 +22,28 @@ Future<LocalePack> loadLocalePack(String locale, {AssetBundle? bundle}) async {
 class Translations extends ChangeNotifier {
   Translations({this.loader = loadLocalePack});
   final Future<LocalePack> Function(String) loader;
+  final _content = <String, Future<Dictionary> Function(String)>{};
+  final _loaded = <String, Dictionary>{};
+  void registerContent(String name, Future<Dictionary> Function(String) fetch) {
+    _content[name] = fetch;
+  }
+
+  Future<void> loadContent(String name) async {
+    final before = _revision;
+    final fetch = _content.putIfAbsent(
+      name,
+      () => (String code) async {
+        const legal = '@molecule/app-locales-legal-default';
+        return (await loadLocaleModule(legal, code, loader: loader)) ??
+            (await loader('en'))[legal]!;
+      },
+    );
+    final messages = await fetch(_locale);
+    if (before != _revision) return;
+    _loaded[name] = messages;
+    notifyListeners();
+  }
+
   int _revision = 0;
   String _locale = 'en';
   String get locale => _locale;
@@ -30,7 +53,9 @@ class Translations extends ChangeNotifier {
 
   Future<void> setLocale(String tag) async {
     final revision = ++_revision;
-    final parts = tag.toLowerCase().split(RegExp('[-_]'));
+    final parts = (tag == 'zhTW' ? 'zh-TW' : tag).toLowerCase().split(
+      RegExp('[-_]'),
+    );
     final requested =
         parts.first == 'zh' && parts.any({'tw', 'hant', 'hk'}.contains)
         ? 'zh-TW'
@@ -38,7 +63,15 @@ class Translations extends ChangeNotifier {
     final locale = supportedLocales.contains(requested) ? requested : 'en';
     final english = await loader('en');
     final local = locale == 'en' ? english : await loader(locale);
+    final content = await Future.wait(
+      _content.entries.map(
+        (entry) async => MapEntry(entry.key, await entry.value(locale)),
+      ),
+    );
     if (revision != _revision) return;
+    _loaded
+      ..clear()
+      ..addEntries(content);
     _packs = {
       for (final module in english.keys)
         module: {...english[module]!, ...?local[module]},
@@ -61,7 +94,9 @@ class Translations extends ChangeNotifier {
   }) {
     final template =
         _overrides[_locale]?[key] ??
-        (module == null ? _current[key] : _packs[module]?[key]) ??
+        (module == null
+            ? _current[key]
+            : _loaded[module]?[key] ?? _packs[module]?[key]) ??
         defaultValue ??
         key;
     return template.replaceAllMapped(
@@ -71,7 +106,10 @@ class Translations extends ChangeNotifier {
   }
 }
 
-final translations = Translations();
+const i18nBond = Bond<Translations>('i18n');
+final _defaultTranslations = Translations();
+Translations get translations => get(i18nBond) ?? _defaultTranslations;
+Future<void> loadContent(String name) => translations.loadContent(name);
 Future<void> setLocale(String tag) => translations.setLocale(tag);
 String t(
   String key, {

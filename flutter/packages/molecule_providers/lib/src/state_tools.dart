@@ -98,10 +98,10 @@ class Persistence<T> {
 }
 
 /// Disposal detaches listeners, leaving the child stores owned by the caller.
-class CombinedStore extends ChangeNotifier
-    implements ValueListenable<Map<String, Object?>> {
+class CombinedStore extends Store<Map<String, Object?>> {
   CombinedStore(Map<String, Store<Object?>> stores)
-    : _stores = Map.unmodifiable(stores) {
+    : _stores = Map.unmodifiable(stores),
+      super(const []) {
     for (final child in _stores.values) {
       child.addListener(notifyListeners);
     }
@@ -110,15 +110,13 @@ class CombinedStore extends ChangeNotifier
   @override
   Map<String, Object?> get value =>
       Map.unmodifiable(_stores.map((key, store) => MapEntry(key, store.value)));
-  void setState(Map<String, Object?> fields) {
+  @override
+  void writeState(Map<String, Object?> fields) {
     for (final entry in fields.entries) {
       _stores[entry.key]?.setState(entry.value);
     }
   }
 
-  void update(
-    Map<String, Object?> Function(Map<String, Object?> value) change,
-  ) => setState(change(value));
   @override
   void dispose() {
     for (final child in _stores.values) {

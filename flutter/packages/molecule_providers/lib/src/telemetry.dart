@@ -24,21 +24,49 @@ final _signature = RegExp(
   caseSensitive: false,
 );
 
+bool _sensitive(String key) {
+  String decoded;
+  try {
+    decoded = Uri.decodeQueryComponent(key);
+  } on FormatException {
+    return true;
+  } on ArgumentError {
+    return true;
+  }
+  if (const {
+    'statuscode',
+    'errorcode',
+    'i18ncode',
+    'errorkey',
+    'i18nkey',
+  }.contains(decoded.toLowerCase()))
+    return false;
+  return _credential.hasMatch(decoded);
+}
+
 /// Copies nested event data before handing it to asynchronous destinations.
 /// Unknown objects and exceptions never have to stringify themselves.
 Properties redact(Properties input) {
   final seen = HashSet<Object>.identity();
   Object? snapshot(Object? value) {
-    if (value is String) return value.replaceAll(_signature, '[REDACTED]');
+    if (value is String) {
+      final cleaned = value.replaceAll(_signature, '[REDACTED]');
+      final uri = Uri.tryParse(cleaned);
+      if (uri != null && (uri.hasAuthority || cleaned.startsWith('/'))) {
+        return uri
+            .replace(userInfo: '', query: '', fragment: '')
+            .toString()
+            .replaceFirst(RegExp(r'[?#]+$'), '');
+      }
+      return cleaned;
+    }
     if (value is num || value is bool || value == null) return value;
     if (!seen.add(value)) return '[Circular]';
     try {
       if (value is Map)
         return <String, Object?>{
           for (final key in value.keys.whereType<String>())
-            key: _credential.hasMatch(key)
-                ? '[REDACTED]'
-                : snapshot(value[key]),
+            key: _sensitive(key) ? '[REDACTED]' : snapshot(value[key]),
         };
       if (value is List) return value.map(snapshot).toList();
       return value.runtimeType.toString();
@@ -60,6 +88,7 @@ abstract interface class AnalyticsProvider {
   Future<void> page(String path, {Properties properties});
   Future<void> group(String groupId, {Properties traits});
   Future<void> reset();
+  Future<void> flush();
 }
 
 abstract interface class ErrorReporter {
@@ -86,14 +115,25 @@ class Telemetry implements LoggerProvider, AnalyticsProvider, ErrorReporter {
   }
 
   String? _userId;
+  final _inFlight = <Future<void>>{};
+  @override
+  Future<void> flush() async {
+    await Future.wait(_inFlight.toList());
+  }
+
   Future<void> _send(String kind, Properties data) async {
-    await sink(
-      redact({
-        'kind': kind,
-        'timestamp': DateTime.now().toUtc().toIso8601String(),
-        ...data,
-      }),
-    );
+    final payload = redact({
+      'kind': kind,
+      'timestamp': DateTime.now().toUtc().toIso8601String(),
+      ...data,
+    });
+    final operation = Future.sync(() => sink(payload));
+    _inFlight.add(operation);
+    try {
+      await operation;
+    } finally {
+      _inFlight.remove(operation);
+    }
   }
 
   @override
