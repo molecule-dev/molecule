@@ -558,13 +558,12 @@ async fn ses_inbound_reply_parses_rfc5322_addresses_and_guards_empty_from() {
         let (ref first_msg, ref first_headers) = recorded[0];
         assert!(matches!(
             &first_msg.from,
-            Address::Named { name: Some(name), address }
-                if name == "Support Desk" && address == "support@desk.example"
+            Address::Plain(address) if address == "Support Desk <support@desk.example>"
         ));
         assert!(matches!(
             &first_msg.to,
-            Recipients::One(Address::Named { name: Some(name), address })
-                if name == "Rust Sender" && address == "rust-sender@example.invalid"
+            Recipients::One(Address::Plain(address))
+                if address == "Rust Sender <rust-sender@example.invalid>"
         ));
         assert_eq!(
             first_headers
@@ -576,12 +575,12 @@ async fn ses_inbound_reply_parses_rfc5322_addresses_and_guards_empty_from() {
         let (ref second_msg, _) = recorded[1];
         assert!(matches!(
             &second_msg.from,
-            Address::Plain(address) if address == "desk@example.invalid"
+            Address::Plain(address) if address == "<desk@example.invalid>"
         ));
         assert!(matches!(
             &second_msg.to,
-            Recipients::One(Address::Named { name: Some(name), address })
-                if name == "Alice, \"Jr.\"" && address == "alice@example.invalid"
+            Recipients::One(Address::Plain(address))
+                if address == "\"Alice, \\\"Jr.\\\"\" <alice@example.invalid>"
         ));
     }
 

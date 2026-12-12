@@ -268,38 +268,14 @@ fn parse_reply_address(raw: &str) -> Result<Address> {
         {
             return Err(InboundError::InvalidReply);
         }
-        let display = unquote_display_name(trimmed[..open].trim());
-        if display.is_empty() {
-            return Ok(Address::Plain(address.to_owned()));
-        }
-        return Ok(Address::Named {
-            name: Some(display),
-            address: address.to_owned(),
-        });
+        // Preserve the validated RFC 5322 address string verbatim to match the
+        // published TypeScript inbound-email bonds (`from: fromAddress`, `to: email.from`).
+        return Ok(Address::Plain(trimmed.to_owned()));
     }
     if trimmed.contains('>') {
         return Err(InboundError::InvalidReply);
     }
     Ok(Address::Plain(trimmed.to_owned()))
-}
-
-fn unquote_display_name(raw: &str) -> String {
-    if raw.len() >= 2 && raw.starts_with('"') && raw.ends_with('"') {
-        let inner = &raw[1..raw.len() - 1];
-        let mut out = String::with_capacity(inner.len());
-        let mut chars = inner.chars();
-        while let Some(ch) = chars.next() {
-            if ch == '\\'
-                && let Some(escaped) = chars.next()
-            {
-                out.push(escaped);
-                continue;
-            }
-            out.push(ch);
-        }
-        return out.trim().to_owned();
-    }
-    raw.to_owned()
 }
 
 fn as_header(value: &str) -> Result<HeaderValue> {

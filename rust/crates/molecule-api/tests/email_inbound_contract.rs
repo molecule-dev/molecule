@@ -80,7 +80,8 @@ async fn dispatch_bonded_reply_parses_rfc5322_display_names_and_rejects_empty_or
     }
     assert!(transport.sent.lock().unwrap().is_empty());
 
-    // Display Name <addr@host> parses into Address::Named for both `to` and `from`
+    // Validated RFC 5322 Display Name <addr@host> strings are preserved verbatim as Address::Plain
+    // to match the published TypeScript inbound-email bonds.
     let email = inbound(
         r#""Alice, \"Support\"" <alice@example.test>"#,
         vec!["Help Desk <help@example.test>"],
@@ -102,18 +103,18 @@ async fn dispatch_bonded_reply_parses_rfc5322_display_names_and_rejects_empty_or
         assert_eq!(sent.len(), 1);
         let (message, headers) = &sent[0];
         match &message.to.as_slice()[0] {
-            Address::Named { name, address } => {
-                assert_eq!(name.as_deref(), Some(r#"Alice, "Support""#));
-                assert_eq!(address, "alice@example.test");
+            Address::Plain(addr) => {
+                assert_eq!(addr, r#""Alice, \"Support\"" <alice@example.test>"#);
             }
-            Address::Plain(_) => panic!("expected Address::Named for display-named recipient"),
+            Address::Named { .. } => {
+                panic!("expected Address::Plain for validated RFC 5322 recipient");
+            }
         }
         match &message.from {
-            Address::Named { name, address } => {
-                assert_eq!(name.as_deref(), Some("Help Desk"));
-                assert_eq!(address, "help@example.test");
+            Address::Plain(addr) => assert_eq!(addr, "Help Desk <help@example.test>"),
+            Address::Named { .. } => {
+                panic!("expected Address::Plain for validated RFC 5322 sender");
             }
-            Address::Plain(_) => panic!("expected Address::Named for display-named sender"),
         }
         assert_eq!(headers["in-reply-to"], "<orig-msg@example.test>");
         assert_eq!(
@@ -122,14 +123,14 @@ async fn dispatch_bonded_reply_parses_rfc5322_display_names_and_rejects_empty_or
         );
     }
 
-    // Angle-bracket address without display name normalizes to Address::Plain
+    // Angle-bracket address without display name is validated and preserved as Address::Plain
     let bare_angle = inbound("<bob@example.test>", vec!["support@example.test"]);
     dispatch_bonded_reply(&registry, &bare_angle, Reply::default())
         .await
         .unwrap();
     let sent = transport.sent.lock().unwrap();
     match &sent[1].0.to.as_slice()[0] {
-        Address::Plain(addr) => assert_eq!(addr, "bob@example.test"),
-        Address::Named { .. } => panic!("expected Address::Plain for <addr> with no display name"),
+        Address::Plain(addr) => assert_eq!(addr, "<bob@example.test>"),
+        Address::Named { .. } => panic!("expected Address::Plain for <addr>"),
     }
 }
