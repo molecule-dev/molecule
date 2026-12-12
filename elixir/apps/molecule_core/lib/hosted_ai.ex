@@ -47,9 +47,10 @@ defmodule Molecule.Hosted.AI do
     {url, key, opts, service}
   end
 
-  defp retry(nil), do: nil
+  def service_error_key(key), do: if(key in @keys, do: key)
+  def retry(nil), do: nil
 
-  defp retry(value) do
+  def retry(value) do
     case Float.parse(String.trim(value)) do
       {n, ""} when n >= 0 ->
         ceil(n)

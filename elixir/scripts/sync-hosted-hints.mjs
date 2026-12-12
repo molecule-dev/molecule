@@ -6,7 +6,7 @@ const ts = createRequire(new URL('../reference/package.json', import.meta.url))(
 const root = new URL('../../packages/api/bonds/', import.meta.url)
 const file = new URL('../apps/molecule_core/priv/hosted-hints.json', import.meta.url)
 const services = {}
-for await (const path of glob('**/molecule/src/provider.ts', { cwd: root })) {
+for await (const path of glob('**/molecule/src/{provider,classifier}.ts', { cwd: root })) {
   const source = ts.createSourceFile(
     path,
     await readFile(new URL(path, root), 'utf8'),
