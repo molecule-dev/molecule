@@ -3607,5 +3607,36 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-resource": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_core/lib/database.ex",
+      "elixir/apps/molecule_core/lib/validation.ex",
+      "elixir/apps/molecule_core/lib/rate_limit.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published session, parameter and pagination helpers",
+        "path": "elixir/apps/molecule_core/test/resource_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published resource CRUD, metadata, validation, cursors and error envelopes",
+        "path": "elixir/apps/molecule_core/test/resource_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published Plug mapping, authorization, error disclosure and rate limits",
+        "path": "elixir/apps/molecule_core/test/resource_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published resource field selection, partial inputs and response schemas",
+        "path": "elixir/apps/molecule_core/test/resource_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }
