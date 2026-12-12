@@ -33,6 +33,7 @@ kotlin {
       implementation("io.ktor:ktor-client-websockets:3.3.2")
     }
     jvmMain.dependencies {
+      implementation("com.ibm.icu:icu4j:77.1")
       implementation(compose.desktop.currentOs)
       implementation("org.xerial:sqlite-jdbc:3.50.3.0")
       implementation("io.ktor:ktor-client-cio:3.3.2")

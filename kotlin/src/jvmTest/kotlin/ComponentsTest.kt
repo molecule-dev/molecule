@@ -1,6 +1,7 @@
 package dev.molecule
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1816,5 +1817,137 @@ class ComponentsTest {
     compose.onNodeWithText("All").performClick()
     for (label in listOf("User", "Body", "Theme"))compose.onNodeWithText(label).assertIsDisplayed()
     assertEquals(listOf("/team/inbox#top", "/team"), events)
+  }
+
+  @Test fun discountsShowOnlyForFiniteLowerPricesAndPermitCustomLabels() {
+    var price by mutableStateOf(75.0)
+    screen { MoleculeCurrencyDisplay(price, 100.0, locale = "en-US", savingsLabel = { saved, pct -> "Save $saved ($pct%)" }) }
+    compose.onNodeWithText("$75.00").assertIsDisplayed()
+    compose.onNodeWithText("$100.00").assertIsDisplayed()
+    compose.onNodeWithText("Save 25.0 (25%)").assertIsDisplayed()
+    compose.runOnIdle { price = 125.0 }
+    compose.onNodeWithText("$100.00").assertDoesNotExist()
+    compose.onNodeWithText("Save 25.0 (25%)").assertDoesNotExist()
+  }
+
+  @Test fun amountEditsSupportPastedCurrencyNegativesAndTypeChanges() {
+    var amount by mutableStateOf<Double?>(null)
+    var type by mutableStateOf(AmountType.Income)
+    screen { MoleculeAmountInput(amount, { amount = it }, type, { type = it }, label = "Cost") }
+    compose.onNodeWithText("Expense").performClick().assertIsSelected()
+    compose.onNodeWithText("Cost").performTextReplacement("-$1,240.55")
+    compose.runOnIdle {
+      assertEquals(-1240.55, amount)
+      assertEquals(AmountType.Expense, type)
+    }
+    compose.onNodeWithText("Cost").performTextReplacement("2.7.7")
+    compose.runOnIdle { assertEquals(-1240.55, amount) }
+    compose.onNodeWithText("Cost").performTextReplacement("-")
+    compose.runOnIdle { assertEquals(null, amount) }
+  }
+
+  @Test fun priceBoundsSnapAndNeitherHandleCanCrossTheOther() {
+    var selected by mutableStateOf(10.0..70.0)
+    screen { MoleculePriceRangeSlider(0.0..100.0, selected, { selected = it }, step = 5.0, formatValue = { "USD $it" }) }
+    compose.onNodeWithContentDescription("Minimum").performSemanticsAction(SemanticsActions.SetProgress) { it(43f) }
+    compose.onNodeWithText("USD 45.0").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Maximum").performSemanticsAction(SemanticsActions.SetProgress) { it(5f) }
+    compose.runOnIdle { assertEquals(45.0..45.0, selected) }
+    compose.onNodeWithContentDescription("Minimum").performSemanticsAction(SemanticsActions.SetProgress) { it(90f) }
+    compose.runOnIdle { assertEquals(45.0..45.0, selected) }
+  }
+
+  @Test fun stageActionsExposeCurrentProgressAndCallTheRightStep() {
+    var index by mutableStateOf(1)
+    screen { MoleculeStageTimeline(listOf(TimelineStage("init", "Draft", "May") { index = 0 }, TimelineStage("end", "Published")), index) }
+    compose.onNodeWithText("May").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Stage 2 of 2: Published (current)").assertIsSelected()
+    compose.onNodeWithContentDescription("Stage 1 of 2: Draft (completed)").performClick()
+    compose.onNodeWithContentDescription("Stage 1 of 2: Draft (current)").assertIsSelected()
+    compose.onNodeWithContentDescription("Stage 2 of 2: Published (upcoming)").assertExists()
+  }
+
+  @Test fun statusStepsSelectByKeyAndUnknownKeysMarkNothingReached() {
+    var current by mutableStateOf("b")
+    screen { MoleculeStatusTimeline(listOf(StatusStep("a", "Open"), StatusStep("b", "Closed")), current, "Issue progress") }
+    compose.onNodeWithText("Closed").assertIsSelected()
+
+    fun state(text: String) =
+      compose.onNodeWithText(text).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.StateDescription]
+    assertEquals("completed", state("Open"))
+    compose.runOnIdle { current = "missing" }
+    assertEquals("upcoming", state("Open"))
+    assertEquals("upcoming", state("Closed"))
+  }
+
+  @Test fun summaryDerivesWorstHealthAcrossGroupsAndRespectsOverride() {
+    val groups =
+      listOf(
+        ServiceGroup("a", "Edge", listOf(MonitoredService("web", "Browser", ComponentHealth.Degraded))),
+        ServiceGroup("b", "Processing", listOf(MonitoredService("jobs", "Queue", ComponentHealth.MajorOutage, "Investigating"))),
+      )
+    var override by mutableStateOf<ComponentHealth?>(null)
+    screen { MoleculeStatusSummary(groups, override, header = { Text("Region") }, footer = { Text("History") }) }
+    compose.onNodeWithText("Region").assertIsDisplayed()
+    compose.onNodeWithText("Investigating").assertIsDisplayed()
+    compose.onNodeWithText("History").assertIsDisplayed()
+    compose.onAllNodesWithText("Major outage").assertCountEquals(2)
+    compose.runOnIdle { override = ComponentHealth.Maintenance }
+    compose.onAllNodesWithText("Major outage").assertCountEquals(1)
+    compose.onNodeWithText("Under maintenance").assertIsDisplayed()
+  }
+
+  @Test fun shelfExposesNamesAndReturnsNullOnlyForOverflow() {
+    val first = EarnedBadge("one", "Mentor", "Answered questions", "M")
+    val badges = listOf(first, EarnedBadge("two", "Writer"), EarnedBadge("three", "Student"))
+    val actions = mutableListOf<EarnedBadge?>()
+    screen {
+      androidx.compose.foundation.layout.Column {
+        MoleculeReputationBadge(1500.0, full = true)
+        MoleculeBadgeShelf(badges, limit = 1) { actions.add(it) }
+      }
+    }
+    compose.onNodeWithContentDescription("1.5k reputation, Trusted").assertExists()
+    compose.onNodeWithText("Reputation").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Mentor").performClick()
+    compose.onNodeWithContentDescription("Writer").assertDoesNotExist()
+    compose.onNodeWithContentDescription("Show 2 more badges").performClick()
+    compose.runOnIdle { assertEquals(listOf(first, null), actions.toList()) }
+  }
+
+  @Test fun readingIndicatorTracksScrollableViewport() {
+    val scroll = androidx.compose.foundation.ScrollState(0)
+    screen {
+      MoleculeReadingProgressBar(
+        scroll,
+        androidx.compose.ui.Modifier
+          .height(100.dp),
+        bottom = true,
+      ) {
+        androidx.compose.foundation.layout.Box(
+          androidx.compose.ui.Modifier
+            .verticalScroll(scroll),
+        ) {
+          androidx.compose.foundation.layout
+            .Box(
+              androidx.compose.ui.Modifier
+                .height(300.dp)
+                .size(100.dp),
+            )
+        }
+      }
+    }
+
+    fun fraction() =
+      compose
+        .onNodeWithContentDescription(
+          "Reading progress",
+        ).fetchSemanticsNode()
+        .config[androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo]
+        .current
+    assertEquals(0f, fraction())
+    compose.runOnIdle { scroll.dispatchRawDelta(scroll.maxValue.toFloat()) }
+    compose.waitForIdle()
+    assertEquals(1f, fraction())
   }
 }

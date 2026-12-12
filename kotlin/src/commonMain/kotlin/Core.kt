@@ -6,6 +6,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 object Services {
+  val logger = Key<LogProvider>("logger")
+  val analytics = Key<AnalyticsProvider>("analytics")
+  val query = Key<QueryProvider>("query")
   val realtime = Key<RealtimeClient>("realtime")
   val notifications = Key<NotificationProvider>("notification-center")
   val featureFlags = Key<FeatureFlags>("feature-flags")
@@ -29,7 +32,7 @@ fun appRegistry(
   cookies: Boolean,
   encryptedSessionStorage: Storage? = null,
 ) = registry(persistent, KtorTransport(client, base), cookies, encryptedSessionStorage?.let { NativeSession(it, base) }).apply {
-  bond(Services.realtime, RealtimeClient(client))
+  bond(Services.realtime, bundled(REALTIME_PROVIDER, "@molecule/app-realtime-ktor", RealtimeClient(client)))
 }
 
 fun registry(
@@ -40,8 +43,10 @@ fun registry(
 ) = Registry().apply {
   bond(Services.storage, storage(persistent))
   bond(Services.state, stateFactory())
-  bond(Services.http, transport)
-  bond(Services.auth, AuthClient(getProvider(Services.http), cookies, session))
+  bond(Services.query, bundled(QUERY_PROVIDER, "@molecule/app-query-memory", MemoryQueries))
+  bond(Services.logger, bundled(LOGGER_PROVIDER, "@molecule/app-logger-compose", LogProvider()))
+  bond(Services.http, bundled(HTTP_PROVIDER, "@molecule/app-http-ktor", transport))
+  bond(Services.auth, bundled(AUTH_PROVIDER, "@molecule/app-auth-ktor", AuthClient(getProvider(Services.http), cookies, session)))
   bond(Services.theme, isGlass())
   bond(Services.featureFlags, FeatureFlags(emptyMap(), getProvider(Services.storage)))
   bond(Services.notifications, notificationFactory())
@@ -50,9 +55,9 @@ fun registry(
   bond(tourKey, bundled(TOUR_PROVIDER, "@molecule/app-tour-compose", ComposeTours))
   bond(dataTableKey, bundled(DATA_TABLE_PROVIDER, "@molecule/app-data-table-compose", ComposeTables))
   bond(virtualScrollKey, bundled(VIRTUAL_SCROLL_PROVIDER, "@molecule/app-virtual-scroll-compose", composeVirtualScroll))
-  bond(markdownKey, ComposeMarkdown)
-  bond(navigationKey, Navigation())
-  bond(mapKey, composeMaps)
+  bond(markdownKey, bundled(MARKDOWN_PROVIDER, "@molecule/app-markdown-compose", ComposeMarkdown))
+  bond(navigationKey, bundled(ROUTING_PROVIDER, "@molecule/app-routing-compose", Navigation()))
+  bond(mapKey, bundled(MAPS_PROVIDER, "@molecule/app-maps-compose", composeMaps))
   bond(chartKey, bundled(CHARTS_PROVIDER, "@molecule/app-charts-compose", composeCharts))
   bond(kanbanKey, bundled(KANBAN_PROVIDER, "@molecule/app-kanban-default", DefaultKanban))
   bond(fontsKey, FontBook().apply { setFont(FONTS_PROVIDER) })

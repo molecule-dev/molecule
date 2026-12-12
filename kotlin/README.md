@@ -31,6 +31,12 @@ To expose enrollment and removal in Web settings, add `<meta name="molecule-two-
 
 `Bonds.kt` holds the selections used by generated apps. The state providers use StateFlow or Compose snapshot state. The storage options use platform preferences or memory. Themes use the standard or liquid-glass token packs. Use a single typed `Key<T>` instance when registering and resolving a capability. Named providers coexist with the default binding.
 
+Call `services.getProvider(Services.query).createClient(scope)` on the UI dispatcher. Use one result type per query key and include the viewer in keys for private data. The memory client shares requests, marks matching keys stale on invalidation and evicts unused entries. Call `clear()` when changing sessions. `QueryResource` accepts a host HTTP adapter and tracks four recent lists for mutation refreshes.
+
+`JsonStorage` adds prefix isolation and per-key codecs to a storage provider. On the Web, `browserStorage(prefix = "my.app.", session = true)` targets session storage. Omit the session argument for local storage. Both use a memory fallback if the browser blocks storage. Use a distinct prefix for each application when sharing an origin.
+
+The logger filters common credential fields and URL parameters before sending an entry to optional transports. Keep secrets out of messages. Remote logging requires an explicit endpoint. For opt-in analytics, bind `Services.analytics` to an `AnalyticsProvider`, pass a host event flow to `trackSignals`, and dispose its subscription when consent ends. The local adapter batches events until `flush()`.
+
 The font registry includes bundled TrueType faces and their licenses. Call `services.getProvider(fontsKey).setFont("@molecule/app-fonts-inter")` to replace the sans family. The serif and monospaced roles can be selected independently. Call `resetFonts()` on the same provider to restore system defaults.
 
 The shared registry also provides tree views, timelines, color and date pickers, a gallery, steppers and notifications. The client factory installs Ktor WebSockets on all three platforms. Close the client when its host shuts down. Supply the UI coroutine scope and API callbacks when creating a notification feed, then call `destroy()` to cancel polling and realtime delivery.
