@@ -1,5 +1,11 @@
 # @molecule/api-utilities-validation
 
+## 1.0.5
+
+### Patch Changes
+
+- Accept RFC 9562 UUID versions 6, 7, and 8 and the max UUID in `isUuid()`.
+
 ## 1.0.4
 
 ### Patch Changes

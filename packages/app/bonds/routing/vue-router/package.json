@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-routing-vue-router",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Vue Router provider for @molecule/app-routing",
   "type": "module",
   "main": "dist/index.js",
@@ -32,7 +32,7 @@
     "@molecule/app-bond": "1.1.0",
     "@molecule/app-framework-conformance": "0.0.0",
     "@molecule/app-i18n": "1.4.1",
-    "@molecule/app-vue": "4.0.2",
+    "@molecule/app-vue": "4.0.3",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",
     "typescript": "6.0.3",

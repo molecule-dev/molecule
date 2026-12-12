@@ -77,3 +77,11 @@ export const isOnline = (): boolean => getProvider().isOnline()
  * @returns `true` if the app was launched from the home screen or app launcher.
  */
 export const isStandalone = (): boolean => getProvider().isStandalone()
+
+/**
+ * Clears cached device, hardware, and feature-support snapshots on the active provider
+ * so subsequent calls re-detect from the current environment.
+ */
+export const refresh = (): void => {
+  getProvider().refresh?.()
+}

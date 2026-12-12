@@ -3,11 +3,72 @@ name: NestJS runtime conformance
 on:
   pull_request:
     branches: [main]
+    paths:
+      - '.github/workflows/nestjs-runtime.yml'
+      - 'scripts/test-nestjs-runtime.mjs'
+      - 'scripts/build.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig*.json'
+      - 'packages/api/core/**'
+      - 'packages/api/infrastructure/bonds-default-nestjs/**'
+      - 'packages/api/infrastructure/server-default-nestjs/**'
+      - 'packages/api/infrastructure/resource/**'
+      - 'packages/api/infrastructure/server/**'
+      - 'packages/api/infrastructure/validation/**'
+      - 'packages/api/middleware/**'
+      - 'packages/api/utilities/**'
+      - 'packages/api/bonds/database/postgresql/**'
+      - 'packages/api/bonds/database/sqlite/**'
+      - 'packages/api/bonds/encryption/webcrypto/**'
+      - 'packages/api/bonds/realtime/**'
+      - 'packages/api/bonds/jwt/**'
+      - 'packages/api/bonds/password/**'
+      - 'packages/api/bonds/secrets/**'
+      - 'packages/api/resources/task/**'
+      - 'packages/api/resources/user/**'
+      - 'packages/api/resources/device/**'
+      - 'packages/app/core/auth/**'
+      - 'packages/app/core/http/**'
+      - 'packages/app/core/storage/**'
+      - 'packages/app/core/bond/**'
   push:
     branches: [main]
+    paths:
+      - '.github/workflows/nestjs-runtime.yml'
+      - 'scripts/test-nestjs-runtime.mjs'
+      - 'scripts/build.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig*.json'
+      - 'packages/api/core/**'
+      - 'packages/api/infrastructure/bonds-default-nestjs/**'
+      - 'packages/api/infrastructure/server-default-nestjs/**'
+      - 'packages/api/infrastructure/resource/**'
+      - 'packages/api/infrastructure/server/**'
+      - 'packages/api/infrastructure/validation/**'
+      - 'packages/api/middleware/**'
+      - 'packages/api/utilities/**'
+      - 'packages/api/bonds/database/postgresql/**'
+      - 'packages/api/bonds/database/sqlite/**'
+      - 'packages/api/bonds/encryption/webcrypto/**'
+      - 'packages/api/bonds/realtime/**'
+      - 'packages/api/bonds/jwt/**'
+      - 'packages/api/bonds/password/**'
+      - 'packages/api/bonds/secrets/**'
+      - 'packages/api/resources/task/**'
+      - 'packages/api/resources/user/**'
+      - 'packages/api/resources/device/**'
+      - 'packages/app/core/auth/**'
+      - 'packages/app/core/http/**'
+      - 'packages/app/core/storage/**'
+      - 'packages/app/core/bond/**'
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
 
 concurrency:
-  group: nestjs-runtime-${{ github.ref }}
+  group: nestjs-runtime-${{ github.ref }}-${{ github.event_name == 'schedule' && 'daily' || 'change' }}
   cancel-in-progress: true
 
 env:
@@ -17,6 +78,7 @@ jobs:
   conformance:
     name: NestJS / Node
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       NESTJS_TEST_POSTGRES: postgresql://postgres@127.0.0.1:5432/postgres
     services:

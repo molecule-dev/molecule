@@ -321,4 +321,7 @@ export interface DeviceProvider {
 
   /** Returns whether the app is running in standalone/PWA mode. */
   isStandalone(): boolean
+
+  /** Clears any cached device, hardware, or feature-support snapshots so the next read re-detects. */
+  refresh?(): void
 }

@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-middleware-cookie-parser-nestjs",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Express-compatible cookies and HMAC signatures for the NestJS server.",
   "type": "module",
   "main": "dist/index.js",
