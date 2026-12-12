@@ -1241,7 +1241,7 @@
     "version": "1.0.4",
     "sha256": "f826e8a4aeb6c2da878dbc0f9ac83046c47c78ff68f2999c153e25a172e5347a",
     "dependencies": ["@molecule/api-equity-prices", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-equity-prices-iex": {
     "group": "bonds",
@@ -1249,7 +1249,7 @@
     "version": "1.0.3",
     "sha256": "d6a197ae1d1fe8e39952e84d6cfa6adec78dc0e83578f0171f57d6f28506c7b9",
     "dependencies": ["@molecule/api-equity-prices", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-equity-prices-polygon": {
     "group": "bonds",
@@ -1257,7 +1257,7 @@
     "version": "1.0.5",
     "sha256": "12a7f3fc9c0ff6c54484cf23d30b00701fe5fc3bdadb8bd0f363d466ef5654b7",
     "dependencies": ["@molecule/api-equity-prices", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-error-tracking-console": {
     "group": "bonds",

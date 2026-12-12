@@ -4560,5 +4560,47 @@
         "case": "CryptoPricesTest#test_cap"
       }
     ]
+  },
+  "@molecule/api-equity-prices-alpha-vantage": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/markets/equity.rb",
+      "lib/molecule/providers/markets/alpha_vantage.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/equity_test.rb",
+        "case": "EquityTest#test_alpha"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices-iex": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/markets/equity.rb",
+      "lib/molecule/providers/markets/iex.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/equity_test.rb",
+        "case": "EquityTest#test_iex"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices-polygon": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/markets/equity.rb",
+      "lib/molecule/providers/markets/polygon.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/equity_test.rb",
+        "case": "EquityTest#test_polygon"
+      }
+    ]
   }
 }

@@ -55,7 +55,30 @@ class PublicDataTest < Minitest::Test
     check('COINMARKETCAP_API_KEY') { quote(Providers::Markets::CoinMarketCap.from_env, '1') }
   end
 
+  def test_alpha_vantage
+    check('ALPHA_VANTAGE_API_KEY') { equity(Providers::Markets::AlphaVantage.new) }
+  end
+
+  def test_polygon_exchanges
+    check('POLYGON_API_KEY') do
+      names = Providers::Markets::Polygon.new.list_supported_exchanges
+      refute_empty names
+      assert_equal names.uniq.sort, names
+    end
+  end
+
+  def test_polygon
+    check('POLYGON_API_KEY') { equity(Providers::Markets::Polygon.new) }
+  end
+
   private
+
+  def equity(adapter)
+    result = adapter.get_quote('IBM')
+    assert_equal 'USD', result[:currency]
+    assert_operator result[:price], :>, 0
+    assert_instance_of Time, Time.iso8601(result[:ts])
+  end
 
   def quote(adapter, id)
     result = adapter.get_price(id)
