@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b6be2e97f7efbdf39f7b18d21ecc3ae8",
+    "content-hash": "855f1ff159692596965d8e235888fa48",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -6014,6 +6014,33 @@
             }
         },
         {
+            "name": "molecule/api-logger-loglevel",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/logger-loglevel",
+                "reference": "2b08edc906dbf5ad4eb601ee8c706be6e96cf55d"
+            },
+            "require": {
+                "molecule/api-logger": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Loglevel logger provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-media-streaming",
             "version": "0.1.0",
             "dist": {
@@ -7621,6 +7648,35 @@
             }
         },
         {
+            "name": "molecule/api-semantic-search",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/semantic-search",
+                "reference": "e6a27b594a8f15dd0cd627c4dd51cebb54620d34"
+            },
+            "require": {
+                "molecule/api-ai-embeddings": "^0.1",
+                "molecule/api-ai-vector-store": "^0.1",
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Semantic search over any document corpus for molecule.dev — composes the ai-embeddings + ai-vector-store bonds (index + search)",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-shipping",
             "version": "0.1.0",
             "dist": {
@@ -7778,6 +7834,33 @@
                 "Apache-2.0"
             ],
             "description": "Abstract staging environment driver interface with branch-to-slug utilities",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-staging-state",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/staging-state",
+                "reference": "3bdd92a186e448c7e4252f96d33fd6928df4ba18"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "State management for active staging environments",
             "transport-options": {
                 "symlink": true,
                 "relative": true

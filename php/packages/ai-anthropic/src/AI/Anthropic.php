@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace Molecule\AI;
 
 use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Psr\Http\Message\StreamInterface;
 
 final readonly class Anthropic implements ChatProvider
 {
-    public function __construct(private ClientInterface $http, private string $key, private string $baseUrl = 'https://api.anthropic.com', private string $defaultModel = 'claude-opus-5-5', private int $maxTokens = 4096) {}
+    public function __construct(private ClientInterface $http, private string $key, private string $baseUrl = 'https://api.anthropic.com', private string $defaultModel = 'claude-opus-5-5', private int $maxTokens = 4096, private ?\Closure $onRateLimit = null, private ?\Closure $sleep = null, private ?\Closure $jitter = null) {}
 
     private static function toolId(string $id): string
     {
@@ -134,6 +135,76 @@ final readonly class Anthropic implements ChatProvider
         return $out;
     }
 
+    /** @return array{type:string,message:string,errorKey:string} */
+    private static function failure(int $status = 0, string $detail = ''): array
+    {
+        $message = match (true) {
+            $status === 429 => 'AI rate limit exceeded. Please try again shortly.',
+            $status === 401 => 'AI service configuration error.',
+            $status === 400 && preg_match('/prompt is too long|too many tokens|token.*limit|context.*length/i', $detail) === 1 => "Conversation too long for the model's context window. Use /compact to free space, or start a new conversation.",
+            $status === 400 && preg_match('/credit balance|billing/i', $detail) === 1 => 'AI service is unavailable — provider credit balance too low.',
+            $status === 400 => 'AI request was invalid — check the model and request parameters.',
+            $status === 529 || $status === 503 => 'AI service is temporarily overloaded. Please try again in a moment.',
+            default => 'AI service error. Please try again.',
+        };
+
+        return ['type' => 'error', 'message' => $message, 'errorKey' => 'ai.error.apiError'];
+    }
+
+    /** @return array<string,string> */
+    private static function upstream(string $raw): array
+    {
+        $parsed = json_decode($raw, true);
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            $text = trim($raw);
+
+            return $text !== '' && mb_strlen($text) <= 500 ? ['message' => $text] : [];
+        }
+        $error = $parsed['error'] ?? [];
+        $type = is_string($error['type'] ?? null) ? $error['type'] : ($error['code'] ?? null);
+        $info = [];
+        if (is_string($type) && $type !== '') {
+            $info['type'] = $type;
+        }
+        if (is_string($error['message'] ?? null) && $error['message'] !== '') {
+            $info['message'] = mb_substr($error['message'], 0, 500);
+        }
+
+        return $info;
+    }
+
+    private function retry(string $model, int $status, int $attempt, string $after, string $raw): bool
+    {
+        $willRetry = $attempt < 4;
+        $seconds = preg_match('/^\s*\+?(\d+)/', $after, $match) ? (int) $match[1] : null;
+        $delay = $seconds === null ? 1000 * (2 ** ($attempt - 1)) : min(60, $seconds) * 1000;
+        $retryInMs = $willRetry ? $delay + ($this->jitter ? ($this->jitter)() : random_int(0, 499)) : 0;
+        $notice = ['provider' => 'anthropic'] + compact('model', 'status', 'attempt', 'willRetry', 'retryInMs');
+        if ($seconds !== null) {
+            $notice['retryAfterSeconds'] = $seconds;
+        }
+        $info = self::upstream($raw);
+        if ($info) {
+            $notice['upstreamError'] = $info;
+        }
+        if ($this->onRateLimit) {
+            try {
+                ($this->onRateLimit)($notice);
+            } catch (\Throwable) {
+                error_log('onRateLimit callback threw');
+            }
+        }
+        if ($willRetry) {
+            if ($this->sleep) {
+                ($this->sleep)($retryInMs);
+            } else {
+                usleep($retryInMs * 1000);
+            }
+        }
+
+        return $willRetry;
+    }
+
     public function chat(array $params): iterable
     {
         if ($this->key === '' && $this->baseUrl === 'https://api.anthropic.com') {
@@ -156,9 +227,38 @@ final readonly class Anthropic implements ChatProvider
         if ($beta) {
             $headers['anthropic-beta'] = implode(',', $beta);
         }
-        $response = $this->http->request('POST', $url, ['headers' => $headers, 'json' => $body, 'stream' => $body['stream'], 'allow_redirects' => false, 'timeout' => 300, 'http_errors' => false]);
-        if ($response->getStatusCode() >= 300) {
-            yield ['type' => 'error', 'message' => 'AI service error. Please try again.', 'errorKey' => 'ai.error.apiError'];
+        $deadline = microtime(true) + 300;
+        for ($attempt = 1; ; $attempt++) {
+            $timeout = $deadline - microtime(true);
+            if ($timeout <= 0) {
+                yield self::failure();
+
+                return;
+            }
+            try {
+                $response = $this->http->request('POST', $url, ['headers' => $headers, 'json' => $body, 'stream' => $body['stream'], 'allow_redirects' => false, 'timeout' => $timeout, 'http_errors' => false]);
+            } catch (GuzzleException) {
+                yield self::failure();
+
+                return;
+            }
+            $status = $response->getStatusCode();
+            if ($status >= 200 && $status < 300) {
+                break;
+            }
+            try {
+                $raw = $response->getBody()->getContents();
+            } catch (\RuntimeException) {
+                $raw = '';
+            }
+            if (in_array($status, [429, 529, 503], true) && $this->retry($body['model'], $status, $attempt, $response->getHeaderLine('retry-after'), $raw)) {
+                continue;
+            }
+            $detail = json_decode($raw, true)['error']['message'] ?? null;
+            if (! is_string($detail)) {
+                $detail = json_last_error() !== JSON_ERROR_NONE && mb_strlen($raw) < 200 ? $raw : '';
+            }
+            yield self::failure($status, $detail);
 
             return;
         }
@@ -168,11 +268,23 @@ final readonly class Anthropic implements ChatProvider
             if ($trace) {
                 $meta['traceId'] = $trace;
             }
-            yield from $this->stream($response->getBody(), $meta);
+            try {
+                yield from $this->stream($response->getBody(), $meta);
+            } catch (\RuntimeException) {
+                yield self::failure();
+            } finally {
+                $response->getBody()->close();
+            }
 
             return;
         }
-        $data = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        try {
+            $data = json_decode($response->getBody()->getContents(), true, flags: JSON_THROW_ON_ERROR);
+        } catch (\RuntimeException|\JsonException) {
+            yield self::failure();
+
+            return;
+        }
         foreach ($data['content'] ?? [] as $block) {
             $type = $block['type'];
             if ($type === 'text' || $type === 'thinking') {
@@ -193,16 +305,34 @@ final readonly class Anthropic implements ChatProvider
         $tool = null;
         $buffer = '';
         $searches = 0;
-        while (! $stream->eof()) {
-            $buffer .= $stream->read(4096);
+        $thinking = false;
+        while (! $stream->eof() || $buffer !== '') {
+            $final = $stream->eof();
+            $emitted = false;
+            if ($final) {
+                $buffer .= "\n";
+            } else {
+                $chunk = $stream->read(4096);
+                if ($chunk === '') {
+                    continue;
+                }
+                $buffer .= $chunk;
+            }
             $lines = explode("\n", $buffer);
             $buffer = array_pop($lines);
             foreach ($lines as $line) {
-                if (! str_starts_with($line, 'data:')) {
+                if (! str_starts_with($line, 'data: ')) {
                     continue;
                 }
                 $event = json_decode(substr($line, 5), true);
                 $type = $event['type'] ?? null;
+                $echo = $event['request_id'] ?? $event['requestId'] ?? null;
+                if (is_string($echo) && $echo !== $meta['requestId']) {
+                    $emitted = true;
+                    yield ['type' => 'error', 'message' => 'ai.error.apiError', 'errorKey' => 'ai.error.apiError'];
+
+                    return;
+                }
                 if ($type === 'message_start' || $type === 'message_delta') {
                     $message = $event['message'] ?? $event;
                     if (isset($message['id'])) {
@@ -212,13 +342,17 @@ final readonly class Anthropic implements ChatProvider
                         $meta['model'] = $message['model'];
                     }
                     $usage = array_replace($usage, $message['usage'] ?? []);
-                    if (! empty($message['usage'])) {
+                    if (($type === 'message_start' && isset($message['usage'])) || ! empty($message['usage']['output_tokens']) || isset($message['usage']['output_tokens_details']['thinking_tokens'])) {
+                        $emitted = true;
                         yield ['type' => 'usage', 'usage' => self::usage($usage)];
                     }
                 } elseif ($type === 'content_block_start') {
                     $block = $event['content_block'];
-                    if ($block['type'] === 'tool_use') {
+                    if ($block['type'] === 'thinking') {
+                        $thinking = true;
+                    } elseif ($block['type'] === 'tool_use') {
                         $tool = ['id' => $block['id'], 'name' => $block['name']];
+                        $emitted = true;
                         yield ['type' => 'tool_use_start'] + $tool;
                         $tool['json'] = '';
                     } elseif ($block['type'] === 'server_tool_use' && $block['name'] === 'web_search') {
@@ -227,9 +361,11 @@ final readonly class Anthropic implements ChatProvider
                 } elseif ($type === 'content_block_delta') {
                     $delta = $event['delta'];
                     if ($delta['type'] === 'text_delta') {
+                        $emitted = true;
                         yield ['type' => 'text', 'content' => $delta['text']];
                     }
-                    if ($delta['type'] === 'thinking_delta') {
+                    if ($thinking && $delta['type'] === 'thinking_delta') {
+                        $emitted = true;
                         yield ['type' => 'thinking', 'content' => $delta['thinking']];
                     }
                     if ($delta['type'] === 'input_json_delta' && $tool) {
@@ -238,17 +374,31 @@ final readonly class Anthropic implements ChatProvider
                             throw new \UnexpectedValueException('Invalid tool JSON delta');
                         }
                         $tool['json'] .= $text;
+                        $emitted = true;
                         yield ['type' => 'tool_input_delta', 'id' => $tool['id'], 'chars' => intdiv(strlen(mb_convert_encoding($text, 'UTF-16LE', 'UTF-8')), 2), 'text' => $text];
                     }
-                } elseif ($type === 'content_block_stop' && $tool) {
+                } elseif ($type === 'content_block_stop') {
+                    $thinking = false;
+                    if (! $tool) {
+                        continue;
+                    }
+                    $emitted = true;
                     yield ['type' => 'tool_use', 'id' => $tool['id'], 'name' => $tool['name'], 'input' => json_decode($tool['json']) ?? new \stdClass];
                     $tool = null;
                 } elseif ($type === 'error') {
-                    yield ['type' => 'error', 'message' => 'AI service error. Please try again.', 'errorKey' => 'ai.error.apiError'];
+                    yield self::failure(match ($event['error']['type'] ?? null) {
+                        'rate_limit_error' => 429,'overloaded_error' => 529,default => 0
+                    });
 
                     return;
                 }
             }
+            if (! $emitted && ! $final) {
+                yield ['type' => 'keep_alive'];
+            }
+        }
+        if ($tool) {
+            yield ['type' => 'tool_use', 'id' => $tool['id'], 'name' => $tool['name'], 'input' => json_decode($tool['json']) ?? new \stdClass];
         }
         $usage['server_tool_use']['web_search_requests'] ??= $searches;
         yield ['type' => 'done', 'usage' => self::usage($usage), 'provider' => $meta];

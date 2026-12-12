@@ -150,6 +150,7 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-weather-openweather' => ['weather', new OpenWeather(new Client, env('OPENWEATHER_API_KEY', ''), env('OPENWEATHER_BASE_URL'))],
                 '@molecule/api-weather-open-meteo' => ['weather', new OpenMeteo(new Client, env('OPEN_METEO_API_KEY', ''), env('OPEN_METEO_BASE_URL'))],
                 '@molecule/api-password-bcrypt' => ['password', new Bcrypt],
+                '@molecule/api-logger-loglevel' => ['logger', new Loglevel],
                 '@molecule/api-logger-console' => ['logger', new ConsoleLogger],
                 '@molecule/api-activity-console' => ['activity-sink', new ConsoleActivity($this->app->make(Logger::class))],
                 '@molecule/api-error-tracking-console' => ['error-tracking', new ConsoleTracker($bonds->getLogger())],

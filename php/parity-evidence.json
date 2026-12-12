@@ -223,6 +223,21 @@
       }
     ]
   },
+  "@molecule/api-ai-anthropic": {
+    "implementation": ["php/packages/ai-anthropic/src/AI/Anthropic.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AnthropicTest.php",
+        "case": "test_published_chat_protocol"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/AnthropicTest.php",
+        "case": "test_published_failures"
+      }
+    ]
+  },
   "@molecule/api-ai-classification": {
     "implementation": [
       "php/packages/ai-classification/src/Core/AIClassification.php",
@@ -1606,6 +1621,16 @@
       }
     ]
   },
+  "@molecule/api-logger-loglevel": {
+    "implementation": ["php/packages/logger-loglevel/src/Providers/Loglevel.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/RuntimeUtilityTest.php",
+        "case": "test_loglevel"
+      }
+    ]
+  },
   "@molecule/api-media-streaming": {
     "implementation": [
       "php/packages/media-streaming/src/Core/MediaStreaming.php",
@@ -2352,6 +2377,16 @@
       }
     ]
   },
+  "@molecule/api-semantic-search": {
+    "implementation": ["php/packages/semantic-search/src/Core/SemanticSearch.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/RuntimeUtilityTest.php",
+        "case": "test_semantic"
+      }
+    ]
+  },
   "@molecule/api-shipping": {
     "implementation": [
       "php/packages/shipping/src/Core/Shipping.php",
@@ -2434,6 +2469,16 @@
       {
         "mode": "contract",
         "path": "php/tests/RegistryTest.php",
+        "case": "test_staging"
+      }
+    ]
+  },
+  "@molecule/api-staging-state": {
+    "implementation": ["php/packages/staging-state/src/Core/StagingState.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/RuntimeUtilityTest.php",
         "case": "test_staging"
       }
     ]

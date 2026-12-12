@@ -447,7 +447,20 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
+      "status": "verified",
+      "implementation": ["php/packages/ai-anthropic/src/AI/Anthropic.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/AnthropicTest.php",
+          "case": "test_published_chat_protocol"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/AnthropicTest.php",
+          "case": "test_published_failures"
+        }
+      ],
       "composer": "molecule/api-ai-anthropic"
     },
     "@molecule/api-ai-classification": {
@@ -4112,7 +4125,16 @@
       "version": "1.0.3",
       "digest": "f9003f674c870a8266b6bff0b1040bab8575827fe5d31cad855a956aecf4eb15",
       "dependencies": ["@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/logger-loglevel/src/Providers/Loglevel.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/RuntimeUtilityTest.php",
+          "case": "test_loglevel"
+        }
+      ],
+      "composer": "molecule/api-logger-loglevel"
     },
     "@molecule/api-logger-pino": {
       "group": "bonds",
@@ -6712,7 +6734,16 @@
       "version": "1.0.3",
       "digest": "a4da8a6003701b0c67d5e4116bafef6a9d6de890de654136cb191138a5400570",
       "dependencies": ["@molecule/api-ai-embeddings", "@molecule/api-ai-vector-store"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/semantic-search/src/Core/SemanticSearch.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/RuntimeUtilityTest.php",
+          "case": "test_semantic"
+        }
+      ],
+      "composer": "molecule/api-semantic-search"
     },
     "@molecule/api-server-default-express": {
       "group": "infrastructure",
@@ -6967,7 +6998,16 @@
       "version": "1.0.3",
       "digest": "4f4e6f8d1e0d6d0f403f99540a197dce8587d51de70997d9e1257bcdcd09477f",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/staging-state/src/Core/StagingState.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/RuntimeUtilityTest.php",
+          "case": "test_staging"
+        }
+      ],
+      "composer": "molecule/api-staging-state"
     },
     "@molecule/api-streak": {
       "group": "resources",
