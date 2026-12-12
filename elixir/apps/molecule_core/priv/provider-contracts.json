@@ -991,5 +991,48 @@
       { "name": "stop", "operation": "stop", "params": [], "required": 0, "discard": true }
     ],
     "optional": true
+  },
+  "search": {
+    "error": "Search provider not configured. Bond one first using bond('search', provider).",
+    "methods": [
+      {
+        "name": "createIndex",
+        "operation": "createIndex",
+        "params": ["name", "schema"],
+        "required": 1
+      },
+      { "name": "deleteIndex", "operation": "deleteIndex", "params": ["name"], "required": 1 },
+      {
+        "name": "index",
+        "operation": "index",
+        "params": ["indexName", "id", "document"],
+        "required": 3
+      },
+      {
+        "name": "bulkIndex",
+        "operation": "bulkIndex",
+        "params": ["indexName", "documents"],
+        "required": 2
+      },
+      { "name": "search", "operation": "search", "params": ["indexName", "query"], "required": 2 },
+      {
+        "name": "deleteDocument",
+        "operation": "delete",
+        "params": ["indexName", "id"],
+        "required": 2
+      },
+      {
+        "name": "suggest",
+        "operation": "suggest",
+        "params": ["indexName", "query", "options"],
+        "required": 2
+      },
+      {
+        "name": "getDocument",
+        "operation": "getDocument",
+        "params": ["indexName", "id"],
+        "required": 2
+      }
+    ]
   }
 }

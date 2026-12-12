@@ -32,9 +32,17 @@ defmodule Molecule.Services do
       end
 
     case Req.request(request) do
-      {:ok, %{status: status, body: body}} when status in 200..299 -> {:ok, body}
-      {:ok, %{status: status}} -> {:error, {:http, status}}
-      {:error, _} -> {:error, :unavailable}
+      {:ok, %{status: status, body: body}} when status in 200..299 ->
+        {:ok, body}
+
+      {:ok, %{status: 404, body: %{"code" => code}}} when is_binary(code) ->
+        if opts[:missing_code] == code, do: {:ok, nil}, else: {:error, {:http, 404}}
+
+      {:ok, %{status: status}} ->
+        {:error, {:http, status}}
+
+      {:error, _} ->
+        {:error, :unavailable}
     end
   end
 

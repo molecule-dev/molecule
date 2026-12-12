@@ -37,18 +37,19 @@ defmodule Molecule.Vector.Chroma do
     id
   end
 
-  def delete(opts, name), do: request(opts, "/" <> Molecule.Search.segment(name), method: :delete)
+  def delete(opts, name),
+    do: request(opts, "/" <> Molecule.Search.Common.segment(name), method: :delete)
 
   def upsert(opts, id, key, vector),
     do:
-      request(opts, "/#{Molecule.Search.segment(id)}/upsert",
+      request(opts, "/#{Molecule.Search.Common.segment(id)}/upsert",
         method: :post,
         json: %{ids: [key], embeddings: [vector]}
       )
 
   def nearest(opts, id, vector, n) do
     {:ok, %{"ids" => [ids], "distances" => [distances]}} =
-      request(opts, "/#{Molecule.Search.segment(id)}/query",
+      request(opts, "/#{Molecule.Search.Common.segment(id)}/query",
         method: :post,
         json: %{query_embeddings: [vector], n_results: n, include: ["distances"]}
       )

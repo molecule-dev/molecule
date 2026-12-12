@@ -1654,24 +1654,40 @@
     ]
   },
   "@molecule/api-search-meilisearch": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/search.ex"],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/search.ex",
+      "elixir/apps/molecule_core/lib/services.ex"
+    ],
     "checks": [
       {
         "mode": "local-live",
         "case": "Molecule.Search.Meilisearch indexes and searches a document",
         "path": "elixir/apps/molecule_core/test/storage_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published meilisearch and native search exchange indexes, schemas, documents, facets and suggestions",
+        "path": "elixir/apps/molecule_core/test/search_test.exs"
       }
     ]
   },
   "@molecule/api-search-typesense": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/search.ex"],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/search.ex",
+      "elixir/apps/molecule_core/lib/services.ex"
+    ],
     "checks": [
       {
         "mode": "local-live",
         "case": "Molecule.Search.Typesense indexes and searches a document",
         "path": "elixir/apps/molecule_core/test/storage_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published typesense and native search exchange indexes, schemas, documents, facets and suggestions",
+        "path": "elixir/apps/molecule_core/test/search_test.exs"
       }
     ]
   },
@@ -2288,6 +2304,21 @@
         "mode": "stub-server",
         "case": "published smolforge repository metadata, HTTP requests, normalization and errors",
         "path": "elixir/apps/molecule_core/test/forge_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-search": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/search.ex",
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published search core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
       }
     ],
     "status": "verified"

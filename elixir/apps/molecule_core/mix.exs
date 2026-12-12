@@ -27,6 +27,7 @@ defmodule MoleculeCore.MixProject do
   defp deps do
     [
       {:amqp, "~> 4.1"},
+      {:decimal, "~> 3.2"},
       {:eqrcode, "~> 0.3.0"},
       {:req, "~> 0.7.5"},
       {:gen_smtp, "~> 1.2"},

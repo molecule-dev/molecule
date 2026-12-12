@@ -5447,7 +5447,19 @@
       "source": "packages/api/core/search",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published search core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/search.ex",
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-search-elasticsearch": {
       "group": "bonds",
@@ -5461,15 +5473,23 @@
       "source": "packages/api/bonds/search/meilisearch",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-search", "@molecule/api-secrets"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
           "case": "Molecule.Search.Meilisearch indexes and searches a document",
           "path": "elixir/apps/molecule_core/test/storage_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "published meilisearch and native search exchange indexes, schemas, documents, facets and suggestions",
+          "path": "elixir/apps/molecule_core/test/search_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/search.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/search.ex",
+        "elixir/apps/molecule_core/lib/services.ex"
+      ]
     },
     "@molecule/api-search-postgres": {
       "group": "bonds",
@@ -5490,15 +5510,23 @@
       "source": "packages/api/bonds/search/typesense",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-search", "@molecule/api-secrets"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
           "case": "Molecule.Search.Typesense indexes and searches a document",
           "path": "elixir/apps/molecule_core/test/storage_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "published typesense and native search exchange indexes, schemas, documents, facets and suggestions",
+          "path": "elixir/apps/molecule_core/test/search_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/search.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/search.ex",
+        "elixir/apps/molecule_core/lib/services.ex"
+      ]
     },
     "@molecule/api-secrets": {
       "group": "core",
