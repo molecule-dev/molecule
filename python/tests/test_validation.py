@@ -25,7 +25,9 @@ def test_email_patterns_and_uuid_versions():
         assert not is_email(invalid)
     assert is_uuid("550E8400-E29B-11D4-A716-446655440000")
     assert is_uuid("00000000-0000-0000-0000-000000000000")
-    assert not is_uuid("550e8400-e29b-71d4-a716-446655440000")
+    assert is_uuid("550e8400-e29b-71d4-a716-446655440000")
+    assert is_uuid("ffffffff-ffff-ffff-ffff-ffffffffffff")
+    assert not is_uuid("550e8400-e29b-91d4-a716-446655440000")
     assert not is_uuid("550e8400-e29b-11d4-1716-446655440000")
     assert not is_email("person\ufeff@example.test")
     assert is_email("person\u0085@example.test")
@@ -61,6 +63,8 @@ def test_email_and_uuid_checks_match_original_typescript_exports():
             "550E8400-E29B-11D4-A716-446655440000",
             "00000000-0000-0000-0000-000000000000",
             "550e8400-e29b-71d4-a716-446655440000",
+            "ffffffff-ffff-ffff-ffff-ffffffffffff",
+            "550e8400-e29b-91d4-a716-446655440000",
             "550e8400-e29b-11d4-1716-446655440000",
         ],
     }
