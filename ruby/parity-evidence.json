@@ -4176,5 +4176,47 @@
         "case": "HostedAiTest#test_image_generation"
       }
     ]
+  },
+  "@molecule/api-web-content-molecule": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/media.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hosted_media_test.rb",
+        "case": "HostedMediaTest#test_web_content"
+      }
+    ]
+  },
+  "@molecule/api-screenshots-molecule": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/media.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hosted_media_test.rb",
+        "case": "HostedMediaTest#test_screenshots"
+      }
+    ]
+  },
+  "@molecule/api-image-molecule": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/media.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hosted_media_test.rb",
+        "case": "HostedMediaTest#test_image"
+      }
+    ]
   }
 }

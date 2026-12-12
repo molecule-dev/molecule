@@ -1449,7 +1449,7 @@
     "version": "1.1.1",
     "sha256": "8f8b12a3e68b1eb0854bae48195a6d231e2a7ec83e55356d4c99cd5cc2c6a3fe",
     "dependencies": ["@molecule/api-image", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-image-sharp": {
     "group": "bonds",
@@ -2333,7 +2333,7 @@
     "version": "1.1.3",
     "sha256": "04ef1c1b8fef01d7d09af158c8f762124765a1fb42405dbbd4579173c1833a3d",
     "dependencies": ["@molecule/api-screenshots", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-screenshots-puppeteer": {
     "group": "bonds",
@@ -2644,7 +2644,7 @@
     "version": "1.1.2",
     "sha256": "ee6a78abe4398e82f6b2a0ec5c727dd986a3cc055607f44d64532530a82619d8",
     "dependencies": ["@molecule/api-secrets", "@molecule/api-web-content"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-web-content-readability": {
     "group": "bonds",
