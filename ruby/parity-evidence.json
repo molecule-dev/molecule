@@ -4806,5 +4806,33 @@
         "case": "RailsTest#test_streak_routes"
       }
     ]
+  },
+  "@molecule/api-ai-embeddings-openai": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/embeddings/base.rb",
+      "lib/molecule/providers/embeddings/openai.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/embeddings_test.rb",
+        "case": "EmbeddingsTest#test_openai"
+      }
+    ]
+  },
+  "@molecule/api-ai-embeddings-gemini": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/embeddings/base.rb",
+      "lib/molecule/providers/embeddings/gemini.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/embeddings_test.rb",
+        "case": "EmbeddingsTest#test_gemini"
+      }
+    ]
   }
 }

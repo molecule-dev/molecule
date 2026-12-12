@@ -35,6 +35,9 @@ require_relative 'providers/vector/chroma'
 require_relative 'providers/queue'
 require_relative 'providers/analytics'
 require_relative 'providers/balancer'
+require_relative 'providers/sendmail'
+require_relative 'providers/embeddings/openai'
+require_relative 'providers/embeddings/gemini'
 require_relative 'providers/sms/twilio'
 require_relative 'providers/sms/vonage'
 require_relative 'providers/telemetry'
@@ -62,6 +65,8 @@ module Molecule
       'weather-openweather' => [:weather, -> { Weather::OpenWeather.from_env }],
       'web-search-brave' => [:'web-search', -> { Brave.new }],
       'upstream-balancer-default' => ['upstream-balancer', -> { Balancer.new }],
+      'ai-embeddings-openai' => [:'ai-embeddings', -> { Embeddings::OpenAI.new }],
+      'ai-embeddings-gemini' => [:'ai-embeddings', -> { Embeddings::Gemini.new }],
       **Hosted::FACTORIES,
       **Classifiers::FACTORIES,
       **Geo::FACTORIES,
@@ -120,10 +125,7 @@ module Molecule
       'sms-vonage' => [:sms, -> { Sms::Vonage.new }],
       **Hooks::FACTORIES,
       'push-capture' => [:'push-notifications', -> { PushCapture.new }],
-      'emails-sendmail' => [:email, lambda {
-        require_relative 'providers/sendmail'
-        Sendmail.new
-      }],
+      'emails-sendmail' => [:email, -> { Sendmail.new }],
       'emails-sendgrid' => [:email, -> { SendGrid.new }],
       'emails-resend' => [:email, -> { Resend.new }],
       'emails-ses' => [:email, -> { Ses.new }],
