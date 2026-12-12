@@ -610,6 +610,50 @@
       }
     ]
   },
+  "@molecule/api-database": {
+    "implementation": [
+      "php/packages/database/src/Core/DataStore.php",
+      "php/packages/database/src/Core/Database.php",
+      "php/packages/database/src/Core/SqlStore.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DatabaseTest.php",
+        "case": "test_registry"
+      }
+    ]
+  },
+  "@molecule/api-database-mysql": {
+    "implementation": ["php/packages/database-mysql/src/Providers/MysqlStore.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DatabaseTest.php",
+        "case": "test_mysql"
+      }
+    ]
+  },
+  "@molecule/api-database-postgresql": {
+    "implementation": ["php/packages/database-postgresql/src/Providers/PostgresStore.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DatabaseTest.php",
+        "case": "test_postgresql"
+      }
+    ]
+  },
+  "@molecule/api-database-sqlite": {
+    "implementation": ["php/packages/database-sqlite/src/Providers/SqliteStore.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DatabaseTest.php",
+        "case": "test_sqlite"
+      }
+    ]
+  },
   "@molecule/api-deploy-target": {
     "implementation": ["php/packages/deploy-target/src/Core/DeployTarget.php"],
     "checks": [

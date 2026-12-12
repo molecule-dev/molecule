@@ -3127,6 +3127,8 @@ jobs:
           composer validate --strict
           composer install --prefer-dist --no-interaction
           npm ci --prefix tests/published --ignore-scripts
+          npm ci --prefix integration/published --ignore-scripts
+          npm rebuild --prefix integration/published better-sqlite3
       - name: Check PHP formatting and static types
         run: |
           composer lint

@@ -31,8 +31,22 @@ final class BondServiceProvider extends ServiceProvider
             default => 'sqlite',
         };
         config(['database.default' => $driver]);
+        $this->app->singleton(Core\Database::class, function () {
+            $this->app->make('db');
+
+            return new Core\Database($this->app->make(Bonds::class));
+        });
+        $this->app->bind(Core\DataStore::class, fn () => $this->app->make(Core\Database::class)->getStore());
         $this->app->afterResolving('db', function (DatabaseManager $manager): void {
-            $this->app->make(Bonds::class)->bond('database', $manager->connection());
+            $pool = $manager->connection();
+            $registry = new Core\Database($this->app->make(Bonds::class));
+            $registry->setPool($pool);
+            $registry->setStore(match ($pool->getDriverName()) {
+                'pgsql' => new Providers\PostgresStore($pool),
+                'mysql' => new Providers\MysqlStore($pool),
+                'sqlite' => new Providers\SqliteStore($pool),
+                default => throw new \LogicException('Unsupported database driver.')
+            });
         });
     }
 }

@@ -1,0 +1,18 @@
+{
+  "name": "molecule/api-database",
+  "description": "Data persistence",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1",
+    "ext-pdo": "*",
+    "illuminate/database": "^13.0",
+    "ramsey/uuid": "^4.7"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

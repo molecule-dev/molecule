@@ -2003,7 +2003,20 @@
       "version": "1.4.0",
       "digest": "05ab07845b4c7b3a613c2a0f3b01693596bb51008b479ac3290d15de3c5cc4fd",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/database/src/Core/DataStore.php",
+        "php/packages/database/src/Core/Database.php",
+        "php/packages/database/src/Core/SqlStore.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/DatabaseTest.php",
+          "case": "test_registry"
+        }
+      ],
+      "composer": "molecule/api-database"
     },
     "@molecule/api-database-d1": {
       "group": "bonds",
@@ -2054,7 +2067,16 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/database-mysql/src/Providers/MysqlStore.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/DatabaseTest.php",
+          "case": "test_mysql"
+        }
+      ],
+      "composer": "molecule/api-database-mysql"
     },
     "@molecule/api-database-pglite": {
       "group": "bonds",
@@ -2080,7 +2102,16 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/database-postgresql/src/Providers/PostgresStore.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/DatabaseTest.php",
+          "case": "test_postgresql"
+        }
+      ],
+      "composer": "molecule/api-database-postgresql"
     },
     "@molecule/api-database-remote": {
       "group": "utilities",
@@ -2101,7 +2132,16 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/database-sqlite/src/Providers/SqliteStore.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/DatabaseTest.php",
+          "case": "test_sqlite"
+        }
+      ],
+      "composer": "molecule/api-database-sqlite"
     },
     "@molecule/api-deploy-rollout": {
       "group": "core",

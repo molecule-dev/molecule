@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ad7a35befce73953d319acb411320d10",
+    "content-hash": "6f3b7d8a941597f5671db70e7bd76d45",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -3630,6 +3630,120 @@
                 "Apache-2.0"
             ],
             "description": "Crypto coin list + historical prices",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-database",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/database",
+                "reference": "6c0dd9fa3ace6212b3f455f3ccc310103e225eba"
+            },
+            "require": {
+                "ext-pdo": "*",
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Data persistence",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-database-mysql",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/database-mysql",
+                "reference": "f80ee1016ab12a0a7e516c5aeea264d39a8cfec2"
+            },
+            "require": {
+                "ext-pdo_mysql": "*",
+                "molecule/api-database": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "MySQL database provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-database-postgresql",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/database-postgresql",
+                "reference": "45c0e4af69e79bb9e861c59afc3817e7c523cec5"
+            },
+            "require": {
+                "ext-pdo_pgsql": "*",
+                "molecule/api-database": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "PostgreSQL database client for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-database-sqlite",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/database-sqlite",
+                "reference": "8047bc5d61798773c608db1ff493d19729dbd962"
+            },
+            "require": {
+                "ext-pdo_sqlite": "*",
+                "molecule/api-database": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "SQLite database provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true
