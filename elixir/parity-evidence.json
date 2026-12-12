@@ -2438,5 +2438,38 @@
         "path": "elixir/apps/molecule_core/test/registries_test.exs"
       }
     ]
+  },
+  "@molecule/api-semantic-search": {
+    "implementation": ["elixir/apps/molecule_core/lib/semantic_search.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published semantic search selects model paths and preserves record metadata",
+        "path": "elixir/apps/molecule_core/test/utilities_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-utilities-validation": {
+    "implementation": ["elixir/apps/molecule_core/lib/validation.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published validation helpers preserve schema transforms and indexed issue paths",
+        "path": "elixir/apps/molecule_core/test/utilities_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-staging-state": {
+    "implementation": ["elixir/apps/molecule_core/lib/staging_state.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published staging state CRUD, ordering, corrupt state recovery and port allocation",
+        "path": "elixir/apps/molecule_core/test/utilities_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

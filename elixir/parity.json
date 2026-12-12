@@ -5686,7 +5686,15 @@
       "source": "packages/api/utilities/semantic-search",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-ai-embeddings", "@molecule/api-ai-vector-store"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published semantic search selects model paths and preserves record metadata",
+          "path": "elixir/apps/molecule_core/test/utilities_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/semantic_search.ex"]
     },
     "@molecule/api-server-default-express": {
       "group": "infrastructure",
@@ -5914,7 +5922,15 @@
       "source": "packages/api/utilities/staging-state",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published staging state CRUD, ordering, corrupt state recovery and port allocation",
+          "path": "elixir/apps/molecule_core/test/utilities_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/staging_state.ex"]
     },
     "@molecule/api-streak": {
       "group": "resources",
@@ -6180,7 +6196,15 @@
       "source": "packages/api/utilities/validation",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published validation helpers preserve schema transforms and indexed issue paths",
+          "path": "elixir/apps/molecule_core/test/utilities_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/validation.ex"]
     },
     "@molecule/api-video-meetings": {
       "group": "core",
