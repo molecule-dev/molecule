@@ -44,6 +44,9 @@ env:
 jobs:
   java-parity:
     runs-on: ubuntu-latest
+    env:
+      MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
+      MVNW_VERBOSE: 'true'
     services:
       redis:
         image: redis:7-alpine
@@ -127,6 +130,20 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Configure the Maven Central mirror
+        run: |
+          cat > "$RUNNER_TEMP/maven-settings.xml" <<'XML'
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>central-google</id>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          XML
+          echo "MAVEN_ARGS=-s $RUNNER_TEMP/maven-settings.xml" >> "$GITHUB_ENV"
       - name: Install published reference packages and formatting tools
         run: |
           npm ci --prefix java/reference --ignore-scripts --no-audit --no-fund
