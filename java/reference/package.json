@@ -305,7 +305,9 @@
     "@molecule/api-payments-apple": "1.0.9",
     "@molecule/api-payments-stripe": "1.2.15",
     "@molecule/api-payments-paypal": "1.0.11",
-    "@molecule/api-payments-google": "2.0.2"
+    "@molecule/api-payments-google": "2.0.2",
+    "@molecule/api-payroll-tax-us": "1.0.4",
+    "@molecule/api-smtp": "1.0.7"
   },
   "devDependencies": {
     "typescript": "6.0.3"

@@ -116,6 +116,7 @@
   "@molecule/api-paracrine",
   "@molecule/api-password",
   "@molecule/api-payments",
+  "@molecule/api-payroll-tax-us",
   "@molecule/api-pdf",
   "@molecule/api-permissions",
   "@molecule/api-process-lifecycle",

@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { format } from 'prettier'
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -77,3 +78,41 @@ if (process.argv.includes('--check')) {
 } else {
   await writeFile(fixture, output)
 }
+
+const ts = createRequire(new URL('../reference/package.json', import.meta.url))('typescript')
+function literal(value) {
+  if (ts.isStringLiteralLike(value)) return value.text
+  if (ts.isNumericLiteral(value)) return Number(value.text)
+  if (ts.isAsExpression(value)) return literal(value.expression)
+  if (ts.isArrayLiteralExpression(value)) return value.elements.map(literal)
+  if (ts.isObjectLiteralExpression(value))
+    return Object.fromEntries(value.properties.map((p) => [p.name.text, literal(p.initializer)]))
+  if (ts.isBinaryExpression(value) && value.operatorToken.kind === ts.SyntaxKind.AsteriskToken)
+    return literal(value.left) * literal(value.right)
+  throw new Error('Unsupported expression ' + value.getText())
+}
+const tables = {}
+for (const name of ['federal', 'fica', 'state', 'tax-year']) {
+  const file = new URL(name + '.ts', source)
+  const tree = ts.createSourceFile(
+    file.pathname,
+    await readFile(file, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+  )
+  for (const statement of tree.statements.filter(ts.isVariableStatement)) {
+    for (const decl of statement.declarationList.declarations) {
+      if (/^[A-Z_]+$/.test(decl.name.text) && decl.name.text !== 'STATE_CALCULATORS')
+        tables[decl.name.text] = literal(decl.initializer)
+    }
+  }
+}
+const target = new URL(
+  '../core/src/main/resources/dev/molecule/payroll-tables.json',
+  import.meta.url,
+)
+const contents = await format(JSON.stringify(tables), { parser: 'json', printWidth: 100 })
+if (process.argv.includes('--check')) {
+  if ((await readFile(target, 'utf8')) !== contents)
+    throw new Error('Java payroll tables drifted from TypeScript')
+} else await writeFile(target, contents)

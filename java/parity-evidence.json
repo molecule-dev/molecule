@@ -3068,6 +3068,17 @@
       }
     ]
   },
+  "@molecule/api-payroll-tax-us": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/PayrollTax.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTables",
+        "path": "java/core/src/test/java/dev/molecule/PayrollTaxTest.java"
+      }
+    ]
+  },
   "@molecule/api-pdf": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Pdf.java"],
@@ -3752,6 +3763,22 @@
         "mode": "contract",
         "case": "publishedSms",
         "path": "java/spring-boot/src/test/java/dev/molecule/SmsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-smtp": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/Smtp.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedOptions",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SmtpTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SmtpTest.java",
+        "case": "liveMailpit"
       }
     ]
   },

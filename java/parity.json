@@ -5383,7 +5383,15 @@
       "source": "packages/api/utilities/payroll-tax-us",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedTables",
+          "path": "java/core/src/test/java/dev/molecule/PayrollTaxTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/PayrollTax.java"]
     },
     "@molecule/api-pdf": {
       "group": "core",
@@ -7146,7 +7154,20 @@
       "source": "packages/api/utilities/smtp",
       "version": "1.0.7",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedOptions",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SmtpTest.java"
+        },
+        {
+          "mode": "contract",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SmtpTest.java",
+          "case": "liveMailpit"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/Smtp.java"]
     },
     "@molecule/api-spaced-repetition": {
       "group": "utilities",

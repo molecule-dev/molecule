@@ -211,6 +211,8 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
           BeanDefinitionBuilder.genericBeanDefinition(PodcastFeed.class, PodcastFeed::new);
       case "feed-rss" ->
           BeanDefinitionBuilder.genericBeanDefinition(Syndication.class, Syndication::new);
+      case "payroll-tax-us" ->
+          BeanDefinitionBuilder.genericBeanDefinition(PayrollTax.class, PayrollTax::new);
       case "quiz-grading" ->
           BeanDefinitionBuilder.genericBeanDefinition(QuizGrading.class, QuizGrading::new);
       case "semantic-search" -> bound(SemanticSearch.class);
