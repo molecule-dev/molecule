@@ -6,11 +6,13 @@ namespace Molecule\Tests;
 
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Molecule\Bonds;
 use Molecule\CommentResourceAccessError;
 use Molecule\Comments;
+use Molecule\Contracts\EmailTransport;
 use Molecule\Core\Jwt;
 use Molecule\Devices;
 use Molecule\DeviceService;
@@ -369,5 +371,71 @@ JS], __DIR__.'/published');
             $this->send('POST', $path, ['action' => 'enable'], $cookies)->assertStatus(400)->assertHeader('RateLimit-Limit', '5')->assertHeader('RateLimit-Remaining', (string) (4 - $i));
         }
         $this->send('POST', $path, ['action' => 'enable'], $cookies)->assertStatus(429)->assertHeader('Retry-After')->assertJsonPath('errorKey', 'user.error.tooManyRequests');
+    }
+
+    public function test_password_recovery(): void
+    {
+        $registry = app(Bonds::class);
+        $registry->unbond('email');
+        $node = new Process(['node', __DIR__.'/published/password-recovery.mjs'], null, ['LOG_LEVEL' => 'silent']);
+        $ref = json_decode($node->mustRun()->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        foreach ($ref as $case) {
+            $this->send('POST', $case['path'], $case['input'])->assertStatus($case['statusCode'])->assertExactJson($case['body']);
+        }
+        $mail = new class implements EmailTransport
+        {
+            /** @var list<array<string,mixed>> */
+            public array $messages = [];
+
+            public function sendMail(array $message): array
+            {
+                $this->messages[] = $message;
+
+                return [];
+            }
+        };
+        $registry->bond('email', $mail);
+        $input = ['email' => 'recover+test@example.test', 'password' => bin2hex(random_bytes(10))];
+        $signup = $this->send('POST', '', $input)->assertCreated();
+        $id = $signup->json('user.id');
+        $cookies = ['token' => $signup->json('accessToken')];
+        $this->send('POST', '/forgot-password', ['email' => 'absent@example.test'])->assertOk()->assertExactJson(['success' => true]);
+        self::assertCount(0, $mail->messages);
+        $_ENV['SITE_ORIGIN'] = $_SERVER['SITE_ORIGIN'] = 'https://site.example.test';
+        $_ENV['EMAIL_FROM'] = $_SERVER['EMAIL_FROM'] = 'help@example.test';
+        $this->send('POST', '/forgot-password', ['email' => '  '.strtoupper($input['email']).' '])->assertOk()->assertExactJson(['success' => true]);
+        self::assertCount(1, $mail->messages);
+        $message = $mail->messages[0];
+        self::assertSame($input['email'], $message['to']);
+        self::assertSame('help@example.test', $message['from']);
+        self::assertSame(1, preg_match('/[a-f0-9]{64}/', $message['text'], $matches));
+        self::assertArrayHasKey(0, $matches);
+        $token = $matches[0] ?? throw new \LogicException('Reset email missing token');
+        self::assertStringContainsString('https://site.example.test/reset-password?token='.$token.'&email=recover%2Btest%40example.test', $message['text']);
+        self::assertStringContainsString($token, $message['html']);
+        $user = DB::table('users')->where('id', $id);
+        self::assertSame(hash('sha256', $token), $user->value('passwordResetToken'));
+        $this->send('GET', '/me', [], $cookies)->assertJsonMissingPath('props.passwordResetToken');
+        $new = bin2hex(random_bytes(12));
+        $reset = ['token' => $token, 'password' => $new];
+        foreach ([now()->subMinutes(61), now()->addHour()] as $when) {
+            $user->update(['passwordResetTokenAt' => $when->toISOString()]);
+            $this->send('POST', '/reset-password', $reset)->assertUnauthorized()->assertJsonPath('errorKey', 'user.error.invalidToken');
+        }
+        $user->update(['passwordResetTokenAt' => now()->toISOString()]);
+        $this->send('POST', '/reset-password', $reset)->assertOk()->assertExactJson(['success' => true]);
+        self::assertNull(DB::table('users')->where('id', $id)->firstOrFail()->passwordResetToken);
+        $this->send('POST', '/reset-password', $reset)->assertUnauthorized();
+        $this->send('GET', '/me', [], $cookies)->assertUnauthorized();
+        $this->send('POST', '/log-in', $input)->assertForbidden();
+        $this->send('POST', '/log-in', ['password' => $new] + $input)->assertOk();
+
+        $this->send('POST', '/forgot-password', ['email' => $input['email']])->assertOk();
+        self::assertSame(1, preg_match('/[a-f0-9]{64}/', $mail->messages[1]['text'], $next));
+        self::assertArrayHasKey(0, $next);
+        $login = ['email' => $input['email'], 'passwordResetToken' => $next[0] ?? throw new \LogicException('Reset email missing token')];
+        $this->send('POST', '/log-in', ['password' => $new] + $login)->assertOk();
+        $this->send('POST', '/log-in', $login)->assertOk();
+        $this->send('POST', '/log-in', $login)->assertForbidden();
     }
 }

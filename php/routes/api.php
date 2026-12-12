@@ -12,6 +12,8 @@ use Molecule\Session;
 use Molecule\Users;
 
 Route::post('users', [Users::class, 'create'])->middleware(AuthLimit::class);
+Route::post('users/forgot-password', [Users::class, 'forgotPassword'])->middleware(AuthLimit::class);
+Route::post('users/reset-password', [Users::class, 'resetPassword'])->middleware(AuthLimit::class);
 Route::post('users/log-in', [Users::class, 'login'])->middleware(AuthLimit::class);
 Route::post('users/logout', [Users::class, 'logout']);
 Route::middleware(Session::class)->group(static function (): void {

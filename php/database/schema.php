@@ -24,6 +24,12 @@ if (! Schema::hasColumn('users', 'twoFactorSecret')) {
         $table->bigInteger('lastTwoFactorTimeStep')->nullable();
     });
 }
+if (! Schema::hasColumn('users', 'passwordResetToken')) {
+    Schema::table('users', static function (Blueprint $table): void {
+        $table->string('passwordResetToken', 64)->nullable()->unique();
+        $table->string('passwordResetTokenAt')->nullable();
+    });
+}
 if (! Schema::hasTable('devices')) {
     Schema::create('devices', static function (Blueprint $table): void {
         $table->uuid('id')->primary();

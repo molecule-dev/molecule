@@ -7,6 +7,7 @@ namespace Molecule;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Molecule\Catalogs\Locales;
@@ -15,7 +16,7 @@ use Molecule\Core\TwoFactor;
 
 final readonly class Users
 {
-    public function __construct(private Session $session, private Password $passwords, private DeviceService $devices, private TwoFactor $twoFactor) {}
+    public function __construct(private Session $session, private Password $passwords, private DeviceService $devices, private TwoFactor $twoFactor, private Bonds $bonds) {}
 
     private function error(string $name, int $status = 400, int $max = 1024): JsonResponse
     {
@@ -81,17 +82,118 @@ final readonly class Users
         }
     }
 
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $email = $request->input('email');
+        if ($email === null || $email === '' || $email === false || $email === 0) {
+            return $this->error('emailRequired');
+        }
+        $provider = $this->bonds->get('email');
+        if (! $provider) {
+            return $this->error('passwordResetUnavailable', 501);
+        }
+        $normalized = is_string($email) ? mb_strtolower(trim($email)) : '';
+        $user = $normalized !== '' ? DB::table('users')->where('email', $normalized)->first(['id', 'email']) : null;
+        if (! $user) {
+            return response()->json(['success' => true]);
+        }
+        $token = bin2hex(random_bytes(32));
+        $affected = DB::table('users')->where(['id' => $user->id, 'email' => $normalized])->update(['passwordResetToken' => hash('sha256', $token), 'passwordResetTokenAt' => now()->toISOString()]);
+        if (! $affected) {
+            return response()->json(['success' => true]);
+        }
+        $origin = env('SITE_ORIGIN') ?: env('APP_ORIGIN', '');
+        $url = $origin ? $origin.'/reset-password?token='.$token.'&email='.rawurlencode($user->email) : '';
+        $host = parse_url($origin, PHP_URL_HOST) ?: 'localhost';
+        $locale = new Locales('@molecule/api-locales-user');
+        $subjectKey = 'user.email.passwordResetSubject';
+        $textKey = 'user.email.passwordResetText';
+        $htmlKey = 'user.email.passwordResetHtml';
+        $subject = $locale->t($subjectKey, 'en', ['appName' => env('APP_NAME', 'App')]);
+        $text = $locale->t($textKey, 'en', compact('token'))."\n\n".($url ? $locale->t('user.email.passwordResetLink', 'en', compact('url')) : '');
+        $html = $locale->t($htmlKey, 'en', compact('token')).($url ? $locale->t('user.email.passwordResetHtmlLink', 'en', compact('url')) : '');
+        try {
+            $provider->sendMail(compact('subject', 'subjectKey', 'text', 'textKey', 'html', 'htmlKey') + ['from' => env('EMAIL_FROM', 'no-reply@'.$host), 'to' => $user->email]);
+        } catch (\Throwable) {
+            error_log('Failed to send password reset email.');
+        }
+
+        return response()->json(['success' => true]);
+    }
+
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $token = $request->input('token');
+        if (! is_string($token) || $token === '') {
+            return $this->error('tokenRequired');
+        }
+        $password = $request->input('password');
+        if ($error = $this->validatePassword($password, true)) {
+            return $error;
+        }
+        $digest = hash('sha256', $token);
+        $record = DB::table('users')->where('passwordResetToken', $digest)->first(['id', 'passwordResetToken', 'passwordResetTokenAt']);
+        if (! $record || ! $this->validReset($record, $digest)) {
+            return $this->error('invalidToken', 401);
+        }
+        try {
+            $hash = $this->passwords->hash($password);
+        } catch (\RangeException) {
+            return $this->error('passwordTooLong', 400, 72);
+        }
+
+        return DB::transaction(function () use ($record, $digest, $hash): JsonResponse {
+            $count = DB::table('users')->where(['id' => $record->id, 'passwordResetToken' => $digest])->update(['passwordHash' => $hash, 'passwordResetToken' => null, 'passwordResetTokenAt' => null]);
+            if ($count !== 1) {
+                return $this->error('invalidToken', 401);
+            }
+            $this->devices->deleteByUserId($record->id);
+
+            return response()->json(['success' => true]);
+        });
+    }
+
+    private function validReset(\stdClass $user, string $digest): bool
+    {
+        if (! $user->passwordResetTokenAt || ! $user->passwordResetToken || ! hash_equals($digest, $user->passwordResetToken)) {
+            return false;
+        }
+        try {
+            $issued = Carbon::parse($user->passwordResetTokenAt);
+
+            return ! $issued->isFuture() && ! $issued->lt(now()->subHour());
+        } catch (\Exception) {
+            return false;
+        }
+    }
+
     public function login(Request $request): JsonResponse
     {
-        $username = (string) $request->string('username');
-        $email = mb_strtolower(trim((string) $request->string('email')));
-        $user = DB::table('users')->where($username !== '' ? ['username' => $username] : ['email' => $email])->first();
-        $password = $request->input('password');
-        if (! $user && is_string($password)) {
-            // Keep the unknown-account path at the same KDF cost as a wrong password.
-            $this->passwords->hash(bin2hex(random_bytes(24)));
+        $body = $request->json()->all();
+        if (! array_intersect(['username', 'email', 'password', 'passwordResetToken'], array_keys($body))) {
+            foreach ($body as $key => $nested) {
+                if (is_array($nested) && (is_string($nested['username'] ?? null) || is_string($nested['email'] ?? null)) && (is_string($nested['password'] ?? null) || is_string($nested['passwordResetToken'] ?? null))) {
+                    $errorKey = 'user.error.credentialsNested';
+                    $error = (new Locales('@molecule/api-locales-user'))->t($errorKey, $request->getLocale(), ['envelope' => json_encode((string) $key, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)]);
+
+                    return response()->json(compact('error', 'errorKey'), 400);
+                }
+            }
         }
-        if (! $user || ! is_string($password) || ! $this->passwords->compare($password, $user->passwordHash)) {
+        $username = is_string($body['username'] ?? null) ? $body['username'] : '';
+        $email = is_string($body['email'] ?? null) ? mb_strtolower(trim($body['email'])) : '';
+        $user = DB::table('users')->where($username !== '' ? ['username' => $username] : ['email' => $email])->first();
+        $password = $body['password'] ?? null;
+        $reset = $body['passwordResetToken'] ?? null;
+        if (! $user) {
+            if (is_string($password) && $password !== '') {
+                $this->passwords->hash(bin2hex(random_bytes(24)));
+            }
+
+            return $this->error('invalidCredentials', 403);
+        }
+        $byPassword = is_string($password) && $password !== '' && $this->passwords->compare($password, $user->passwordHash);
+        if (! $byPassword && (! is_string($reset) || $reset === '' || ! $this->validReset($user, hash('sha256', $reset)))) {
             return $this->error('invalidCredentials', 403);
         }
 
@@ -106,6 +208,13 @@ final readonly class Users
                 }
             } catch (\Throwable) {
                 return $this->error('twoFactorVerificationUnavailable', 500);
+            }
+        }
+
+        if (! $byPassword) {
+            $consumed = DB::table('users')->where(['id' => $user->id, 'passwordResetToken' => $user->passwordResetToken])->update(['passwordResetToken' => null, 'passwordResetTokenAt' => null]);
+            if ($consumed !== 1) {
+                return $this->error('invalidCredentials', 403);
             }
         }
 
@@ -251,7 +360,7 @@ final readonly class Users
                 return $this->error('currentPasswordIncorrect', 403);
             }
             try {
-                $users->update(['passwordHash' => $this->passwords->hash($new)]);
+                $users->update(['passwordHash' => $this->passwords->hash($new), 'passwordResetToken' => null, 'passwordResetTokenAt' => null]);
             } catch (\RangeException) {
                 return $this->error('passwordTooLong', 400, 72);
             }
