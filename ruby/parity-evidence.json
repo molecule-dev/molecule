@@ -1949,7 +1949,8 @@
     "status": "partial",
     "implementation": [
       "lib/molecule/providers/jwt/json_web_token.rb",
-      "lib/molecule/providers/jwt/options.rb"
+      "lib/molecule/providers/jwt/options.rb",
+      "lib/molecule/providers/jwt/durations.rb"
     ],
     "checks": [
       {
@@ -1966,6 +1967,11 @@
         "mode": "published-npm",
         "path": "test/session_interop_test.rb",
         "case": "SessionInteropTest#test_npm"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/jwt_options_test.rb",
+        "case": "JwtOptionsTest#test_options"
       }
     ]
   },

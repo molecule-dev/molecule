@@ -1,22 +1,47 @@
 # frozen_string_literal: true
 
+require_relative 'durations'
+
 module Molecule
   module Providers
     # Verification accepts only explicit, supported signature algorithms.
     module JwtOptions
       ALGORITHMS = %w[RS HS ES PS].product(%w[256 384 512]).map(&:join).freeze
-      DURATIONS = { 'ms' => 0.001, 's' => 1, 'm' => 60, 'h' => 3600, 'd' => 86_400, 'w' => 604_800,
-                    'y' => 31_557_600 }.freeze
+      include Durations
 
       private
 
-      def seconds(value)
-        return value if value.is_a?(Numeric) && value.finite?
+      def signing_key(value)
+        return parse_key(value) unless value.nil? || value == ''
 
-        parts = /\A(-?\d+(?:\.\d+)?)\s*(ms|[smhdwy])?\z/i.match(value.to_s)
-        raise ArgumentError, 'Invalid JWT duration' unless parts
+        raise ArgumentError, 'JWT private key is required for signing: call sign() from @molecule/api-jwt, ' \
+                             'which passes JWT_PRIVATE_KEY, or pass the key as the third argument ' \
+                             'of getProvider().sign().'
+      end
 
-        (parts[1].to_f * DURATIONS.fetch((parts[2] || 'ms').downcase)).floor
+      def verification_key(value)
+        return parse_key(value) unless value.nil? || value == ''
+
+        raise ArgumentError, 'JWT public key is required for verification: call verify() from @molecule/api-jwt, ' \
+                             'which passes JWT_PUBLIC_KEY, or pass the key as the third argument ' \
+                             'of getProvider().verify().'
+      end
+
+      def validate_signing_claims(data, options)
+        %w[iat exp nbf].each do |claim|
+          next unless data.key?(claim) && !data[claim].is_a?(Numeric)
+
+          raise ArgumentError, %("#{claim}" should be a number of seconds)
+        end
+        validate_strings(options)
+      end
+
+      def validate_strings(options)
+        %i[issuer subject jwtid keyid].each do |field|
+          raise ArgumentError, %("#{field}" must be a string) unless options.fetch(field, '').is_a?(String)
+        end
+        value = options.fetch(:audience, '')
+        raise ArgumentError, '"audience" must be a string or array' unless value.is_a?(String) || value.is_a?(Array)
       end
 
       def check_algorithms(values)
@@ -43,11 +68,15 @@ module Molecule
         %i[issuer audience].each do |claim|
           validate_expected(claim, options.fetch(claim)) if options.key?(claim)
         end
-        if options.key?(:subject) && !nonempty?(options[:subject])
-          raise TypeError, 'JWT subject must be a non-empty string.'
-        end
-
+        validate_subject(options)
+        validate_max_age(options[:max_age]) if options.key?(:max_age)
         verify_tolerance(options.fetch(:clock_tolerance, 0))
+      end
+
+      def validate_subject(options)
+        return unless options.key?(:subject) && !nonempty?(options[:subject])
+
+        raise TypeError, 'JWT subject must be a non-empty string.'
       end
 
       def verify_tolerance(tolerance)
@@ -71,7 +100,7 @@ module Molecule
 
         issued = claims['iat']
         raise JWT::DecodeError, 'iat required when maxAge is specified' unless issued.is_a?(Numeric)
-        return if Time.now.to_i < issued + seconds(max_age) + tolerance
+        return if Time.now.to_i < issued + seconds(max_age, 'maxAge') + tolerance
 
         raise JWT::ExpiredSignature, 'maxAge exceeded'
       end

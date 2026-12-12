@@ -13,16 +13,16 @@ module Molecule
       CLAIMS = { audience: 'aud', issuer: 'iss', subject: 'sub', jwtid: 'jti' }.freeze
 
       def sign(payload, options = {}, private_key = nil)
-        key = parse_key(private_key)
+        key = signing_key(private_key)
         header = options.fetch(:header, {}).transform_keys(&:to_s)
         algorithm = signing_algorithm(options, header)
         check_key(key, algorithm)
-        header['kid'] = options[:keyid] if options[:keyid]
+        header['kid'] = options[:keyid] if options[:keyid] && !header.key?('kid')
         JWT.encode(build_claims(payload, options), key, algorithm, { 'typ' => 'JWT' }.merge(header))
       end
 
       def verify(token, options = {}, public_key = nil)
-        key = parse_key(public_key)
+        key = verification_key(public_key)
         algorithms = options.fetch(:algorithms) { supported(key) }
         check_algorithms(algorithms)
         tolerance = check_claim_options(options)
@@ -74,12 +74,19 @@ module Molecule
 
       def build_claims(payload, options)
         data = payload.transform_keys(&:to_s)
-        data['iat'] ||= Time.now.to_i
+        validate_signing_claims(data, options)
+        data['iat'] = Time.now.to_i if !data.key?('iat') || data['iat'].zero?
         add_dates(data, options)
+        add_claims(data, options)
+      end
+
+      def add_claims(data, options)
         CLAIMS.each do |name, claim|
           next unless options.key?(name)
 
-          raise ArgumentError, "Duplicate claim #{claim}" if data.key?(claim)
+          if data.key?(claim)
+            raise ArgumentError, %(Bad "options.#{name}" option. The payload already has an "#{claim}" property.)
+          end
 
           data[claim] = options.fetch(name)
         end
@@ -90,9 +97,14 @@ module Molecule
         { expires_in: 'exp', not_before: 'nbf' }.each do |name, claim|
           next unless options.key?(name)
 
-          raise ArgumentError, "Duplicate claim #{claim}" if data.key?(claim)
+          field = name == :expires_in ? 'expiresIn' : 'notBefore'
+          if data.key?(claim)
+            raise ArgumentError, %(Bad "options.#{field}" option the payload already has an "#{claim}" property.)
+          end
 
-          data[claim] = data.fetch('iat') + seconds(options.fetch(name))
+          validate_timestamp(options[name], field)
+
+          data[claim] = data.fetch('iat') + seconds(options.fetch(name), field)
         end
       end
 
@@ -114,7 +126,8 @@ module Molecule
           next unless options.key?(name)
           next if matches_claim?(name, payload[claim], options.fetch(name))
 
-          raise JWT::DecodeError, "jwt #{name} invalid"
+          expected = Array(options[name]).join(name == :audience ? ' or ' : ',')
+          raise JWT::DecodeError, "jwt #{name} invalid. expected: #{expected}"
         end
         verify_age(payload, options[:max_age], tolerance)
       end
