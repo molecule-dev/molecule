@@ -3738,11 +3738,15 @@
       "sourceSha256": "a586d6febe6c277886acd15141409179c6fa3bf9fb7bbc3cccf9a6ac03158e05",
       "version": "1.0.5",
       "status": "partial",
-      "implementation": ["packages/molecule_device/lib/src/device.dart"],
+      "implementation": ["packages/molecule_device/lib/src/clipboard.dart"],
       "evidence": [
         {
-          "path": "packages/molecule_device/test/device_test.dart",
-          "case": "platform clipboard and haptic messages"
+          "path": "packages/molecule_device/test/clipboard_test.dart",
+          "case": "Clipboard falls back to plain text, honors preferred types and leaves text intact on unsupported image writes"
+        },
+        {
+          "path": "packages/molecule_device/test/clipboard_test.dart",
+          "case": "Clipboard preserves the image MIME type and data URL bytes separately from fallback text"
         }
       ]
     },
@@ -3758,7 +3762,21 @@
       "source": "packages/app/bonds/native/clipboard/web",
       "sourceSha256": "9e4e979e4218efba793d77c44705ad2b8b52aae6e3c45123f91bbadb5b7ac229",
       "version": "1.0.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_device/lib/src/clipboard.dart",
+        "packages/molecule_device/lib/web_clipboard.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/clipboard_test.dart",
+          "case": "Clipboard falls back to plain text, honors preferred types and leaves text intact on unsupported image writes"
+        },
+        {
+          "path": "packages/molecule_device/test/clipboard_test.dart",
+          "case": "Clipboard preserves the image MIME type and data URL bytes separately from fallback text"
+        }
+      ]
     },
     "@molecule/app-code-block-angular": {
       "group": "features",
@@ -9088,9 +9106,22 @@
       "source": "packages/app/native/geolocation",
       "sourceSha256": "6001bf5db85447d89067dc7942d6ec4f8d4029ea03c375af55aab602fbfc2935",
       "version": "1.0.3",
-      "status": "partial",
-      "implementation": ["packages/molecule_device/lib/src/device.dart"],
-      "evidence": []
+      "status": "verified",
+      "implementation": ["packages/molecule_device/lib/src/geolocation.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/geolocation_test.dart",
+          "case": "Geolocation honors permission boundaries, fresh fix age and accuracy requests"
+        },
+        {
+          "path": "packages/molecule_device/test/geolocation_test.dart",
+          "case": "Geolocation stream signals timeouts, continues fixes and cancels native subscription"
+        },
+        {
+          "path": "packages/molecule_device/test/geolocation_test.dart",
+          "case": "Geolocation distance uses the shorter route across the dateline and remains finite at antipodes"
+        }
+      ]
     },
     "@molecule/app-gradebook-angular": {
       "group": "features",

@@ -16,3 +16,5 @@ export 'src/biometrics.dart';
 export 'src/motion.dart';
 export 'src/nfc.dart';
 export 'src/contacts.dart';
+export 'src/clipboard.dart';
+export 'src/geolocation.dart';
