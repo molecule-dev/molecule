@@ -11,6 +11,15 @@ function capture(core) {
   }
   const current = core.getProvider()?.id ?? null
   const state = { required, current, has: core.hasProvider() }
+  if (core.getClassifier) {
+    let value
+    try {
+      value = core.requireClassifier().id
+    } catch (e) {
+      value = e.message
+    }
+    state.classifier = [core.getClassifier()?.id ?? null, core.hasClassifier(), value]
+  }
   if (core.getAllProviders) {
     state.names = Array.from(core.getAllProviders().keys())
     state.first = core.getProviderByName('first')?.id ?? null
@@ -49,6 +58,12 @@ for (const file of await readdir(new URL('../../lib/molecule/interfaces/', impor
   trace.push(capture(core))
   core.setProvider(null)
   trace.push(capture(core))
+  if (core.setClassifier) {
+    core.setClassifier({ id: 'first' })
+    trace.push(capture(core))
+    core.setClassifier(null)
+    trace.push(capture(core))
+  }
   contracts[name] = trace
   bond.reset()
   bond.unexpectBond(type)

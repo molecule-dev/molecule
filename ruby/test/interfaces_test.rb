@@ -21,9 +21,14 @@ class InterfacesTest < Minitest::Test
       assert_equal expected, exercise(core, slot)
       check_features(name)
     ensure
-      Molecule::Bond.unexpect_bond(slot)
-      Molecule::Bond.unbond_all(slot)
+      clear_slots(name, slot)
     end
+  end
+
+  def clear_slots(name, slot)
+    Molecule::Bond.unbond_all('content-classifier') if name == :'content-moderation'
+    Molecule::Bond.unexpect_bond(slot)
+    Molecule::Bond.unbond_all(slot)
   end
 
   def check_features(name)
@@ -54,6 +59,15 @@ class InterfacesTest < Minitest::Test
     trace << capture(core)
     core.provider = nil
     trace << capture(core)
+    classify(core, trace) if core.respond_to?(:classifier)
+    trace
+  end
+
+  def classify(core, trace)
+    core.classifier = 'first'
+    trace << capture(core)
+    core.classifier = nil
+    trace << capture(core)
   end
 
   def register_named(core, trace)
@@ -65,10 +79,17 @@ class InterfacesTest < Minitest::Test
 
   def capture(core)
     state = { required: required(core), current: core.provider, has: core.provider? }
+    state[:classifier] = classifier_state(core) if core.respond_to?(:classifier)
     state[:channels] = channels(core) if core.respond_to?(:require_provider_by_name)
     return state unless core.respond_to?(:providers)
 
     state.merge(names: core.providers.keys, first: core.provider_by_name('first'), hasSecond: core.provider?('second'))
+  end
+
+  def classifier_state(core)
+    [core.classifier, core.classifier?, core.require_classifier]
+  rescue Molecule::Bond::ConfigurationError => e
+    [core.classifier, core.classifier?, e.message]
   end
 
   def channels(core)

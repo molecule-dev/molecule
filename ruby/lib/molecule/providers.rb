@@ -17,6 +17,7 @@ require_relative 'providers/http_axios'
 require_relative 'providers/payments_capture'
 require_relative 'providers/geo'
 require_relative 'providers/hosted/factories'
+require_relative 'providers/classifiers'
 require_relative 'providers/brave'
 require_relative 'providers/git'
 require_relative 'registries/git_provider'
@@ -55,6 +56,7 @@ module Molecule
       'weather-openweather' => [:weather, -> { Weather::OpenWeather.from_env }],
       'web-search-brave' => [:'web-search', -> { Brave.new }],
       **Hosted::FACTORIES,
+      **Classifiers::FACTORIES,
       **Geo::FACTORIES,
       **Decisions::FACTORIES,
       'ai-decisions-liquid-d1' => [:'ai-decisions', -> { Decisions::Liquid.new }],

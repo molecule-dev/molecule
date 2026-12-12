@@ -4306,5 +4306,65 @@
         "case": "HostedDeliveryTest#test_translation"
       }
     ]
+  },
+  "@molecule/api-uptime-molecule": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/media.rb",
+      "lib/molecule/providers/hosted/monitor.rb",
+      "lib/molecule/uptime.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hosted_monitor_test.rb",
+        "case": "HostedMonitorTest#test_monitor"
+      }
+    ]
+  },
+  "@molecule/api-content-moderation": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/interface.rb",
+      "lib/molecule/interfaces/content_moderation.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_content_moderation"
+      }
+    ]
+  },
+  "@molecule/api-content-moderation-molecule": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/classifiers.rb",
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/bounded.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/classifiers_test.rb",
+        "case": "ClassifiersTest#test_molecule"
+      }
+    ]
+  },
+  "@molecule/api-content-moderation-openai": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/classifiers.rb",
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/bounded.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/classifiers_test.rb",
+        "case": "ClassifiersTest#test_openai"
+      }
+    ]
   }
 }

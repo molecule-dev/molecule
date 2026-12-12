@@ -1700,7 +1700,7 @@
     "version": "1.1.4",
     "sha256": "04dededa52c318f2789494c35d955fd2b3556a81bf2444f8cdbffd33e62d3c08",
     "dependencies": ["@molecule/api-content-moderation", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-content-moderation-openai": {
     "group": "bonds",
@@ -1708,7 +1708,7 @@
     "version": "1.1.3",
     "sha256": "e2664b42f47e06657a76c16a16f11ef76d22ce78986030539f9fe4267270ed2c",
     "dependencies": ["@molecule/api-content-moderation", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-monitoring-default": {
     "group": "bonds",
@@ -2570,7 +2570,7 @@
     "version": "1.2.0",
     "sha256": "ef9fb83a62f886cb3c37db0c903d46b12bd601d2977c1759521aa6a938c4c3de",
     "dependencies": ["@molecule/api-secrets", "@molecule/api-uptime"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-video-meetings-zoom": {
     "group": "bonds",
@@ -3183,7 +3183,7 @@
     "version": "1.1.1",
     "sha256": "bfe2c0f00197007c994264c179b157606c60060aa0e4ac3c04cb52126ca9983a",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-monitoring": {
     "group": "core",
