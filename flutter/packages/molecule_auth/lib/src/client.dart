@@ -16,6 +16,7 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
     implements TypedAuthProvider<P, R, U> {
   TypedAuthClient({
     required this.adapter,
+    this.onEnvelopeMismatch,
     Uri? apiBase,
     http.Client? httpClient,
     TokenStore? tokenStore,
@@ -38,6 +39,8 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
        _refreshStore = kIsWeb ? null : refreshStore,
        _marker = signOutMarker ?? platform.signOutMarker(storagePrefix),
        _hasSessionHint = hasSessionHint ?? platform.hasSessionHint {
+    if (adapter.requestEnvelope?.trim().isEmpty == true)
+      throw ArgumentError('Empty request envelope name');
     if (adapter.rejectionStatuses.any((s) => s < 400 || s >= 500))
       throw RangeError('Expected HTTP 4xx rejection statuses.');
     if (adapter.refreshBuffer.isNegative)
@@ -47,6 +50,9 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
   }
 
   final AuthAdapter<P, R, U> adapter;
+  final void Function(AuthEventType operation, int status, List<String> fields)?
+  onEnvelopeMismatch;
+  final _reported = <AuthEventType>{};
   final Duration timeout;
   final AuthTransport _transport;
   final TokenStore? _store, _refreshStore;
@@ -217,6 +223,15 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
           credential: authenticated ? _token : null,
           allowChallenge: establish == AuthEventType.login,
           isChallenge: adapter.isChallenge,
+          onMissingFields: (status, fields) {
+            if (establish == null ||
+                adapter.requestEnvelope != null ||
+                adapter.requestBody != null ||
+                path == adapter.oauthEndpoint ||
+                !_reported.add(establish))
+              return;
+            onEnvelopeMismatch?.call(establish, status, fields);
+          },
         )
         .onError<AuthException>((error, stack) async {
           if (authenticated && error.statusCode == 401) await _clear();
@@ -661,6 +676,7 @@ class AuthClient extends TypedAuthClient<User, AuthJson, AuthJson>
     implements AuthProvider {
   AuthClient({
     super.apiBase,
+    super.onEnvelopeMismatch,
     super.httpClient,
     super.tokenStore,
     super.timeout,

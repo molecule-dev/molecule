@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'contracts.dart';
+import 'envelope.dart';
 import 'models.dart';
 import 'native.dart' if (dart.library.js_interop) 'browser.dart' as platform;
 
@@ -59,6 +60,7 @@ final class AuthTransport {
     Object? data,
     String? credential,
     bool allowChallenge = false,
+    void Function(int, List<String>)? onMissingFields,
     bool Function(AuthJson)? isChallenge,
   }) async {
     final abort = _abort = Completer<void>();
@@ -104,6 +106,15 @@ final class AuthTransport {
     if (status < 200 || status >= 300) {
       // An API may echo the submitted password or token in its error text.
       // Keep diagnostic and UI messages free of those credentials.
+      if (status >= 400 && status < 500 && onMissingFields != null) {
+        try {
+          final fields = fieldsSentButReportedMissing(data, decoded);
+          if (fields.isNotEmpty)
+            onMissingFields(status, List.unmodifiable(fields));
+        } catch (_) {
+          // A diagnostic callback must not change the failure sent to callers.
+        }
+      }
       final key = decoded['errorKey'];
       final message = decoded['error'];
       final sensitive = <String>{?credential};

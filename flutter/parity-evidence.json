@@ -1271,16 +1271,25 @@
   "@molecule/app-auth": {
     "status": "partial",
     "implementation": [
-      "packages/molecule_auth/lib/src/browser.dart",
+      "packages/molecule_auth/lib/src/envelope.dart",
       "packages/molecule_auth/lib/src/client.dart",
+      "packages/molecule_auth/lib/src/transport.dart",
+      "packages/molecule_auth/lib/src/browser.dart",
       "packages/molecule_auth/lib/src/contracts.dart",
       "packages/molecule_auth/lib/src/models.dart",
       "packages/molecule_auth/lib/src/native.dart",
       "packages/molecule_auth/lib/src/provider.dart",
-      "packages/molecule_auth/lib/src/token.dart",
-      "packages/molecule_auth/lib/src/transport.dart"
+      "packages/molecule_auth/lib/src/token.dart"
     ],
     "evidence": [
+      {
+        "path": "packages/molecule_auth/test/envelope_test.dart",
+        "case": "Envelope diagnostics require exclusively missing fields with actual top-level values"
+      },
+      {
+        "path": "packages/molecule_auth/test/envelope_test.dart",
+        "case": "Envelope reports once per operation, ignores server failures and preserves the original error"
+      },
       {
         "path": "packages/molecule_auth/test/generic_test.dart",
         "case": "custom adapters map current users and fall back for credential-only refresh answers"
