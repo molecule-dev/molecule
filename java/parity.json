@@ -5363,7 +5363,20 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedPayments",
+          "path": "java/core/src/test/java/dev/molecule/StripePaymentsTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/StripePayments.java",
+        "java/core/src/main/java/dev/molecule/Payments.java",
+        "java/core/src/main/java/dev/molecule/PaymentEvents.java",
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+      ]
     },
     "@molecule/api-payroll-tax-us": {
       "group": "utilities",

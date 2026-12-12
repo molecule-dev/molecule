@@ -3052,6 +3052,22 @@
       }
     ]
   },
+  "@molecule/api-payments-stripe": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/StripePayments.java",
+      "java/core/src/main/java/dev/molecule/Payments.java",
+      "java/core/src/main/java/dev/molecule/PaymentEvents.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPayments",
+        "path": "java/core/src/test/java/dev/molecule/StripePaymentsTest.java"
+      }
+    ]
+  },
   "@molecule/api-pdf": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Pdf.java"],

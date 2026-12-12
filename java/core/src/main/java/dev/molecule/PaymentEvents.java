@@ -122,7 +122,7 @@ public final class PaymentEvents {
   }
 
   private static String field(JsonNode n) {
-    return truthy(n) ? n.asText() : null;
+    return truthy(n) ? n.isObject() ? "[object Object]" : n.asText() : null;
   }
 
   public static Event parseCaptureWebhookEvent(JsonNode event) {

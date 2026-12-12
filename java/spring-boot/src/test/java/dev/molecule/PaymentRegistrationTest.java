@@ -94,4 +94,22 @@ class PaymentRegistrationTest {
       assertSame(payments.checkout(), payments.receipts());
     }
   }
+
+  @Test
+  void stripeRegistration() {
+    try (var context = new AnnotationConfigApplicationContext()) {
+      context
+          .getEnvironment()
+          .getPropertySources()
+          .addFirst(new MapPropertySource("test", Map.of("molecule.payments", "stripe")));
+      context.register(BondConfiguration.class, ProviderConfiguration.class);
+      context.refresh();
+      var payments =
+          context.getBean(BondRegistry.class).require("payments", "stripe", Billing.Provider.class);
+      assertInstanceOf(StripePayments.class, payments.receipts());
+      assertSame(payments.receipts(), payments.cancel());
+      assertSame(payments.checkout(), payments.receipts());
+      assertSame(payments.portal(), payments.receipts());
+    }
+  }
 }

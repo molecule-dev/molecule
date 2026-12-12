@@ -43,6 +43,10 @@ public final class Payments {
 
   public interface Records {
     String subscriptionId(String userId, String provider);
+
+    default String customerId(String userId, String provider) {
+      return null;
+    }
   }
 
   public interface Receipts {
