@@ -106,6 +106,8 @@
     "molecule/api-scheduler": "^0.1",
     "molecule/api-screenshots": "^0.1",
     "molecule/api-search": "^0.1",
+    "molecule/api-search-meilisearch": "^0.1",
+    "molecule/api-search-typesense": "^0.1",
     "molecule/api-shipping": "^0.1",
     "molecule/api-sitemap": "^0.1",
     "molecule/api-sitemap-xml": "^0.1",

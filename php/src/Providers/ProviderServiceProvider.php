@@ -38,6 +38,8 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-activity-http' => ['activity-sink', new HttpActivity($http, $this->app->make(Logger::class))],
                 '@molecule/api-analytics-http' => ['analytics', new HttpAnalytics($http)],
                 '@molecule/api-config-env' => ['config', new EnvConfig(getenv())],
+                '@molecule/api-search-meilisearch' => ['search', new Meilisearch(new Client, env('MEILISEARCH_URL', 'http://127.0.0.1:7700'), env('MEILISEARCH_API_KEY', ''))],
+                '@molecule/api-search-typesense' => ['search', new Typesense(new Client, env('TYPESENSE_PROTOCOL', 'http').'://'.env('TYPESENSE_HOST', '127.0.0.1').':'.env('TYPESENSE_PORT', 8108), env('TYPESENSE_API_KEY', ''))],
                 '@molecule/api-encryption-aes' => ['encryption', new Aes(env('ENCRYPTION_KEY', ''))],
                 '@molecule/api-encryption-webcrypto' => ['encryption', new WebCrypto(env('ENCRYPTION_KEY', ''))],
                 '@molecule/api-rate-limit-memory' => ['rate-limit', new MemoryRateLimit],

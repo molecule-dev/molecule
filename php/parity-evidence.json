@@ -1252,6 +1252,26 @@
       }
     ]
   },
+  "@molecule/api-search-meilisearch": {
+    "implementation": ["php/packages/search-meilisearch/src/Providers/Meilisearch.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/SearchTest.php",
+        "case": "test_meilisearch"
+      }
+    ]
+  },
+  "@molecule/api-search-typesense": {
+    "implementation": ["php/packages/search-typesense/src/Providers/Typesense.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/SearchTest.php",
+        "case": "test_typesense"
+      }
+    ]
+  },
   "@molecule/api-secrets-env": {
     "implementation": ["php/src/Providers/Environment.php"],
     "checks": [

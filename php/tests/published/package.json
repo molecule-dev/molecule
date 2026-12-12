@@ -119,6 +119,8 @@
     "@molecule/api-scheduler": "1.1.1",
     "@molecule/api-screenshots": "1.1.3",
     "@molecule/api-search": "1.0.5",
+    "@molecule/api-search-meilisearch": "1.0.5",
+    "@molecule/api-search-typesense": "1.0.6",
     "@molecule/api-secrets-env": "1.0.4",
     "@molecule/api-shipping": "1.0.4",
     "@molecule/api-sitemap": "1.0.4",

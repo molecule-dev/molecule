@@ -116,6 +116,8 @@
   "@molecule/api-scheduler",
   "@molecule/api-screenshots",
   "@molecule/api-search",
+  "@molecule/api-search-meilisearch",
+  "@molecule/api-search-typesense",
   "@molecule/api-secrets",
   "@molecule/api-secrets-doppler",
   "@molecule/api-secrets-env",

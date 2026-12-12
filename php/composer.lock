@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0e4f878ba794d9ff4552b72d7a021004",
+    "content-hash": "b0475f249b8ea04592bfc5128e92e219",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -4667,9 +4667,10 @@
             "dist": {
                 "type": "path",
                 "url": "packages/search",
-                "reference": "9fe5961ba8d3037eb4d1190e4a5feaf4f27f66ec"
+                "reference": "eb5d6da17f5cba2b8f53f3c5a55ea005506b1b3a"
             },
             "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
                 "molecule/api-bond": "^0.1",
                 "php": "^8.4"
             },
@@ -4683,6 +4684,60 @@
                 "Apache-2.0"
             ],
             "description": "Full-text search core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-search-meilisearch",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/search-meilisearch",
+                "reference": "eac506a4c16321c7e20ce9658dae27fbe0f99279"
+            },
+            "require": {
+                "molecule/api-search": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Meilisearch search provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-search-typesense",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/search-typesense",
+                "reference": "256539692659a08476637daa30d1e1497b4d8715"
+            },
+            "require": {
+                "molecule/api-search": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Typesense search provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true

@@ -5556,7 +5556,16 @@
       "version": "1.0.5",
       "digest": "c77a39840d77758919f49267aa496147c674241c5e3bea51b5956b475d01b81f",
       "dependencies": ["@molecule/api-search", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/search-meilisearch/src/Providers/Meilisearch.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/SearchTest.php",
+          "case": "test_meilisearch"
+        }
+      ],
+      "composer": "molecule/api-search-meilisearch"
     },
     "@molecule/api-search-postgres": {
       "group": "bonds",
@@ -5580,7 +5589,16 @@
       "version": "1.0.6",
       "digest": "1fb6470b7c50a32df5d68cdc6b588a744f86dffd825aa817fadbe677dd7f902a",
       "dependencies": ["@molecule/api-search", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/search-typesense/src/Providers/Typesense.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/SearchTest.php",
+          "case": "test_typesense"
+        }
+      ],
+      "composer": "molecule/api-search-typesense"
     },
     "@molecule/api-secrets": {
       "group": "core",
