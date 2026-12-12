@@ -4408,5 +4408,47 @@
       }
     ],
     "status": "partial"
+  },
+  "@molecule/api-equity-prices-alpha-vantage": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/equities.ex",
+      "elixir/apps/molecule_core/lib/crypto_prices.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published alpha-vantage quotes, eight history ranges, fundamentals, search, exchanges, errors and key redaction",
+        "path": "elixir/apps/molecule_core/test/equities_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-equity-prices-iex": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/equities.ex",
+      "elixir/apps/molecule_core/lib/crypto_prices.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published iex quotes, eight history ranges, fundamentals, search, exchanges, errors and key redaction",
+        "path": "elixir/apps/molecule_core/test/equities_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-equity-prices-polygon": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/equities.ex",
+      "elixir/apps/molecule_core/lib/crypto_prices.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published polygon quotes, eight history ranges, fundamentals, search, exchanges, errors and key redaction",
+        "path": "elixir/apps/molecule_core/test/equities_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }
