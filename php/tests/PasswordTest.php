@@ -72,6 +72,6 @@ final class PasswordTest extends TestCase
                 $_ENV['SALT_ROUNDS'] = $original;
             }
         }
-        self::assertSame($expected['costs'],$costs);
+        self::assertSame($expected['costs'], $costs);
     }
 }
