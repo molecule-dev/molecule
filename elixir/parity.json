@@ -1641,6 +1641,37 @@
       ],
       "status": "unported"
     },
+    "@molecule/api-bonds-default-fastify": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/bonds-default-fastify",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-config",
+        "@molecule/api-config-env",
+        "@molecule/api-database",
+        "@molecule/api-emails",
+        "@molecule/api-emails-capture",
+        "@molecule/api-i18n",
+        "@molecule/api-jwt",
+        "@molecule/api-jwt-webcrypto",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-body-parser-fastify",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-fastify",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-middleware-cors-fastify",
+        "@molecule/api-password",
+        "@molecule/api-password-scrypt",
+        "@molecule/api-rate-limit",
+        "@molecule/api-rate-limit-memory",
+        "@molecule/api-resource",
+        "@molecule/api-resource-device",
+        "@molecule/api-resource-user",
+        "@molecule/api-server-default-fastify"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-bonds-default-hono": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-hono",
@@ -4410,6 +4441,18 @@
         "elixir/apps/molecule_web/lib/upload.ex"
       ]
     },
+    "@molecule/api-middleware-body-parser-fastify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/body-parser-fastify",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-i18n",
+        "@molecule/api-middleware-body-parser"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-middleware-body-parser-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-hono",
@@ -4461,6 +4504,13 @@
         }
       ],
       "implementation": ["elixir/apps/molecule_web/lib/cookies.ex"]
+    },
+    "@molecule/api-middleware-cookie-parser-fastify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cookie-parser-fastify",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-middleware-cookie-parser"],
+      "status": "unported"
     },
     "@molecule/api-middleware-cookie-parser-hono": {
       "group": "bonds",
@@ -4526,6 +4576,13 @@
         "elixir/apps/molecule_web/lib/middleware.ex",
         "elixir/apps/molecule_web/lib/accounts.ex"
       ]
+    },
+    "@molecule/api-middleware-cors-fastify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cors-fastify",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-middleware-cors"],
+      "status": "unported"
     },
     "@molecule/api-middleware-cors-hono": {
       "group": "bonds",
@@ -7004,6 +7061,23 @@
         "@molecule/api-process-lifecycle",
         "@molecule/api-process-lifecycle-express",
         "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-server-default-fastify": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/server-default-fastify",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-error-tracking",
+        "@molecule/api-logger",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-fastify",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-process-lifecycle",
+        "@molecule/api-resource"
       ],
       "status": "unported"
     },
