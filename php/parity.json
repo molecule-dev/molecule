@@ -573,7 +573,16 @@
       "version": "1.1.1",
       "digest": "872b8eac4551de4f83272807c42b2375c41e18b5bb959cdd4bb6dacb04492e4b",
       "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ai-decisions-molecule/src/Providers/HostedDecisions.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HostedTest.php",
+          "case": "test_decisions"
+        }
+      ],
+      "composer": "molecule/api-ai-decisions-molecule"
     },
     "@molecule/api-ai-deepseek": {
       "group": "bonds",
@@ -789,7 +798,18 @@
       "version": "1.1.2",
       "digest": "d9fbb560f1f44f7011678fbbbe6f743b9124bb0f2c72a8a75abcb3efdf852816",
       "dependencies": ["@molecule/api-ai-image-generation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/ai-image-generation-molecule/src/Providers/HostedImages.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HostedTest.php",
+          "case": "test_images"
+        }
+      ],
+      "composer": "molecule/api-ai-image-generation-molecule"
     },
     "@molecule/api-ai-image-generation-openai": {
       "group": "bonds",
@@ -1030,7 +1050,16 @@
       "version": "1.1.3",
       "digest": "f53a411e57060ba7de2d34961a915238127c2940e669171b203ccba631c5f35f",
       "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ai-speech-molecule/src/Providers/HostedSpeech.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HostedTest.php",
+          "case": "test_speech"
+        }
+      ],
+      "composer": "molecule/api-ai-speech-molecule"
     },
     "@molecule/api-ai-speech-nemo-speech": {
       "group": "bonds",
@@ -1090,7 +1119,16 @@
       "version": "1.1.2",
       "digest": "416833036fd0545bc16fa0f4292a7b9b647fe027a4dee9447d98f08fa5c594b4",
       "dependencies": ["@molecule/api-ai-summarization", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ai-summarization-molecule/src/Providers/HostedSummary.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HostedTest.php",
+          "case": "test_summary"
+        }
+      ],
+      "composer": "molecule/api-ai-summarization-molecule"
     },
     "@molecule/api-ai-tools": {
       "group": "core",
@@ -1204,7 +1242,18 @@
       "version": "1.1.3",
       "digest": "eecfd2594f6131265abbff3c496cd609101ca6b5a3438f60d38cdff8788ffc04",
       "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/ai-translation-molecule/src/Providers/HostedTranslation.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HostedTranslationTest.php",
+          "case": "test_translation"
+        }
+      ],
+      "composer": "molecule/api-ai-translation-molecule"
     },
     "@molecule/api-ai-vector-store": {
       "group": "core",
@@ -7904,7 +7953,16 @@
       "version": "1.1.3",
       "digest": "ea3014561fd15593844ff50993aab7d0e7ece5ef57092865a93dce73f4641805",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-web-search"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/web-search-molecule/src/Providers/HostedWebSearch.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HostedTest.php",
+          "case": "test_search"
+        }
+      ],
+      "composer": "molecule/api-web-search-molecule"
     },
     "@molecule/api-webhook": {
       "group": "core",

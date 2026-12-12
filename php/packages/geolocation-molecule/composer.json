@@ -5,7 +5,8 @@
   "license": "Apache-2.0",
   "require": {
     "php": "^8.4",
-    "molecule/api-geolocation": "^0.1"
+    "molecule/api-geolocation": "^0.1",
+    "molecule/api-http": "^0.1"
   },
   "autoload": {
     "psr-4": {

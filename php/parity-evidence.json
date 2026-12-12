@@ -264,6 +264,16 @@
       }
     ]
   },
+  "@molecule/api-ai-decisions-molecule": {
+    "implementation": ["php/packages/ai-decisions-molecule/src/Providers/HostedDecisions.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HostedTest.php",
+        "case": "test_decisions"
+      }
+    ]
+  },
   "@molecule/api-ai-document-extraction": {
     "implementation": [
       "php/packages/ai-document-extraction/src/AI/DocumentExtraction.php",
@@ -359,6 +369,16 @@
       }
     ]
   },
+  "@molecule/api-ai-image-generation-molecule": {
+    "implementation": ["php/packages/ai-image-generation-molecule/src/Providers/HostedImages.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HostedTest.php",
+        "case": "test_images"
+      }
+    ]
+  },
   "@molecule/api-ai-image-generation-pipeline": {
     "implementation": ["php/packages/ai-image-generation-pipeline/src/AI/ImagePipeline.php"],
     "checks": [
@@ -408,6 +428,16 @@
       }
     ]
   },
+  "@molecule/api-ai-speech-molecule": {
+    "implementation": ["php/packages/ai-speech-molecule/src/Providers/HostedSpeech.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HostedTest.php",
+        "case": "test_speech"
+      }
+    ]
+  },
   "@molecule/api-ai-summarization": {
     "implementation": [
       "php/packages/ai-summarization/src/Core/AISummarization.php",
@@ -418,6 +448,16 @@
         "mode": "contract",
         "path": "php/tests/AIRegistryTest.php",
         "case": "test_summarization"
+      }
+    ]
+  },
+  "@molecule/api-ai-summarization-molecule": {
+    "implementation": ["php/packages/ai-summarization-molecule/src/Providers/HostedSummary.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HostedTest.php",
+        "case": "test_summary"
       }
     ]
   },
@@ -457,6 +497,16 @@
         "mode": "contract",
         "path": "php/tests/TranslationTest.php",
         "case": "test_google"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-molecule": {
+    "implementation": ["php/packages/ai-translation-molecule/src/Providers/HostedTranslation.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HostedTranslationTest.php",
+        "case": "test_translation"
       }
     ]
   },
@@ -3035,6 +3085,16 @@
         "mode": "contract",
         "path": "php/tests/PublicDataTest.php",
         "case": "test_brave"
+      }
+    ]
+  },
+  "@molecule/api-web-search-molecule": {
+    "implementation": ["php/packages/web-search-molecule/src/Providers/HostedWebSearch.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HostedTest.php",
+        "case": "test_search"
       }
     ]
   },

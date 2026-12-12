@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c4d3990516b49e467bd1996462cb180b",
+    "content-hash": "5933079274e663b62e92bc5fea31c0ba",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -3042,6 +3042,34 @@
             }
         },
         {
+            "name": "molecule/api-ai-decisions-molecule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-decisions-molecule",
+                "reference": "a6cfdf55f024b6dcac98af6577640169c1c4193c"
+            },
+            "require": {
+                "molecule/api-ai-decisions": "^0.1",
+                "molecule/api-http": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "molecule.dev hosted AI decisions — typed choice/score/yes-no answers with probabilities, billed to your molecule project",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-document-extraction",
             "version": "0.1.0",
             "dist": {
@@ -3234,6 +3262,34 @@
             }
         },
         {
+            "name": "molecule/api-ai-image-generation-molecule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-image-generation-molecule",
+                "reference": "cef4c997fc796f2c0895da63c7f57fb87cec21a2"
+            },
+            "require": {
+                "molecule/api-ai-image-generation": "^0.1",
+                "molecule/api-http": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "molecule.dev hosted image generation provider — images billed to your molecule project, no vendor account",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-image-generation-pipeline",
             "version": "0.1.0",
             "dist": {
@@ -3343,6 +3399,34 @@
             }
         },
         {
+            "name": "molecule/api-ai-speech-molecule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-speech-molecule",
+                "reference": "e5eb9be8ba88c8dbc7d12e078188e6f40e5c3652"
+            },
+            "require": {
+                "molecule/api-ai-speech": "^0.1",
+                "molecule/api-http": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "molecule.dev hosted speech provider — text-to-speech and transcription billed to your molecule project, no vendor account",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-summarization",
             "version": "0.1.0",
             "dist": {
@@ -3364,6 +3448,34 @@
                 "Apache-2.0"
             ],
             "description": "AI summarization core interface — the AISummarizationProvider contract composed over any bonded @molecule/api-ai LLM; default provider lives in @molecule/api-ai-summarization-llm",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-summarization-molecule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-summarization-molecule",
+                "reference": "fa7b59d7326068142005debaa36c2723b30fb61c"
+            },
+            "require": {
+                "molecule/api-ai-summarization": "^0.1",
+                "molecule/api-http": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "molecule.dev hosted AI summarization — summaries with hard word caps enforced in code, billed to your molecule project",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -3447,6 +3559,34 @@
                 "Apache-2.0"
             ],
             "description": "Google Cloud Translation provider for molecule.dev — text translation via the Google Translate API",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-translation-molecule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-translation-molecule",
+                "reference": "5eba09eff2b78e1d663ab861c5edb2954bb7e777"
+            },
+            "require": {
+                "molecule/api-ai-translation": "^0.1",
+                "molecule/api-http": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "molecule.dev hosted translation provider — translate through molecule.dev with a project API key, no translation-vendor account",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -5204,10 +5344,11 @@
             "dist": {
                 "type": "path",
                 "url": "packages/geolocation-molecule",
-                "reference": "7f64627f2d238e8f7cc1dd7d73c94dd41a6d686d"
+                "reference": "9e9d33db24c031996562d10fd283442d7822e5ef"
             },
             "require": {
                 "molecule/api-geolocation": "^0.1",
+                "molecule/api-http": "^0.1",
                 "php": "^8.4"
             },
             "type": "library",
@@ -9391,6 +9532,34 @@
                 "Apache-2.0"
             ],
             "description": "Brave Search web search provider for molecule.dev — independent index, free monthly credits, per-1k pricing beyond them",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-web-search-molecule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/web-search-molecule",
+                "reference": "58c30ecba3b38d302924b3f8cc5e9c12a23503f6"
+            },
+            "require": {
+                "molecule/api-http": "^0.1",
+                "molecule/api-web-search": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "molecule.dev hosted web search provider — web results billed to your molecule project, no vendor account",
             "transport-options": {
                 "symlink": true,
                 "relative": true

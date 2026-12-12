@@ -157,6 +157,12 @@ final class ProviderServiceProvider extends ServiceProvider
 
                 '@molecule/api-external-auth-supabase' => ['external-auth', new Supabase(environment: static fn (string $key) => env($key))],
                 '@molecule/api-text-provenance-overlap' => ['text-provenance', new Overlap],
+                '@molecule/api-ai-decisions-molecule' => ['ai-decisions', new HostedDecisions(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-ai-speech-molecule' => ['ai-speech', new HostedSpeech(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-ai-translation-molecule' => ['ai-translation', new HostedTranslation(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-ai-summarization-molecule' => ['ai-summarization', new HostedSummary(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-ai-image-generation-molecule' => ['ai-image-generation', new HostedImages(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-web-search-molecule' => ['web-search', new HostedWebSearch(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
                 '@molecule/api-geolocation-google' => ['geolocation', new GoogleMaps(['apiKey' => env('GOOGLE_MAPS_API_KEY'), 'baseUrl' => env('GOOGLE_MAPS_BASE_URL')])],
                 '@molecule/api-geolocation-molecule' => ['geolocation', new HostedGeolocation(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
                 '@molecule/api-permissions-custom' => ['permissions', new CustomPermissions],

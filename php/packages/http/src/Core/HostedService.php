@@ -7,6 +7,7 @@ namespace Molecule\Core;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
+use Psr\Http\Message\ResponseInterface;
 
 final readonly class HostedService
 {
@@ -39,19 +40,28 @@ final readonly class HostedService
         $this->timeout = $config['timeoutMs'] ?? 15000;
     }
 
+    /** @param array<string,mixed> $body */
+    public function request(string $path, array $body, ?string $missing = null, string $errorKey = 'hostedServices.error.tokenInvalid'): ResponseInterface
+    {
+        if (! preg_match('~^[a-z0-9-]+/[a-z0-9-]+$~D', $path)) {
+            throw new \InvalidArgumentException('Invalid service path');
+        }
+        if ($this->key === '') {
+            throw new HostedServiceError($missing ?? 'MOLECULE_API_KEY is not set. Create a project API key on molecule.dev (or with `mlcl apikey create`) and put it in the API .env.', 401, $errorKey);
+        }
+        try {
+            return $this->client->request('POST', $this->base.'/'.$path, ['stream' => true, 'json' => $body, 'headers' => ['Authorization' => 'Bearer '.$this->key], 'allow_redirects' => false, 'http_errors' => false, 'timeout' => $this->timeout / 1000]);
+        } catch (GuzzleException) {
+            throw new HostedServiceError("molecule.dev $path request failed.", 502);
+        }
+    }
+
     /** @param array<string,mixed> $body
      * @param array<int,string> $hints
      * @return array<mixed> */
     public function post(string $path, array $body, array $hints): array
     {
-        if ($this->key === '') {
-            throw new HostedServiceError('MOLECULE_API_KEY is not set. Create a project API key on molecule.dev (or with `mlcl apikey create`) and put it in the API .env.', 401, 'hostedServices.error.tokenInvalid');
-        }
-        try {
-            $response = $this->client->request('POST', $this->base.'/'.$path, ['json' => $body, 'headers' => ['Authorization' => 'Bearer '.$this->key], 'allow_redirects' => false, 'http_errors' => false, 'timeout' => $this->timeout / 1000]);
-        } catch (GuzzleException) {
-            throw new HostedServiceError("molecule.dev $path request failed.", 502);
-        }
+        $response = $this->request($path, $body);
         $status = $response->getStatusCode();
         $text = (string) $response->getBody();
         try {
