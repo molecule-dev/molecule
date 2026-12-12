@@ -50,6 +50,15 @@ defmodule Molecule.Email.Sendmail do
       end
 
     headers = [{"Content-Transfer-Encoding", "base64"}]
+    # gen_smtp omits the default text/plain header, including the attachment name.
+    headers =
+      if {type, sub} == {"text", "plain"} do
+        escaped = String.replace(file, [<<92>>, <<34>>], &(<<92>> <> &1))
+        [{"Content-Type", "text/plain; name=" <> <<34>> <> escaped <> <<34>>} | headers]
+      else
+        headers
+      end
+
     headers = if a[:cid], do: [{"Content-ID", "<" <> safe(a.cid) <> ">"} | headers], else: headers
 
     {type, sub, headers,
@@ -60,7 +69,8 @@ defmodule Molecule.Email.Sendmail do
      }, body}
   end
 
-  defp mime(m, headers) do
+  @doc false
+  def mime(m, headers) do
     parts =
       for {key, sub} <- [text: "plain", html: "html"], m[key] do
         {"text", sub, [], %{content_type_params: [{"charset", "utf-8"}]}, m[key]}

@@ -1923,13 +1923,27 @@
     ]
   },
   "@molecule/api-smtp": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/services.ex",
+      "elixir/apps/molecule_core/lib/smtp.ex",
+      "elixir/apps/molecule_core/lib/sendmail.ex"
+    ],
     "checks": [
       {
         "mode": "local-live",
         "case": "Mailpit receives SMTP delivery",
         "path": "elixir/apps/molecule_core/test/services_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published SMTP config, OAuth2, redacted errors, message mapping and disconnection",
+        "path": "elixir/apps/molecule_core/test/smtp_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published and native SMTP clients deliver the same envelope and MIME content to Mailpit",
+        "path": "elixir/apps/molecule_core/test/smtp_test.exs"
       }
     ]
   },
