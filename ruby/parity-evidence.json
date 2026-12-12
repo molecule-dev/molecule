@@ -4504,5 +4504,33 @@
         "case": "AxiomTest#test_logs"
       }
     ]
+  },
+  "@molecule/api-fx-rates-ecb": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/markets/fx.rb",
+      "lib/molecule/providers/markets/ecb.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/fx_test.rb",
+        "case": "FxTest#test_ecb"
+      }
+    ]
+  },
+  "@molecule/api-fx-rates-openexchange": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/markets/fx.rb",
+      "lib/molecule/providers/markets/open_exchange.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/fx_test.rb",
+        "case": "FxTest#test_open"
+      }
+    ]
   }
 }

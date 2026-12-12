@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Run explicitly in a credentialed environment. Only public city data is queried.
+# Run explicitly in a credentialed environment. Only public data is queried.
 require 'minitest/autorun'
 require_relative '../../lib/molecule/providers'
 
@@ -39,7 +39,22 @@ class PublicDataTest < Minitest::Test
     check { conditions(Providers::Weather::OpenMeteo.new) }
   end
 
+  def test_ecb
+    check { rates(Providers::Markets::Ecb.new) }
+  end
+
+  def test_open_exchange
+    check('OPENEXCHANGE_APP_ID') { rates(Providers::Markets::OpenExchange.new) }
+  end
+
   private
+
+  def rates(adapter)
+    daily = adapter.get_daily_rates
+    assert_equal 1, daily[:rates].fetch(daily[:pivot])
+    assert_operator adapter.get_rate('EUR', 'USD'), :>, 0
+    assert_in_delta 1, adapter.get_rate('EUR', 'USD') * adapter.get_rate('USD', 'EUR'), 1e-10
+  end
 
   def city(provider)
     result = provider.geocode('Paris, France').fetch(0)

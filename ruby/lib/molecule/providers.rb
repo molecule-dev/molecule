@@ -34,6 +34,8 @@ require_relative 'providers/vector/pgvector'
 require_relative 'providers/vector/chroma'
 require_relative 'providers/queue'
 require_relative 'providers/analytics'
+require_relative 'providers/telemetry'
+require_relative 'providers/markets'
 require_relative 'providers/axiom/logger'
 require_relative 'providers/secrets'
 require_relative 'providers/vault'
@@ -59,6 +61,7 @@ module Molecule
       **Hosted::FACTORIES,
       **Classifiers::FACTORIES,
       **Geo::FACTORIES,
+      **Markets::FACTORIES,
       **Decisions::FACTORIES,
       'ai-decisions-liquid-d1' => [:'ai-decisions', -> { Decisions::Liquid.new }],
       **OAuth::FACTORIES,
@@ -102,16 +105,10 @@ module Molecule
       'queue-rabbitmq' => [:queue, -> { RabbitQueue.new }],
       'activity-console' => [:'activity-sink', -> { ConsoleActivity.new }],
       'activity-http' => [:'activity-sink', -> { HttpActivity.new }],
-      'logger-console' => [:logger, -> { Logger::Console }],
-      'logger-axiom' => [:logger, -> { Axiom::Logger.new }],
-      'logger-loglevel' => [:logger, -> { LogLevel.new }],
+      **TELEMETRY_FACTORIES,
       'error-tracking-console' => [:'error-tracking', -> { ConsoleErrors.new }],
       'notifications-slack' => [:notifications, -> { SlackNotifications.new }],
       'notifications-webhook' => [:notifications, -> { WebhookNotifications.new }],
-      'analytics-http' => [:analytics, -> { HttpAnalytics.new }],
-      'analytics-mixpanel' => [:analytics, -> { Mixpanel.new }],
-      'analytics-posthog' => [:analytics, -> { PostHog.new }],
-      'analytics-axiom' => [:analytics, -> { Axiom.new }],
       'emails-capture' => [:email, -> { Capture.new }],
       'channel-capture' => [:channel, -> { ChannelCapture.new }],
       'sms-capture' => [:sms, -> { SmsCapture.new }],
