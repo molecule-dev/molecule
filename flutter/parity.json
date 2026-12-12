@@ -21903,6 +21903,18 @@
         {
           "path": "packages/molecule_providers/test/providers_test.dart",
           "case": "routing redirect reevaluates when authentication changes"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Native navigation distinguishes repeated URLs, replacement and entry-local extras"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Router contract under \"\" tracks native pushes, back, replacement and state once per entry"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Router contract under \"/app\" tracks native pushes, back, replacement and state once per entry"
         }
       ]
     },
@@ -21911,49 +21923,429 @@
       "source": "packages/app/bonds/routing/angular-router",
       "sourceSha256": "42a9c22c31853f9f7b2503e563c8e8e6b09abc3ff46cf4bc7fe79924c02825f0",
       "version": "1.4.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/presentation.dart",
+        "packages/molecule_providers/lib/src/routes.dart",
+        "packages/molecule_providers/lib/src/list_route.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "list routes select the most specific query and preserve navigation state, unrelated filters and anchors"
+        },
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "protected lists defer until settled, redirect once with return URL, and validate page offsets"
+        },
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "links preserve external handling for modifiers and replace duplicate destinations"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "route matching handles optional segments, exact boundaries, escaped values and splats"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "nested names, history actions, repeated query values, preservation and truncation"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "navigation guards reject stale work and cycles while respecting replace redirects"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "consumed parameters restore entry-local values without keeping secrets in links"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "signed out rejection waits for session, avoids stale redirects and detaches"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "bonded go router synchronizes programmatic and external navigation"
+        },
+        {
+          "path": "packages/molecule_providers/test/providers_test.dart",
+          "case": "routing redirect reevaluates when authentication changes"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Native navigation distinguishes repeated URLs, replacement and entry-local extras"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Router contract under \"\" tracks native pushes, back, replacement and state once per entry"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Router contract under \"/app\" tracks native pushes, back, replacement and state once per entry"
+        }
+      ]
     },
     "@molecule/app-routing-next": {
       "group": "bonds",
       "source": "packages/app/bonds/routing/next",
       "sourceSha256": "e60ddbb78ef85805045a4cb35d4a49c1f9e22b874cc50c363f90c16285e5825a",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/presentation.dart",
+        "packages/molecule_providers/lib/src/routes.dart",
+        "packages/molecule_providers/lib/src/list_route.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "list routes select the most specific query and preserve navigation state, unrelated filters and anchors"
+        },
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "protected lists defer until settled, redirect once with return URL, and validate page offsets"
+        },
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "links preserve external handling for modifiers and replace duplicate destinations"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "route matching handles optional segments, exact boundaries, escaped values and splats"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "nested names, history actions, repeated query values, preservation and truncation"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "navigation guards reject stale work and cycles while respecting replace redirects"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "consumed parameters restore entry-local values without keeping secrets in links"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "signed out rejection waits for session, avoids stale redirects and detaches"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "bonded go router synchronizes programmatic and external navigation"
+        },
+        {
+          "path": "packages/molecule_providers/test/providers_test.dart",
+          "case": "routing redirect reevaluates when authentication changes"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Native navigation distinguishes repeated URLs, replacement and entry-local extras"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Router contract under \"\" tracks native pushes, back, replacement and state once per entry"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Router contract under \"/app\" tracks native pushes, back, replacement and state once per entry"
+        }
+      ]
     },
     "@molecule/app-routing-react-navigation": {
       "group": "bonds",
       "source": "packages/app/bonds/routing/react-navigation",
       "sourceSha256": "fb0218819da5eeb1a80232259b117af61133276bf9bcea4218f613cdcb2fa6d3",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/navigation_snapshot.dart",
+        "packages/molecule_providers/lib/src/routes.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/navigation_snapshot_test.dart",
+          "case": "Navigation snapshots distinguish pushes, replacements and returns to a retained key"
+        },
+        {
+          "path": "packages/molecule_providers/test/navigation_snapshot_test.dart",
+          "case": "Navigation snapshots retain inactive tab keys and classify nested stack changes"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Native navigation distinguishes repeated URLs, replacement and entry-local extras"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Router contract under \"\" tracks native pushes, back, replacement and state once per entry"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Router contract under \"/app\" tracks native pushes, back, replacement and state once per entry"
+        }
+      ]
     },
     "@molecule/app-routing-react-router": {
       "group": "bonds",
       "source": "packages/app/bonds/routing/react-router",
       "sourceSha256": "ffa155a44d80b96066c55beeeb49f4e4195476a4b5ceb3e700cd2856d1e6b04c",
       "version": "1.10.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/presentation.dart",
+        "packages/molecule_providers/lib/src/routes.dart",
+        "packages/molecule_providers/lib/src/list_route.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "list routes select the most specific query and preserve navigation state, unrelated filters and anchors"
+        },
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "protected lists defer until settled, redirect once with return URL, and validate page offsets"
+        },
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "links preserve external handling for modifiers and replace duplicate destinations"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "route matching handles optional segments, exact boundaries, escaped values and splats"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "nested names, history actions, repeated query values, preservation and truncation"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "navigation guards reject stale work and cycles while respecting replace redirects"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "consumed parameters restore entry-local values without keeping secrets in links"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "signed out rejection waits for session, avoids stale redirects and detaches"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "bonded go router synchronizes programmatic and external navigation"
+        },
+        {
+          "path": "packages/molecule_providers/test/providers_test.dart",
+          "case": "routing redirect reevaluates when authentication changes"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Native navigation distinguishes repeated URLs, replacement and entry-local extras"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Router contract under \"\" tracks native pushes, back, replacement and state once per entry"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Router contract under \"/app\" tracks native pushes, back, replacement and state once per entry"
+        }
+      ]
     },
     "@molecule/app-routing-solid-router": {
       "group": "bonds",
       "source": "packages/app/bonds/routing/solid-router",
       "sourceSha256": "4e1c0f2fdfc7e38253783bbf96134a631f5fe9d5420328f158ef8d5606a21e34",
       "version": "1.4.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/presentation.dart",
+        "packages/molecule_providers/lib/src/routes.dart",
+        "packages/molecule_providers/lib/src/list_route.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "list routes select the most specific query and preserve navigation state, unrelated filters and anchors"
+        },
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "protected lists defer until settled, redirect once with return URL, and validate page offsets"
+        },
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "links preserve external handling for modifiers and replace duplicate destinations"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "route matching handles optional segments, exact boundaries, escaped values and splats"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "nested names, history actions, repeated query values, preservation and truncation"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "navigation guards reject stale work and cycles while respecting replace redirects"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "consumed parameters restore entry-local values without keeping secrets in links"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "signed out rejection waits for session, avoids stale redirects and detaches"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "bonded go router synchronizes programmatic and external navigation"
+        },
+        {
+          "path": "packages/molecule_providers/test/providers_test.dart",
+          "case": "routing redirect reevaluates when authentication changes"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Native navigation distinguishes repeated URLs, replacement and entry-local extras"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Router contract under \"\" tracks native pushes, back, replacement and state once per entry"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Router contract under \"/app\" tracks native pushes, back, replacement and state once per entry"
+        }
+      ]
     },
     "@molecule/app-routing-sveltekit": {
       "group": "bonds",
       "source": "packages/app/bonds/routing/sveltekit",
       "sourceSha256": "43db90429bd5a10c693d1c8303e1b2dfdda0eb08c60a7ea684099389a6b590cb",
       "version": "3.0.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/presentation.dart",
+        "packages/molecule_providers/lib/src/routes.dart",
+        "packages/molecule_providers/lib/src/list_route.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "list routes select the most specific query and preserve navigation state, unrelated filters and anchors"
+        },
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "protected lists defer until settled, redirect once with return URL, and validate page offsets"
+        },
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "links preserve external handling for modifiers and replace duplicate destinations"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "route matching handles optional segments, exact boundaries, escaped values and splats"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "nested names, history actions, repeated query values, preservation and truncation"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "navigation guards reject stale work and cycles while respecting replace redirects"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "consumed parameters restore entry-local values without keeping secrets in links"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "signed out rejection waits for session, avoids stale redirects and detaches"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "bonded go router synchronizes programmatic and external navigation"
+        },
+        {
+          "path": "packages/molecule_providers/test/providers_test.dart",
+          "case": "routing redirect reevaluates when authentication changes"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Native navigation distinguishes repeated URLs, replacement and entry-local extras"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Router contract under \"\" tracks native pushes, back, replacement and state once per entry"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Router contract under \"/app\" tracks native pushes, back, replacement and state once per entry"
+        }
+      ]
     },
     "@molecule/app-routing-vue-router": {
       "group": "bonds",
       "source": "packages/app/bonds/routing/vue-router",
       "sourceSha256": "acac7b531dfc356de74147aa09b8cfdcf8e570e37b0989e967ab28581e0deaca",
       "version": "1.4.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/presentation.dart",
+        "packages/molecule_providers/lib/src/routes.dart",
+        "packages/molecule_providers/lib/src/list_route.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "list routes select the most specific query and preserve navigation state, unrelated filters and anchors"
+        },
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "protected lists defer until settled, redirect once with return URL, and validate page offsets"
+        },
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "links preserve external handling for modifiers and replace duplicate destinations"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "route matching handles optional segments, exact boundaries, escaped values and splats"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "nested names, history actions, repeated query values, preservation and truncation"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "navigation guards reject stale work and cycles while respecting replace redirects"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "consumed parameters restore entry-local values without keeping secrets in links"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "signed out rejection waits for session, avoids stale redirects and detaches"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "bonded go router synchronizes programmatic and external navigation"
+        },
+        {
+          "path": "packages/molecule_providers/test/providers_test.dart",
+          "case": "routing redirect reevaluates when authentication changes"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Native navigation distinguishes repeated URLs, replacement and entry-local extras"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Router contract under \"\" tracks native pushes, back, replacement and state once per entry"
+        },
+        {
+          "path": "packages/molecule_providers/test/router_conformance_test.dart",
+          "case": "Router contract under \"/app\" tracks native pushes, back, replacement and state once per entry"
+        }
+      ]
     },
     "@molecule/app-rule-builder-angular": {
       "group": "features",

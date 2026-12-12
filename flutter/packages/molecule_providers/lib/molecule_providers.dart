@@ -19,6 +19,7 @@ export 'src/search_query.dart';
 export 'src/shortcuts.dart';
 export 'src/theme_controller.dart';
 export 'src/routes.dart';
+export 'src/navigation_snapshot.dart';
 export 'src/list_route.dart';
 export 'src/analytics_listener.dart';
 export 'src/query_widgets.dart';

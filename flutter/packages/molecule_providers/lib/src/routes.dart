@@ -191,7 +191,17 @@ class NavigationHistory {
       final info = router!.routeInformationProvider.value;
       _entries.clear();
       _entries.add(RouteLocation(info.uri.toString(), key: _serial++));
-      router!.routeInformationProvider.addListener(_external);
+      final current = router!.routerDelegate.currentConfiguration;
+      if (current.isNotEmpty) {
+        final state = router!.state;
+        _entries[0] = RouteLocation(
+          state.uri.toString(),
+          state: state.extra,
+          key: _entries.first.key,
+        );
+        _depth = current.matches.length;
+      }
+      router!.routerDelegate.addListener(_external);
     }
     if (_entries.isEmpty) _entries.add(RouteLocation('/', key: _serial++));
     _position = _entries.length - 1;
@@ -204,6 +214,8 @@ class NavigationHistory {
   final _flat = <({String path, String? name})>[];
   final _listeners = <RouteListener>{};
   final _guards = <NavigationGuard>[];
+  String? _pendingNative;
+  int _depth = 0;
   int _position = 0, _serial = 0, _attempt = 0;
   bool _closed = false;
   RouteLocation get location => _entries[_position];
@@ -212,6 +224,12 @@ class NavigationHistory {
     for (final entry in _flat) {
       final m = matchRoutePattern(entry.path, location.pathname);
       if (m != null) return m.params;
+    }
+    final native = router;
+    if (native != null &&
+        native.routerDelegate.currentConfiguration.isNotEmpty &&
+        native.state.uri.path == location.pathname) {
+      return Map.unmodifiable(native.state.pathParameters);
     }
     return {};
   }
@@ -281,18 +299,44 @@ class NavigationHistory {
   }
 
   void _external() {
-    final uri = router!.routeInformationProvider.value.uri.toString();
-    if (location.toString() == uri) return;
+    final current = router!.routerDelegate.currentConfiguration;
+    if (_closed || current.isEmpty) return;
+    final state = router!.state;
+    final uri = state.uri.toString();
+    final oldDepth = _depth;
+    final popped = current.matches.length < _depth;
+    final expected = _pendingNative;
+    _pendingNative = null;
+    _depth = current.matches.length;
+    if (location.toString() == uri &&
+        (expected == uri ||
+            oldDepth == 0 ||
+            oldDepth == _depth && identical(state.extra, location.state)))
+      return;
+    if (oldDepth == _depth && current.last is ImperativeRouteMatch) {
+      _attempt++;
+      _entries[_position] = RouteLocation(
+        uri,
+        state: state.extra,
+        key: location.key,
+      );
+      _notify(NavigationAction.replace);
+      return;
+    }
     _attempt++;
-    final index = _entries.lastIndexWhere((e) => e.toString() == uri);
+    final index = popped && _position > 0
+        ? _entries.lastIndexWhere((e) => e.toString() == uri, _position - 1)
+        : kIsWeb
+        ? _entries.lastIndexWhere((e) => e.toString() == uri)
+        : -1;
     if (index >= 0) {
       _position = index;
     } else {
       _entries.length = _position + 1;
-      _entries.add(RouteLocation(uri, key: _serial++));
+      _entries.add(RouteLocation(uri, state: state.extra, key: _serial++));
       _position++;
     }
-    _notify(NavigationAction.pop);
+    _notify(index >= 0 ? NavigationAction.pop : NavigationAction.push);
   }
 
   Future<bool> navigate(
@@ -337,8 +381,13 @@ class NavigationHistory {
         _position++;
         _serial++;
       }
+      if (router != null) _pendingNative = next.toString();
       if (replace) {
         router?.replace<void>(target, extra: state);
+      } else if (!kIsWeb &&
+          router != null &&
+          router!.routerDelegate.currentConfiguration.isNotEmpty) {
+        unawaited(router!.push<void>(target, extra: state));
       } else {
         router?.go(target, extra: state);
       }
@@ -390,7 +439,24 @@ class NavigationHistory {
     if (_closed || delta == 0 || next < 0 || next >= _entries.length) return;
     _attempt++;
     _position = next;
-    router?.go(location.toString(), extra: location.state);
+    final native = router;
+    if (native != null) {
+      _pendingNative = location.toString();
+      final matches = native.routerDelegate.currentConfiguration;
+      if (!kIsWeb &&
+          delta == -1 &&
+          matches.isNotEmpty &&
+          matches.last is ImperativeRouteMatch &&
+          native.canPop()) {
+        native.pop();
+      } else if (!kIsWeb && delta == 1 && matches.isNotEmpty) {
+        unawaited(
+          native.push<void>(location.toString(), extra: location.state),
+        );
+      } else {
+        native.go(location.toString(), extra: location.state);
+      }
+    }
     _notify(NavigationAction.pop);
   }
 
@@ -399,7 +465,7 @@ class NavigationHistory {
   void destroy() {
     _closed = true;
     _attempt++;
-    router?.routeInformationProvider.removeListener(_external);
+    router?.routerDelegate.removeListener(_external);
     _guards.clear();
     _listeners.clear();
   }
