@@ -26,6 +26,11 @@ class ImageProvidersTest < Minitest::Test
     REF.fetch(:openai).each { |trace| compare_images(Images::OpenAI, trace) }
   end
 
+  def test_omni
+    REF.fetch(:omni).each { |trace| compare_images(Images::Omni, trace) }
+    REF.fetch(:prompts).each { |text, value| assert_equal value, Images::OmniModel.transparent_prompt(text) }
+  end
+
   def test_minimax
     REF.fetch(:minimax).each { |trace| compare_images(Images::MiniMax, trace) }
   end
@@ -73,7 +78,7 @@ class ImageProvidersTest < Minitest::Test
     result = provider.public_send(method, trace.fetch(:arg))
     encode_images(result)
     { result: }
-  rescue Images::MiniMax::Error => e
+  rescue Images::ImageError => e
     { error: e.message, status: e.status, code: e.code }.compact
   rescue RuntimeError => e
     { error: e.message }

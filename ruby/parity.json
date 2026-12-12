@@ -400,7 +400,7 @@
     "version": "1.1.0",
     "sha256": "99b4256678ce2e8fbcba39dd9ae5edc58adadbb13dc134357e82911e70a1df8b",
     "dependencies": ["@molecule/api-ai-image-generation", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-ai-rag-llm": {
     "group": "bonds",

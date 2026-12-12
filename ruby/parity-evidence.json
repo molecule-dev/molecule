@@ -4908,5 +4908,21 @@
         "case": "ImageProvidersTest#test_minimax"
       }
     ]
+  },
+  "@molecule/api-ai-image-generation-vllm-omni": {
+    "status": "partial",
+    "implementation": [
+      "lib/molecule/providers/images/omni.rb",
+      "lib/molecule/providers/images/omni_model.rb",
+      "lib/molecule/providers/media_service.rb",
+      "lib/molecule/providers/images/error.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/image_providers_test.rb",
+        "case": "ImageProvidersTest#test_omni"
+      }
+    ]
   }
 }

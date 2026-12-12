@@ -52,11 +52,12 @@ module Molecule
           end
         end
 
+        def request_timeout = 120_000
         def retries = 3
         def retry_delay(delay, attempt) = delay.to_s.empty? ? 2**attempt : delay.to_i.clamp(0, 60)
 
         def exchange(path, body, stream)
-          options = { responseType: 'text', headers: headers(body), redirect: 'manual', timeout: 120_000 }
+          options = { responseType: 'text', headers: headers(body), redirect: 'manual', timeout: request_timeout }
           options[:response_limits] = { success: 128 << 20, error: 64 << 10, on_chunk: stream }
           return Molecule::HTTP.get(@url + path, **options) unless body
 

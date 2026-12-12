@@ -1,3 +1,4 @@
+import * as omni from '@molecule/api-ai-image-generation-vllm-omni'
 import * as minimax from '@molecule/api-ai-image-generation-minimax'
 import * as openai from '@molecule/api-ai-image-generation-openai'
 import * as stability from '@molecule/api-ai-image-generation-stability'
@@ -42,12 +43,19 @@ async function sample(vendor, method, arg, replies, options = {}) {
     trace.result = result
   } catch (e) {
     trace.error = e.message
-    if (vendor === minimax) {
+    if (vendor === minimax || vendor === omni) {
       trace.status = e.status
       trace.code = e.code
     }
   }
-  const name = vendor === openai ? 'openai' : vendor === minimax ? 'minimax' : 'stability'
+  const name =
+    vendor === omni
+      ? 'omni'
+      : vendor === openai
+        ? 'openai'
+        : vendor === minimax
+          ? 'minimax'
+          : 'stability'
   ;(traces[name] ??= []).push(trace)
 }
 const prompt = 'sample'
@@ -164,4 +172,67 @@ for (const error of [
   [429, { error: { code: 7 } }],
 ])
   await sample(minimax, 'generate', { prompt }, [error])
+const h3 = omni.MINIMAX_H3_IMAGE_MODEL
+for (const model of [omni.QWEN_IMAGE_2_1_MODEL, h3, 'other']) {
+  for (const size of [undefined, 'bad', 'auto', '300x408', '200x110', '4096x4096', '300x1024'])
+    await sample(omni, 'generate', { model, prompt, size }, [good])
+  for (const aspectRatio of ['16:9', '4:3', '7:2', 'other'])
+    await sample(
+      omni,
+      'generateImage',
+      { model, prompt, aspectRatio, seed: 0, count: 3, steps: 6, guidanceScale: 1 },
+      [good],
+    )
+  await sample(
+    omni,
+    'edit',
+    {
+      image,
+      model,
+      prompt,
+      n: 2,
+      images: ['/9j/', 'UklGRgAAAABXRUJQ', 'data:image/png;base64,QQ=='],
+    },
+    [good],
+    { baseUrl: 'https://example.test/v1/', apiKey: '' },
+  )
+  await sample(omni, 'edit', { image, model, prompt, mask: image }, [good])
+  await sample(omni, 'edit', { image, model, prompt, images: Array(16).fill(image) }, [good])
+  await sample(
+    omni,
+    'imageToImage',
+    {
+      model,
+      prompt,
+      image,
+      seed: 100,
+      outputFormat: 'jpeg',
+      width: 200,
+      height: 300,
+      negativePrompt: 'negative',
+      steps: 10,
+      guidanceScale: 3.5,
+    },
+    [good],
+  )
+  await sample(omni, 'imageToImage', { model, prompt, image, seed: 0, width: 200, height: 300 }, [
+    good,
+  ])
+}
+for (const invalid of [
+  { steps: 2 },
+  { guidanceScale: 3 },
+  { negativePrompt: 'negative' },
+  { outputFormat: 'jpeg' },
+])
+  await sample(omni, 'imageToImage', { prompt, model: h3, image, ...invalid }, [])
+for (const reply of [
+  [401, { detail: 'denied' }],
+  [422, { error: { message: 'denied', code: 77 } }],
+  [503, 'retry'],
+  [200, {}],
+])
+  await sample(omni, 'generate', { prompt }, [reply], { defaultModel: 'test' })
+await sample(omni, 'generate', { prompt }, [], { baseUrl: '' })
+traces.prompts = [' artwork... ', 'water', ''].map((text) => [text, omni.transparentPrompt(text)])
 console.log(JSON.stringify(traces))

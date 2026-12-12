@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'base64'
+require_relative 'error'
 require_relative '../../http'
 require_relative '../../logger'
 
@@ -65,16 +66,7 @@ module Molecule
       class MiniMax
         include MiniMaxInput
 
-        # Preserve numeric HTTP status separately from the optional vendor code.
-        class Error < StandardError
-          attr_reader :status, :code
-
-          def initialize(message, status, code = nil)
-            @status = status
-            @code = code&.to_s
-            super(message)
-          end
-        end
+        Error = ImageError
 
         MISSING = 'MINIMAX_API_KEY is not set — MiniMax image generation is disabled. MiniMax API key — ' \
                   'Create an interface key in the MiniMax platform user center. Get it at ' \

@@ -2,6 +2,7 @@
 
 require_relative 'images/openai'
 require_relative 'images/minimax'
+require_relative 'images/omni'
 require_relative 'images/stability'
 require_relative 'speech/openai'
 require_relative 'speech/elevenlabs'
@@ -12,6 +13,7 @@ module Molecule
   # Register media adapters lazily alongside the managed service adapters.
   module Providers
     MEDIA_FACTORIES = {
+      'ai-image-generation-vllm-omni' => [:'ai-image-generation', -> { Images::Omni.new }],
       'ai-image-generation-minimax' => [:'ai-image-generation', -> { Images::MiniMax.new }],
       'ai-image-generation-stability' => [:'ai-image-generation', -> { Images::Stability.new }],
       'ai-image-generation-openai' => [:'ai-image-generation', -> { Images::OpenAI.new }],
