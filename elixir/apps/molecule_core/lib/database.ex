@@ -1,5 +1,8 @@
 defmodule Molecule.Database.SQLite do
   use Ecto.Repo, otp_app: :molecule_core, adapter: Ecto.Adapters.SQLite3
+  # Reserve the write lock before reading a session or claiming a provider identity.
+  @impl true
+  def init(_, opts), do: {:ok, Keyword.put_new(opts, :default_transaction_mode, :immediate)}
 end
 
 defmodule Molecule.Database.PostgreSQL do
@@ -66,7 +69,8 @@ defmodule Molecule.Database do
                [
                  {2_026_121_201, Molecule.Database.AccountsMigration},
                  {2_026_121_202, Molecule.Database.FactorMigration},
-                 {2_026_121_203, Molecule.Database.RecoveryMigration}
+                 {2_026_121_203, Molecule.Database.RecoveryMigration},
+                 {2_026_121_204, Molecule.Database.OAuthMigration}
                ],
                d,
                o

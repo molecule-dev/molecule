@@ -17,6 +17,8 @@ defmodule MoleculeWeb.Router do
     post("/users/forgot-password", AccountController, :forgot)
     post("/users/reset-password", AccountController, :reset)
     post("/users/log-in", AccountController, :login)
+    get("/users/oauth/:provider", OAuthController, :authorize)
+    post("/users/log-in/oauth", OAuthController, :login)
   end
 
   scope "/api", MoleculeWeb do

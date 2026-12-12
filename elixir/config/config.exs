@@ -5,4 +5,13 @@ config :molecule_web, MoleculeWeb.Endpoint,
   pubsub_server: MoleculeWeb.PubSub,
   render_errors: [formats: [json: MoleculeWeb.ErrorJSON], layout: false]
 
-config :phoenix, :filter_parameters, ["password", "Password", "token", "Token", "secret"]
+config :phoenix, :filter_parameters, [
+  "password",
+  "Password",
+  "token",
+  "Token",
+  "secret",
+  "code",
+  "state",
+  "verifier"
+]

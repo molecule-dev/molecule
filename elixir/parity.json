@@ -1377,6 +1377,37 @@
       ],
       "status": "unported"
     },
+    "@molecule/api-bonds-default-nestjs": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/bonds-default-nestjs",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-config",
+        "@molecule/api-config-env",
+        "@molecule/api-database",
+        "@molecule/api-emails",
+        "@molecule/api-emails-capture",
+        "@molecule/api-i18n",
+        "@molecule/api-jwt",
+        "@molecule/api-jwt-webcrypto",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-body-parser-nestjs",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-nestjs",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-middleware-cors-nestjs",
+        "@molecule/api-password",
+        "@molecule/api-password-scrypt",
+        "@molecule/api-rate-limit",
+        "@molecule/api-rate-limit-memory",
+        "@molecule/api-resource",
+        "@molecule/api-resource-device",
+        "@molecule/api-resource-user",
+        "@molecule/api-server-default-nestjs"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-breach-check": {
       "group": "utilities",
       "source": "packages/api/utilities/breach-check",
@@ -3808,6 +3839,18 @@
       "dependencies": ["@molecule/api-i18n", "@molecule/api-middleware-body-parser"],
       "status": "unported"
     },
+    "@molecule/api-middleware-body-parser-nestjs": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/body-parser-nestjs",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-i18n",
+        "@molecule/api-middleware-body-parser"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-middleware-cookie-parser": {
       "group": "middleware",
       "source": "packages/api/middleware/cookie-parser",
@@ -3844,6 +3887,13 @@
     "@molecule/api-middleware-cookie-parser-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-hono",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-middleware-cookie-parser"],
+      "status": "unported"
+    },
+    "@molecule/api-middleware-cookie-parser-nestjs": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cookie-parser-nestjs",
       "version": "1.0.0",
       "dependencies": ["@molecule/api-middleware-cookie-parser"],
       "status": "unported"
@@ -3902,6 +3952,13 @@
     "@molecule/api-middleware-cors-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-hono",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-middleware-cors"],
+      "status": "unported"
+    },
+    "@molecule/api-middleware-cors-nestjs": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cors-nestjs",
       "version": "1.0.0",
       "dependencies": ["@molecule/api-middleware-cors"],
       "status": "unported"
@@ -5793,6 +5850,21 @@
           "mode": "contract",
           "case": "recovery messages, validation, one-time consumption and revocation match npm",
           "path": "elixir/apps/molecule_web/test/recovery_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "OAuth initiation, cookie flags and callback failures match published user handlers",
+          "path": "elixir/apps/molecule_web/test/oauth_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "PKCE binds the browser redirect and a returning grant to one user",
+          "path": "elixir/apps/molecule_web/test/oauth_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "verified email claim removes stale credentials and devices",
+          "path": "elixir/apps/molecule_web/test/oauth_test.exs"
         }
       ],
       "implementation": [
@@ -5801,7 +5873,9 @@
         "elixir/apps/molecule_web/lib/router.ex",
         "elixir/apps/molecule_core/lib/factors.ex",
         "elixir/apps/molecule_core/lib/database.ex",
-        "elixir/apps/molecule_core/lib/recovery.ex"
+        "elixir/apps/molecule_core/lib/recovery.ex",
+        "elixir/apps/molecule_web/lib/oauth.ex",
+        "elixir/apps/molecule_core/lib/oauth_accounts.ex"
       ]
     },
     "@molecule/api-resource-version-history": {
@@ -6117,6 +6191,23 @@
         "@molecule/api-middleware-cookie-parser",
         "@molecule/api-middleware-cookie-parser-hono",
         "@molecule/api-middleware-cors",
+        "@molecule/api-resource"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-server-default-nestjs": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/server-default-nestjs",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-error-tracking",
+        "@molecule/api-logger",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-nestjs",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-process-lifecycle",
         "@molecule/api-resource"
       ],
       "status": "unported"

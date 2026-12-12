@@ -3,6 +3,12 @@ defmodule Molecule.Accounts.User do
   @primary_key {:id, :string, autogenerate: false}
   schema "molecule_users" do
     field(:email, :string)
+    field(:email_verified, :boolean, default: false)
+    field(:oauth_id, :string, redact: true)
+    field(:oauth_server, :string)
+    field(:oauth_data, :map, redact: true)
+    field(:username, :string)
+    field(:bio, :string)
     field(:name, :string)
     field(:pending_factor, :string, redact: true)
     field(:active_factor, :string, redact: true)
@@ -29,14 +35,26 @@ defmodule Molecule.Accounts do
   alias Molecule.Accounts.{User, Device}
   alias Molecule.{Password, Session}
 
-  def public(user),
-    do: %{
+  def public(user) do
+    base = %{
       id: user.id,
       email: user.email,
       name: user.name,
       createdAt: user.inserted_at,
       updatedAt: user.updated_at
     }
+
+    if user.oauth_server do
+      Map.merge(base, %{
+        oauthServer: user.oauth_server,
+        username: user.username,
+        emailVerified: user.email_verified,
+        bio: user.bio
+      })
+    else
+      base
+    end
+  end
 
   defp acceptable(password, key) do
     with :ok <- validate(password, key), do: Password.check_size(password)
@@ -97,20 +115,41 @@ defmodule Molecule.Accounts do
       if is_binary(email), do: repo().get_by(User, email: String.downcase(String.trim(email)))
 
     cond do
-      is_nil(user) ->
+      is_nil(user) or is_nil(user.password_hash) ->
         Password.hash("invalid-login")
         {:error, {403, "invalidCredentials"}}
 
       Password.compare(attrs["password"], user.password_hash) ->
         with :ok <- Molecule.Accounts.Factors.authenticate(user, attrs["twoFactorToken"]),
-             do: {:ok, open(user)}
+             do: password_session(user)
 
       true ->
         {:error, {403, "invalidCredentials"}}
     end
   end
 
-  defp open(user) do
+  # Credential checks can race an OAuth claim or password reset. Recheck under
+  # the user row lock so revocation cannot leave a newly issued stale session.
+  defp password_session(user) do
+    repo().transaction(fn ->
+      current = repo().get(locked_users(), user.id)
+
+      if current && current.password_hash == user.password_hash &&
+           current.active_factor == user.active_factor,
+         do: open(current),
+         else: repo().rollback({403, "invalidCredentials"})
+    end)
+  end
+
+  @doc false
+  def locked_users do
+    if repo().__adapter__() == Ecto.Adapters.SQLite3,
+      do: User,
+      else: from(u in User, lock: "FOR UPDATE")
+  end
+
+  @doc false
+  def open(user) do
     device = repo().insert!(%Device{id: Ecto.UUID.generate(), user_id: user.id})
     {public(user), Session.issue(user.id, device.id)}
   end
@@ -158,7 +197,8 @@ defmodule Molecule.Accounts do
         attrs["currentPassword"] in [nil, ""] ->
           {:error, {400, "currentPasswordRequired"}}
 
-        not Password.compare(attrs["currentPassword"], user.password_hash) ->
+        is_nil(user.password_hash) or
+            not Password.compare(attrs["currentPassword"], user.password_hash) ->
           {:error, {403, "currentPasswordIncorrect"}}
 
         true ->
