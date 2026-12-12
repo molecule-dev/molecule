@@ -29,6 +29,9 @@ public static class BondServices
     services.AddSingleton<GitProviders>();
     services.AddSingleton(typeof(ClassificationProviders<>));
     services.AddSingleton(typeof(SummarizationProviders<>));
+    services.AddSingleton<InboundEmails>();
+    services.AddSingleton(typeof(AgentProviders<>));
+    services.AddSingleton(typeof(HostingProviders<>));
     services.AddSingleton(typeof(RagProviders<>));
     services.AddSingleton(typeof(DecisionProviders<>));
     services.AddSingleton(typeof(ProjectArchive<,>));
@@ -135,9 +138,9 @@ public sealed partial class Bonds
     }
   }
 
-  internal void PromoteIfMissing(string category, object provider)
+  internal bool PromoteIfMissing(string category, object provider)
   {
-    lock (gate) providers.TryAdd(new BondKey(category), provider);
+    lock (gate) return providers.TryAdd(new BondKey(category), provider);
   }
 
   public void Bond(string category, object? provider, string? name = null)

@@ -271,7 +271,15 @@
       "version": "1.0.4",
       "sourceSha256": "488571f973f563b043f3d5636a8c933b197e43380a0afa4ffbcd496daa792882",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedRegistryBehavior",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/NamedProviderTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-ai-agents-llm": {
       "group": "bonds",
@@ -2320,7 +2328,18 @@
       "version": "1.0.7",
       "sourceSha256": "cff6d63050405b5d7704914da34b27f58be380880fb5457d2440248d7558ddb2",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedCapabilities",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/HostingTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/InboundEmails.cs",
+        "csharp/Molecule.Core/ProviderFacade.cs"
+      ]
     },
     "@molecule/api-emails-inbound-agentmail": {
       "group": "bonds",
@@ -4100,7 +4119,20 @@
       "version": "1.0.3",
       "sourceSha256": "d788a4604c72b6483a309bd4ffd4408934a5ce027e91e1e1ce39012097f12e53",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedRegistryBehavior",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/NamedProviderTests.cs"
+        },
+        {
+          "case": "PublishedCapabilities",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/HostingTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-model-hosting-cloud-run": {
       "group": "bonds",

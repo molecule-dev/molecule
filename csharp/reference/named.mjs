@@ -15,6 +15,8 @@ const results = {}
 for (const category of [
   'ai-decisions',
   'ai-rag',
+  'ai-agents',
+  'model-hosting',
   'ai-classification',
   'ai-summarization',
   'channel',

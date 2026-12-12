@@ -28,6 +28,8 @@ public sealed class NamedProviderTests
     var registry = services.GetRequiredService<Bonds>();
     var promoted = new Dictionary<string, PromotedProviders<object>>
     {
+      ["ai-agents"] = services.GetRequiredService<AgentProviders<object>>(),
+      ["model-hosting"] = services.GetRequiredService<HostingProviders<object>>(),
       ["ai-rag"] = services.GetRequiredService<RagProviders<object>>(),
       ["ai-decisions"] = services.GetRequiredService<DecisionProviders<object>>(),
       ["ai-classification"] = services.GetRequiredService<ClassificationProviders<object>>(),

@@ -84,6 +84,17 @@
     "implementation": ["csharp/Molecule.Core/Chat.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-agents": {
+    "checks": [
+      {
+        "case": "PublishedRegistryBehavior",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/NamedProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-alibaba": {
     "checks": [
       {
@@ -876,6 +887,20 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/Emails.cs", "csharp/Molecule.Core/Providers.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-emails-inbound": {
+    "checks": [
+      {
+        "case": "PublishedCapabilities",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostingTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/InboundEmails.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
     "status": "verified"
   },
   "@molecule/api-emails-mailgun": {
@@ -1779,6 +1804,22 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/ValidationMiddleware.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-model-hosting": {
+    "checks": [
+      {
+        "case": "PublishedRegistryBehavior",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/NamedProviderTests.cs"
+      },
+      {
+        "case": "PublishedCapabilities",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostingTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
   "@molecule/api-multi-tenancy": {
