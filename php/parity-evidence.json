@@ -602,6 +602,44 @@
       }
     ]
   },
+  "@molecule/api-jwt": {
+    "implementation": [
+      "php/packages/jwt/src/Core/Jwt.php",
+      "php/packages/jwt/src/Core/JwtKeys.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/JwtTest.php",
+        "case": "test_core"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/JwtTest.php",
+        "case": "test_key_storage"
+      }
+    ]
+  },
+  "@molecule/api-jwt-jsonwebtoken": {
+    "implementation": ["php/packages/jwt-jsonwebtoken/src/Providers/JsonWebToken.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/JwtTest.php",
+        "case": "test_jsonwebtoken"
+      }
+    ]
+  },
+  "@molecule/api-jwt-webcrypto": {
+    "implementation": ["php/packages/jwt-webcrypto/src/Providers/WebCryptoJwt.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/JwtTest.php",
+        "case": "test_webcrypto"
+      }
+    ]
+  },
   "@molecule/api-kyc": {
     "implementation": ["php/packages/kyc/src/Core/Kyc.php"],
     "checks": [

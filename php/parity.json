@@ -2785,7 +2785,24 @@
       "version": "1.1.0",
       "digest": "7ec83c618e8e9612eeca04ab17fbbe8b38e643dbdb51b51540def9801bcbfb8c",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/jwt/src/Core/Jwt.php",
+        "php/packages/jwt/src/Core/JwtKeys.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/JwtTest.php",
+          "case": "test_core"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/JwtTest.php",
+          "case": "test_key_storage"
+        }
+      ],
+      "composer": "molecule/api-jwt"
     },
     "@molecule/api-jwt-jsonwebtoken": {
       "group": "bonds",
@@ -2793,7 +2810,16 @@
       "version": "1.0.6",
       "digest": "6a16aa3f7db2f480a320935977b1411cddba7e3f27486be694e57391db4c2b79",
       "dependencies": ["@molecule/api-jwt", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/jwt-jsonwebtoken/src/Providers/JsonWebToken.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/JwtTest.php",
+          "case": "test_jsonwebtoken"
+        }
+      ],
+      "composer": "molecule/api-jwt-jsonwebtoken"
     },
     "@molecule/api-jwt-webcrypto": {
       "group": "bonds",
@@ -2801,7 +2827,16 @@
       "version": "1.0.0",
       "digest": "12cd58eb3986e5dd629fb57e58be499795254ca8d2adc6d5016c0516b3f540a3",
       "dependencies": ["@molecule/api-jwt"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/jwt-webcrypto/src/Providers/WebCryptoJwt.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/JwtTest.php",
+          "case": "test_webcrypto"
+        }
+      ],
+      "composer": "molecule/api-jwt-webcrypto"
     },
     "@molecule/api-kyc": {
       "group": "core",

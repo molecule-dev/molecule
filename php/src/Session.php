@@ -5,20 +5,19 @@ declare(strict_types=1);
 namespace Molecule;
 
 use Closure;
-use Firebase\JWT\JWT;
-use Firebase\JWT\Key;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
+use Molecule\Core\Jwt;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 use UnexpectedValueException;
 
 final class Session
 {
-    public function __construct(private readonly DeviceService $devices) {}
+    public function __construct(private readonly DeviceService $devices, private readonly Jwt $jwt) {}
 
     private function algorithm(): string
     {
@@ -50,10 +49,10 @@ final class Session
     {
         $id = (string) Str::uuid();
         $now = time();
-        $expires = $now + (int) env('JWT_EXPIRES_TIME', 604800);
+        $expires = $now + Jwt::expiresTime();
         $device = $this->devices->register($user['id'], mb_substr(request()->userAgent() ?? '', 0, 512), $expires);
-        $payload = ['id' => $id, 'userId' => $user['id'], 'deviceId' => $device, 'iat' => $now, 'exp' => $expires];
-        $token = JWT::encode($payload, $this->key(true), $this->algorithm());
+        $payload = ['id' => $id, 'userId' => $user['id'], 'deviceId' => $device, 'iat' => $now];
+        $token = $this->jwt->sign($payload, ['algorithm' => $this->algorithm()], $this->key(true));
         $response = response()->json(['props' => $user, 'accessToken' => $token, 'user' => $user], $status, ['Authorization' => 'Bearer '.$token]);
         foreach (['token' => $token, 'sessionId' => $id, 'mol_auth' => '1'] as $name => $value) {
             $response->headers->setCookie(new Cookie($this->cookieName($name), $value, $expires, '/', null, app()->isProduction(), $name !== 'mol_auth', false, 'lax'));
@@ -69,7 +68,7 @@ final class Session
             return false;
         }
         try {
-            $claims = JWT::decode($token, new Key($this->key(false), $this->algorithm()));
+            $claims = (object) $this->jwt->verify($token, ['algorithms' => [$this->algorithm()]], $this->key(false));
         } catch (UnexpectedValueException) {
             return false;
         }

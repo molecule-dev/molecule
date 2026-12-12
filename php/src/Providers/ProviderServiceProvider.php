@@ -11,6 +11,7 @@ use Molecule\AI\Anthropic;
 use Molecule\Bonds;
 use Molecule\Contracts\EmailTransport;
 use Molecule\Core\ActivityCapture;
+use Molecule\Core\Jwt;
 use Molecule\Core\Logger;
 use Molecule\Core\StreamEncryption;
 use Molecule\Core\UploadStorage;
@@ -21,6 +22,11 @@ final class ProviderServiceProvider extends ServiceProvider
 {
     public function boot(Bonds $bonds, Factory $http): void
     {
+        if (! $bonds->isBonded('jwt')) {
+            $jwt = new JsonWebToken;
+            $bonds->bond('jwt', $jwt);
+            $this->app->instance('molecule.jwt', $jwt);
+        }
         if (! $bonds->isBonded('password')) {
             $bonds->bond('password', new Bcrypt);
         }
@@ -33,6 +39,8 @@ final class ProviderServiceProvider extends ServiceProvider
                 continue;
             }
             $binding = match ($package) {
+                '@molecule/api-jwt-jsonwebtoken' => ['jwt', new JsonWebToken],
+                '@molecule/api-jwt-webcrypto' => ['jwt', new WebCryptoJwt(env('JWT_SECRET', ''), Jwt::expiresTime())],
 
                 '@molecule/api-geolocation-mapbox' => ['geolocation', new Mapbox(new Client, env('MAPBOX_ACCESS_TOKEN', ''))],
                 '@molecule/api-web-search-brave' => ['web-search', new BraveWebSearch(new Client, env('BRAVE_SEARCH_API_KEY', ''))],

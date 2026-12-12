@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "829d296a56a41b97468116698a7301ba",
+    "content-hash": "969839a4967e6afe368429fada29c24d",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -3448,6 +3448,89 @@
                 "Apache-2.0"
             ],
             "description": "Data import/export core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-jwt",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/jwt",
+                "reference": "a85ed91d827f58159dd36fb68eed3830ceddd886"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "JSON Web Token interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-jwt-jsonwebtoken",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/jwt-jsonwebtoken",
+                "reference": "7fd9006e15ac6c8d4832a09347199c57a2dffa04"
+            },
+            "require": {
+                "molecule/api-jwt": "^0.1",
+                "php": "^8.4",
+                "phpseclib/phpseclib": "^4.0.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "JWT provider using jsonwebtoken for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-jwt-webcrypto",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/jwt-webcrypto",
+                "reference": "390b08834d9281b0f1c1bf2eeedd1e6962d0d333"
+            },
+            "require": {
+                "firebase/php-jwt": "^7.0",
+                "molecule/api-jwt": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "JSON Web Token signing and verification through Web Crypto.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
