@@ -79,6 +79,17 @@
     "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-decisions": {
+    "checks": [
+      {
+        "case": "PublishedRegistryBehavior",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/NamedProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-deepseek": {
     "checks": [
       {
@@ -388,6 +399,20 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-deploy-rollout": {
+    "checks": [
+      {
+        "case": "PublishedOperationsAndFanout",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/OperationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Operations.cs",
+      "csharp/Molecule.Core/ProviderAccess.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-deploy-target": {
     "checks": [
       {
@@ -533,6 +558,20 @@
     "implementation": [
       "csharp/Molecule.Core/Delegates.g.cs",
       "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-instance-leadership": {
+    "checks": [
+      {
+        "case": "PublishedOperationsAndFanout",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/OperationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Operations.cs",
+      "csharp/Molecule.Core/ProviderAccess.cs"
     ],
     "status": "verified"
   },
@@ -1048,6 +1087,20 @@
     "implementation": ["csharp/Molecule.Core/RequestTelemetry.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-notifications": {
+    "checks": [
+      {
+        "case": "PublishedOperationsAndFanout",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/OperationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Operations.cs",
+      "csharp/Molecule.Core/ProviderAccess.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-nutrition-database": {
     "checks": [
       {
@@ -1145,6 +1198,20 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-project-archive": {
+    "checks": [
+      {
+        "case": "PublishedOperationsAndFanout",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/OperationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Operations.cs",
+      "csharp/Molecule.Core/ProviderAccess.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-queue": {
     "checks": [
       {
@@ -1206,6 +1273,20 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-scheduler": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-screenshots": {
     "checks": [
       {
@@ -1257,6 +1338,20 @@
     "status": "partial"
   },
   "@molecule/api-shipping": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-sitemap": {
     "checks": [
       {
         "case": "EveryDelegatedExportMatchesPublishedCalls",
@@ -1343,6 +1438,20 @@
     "status": "verified"
   },
   "@molecule/api-travel": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-two-factor": {
     "checks": [
       {
         "case": "EveryDelegatedExportMatchesPublishedCalls",
@@ -1454,6 +1563,20 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-webhook": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
     "status": "verified"
   },
   "@molecule/api-workflow": {

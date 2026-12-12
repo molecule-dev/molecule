@@ -324,7 +324,15 @@
       "version": "1.1.3",
       "sourceSha256": "f3b3011880e95ba9e97eeef5d038e136fca80707415b121f04008294bb45c619",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedRegistryBehavior",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/NamedProviderTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-ai-decisions-intern-decision": {
       "group": "bonds",
@@ -1838,7 +1846,18 @@
       "version": "1.1.2",
       "sourceSha256": "72ac8a99df205c3a7c4f4c2ccd96558dfc3398d409893b50777e3ede5e33a301",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedOperationsAndFanout",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OperationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Operations.cs",
+        "csharp/Molecule.Core/ProviderAccess.cs"
+      ]
     },
     "@molecule/api-deploy-rollout-default": {
       "group": "bonds",
@@ -2620,7 +2639,18 @@
       "version": "1.1.1",
       "sourceSha256": "672cb53e829b4847bff877c76a3d439c1cfc3cb79cf6adfeee3ad5bc8a1b9543",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedOperationsAndFanout",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OperationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Operations.cs",
+        "csharp/Molecule.Core/ProviderAccess.cs"
+      ]
     },
     "@molecule/api-instance-leadership-postgresql": {
       "group": "bonds",
@@ -3662,7 +3692,18 @@
       "version": "1.0.3",
       "sourceSha256": "07338774fea7b5a7d8e533fb92d53915da080999fe458d15eba1644f06637472",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedOperationsAndFanout",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OperationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Operations.cs",
+        "csharp/Molecule.Core/ProviderAccess.cs"
+      ]
     },
     "@molecule/api-notifications-preferences": {
       "group": "resources",
@@ -4222,7 +4263,18 @@
       "version": "1.0.3",
       "sourceSha256": "1bb24046aedf884f6f4013fa48acce403c1fe6b71d0de724bf3bfff3df8933cd",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedOperationsAndFanout",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OperationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Operations.cs",
+        "csharp/Molecule.Core/ProviderAccess.cs"
+      ]
     },
     "@molecule/api-project-archive-external-state-d1": {
       "group": "bonds",
@@ -5251,7 +5303,18 @@
       "version": "1.1.1",
       "sourceSha256": "6fda46120388130321222fe8187eff03df391c954cf4fdf6e18a1e1c2f66e40f",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "EveryDelegatedExportMatchesPublishedCalls",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DelegationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Delegates.g.cs",
+        "csharp/Molecule.Core/ProviderFacade.cs"
+      ]
     },
     "@molecule/api-scheduler-cloudflare": {
       "group": "bonds",
@@ -5511,7 +5574,18 @@
       "version": "1.0.4",
       "sourceSha256": "47b6220f86a16fd5fa3bd6a72873c961d6a406d2f3316619d2a8e961cbe6222f",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "EveryDelegatedExportMatchesPublishedCalls",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DelegationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Delegates.g.cs",
+        "csharp/Molecule.Core/ProviderFacade.cs"
+      ]
     },
     "@molecule/api-sitemap-xml": {
       "group": "bonds",
@@ -5781,7 +5855,18 @@
       "version": "1.0.2",
       "sourceSha256": "ae1185bf39d22ffe6fb6ae933bce892915060ac0b597db8c7ebbea45b2183f99",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "EveryDelegatedExportMatchesPublishedCalls",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DelegationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Delegates.g.cs",
+        "csharp/Molecule.Core/ProviderFacade.cs"
+      ]
     },
     "@molecule/api-two-factor-otplib": {
       "group": "bonds",
@@ -6138,7 +6223,18 @@
       "version": "1.0.4",
       "sourceSha256": "ff2ee8b96d19fafd295f1d2a2cc418983ca1c1d5f46f88954bf00bc3e0e8dff3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "EveryDelegatedExportMatchesPublishedCalls",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DelegationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Delegates.g.cs",
+        "csharp/Molecule.Core/ProviderFacade.cs"
+      ]
     },
     "@molecule/api-webhook-capture": {
       "group": "bonds",

@@ -29,6 +29,7 @@ public sealed class NamedProviderTests
     var promoted = new Dictionary<string, PromotedProviders<object>>
     {
       ["ai-rag"] = services.GetRequiredService<RagProviders<object>>(),
+      ["ai-decisions"] = services.GetRequiredService<DecisionProviders<object>>(),
       ["ai-classification"] = services.GetRequiredService<ClassificationProviders<object>>(),
       ["ai-summarization"] = services.GetRequiredService<SummarizationProviders<object>>(),
       ["channel"] = services.GetRequiredService<ChannelProviders<object>>()

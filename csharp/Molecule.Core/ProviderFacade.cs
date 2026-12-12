@@ -20,3 +20,6 @@ public abstract class ProviderFacade<T>(Bonds registry, string category, string 
   public T GetProvider() => access.RequireProvider();
   public bool HasProvider() => access.HasProvider();
 }
+
+public sealed record ScheduledTask(string Name, double IntervalMs,
+    [property: System.Text.Json.Serialization.JsonIgnore] Func<Task> Handler, bool? Enabled = null);

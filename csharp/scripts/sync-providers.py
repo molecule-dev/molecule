@@ -9,7 +9,7 @@ PACKAGES = """
 agent-transcript audit compliance crypto-prices document-text drug-database
 equity-prices feature-flags flights fx-rates hotels media-streaming nutrition-database
 oauth-client permissions reporting screenshots search text-provenance travel weather
-web-content workflow sms external-auth esign video-meetings video-rooms shipping calendar kyc
+web-content workflow sms external-auth esign video-meetings video-rooms shipping calendar kyc sitemap webhook two-factor scheduler
 """.split()
 
 
@@ -26,20 +26,20 @@ def mapped(value):
     if value.endswith(" | null"):
         return mapped(value[:-7]) + "?"
     return {"void":"void","boolean":"bool","string":"string","Buffer":"byte[]",
-            "number":"double","CoinId":"string","CurrencyCode":"string",
+            "ScheduledTask":"ScheduledTask","number":"double","CoinId":"string","CurrencyCode":"string",
             "VsCurrency":"string","OfferId":"string","Date":"DateTimeOffset"}.get(value,"JsonElement")
 
 
 def render(package):
     source = (ROOT.parent / "packages/api/core" / package / "src/provider.ts").read_text()
-    if package in {"sms","external-auth","esign","video-meetings","video-rooms","shipping","calendar","kyc"}:
+    if package in {"webhook","sms","external-auth","esign","video-meetings","video-rooms","shipping","calendar","kyc"}:
         folder = ROOT.parent / "packages/api/core" / package / "src"
         source = "\n".join(p.read_text() for p in sorted(folder.glob("*.ts"))
                            if p.name not in {"index.ts","types.ts","browser-guard.ts"})
     optional = "export const getOptionalProvider =" in source
     required = "expectBond(BOND_TYPE)" in source
     category = re.search(r"const BOND_TYPE = '([^']+)'",source)[1]
-    error = f"No '{category}' provider bonded. Bond one first using bond('{category}', provider)." if package=="external-auth" else re.search(r"""defaultValue:\s*['"](.+?)['"],\s*\n""",source)[1]
+    error = f"No '{category}' provider bonded. Bond one first using bond('{category}', provider)." if package in {"external-auth","two-factor"} else re.search(r"""defaultValue:\s*['"](.+?)['"],\s*\n""",source)[1]
     name = pascal(package)
     provider = f"I{name}Provider"
     methods = []
@@ -52,7 +52,9 @@ def render(package):
         guard = f"HasProvider() ? GetProvider() : throw new InvalidOperationException({json.dumps(match[1],ensure_ascii=False)})"
         source = source.replace(match[0],"")
     receiver = f"({guard})" if guard else "GetProvider()"
-    calls = re.findall(r"export const (\w+) = (?:async )?\(([^)]*)\): ([^\n]+?) => \{\s*return getProvider\(\)\.(\w+)\(([^)]*)\)\s*\}",source)
+    if package == "two-factor":
+        source = re.sub(r"=>\s*getProvider\(\)\.(\w+\([^)]*\))", r"=> { return getProvider().\1 }", source)
+    calls = re.findall(r"export const (\w+) = (?:async )?\(([^)]*)\): ([^\n]+?) => \{\s*(?:return )?getProvider\(\)\.(\w+)\(([^)]*)\)\s*\}",source)
     if not calls or len(calls)+3+int(optional) != len(re.findall(r"^export (?!type |interface )",source,re.M)):
         raise ValueError(f"{package} has a new export or non-delegating behavior")
     for method, params, result, target, args in calls:

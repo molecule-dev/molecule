@@ -704,6 +704,107 @@ public sealed class KycApi(Bonds registry) : ProviderFacade<IKycProvider>(
   public Task<JsonElement> ProcessWebhook(JsonElement @headers, JsonElement @body) => GetProvider().ProcessWebhook(@headers, @body);
 }
 
+public interface ISitemapProvider
+{
+  void AddUrl(JsonElement @url);
+  Task<string> Generate();
+  Task<string> GenerateIndex(string[] @sitemaps);
+  Task<string> Rss(JsonElement @feed);
+  Task<string> Atom(JsonElement @feed);
+}
+
+[PublishedPackage("@molecule/api-sitemap")]
+public sealed class SitemapApi(Bonds registry) : ProviderFacade<ISitemapProvider>(
+    registry, "sitemap", "Sitemap provider not configured. Bond one first using bond('sitemap', provider).")
+{
+  [PublishedExport("addUrl")]
+  public void AddUrl(JsonElement @url) => GetProvider().AddUrl(@url);
+  [PublishedExport("generate")]
+  public Task<string> Generate() => GetProvider().Generate();
+  [PublishedExport("generateIndex")]
+  public Task<string> GenerateIndex(string[] @sitemaps) => GetProvider().GenerateIndex(@sitemaps);
+  [PublishedExport("rss")]
+  public Task<string> Rss(JsonElement @feed) => GetProvider().Rss(@feed);
+  [PublishedExport("atom")]
+  public Task<string> Atom(JsonElement @feed) => GetProvider().Atom(@feed);
+}
+
+public interface IWebhookProvider
+{
+  Task<JsonElement> Register(string @url, string[] @events, JsonElement? @options = null);
+  Task Unregister(string @webhookId);
+  Task<JsonElement[]> Dispatch(string @event, JsonElement @payload);
+  Task<JsonElement[]> List();
+  Task<JsonElement[]> GetDeliveryLog(string @webhookId, JsonElement? @options = null);
+  Task<JsonElement> Retry(string @deliveryId);
+}
+
+[PublishedPackage("@molecule/api-webhook")]
+public sealed class WebhookApi(Bonds registry) : ProviderFacade<IWebhookProvider>(
+    registry, "webhook", "Webhook provider not configured. Bond one first using bond('webhook', provider).")
+{
+  [PublishedExport("register")]
+  public Task<JsonElement> Register(string @url, string[] @events, JsonElement? @options = null) => GetProvider().Register(@url, @events, @options);
+  [PublishedExport("unregister")]
+  public Task Unregister(string @webhookId) => GetProvider().Unregister(@webhookId);
+  [PublishedExport("dispatch")]
+  public Task<JsonElement[]> Dispatch(string @event, JsonElement @payload) => GetProvider().Dispatch(@event, @payload);
+  [PublishedExport("list")]
+  public Task<JsonElement[]> List() => GetProvider().List();
+  [PublishedExport("getDeliveryLog")]
+  public Task<JsonElement[]> GetDeliveryLog(string @webhookId, JsonElement? @options = null) => GetProvider().GetDeliveryLog(@webhookId, @options);
+  [PublishedExport("retry")]
+  public Task<JsonElement> Retry(string @deliveryId) => GetProvider().Retry(@deliveryId);
+}
+
+public interface ITwoFactorProvider
+{
+  string GenerateSecret();
+  Task<JsonElement> GetUrls(JsonElement @params);
+  Task<JsonElement> Verify(JsonElement @params);
+}
+
+[PublishedPackage("@molecule/api-two-factor")]
+public sealed class TwoFactorApi(Bonds registry) : ProviderFacade<ITwoFactorProvider>(
+    registry, "two-factor", "No 'two-factor' provider bonded. Bond one first using bond('two-factor', provider).")
+{
+  [PublishedExport("generateSecret")]
+  public string GenerateSecret() => GetProvider().GenerateSecret();
+  [PublishedExport("getUrls")]
+  public Task<JsonElement> GetUrls(JsonElement @params) => GetProvider().GetUrls(@params);
+  [PublishedExport("verify")]
+  public Task<JsonElement> Verify(JsonElement @params) => GetProvider().Verify(@params);
+}
+
+public interface ISchedulerProvider
+{
+  void Schedule(ScheduledTask @task);
+  bool Unschedule(string @name);
+  JsonElement? GetStatus(string @name);
+  JsonElement[] GetAllStatuses();
+  void Start();
+  void Stop();
+}
+
+[PublishedPackage("@molecule/api-scheduler")]
+public sealed class SchedulerApi(Bonds registry) : ProviderFacade<ISchedulerProvider>(
+    registry, "scheduler", "Scheduler provider not configured. Call setProvider() first.", false)
+{
+  public ISchedulerProvider? GetOptionalProvider() => OptionalProvider();
+  [PublishedExport("schedule")]
+  public void Schedule(ScheduledTask @task) => GetProvider().Schedule(@task);
+  [PublishedExport("unschedule")]
+  public bool Unschedule(string @name) => GetProvider().Unschedule(@name);
+  [PublishedExport("getStatus")]
+  public JsonElement? GetStatus(string @name) => GetProvider().GetStatus(@name);
+  [PublishedExport("getAllStatuses")]
+  public JsonElement[] GetAllStatuses() => GetProvider().GetAllStatuses();
+  [PublishedExport("start")]
+  public void Start() => GetProvider().Start();
+  [PublishedExport("stop")]
+  public void Stop() => GetProvider().Stop();
+}
+
 internal static class FacadeRegistration
 {
   internal static void AddFacades(IServiceCollection services)
@@ -739,5 +840,9 @@ internal static class FacadeRegistration
     services.AddSingleton<ShippingApi>();
     services.AddSingleton<CalendarApi>();
     services.AddSingleton<KycApi>();
+    services.AddSingleton<SitemapApi>();
+    services.AddSingleton<WebhookApi>();
+    services.AddSingleton<TwoFactorApi>();
+    services.AddSingleton<SchedulerApi>();
   }
 }

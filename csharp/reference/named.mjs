@@ -12,7 +12,13 @@ const read = (fn) => {
   }
 }
 const results = {}
-for (const category of ['ai-rag', 'ai-classification', 'ai-summarization', 'channel']) {
+for (const category of [
+  'ai-decisions',
+  'ai-rag',
+  'ai-classification',
+  'ai-summarization',
+  'channel',
+]) {
   const api = await import('@molecule/api-' + category)
   const trace = (results[category] = [])
   function capture() {

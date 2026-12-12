@@ -31,7 +31,8 @@ public sealed class DelegationTests
   private static object? Example(Type type, int index)
   {
     type = Nullable.GetUnderlyingType(type) ?? type;
-    if (type == typeof(Task)) return null;
+    if (type == typeof(Task) || type == typeof(void)) return null;
+    if (type == typeof(ScheduledTask)) return new ScheduledTask("task", 500, () => Task.CompletedTask);
     if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>)) return Example(type.GenericTypeArguments[0], index);
     if (type == typeof(bool)) return true;
     if (type == typeof(double)) return 1.5 + index;
@@ -66,7 +67,7 @@ public sealed class DelegationTests
       var instance = services.GetRequiredService(type);
       var optional = type.GetMethod("GetOptionalProvider");
       var category = package["@molecule/api-".Length..];
-      if (category is "calendar" or "kyc")
+      if (category is "calendar" or "kyc" or "scheduler")
       {
         Assert.NotNull(optional);
         Assert.Null(optional.Invoke(instance, null));
@@ -96,6 +97,7 @@ public sealed class DelegationTests
           Assert.Equal(true, has.Invoke(instance, null));
           var returned = await Call(method, instance, args);
           var target = provider.Called!;
+          if (args.FirstOrDefault() is ScheduledTask scheduled) Assert.Same(scheduled, provider.Arguments![0]);
           calls.Add(new object?[] { char.ToLowerInvariant(target[0]) + target[1..], provider.Arguments, returned });
           cases.Add(new { name, args = omit ? args.TakeWhile(a => a != null).ToArray() : args, result = provider.Result });
           provider.Failure = new InvalidOperationException(name);
@@ -111,7 +113,7 @@ public sealed class DelegationTests
       if (instance is ExternalAuthApi external) guard = Assert.Throws<InvalidOperationException>(() => { _ = external.VerifyUserToken("example"); }).Message;
       actual[package] = new { missing, calls, guard };
     }
-    Assert.Equal(31, requests.Count);
+    Assert.Equal(35, requests.Count);
     var expected = JsonNode.Parse(await Published.Run("delegates.mjs", JsonSerializer.Serialize(requests)))!;
     foreach (var (name, observed) in actual)
       Assert.True(JsonNode.DeepEquals(expected[name], JsonSerializer.SerializeToNode(observed)), name);

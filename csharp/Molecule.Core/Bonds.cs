@@ -18,7 +18,7 @@ public static class BondServices
   {
     var key = new BondKey(category, name);
     services.AddKeyedSingleton<T>(key, (sp, _) => factory(sp));
-    services.AddSingleton(sp => new Registration(key, sp.GetRequiredKeyedService<T>(key)));
+    services.AddSingleton(sp => new Registration(key, new BondFactory(() => sp.GetRequiredKeyedService<T>(key))));
     return services;
   }
 
@@ -30,6 +30,11 @@ public static class BondServices
     services.AddSingleton(typeof(ClassificationProviders<>));
     services.AddSingleton(typeof(SummarizationProviders<>));
     services.AddSingleton(typeof(RagProviders<>));
+    services.AddSingleton(typeof(DecisionProviders<>));
+    services.AddSingleton(typeof(ProjectArchive<,>));
+    services.AddSingleton<InstanceLeadership>();
+    services.AddSingleton<Notifications>();
+    services.AddSingleton(typeof(DeployRollout<,,,>));
     services.AddSingleton(typeof(ChannelProviders<>));
     services.AddSingleton(typeof(DeployTargets<>));
     services.AddSingleton(typeof(Wearables<>));
@@ -49,6 +54,8 @@ public static class BondServices
 
   private sealed record Registration(BondKey Key, object Provider);
 }
+
+internal sealed record BondFactory(Func<object> Resolve);
 
 public sealed class Bonds
 {
@@ -123,8 +130,15 @@ public sealed class Bonds
 
   public T? Get<T>(string category, string? name = null) where T : class
   {
-    lock (gate)
-      return (T?)providers.GetValueOrDefault(new(category, name));
+    object? value;
+    lock (gate) value = providers.GetValueOrDefault(new(category, name));
+    return (T?)Resolve(value);
+  }
+
+  private static object? Resolve(object? value)
+  {
+    // Let DI own singleton construction and disposal. Factory code can itself use Bonds.
+    return value is BondFactory factory ? factory.Resolve() : value;
   }
 
   public T Require<T>(string category, string? name = null) where T : class =>
@@ -134,9 +148,10 @@ public sealed class Bonds
 
   public IReadOnlyDictionary<string, T> GetAll<T>(string category) where T : class
   {
+    KeyValuePair<BondKey, object>[] snapshot;
     lock (gate)
-      return providers.Where(p => p.Key.Category == category && p.Key.Name != null)
-          .ToDictionary(p => p.Key.Name!, p => (T)p.Value);
+      snapshot = providers.Where(p => p.Key.Category == category && p.Key.Name != null).ToArray();
+    return snapshot.ToDictionary(p => p.Key.Name!, p => (T)Resolve(p.Value)!);
   }
 
   public bool Unbond(string category, string? name = null)

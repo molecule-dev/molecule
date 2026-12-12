@@ -6,7 +6,7 @@ const results = {}
 for (const [name, methods] of Object.entries(packages)) {
   const api = await import(name)
   const category = name.slice('@molecule/api-'.length)
-  const optional = ['calendar', 'kyc'].includes(category)
+  const optional = ['calendar', 'kyc', 'scheduler'].includes(category)
   assert.deepEqual(
     Object.keys(api).sort(),
     [

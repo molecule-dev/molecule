@@ -36,6 +36,7 @@ public abstract class PromotedProviders<T> where T : class
 
 public sealed class ClassificationProviders<T>(Bonds bonds) : PromotedProviders<T>(bonds, "ai-classification", "AI classification provider not configured. Bond an ai-classification provider first.") where T : class;
 public sealed class SummarizationProviders<T>(Bonds bonds) : PromotedProviders<T>(bonds, "ai-summarization", "AI summarization provider not configured. Bond an AI summarization provider first.") where T : class;
+public sealed class DecisionProviders<T>(Bonds bonds) : PromotedProviders<T>(bonds, "ai-decisions", "AI decisions provider not configured. Bond an ai-decisions provider (Laya, Jev or the LLM bond) first.") where T : class;
 public sealed class RagProviders<T>(Bonds bonds) : PromotedProviders<T>(bonds, "ai-rag", "AI RAG provider not configured. Bond an ai-rag provider first.") where T : class;
 public sealed class ChannelProviders<T>(Bonds bonds) : PromotedProviders<T>(bonds, "channel", "Channel provider not configured. Bond a channel provider first.") where T : class
 {
