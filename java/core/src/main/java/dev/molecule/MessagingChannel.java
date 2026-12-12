@@ -6,6 +6,7 @@ import java.util.*;
 public final class MessagingChannel {
   private MessagingChannel() {}
 
+  @JsonInclude(JsonInclude.Include.NON_NULL)
   public record Attachment(
       String filename, String contentType, String url, byte[] data, String caption) {}
 
@@ -17,7 +18,17 @@ public final class MessagingChannel {
       String text,
       List<Attachment> attachments,
       List<Button> buttons,
-      @JsonProperty("thread_id") String threadId) {}
+      @JsonProperty("thread_id") String threadId,
+      Object payload) {
+    public Message(
+        String kind,
+        String text,
+        List<Attachment> attachments,
+        List<Button> buttons,
+        String threadId) {
+      this(kind, text, attachments, buttons, threadId, null);
+    }
+  }
 
   public record Result(String messageId, String deliveredAt) {}
 

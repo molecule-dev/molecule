@@ -192,13 +192,69 @@ public class BondConfiguration {
       beans
           .getBeanProvider(ProcessLifecycle.Provider.class)
           .ifAvailable(provider -> new ProcessLifecycle(registry).setProvider(provider));
+      if ("overlap".equals(env.getProperty("molecule.text-provenance")))
+        new TextProvenance(registry).setProvider(new OverlapAttribution());
+      beans
+          .getBeanProvider(TextProvenance.Attributor.class)
+          .ifAvailable(provider -> new TextProvenance(registry).setProvider(provider));
       var push = new PushNotifications(registry);
       var delivery = new CaptureDelivery(registry);
-      if ("capture".equals(env.getProperty("molecule.channel")))
-        registry.bond("channel", delivery.channel(null));
+      var selected = env.getProperty("molecule.channel", "");
+      var channelClock = java.time.Clock.systemUTC();
+      for (String name :
+          java.util.List.of("capture", "discord", "slack", "telegram", "messenger", "whatsapp")) {
+        if (!selected.equals(name)
+            && !env.getProperty("molecule.channel." + name, Boolean.class, false)) continue;
+        MessagingChannel.Provider channel =
+            switch (name) {
+              case "capture" -> delivery.channel(null);
+              case "discord" ->
+                  new DiscordChannel(
+                      registry,
+                      channelClock,
+                      env.getProperty("CHANNEL_DISCORD_BOT_TOKEN"),
+                      env.getProperty("CHANNEL_DISCORD_PUBLIC_KEY"));
+              case "slack" ->
+                  new SlackChannel(
+                      registry,
+                      channelClock,
+                      env.getProperty("SLACK_BOT_TOKEN"),
+                      env.getProperty("SLACK_SIGNING_SECRET"));
+              case "telegram" ->
+                  new TelegramChannel(
+                      registry,
+                      channelClock,
+                      env.getProperty("CHANNEL_TELEGRAM_BOT_TOKEN"),
+                      env.getProperty("CHANNEL_TELEGRAM_WEBHOOK_SECRET"));
+              case "messenger" ->
+                  new MessengerChannel(
+                      registry,
+                      channelClock,
+                      env.getProperty("CHANNEL_MESSENGER_PAGE_ACCESS_TOKEN"),
+                      env.getProperty("CHANNEL_MESSENGER_APP_SECRET"));
+              case "whatsapp" ->
+                  new WhatsAppChannel(
+                      registry,
+                      channelClock,
+                      env.getProperty("CHANNEL_WHATSAPP_ACCESS_TOKEN"),
+                      env.getProperty("CHANNEL_WHATSAPP_PHONE_NUMBER_ID"),
+                      env.getProperty("CHANNEL_WHATSAPP_APP_SECRET"));
+              default -> throw new IllegalStateException("Unknown messaging channel");
+            };
+        var channels = MessagingChannel.providers(registry);
+        channels.setProvider(name, channel);
+        if (selected.equals(name)) channels.setProvider(channel);
+      }
       beans
           .getBeanProvider(MessagingChannel.Provider.class)
-          .ifAvailable(provider -> registry.bond("channel", provider));
+          .orderedStream()
+          .forEach(
+              provider -> {
+                var channels = MessagingChannel.providers(registry);
+                channels.setProvider(provider.name(), provider);
+                if (selected.isEmpty() || selected.equals(provider.name()))
+                  channels.setProvider(provider);
+              });
       if ("capture".equals(env.getProperty("molecule.push-notifications")))
         push.setProvider(delivery.push(null, env.getProperty("VAPID_PUBLIC_KEY")));
       if ("capture".equals(env.getProperty("molecule.webhook")))

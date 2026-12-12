@@ -1157,6 +1157,61 @@
       }
     ]
   },
+  "@molecule/api-channel-discord": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/DiscordChannel.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedChannels",
+        "path": "java/core/src/test/java/dev/molecule/ChannelTest.java"
+      }
+    ]
+  },
+  "@molecule/api-channel-messenger": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/MessengerChannel.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedChannels",
+        "path": "java/core/src/test/java/dev/molecule/ChannelTest.java"
+      }
+    ]
+  },
+  "@molecule/api-channel-slack": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/SlackChannel.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedChannels",
+        "path": "java/core/src/test/java/dev/molecule/ChannelTest.java"
+      }
+    ]
+  },
+  "@molecule/api-channel-telegram": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/TelegramChannel.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedChannels",
+        "path": "java/core/src/test/java/dev/molecule/ChannelTest.java"
+      }
+    ]
+  },
+  "@molecule/api-channel-whatsapp": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/WhatsAppChannel.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedChannels",
+        "path": "java/core/src/test/java/dev/molecule/ChannelTest.java"
+      }
+    ]
+  },
   "@molecule/api-ci-github-actions": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/GithubActions.java"],
@@ -3707,6 +3762,17 @@
       }
     ]
   },
+  "@molecule/api-resource": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/ResourceRateLimit.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAndWorkspaceRoutes",
+        "path": "java/core/src/test/java/dev/molecule/ResourceRateLimitTest.java"
+      }
+    ]
+  },
   "@molecule/api-resource-address": {
     "status": "partial",
     "implementation": [
@@ -4265,6 +4331,17 @@
         "mode": "contract",
         "case": "publishedDelegation",
         "path": "java/core/src/test/java/dev/molecule/DelegationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-text-provenance-overlap": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/OverlapAttribution.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAttribution",
+        "path": "java/core/src/test/java/dev/molecule/OverlapTest.java"
       }
     ]
   },

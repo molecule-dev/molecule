@@ -330,7 +330,15 @@
     "@molecule/api-search-postgres": "1.0.5",
     "@molecule/api-resource-address": "1.0.9",
     "@molecule/api-resource-task": "1.1.1",
-    "@molecule/api-resource-journal-entry": "1.1.1"
+    "@molecule/api-resource-journal-entry": "1.1.1",
+    "@molecule/api-channel-discord": "1.0.5",
+    "@molecule/api-channel-messenger": "1.0.4",
+    "@molecule/api-channel-slack": "1.0.5",
+    "@molecule/api-channel-telegram": "1.0.5",
+    "@molecule/api-channel-whatsapp": "1.0.6",
+    "@molecule/api-text-provenance-overlap": "1.0.2",
+    "@molecule/api-link-preview": "1.0.6",
+    "@molecule/api-oembed": "1.0.6"
   },
   "devDependencies": {
     "typescript": "6.0.3"

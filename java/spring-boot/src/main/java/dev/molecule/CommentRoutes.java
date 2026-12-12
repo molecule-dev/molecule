@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 public class CommentRoutes {
   private final Comments comments;
   private final UserRoutes auth;
-  private final RateLimit.Limiter limiter;
+  private final ResourceRateLimit createLimit, mutateLimit;
 
   @Bean
   @ConditionalOnMissingBean(Comments.class)
@@ -27,10 +27,11 @@ public class CommentRoutes {
         new Database(registry), java.time.Clock.systemUTC(), profiles.getIfAvailable());
   }
 
-  public CommentRoutes(Comments comments, UserRoutes auth, RateLimit.Limiter limiter) {
+  public CommentRoutes(Comments comments, UserRoutes auth, BondRegistry registry) {
     this.comments = comments;
     this.auth = auth;
-    this.limiter = limiter;
+    createLimit = new ResourceRateLimit(registry, "comment:create", null);
+    mutateLimit = new ResourceRateLimit(registry, "comment:mutate", null);
   }
 
   private String viewer(HttpServletRequest request) {
@@ -56,20 +57,10 @@ public class CommentRoutes {
 
   private ResponseEntity<?> authorize(
       HttpServletRequest req, HttpServletResponse res, String user, String scope) {
-    String actor = user == null ? "ip:" + req.getRemoteAddr() : "actor:" + user;
-    try {
-      var result = limiter.consume("resource:comment:" + scope + ":" + actor, 1, null);
-      result.headers().forEach(res::setHeader);
-      if (!result.allowed())
-        return error(
-            429, "rateLimit.error.tooManyRequests", "Too many requests. Please try again later.");
-    } catch (RuntimeException failure) {
-      System.getLogger(CommentRoutes.class.getName())
-          .log(
-              System.Logger.Level.ERROR,
-              "Rate limit could not be checked for resource route",
-              failure);
-    }
+    var result =
+        (scope.equals("create") ? createLimit : mutateLimit).check(req.getRemoteAddr(), user);
+    result.headers().forEach(res::setHeader);
+    if (!result.proceed()) return ResponseEntity.status(result.status()).body(result.body());
     return user == null ? error(401, "resource.error.unauthorized", "Unauthorized.") : null;
   }
 

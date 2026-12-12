@@ -2076,35 +2076,75 @@
       "source": "packages/api/bonds/channel/discord",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedChannels",
+          "path": "java/core/src/test/java/dev/molecule/ChannelTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/DiscordChannel.java"]
     },
     "@molecule/api-channel-messenger": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/messenger",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedChannels",
+          "path": "java/core/src/test/java/dev/molecule/ChannelTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/MessengerChannel.java"]
     },
     "@molecule/api-channel-slack": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/slack",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedChannels",
+          "path": "java/core/src/test/java/dev/molecule/ChannelTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/SlackChannel.java"]
     },
     "@molecule/api-channel-telegram": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/telegram",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedChannels",
+          "path": "java/core/src/test/java/dev/molecule/ChannelTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/TelegramChannel.java"]
     },
     "@molecule/api-channel-whatsapp": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/whatsapp",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedChannels",
+          "path": "java/core/src/test/java/dev/molecule/ChannelTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/WhatsAppChannel.java"]
     },
     "@molecule/api-ci-github-actions": {
       "group": "ci",
@@ -6303,7 +6343,15 @@
         "@molecule/api-locales-resource",
         "@molecule/api-utilities-validation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedAndWorkspaceRoutes",
+          "path": "java/core/src/test/java/dev/molecule/ResourceRateLimitTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ResourceRateLimit.java"]
     },
     "@molecule/api-resource-activity-feed": {
       "group": "resources",
@@ -7736,7 +7784,15 @@
       "source": "packages/api/bonds/text-provenance/overlap",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript", "@molecule/api-text-provenance"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedAttribution",
+          "path": "java/core/src/test/java/dev/molecule/OverlapTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/OverlapAttribution.java"]
     },
     "@molecule/api-trash": {
       "group": "resources",
