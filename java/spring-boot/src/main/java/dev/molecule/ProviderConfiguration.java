@@ -610,6 +610,12 @@ public class ProviderConfiguration {
   MessageQueue queue(Environment env) throws Exception {
     return switch (env.getRequiredProperty("molecule.queue")) {
       case "memory" -> Queues.memory();
+      case "sqs" ->
+          new SqsQueues(
+              env.getProperty("AWS_REGION"),
+              env.getProperty("SQS_ENDPOINT"),
+              env.getProperty("molecule.sqs.auto-create", Boolean.class, false),
+              null);
       case "rabbitmq" -> Queues.rabbit(URI.create(env.getRequiredProperty("RABBITMQ_URL")));
       default -> throw new IllegalArgumentException("Unknown queue bond");
     };
@@ -666,6 +672,18 @@ public class ProviderConfiguration {
               default -> throw new IllegalArgumentException("Unknown activity bond");
             });
       var capture = new Capture(registry);
+      if ("mailgun".equals(env.getProperty("molecule.emails-inbound"))) {
+        var signingKey = env.getProperty("MAILGUN_WEBHOOK_SIGNING_KEY");
+        if (signingKey == null || signingKey.isBlank())
+          signingKey = env.getProperty("MAILGUN_API_KEY");
+        new EmailsInbound(registry)
+            .setProvider(
+                new MailgunInbound(
+                    registry,
+                    java.time.Clock.systemUTC(),
+                    signingKey,
+                    env.getProperty("MAILGUN_INBOUND_REPLAY_WINDOW_SECONDS", Long.class, 300L)));
+      }
       var provider = mail.getIfAvailable();
       var selection = env.getProperty("molecule.emails");
       if (provider == null && selection != null)

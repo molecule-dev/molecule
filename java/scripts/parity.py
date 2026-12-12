@@ -231,6 +231,7 @@ def validate_browser_receipt(name: str, check: dict, source_path: str) -> None:
     ):
         raise ValueError(f"Invalid browser receipt for {name}")
     reported_personal = any("addressAndTask" in case for case in cases)
+    reported_journal = any("encryptedJournal" in case for case in cases)
     reported_factor = any("twoFactor" in case for case in cases)
     reported_social = any("bookmarkAndReaction" in case for case in cases)
     reported_oauth = any("oauthFixture" in case for case in cases)
@@ -248,6 +249,8 @@ def validate_browser_receipt(name: str, check: dict, source_path: str) -> None:
         }
         if reported_personal:
             required["addressAndTask"] = "passed"
+        if reported_journal:
+            required["encryptedJournal"] = "passed"
         if reported_factor:
             required["twoFactor"] = "passed"
         if reported_social:

@@ -343,7 +343,9 @@
     "@molecule/api-emails-sendgrid": "1.0.9",
     "@molecule/api-emails-sendmail": "1.0.12",
     "@molecule/api-emails-mailgun": "1.0.12",
-    "@molecule/api-emails-ses": "1.0.12"
+    "@molecule/api-emails-ses": "1.0.12",
+    "@molecule/api-queue-sqs": "1.0.7",
+    "@molecule/api-emails-inbound-mailgun": "1.0.6"
   },
   "devDependencies": {
     "typescript": "6.0.3"

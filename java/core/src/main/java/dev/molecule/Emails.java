@@ -25,7 +25,39 @@ public final class Emails {
       List<Attachment> attachments,
       String subjectKey,
       String textKey,
-      String htmlKey) {
+      String htmlKey,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+          Map<String, String> headers) {
+    public Message(
+        Address from,
+        List<Address> to,
+        List<Address> cc,
+        List<Address> bcc,
+        Address replyTo,
+        String subject,
+        String text,
+        String html,
+        List<Attachment> attachments,
+        String subjectKey,
+        String textKey,
+        String htmlKey) {
+      this(
+          from,
+          to,
+          cc,
+          bcc,
+          replyTo,
+          subject,
+          text,
+          html,
+          attachments,
+          subjectKey,
+          textKey,
+          htmlKey,
+          Map.of());
+    }
+
     public Message(String from, String to, String subject, String text) {
       this(
           new Address(null, from),

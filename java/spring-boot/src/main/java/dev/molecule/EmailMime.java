@@ -55,6 +55,14 @@ record EmailMime(String from, List<String> recipients, byte[] content, String me
                 item.content().readAllBytes(),
                 null,
                 item.contentType() == null ? null : checked(item.contentType())));
+    var headers = new LinkedHashMap<String, List<String>>();
+    if (m.headers() != null)
+      for (var entry : m.headers().entrySet()) {
+        var name = entry.getKey();
+        if (!name.matches("(?i)in-reply-to|references|x-[a-z0-9-]+"))
+          throw new IOException("Unsupported mail header");
+        headers.put(name, List.of(checked(entry.getValue())));
+      }
     var message =
         new Smtp.Message(
             from,
@@ -66,7 +74,7 @@ record EmailMime(String from, List<String> recipients, byte[] content, String me
             m.html(),
             m.replyTo() == null ? null : display(m.replyTo()),
             files,
-            Map.of());
+            headers);
     var bytes = new ByteArrayOutputStream();
     String id;
     try {

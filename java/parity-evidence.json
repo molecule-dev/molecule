@@ -1546,6 +1546,17 @@
       }
     ]
   },
+  "@molecule/api-emails-inbound-mailgun": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/MailgunInbound.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedMessages",
+        "path": "java/core/src/test/java/dev/molecule/MailgunInboundTest.java"
+      }
+    ]
+  },
   "@molecule/api-emails-mailgun": {
     "status": "partial",
     "implementation": [
@@ -3697,6 +3708,17 @@
         "mode": "local-live",
         "case": "exchangeWithPublishedRabbit",
         "path": "java/spring-boot/src/test/java/dev/molecule/RabbitTest.java"
+      }
+    ]
+  },
+  "@molecule/api-queue-sqs": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/SqsQueues.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCommands",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SqsTest.java"
       }
     ]
   },

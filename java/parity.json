@@ -2772,7 +2772,15 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedMessages",
+          "path": "java/core/src/test/java/dev/molecule/MailgunInboundTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/MailgunInbound.java"]
     },
     "@molecule/api-emails-inbound-ses": {
       "group": "bonds",
@@ -6176,7 +6184,15 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedCommands",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SqsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SqsQueues.java"]
     },
     "@molecule/api-quiz-grading": {
       "group": "utilities",
