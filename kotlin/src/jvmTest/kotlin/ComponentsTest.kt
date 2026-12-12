@@ -1,5 +1,6 @@
 package dev.molecule
-
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
 import dev.molecule.resources.Res
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -717,5 +719,167 @@ class ComponentsTest {
       compose.onNodeWithText("Create").performClick()
     }
     assertEquals(4, stage)
+  }
+
+  @Test fun distributionAnnouncesIndividualBucketsAndCanHideSummary() {
+    var show by mutableStateOf(true)
+    screen { MoleculeNpsDistribution(listOf(6, 7, 10, 10), show) }
+    compose.onNodeWithText("NPS 25").assertIsDisplayed()
+    compose.onNodeWithContentDescription("NPS distribution chart, 4 responses").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Score 6 (Detractor): 1").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Score 7 (Passive): 1").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Score 10 (Promoter): 2").assertIsDisplayed()
+    compose.runOnIdle { show = false }
+    compose.onNodeWithText("NPS 25").assertDoesNotExist()
+    compose.onNodeWithContentDescription("Score 0 (Detractor): 0").assertIsDisplayed()
+  }
+
+  @Test fun biasRemainsAnnouncedWhenReducedToADot() {
+    var compact by mutableStateOf(false)
+    screen { MoleculeBiasIndicator(-0.4, 0.8, compact, "Source") }
+    compose.onNodeWithText("Source").assertIsDisplayed()
+    compose.onNodeWithText("Left-leaning").assertIsDisplayed()
+    compose.onNodeWithText("Reliability: high").assertIsDisplayed()
+    compose.runOnIdle { compact = true }
+    compose.onNodeWithText("Left-leaning").assertDoesNotExist()
+    compose.onNodeWithContentDescription("Left-leaning — Reliability: high").assertIsDisplayed()
+  }
+
+  @Test fun loyaltyProgressHonorsOverridesAndDisappearsAtTopTier() {
+    var tier by mutableStateOf(LoyaltyTier.Bronze)
+    screen { MoleculeLoyaltyTierBadge(tier, 75, 100, "Preferred") }
+    compose.onNodeWithContentDescription("Bronze tier").assertIsDisplayed()
+    compose.onNodeWithText("25 to Preferred").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Progress to Preferred").assertIsDisplayed()
+    compose.runOnIdle { tier = LoyaltyTier.Platinum }
+    compose.onNodeWithText("Top tier reached").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Progress to Preferred").assertDoesNotExist()
+  }
+
+  @Test fun definitionGridPreservesOddRowsAndIndependentHeaderActions() {
+    var cols by mutableStateOf(2)
+    val fields =
+      listOf(DefinitionField("First", "Ana") { Text("Person") }, DefinitionField("Status", "Active"), DefinitionField("Teams", "Five"))
+    screen {
+      MoleculeInfoCard("Account", fields, cols, icon = { Text("Profile") }, actions = { TextButton({ cols = 3 }) { Text("Expand") } })
+    }
+    for (label in listOf(
+      "Account",
+      "Profile",
+      "Person",
+      "First",
+      "Ana",
+      "Status",
+      "Active",
+      "Teams",
+      "Five",
+    )) {
+      compose.onNodeWithText(label).assertIsDisplayed()
+    }
+    compose.onNodeWithText("Expand").performClick()
+    assertEquals(3, cols)
+    compose.onNodeWithText("Five").assertIsDisplayed()
+  }
+
+  @Test fun leaderboardSupportsMedalsCurrentPlayerAndAnEmptyListAfterReset() {
+    var players by mutableStateOf(listOf(LeaderboardEntry(1, "Ana", "70", 2, "Ada", true), LeaderboardEntry(4, "Ben", "55", -1)))
+    var player = ""
+    screen {
+      MoleculeLeaderboardList(players, "Ranking", actions = {
+        TextButton({ players = emptyList() }) { Text("Reset scores") }
+      }, emptyState = { Text("No players") }) { entry ->
+        MoleculeLeaderboardRow(entry) { player = entry.name }
+      }
+    }
+    for (label in listOf("Ranking", "🥇", "▲ 2", "▼ 1", "#4", "55", "Ada"))compose.onNodeWithText(label).assertIsDisplayed()
+    compose.onNodeWithText("Ana").assertIsSelected().performClick()
+    assertEquals("Ana", player)
+    compose.onNodeWithText("Reset scores").performClick()
+    compose.onNodeWithText("No players").assertIsDisplayed()
+    compose.onNodeWithText("Ben").assertDoesNotExist()
+  }
+
+  @Test fun activityFeedGroupsKeepIconsAndEmptyStateReplacesFooter() {
+    val items = listOf(ActivityItem("a", "Jo", "opened", "Now", "Report", "Read this", avatar = { Text("Face") }, icon = { Text("Flag") }))
+    var grouped by mutableStateOf(true)
+    screen {
+      if (grouped) {
+        MoleculeActivityFeedGroup("Today", items)
+      } else {
+        MoleculeActivityFeed(emptyList(), emptyState = { Text("No activity") }, footer = { Text("More activity") })
+      }
+    }
+    for (label in listOf("Today", "Face", "Flag", "Jo opened Report", "Read this", "Now"))compose.onNodeWithText(label).assertIsDisplayed()
+    compose.runOnIdle { grouped = false }
+    compose.onNodeWithText("No activity").assertIsDisplayed()
+    compose.onNodeWithText("More activity").assertDoesNotExist()
+  }
+
+  @OptIn(kotlin.time.ExperimentalTime::class)
+  @Test
+  fun notificationLinksAndTimeLabelsRespectMissingDestinations() {
+    val instant = kotlin.time.Instant.parse("2024-06-02T12:00:00Z")
+    assertEquals("0m", relativeShort("2024-06-03T00:00:00Z", instant))
+    assertEquals("59m", relativeShort("2024-06-02T11:00:01Z", instant))
+    assertEquals("", relativeShort("invalid", instant))
+    var target = ""
+    screen {
+      MoleculeNotificationFeed(
+        listOf(
+          FeedItem("1", "Ready", "Report ready", "2024-06-02T11:00:00Z", "/reports", true) { Text("Icon") },
+          FeedItem("2", "Closed", "Done", "2024-06-01T12:00:00Z"),
+        ),
+        "Updates",
+        instant,
+      ) { target = it }
+    }
+    compose.onNodeWithContentDescription("Updates").assertIsDisplayed()
+    compose.onNodeWithText("1h").assertIsDisplayed()
+    compose.onNodeWithText("1d").assertIsDisplayed()
+    compose.onNodeWithText("Done").assertHasNoClickAction()
+    compose.onNodeWithText("Ready").performClick()
+    assertEquals("/reports", target)
+  }
+
+  @Test fun orderTimelineKeepsCurrentMilestoneWhenSwitchingOrientation() {
+    var orientation by mutableStateOf(Orientation.Horizontal)
+    screen {
+      MoleculeOrderTimeline(
+        listOf(
+          OrderMilestone("1", "Paid", completed = true),
+          OrderMilestone("2", "Shipped", "Today", current = true),
+          OrderMilestone("3", "Delivered"),
+        ),
+        "Due tomorrow",
+        orientation,
+      )
+    }
+    compose.onNodeWithText("Shipped").assertIsSelected()
+    compose.onNodeWithText("Due tomorrow").assertIsDisplayed()
+    compose.runOnIdle { orientation = Orientation.Vertical }
+    for (label in listOf("Paid", "Today", "Delivered"))compose.onNodeWithText(label).assertIsDisplayed()
+    compose.onNodeWithText("Shipped").assertIsSelected()
+  }
+
+  @Test fun virtualListOnlyComposesVisibleRowsAndScrollsToTheLastItem() {
+    val model = Virtualizer(100, VirtualScrollOptions(500, { 32 }, overscan = 1))
+    screen {
+      MoleculeVirtualList(
+        model,
+        androidx.compose.ui.Modifier
+          .size(160.dp, 96.dp),
+      ) { entry ->
+        Text(
+          "Item ${entry.index}",
+          androidx.compose.ui.Modifier
+            .height(32.dp),
+        )
+      }
+    }
+    compose.onNodeWithText("Item 0").assertIsDisplayed()
+    compose.onNodeWithText("Item 499").assertDoesNotExist()
+    compose.runOnIdle { runBlocking { model.scrollToIndex(499, ScrollAlignment.End) } }
+    compose.onNodeWithText("Item 499").assertIsDisplayed()
+    compose.onNodeWithText("Item 0").assertDoesNotExist()
   }
 }

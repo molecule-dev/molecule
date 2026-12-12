@@ -171,3 +171,32 @@ fun treeViewFactory(selection: String = TREE_VIEW_PROVIDER): TreeViewProvider =
     "@molecule/app-tree-view-expanded" -> DefaultTreeView(expandAll = true)
     else -> error("Unsupported tree view provider: $selection")
   }
+
+internal fun <T> bundled(
+  selection: String,
+  expected: String,
+  provider: T,
+): T {
+  require(selection == expected) { "Unsupported provider $selection. This workspace bundles $expected." }
+  return provider
+}
+
+object LinearStepper : StepperProvider {
+  override val name = "linear"
+
+  override fun createStepper(options: StepperOptions) = DefaultStepper.createStepper(options.copy(linear = true))
+}
+
+fun stepperFactory(selection: String = STEPPER_PROVIDER): StepperProvider =
+  when (selection) {
+    "@molecule/app-stepper-default" -> DefaultStepper
+    "@molecule/app-stepper-linear" -> LinearStepper
+    else -> error("Unknown stepper provider: $selection")
+  }
+
+fun notificationFactory(selection: String = NOTIFICATION_CENTER_PROVIDER): NotificationProvider =
+  when (selection) {
+    "@molecule/app-notification-center-default" -> DefaultNotifications()
+    "@molecule/app-notification-center-compact" -> DefaultNotifications(pageSize = 5)
+    else -> error("Unknown notification provider: $selection")
+  }
