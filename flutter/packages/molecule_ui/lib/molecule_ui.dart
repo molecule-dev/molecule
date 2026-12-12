@@ -14,3 +14,7 @@ export 'src/timeline.dart';
 export 'src/pickers.dart';
 export 'src/colors.dart';
 export 'src/choices.dart';
+export 'src/commands.dart';
+export 'src/values.dart';
+export 'src/heatmap.dart';
+export 'src/metrics.dart';

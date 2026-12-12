@@ -181,35 +181,70 @@
       "source": "packages/app/features/adjustment-slider-angular",
       "sourceSha256": "44905545fc4dcb32888c47071af9b4f9e46637f283d13570151626686e9df45b",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/values.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/values_test.dart",
+          "case": "adjustment slider snaps fractional values, nudges by ten and respects custom reset"
+        }
+      ]
     },
     "@molecule/app-adjustment-slider-react": {
       "group": "features",
       "source": "packages/app/features/adjustment-slider-react",
       "sourceSha256": "dba405bd7f28398451dfac9b7bb8a8e837ff41e34c4e3559a758b2baf0499d24",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/values.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/values_test.dart",
+          "case": "adjustment slider snaps fractional values, nudges by ten and respects custom reset"
+        }
+      ]
     },
     "@molecule/app-adjustment-slider-solid": {
       "group": "features",
       "source": "packages/app/features/adjustment-slider-solid",
       "sourceSha256": "29f7227e04c1f45a31cadb891e4b66b20d5eecf4e8725f38855413814aefb20b",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/values.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/values_test.dart",
+          "case": "adjustment slider snaps fractional values, nudges by ten and respects custom reset"
+        }
+      ]
     },
     "@molecule/app-adjustment-slider-svelte": {
       "group": "features",
       "source": "packages/app/features/adjustment-slider-svelte",
       "sourceSha256": "8ffdea477d34889dc66b86c18b52efcce103fe5f112bd7fe12dfdea13d98dfab",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/values.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/values_test.dart",
+          "case": "adjustment slider snaps fractional values, nudges by ten and respects custom reset"
+        }
+      ]
     },
     "@molecule/app-adjustment-slider-vue": {
       "group": "features",
       "source": "packages/app/features/adjustment-slider-vue",
       "sourceSha256": "1214bcad34eb2c0482c46c6b96813371f533d6c7154e17411fc97867194d293e",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/values.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/values_test.dart",
+          "case": "adjustment slider snaps fractional values, nudges by ten and respects custom reset"
+        }
+      ]
     },
     "@molecule/app-admin-table-angular": {
       "group": "features",
@@ -2015,14 +2050,44 @@
       "source": "packages/app/core/command-palette",
       "sourceSha256": "db8960bf4ad8ddcf12fd6f62c4cd7f7c2e56bf0f83d959d694ffb74605428f61",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/commands.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/commands_test.dart",
+          "case": "palette scores subsequences, keywords and priorities and maintains nested page state"
+        },
+        {
+          "path": "packages/molecule_ui/test/commands_test.dart",
+          "case": "custom filter and non-looping keyboard navigation honor configuration"
+        },
+        {
+          "path": "packages/molecule_ui/test/commands_test.dart",
+          "case": "palette keyboard navigation skips disabled commands, searches and dismisses nested pages"
+        }
+      ]
     },
     "@molecule/app-command-palette-cmdk": {
       "group": "bonds",
       "source": "packages/app/bonds/command-palette/cmdk",
       "sourceSha256": "506ec657c6426fbf4012fdbb60c41bdf6bcb24eb33e52ddff9ab535daa3f7bbe",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/commands.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/commands_test.dart",
+          "case": "palette scores subsequences, keywords and priorities and maintains nested page state"
+        },
+        {
+          "path": "packages/molecule_ui/test/commands_test.dart",
+          "case": "custom filter and non-looping keyboard navigation honor configuration"
+        },
+        {
+          "path": "packages/molecule_ui/test/commands_test.dart",
+          "case": "palette keyboard navigation skips disabled commands, searches and dismisses nested pages"
+        }
+      ]
     },
     "@molecule/app-comparison-row-angular": {
       "group": "features",
@@ -2211,35 +2276,70 @@
       "source": "packages/app/features/countdown-angular",
       "sourceSha256": "8bbd89c4446e8aeb0123dca4b3f8dd1286fd46599ba80d6f974d8b61db2c8a87",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/values.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/values_test.dart",
+          "case": "countdown ticks across rollover, renders formats, resets targets and cancels on expiry"
+        }
+      ]
     },
     "@molecule/app-countdown-react": {
       "group": "features",
       "source": "packages/app/features/countdown-react",
       "sourceSha256": "8a2c2c00396adac54505b786e12e0c48651004301cae5ef43da227195a202221",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/values.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/values_test.dart",
+          "case": "countdown ticks across rollover, renders formats, resets targets and cancels on expiry"
+        }
+      ]
     },
     "@molecule/app-countdown-solid": {
       "group": "features",
       "source": "packages/app/features/countdown-solid",
       "sourceSha256": "e5df6d66244fb4efe0bd296040a4513a076a5978381d1b7b42b895f74fcfe186",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/values.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/values_test.dart",
+          "case": "countdown ticks across rollover, renders formats, resets targets and cancels on expiry"
+        }
+      ]
     },
     "@molecule/app-countdown-svelte": {
       "group": "features",
       "source": "packages/app/features/countdown-svelte",
       "sourceSha256": "2ba59f2cd522c514765c10611db8ced304dfda9c8071200ed4e3beda942e559f",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/values.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/values_test.dart",
+          "case": "countdown ticks across rollover, renders formats, resets targets and cancels on expiry"
+        }
+      ]
     },
     "@molecule/app-countdown-vue": {
       "group": "features",
       "source": "packages/app/features/countdown-vue",
       "sourceSha256": "e3e5bcab8c55025c0868e483b43b2704053cd8b7640da22d8794c93a62a3ea48",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/values.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/values_test.dart",
+          "case": "countdown ticks across rollover, renders formats, resets targets and cancels on expiry"
+        }
+      ]
     },
     "@molecule/app-country-flags": {
       "group": "core",
@@ -2260,35 +2360,70 @@
       "source": "packages/app/features/currency-display-angular",
       "sourceSha256": "70d42d6e9ce14e239544ca3047819ec50618bd92534880ad258c58db48177f22",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/values.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/values_test.dart",
+          "case": "currency display formats minor units, compact amounts, discounts and custom savings"
+        }
+      ]
     },
     "@molecule/app-currency-display-react": {
       "group": "features",
       "source": "packages/app/features/currency-display-react",
       "sourceSha256": "d2f14af870212f4d5ba24812cdd859733e11cd1fedb36c8cd4922364a484da4a",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/values.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/values_test.dart",
+          "case": "currency display formats minor units, compact amounts, discounts and custom savings"
+        }
+      ]
     },
     "@molecule/app-currency-display-solid": {
       "group": "features",
       "source": "packages/app/features/currency-display-solid",
       "sourceSha256": "501728625ea5ff7b480f60a7315f80e9fca6f72b494f66b300660814375347da",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/values.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/values_test.dart",
+          "case": "currency display formats minor units, compact amounts, discounts and custom savings"
+        }
+      ]
     },
     "@molecule/app-currency-display-svelte": {
       "group": "features",
       "source": "packages/app/features/currency-display-svelte",
       "sourceSha256": "a21d0384f45ddbf881f490173dcf7f067279a8162a3a6158170affe190fe93c4",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/values.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/values_test.dart",
+          "case": "currency display formats minor units, compact amounts, discounts and custom savings"
+        }
+      ]
     },
     "@molecule/app-currency-display-vue": {
       "group": "features",
       "source": "packages/app/features/currency-display-vue",
       "sourceSha256": "d108be8dcd7ef6922c560b934d15cdfc152274b3855f54f5645358ba77880e5f",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/values.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/values_test.dart",
+          "case": "currency display formats minor units, compact amounts, discounts and custom savings"
+        }
+      ]
     },
     "@molecule/app-danger-zone-angular": {
       "group": "features",
@@ -4359,35 +4494,70 @@
       "source": "packages/app/features/heatmap-angular",
       "sourceSha256": "2baec3832d2c509fe5de71f2005ddc4aa0a2664b6b6309eec5cd8eb662959609",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/heatmap.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/heatmap_test.dart",
+          "case": "heatmap computes quantiles, aligns calendar weeks and delivers pointer and keyboard payloads"
+        }
+      ]
     },
     "@molecule/app-heatmap-react": {
       "group": "features",
       "source": "packages/app/features/heatmap-react",
       "sourceSha256": "44e42a4cdee12953478f90fffffdc29dbc870dc00dca713828d62748a67508b3",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/heatmap.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/heatmap_test.dart",
+          "case": "heatmap computes quantiles, aligns calendar weeks and delivers pointer and keyboard payloads"
+        }
+      ]
     },
     "@molecule/app-heatmap-solid": {
       "group": "features",
       "source": "packages/app/features/heatmap-solid",
       "sourceSha256": "307e22f94dbcb4c3dec95221b9cb4eb75ccdbd2297751173b72a9f93045ef2d5",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/heatmap.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/heatmap_test.dart",
+          "case": "heatmap computes quantiles, aligns calendar weeks and delivers pointer and keyboard payloads"
+        }
+      ]
     },
     "@molecule/app-heatmap-svelte": {
       "group": "features",
       "source": "packages/app/features/heatmap-svelte",
       "sourceSha256": "5829174e59eebbbf294df1cb546210e1d848611953b0abd60ed8db1ed99cc9d7",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/heatmap.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/heatmap_test.dart",
+          "case": "heatmap computes quantiles, aligns calendar weeks and delivers pointer and keyboard payloads"
+        }
+      ]
     },
     "@molecule/app-heatmap-vue": {
       "group": "features",
       "source": "packages/app/features/heatmap-vue",
       "sourceSha256": "72f1e09d3a4370f533d16df4d52c40dc575a2f8bc166298ae8b2e6b8a065db73",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/heatmap.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/heatmap_test.dart",
+          "case": "heatmap computes quantiles, aligns calendar weeks and delivers pointer and keyboard payloads"
+        }
+      ]
     },
     "@molecule/app-help-button-angular": {
       "group": "features",
@@ -4429,35 +4599,70 @@
       "source": "packages/app/features/hero-metric-card-angular",
       "sourceSha256": "ebbe9b107e1b6890fe37c7724161b93f12680ee0a4a27b2768c522c47863bd14",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/metrics.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/metrics_test.dart",
+          "case": "hero metric prioritizes progress, suppresses stale content while loading and invokes taps"
+        }
+      ]
     },
     "@molecule/app-hero-metric-card-react": {
       "group": "features",
       "source": "packages/app/features/hero-metric-card-react",
       "sourceSha256": "3af1a26607fd0665ab9c4f325a09f20526959df8a982a01e55aba1db98f01ed5",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/metrics.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/metrics_test.dart",
+          "case": "hero metric prioritizes progress, suppresses stale content while loading and invokes taps"
+        }
+      ]
     },
     "@molecule/app-hero-metric-card-solid": {
       "group": "features",
       "source": "packages/app/features/hero-metric-card-solid",
       "sourceSha256": "6cad2cd9e6d3e779de4fe339d99d44ade976d6e5c5922aa35fd1de29b33871cb",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/metrics.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/metrics_test.dart",
+          "case": "hero metric prioritizes progress, suppresses stale content while loading and invokes taps"
+        }
+      ]
     },
     "@molecule/app-hero-metric-card-svelte": {
       "group": "features",
       "source": "packages/app/features/hero-metric-card-svelte",
       "sourceSha256": "44ad15457f5bc75c1d38d0f084a9e64f0aaf9993b7283968c63f5235b30e71b9",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/metrics.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/metrics_test.dart",
+          "case": "hero metric prioritizes progress, suppresses stale content while loading and invokes taps"
+        }
+      ]
     },
     "@molecule/app-hero-metric-card-vue": {
       "group": "features",
       "source": "packages/app/features/hero-metric-card-vue",
       "sourceSha256": "72d419c061d72d54b5e72f6a895fd92d9aac47860bd2837a24418bf076384893",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/metrics.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/metrics_test.dart",
+          "case": "hero metric prioritizes progress, suppresses stale content while loading and invokes taps"
+        }
+      ]
     },
     "@molecule/app-home-page-angular": {
       "group": "features",
@@ -5366,35 +5571,70 @@
       "source": "packages/app/features/kpi-card-angular",
       "sourceSha256": "2325e5946cafb23a7a3e1fe5949881794c3318db0db2f814736d4c35ffb63c26",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/metrics.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/metrics_test.dart",
+          "case": "KPI grid respects columns, accent, hover elevation, slots and trend direction"
+        }
+      ]
     },
     "@molecule/app-kpi-card-react": {
       "group": "features",
       "source": "packages/app/features/kpi-card-react",
       "sourceSha256": "c48d772b32c2a5c862252b3fb81c6a408eefd33f3e9e466ca38d2b147f6ff929",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/metrics.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/metrics_test.dart",
+          "case": "KPI grid respects columns, accent, hover elevation, slots and trend direction"
+        }
+      ]
     },
     "@molecule/app-kpi-card-solid": {
       "group": "features",
       "source": "packages/app/features/kpi-card-solid",
       "sourceSha256": "689ceb36c16626408ecf6346b8b22805b22b3ad0988b0e15bc68cfd412865ea7",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/metrics.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/metrics_test.dart",
+          "case": "KPI grid respects columns, accent, hover elevation, slots and trend direction"
+        }
+      ]
     },
     "@molecule/app-kpi-card-svelte": {
       "group": "features",
       "source": "packages/app/features/kpi-card-svelte",
       "sourceSha256": "4fb4ac0ad894c9c57522b4e2b44964c0a1e77343336a12a69828b9460e223f02",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/metrics.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/metrics_test.dart",
+          "case": "KPI grid respects columns, accent, hover elevation, slots and trend direction"
+        }
+      ]
     },
     "@molecule/app-kpi-card-vue": {
       "group": "features",
       "source": "packages/app/features/kpi-card-vue",
       "sourceSha256": "d752defbfa0fd29ad6f1e90ad79528f0a41a864ee8060f93ca38bbc90c995655",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/metrics.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/metrics_test.dart",
+          "case": "KPI grid respects columns, accent, hover elevation, slots and trend direction"
+        }
+      ]
     },
     "@molecule/app-layer-panel-angular": {
       "group": "features",

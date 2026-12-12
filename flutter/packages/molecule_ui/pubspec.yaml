@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   molecule_core: 0.1.0
+  intl: 0.20.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
