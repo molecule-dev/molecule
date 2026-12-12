@@ -91,14 +91,26 @@ public class ServletMiddleware {
   }
 
   @Bean
+  @ConditionalOnMissingBean(BodyParser.JsonFactory.class)
+  ExpressBodyParser bodyParserFactory() {
+    return new ExpressBodyParser();
+  }
+
+  @Bean
   @ConditionalOnMissingBean(BodyParser.UploadFactory.class)
   BodyParser.UploadFactory multipartParser() {
     return new MultipartUploads();
   }
 
   @Bean
-  BondConfiguration.Registration multipartRegistration(BodyParser.UploadFactory factory) {
-    return registry -> new BodyParser(registry).setUploadParserFactory(factory);
+  BondConfiguration.Registration multipartRegistration(
+      BodyParser.UploadFactory factory, ExpressBodyParser jsonFactory) {
+    return registry -> {
+      var bp = new BodyParser(registry);
+      bp.setUploadParserFactory(factory);
+      bp.setJsonParserFactory(jsonFactory);
+      if (!bp.hasBodyParser()) bp.setBodyParser(jsonFactory.provider());
+    };
   }
 
   public record UploadRoute(

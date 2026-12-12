@@ -44,6 +44,34 @@ public interface ResourceStore {
 
   void updateName(String user, String name);
 
+  default Optional<Profile> byId(String id) {
+    return Optional.empty();
+  }
+
+  default void updateProfile(String id, String name, String username, String email) {
+    if (name != null) updateName(id, name);
+  }
+
+  default boolean deleteUser(String id) {
+    return false;
+  }
+
+  default void updatePlan(String id, String planKey, String planExpiresAt) {}
+
+  default void storeResetToken(String tokenHash, String userId, long expiresAt) {}
+
+  default Optional<String> consumeResetToken(String tokenHash, long now) {
+    return Optional.empty();
+  }
+
+  default boolean resetPassword(String userId, String nextHash) {
+    return false;
+  }
+
+  default java.util.List<Profile> publicProfiles(java.util.List<String> ids) {
+    return java.util.List.of();
+  }
+
   boolean changePassword(String user, String previous, String next, String keep);
 
   void insert(Comment comment);

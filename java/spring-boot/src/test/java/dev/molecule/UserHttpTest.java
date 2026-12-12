@@ -18,6 +18,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 class UserHttpTest {
   private static final ObjectMapper JSON = new ObjectMapper();
   private static JsonNode reference;
+  @TempDir Path temp;
 
   @BeforeAll
   static void published() throws Exception {
@@ -36,7 +37,7 @@ class UserHttpTest {
   }
 
   @Test
-  void publishedSignup(@TempDir Path temp) throws Exception {
+  void publishedSignup() throws Exception {
     try (var context =
             (ServletWebServerApplicationContext)
                 SpringApplication.run(
@@ -167,7 +168,7 @@ class UserHttpTest {
   }
 
   @Test
-  void publishedCookies(@TempDir Path temp) throws Exception {
+  void publishedCookies() throws Exception {
     var cases = reference.required("cookies");
     assertEquals(4, cases.size());
     var registry = new BondRegistry();
@@ -220,7 +221,7 @@ class UserHttpTest {
   }
 
   @Test
-  void publishedAuthThrottle(@TempDir Path temp) throws Exception {
+  void publishedAuthThrottle() throws Exception {
     try (var context =
             (ServletWebServerApplicationContext)
                 SpringApplication.run(
@@ -261,6 +262,158 @@ class UserHttpTest {
           assertEquals(row.required("error"), JSON.readTree(response.body()));
         }
       }
+    }
+  }
+
+  @Test
+  void publishedResourceFrameworkAndUserRoutes() throws Exception {
+    var refProc =
+        new ProcessBuilder("node", "../reference/batch2d-contracts.mjs")
+            .redirectError(ProcessBuilder.Redirect.INHERIT)
+            .start();
+    var ref = JSON.readTree(refProc.getInputStream());
+    assertEquals(0, refProc.waitFor());
+
+    // Compare @molecule/api-resource route helpers against published 1.7.0
+    assertEquals(ref.path("queryStringTrim").asText(), ResourceFramework.queryString("  hello  "));
+    assertNull(ResourceFramework.queryString("   "));
+    assertEquals(ref.path("queryLimitClamped").asInt(), ResourceFramework.queryLimit("500"));
+    assertEquals(ref.path("queryLimitMin").asInt(), ResourceFramework.queryLimit("0"));
+    assertEquals(ref.path("queryOffsetClamped").asInt(), ResourceFramework.queryOffset("-5"));
+    assertEquals(ref.path("queryOffsetValid").asInt(), ResourceFramework.queryOffset("25"));
+    assertEquals(
+        ref.path("userId").asText(),
+        ResourceFramework.getUserId(Map.of("session", Map.of("userId", "u-99"))));
+
+    // Compare adaptHandler / createRequestHandler (mapRequest, short-circuit, mapResponse)
+    var adapted =
+        ResourceFramework.createRequestHandler(
+            req -> new ResourceFramework.Response(201, Map.of("props", req.body())),
+            new ResourceFramework.HandlerOptions(
+                req -> {
+                  if (req.body() instanceof Map<?, ?> m && m.containsKey("account"))
+                    return ResourceFramework.RequestAdaptation.body(m.get("account"));
+                  return ResourceFramework.RequestAdaptation.respond(
+                      ResourceFramework.respondError(422, "custom.missing", "Missing account"));
+                },
+                res ->
+                    res.statusCode() == 201
+                        ? new ResourceFramework.Response(
+                            201, Map.of("X-Adapted", "1"), Map.of("wrapped", res.body()))
+                        : res));
+    var okRes =
+        adapted.handle(
+            new ResourceFramework.Request(
+                "POST",
+                "/items",
+                Map.of(),
+                Map.of(),
+                Map.of(),
+                Map.of("account", Map.of("name", "Ada")),
+                new HashMap<>()));
+    assertEquals(ref.path("adaptedStatus").asInt(), okRes.statusCode());
+    assertEquals("1", okRes.headers().get("X-Adapted"));
+    var shortRes =
+        adapted.handle(
+            new ResourceFramework.Request(
+                "POST", "/items", Map.of(), Map.of(), Map.of(), Map.of(), new HashMap<>()));
+    assertEquals(ref.path("shortCircuitStatus").asInt(), shortRes.statusCode());
+
+    // Generic Resource CRUD factories on SQLite Database.Store
+    var ds = new DriverManagerDataSource("jdbc:sqlite:" + temp.resolve("res-framework.db"));
+    var db = new JdbcDatabase(ds);
+    db.query(
+        "CREATE TABLE IF NOT EXISTS widgets (id TEXT PRIMARY KEY, name TEXT NOT NULL, \"createdAt\" TEXT NOT NULL, \"updatedAt\" TEXT NOT NULL)",
+        List.of());
+    var desc = new ResourceFramework.Resource("Widget", "widgets", null);
+    var created = ResourceFramework.create(desc, db).apply(Map.of("name", "Sprocket"));
+    assertEquals(201, created.statusCode());
+    @SuppressWarnings("unchecked")
+    String wid =
+        (String)
+            ((Map<String, Object>) ((Map<String, Object>) created.body()).get("props")).get("id");
+    assertEquals(200, ResourceFramework.read(desc, db).apply(wid).statusCode());
+    assertEquals(
+        200, ResourceFramework.update(desc, db).apply(wid, Map.of("name", "Gear")).statusCode());
+    assertEquals(200, ResourceFramework.query(desc, db).apply(null).statusCode());
+    assertEquals(200, ResourceFramework.del(desc, db).apply(wid).statusCode());
+    assertEquals(404, ResourceFramework.read(desc, db).apply(wid).statusCode());
+
+    // Full UserRoutes lifecycle: GET /:id, PATCH username/email, forgot/reset password, plan,
+    // DELETE /:id
+    try (var context =
+            (ServletWebServerApplicationContext)
+                SpringApplication.run(
+                    BootTest.App.class,
+                    "--server.address=127.0.0.1",
+                    "--server.port=0",
+                    "--SALT_ROUNDS=10",
+                    "--SQLITE_PATH=" + temp.resolve("user-full.db"));
+        var http = HttpClient.newHttpClient()) {
+      var base = URI.create("http://127.0.0.1:" + context.getWebServer().getPort());
+      var reg =
+          http.send(
+              request(base, "/api/users")
+                  .POST(
+                      HttpRequest.BodyPublishers.ofString(
+                          JSON.writeValueAsString(
+                              Map.of(
+                                  "email",
+                                  "full@example.invalid",
+                                  "username",
+                                  "fulluser",
+                                  "password",
+                                  "StrongPass123!"))))
+                  .build(),
+              HttpResponse.BodyHandlers.ofString());
+      assertEquals(201, reg.statusCode());
+      var regJson = JSON.readTree(reg.body());
+      String uid = regJson.path("user").path("id").asText();
+      String tok = regJson.path("accessToken").asText();
+
+      var readRes =
+          http.send(
+              request(base, "/api/users/" + uid)
+                  .header("Authorization", "Bearer " + tok)
+                  .GET()
+                  .build(),
+              HttpResponse.BodyHandlers.ofString());
+      assertEquals(200, readRes.statusCode());
+
+      var emptyPatch =
+          http.send(
+              request(base, "/api/users/" + uid)
+                  .header("Authorization", "Bearer " + tok)
+                  .method("PATCH", HttpRequest.BodyPublishers.ofString("{}"))
+                  .build(),
+              HttpResponse.BodyHandlers.ofString());
+      assertEquals(400, emptyPatch.statusCode());
+
+      var patchPlan =
+          http.send(
+              request(base, "/api/users/plan")
+                  .header("Authorization", "Bearer " + tok)
+                  .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"planKey\":\"pro\"}"))
+                  .build(),
+              HttpResponse.BodyHandlers.ofString());
+      assertEquals(200, patchPlan.statusCode());
+
+      var forgot =
+          http.send(
+              request(base, "/api/users/forgot-password")
+                  .POST(HttpRequest.BodyPublishers.ofString("{\"email\":\"full@example.invalid\"}"))
+                  .build(),
+              HttpResponse.BodyHandlers.ofString());
+      assertEquals(200, forgot.statusCode());
+
+      var delRes =
+          http.send(
+              request(base, "/api/users/" + uid)
+                  .header("Authorization", "Bearer " + tok)
+                  .DELETE()
+                  .build(),
+              HttpResponse.BodyHandlers.ofString());
+      assertEquals(200, delRes.statusCode());
     }
   }
 }

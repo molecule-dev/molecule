@@ -107,23 +107,12 @@ public final class RemoteBonds {
     return switch (provider) {
       case "env" -> new SpringEnv(env);
       case "doppler" ->
-          new Secrets() {
-            public String name() {
-              return "doppler";
-            }
-
-            public boolean isAvailable() {
-              return env.containsProperty("DOPPLER_TOKEN");
-            }
-
-            public Optional<String> get(String key) throws IOException {
-              var uri =
-                  URI.create(
-                      "https://api.doppler.com/v3/configs/config/secrets/download?format=json");
-              var result = transport.request(uri, env.getRequiredProperty("DOPPLER_TOKEN"), null);
-              return Optional.ofNullable(result.path(key).textValue());
-            }
-          };
+          new DopplerSecrets(
+              DopplerSecrets.Options.defaults(),
+              env::getProperty,
+              new java.util.concurrent.ConcurrentHashMap<>(),
+              java.time.Clock.systemUTC(),
+              transport);
       default -> throw new IllegalArgumentException("Unknown secrets bond");
     };
   }

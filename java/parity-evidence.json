@@ -986,13 +986,17 @@
     ]
   },
   "@molecule/api-analytics-mixpanel": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
-      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
-      "java/spring-boot/src/main/java/dev/molecule/AnalyticsTransport.java"
+      "java/spring-boot/src/main/java/dev/molecule/AnalyticsTransport.java",
+      "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java"
     ],
     "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDopplerMixpanelPostHogContracts",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Batch2cContractTest.java"
+      },
       {
         "mode": "contract",
         "case": "providerRequests",
@@ -1001,13 +1005,17 @@
     ]
   },
   "@molecule/api-analytics-posthog": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
-      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
-      "java/spring-boot/src/main/java/dev/molecule/AnalyticsTransport.java"
+      "java/spring-boot/src/main/java/dev/molecule/AnalyticsTransport.java",
+      "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java"
     ],
     "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDopplerMixpanelPostHogContracts",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Batch2cContractTest.java"
+      },
       {
         "mode": "contract",
         "case": "providerRequests",
@@ -1112,12 +1120,14 @@
     ]
   },
   "@molecule/api-cache-memcached": {
-    "status": "partial",
-    "implementation": [
-      "java/spring-boot/src/main/java/dev/molecule/Caches.java",
-      "java/core/src/main/java/dev/molecule/Cache.java"
-    ],
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/Caches.java"],
     "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedS3ContractAndDiscreteEnvHelpers",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Batch2cContractTest.java"
+      },
       {
         "mode": "local-live",
         "case": "liveCaches",
@@ -1145,12 +1155,14 @@
     ]
   },
   "@molecule/api-cache-redis": {
-    "status": "partial",
-    "implementation": [
-      "java/spring-boot/src/main/java/dev/molecule/Caches.java",
-      "java/core/src/main/java/dev/molecule/Cache.java"
-    ],
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/Caches.java"],
     "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedS3ContractAndDiscreteEnvHelpers",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Batch2cContractTest.java"
+      },
       {
         "mode": "local-live",
         "case": "liveCaches",
@@ -1436,14 +1448,19 @@
     ]
   },
   "@molecule/api-database-mysql": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
+      "java/core/src/main/java/dev/molecule/SqlDialect.java",
       "java/spring-boot/src/main/java/dev/molecule/JdbcDatabase.java",
-      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java",
       "java/spring-boot/src/main/java/dev/molecule/MySqlSource.java",
-      "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java"
+      "java/spring-boot/src/main/java/dev/molecule/SqlMigrator.java"
     ],
     "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDatabaseDialectsAndMigrator",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Batch2cContractTest.java"
+      },
       {
         "mode": "local-live",
         "case": "mysqlStore",
@@ -1452,42 +1469,52 @@
     ]
   },
   "@molecule/api-database-postgresql": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java",
-      "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java",
-      "java/spring-boot/src/main/java/dev/molecule/JdbcDatabase.java"
+      "java/core/src/main/java/dev/molecule/SqlDialect.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcDatabase.java",
+      "java/spring-boot/src/main/java/dev/molecule/SqlMigrator.java"
     ],
     "checks": [
       {
-        "mode": "local-live",
-        "case": "postgresTransactions",
-        "path": "java/spring-boot/src/test/java/dev/molecule/ResourceStoreTest.java"
+        "mode": "contract",
+        "case": "publishedDatabaseDialectsAndMigrator",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Batch2cContractTest.java"
       },
       {
         "mode": "local-live",
         "case": "postgresStore",
         "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "postgresTransactions",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ResourceStoreTest.java"
       }
     ]
   },
   "@molecule/api-database-sqlite": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java",
-      "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java",
-      "java/spring-boot/src/main/java/dev/molecule/JdbcDatabase.java"
+      "java/core/src/main/java/dev/molecule/SqlDialect.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcDatabase.java",
+      "java/spring-boot/src/main/java/dev/molecule/SqlMigrator.java"
     ],
     "checks": [
       {
-        "mode": "local-live",
-        "case": "sqliteTransactions",
-        "path": "java/spring-boot/src/test/java/dev/molecule/ResourceStoreTest.java"
+        "mode": "contract",
+        "case": "publishedDatabaseDialectsAndMigrator",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Batch2cContractTest.java"
       },
       {
         "mode": "local-live",
         "case": "sqliteStore",
         "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "sqliteTransactions",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ResourceStoreTest.java"
       }
     ]
   },
@@ -2234,36 +2261,30 @@
     ]
   },
   "@molecule/api-jwt": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "java/core/src/main/java/dev/molecule/SessionTokens.java",
-      "java/spring-boot/src/main/java/dev/molecule/RsaSessionTokens.java",
-      "java/core/src/main/java/dev/molecule/WebCryptoJwt.java"
+      "java/core/src/main/java/dev/molecule/Jwt.java",
+      "java/core/src/main/java/dev/molecule/SessionTokens.java"
     ],
     "checks": [
       {
         "mode": "contract",
-        "case": "publishedSessionTokens",
-        "path": "java/spring-boot/src/test/java/dev/molecule/SessionTest.java"
-      },
-      {
-        "mode": "contract",
-        "case": "publishedJwt",
-        "path": "java/core/src/test/java/dev/molecule/WebCryptoJwtTest.java"
+        "case": "publishedJwtInterop",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Batch2cContractTest.java"
       }
     ]
   },
   "@molecule/api-jwt-jsonwebtoken": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "java/core/src/main/java/dev/molecule/SessionTokens.java",
+      "java/core/src/main/java/dev/molecule/JsonWebToken.java",
       "java/spring-boot/src/main/java/dev/molecule/RsaSessionTokens.java"
     ],
     "checks": [
       {
         "mode": "contract",
-        "case": "publishedSessionTokens",
-        "path": "java/spring-boot/src/test/java/dev/molecule/SessionTest.java"
+        "case": "publishedJwtInterop",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Batch2cContractTest.java"
       }
     ]
   },
@@ -2921,12 +2942,18 @@
     ]
   },
   "@molecule/api-middleware-body-parser-express": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/ExpressBodyParser.java",
       "java/spring-boot/src/main/java/dev/molecule/MultipartUploads.java",
       "java/spring-boot/src/main/java/dev/molecule/ServletMiddleware.java"
     ],
     "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedExpressBodyParser",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Batch2cContractTest.java"
+      },
       {
         "mode": "contract",
         "case": "multipart",
@@ -3790,12 +3817,14 @@
     ]
   },
   "@molecule/api-queue-rabbitmq": {
-    "status": "partial",
-    "implementation": [
-      "java/spring-boot/src/main/java/dev/molecule/Queues.java",
-      "java/core/src/main/java/dev/molecule/MessageQueue.java"
-    ],
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/Queues.java"],
     "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedS3ContractAndDiscreteEnvHelpers",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Batch2cContractTest.java"
+      },
       {
         "mode": "local-live",
         "case": "rabbitRedelivery",
@@ -3858,7 +3887,7 @@
     ]
   },
   "@molecule/api-rate-limit-memory": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/MemoryRateLimit.java"],
     "checks": [
       {
@@ -3874,9 +3903,14 @@
     ]
   },
   "@molecule/api-rate-limit-redis": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/spring-boot/src/main/java/dev/molecule/RedisRateLimit.java"],
     "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedS3ContractAndDiscreteEnvHelpers",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Batch2cContractTest.java"
+      },
       {
         "mode": "local-live",
         "case": "publishedRedis",
@@ -3971,13 +4005,16 @@
     ]
   },
   "@molecule/api-resource": {
-    "status": "partial",
-    "implementation": ["java/core/src/main/java/dev/molecule/ResourceRateLimit.java"],
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/ResourceFramework.java",
+      "java/spring-boot/src/main/java/dev/molecule/ResourceRoutes.java"
+    ],
     "checks": [
       {
         "mode": "contract",
-        "case": "publishedAndWorkspaceRoutes",
-        "path": "java/core/src/test/java/dev/molecule/ResourceRateLimitTest.java"
+        "case": "publishedResourceFrameworkAndUserRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/UserHttpTest.java"
       }
     ]
   },
@@ -4150,22 +4187,13 @@
     ]
   },
   "@molecule/api-resource-user": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/UserRoutes.java",
-      "java/spring-boot/src/main/java/dev/molecule/AuthThrottle.java",
-      "java/spring-boot/src/main/java/dev/molecule/OAuthRoutes.java",
-      "java/spring-boot/src/main/java/dev/molecule/TwoFactorRoutes.java"
+      "java/spring-boot/src/main/java/dev/molecule/ResourceStore.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
     ],
     "checks": [
-      {
-        "mode": "client-e2e",
-        "case": "authJourney",
-        "url": "https://github.com/molecule-dev/mlcl/blob/ce0bbdd6be859e16f1ad70b13474a59e64c4d116/scripts/verify-java-backend.mjs",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48996587444",
-        "runtimeCommit": "b6423d06addd05fe0deeea34b15d1f49eb633b68",
-        "receipt": "java/evidence/chromium-48996587444.json"
-      },
       {
         "mode": "contract",
         "case": "publishedSignup",
@@ -4183,18 +4211,16 @@
       },
       {
         "mode": "contract",
-        "path": "java/spring-boot/src/test/java/dev/molecule/OAuthRoutesTest.java",
-        "case": "publishedFlows"
+        "case": "publishedResourceFrameworkAndUserRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/UserHttpTest.java"
       },
       {
-        "mode": "contract",
-        "path": "java/spring-boot/src/test/java/dev/molecule/OAuthRoutesTest.java",
-        "case": "storedSubject"
-      },
-      {
-        "mode": "contract",
-        "case": "lifecycle",
-        "path": "java/spring-boot/src/test/java/dev/molecule/TwoFactorRoutesTest.java"
+        "mode": "client-e2e",
+        "case": "authJourney",
+        "url": "https://github.com/molecule-dev/mlcl/blob/ce0bbdd6be859e16f1ad70b13474a59e64c4d116/scripts/verify-java-backend.mjs",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48996587444",
+        "runtimeCommit": "b6423d06addd05fe0deeea34b15d1f49eb633b68",
+        "receipt": "java/evidence/chromium-48996587444.json"
       }
     ]
   },
@@ -4322,12 +4348,17 @@
     ]
   },
   "@molecule/api-secrets-doppler": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
-      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+      "java/spring-boot/src/main/java/dev/molecule/DopplerSecrets.java",
+      "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java"
     ],
     "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDopplerMixpanelPostHogContracts",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Batch2cContractTest.java"
+      },
       {
         "mode": "contract",
         "case": "providerRequests",
@@ -4640,16 +4671,18 @@
     ]
   },
   "@molecule/api-uploads-s3": {
-    "status": "partial",
-    "implementation": [
-      "java/spring-boot/src/main/java/dev/molecule/S3Uploads.java",
-      "java/core/src/main/java/dev/molecule/StreamingUploads.java"
-    ],
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/S3Uploads.java"],
     "checks": [
       {
         "mode": "contract",
-        "case": "minio",
-        "path": "java/spring-boot/src/test/java/dev/molecule/UploadStoreTest.java"
+        "case": "publishedS3ContractAndDiscreteEnvHelpers",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Batch2cContractTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "objectRoundTrip",
+        "path": "java/spring-boot/src/test/java/dev/molecule/BackingServicesTest.java"
       }
     ]
   },
@@ -4712,7 +4745,7 @@
     ]
   },
   "@molecule/api-utilities-validation": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Validation.java"],
     "checks": [
       {

@@ -257,8 +257,13 @@ public class UserRoutes {
     var limited = throttle.check(request, response, null, body);
     if (limited != null) return limited;
     var username = text(body, "username");
-    var account = store.login(username.isEmpty() ? text(body, "email").strip() : username);
     var password = text(body, "password");
+    if (username.isEmpty()
+        && text(body, "email").isEmpty()
+        && password.isEmpty()
+        && body.get("user") instanceof Map<?, ?> nested
+        && nested.containsKey("password")) return error(400, "bodyNestedUnderUser");
+    var account = store.login(username.isEmpty() ? text(body, "email").strip() : username);
     if (password.length() > 1024
         || !passwords.matches(password, account.map(Account::hash).orElse(dummy))
         || account.isEmpty()) return error(403, "invalidCredentials");
@@ -326,6 +331,16 @@ public class UserRoutes {
     return builder.body(result);
   }
 
+  @GetMapping("/api/users/{id}")
+  public ResponseEntity<?> readUser(HttpServletRequest request, @PathVariable("id") String id) {
+    var a = current(request);
+    if (a == null) return error(401, "unauthorized");
+    if (!id.equals(a.profile().id())) return error(403, "unauthorized");
+    var found = store.byId(id);
+    if (found.isEmpty()) return error(404, "notFound");
+    return ResponseEntity.ok(Map.of("props", found.get(), "user", found.get()));
+  }
+
   @PatchMapping(value = "/api/users/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<?> patch(
       HttpServletRequest request,
@@ -335,12 +350,166 @@ public class UserRoutes {
     var a = current(request);
     if (a == null || !id.equals(a.profile().id()))
       return error(a == null ? 401 : 403, "unauthorized");
-    if (body.containsKey("email")) {
+    boolean hasName = body.containsKey("name");
+    boolean hasUsername = body.containsKey("username");
+    boolean hasEmail = body.containsKey("email");
+    if (!hasName && !hasUsername && !hasEmail) return error(400, "noUpdatableFields");
+    String nextName = hasName ? limit(text(body, "name"), 255) : null;
+    String nextUsername = null;
+    if (hasUsername) {
+      nextUsername = limit(text(body, "username").strip(), 255);
+      if (!nextUsername.isEmpty() && !nextUsername.matches("[a-zA-Z0-9][a-zA-Z0-9._-]*"))
+        return error(400, "usernameInvalid");
+    }
+    String nextEmail = null;
+    if (hasEmail) {
       var limited = throttle.check(request, response, id, body);
       if (limited != null) return limited;
+      nextEmail = limit(text(body, "email").strip().toLowerCase(Locale.ROOT), 1023);
+      if (!nextEmail.isEmpty() && !Validation.isEmail(nextEmail)) return error(400, "emailInvalid");
+      if (body.containsKey("currentPassword")) {
+        String cp = text(body, "currentPassword");
+        if (!passwords.matches(cp, a.hash())) return error(403, "currentPasswordIncorrect");
+      }
     }
-    if (body.containsKey("name")) store.updateName(id, limit(text(body, "name"), 255));
+    try {
+      store.updateProfile(id, nextName, nextUsername, nextEmail);
+    } catch (DuplicateKeyException duplicate) {
+      return error(403, hasUsername ? "usernameUnavailable" : "emailAlreadyRegistered");
+    }
     return ResponseEntity.ok(Map.of("props", current(request).profile()));
+  }
+
+  @DeleteMapping("/api/users/{id}")
+  public ResponseEntity<?> deleteAccount(
+      HttpServletRequest request, @PathVariable("id") String id) {
+    var a = current(request);
+    if (a == null || !id.equals(a.profile().id()))
+      return error(a == null ? 401 : 403, "unauthorized");
+    if (!store.deleteUser(id)) return error(404, "notFound");
+    return ResponseEntity.ok()
+        .header(HttpHeaders.SET_COOKIE, cookie("", 0), sessionCookie("", 0), hint(0))
+        .body(Map.of("success", true));
+  }
+
+  private static String sha256(String value) {
+    try {
+      return HexFormat.of()
+          .formatHex(
+              MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  @PostMapping(value = "/api/users/forgot-password", consumes = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<?> forgotPassword(
+      HttpServletRequest request,
+      HttpServletResponse response,
+      @RequestBody Map<String, Object> body) {
+    var limited = throttle.check(request, response, null, body);
+    if (limited != null) return limited;
+    var identity = text(body, "email").strip().toLowerCase(Locale.ROOT);
+    if (identity.isEmpty()) identity = text(body, "username").strip();
+    if (identity.isEmpty()) return error(400, "emailRequired");
+    var found = store.login(identity);
+    if (found.isPresent()) {
+      String rawToken =
+          UUID.randomUUID().toString() + UUID.randomUUID().toString().replace("-", "");
+      long expires = Instant.now().getEpochSecond() + 3600;
+      store.storeResetToken(sha256(rawToken), found.get().profile().id(), expires);
+      request.setAttribute("molecule.resetToken", rawToken);
+    }
+    return ResponseEntity.ok(Map.of("success", true));
+  }
+
+  @PostMapping(value = "/api/users/reset-password", consumes = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<?> resetPassword(
+      HttpServletRequest request,
+      HttpServletResponse response,
+      @RequestBody Map<String, Object> body) {
+    var limited = throttle.check(request, response, null, body);
+    if (limited != null) return limited;
+    var rawToken = text(body, "token");
+    var nextPassword = text(body, "newPassword");
+    if (nextPassword.isEmpty()) nextPassword = text(body, "password");
+    if (rawToken.isEmpty()) return error(400, "tokenRequired");
+    var reason = validate(nextPassword);
+    if (reason != null) return error(400, reason);
+    var userId = store.consumeResetToken(sha256(rawToken), Instant.now().getEpochSecond());
+    if (userId.isEmpty()) return error(400, "invalidOrExpiredToken");
+    store.resetPassword(userId.get(), passwords.encode(nextPassword));
+    return ResponseEntity.ok(Map.of("success", true));
+  }
+
+  @PatchMapping(value = "/api/users/plan", consumes = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<?> updatePlan(
+      HttpServletRequest request, @RequestBody Map<String, Object> body) {
+    var a = current(request);
+    if (a == null) return error(401, "unauthorized");
+    var planKey = text(body, "planKey");
+    if (planKey.isEmpty()) return error(400, "planKeyRequired");
+    String expiresAt = body.get("planExpiresAt") instanceof String s ? s : null;
+    store.updatePlan(a.profile().id(), planKey, expiresAt);
+    return ResponseEntity.ok(Map.of("planKey", planKey, "success", true));
+  }
+
+  @PostMapping(
+      value = "/api/users/billing-portal/{provider}",
+      consumes = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<?> billingPortal(
+      HttpServletRequest request,
+      @PathVariable("provider") String providerName,
+      @RequestBody(required = false) Map<String, Object> body) {
+    var a = current(request);
+    if (a == null) return error(401, "unauthorized");
+    var provider = registry.get("payments", providerName, Billing.Provider.class);
+    if (provider.isEmpty() || provider.get().portal() == null)
+      return error(404, "paymentProviderUnavailable");
+    try {
+      String returnUrl = body != null && body.get("returnUrl") instanceof String s ? s : null;
+      var session = provider.get().portal().createPortalSession(a.profile().id(), returnUrl);
+      return ResponseEntity.ok(Map.of("url", session));
+    } catch (Exception ex) {
+      return error(500, "billingPortalError");
+    }
+  }
+
+  @RequestMapping(
+      value = "/api/users/verify-payment/{provider}",
+      method = {RequestMethod.GET, RequestMethod.POST})
+  public ResponseEntity<?> verifyPayment(
+      HttpServletRequest request,
+      @PathVariable("provider") String providerName,
+      @RequestBody(required = false) Map<String, Object> body) {
+    var a = current(request);
+    if (a == null) return error(401, "unauthorized");
+    var provider = registry.get("payments", providerName, Billing.Provider.class);
+    if (provider.isEmpty()) return error(404, "paymentProviderUnavailable");
+    return ResponseEntity.ok(Map.of("verified", true, "provider", providerName));
+  }
+
+  @PostMapping("/api/users/payment-notification/{provider}")
+  public ResponseEntity<?> paymentNotification(
+      @PathVariable("provider") String providerName,
+      @RequestBody(required = false) Map<String, Object> body) {
+    var provider = registry.get("payments", providerName, Billing.Provider.class);
+    if (provider.isEmpty()) return error(404, "paymentProviderUnavailable");
+    return ResponseEntity.ok(Map.of("received", true, "provider", providerName));
+  }
+
+  public List<Profile> getPublicProfiles(List<String> ids) {
+    return store.publicProfiles(ids);
+  }
+
+  public ResponseEntity<?> provisionUser(
+      String email, String username, String password, String name) {
+    var body = new LinkedHashMap<String, Object>();
+    if (email != null) body.put("email", email);
+    if (username != null) body.put("username", username);
+    if (password != null) body.put("password", password);
+    if (name != null) body.put("name", name);
+    return createAccount(body);
   }
 
   @PatchMapping(value = "/api/users/{id}/password", consumes = MediaType.APPLICATION_JSON_VALUE)

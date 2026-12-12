@@ -63,6 +63,8 @@ public interface Cache extends AutoCloseable {
     return keys.stream().filter(this::delete).count();
   }
 
+  default void ping() throws java.io.IOException {}
+
   @Override
   void close();
 }

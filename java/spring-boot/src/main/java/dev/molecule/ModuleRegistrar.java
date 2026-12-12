@@ -262,6 +262,7 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
           BeanDefinitionBuilder.genericBeanDefinition(LinkPreview.class, LinkPreview::new);
       case "oembed" -> BeanDefinitionBuilder.genericBeanDefinition(OEmbed.class, OEmbed::new);
       case "ai" -> bound(Ai.class);
+      case "jwt" -> bound(Jwt.class);
       case "ai-workflow-engine" -> bound(WorkflowEngine.class);
       case "billing-routes" ->
           BeanDefinitionBuilder.genericBeanDefinition(

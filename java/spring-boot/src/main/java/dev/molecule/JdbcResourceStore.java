@@ -28,6 +28,8 @@ public final class JdbcResourceStore extends JdbcDatabase
           "CREATE TABLE IF NOT EXISTS molecule_sessions (session_id VARCHAR(128) UNIQUE, digest VARCHAR(128) PRIMARY KEY, user_id VARCHAR(64) NOT NULL, expires BIGINT NOT NULL, FOREIGN KEY(user_id) REFERENCES molecule_users(id)) COLLATE=utf8mb4_bin");
       db.execute(
           "CREATE TABLE IF NOT EXISTS molecule_comments (id VARCHAR(64) PRIMARY KEY, owner VARCHAR(64) NOT NULL, kind TEXT NOT NULL, target TEXT NOT NULL, body TEXT NOT NULL, FOREIGN KEY(owner) REFERENCES molecule_users(id)) COLLATE=utf8mb4_bin");
+      db.execute(
+          "CREATE TABLE IF NOT EXISTS molecule_password_resets (token_hash VARCHAR(128) PRIMARY KEY, user_id VARCHAR(64) NOT NULL, expires BIGINT NOT NULL, FOREIGN KEY(user_id) REFERENCES molecule_users(id) ON DELETE CASCADE) COLLATE=utf8mb4_bin");
       return;
     }
     db.execute(
@@ -55,6 +57,8 @@ public final class JdbcResourceStore extends JdbcDatabase
         "CREATE TABLE IF NOT EXISTS molecule_sessions (session_id TEXT UNIQUE, digest TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES molecule_users(id), expires BIGINT NOT NULL)");
     db.execute(
         "CREATE TABLE IF NOT EXISTS molecule_comments (id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES molecule_users(id), kind TEXT NOT NULL, target TEXT NOT NULL, body TEXT NOT NULL)");
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS molecule_password_resets (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES molecule_users(id) ON DELETE CASCADE, expires BIGINT NOT NULL)");
   }
 
   @Override
@@ -424,6 +428,101 @@ UNIQUE("resourceType","resourceId","userId","type"))
 
   public void updateName(String user, String name) {
     db.update("UPDATE molecule_users SET name=? WHERE id=?", name, user);
+  }
+
+  @Override
+  public Optional<Profile> byId(String id) {
+    return db
+        .query(
+            "SELECT id, email, username, name FROM molecule_users WHERE id=?",
+            (r, n) ->
+                new Profile(
+                    r.getString("id"),
+                    r.getString("email"),
+                    r.getString("username"),
+                    r.getString("name")),
+            id)
+        .stream()
+        .findFirst();
+  }
+
+  @Override
+  public void updateProfile(String id, String name, String username, String email) {
+    if (name != null) db.update("UPDATE molecule_users SET name=? WHERE id=?", name, id);
+    if (username != null)
+      db.update("UPDATE molecule_users SET username=? WHERE id=?", username, id);
+    if (email != null) db.update("UPDATE molecule_users SET email=? WHERE id=?", email, id);
+  }
+
+  @Override
+  public boolean deleteUser(String id) {
+    return Boolean.TRUE.equals(
+        tx.execute(
+            status -> {
+              db.update("DELETE FROM molecule_sessions WHERE user_id=?", id);
+              db.update("DELETE FROM molecule_password_resets WHERE user_id=?", id);
+              db.update("DELETE FROM molecule_comments WHERE owner=?", id);
+              return db.update("DELETE FROM molecule_users WHERE id=?", id) == 1;
+            }));
+  }
+
+  @Override
+  public void updatePlan(String id, String planKey, String planExpiresAt) {
+    db.update(
+        "UPDATE molecule_users SET \"planKey\"=?, \"planExpiresAt\"=? WHERE id=?",
+        planKey,
+        planExpiresAt,
+        id);
+  }
+
+  @Override
+  public void storeResetToken(String tokenHash, String userId, long expiresAt) {
+    db.update(
+        "INSERT INTO molecule_password_resets (token_hash, user_id, expires) VALUES (?, ?, ?)",
+        tokenHash,
+        userId,
+        expiresAt);
+  }
+
+  @Override
+  public Optional<String> consumeResetToken(String tokenHash, long now) {
+    return tx.execute(
+        status -> {
+          var found =
+              db
+                  .query(
+                      "SELECT user_id FROM molecule_password_resets WHERE token_hash=? AND expires>?",
+                      (r, n) -> r.getString("user_id"),
+                      tokenHash,
+                      now)
+                  .stream()
+                  .findFirst();
+          if (found.isPresent()) {
+            db.update("DELETE FROM molecule_password_resets WHERE token_hash=?", tokenHash);
+          }
+          return found;
+        });
+  }
+
+  @Override
+  public boolean resetPassword(String userId, String nextHash) {
+    return Boolean.TRUE.equals(
+        tx.execute(
+            status -> {
+              if (db.update(
+                      "UPDATE molecule_users SET password_hash=? WHERE id=?", nextHash, userId)
+                  != 1) return false;
+              db.update("DELETE FROM molecule_sessions WHERE user_id=?", userId);
+              return true;
+            }));
+  }
+
+  @Override
+  public java.util.List<Profile> publicProfiles(java.util.List<String> ids) {
+    if (ids == null || ids.isEmpty()) return java.util.List.of();
+    var out = new java.util.ArrayList<Profile>();
+    for (String id : ids) byId(id).ifPresent(out::add);
+    return out;
   }
 
   public boolean changePassword(String user, String previous, String next, String keep) {

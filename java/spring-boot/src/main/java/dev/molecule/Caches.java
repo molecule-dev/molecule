@@ -25,11 +25,62 @@ public final class Caches {
     }
   }
 
+  public static URI resolveRedisUri(java.util.function.Function<String, String> env) {
+    String url = env.apply("REDIS_URL");
+    if (url != null && !url.isBlank()) return URI.create(url);
+    String host = Objects.requireNonNullElse(env.apply("REDIS_HOST"), "localhost");
+    String port = Objects.requireNonNullElse(env.apply("REDIS_PORT"), "6379");
+    String pass = env.apply("REDIS_PASSWORD");
+    String db = env.apply("REDIS_DB");
+    String auth = pass != null && !pass.isEmpty() ? ":" + pass + "@" : "";
+    String path = db != null && !db.isEmpty() ? "/" + db : "";
+    return URI.create("redis://" + auth + host + ":" + port + path);
+  }
+
+  public static String resolveMemcachedServers(java.util.function.Function<String, String> env) {
+    String servers = env.apply("MEMCACHED_SERVERS");
+    if (servers != null && !servers.isBlank()) return servers;
+    String host = Objects.requireNonNullElse(env.apply("MEMCACHED_HOST"), "localhost");
+    String port = Objects.requireNonNullElse(env.apply("MEMCACHED_PORT"), "11211");
+    return host + ":" + port;
+  }
+
   public static Cache redis(URI url, String prefix) {
     var client = new JedisPooled(url);
     return new Cache() {
       public Optional<JsonNode> get(String key) {
-        return decode(client.get(prefix + key));
+        try {
+          return decode(client.get(prefix + key));
+        } catch (redis.clients.jedis.exceptions.JedisException degraded) {
+          return Optional.empty();
+        }
+      }
+
+      @Override
+      public Map<String, JsonNode> getMany(Collection<String> keys) {
+        if (keys == null || keys.isEmpty()) return Map.of();
+        var keyList = new ArrayList<>(keys);
+        var fullKeys = keyList.stream().map(k -> prefix + k).toArray(String[]::new);
+        try {
+          var values = client.mget(fullKeys);
+          var result = new LinkedHashMap<String, JsonNode>();
+          for (int i = 0; i < keyList.size(); i++) {
+            var val = decode(values.get(i));
+            if (val.isPresent()) result.put(keyList.get(i), val.get());
+          }
+          return result;
+        } catch (redis.clients.jedis.exceptions.JedisException degraded) {
+          return Map.of();
+        }
+      }
+
+      @Override
+      public void ping() throws IOException {
+        try {
+          if (!"PONG".equalsIgnoreCase(client.ping())) throw new IOException("Redis ping failed");
+        } catch (Exception e) {
+          throw new IOException("Redis ping failed", e);
+        }
       }
 
       public void set(String key, JsonNode value, int seconds) {
@@ -159,7 +210,37 @@ public final class Caches {
       }
 
       public Optional<JsonNode> get(String key) {
-        return decode(client.get(namespace() + key, strings));
+        try {
+          return decode(client.get(namespace() + key, strings));
+        } catch (RuntimeException degraded) {
+          return Optional.empty();
+        }
+      }
+
+      @Override
+      public Map<String, JsonNode> getMany(Collection<String> keys) {
+        if (keys == null || keys.isEmpty()) return Map.of();
+        try {
+          String ns = namespace();
+          var fullToShort = new LinkedHashMap<String, String>();
+          for (String k : keys) fullToShort.put(ns + k, k);
+          var bulk = client.getBulk(fullToShort.keySet(), strings);
+          var out = new LinkedHashMap<String, JsonNode>();
+          for (var entry : fullToShort.entrySet()) {
+            var decoded = decode(bulk.get(entry.getKey()));
+            if (decoded.isPresent()) out.put(entry.getValue(), decoded.get());
+          }
+          return out;
+        } catch (RuntimeException degraded) {
+          return Map.of();
+        }
+      }
+
+      @Override
+      public void ping() throws IOException {
+        var versions = client.getVersions();
+        if (versions == null || versions.isEmpty())
+          throw new IOException("Memcached server unavailable");
       }
 
       private void detach(String ns, String key) {

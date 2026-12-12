@@ -24,6 +24,11 @@ public final class RedisRateLimit implements Limiter, AutoCloseable {
   private final boolean failOpen;
   private volatile Options config = new Options(60000, 100);
 
+  public static RedisRateLimit fromEnv(
+      java.util.function.Function<String, String> env, boolean failOpen) {
+    return new RedisRateLimit(Caches.resolveRedisUri(env).toString(), failOpen);
+  }
+
   public RedisRateLimit(String url, boolean failOpen) {
     this(url, failOpen, "rl:", Clock.systemUTC());
   }
@@ -53,20 +58,26 @@ public final class RedisRateLimit implements Limiter, AutoCloseable {
     long count;
     boolean allowed;
     try {
-      var values =
-          (List<?>)
-              client.eval(
-                  CONSUME,
-                  List.of(prefix + limits.key(key)),
-                  List.of(
-                      Long.toString(now - limits.windowMs()),
-                      Long.toString(now),
-                      Long.toString(limits.max()),
-                      Long.toString(cost),
-                      Long.toString(limits.windowMs()),
-                      UUID.randomUUID().toString()));
-      count = (Long) values.get(1);
-      allowed = cost == 0 ? count < limits.max() : values.getFirst().equals(1L);
+      var raw =
+          client.eval(
+              CONSUME,
+              List.of(prefix + limits.key(key)),
+              List.of(
+                  Long.toString(now - limits.windowMs()),
+                  Long.toString(now),
+                  Long.toString(limits.max()),
+                  Long.toString(cost),
+                  Long.toString(limits.windowMs()),
+                  UUID.randomUUID().toString()));
+      if (!(raw instanceof List<?> values)
+          || values.size() < 2
+          || !(values.get(0) instanceof Number n0)
+          || !(values.get(1) instanceof Number n1)) {
+        throw new redis.clients.jedis.exceptions.JedisException(
+            "Malformed Redis rate limit script reply");
+      }
+      count = n1.longValue();
+      allowed = cost == 0 ? count < limits.max() : n0.longValue() == 1L;
     } catch (redis.clients.jedis.exceptions.JedisException error) {
       System.getLogger(RedisRateLimit.class.getName())
           .log(System.Logger.Level.ERROR, "Redis rate limit operation failed", error);
@@ -103,6 +114,11 @@ public final class RedisRateLimit implements Limiter, AutoCloseable {
 
   public void configure(Options options) {
     config = options.validate();
+  }
+
+  public void configure(Limits partial) {
+    if (partial == null) return;
+    config = config.resolve(partial);
   }
 
   public void close() {

@@ -18,7 +18,7 @@ public final class MemoryRateLimit implements Limiter {
   }
 
   public MemoryRateLimit(Clock clock) {
-    this(clock, false);
+    this(clock, true);
   }
 
   /** Per-key windows introduced in the workspace version after npm 1.1.1. */
@@ -115,5 +115,10 @@ public final class MemoryRateLimit implements Limiter {
 
   public synchronized void configure(Options options) {
     config = options.validate();
+  }
+
+  public synchronized void configure(Limits partial) {
+    if (partial == null) return;
+    config = config.resolve(partial);
   }
 }

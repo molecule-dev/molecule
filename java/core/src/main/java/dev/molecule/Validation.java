@@ -29,7 +29,7 @@ public final class Validation {
           "^(([^<>()\\[\\]\\\\.,;:\\s\\u00a0\\ufeff\\p{Z}\\u2028\\u2029@\"]+(\\.[^<>()\\[\\]\\\\.,;:\\s\\u00a0\\ufeff\\p{Z}\\u2028\\u2029@\"]+)*)|(\"[^\\n\\r\\u2028\\u2029]+\"))@(((\\[|)[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}(\\]|))|(([a-zA-Z\\-0-9]+\\.)+[a-zA-Z]{2,}))$");
 
   public static boolean isUuid(String value) {
-    return value != null && UUID.matcher(value).matches();
+    return isUuid9562(value);
   }
 
   public static boolean isEmail(String value) {

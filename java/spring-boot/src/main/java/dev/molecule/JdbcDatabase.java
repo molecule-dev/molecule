@@ -59,6 +59,16 @@ public class JdbcDatabase implements Database.Pool, Database.Store {
     }
   }
 
+  public record Stats(int total, int idle, int waiting) {}
+
+  public Stats stats() {
+    return new Stats(ended ? 0 : 1, ended ? 0 : 1, 0);
+  }
+
+  public void ping() throws SQLException {
+    query("SELECT 1", List.of());
+  }
+
   public void end() {
     ended = true;
   }

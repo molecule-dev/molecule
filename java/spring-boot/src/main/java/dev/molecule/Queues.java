@@ -18,6 +18,18 @@ public final class Queues {
     return new MemoryQueues();
   }
 
+  public static URI resolveRabbitUri(java.util.function.Function<String, String> env) {
+    String url = env.apply("RABBITMQ_URL");
+    if (url != null && !url.isBlank()) return URI.create(url);
+    String host = Objects.requireNonNullElse(env.apply("RABBITMQ_HOST"), "localhost");
+    String port = Objects.requireNonNullElse(env.apply("RABBITMQ_PORT"), "5672");
+    String user = Objects.requireNonNullElse(env.apply("RABBITMQ_USER"), "guest");
+    String pass = Objects.requireNonNullElse(env.apply("RABBITMQ_PASSWORD"), "guest");
+    String vhost = Objects.requireNonNullElse(env.apply("RABBITMQ_VHOST"), "/");
+    if (!vhost.startsWith("/")) vhost = "/" + vhost;
+    return URI.create("amqp://" + user + ":" + pass + "@" + host + ":" + port + vhost);
+  }
+
   public static Rabbit rabbit(URI url) throws Exception {
     var factory = new ConnectionFactory();
     factory.setUri(url);
@@ -44,6 +56,38 @@ public final class Queues {
 
     public synchronized QueueService.Queue queue(String name) {
       return queues.computeIfAbsent(name, Destination::new);
+    }
+
+    public synchronized QueueService.Queue createQueue(
+        String name, QueueService.CreateOptions options) throws IOException {
+      var args = new LinkedHashMap<String, Object>();
+      if (options != null && options.deadLetterQueue() != null) {
+        args.put("x-dead-letter-exchange", "");
+        args.put("x-dead-letter-routing-key", options.deadLetterQueue().name());
+      }
+      if (options != null && options.messageRetentionSeconds() != null) {
+        args.put("x-message-ttl", Math.round(options.messageRetentionSeconds() * 1000));
+      }
+      synchronized (channel) {
+        channel.queueDeclare(name, true, false, false, args);
+      }
+      return queue(name);
+    }
+
+    public synchronized void deleteQueue(String name) throws IOException {
+      synchronized (channel) {
+        channel.queueDelete(name);
+      }
+      queues.remove(name);
+    }
+
+    public synchronized List<String> listQueues() {
+      return List.copyOf(queues.keySet());
+    }
+
+    public void ping() throws IOException {
+      if (!connection.isOpen() || !channel.isOpen())
+        throw new IOException("RabbitMQ connection closed");
     }
 
     public String send(String name, Message message) throws IOException {
