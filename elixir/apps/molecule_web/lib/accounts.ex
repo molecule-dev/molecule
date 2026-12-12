@@ -49,13 +49,30 @@ defmodule MoleculeWeb.Security do
     do: conn.scheme == :https or Application.get_env(:molecule_web, :secure_cookies, false)
 
   def cookie(conn), do: if(secure?(conn), do: "__Host-token", else: "token")
-  def cookie_opts(conn), do: [http_only: true, secure: secure?(conn), same_site: "Lax", path: "/"]
+
+  def cookie_opts(conn) do
+    cross_site? = System.get_env("MOL_CROSS_SITE_COOKIES") == "1"
+
+    if cross_site? do
+      [http_only: true, secure: true, same_site: "None", path: "/", extra: "Partitioned"]
+    else
+      [http_only: true, secure: secure?(conn), same_site: "Lax", path: "/"]
+    end
+  end
+
+  def auth_scheme do
+    case System.get_env("AUTH_SCHEME") do
+      s when is_binary(s) and s != "" -> s
+      _ -> "Bearer"
+    end
+  end
 
   def cookies(conn, token) do
     %JOSE.JWT{fields: %{"deviceId" => id}} = JOSE.JWT.peek_payload(token)
     session = if secure?(conn), do: "__Host-sessionId", else: "sessionId"
 
     conn
+    |> put_resp_header("authorization", "#{auth_scheme()} #{token}")
     |> put_resp_cookie(session, id, [max_age: Session.lifetime()] ++ cookie_opts(conn))
     |> put_resp_cookie(
       cookie(conn),
@@ -83,10 +100,19 @@ defmodule MoleculeWeb.Security do
   end
 
   defp header_token(conn) do
+    scheme = auth_scheme()
+
     case get_req_header(conn, "authorization") do
-      ["Bearer " <> token] -> token
-      ["Token " <> token] -> token
-      _ -> nil
+      [val] when is_binary(val) ->
+        cond do
+          String.starts_with?(val, scheme <> " ") -> String.replace_prefix(val, scheme <> " ", "")
+          String.starts_with?(val, "Bearer ") -> String.replace_prefix(val, "Bearer ", "")
+          String.starts_with?(val, "Token ") -> String.replace_prefix(val, "Token ", "")
+          true -> nil
+        end
+
+      _ ->
+        nil
     end
   end
 
@@ -97,6 +123,18 @@ defmodule MoleculeWeb.Security do
     case Accounts.authenticate_claims(header || conn.req_cookies[cookie(conn)]) do
       {:ok, user, device, claims} ->
         iat = claims["iat"]
+
+        conn =
+          if conn.path_params["id"] == "me" and
+               String.starts_with?(conn.request_path, "/api/users/") do
+            %{
+              conn
+              | path_params: Map.put(conn.path_params, "id", user.id),
+                params: Map.put(conn.params, "id", user.id)
+            }
+          else
+            conn
+          end
 
         if conn.path_params["id"] && conn.path_params["id"] != user.id &&
              String.starts_with?(conn.request_path, "/api/users/") do
@@ -141,10 +179,10 @@ defmodule MoleculeWeb.AccountController do
   alias Molecule.Accounts
   alias MoleculeWeb.Security
 
-  plug(:auth_limit when action in [:register, :login, :forgot, :reset])
+  plug(:auth_limit when action in [:register, :login, :forgot, :reset, :password])
 
   defp auth_limit(conn, _) do
-    Molecule.RateLimit.call(conn, key_prefix: "auth:", max: 20, window_ms: 60_000)
+    Molecule.RateLimit.call(conn, key_prefix: "auth:", max: 60, window_ms: 900_000)
   end
 
   def forgot(conn, _), do: recovery(conn, Accounts.Recovery.request(conn.body_params["email"]))
@@ -219,12 +257,13 @@ defmodule MoleculeWeb.AccountController do
   end
 
   def update(conn, _) do
-    case conn.body_params do
-      %{"name" => name} when is_binary(name) ->
-        json(conn, %{props: Accounts.update(conn.assigns.user, conn.body_params)})
-
-      _ ->
-        error(conn, {400, "noUpdatableFields"})
+    if Accounts.has_updatable_fields?(conn.body_params) do
+      case Accounts.update(conn.assigns.user, conn.body_params) do
+        {:ok, props} -> json(conn, %{props: props})
+        {:error, reason} -> error(conn, reason)
+      end
+    else
+      error(conn, {400, "noUpdatableFields"})
     end
   end
 
@@ -238,14 +277,29 @@ defmodule MoleculeWeb.AccountController do
   def logout(conn, _) do
     Accounts.logout(conn.assigns.device)
 
-    conn
-    |> delete_resp_cookie(
-      if(Security.secure?(conn), do: "__Host-sessionId", else: "sessionId"),
-      Security.cookie_opts(conn)
-    )
-    |> delete_resp_cookie(Security.cookie(conn), Security.cookie_opts(conn))
-    |> delete_resp_cookie("mol_auth", Keyword.put(Security.cookie_opts(conn), :http_only, false))
-    |> json(%{success: true})
+    conn =
+      conn
+      |> delete_resp_header("authorization")
+      |> delete_resp_cookie(
+        if(Security.secure?(conn), do: "__Host-sessionId", else: "sessionId"),
+        Security.cookie_opts(conn)
+      )
+      |> delete_resp_cookie(Security.cookie(conn), Security.cookie_opts(conn))
+      |> delete_resp_cookie(
+        "mol_auth",
+        Keyword.put(Security.cookie_opts(conn), :http_only, false)
+      )
+
+    conn =
+      if Security.secure?(conn) do
+        conn
+        |> delete_resp_cookie("token", path: "/")
+        |> delete_resp_cookie("sessionId", path: "/")
+      else
+        conn
+      end
+
+    json(conn, %{success: true})
   end
 
   defp error(conn, {status, reason}), do: error(conn, {status, reason, %{}})

@@ -41,7 +41,7 @@ defmodule Molecule.Accounts.Factors do
 
         urls =
           TwoFactor.get_urls(%{
-            username: user.id,
+            username: user.username || user.id,
             service: System.get_env("APP_NAME", "App"),
             secret: secret
           })

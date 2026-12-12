@@ -269,24 +269,41 @@
     ]
   },
   "@molecule/api-ai-alibaba": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai.ex",
+      "elixir/apps/molecule_core/lib/ai_responses.ex",
+      "elixir/apps/molecule_core/lib/ai_providers.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
         "case": "named compatible providers use a normalized usage envelope",
         "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "path": "elixir/apps/molecule_core/test/ai_llm_providers_test.exs",
+        "case": "published Alibaba, Moonshot, xAI and Zhipu SSE usage, retries and identity guards match npm"
       }
     ]
   },
   "@molecule/api-ai-anthropic": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai.ex",
+      "elixir/apps/molecule_core/lib/ai_providers.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
         "case": "the Anthropic adapter maps a local Messages response to normalized events",
         "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "path": "elixir/apps/molecule_core/test/ai_llm_providers_test.exs",
+        "case": "published Anthropic SSE streaming, tool ID sanitization, thinking and usage match npm"
       }
     ]
   },
@@ -423,13 +440,21 @@
     "status": "verified"
   },
   "@molecule/api-ai-deepseek": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai.ex",
+      "elixir/apps/molecule_core/lib/ai_providers.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
         "case": "named compatible providers use a normalized usage envelope",
         "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "path": "elixir/apps/molecule_core/test/ai_llm_providers_test.exs",
+        "case": "published DeepSeek image token estimation, cache-miss usage and strict finish validation match npm"
       }
     ]
   },
@@ -520,6 +545,20 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-ai-google": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai.ex",
+      "elixir/apps/molecule_core/lib/ai_providers.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "elixir/apps/molecule_core/test/ai_llm_providers_test.exs",
+        "case": "published Google Gemini SSE streaming, multimodal, thinking, thoughtSignature and grounding match npm"
+      }
+    ],
+    "status": "verified"
+  },
   "@molecule/api-ai-image-generation": {
     "status": "verified",
     "implementation": [
@@ -561,6 +600,35 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-ai-local": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai.ex",
+      "elixir/apps/molecule_core/lib/ai_providers.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "elixir/apps/molecule_core/test/ai_llm_providers_test.exs",
+        "case": "published Local AI keyless completions, stop cap, reasoning and 404 message match npm"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-minimax": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai.ex",
+      "elixir/apps/molecule_core/lib/ai_responses.ex",
+      "elixir/apps/molecule_core/lib/ai_providers.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "elixir/apps/molecule_core/test/ai_llm_providers_test.exs",
+        "case": "published MiniMax model-line routing, reasoning_split and unknown model guard match npm"
+      }
+    ],
+    "status": "verified"
+  },
   "@molecule/api-ai-moderation-pipeline": {
     "implementation": [
       "elixir/apps/molecule_core/lib/moderation.ex",
@@ -576,24 +644,42 @@
     "status": "verified"
   },
   "@molecule/api-ai-moonshot": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai.ex",
+      "elixir/apps/molecule_core/lib/ai_responses.ex",
+      "elixir/apps/molecule_core/lib/ai_providers.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
         "case": "named compatible providers use a normalized usage envelope",
         "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "path": "elixir/apps/molecule_core/test/ai_llm_providers_test.exs",
+        "case": "published Alibaba, Moonshot, xAI and Zhipu SSE usage, retries and identity guards match npm"
       }
     ]
   },
   "@molecule/api-ai-openai": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai.ex",
+      "elixir/apps/molecule_core/lib/ai_responses.ex",
+      "elixir/apps/molecule_core/lib/ai_providers.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
         "case": "named compatible providers use a normalized usage envelope",
         "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "path": "elixir/apps/molecule_core/test/ai_llm_providers_test.exs",
+        "case": "published OpenAI Responses API SSE, developer system input, replay signatures and usage match npm"
       }
     ]
   },
@@ -654,7 +740,7 @@
         "path": "elixir/apps/molecule_core/test/pipelines_test.exs"
       }
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-speech": {
     "status": "verified",
@@ -907,24 +993,42 @@
     ]
   },
   "@molecule/api-ai-xai": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai.ex",
+      "elixir/apps/molecule_core/lib/ai_responses.ex",
+      "elixir/apps/molecule_core/lib/ai_providers.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
         "case": "named compatible providers use a normalized usage envelope",
         "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "path": "elixir/apps/molecule_core/test/ai_llm_providers_test.exs",
+        "case": "published Alibaba, Moonshot, xAI and Zhipu SSE usage, retries and identity guards match npm"
       }
     ]
   },
   "@molecule/api-ai-zhipu": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai.ex",
+      "elixir/apps/molecule_core/lib/ai_responses.ex",
+      "elixir/apps/molecule_core/lib/ai_providers.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
         "case": "named compatible providers use a normalized usage envelope",
         "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "path": "elixir/apps/molecule_core/test/ai_llm_providers_test.exs",
+        "case": "published Alibaba, Moonshot, xAI and Zhipu SSE usage, retries and identity guards match npm"
       }
     ]
   },
@@ -975,7 +1079,7 @@
     "status": "verified"
   },
   "@molecule/api-analytics-mixpanel": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "elixir/apps/molecule_core/lib/services.ex",
       "elixir/apps/molecule_core/lib/telemetry_providers.ex"
@@ -990,11 +1094,16 @@
         "mode": "stub-server",
         "case": "published Mixpanel identities, event properties, page views and group traits",
         "path": "elixir/apps/molecule_core/test/telemetry_providers_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "path": "elixir/apps/molecule_core/test/wave_a_parity_test.exs",
+        "case": "PostHog retries 503 with backoff, honors api_key opt and ignores empty env vars"
       }
     ]
   },
   "@molecule/api-analytics-posthog": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "elixir/apps/molecule_core/lib/services.ex",
       "elixir/apps/molecule_core/lib/telemetry_providers.ex"
@@ -1014,6 +1123,11 @@
         "mode": "stub-server",
         "case": "PostHog flushes by count and timer and drains pending events on shutdown",
         "path": "elixir/apps/molecule_core/test/telemetry_providers_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "path": "elixir/apps/molecule_core/test/wave_a_parity_test.exs",
+        "case": "PostHog retries 503 with backoff, honors api_key opt and ignores empty env vars"
       }
     ]
   },
@@ -1116,7 +1230,7 @@
     ]
   },
   "@molecule/api-cache-memcached": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "elixir/apps/molecule_core/lib/cache/memcached.ex",
       "elixir/apps/molecule_core/lib/cache/remote.ex",
@@ -1148,6 +1262,11 @@
         "mode": "local-live",
         "case": "two live Memcached nodes share version, tags and key routing with npm",
         "path": "elixir/apps/molecule_core/test/cache_lifecycle_test.exs"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_a_parity_test.exs",
+        "case": "Memcached preserves literal newlines, caches version for 30s and supports multi-get"
       }
     ]
   },
@@ -1511,13 +1630,14 @@
     "status": "verified"
   },
   "@molecule/api-database-mysql": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "elixir/apps/molecule_core/lib/database.ex",
       "elixir/apps/molecule_core/lib/database/contracts.ex",
       "elixir/apps/molecule_core/lib/database/guards.ex",
       "elixir/apps/molecule_core/lib/database/sql_store.ex",
-      "elixir/apps/molecule_core/lib/molecule_core/application.ex"
+      "elixir/apps/molecule_core/lib/molecule_core/application.ex",
+      "elixir/apps/molecule_core/lib/database/dialects.ex"
     ],
     "checks": [
       {
@@ -1529,17 +1649,23 @@
         "mode": "local-live",
         "case": "live mysql store compares all CRUD calls against the published bond",
         "path": "elixir/apps/molecule_core/test/datastore_test.exs"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_a_parity_test.exs",
+        "case": "Database dialects handle quoted placeholders, SSL derivation, DDL translation, file migrations and guards"
       }
     ]
   },
   "@molecule/api-database-postgresql": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "elixir/apps/molecule_core/lib/database.ex",
       "elixir/apps/molecule_core/lib/database/contracts.ex",
       "elixir/apps/molecule_core/lib/database/guards.ex",
       "elixir/apps/molecule_core/lib/database/sql_store.ex",
-      "elixir/apps/molecule_core/lib/molecule_core/application.ex"
+      "elixir/apps/molecule_core/lib/molecule_core/application.ex",
+      "elixir/apps/molecule_core/lib/database/dialects.ex"
     ],
     "checks": [
       {
@@ -1551,6 +1677,11 @@
         "mode": "local-live",
         "case": "live postgresql store compares all CRUD calls against the published bond",
         "path": "elixir/apps/molecule_core/test/datastore_test.exs"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_a_parity_test.exs",
+        "case": "Database dialects handle quoted placeholders, SSL derivation, DDL translation, file migrations and guards"
       }
     ]
   },
@@ -1560,16 +1691,22 @@
       "elixir/apps/molecule_core/lib/database/contracts.ex",
       "elixir/apps/molecule_core/lib/database/guards.ex",
       "elixir/apps/molecule_core/lib/database/sql_store.ex",
-      "elixir/apps/molecule_core/lib/molecule_core/application.ex"
+      "elixir/apps/molecule_core/lib/molecule_core/application.ex",
+      "elixir/apps/molecule_core/lib/database/dialects.ex"
     ],
     "checks": [
       {
         "mode": "contract",
         "case": "published SQL store CRUD, filters, limits and transaction rollback",
         "path": "elixir/apps/molecule_core/test/datastore_test.exs"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_a_parity_test.exs",
+        "case": "Database dialects handle quoted placeholders, SSL derivation, DDL translation, file migrations and guards"
       }
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-deploy-rollout": {
     "status": "verified",
@@ -1801,9 +1938,14 @@
         "mode": "contract",
         "case": "published Sendmail envelopes, MIME attachments, invalid recipients, disabled file access and local MTA failures",
         "path": "elixir/apps/molecule_core/test/sendmail_test.exs"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_a_parity_test.exs",
+        "case": "Sendmail reports signal termination and OpenWeather redacts API keys"
       }
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-emails-ses": {
     "status": "verified",
@@ -2179,7 +2321,7 @@
         "path": "elixir/apps/molecule_core/test/geocoding_test.exs"
       }
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-geolocation-mapbox": {
     "implementation": [
@@ -3223,7 +3365,7 @@
     ]
   },
   "@molecule/api-middleware-body-parser-express": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "elixir/apps/molecule_web/lib/request_body.ex",
       "elixir/apps/molecule_web/lib/upload.ex"
@@ -3243,6 +3385,11 @@
         "mode": "local-live",
         "case": "a rejected Phoenix upload deletes its signed MinIO object",
         "path": "elixir/apps/molecule_web/test/parsers_test.exs"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_web/test/wave_a_web_parity_test.exs",
+        "case": "RequestBody handles >1MB chunked JSON, gzip inflation, verify/reviver and Upload errorKey forwarding"
       }
     ]
   },
@@ -3753,7 +3900,7 @@
     "implementation": ["elixir/apps/molecule_core/lib/password.ex"]
   },
   "@molecule/api-password-bcrypt": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["elixir/apps/molecule_core/lib/password.ex"],
     "checks": [
       {
@@ -3935,7 +4082,7 @@
     ]
   },
   "@molecule/api-process-lifecycle-express": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "elixir/apps/molecule_core/lib/lifecycle.ex",
       "elixir/apps/molecule_web/lib/router.ex",
@@ -3946,6 +4093,16 @@
         "mode": "contract",
         "case": "queued registrations, probes, timeouts, drain ordering and shutdown match npm",
         "path": "elixir/apps/molecule_web/test/lifecycle_test.exs"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_a_parity_test.exs",
+        "case": "Lifecycle supports event-driven drain waiters, async warmup and graceful shutdown orchestrator"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_web/test/wave_a_web_parity_test.exs",
+        "case": "DrainHeader sets Connection: close when draining"
       }
     ]
   },
@@ -4467,7 +4624,7 @@
     ]
   },
   "@molecule/api-resource-user": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "elixir/apps/molecule_core/lib/accounts.ex",
       "elixir/apps/molecule_web/lib/accounts.ex",
@@ -4476,7 +4633,8 @@
       "elixir/apps/molecule_core/lib/database.ex",
       "elixir/apps/molecule_core/lib/recovery.ex",
       "elixir/apps/molecule_web/lib/oauth.ex",
-      "elixir/apps/molecule_core/lib/oauth_accounts.ex"
+      "elixir/apps/molecule_core/lib/oauth_accounts.ex",
+      "elixir/apps/molecule_web/lib/user_payments.ex"
     ],
     "checks": [
       {
@@ -4508,6 +4666,11 @@
         "mode": "contract",
         "case": "verified email claim removes stale credentials and devices",
         "path": "elixir/apps/molecule_web/test/oauth_test.exs"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_web/test/wave_a_web_parity_test.exs",
+        "case": "User resource supports /me rewrite, username login, full profile updates, OAuth-only password set, OAuth redirect decode and payment routes"
       }
     ]
   },
@@ -5299,13 +5462,18 @@
     ]
   },
   "@molecule/api-weather-openweather": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["elixir/apps/molecule_core/lib/weather.ex"],
     "checks": [
       {
         "mode": "stub-server",
         "case": "published openweather requests, WMO codes, forecasts and errors",
         "path": "elixir/apps/molecule_core/test/weather_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "path": "elixir/apps/molecule_core/test/wave_a_parity_test.exs",
+        "case": "Sendmail reports signal termination and OpenWeather redacts API keys"
       }
     ]
   },

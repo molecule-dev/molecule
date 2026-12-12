@@ -41,7 +41,7 @@ defmodule Molecule.Accounts.OAuth do
   import Molecule.Database, only: [repo: 0]
   import Ecto.Query
   @collision {409, "oauthEmailCollision"}
-  def login(p) do
+  def login(p, device_name \\ nil) do
     email = if is_binary(p[:email]), do: nonempty(String.downcase(String.trim(p.email)))
     verified = p[:emailVerified] === true
     profile = %{oauth_server: p.oauthServer, oauth_id: p.oauthId, oauth_data: p[:oauthData]}
@@ -152,7 +152,7 @@ defmodule Molecule.Accounts.OAuth do
             end
         end
 
-      {Molecule.Accounts.open(user), claimed}
+      {Molecule.Accounts.open(user, device_name), claimed}
     end)
     |> case do
       {:ok, {session, true}} -> Molecule.Devices.notify_after_commit({:ok, session})
@@ -189,6 +189,6 @@ defmodule Molecule.Accounts.OAuth do
 
       name = String.slice(base, 0, 255 - byte_size(suffix)) <> suffix
       unless repo().get_by(User, username: name), do: name
-    end) || repo().rollback({500, "failedToCreateUser"})
+    end) || "user" <> prefix <> String.slice(Ecto.UUID.generate(), 0, 8)
   end
 end

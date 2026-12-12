@@ -17,7 +17,7 @@ defmodule Molecule.Geolocation.Transport do
   end
 
   def credential(opts, key, env, label) do
-    case opts[key] || System.get_env(env) do
+    case opts[key] || Molecule.Secrets.get(env) do
       v when v in [nil, ""] ->
         raise ArgumentError,
               "#{env} environment variable is required for the #{label} geolocation provider."

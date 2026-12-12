@@ -35,6 +35,7 @@ defmodule MoleculeWeb.Router do
     post("/users/log-in", AccountController, :login)
     get("/users/oauth/:provider", OAuthController, :authorize)
     post("/users/log-in/oauth", OAuthController, :login)
+    post("/users/payment-notification/:provider", UserPaymentController, :payment_notification)
   end
 
   scope "/api", MoleculeWeb do
@@ -86,6 +87,11 @@ defmodule MoleculeWeb.Router do
     patch("/users/:id", AccountController, :update)
     post("/users/:id/verify-two-factor", AccountController, :factor)
     patch("/users/:id/password", AccountController, :password)
+    post("/users/:id/password", AccountController, :password)
+    patch("/users/:id/plan", UserPaymentController, :update_plan)
+    get("/users/:id/verify-payment/:provider", UserPaymentController, :verify_payment)
+    post("/users/:id/verify-payment/:provider", UserPaymentController, :verify_payment)
+    post("/users/:id/billing-portal/:provider", UserPaymentController, :billing_portal)
   end
 
   scope "/api", MoleculeWeb do
@@ -156,6 +162,26 @@ end
 
 defmodule MoleculeWeb.ErrorJSON do
   def render(template, _), do: %{error: Phoenix.Controller.status_message_from_template(template)}
+end
+
+defmodule MoleculeWeb.DrainHeader do
+  @moduledoc "Standalone drain-header plug attaching `Connection: close` whenever the lifecycle provider is draining."
+  @behaviour Plug
+  alias Molecule.Lifecycle
+
+  @impl true
+  def init(opts), do: opts
+
+  @impl true
+  def call(conn, opts) do
+    draining =
+      case opts[:provider] do
+        {mod, target} -> mod.run(target, :draining?, [])
+        _ -> Lifecycle.has_provider?() and Lifecycle.draining?()
+      end
+
+    if draining, do: Plug.Conn.put_resp_header(conn, "connection", "close"), else: conn
+  end
 end
 
 defmodule MoleculeWeb.TrackedRouter do

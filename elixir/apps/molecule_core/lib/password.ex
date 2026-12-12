@@ -50,8 +50,18 @@ defmodule Molecule.Password.Bcrypt do
   def hash(password, _) when byte_size(password) > 72,
     do: raise(ArgumentError, "bcrypt passwords must be at most 72 UTF-8 bytes.")
 
-  def hash(password, cost) when cost in 4..16,
-    do: Bcrypt.hash_pwd_salt(password, log_rounds: cost)
+  def hash(password, cost) when cost in 4..16 do
+    Bcrypt.hash_pwd_salt(password, log_rounds: cost)
+  rescue
+    e ->
+      Molecule.Analytics.track_bond_failure(%{
+        bond: "password-bcrypt",
+        operation: "hash",
+        error: %{name: "Error", message: "bcrypt hashing failed."}
+      })
+
+      reraise e, __STACKTRACE__
+  end
 
   def hash(_, _),
     do: raise(ArgumentError, "Explicit bcrypt cost must be an integer from 4 to 16.")

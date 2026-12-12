@@ -1,21 +1,55 @@
 defmodule Molecule.Analytics.Mixpanel do
+  @moduledoc "Mixpanel analytics bond with one-time missing-token warnings, debug logging, and multi-format timestamps."
   @behaviour Molecule.Analytics
+  require Logger
+
   @impl true
   def flush(_), do: :ok
 
   defp endpoint(opts, path) do
     protocol = opts[:protocol] || "https"
-    host = opts[:host] || "api.mixpanel.com"
-    protocol <> "://" <> host <> "/" <> path
+    host = (opts[:host] || "api.mixpanel.com") |> String.trim_trailing("/")
+
+    if String.starts_with?(host, "http://") or String.starts_with?(host, "https://"),
+      do: host <> "/" <> path,
+      else: protocol <> "://" <> host <> "/" <> path
   end
+
+  defp warn_unconfigured_once do
+    key = {:molecule_warned_unconfigured, :mixpanel}
+
+    unless :persistent_term.get(key, false) do
+      :persistent_term.put(key, true)
+      Logger.warning("MIXPANEL_TOKEN is not set; Mixpanel analytics calls are no-ops.")
+    end
+  end
+
+  defp normalize_timestamp(%DateTime{} = dt), do: DateTime.to_unix(dt)
+  defp normalize_timestamp(n) when is_integer(n) and n > 10_000_000_000, do: div(n, 1000)
+  defp normalize_timestamp(n) when is_integer(n), do: n
+
+  defp normalize_timestamp(s) when is_binary(s) do
+    case DateTime.from_iso8601(s) do
+      {:ok, dt, _} -> DateTime.to_unix(dt)
+      _ -> nil
+    end
+  end
+
+  defp normalize_timestamp(_), do: nil
 
   @impl true
   def identify(opts, user) do
-    set =
-      Map.merge(%{"$email" => user[:email], "$name" => user[:name]}, user[:traits] || %{})
-      |> Map.reject(fn {_, v} -> is_nil(v) end)
+    base =
+      %{}
+      |> then(fn m -> if user[:email] != nil, do: Map.put(m, "$email", user[:email]), else: m end)
+      |> then(fn m -> if user[:name] != nil, do: Map.put(m, "$name", user[:name]), else: m end)
 
-    update(opts, "engage", %{"$distinct_id" => user.userId, "$set" => set})
+    traits =
+      (user[:traits] || %{})
+      |> Enum.reject(fn {_, v} -> is_nil(v) end)
+      |> Map.new(fn {k, v} -> {to_string(k), v} end)
+
+    update(opts, "engage", %{"$distinct_id" => user.userId, "$set" => Map.merge(base, traits)})
   end
 
   @impl true
@@ -37,8 +71,14 @@ defmodule Molecule.Analytics.Mixpanel do
 
   @impl true
   def group(opts, id, traits) do
+    group_key =
+      case opts[:group_type] || System.get_env("MIXPANEL_GROUP_TYPE") do
+        v when is_binary(v) and v != "" -> v
+        _ -> "company"
+      end
+
     update(opts, "groups", %{
-      "$group_key" => opts[:group_type] || System.get_env("MIXPANEL_GROUP_TYPE", "company"),
+      "$group_key" => group_key,
       "$group_id" => id,
       "$set" => traits || %{}
     })
@@ -46,17 +86,22 @@ defmodule Molecule.Analytics.Mixpanel do
 
   defp update(opts, path, fields) do
     with {:ok, token} <- Molecule.Services.credential(opts, "MIXPANEL_TOKEN") do
+      payload = [Map.put(fields, "$token", token)]
+      if opts[:debug], do: Logger.debug("Mixpanel #{path}: #{inspect(payload)}")
+
       case Molecule.Services.request(opts,
              method: :post,
              url: endpoint(opts, path),
-             json: [Map.put(fields, "$token", token)]
+             json: payload
            ) do
         {:ok, result} when result in [1, "1"] -> :ok
         {:ok, _} -> {:error, :rejected}
         error -> error
       end
     else
-      {:error, :unconfigured} -> :ok
+      {:error, :unconfigured} ->
+        warn_unconfigured_once()
+        :ok
     end
   end
 
@@ -64,11 +109,8 @@ defmodule Molecule.Analytics.Mixpanel do
   def track(opts, %{name: name} = event) do
     with {:ok, token} <- Molecule.Services.credential(opts, "MIXPANEL_TOKEN") do
       base = %{"distinct_id" => event[:userId] || event[:anonymousId]}
-
-      base =
-        if event[:timestamp],
-          do: Map.put(base, "time", DateTime.to_unix(event.timestamp)),
-          else: base
+      ts = normalize_timestamp(event[:timestamp])
+      base = if ts, do: Map.put(base, "time", ts), else: base
 
       props =
         base
@@ -77,17 +119,22 @@ defmodule Molecule.Analytics.Mixpanel do
         |> Map.put("token", token)
         |> Map.put("mp_lib", "elixir")
 
+      payload = [%{event: name, properties: props}]
+      if opts[:debug], do: Logger.debug("Mixpanel track: #{inspect(payload)}")
+
       case Molecule.Services.request(opts,
              method: :post,
              url: endpoint(opts, "track"),
-             json: [%{event: name, properties: props}]
+             json: payload
            ) do
         {:ok, result} when result in [1, "1"] -> :ok
         {:ok, _} -> {:error, :rejected}
         error -> error
       end
     else
-      {:error, :unconfigured} -> :ok
+      {:error, :unconfigured} ->
+        warn_unconfigured_once()
+        :ok
     end
   end
 end
@@ -95,11 +142,15 @@ end
 defmodule Molecule.Analytics.PostHog do
   @behaviour Molecule.Analytics
   use GenServer
+  require Logger
 
   @moduledoc """
-  Supervised PostHog batches. The keyword transport also supports synchronous
-  delivery to /capture/ when immediate acknowledgement is needed.
+  Supervised PostHog batches with retry/backoff, bounded queues, and keyword-mode parity.
   """
+  @default_host "https://us.i.posthog.com"
+  @default_group_type "company"
+  @default_max_queue 10_000
+
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
   def register_lifecycle(pid) when is_list(pid), do: :ok
 
@@ -111,20 +162,50 @@ defmodule Molecule.Analytics.PostHog do
         run: fn -> shutdown(pid) end
       })
 
+  def shutdown(opts) when is_list(opts), do: :ok
   def shutdown(pid), do: GenServer.call(pid, :shutdown, :infinity)
   @impl Molecule.Analytics
   def reset(_), do: :ok
   @impl Molecule.Analytics
   def flush(opts) when is_list(opts), do: :ok
   def flush(pid), do: GenServer.call(pid, :flush, :infinity)
+
+  defp env_or_default(opt_val, env_key, default) do
+    case opt_val do
+      v when is_binary(v) and v != "" ->
+        v
+
+      _ ->
+        case System.get_env(env_key) do
+          v when is_binary(v) and v != "" -> v
+          _ -> default
+        end
+    end
+  end
+
+  defp warn_unconfigured_once do
+    key = {:molecule_warned_unconfigured, :posthog}
+
+    unless :persistent_term.get(key, false) do
+      :persistent_term.put(key, true)
+      Logger.warning("POSTHOG_API_KEY is not set; PostHog analytics calls are no-ops.")
+    end
+  end
+
   @impl GenServer
   def init(opts) do
+    token = opts[:token] || opts[:api_key] || System.get_env("POSTHOG_API_KEY")
+
     options =
       opts
-      |> Keyword.put_new(:token, opts[:api_key] || System.get_env("POSTHOG_API_KEY"))
-      |> Keyword.put_new(:host, System.get_env("POSTHOG_HOST", "https://us.i.posthog.com"))
-      |> Keyword.put_new(:group_type, System.get_env("POSTHOG_GROUP_TYPE", "company"))
+      |> Keyword.put(:token, token)
+      |> Keyword.put(:host, env_or_default(opts[:host], "POSTHOG_HOST", @default_host))
+      |> Keyword.put(
+        :group_type,
+        env_or_default(opts[:group_type], "POSTHOG_GROUP_TYPE", @default_group_type)
+      )
 
+    if token in [nil, ""], do: warn_unconfigured_once()
     {:ok, %{options: options, events: [], timer: nil, closed: false}}
   end
 
@@ -134,11 +215,15 @@ defmodule Molecule.Analytics.PostHog do
 
   def handle_call({:capture, event}, _, s) do
     if s.options[:token] in [nil, ""] do
+      warn_unconfigured_once()
       {:reply, :ok, s}
     else
       interval = s.options[:flush_interval] || 10000
       timer = s.timer || if(interval > 0, do: :erlang.start_timer(interval, self(), :flush))
-      s = %{s | events: [event | s.events], timer: timer}
+      max_q = s.options[:max_queue_size] || @default_max_queue
+      events = [event | s.events]
+      events = if length(events) > max_q, do: Enum.take(events, max_q), else: events
+      s = %{s | events: events, timer: timer}
 
       if length(s.events) >= (s.options[:flush_at] || 20) do
         send(self(), :batch)
@@ -169,33 +254,52 @@ defmodule Molecule.Analytics.PostHog do
     }
 
     url = String.trim_trailing(s.options[:host], "/") <> "/batch/"
+    retries = Keyword.get(s.options, :retries, 3)
+    retry_delay = Keyword.get(s.options, :retry_delay_ms, 50)
+    payload = :zlib.gzip(Jason.encode!(data))
 
-    result =
-      case Molecule.Services.request(s.options,
-             method: :post,
-             url: url,
-             body: :zlib.gzip(Jason.encode!(data)),
-             headers: [{"content-encoding", "gzip"}, {"content-type", "application/json"}]
-           ) do
-        {:ok, _} -> :ok
-        error -> error
-      end
-
+    result = post_with_retries(s.options, url, payload, retries, retry_delay, 0)
     {result, %{s | timer: nil, events: []}}
+  end
+
+  defp post_with_retries(opts, url, payload, max_retries, base_delay, attempt) do
+    case Molecule.Services.request(opts,
+           method: :post,
+           url: url,
+           body: payload,
+           headers: [{"content-encoding", "gzip"}, {"content-type", "application/json"}]
+         ) do
+      {:ok, _} ->
+        :ok
+
+      {:error, {:http, status}} when status in 400..499 and status != 429 ->
+        {:error, {:http, status}}
+
+      _error when attempt < max_retries ->
+        if base_delay > 0, do: Process.sleep(base_delay * trunc(:math.pow(2, attempt)))
+        post_with_retries(opts, url, payload, max_retries, base_delay, attempt + 1)
+
+      error ->
+        error
+    end
   end
 
   @impl true
   def identify(opts, user) do
-    set =
-      Map.merge(
-        Map.new(Map.take(user, [:email, :name]), fn {k, v} -> {to_string(k), v} end),
-        user[:traits] || %{}
-      )
+    base =
+      %{}
+      |> then(fn m -> if user[:email] != nil, do: Map.put(m, "email", user[:email]), else: m end)
+      |> then(fn m -> if user[:name] != nil, do: Map.put(m, "name", user[:name]), else: m end)
+
+    traits =
+      (user[:traits] || %{})
+      |> Enum.reject(fn {_, v} -> is_nil(v) end)
+      |> Map.new(fn {k, v} -> {to_string(k), v} end)
 
     track(opts, %{
       name: "$identify",
       userId: user.userId,
-      properties: %{"$set" => set, "$set_once" => %{}}
+      properties: %{"$set" => Map.merge(base, traits), "$set_once" => %{}}
     })
   end
 
@@ -226,7 +330,7 @@ defmodule Molecule.Analytics.PostHog do
   def group(opts, id, traits) do
     kind =
       if is_list(opts),
-        do: opts[:group_type] || System.get_env("POSTHOG_GROUP_TYPE", "company"),
+        do: env_or_default(opts[:group_type], "POSTHOG_GROUP_TYPE", @default_group_type),
         else: GenServer.call(opts, :group_type)
 
     track(opts, %{
@@ -236,18 +340,19 @@ defmodule Molecule.Analytics.PostHog do
     })
   end
 
+  defp enriched_properties(event) do
+    Map.merge(event[:properties] || %{}, %{
+      "$is_server" => true,
+      "$geoip_disable" => true,
+      "$lib" => "molecule-elixir"
+    })
+  end
+
   @impl true
   def track(pid, %{name: name} = event) when not is_list(pid) do
-    props =
-      Map.merge(event[:properties] || %{}, %{
-        "$is_server" => true,
-        "$geoip_disable" => true,
-        "$lib" => "molecule-elixir"
-      })
-
     entry = %{
       event: name,
-      properties: props,
+      properties: enriched_properties(event),
       distinct_id: event[:userId] || event[:anonymousId] || "anonymous",
       timestamp: event[:timestamp] || DateTime.utc_now(:millisecond),
       uuid: Ecto.UUID.generate()
@@ -262,11 +367,12 @@ defmodule Molecule.Analytics.PostHog do
         api_key: token,
         event: name,
         distinct_id: event[:userId] || event[:anonymousId] || "anonymous",
-        properties: Map.get(event, :properties, %{})
+        properties: enriched_properties(event),
+        uuid: Ecto.UUID.generate()
       }
 
       body = if event[:timestamp], do: Map.put(body, :timestamp, event.timestamp), else: body
-      host = opts[:host] || System.get_env("POSTHOG_HOST", "https://us.i.posthog.com")
+      host = env_or_default(opts[:host], "POSTHOG_HOST", @default_host)
 
       case Molecule.Services.request(opts,
              method: :post,
@@ -277,7 +383,9 @@ defmodule Molecule.Analytics.PostHog do
         error -> error
       end
     else
-      {:error, :unconfigured} -> :ok
+      {:error, :unconfigured} ->
+        warn_unconfigured_once()
+        :ok
     end
   end
 end

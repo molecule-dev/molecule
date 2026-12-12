@@ -1,8 +1,21 @@
 defmodule Molecule.Database.SQLStore do
   @moduledoc "Bound-parameter CRUD for SQLite, PostgreSQL and MySQL. Identifiers are checked before quoting."
   @behaviour Molecule.Database.Store
-  alias Molecule.Database.{PostgreSQL, MySQL, SQLite, EctoPool}
+  alias Molecule.Database.{Dialects, PostgreSQL, MySQL, SQLite, EctoPool}
   @operators "=, !=, >, <, >=, <=, in, not_in, like, ilike, is_null, is_not_null"
+
+  def clear_schema_cache do
+    for {k, _} <- :persistent_term.get(), match?({__MODULE__, :gen_id, _, _}, k) do
+      :persistent_term.erase(k)
+    end
+
+    :ok
+  end
+
+  defp dialect_for(PostgreSQL), do: :postgresql
+  defp dialect_for(MySQL), do: :mysql
+  defp dialect_for(_), do: :sqlite
+
   defp identifier(repo, name) do
     unless is_binary(name) and Regex.match?(~r/\A[a-zA-Z_][a-zA-Z0-9_-]*\z/, name),
       do: raise(ArgumentError, "Invalid SQL identifier: #{name}")
@@ -14,13 +27,14 @@ defmodule Molecule.Database.SQLStore do
   defp run(repo, statement, values) do
     sql =
       if repo == PostgreSQL do
-        [first | rest] = String.split(statement, "?")
-        first <> Enum.join(Enum.with_index(rest, fn part, i -> "$#{i + 1}" <> part end))
+        Dialects.qmarks_to_dollars(statement)
       else
         statement
       end
 
-    EctoPool.query(repo, sql, values)
+    dialect = dialect_for(repo)
+    coerced = Enum.map(values, &Dialects.coerce_param(dialect, &1))
+    EctoPool.query(repo, sql, coerced)
   end
 
   defp placeholders(values), do: Enum.map_join(values, ", ", fn _ -> "?" end)
@@ -63,8 +77,16 @@ defmodule Molecule.Database.SQLStore do
             do: "%" <> String.replace(to_string(v), ~r/[%_\\]/, &("\\" <> &1)) <> "%",
             else: v
 
-        escape = if repo == MySQL, do: "\\\\", else: "\\"
-        {"LOWER(#{field}) LIKE LOWER(?) ESCAPE '#{escape}'", [value]}
+        cond do
+          repo == PostgreSQL and op == "ilike" ->
+            {"#{field} ILIKE ? ESCAPE '\\'", [value]}
+
+          repo == MySQL ->
+            {"LOWER(#{field}) LIKE LOWER(?) ESCAPE '\\\\'", [value]}
+
+          true ->
+            {"LOWER(#{field}) LIKE LOWER(?) ESCAPE '\\'", [value]}
+        end
 
       op == "is_null" ->
         {"#{field} IS NULL", []}
@@ -80,7 +102,13 @@ defmodule Molecule.Database.SQLStore do
 
   defp by_id(id), do: [%{"field" => "id", "operator" => "=", "value" => id}]
   @impl true
-  def find_by_id(repo, table, id), do: find_one(repo, table, by_id(id))
+  def find_by_id(repo, table, id) do
+    find_one(repo, table, by_id(id))
+  rescue
+    e ->
+      if pg_invalid_text_rep?(repo, e), do: nil, else: reraise(e, __STACKTRACE__)
+  end
+
   @impl true
   def find_one(repo, table, conditions),
     do: List.first(find_many(repo, table, %{"where" => conditions, "limit" => 1}))
@@ -102,8 +130,8 @@ defmodule Molecule.Database.SQLStore do
       end)
 
     order = if ordering == "", do: "", else: " ORDER BY " <> ordering
-    limit = min(10_000, nonnegative(opts["limit"] || 10_000))
-    offset = nonnegative(opts["offset"] || 0)
+    limit = min(10_000, nonnegative(opts["limit"], 10_000))
+    offset = nonnegative(opts["offset"], 0)
 
     run(
       repo,
@@ -112,8 +140,23 @@ defmodule Molecule.Database.SQLStore do
     ).rows
   end
 
-  defp nonnegative(n) when is_number(n), do: max(0, floor(n))
-  defp nonnegative(n) when is_binary(n), do: nonnegative(String.to_integer(n))
+  defp nonnegative(nil, default), do: default
+  defp nonnegative(n, _default) when is_number(n), do: max(0, floor(n))
+
+  defp nonnegative(n, default) when is_binary(n) do
+    case Integer.parse(String.trim(n)) do
+      {int, ""} -> max(0, int)
+      _ -> default
+    end
+  end
+
+  defp nonnegative(_, default), do: default
+
+  defp pg_invalid_text_rep?(PostgreSQL, %{postgres: %{code: code}}),
+    do: to_string(code) in ["22P02", "invalid_text_representation"]
+
+  defp pg_invalid_text_rep?(_, _), do: false
+
   @impl true
   def count(repo, table, conditions) do
     {filter, args} = where(repo, conditions)
@@ -124,14 +167,28 @@ defmodule Molecule.Database.SQLStore do
     n
   end
 
-  defp generate_id?(SQLite, table) do
+  defp generate_id?(repo, table) do
+    key = {__MODULE__, :gen_id, repo, table}
+
+    case :persistent_term.get(key, :miss) do
+      :miss ->
+        val = compute_generate_id?(repo, table)
+        :persistent_term.put(key, val)
+        val
+
+      val ->
+        val
+    end
+  end
+
+  defp compute_generate_id?(SQLite, table) do
     case run(SQLite, "SELECT type, pk FROM pragma_table_info(?) WHERE name='id' LIMIT 1", [table]).rows do
       [] -> false
       [row] -> not (row["pk"] > 0 and String.upcase(row["type"]) == "INTEGER")
     end
   end
 
-  defp generate_id?(repo, table) do
+  defp compute_generate_id?(repo, table) do
     schema = if repo == MySQL, do: "DATABASE()", else: "current_schema()"
 
     run(
@@ -159,7 +216,8 @@ defmodule Molecule.Database.SQLStore do
   # Exqlite omits column metadata from DML results, including RETURNING *.
   defp mutation(SQLite, sql, args, table, _) do
     columns = SQLite.query!("SELECT * FROM #{identifier(SQLite, table)} LIMIT 0").columns
-    result = SQLite.query!(sql <> " RETURNING *", args)
+    coerced = Enum.map(args, &Dialects.coerce_param(:sqlite, &1))
+    result = SQLite.query!(sql <> " RETURNING *", coerced)
 
     row =
       case result.rows do
@@ -196,6 +254,11 @@ defmodule Molecule.Database.SQLStore do
   def update_by_id(repo, table, id, data) do
     {sql, args} = update(repo, table, by_id(id), data)
     mutation(repo, sql, args, table, id)
+  rescue
+    e ->
+      if pg_invalid_text_rep?(repo, e),
+        do: %{data: nil, affected: 0},
+        else: reraise(e, __STACKTRACE__)
   end
 
   @impl true
@@ -212,7 +275,15 @@ defmodule Molecule.Database.SQLStore do
   end
 
   @impl true
-  def delete_by_id(repo, table, id), do: delete_many(repo, table, by_id(id))
+  def delete_by_id(repo, table, id) do
+    delete_many(repo, table, by_id(id))
+  rescue
+    e ->
+      if pg_invalid_text_rep?(repo, e),
+        do: %{data: nil, affected: 0},
+        else: reraise(e, __STACKTRACE__)
+  end
+
   @impl true
   def delete_many(_, _, []),
     do:

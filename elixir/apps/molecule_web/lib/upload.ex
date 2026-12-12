@@ -37,8 +37,24 @@ defmodule MoleculeWeb.Upload do
 
     fn conn ->
       if Regex.match?(~r/^multipart\/form-data(?:\s*;|$)/i, RequestBody.content_type(conn)) do
-        storage = Map.fetch!(opts, "storage").()
-        parse(conn, opts, storage)
+        storage_result =
+          try do
+            {:ok, Map.fetch!(opts, "storage").()}
+          rescue
+            e ->
+              Molecule.Analytics.track_bond_failure(%{
+                bond: "middleware-body-parser-express",
+                operation: "storage",
+                error: %{name: inspect(e.__struct__)}
+              })
+
+              {:error, e}
+          end
+
+        case storage_result do
+          {:ok, storage} -> parse(conn, opts, storage)
+          {:error, e} -> RequestBody.error(conn, 503, "storageUnavailable", Exception.message(e))
+        end
       else
         RequestBody.error(
           conn,
@@ -72,14 +88,13 @@ defmodule MoleculeWeb.Upload do
       end)
     end
   catch
-    {:refusal, status, "uploads.error." <> _ = key, message} ->
+    {:refusal, status, key, message} when is_binary(key) and key != "" ->
+      full_key = if String.contains?(key, "."), do: key, else: "middleware.error." <> key
+
       conn
       |> put_status(status)
-      |> Phoenix.Controller.json(%{error: message, errorKey: key})
+      |> Phoenix.Controller.json(%{error: message, errorKey: full_key})
       |> halt()
-
-    {:refusal, status, key, message} ->
-      RequestBody.error(conn, status, key, message)
 
     :malformed ->
       RequestBody.refuse(conn, 400)
@@ -212,19 +227,42 @@ defmodule MoleculeWeb.Upload do
           {:error, {status, key, message}} when status in 400..499 ->
             throw({:refusal, status, key, message})
 
-          {:error, _} ->
+          {:error, reason} ->
+            Molecule.Analytics.track_bond_failure(%{
+              bond: "middleware-body-parser-express",
+              operation: "upload",
+              error: %{name: inspect(reason)}
+            })
+
             raise "Upload storage failed"
         end
       catch
         kind, reason ->
           discard(storage, saved)
           :erlang.raise(kind, reason, __STACKTRACE__)
+      after
+        File.rm(path)
       end
 
     save(rest, storage, field, [file | saved])
   end
 
-  defp discard({module, config}, files), do: Enum.each(files, &module.delete(config, &1))
+  defp discard({module, config}, files) do
+    Enum.each(files, fn file ->
+      try do
+        module.delete(config, file)
+      rescue
+        e ->
+          Molecule.Analytics.track_bond_failure(%{
+            bond: "middleware-body-parser-express",
+            operation: "cleanup",
+            error: %{name: inspect(e.__struct__)}
+          })
+
+          :ok
+      end
+    end)
+  end
 end
 
 defmodule MoleculeWeb.Upload.S3 do

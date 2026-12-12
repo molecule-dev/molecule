@@ -37,7 +37,7 @@ defmodule Molecule.Services do
   end
 
   def credential(opts, key) do
-    case opts[:token] || System.get_env(key) do
+    case opts[:token] || opts[:api_key] || System.get_env(key) do
       value when is_binary(value) and byte_size(value) > 0 -> {:ok, value}
       _ -> {:error, :unconfigured}
     end

@@ -1,8 +1,12 @@
 defmodule Molecule.Cache.Memcached do
-  @moduledoc "Memcached text client using Molecule's versioned key namespace."
+  @moduledoc "Memcached text client using Molecule's versioned key namespace, 30s version cache, persistent per-node sockets, and multi-get."
   use GenServer, restart: :transient
   use Molecule.Cache.Remote
-  @timeout 3000
+  require Logger
+
+  @default_timeout 3000
+  @version_ttl_ms 30_000
+  @default_max_value 67_108_864
 
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
 
@@ -26,31 +30,85 @@ defmodule Molecule.Cache.Memcached do
   end
 
   @impl true
-  def init(opts),
-    do:
-      {:ok,
-       {Ketama.new(servers(opts)), validate!(Keyword.get(opts, :key_prefix, "molecule:"), 128)}}
+  def init(opts) do
+    state = %{
+      ring: Ketama.new(servers(opts)),
+      namespace: validate!(Keyword.get(opts, :key_prefix, "molecule:"), 128),
+      timeout: Keyword.get(opts, :timeout, @default_timeout),
+      max_value: Keyword.get(opts, :max_value, @default_max_value),
+      version_cache: nil,
+      sockets: %{}
+    }
+
+    {:ok, state}
+  end
+
+  @impl true
+  def terminate(_reason, state) do
+    for {_, fd} <- state.sockets, do: :gen_tcp.close(fd)
+    :ok
+  end
 
   @impl true
   def get(server, key) do
     call(server, key, :get)
   rescue
-    RuntimeError -> :miss
+    e ->
+      Logger.warning("Memcached get failed for #{key}: #{Exception.message(e)}")
+      :miss
+  catch
+    :exit, reason ->
+      Logger.warning("Memcached get exited for #{key}: #{inspect(reason)}")
+      :miss
+  end
+
+  def get_many(server, keys) when is_list(keys) do
+    Enum.each(keys, &validate!(&1, 218))
+
+    if keys == [] do
+      %{}
+    else
+      case GenServer.call(resolve(server), {:get_many, keys}, 15_000) do
+        {:error, reason} ->
+          Logger.warning("Memcached get_many failed: #{inspect(reason)}")
+          %{}
+
+        result ->
+          result
+      end
+    end
+  catch
+    :exit, reason ->
+      Logger.warning("Memcached get_many exited: #{inspect(reason)}")
+      %{}
   end
 
   @impl true
   def has?(server, key), do: get(server, key) != :miss
+
   @impl true
   def delete(server, key) do
     call(server, key, :delete)
   rescue
-    RuntimeError -> false
+    e ->
+      Logger.warning("Memcached delete failed for #{key}: #{Exception.message(e)}")
+      false
+  catch
+    :exit, reason ->
+      Logger.warning("Memcached delete exited for #{key}: #{inspect(reason)}")
+      false
   end
 
   def invalidate_tag(server, tag) do
     call(server, tag, :invalidate)
   rescue
-    RuntimeError -> :ok
+    e ->
+      Logger.warning("Memcached invalidate_tag failed for #{tag}: #{Exception.message(e)}")
+      :ok
+  catch
+    :exit, reason ->
+      Logger.warning("Memcached invalidate_tag exited for #{tag}: #{inspect(reason)}")
+      :ok
   end
 
   def ping(server), do: call(server, "ping", :ping)
@@ -84,95 +142,199 @@ defmodule Molecule.Cache.Memcached do
   end
 
   @impl true
-  def handle_call({key, op}, _, {ring, namespace} = state) do
-    version_key = namespace <> "__version__"
+  def handle_call({:get_many, keys}, _, state) do
+    version_key = state.namespace <> "__version__"
 
-    result =
+    {result, next_state} =
+      try do
+        {ver, state} = cached_version(state, version_key)
+        prefix = state.namespace <> "v#{ver}:"
+        full_by_key = Map.new(keys, fn k -> {prefix <> k, k} end)
+        groups = Enum.group_by(Map.keys(full_by_key), &Ketama.select(state.ring, &1))
+
+        {found, state} =
+          Enum.reduce(groups, {%{}, state}, fn {node, node_keys}, {acc, st} ->
+            {raw_map, st} = read_many_on_node(st, node, node_keys)
+
+            decoded =
+              Enum.reduce(raw_map, acc, fn {fk, raw}, m ->
+                case Map.get(full_by_key, fk) do
+                  nil -> m
+                  orig -> Map.put(m, orig, Molecule.Cache.decode(raw))
+                end
+              end)
+
+            {decoded, st}
+          end)
+
+        {found, state}
+      rescue
+        _ -> {{:error, :protocol_error}, drop_all_sockets(state)}
+      end
+
+    {:reply, result, next_state}
+  end
+
+  def handle_call({key, op}, _, state) do
+    version_key = state.namespace <> "__version__"
+
+    {result, next_state} =
       try do
         if op == :ping do
-          read(ring, "__molecule_readiness_probe__")
-          :ok
+          {_val, st} = read(state, "__molecule_readiness_probe__")
+          {:ok, st}
         else
-          version = version(ring, version_key)
-          perform(ring, namespace <> "v#{version}:", key, op, {version_key, version})
+          {ver, st} = cached_version(state, version_key)
+          perform(st, st.namespace <> "v#{ver}:", key, op, {version_key, ver})
         end
       rescue
-        _ -> {:error, :protocol_error}
-      after
-        for {_, fd} <- Process.delete(:cache_sockets) || %{}, do: :gen_tcp.close(fd)
+        _ -> {{:error, :protocol_error}, drop_all_sockets(state)}
       end
 
-    {:reply, result, state}
+    {:reply, result, next_state}
   end
 
-  defp socket(ring, key) do
-    {host, port} = node = Ketama.select(ring, key)
-    sockets = Process.get(:cache_sockets, %{})
-
-    sockets[node] ||
-      case :gen_tcp.connect(
-             String.to_charlist(host),
-             port,
-             [:binary, active: false, packet: :line, send_timeout: @timeout],
-             @timeout
-           ) do
-        {:ok, fd} ->
-          Process.put(:cache_sockets, Map.put(sockets, node, fd))
-          fd
-
-        {:error, reason} ->
-          raise "Memcached unavailable: #{reason}"
-      end
+  defp drop_all_sockets(state) do
+    for {_, fd} <- state.sockets, do: :gen_tcp.close(fd)
+    %{state | sockets: %{}}
   end
 
-  defp version(ring, key) do
-    case read(ring, key) do
-      :miss ->
-        if store(ring, "add", key, "1", 0) do
-          1
-        else
-          {:ok, n} = read(ring, key)
-          version_number(n)
-        end
+  defp drop_socket(state, node) do
+    case Map.pop(state.sockets, node) do
+      {nil, _} ->
+        state
 
-      {:ok, n} ->
-        version_number(n)
+      {fd, rest} ->
+        :gen_tcp.close(fd)
+        %{state | sockets: rest}
     end
   end
 
+  defp ensure_socket(state, node) do
+    case Map.get(state.sockets, node) do
+      fd when is_port(fd) ->
+        {fd, state}
+
+      nil ->
+        {host, port} = node
+
+        case :gen_tcp.connect(
+               String.to_charlist(host),
+               port,
+               [:binary, active: false, packet: :line, send_timeout: state.timeout],
+               state.timeout
+             ) do
+          {:ok, fd} ->
+            {fd, put_in(state.sockets[node], fd)}
+
+          {:error, reason} ->
+            raise "Memcached unavailable: #{reason}"
+        end
+    end
+  end
+
+  defp with_node_socket(state, node, fun) do
+    {fd, state} = ensure_socket(state, node)
+
+    try do
+      fun.(fd, state)
+    rescue
+      _ ->
+        # Reconnect once on stale/closed persistent socket
+        state = drop_socket(state, node)
+        {fd2, state} = ensure_socket(state, node)
+        fun.(fd2, state)
+    end
+  end
+
+  defp cached_version(state, version_key) do
+    now = System.monotonic_time(:millisecond)
+
+    case state.version_cache do
+      {ver, fetched_at} when now - fetched_at < @version_ttl_ms ->
+        {ver, state}
+
+      _ ->
+        {ver, st} = fetch_version(state, version_key)
+        {ver, %{st | version_cache: {ver, now}}}
+    end
+  end
+
+  defp fetch_version(state, key) do
+    case read(state, key) do
+      {:miss, st} ->
+        case store(st, "add", key, "1", 0) do
+          {true, st2} ->
+            {1, st2}
+
+          {false, st2} ->
+            case read(st2, key) do
+              {{:ok, n}, st3} -> {version_number(n), st3}
+              {_, st3} -> {1, st3}
+            end
+        end
+
+      {{:ok, n}, st} ->
+        {version_number(n), st}
+    end
+  rescue
+    e ->
+      Logger.warning("Memcached version read failed, falling back to 1: #{Exception.message(e)}")
+      {1, state}
+  end
+
   defp version_number(n) do
-    case Integer.parse(n) do
+    case Integer.parse(String.trim(n)) do
       {v, _} when v > 0 -> v
       _ -> 1
     end
   end
 
-  defp perform(ring, _, _, :clear, {version_key, version}) do
-    socket = socket(ring, version_key)
-    :ok = :gen_tcp.send(socket, ["incr ", version_key, " 1\r\n"])
+  defp perform(state, _, _, :clear, {version_key, version}) do
+    node = Ketama.select(state.ring, version_key)
 
-    case :gen_tcp.recv(socket, 0, @timeout) do
-      {:ok, "NOT_FOUND\r\n"} -> store(ring, "add", version_key, Integer.to_string(version + 1), 0)
-      {:ok, reply} -> true = String.to_integer(String.trim(reply)) > 0
-    end
+    {new_ver, st} =
+      with_node_socket(state, node, fn fd, st ->
+        :ok = :gen_tcp.send(fd, ["incr ", version_key, " 1\r\n"])
 
-    :ok
+        case :gen_tcp.recv(fd, 0, st.timeout) do
+          {:ok, "NOT_FOUND\r\n"} ->
+            next = version + 1
+            {_ok, st2} = store(st, "add", version_key, Integer.to_string(next), 0)
+            {next, st2}
+
+          {:ok, reply} ->
+            v = String.to_integer(String.trim(reply))
+            true = v > 0
+            {v, st}
+        end
+      end)
+
+    now = System.monotonic_time(:millisecond)
+    {:ok, %{st | version_cache: {new_ver, now}}}
   end
 
-  defp perform(socket, prefix, tag, :invalidate, _) do
+  defp perform(state, prefix, tag, :invalidate, _) do
     log = prefix <> "_tag:" <> tag
+    {members, st} = lines(state, log)
 
-    for member <- lines(socket, log),
-        String.starts_with?(member, prefix),
-        do: request(socket, member, :delete)
+    st =
+      Enum.reduce(members, st, fn member, acc ->
+        if String.starts_with?(member, prefix) do
+          {_deleted, acc2} = request(acc, member, :delete)
+          acc2
+        else
+          acc
+        end
+      end)
 
-    request(socket, log, :delete)
-    :ok
+    {_deleted, st} = request(st, log, :delete)
+    {:ok, st}
   end
 
-  defp perform(socket, prefix, key, :get, _), do: request(socket, prefix <> key, :get)
+  defp perform(state, prefix, key, :get, _), do: request(state, prefix <> key, :get)
 
-  defp perform(socket, prefix, key, op, _) do
+  defp perform(state, prefix, key, op, _) do
     full = prefix <> key
     index = prefix <> "_tags:" <> key
     validate!(index, 250)
@@ -182,102 +344,160 @@ defmodule Molecule.Cache.Memcached do
       _ -> :ok
     end
 
-    for tag <- lines(socket, index) do
-      log = prefix <> "_tag:" <> tag
+    {existing_tags, st} = lines(state, index)
 
-      case Enum.reject(lines(socket, log), &(&1 == full)) do
-        [] -> request(socket, log, :delete)
-        rest -> request(socket, log, {:set, Enum.join(rest, "\n") <> "\n", 0})
-      end
-    end
+    st =
+      Enum.reduce(existing_tags, st, fn tag, acc ->
+        log = prefix <> "_tag:" <> tag
+        {log_lines, acc2} = lines(acc, log)
 
-    request(socket, index, :delete)
+        case Enum.reject(log_lines, &(&1 == full)) do
+          [] ->
+            {_, acc3} = request(acc2, log, :delete)
+            acc3
+
+          rest ->
+            {_, acc3} = request(acc2, log, {:set, Enum.join(rest, "\n") <> "\n", 0})
+            acc3
+        end
+      end)
+
+    {_, st} = request(st, index, :delete)
 
     case op do
       :delete ->
-        request(socket, full, :delete)
+        request(st, full, :delete)
 
       {:set, value, ttl, tags} ->
-        request(socket, full, {:set, value, ttl})
+        {:ok, st} = request(st, full, {:set, value, ttl})
 
-        for tag <- tags do
-          log = prefix <> "_tag:" <> tag
+        st =
+          Enum.reduce(tags, st, fn tag, acc ->
+            log = prefix <> "_tag:" <> tag
+            {ok1, acc1} = store(acc, "append", log, full <> "\n", 0)
 
-          unless store(socket, "append", log, full <> "\n", 0) or
-                   store(socket, "add", log, full <> "\n", 0) do
-            true = store(socket, "append", log, full <> "\n", 0)
+            if ok1 do
+              acc1
+            else
+              {ok2, acc2} = store(acc1, "add", log, full <> "\n", 0)
+
+              if ok2 do
+                acc2
+              else
+                {true, acc3} = store(acc2, "append", log, full <> "\n", 0)
+                acc3
+              end
+            end
+          end)
+
+        st =
+          if tags != [] do
+            {:ok, st2} = request(st, index, {:set, Enum.join(tags, "\n") <> "\n", ttl})
+            st2
+          else
+            st
           end
-        end
 
-        if tags != [], do: request(socket, index, {:set, Enum.join(tags, "\n") <> "\n", ttl})
-        :ok
+        {:ok, st}
     end
   end
 
-  defp lines(socket, key) do
-    case read(socket, key) do
-      :miss -> []
-      {:ok, raw} -> raw |> String.replace(<<92, 10>>, "\n") |> String.split("\n", trim: true)
+  defp lines(state, key) do
+    case read(state, key) do
+      {:miss, st} -> {[], st}
+      {{:ok, raw}, st} -> {String.split(raw, "\n", trim: true), st}
     end
   end
 
-  defp store(ring, command, key, value, ttl) do
-    socket = socket(ring, key)
-    value = String.replace(value, "\n", <<92, 10>>)
+  defp store(state, command, key, value, ttl) do
     validate!(key, 250)
+    node = Ketama.select(state.ring, key)
 
-    :ok =
-      :gen_tcp.send(socket, ["#{command} #{key} 0 #{ttl} #{byte_size(value)}\r\n", value, "\r\n"])
+    with_node_socket(state, node, fn fd, st ->
+      :ok =
+        :gen_tcp.send(fd, ["#{command} #{key} 0 #{ttl} #{byte_size(value)}\r\n", value, "\r\n"])
 
-    case :gen_tcp.recv(socket, 0, @timeout) do
-      {:ok, "STORED\r\n"} -> true
-      {:ok, "NOT_STORED\r\n"} -> false
-    end
+      case :gen_tcp.recv(fd, 0, st.timeout) do
+        {:ok, "STORED\r\n"} -> {true, st}
+        {:ok, "NOT_STORED\r\n"} -> {false, st}
+      end
+    end)
   end
 
-  defp read(ring, key) do
-    socket = socket(ring, key)
+  defp read(state, key) do
     validate!(key, 250)
-    :ok = :gen_tcp.send(socket, ["get ", key, "\r\n"])
+    node = Ketama.select(state.ring, key)
 
-    case :gen_tcp.recv(socket, 0, @timeout) do
+    with_node_socket(state, node, fn fd, st ->
+      :ok = :gen_tcp.send(fd, ["get ", key, "\r\n"])
+
+      case :gen_tcp.recv(fd, 0, st.timeout) do
+        {:ok, "END\r\n"} ->
+          {:miss, st}
+
+        {:ok, "VALUE " <> header} ->
+          [^key, _, size] = String.split(header)
+          len = String.to_integer(size)
+          true = len >= 0 and len <= st.max_value
+          :ok = :inet.setopts(fd, packet: :raw)
+
+          {:ok, <<value::binary-size(len), "\r\nEND\r\n">>} =
+            :gen_tcp.recv(fd, len + 7, st.timeout)
+
+          :ok = :inet.setopts(fd, packet: :line)
+          {{:ok, value}, st}
+      end
+    end)
+  end
+
+  defp read_many_on_node(state, node, keys) do
+    Enum.each(keys, &validate!(&1, 250))
+
+    with_node_socket(state, node, fn fd, st ->
+      :ok = :gen_tcp.send(fd, ["get ", Enum.join(keys, " "), "\r\n"])
+      {collect_multi(fd, st, %{}), st}
+    end)
+  end
+
+  defp collect_multi(fd, st, acc) do
+    case :gen_tcp.recv(fd, 0, st.timeout) do
       {:ok, "END\r\n"} ->
-        :miss
+        acc
 
       {:ok, "VALUE " <> header} ->
-        [^key, _, size] = String.split(header)
+        [key, _, size] = String.split(header)
         len = String.to_integer(size)
-        true = len in 0..1_048_576
-        :ok = :inet.setopts(socket, packet: :raw)
-
-        {:ok, <<value::binary-size(len), "\r\nEND\r\n">>} =
-          :gen_tcp.recv(socket, len + 7, @timeout)
-
-        :ok = :inet.setopts(socket, packet: :line)
-        {:ok, value}
+        true = len >= 0 and len <= st.max_value
+        :ok = :inet.setopts(fd, packet: :raw)
+        {:ok, <<value::binary-size(len), "\r\n">>} = :gen_tcp.recv(fd, len + 2, st.timeout)
+        :ok = :inet.setopts(fd, packet: :line)
+        collect_multi(fd, st, Map.put(acc, key, value))
     end
   end
 
-  defp request(socket, key, :get) do
-    case read(socket, key) do
-      :miss -> :miss
-      {:ok, raw} -> {:ok, Molecule.Cache.decode(raw)}
+  defp request(state, key, :get) do
+    case read(state, key) do
+      {:miss, st} -> {:miss, st}
+      {{:ok, raw}, st} -> {{:ok, Molecule.Cache.decode(raw)}, st}
     end
   end
 
-  defp request(ring, key, :delete) do
-    socket = socket(ring, key)
+  defp request(state, key, :delete) do
     validate!(key, 250)
-    :ok = :gen_tcp.send(socket, ["delete ", key, "\r\n"])
+    node = Ketama.select(state.ring, key)
 
-    case :gen_tcp.recv(socket, 0, @timeout) do
-      {:ok, "DELETED\r\n"} -> true
-      {:ok, "NOT_FOUND\r\n"} -> false
-    end
+    with_node_socket(state, node, fn fd, st ->
+      :ok = :gen_tcp.send(fd, ["delete ", key, "\r\n"])
+
+      case :gen_tcp.recv(fd, 0, st.timeout) do
+        {:ok, "DELETED\r\n"} -> {true, st}
+        {:ok, "NOT_FOUND\r\n"} -> {false, st}
+      end
+    end)
   end
 
-  defp request(socket, key, {:set, value, ttl}) do
-    true = store(socket, "set", key, value, ttl)
-    :ok
+  defp request(state, key, {:set, value, ttl}) do
+    {true, st} = store(state, "set", key, value, ttl)
+    {:ok, st}
   end
 end

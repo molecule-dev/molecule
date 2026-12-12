@@ -2,10 +2,10 @@ defmodule MoleculeWeb.OAuthController do
   use Phoenix.Controller, formats: [:json]
   alias Molecule.{OAuth, Bond}
   alias MoleculeWeb.Security
-  plug(:limit when action in [:login])
+  plug(:limit when action in [:login, :authorize])
 
   defp limit(conn, _),
-    do: Molecule.RateLimit.call(conn, key_prefix: "oauth:", max: 20, window_ms: 60_000)
+    do: Molecule.RateLimit.call(conn, key_prefix: "oauth:", max: 60, window_ms: 900_000)
 
   defp name(conn, key), do: if(Security.secure?(conn), do: "__Host-" <> key, else: key)
 
@@ -88,7 +88,8 @@ defmodule MoleculeWeb.OAuthController do
 
     if Bond.bonded?("oauth", body["server"]) do
       {redirect, conn} = take(conn, "oauth_redirect")
-      verify(conn, body, proof || body["codeVerifier"], redirect_uri(redirect))
+      decoded_redirect = if is_binary(redirect), do: URI.decode(redirect), else: nil
+      verify(conn, body, proof || body["codeVerifier"], redirect_uri(decoded_redirect))
     else
       error(conn, 400, "oauthServerNotConfigured", body["server"])
     end
@@ -98,7 +99,7 @@ defmodule MoleculeWeb.OAuthController do
     case OAuth.verify(body["server"], body["code"], proof, uri) do
       %{oauthId: id, oauthServer: server} = profile
       when is_binary(id) and id != "" and is_binary(server) and server != "" ->
-        case Molecule.Accounts.OAuth.login(profile) do
+        case Molecule.Accounts.OAuth.login(profile, body["deviceName"]) do
           {:ok, {user, token}} -> conn |> Security.cookies(token) |> json(%{props: user})
           {:error, {status, reason}} -> error(conn, status, reason)
         end

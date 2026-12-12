@@ -244,13 +244,19 @@ defmodule Molecule.Weather.OpenWeather do
           "OpenWeather API key is not configured. Set OPENWEATHER_API_KEY or pass `apiKey` to createProvider()."
         )
 
-    Forecast.fetch(opts, "OpenWeather", url <> "/onecall",
-      lat: loc["lat"],
-      lon: loc["lon"],
-      appid: key,
-      units: "metric",
-      exclude: exclude
-    )
+    try do
+      Forecast.fetch(opts, "OpenWeather", url <> "/onecall",
+        lat: loc["lat"],
+        lon: loc["lon"],
+        appid: key,
+        units: "metric",
+        exclude: exclude
+      )
+    rescue
+      e ->
+        msg = Exception.message(e) |> String.replace(key, "[REDACTED]")
+        reraise RuntimeError, [message: msg], __STACKTRACE__
+    end
   end
 
   defp map(row, daily) do

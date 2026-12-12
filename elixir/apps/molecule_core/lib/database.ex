@@ -90,6 +90,8 @@ defmodule Molecule.Database do
   def query(text, values \\ []), do: invoke(pool(), :query, [text, values])
   def connect, do: invoke(pool(), :connect, [])
   def close, do: invoke(pool(), :close, [])
+  def stats, do: invoke(pool(), :stats, [])
+  def sql_capabilities, do: invoke(pool(), :sql_capabilities, [])
   def active_transaction, do: Process.get({__MODULE__, :transaction})
 
   def transactional? do
@@ -193,7 +195,8 @@ defmodule Molecule.Database do
                  {2_026_121_218, Molecule.Database.PreferencesMigration},
                  {2_026_121_219, Molecule.Database.DeviceMigration},
                  {2_026_121_220, Molecule.Database.StreakMigration},
-                 {2_026_121_221, Molecule.Database.LeaderboardMigration}
+                 {2_026_121_221, Molecule.Database.LeaderboardMigration},
+                 {2_026_121_222, Molecule.Database.UserProfileMigration}
                ],
                d,
                o

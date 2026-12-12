@@ -26,13 +26,19 @@ defmodule Molecule.AITest do
     assert events =
              [
                %{type: "text", content: "answer"},
-               %{type: "done", usage: %{inputTokens: 2, outputTokens: 3}}
+               %{
+                 type: "done",
+                 usage: %{inputTokens: 2, outputTokens: 3},
+                 provider: %{requestId: req_id}
+               }
              ] =
              AI.chat("anthropic", %{maxTokens: 12, messages: [%{role: "user", content: "sample"}]})
              |> Enum.to_list()
 
+    assert is_binary(req_id) and req_id != ""
     {json, 0} = System.cmd("node", [Path.expand("../../../reference/anthropic.mjs", __DIR__)])
-    assert Jason.decode!(Jason.encode!(events)) == Jason.decode!(json)
+    normalized = Enum.map(events, &Map.delete(&1, :provider))
+    assert Jason.decode!(Jason.encode!(normalized)) == Jason.decode!(json)
   end
 
   test "named compatible providers use a normalized usage envelope" do

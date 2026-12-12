@@ -92,6 +92,17 @@ defmodule Molecule.Email.Sendmail do
     entity |> put_elem(2, headers) |> :mimemail.encode() |> String.replace("\r\n", "\n")
   end
 
+  defp signal_name(1), do: "SIGHUP"
+  defp signal_name(2), do: "SIGINT"
+  defp signal_name(3), do: "SIGQUIT"
+  defp signal_name(6), do: "SIGABRT"
+  defp signal_name(9), do: "SIGKILL"
+  defp signal_name(11), do: "SIGSEGV"
+  defp signal_name(13), do: "SIGPIPE"
+  defp signal_name(14), do: "SIGALRM"
+  defp signal_name(15), do: "SIGTERM"
+  defp signal_name(n), do: "SIG#{n}"
+
   defp os_error(code),
     do: raise(Error, code: code, message: "Sendmail could not be started (#{code}).")
 
@@ -113,8 +124,15 @@ defmodule Molecule.Email.Sendmail do
       File.write!(file, data, [:exclusive])
       # Pass only positional arguments to the fixed program and close stdin at EOF.
       case System.cmd("/bin/sh", ["-c", ~S(exec "$@" < "$0" >/dev/null 2>&1), file, path | args]) do
-        {_, 0} -> :ok
-        {_, n} -> raise Error, message: "Sendmail exited with status #{n}."
+        {_, 0} ->
+          :ok
+
+        {_, n} when n > 128 ->
+          sig = signal_name(n - 128)
+          raise Error, message: "Sendmail was terminated by #{sig}."
+
+        {_, n} ->
+          raise Error, message: "Sendmail exited with status #{n}."
       end
     after
       File.rm(file)
