@@ -27,3 +27,4 @@ export 'src/rows.dart';
 export 'src/learning.dart';
 export 'src/transport.dart';
 export 'src/video_timeline.dart';
+export 'src/mixer.dart';

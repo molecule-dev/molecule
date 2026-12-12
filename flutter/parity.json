@@ -5592,70 +5592,175 @@
       "source": "packages/app/features/feature-audio-effects-rack-angular",
       "sourceSha256": "eb720df86b4bb8b6f908923d528a5121d889ea42813140b8ab7195fb6df47ec5",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/mixer.dart",
+        "packages/molecule_features/lib/src/effect_tokens.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/mixer_test.dart",
+          "case": "effects rack checks all ten parameter groups and reorders without mutation"
+        },
+        {
+          "path": "packages/molecule_features/test/mixer_test.dart",
+          "case": "effects rack controls bypass, parameters, insertion, removal and drag order"
+        }
+      ]
     },
     "@molecule/app-feature-audio-effects-rack-react": {
       "group": "features",
       "source": "packages/app/features/audio-effects-rack-react",
       "sourceSha256": "045acc33b7552df518104bc653a744f14d1e50de3a6d24ef9e7f97856c360588",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/mixer.dart",
+        "packages/molecule_features/lib/src/effect_tokens.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/mixer_test.dart",
+          "case": "effects rack checks all ten parameter groups and reorders without mutation"
+        },
+        {
+          "path": "packages/molecule_features/test/mixer_test.dart",
+          "case": "effects rack controls bypass, parameters, insertion, removal and drag order"
+        }
+      ]
     },
     "@molecule/app-feature-audio-effects-rack-solid": {
       "group": "features",
       "source": "packages/app/features/feature-audio-effects-rack-solid",
       "sourceSha256": "565639b8bbc20a5d4ce1b76223047cb9cc58c23d8853bbd45e81a857ef6e43ef",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/mixer.dart",
+        "packages/molecule_features/lib/src/effect_tokens.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/mixer_test.dart",
+          "case": "effects rack checks all ten parameter groups and reorders without mutation"
+        },
+        {
+          "path": "packages/molecule_features/test/mixer_test.dart",
+          "case": "effects rack controls bypass, parameters, insertion, removal and drag order"
+        }
+      ]
     },
     "@molecule/app-feature-audio-effects-rack-svelte": {
       "group": "features",
       "source": "packages/app/features/feature-audio-effects-rack-svelte",
       "sourceSha256": "ccc9bbb17eaa41328f3a4e735fbefdeb73d24a004dacb144bb486fbbdc013f04",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/mixer.dart",
+        "packages/molecule_features/lib/src/effect_tokens.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/mixer_test.dart",
+          "case": "effects rack checks all ten parameter groups and reorders without mutation"
+        },
+        {
+          "path": "packages/molecule_features/test/mixer_test.dart",
+          "case": "effects rack controls bypass, parameters, insertion, removal and drag order"
+        }
+      ]
     },
     "@molecule/app-feature-audio-effects-rack-vue": {
       "group": "features",
       "source": "packages/app/features/feature-audio-effects-rack-vue",
       "sourceSha256": "5c961a720be3aa87ec0cbbd3dc0ba623fa0220882a939cd55505a82d8c6609d2",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/mixer.dart",
+        "packages/molecule_features/lib/src/effect_tokens.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/mixer_test.dart",
+          "case": "effects rack checks all ten parameter groups and reorders without mutation"
+        },
+        {
+          "path": "packages/molecule_features/test/mixer_test.dart",
+          "case": "effects rack controls bypass, parameters, insertion, removal and drag order"
+        }
+      ]
     },
     "@molecule/app-feature-audio-mixer-angular": {
       "group": "features",
       "source": "packages/app/features/feature-audio-mixer-angular",
       "sourceSha256": "6fe2e261dbef7eb4a0937949d2fb98d71858a361a8fce0652a739bad4c33290a",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/mixer.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/mixer_test.dart",
+          "case": "audio mixer isolates sends, pan, level, mute and master solo changes"
+        }
+      ]
     },
     "@molecule/app-feature-audio-mixer-react": {
       "group": "features",
       "source": "packages/app/features/audio-mixer-react",
       "sourceSha256": "ca4ebc7e2b5bcc53c78d7a65cbbbd519fb4254a194eeb5a8ef4cd615a8c82475",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/mixer.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/mixer_test.dart",
+          "case": "audio mixer isolates sends, pan, level, mute and master solo changes"
+        }
+      ]
     },
     "@molecule/app-feature-audio-mixer-solid": {
       "group": "features",
       "source": "packages/app/features/feature-audio-mixer-solid",
       "sourceSha256": "57408355cecb7112ea0c095810ef3d1a20cee586394e51cd665c7b5deba5c666",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/mixer.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/mixer_test.dart",
+          "case": "audio mixer isolates sends, pan, level, mute and master solo changes"
+        }
+      ]
     },
     "@molecule/app-feature-audio-mixer-svelte": {
       "group": "features",
       "source": "packages/app/features/feature-audio-mixer-svelte",
       "sourceSha256": "24aefb209fbbcec373589f492ee459311dcbf6456973e92eae236b34ff6a3cd5",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/mixer.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/mixer_test.dart",
+          "case": "audio mixer isolates sends, pan, level, mute and master solo changes"
+        }
+      ]
     },
     "@molecule/app-feature-audio-mixer-vue": {
       "group": "features",
       "source": "packages/app/features/feature-audio-mixer-vue",
       "sourceSha256": "9bdf063b92bc8b5e679ccbae622e9520d61440afe908650bfb36d12fba55b068",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/mixer.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/mixer_test.dart",
+          "case": "audio mixer isolates sends, pan, level, mute and master solo changes"
+        }
+      ]
     },
     "@molecule/app-feature-audio-waveform-angular": {
       "group": "features",

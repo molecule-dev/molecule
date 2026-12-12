@@ -3046,6 +3046,7 @@ jobs:
       - run: node scripts/sync-icons.mjs --check
       - run: node scripts/sync-oauth.mjs --check
       - run: node scripts/sync-badges.mjs --check
+      - run: node scripts/sync-effects.mjs --check
       - run: node scripts/sync-fonts.mjs --check
       - run: node scripts/sync-locales.mjs --check
       - run: node scripts/sync-formats.mjs --check
