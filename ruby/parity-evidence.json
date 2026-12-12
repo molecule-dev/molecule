@@ -4366,5 +4366,31 @@
         "case": "ClassifiersTest#test_openai"
       }
     ]
+  },
+  "@molecule/api-entitlements": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/entitlements.rb",
+      "lib/molecule/entitlements/gate.rb",
+      "lib/molecule/entitlements/plans.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/entitlements_test.rb",
+        "case": "EntitlementsTest#test_tiers"
+      }
+    ]
+  },
+  "@molecule/api-process-lifecycle": {
+    "status": "verified",
+    "implementation": ["lib/molecule/process_lifecycle.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/process_lifecycle_test.rb",
+        "case": "ProcessLifecycleTest#test_registrations"
+      }
+    ]
   }
 }

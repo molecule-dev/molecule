@@ -3044,7 +3044,7 @@
       "@molecule/api-i18n",
       "@molecule/api-rate-limit"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-equity-prices": {
     "group": "core",
@@ -3324,7 +3324,7 @@
     "version": "1.2.1",
     "sha256": "dac2a766131dacffb32b33ca84c0fa36e544b9c1a86079f1564eb8bfdf91cbf7",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-project-archive": {
     "group": "core",
