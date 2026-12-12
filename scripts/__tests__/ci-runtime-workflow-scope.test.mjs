@@ -28,6 +28,15 @@ const RUNTIME_WORKFLOWS = [
       'packages/api/infrastructure/server-default-nestjs/**',
     ],
   },
+  {
+    file: 'fastify-runtime.yml',
+    mustIncludePaths: [
+      '.github/workflows/fastify-runtime.yml',
+      'scripts/test-fastify-runtime.mjs',
+      'packages/api/infrastructure/bonds-default-fastify/**',
+      'packages/api/infrastructure/server-default-fastify/**',
+    ],
+  },
 ]
 
 describe('runtime conformance workflow scoping and timeouts', () => {
