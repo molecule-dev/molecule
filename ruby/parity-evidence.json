@@ -2946,7 +2946,7 @@
   },
   "@molecule/api-uptime": {
     "status": "verified",
-    "implementation": ["lib/molecule/uptime.rb"],
+    "implementation": ["lib/molecule/uptime.rb", "lib/molecule/public_addresses.rb"],
     "checks": [
       {
         "mode": "published-npm",
@@ -3865,6 +3865,57 @@
         "mode": "published-npm",
         "path": "test/weather_test.rb",
         "case": "WeatherTest#test_open_weather"
+      }
+    ]
+  },
+  "@molecule/api-webhook-http": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/public_addresses.rb",
+      "lib/molecule/providers/hooks/delivery.rb",
+      "lib/molecule/providers/hooks/provider.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hooks_test.rb",
+        "case": "HooksTest#test_http"
+      },
+      {
+        "mode": "contract",
+        "path": "test/hooks_test.rb",
+        "case": "HookTransportTest#test_private_targets"
+      },
+      {
+        "mode": "contract",
+        "path": "test/hooks_test.rb",
+        "case": "HookTransportTest#test_post_transport"
+      }
+    ]
+  },
+  "@molecule/api-webhook-queue": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/public_addresses.rb",
+      "lib/molecule/providers/hooks/delivery.rb",
+      "lib/molecule/providers/hooks/provider.rb",
+      "lib/molecule/providers/hooks/queued.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hooks_test.rb",
+        "case": "HooksTest#test_queue"
+      },
+      {
+        "mode": "contract",
+        "path": "test/hooks_test.rb",
+        "case": "HookTransportTest#test_private_targets"
+      },
+      {
+        "mode": "contract",
+        "path": "test/hooks_test.rb",
+        "case": "HookTransportTest#test_post_transport"
       }
     ]
   }

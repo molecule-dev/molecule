@@ -34,6 +34,7 @@ require_relative 'providers/queue'
 require_relative 'providers/analytics'
 require_relative 'providers/secrets'
 require_relative 'providers/vault'
+require_relative 'providers/hooks/queued'
 require_relative 'providers/weather/open_weather'
 require_relative 'providers/weather/open_meteo'
 require_relative 'providers/email'
@@ -112,7 +113,7 @@ module Molecule
       'emails-capture' => [:email, -> { Capture.new }],
       'channel-capture' => [:channel, -> { ChannelCapture.new }],
       'sms-capture' => [:sms, -> { SmsCapture.new }],
-      'webhook-capture' => [:webhook, -> { WebhookCapture.new }],
+      **Hooks::FACTORIES,
       'push-capture' => [:'push-notifications', -> { PushCapture.new }],
       'emails-sendmail' => [:email, lambda {
         require_relative 'providers/sendmail'
