@@ -61,6 +61,7 @@ defmodule MoleculeCore.Application do
             {DynamicSupervisor,
              strategy: :one_for_one, name: Molecule.Secrets.Doppler.Supervisor},
             Molecule.Devices,
+            Molecule.Streak,
             Molecule.Realtime,
             Molecule.EmailTemplates,
             Molecule.Entitlements,

@@ -7868,7 +7868,20 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published streak boundaries, freeze limits, audits and authenticated route ownership",
+          "path": "elixir/apps/molecule_web/test/streak_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/streak.ex",
+        "elixir/apps/molecule_core/lib/resource.ex",
+        "elixir/apps/molecule_web/lib/streak_controller.ex",
+        "elixir/apps/molecule_web/lib/router.ex"
+      ]
     },
     "@molecule/api-templating": {
       "group": "core",

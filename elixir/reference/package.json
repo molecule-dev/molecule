@@ -309,6 +309,7 @@
     "@molecule/api-stack-fingerprint": "1.0.4",
     "@molecule/api-staging": "1.0.3",
     "@molecule/api-staging-state": "1.0.3",
+    "@molecule/api-streak": "1.0.8",
     "@molecule/api-templating": "1.0.3",
     "@molecule/api-text-provenance": "1.0.3",
     "@molecule/api-text-provenance-overlap": "1.0.2",

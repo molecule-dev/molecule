@@ -40,7 +40,13 @@ try {
     { id: 'b', body: 'second', groupId: 'one' },
     { id: 'c', body: [3], groupId: 'two' },
   ])
+  // The AMQP client enqueues publishes before the broker exposes their count.
   out.size = await q.size()
+  for (let attempt = 0; !memory && out.size < 3 && attempt < 100; attempt++) {
+    await delay(10)
+    out.size = await q.size()
+  }
+  assert.equal(out.size, 3)
   const first = await api.receive(name, { maxMessages: 2 })
   out.initial = first.map(project)
   out.pending = await q.size()
