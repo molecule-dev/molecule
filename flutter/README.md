@@ -28,7 +28,14 @@ for package in packages/*; do
 done
 python3 scripts/parity.py --check --reports "$reports"
 (cd packages/molecule_auth && flutter test --no-pub --platform chrome)
-(cd packages/molecule_providers && flutter test --no-pub --platform chrome test/blob_portable_test.dart)
+(
+  cd packages/molecule_providers
+  flutter test --no-pub --platform chrome test/blob_portable_test.dart test/web_push_chrome.dart test/version_chrome.dart test/local_storage_chrome.dart
+  flutter test --no-pub test/service_worker_chromium.dart
+  flutter build web --no-pub --no-web-resources-cdn --no-wasm-dry-run --target test/live_preview_chrome.dart
+  flutter test --no-pub test/live_preview_chromium.dart
+)
+(cd packages/molecule_device && flutter test --no-pub --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart)
 ```
 
 ## Updating the inventory

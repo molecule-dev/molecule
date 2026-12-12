@@ -8,6 +8,12 @@ void main() {
     'Browser device reads screen and hardware and exposes browser capabilities',
     () async {
       final device = WebDevice();
+      final profile = device.profile;
+      final capabilities = device.features;
+      expect(device.features, same(capabilities));
+      device.refresh();
+      expect(device.features, isNot(same(capabilities)));
+      expect(device.profile, isNot(same(profile)));
       final info = await device.info();
       expect(info['browser'], 'Chrome');
       expect(device.userAgent, web.window.navigator.userAgent);

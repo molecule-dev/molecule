@@ -18,7 +18,16 @@ class WebDevice extends PlatformDevice {
       web.window.matchMedia('(display-mode: standalone)').matches ||
       (_nav['standalone'] as JSBoolean?)?.toDart == true ||
       web.document.referrer.startsWith('android-app://');
-  late final profile = parseUserAgent(
+  DeviceProfile? _profile;
+  HardwareInfo? _snapshot;
+  Set<DeviceFeature>? _features;
+  void refresh() {
+    _profile = null;
+    _snapshot = null;
+    _features = null;
+  }
+
+  DeviceProfile get profile => _profile ??= parseUserAgent(
     userAgent,
     hasTouch: _nav.maxTouchPoints > 0 || web.window.has('ontouchstart'),
   );
@@ -38,7 +47,7 @@ class WebDevice extends PlatformDevice {
     );
   }
 
-  late final hardware = _hardware();
+  HardwareInfo get hardware => _snapshot ??= _hardware();
   HardwareInfo _hardware() {
     bool gpu = false;
     String? renderer;
@@ -59,30 +68,31 @@ class WebDevice extends PlatformDevice {
     );
   }
 
-  late final features = Set<DeviceFeature>.unmodifiable(
-    DeviceFeature.values.where((feature) {
-      final w = web.window, d = web.document;
-      return switch (feature) {
-        DeviceFeature.pushNotifications =>
-          _nav.has('serviceWorker') && w.has('PushManager'),
-        DeviceFeature.webShare => _nav.has('share'),
-        DeviceFeature.nfc => w.has('NDEFReader'),
-        DeviceFeature.vibration => _nav.has('vibrate'),
-        DeviceFeature.webUSB => _nav.has('usb'),
-        DeviceFeature.webSerial => _nav.has('serial'),
-        DeviceFeature.webAuthn =>
-          _nav.has('credentials') && w.has('PublicKeyCredential'),
-        DeviceFeature.indexedDB ||
-        DeviceFeature.localStorage => w.has(feature.name),
-        DeviceFeature.webSocket => w.has('WebSocket'),
-        DeviceFeature.fullscreen =>
-          d.has('fullscreenEnabled') || d.has('webkitFullscreenEnabled'),
-        DeviceFeature.pictureInPicture => d.has('pictureInPictureEnabled'),
-        DeviceFeature.crypto => w.has('crypto') && w.crypto.has('subtle'),
-        _ => _nav.has(feature.name),
-      };
-    }),
-  );
+  Set<DeviceFeature> get features =>
+      _features ??= Set<DeviceFeature>.unmodifiable(
+        DeviceFeature.values.where((feature) {
+          final w = web.window, d = web.document;
+          return switch (feature) {
+            DeviceFeature.pushNotifications =>
+              _nav.has('serviceWorker') && w.has('PushManager'),
+            DeviceFeature.webShare => _nav.has('share'),
+            DeviceFeature.nfc => w.has('NDEFReader'),
+            DeviceFeature.vibration => _nav.has('vibrate'),
+            DeviceFeature.webUSB => _nav.has('usb'),
+            DeviceFeature.webSerial => _nav.has('serial'),
+            DeviceFeature.webAuthn =>
+              _nav.has('credentials') && w.has('PublicKeyCredential'),
+            DeviceFeature.indexedDB ||
+            DeviceFeature.localStorage => w.has(feature.name),
+            DeviceFeature.webSocket => w.has('WebSocket'),
+            DeviceFeature.fullscreen =>
+              d.has('fullscreenEnabled') || d.has('webkitFullscreenEnabled'),
+            DeviceFeature.pictureInPicture => d.has('pictureInPictureEnabled'),
+            DeviceFeature.crypto => w.has('crypto') && w.crypto.has('subtle'),
+            _ => _nav.has(feature.name),
+          };
+        }),
+      );
   bool supports(DeviceFeature feature) => features.contains(feature);
   @override
   Future<Map<String, Object?>> info() async => {

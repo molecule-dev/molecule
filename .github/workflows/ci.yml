@@ -3090,6 +3090,11 @@ jobs:
       - name: Test service worker upgrades and cache isolation in Chromium
         working-directory: flutter/packages/molecule_providers
         run: flutter test --no-pub test/service_worker_chromium.dart
+      - name: Check preview sizing and isolation in the compiled web application
+        working-directory: flutter/packages/molecule_providers
+        run: |
+          flutter build web --no-pub --no-web-resources-cdn --no-wasm-dry-run --target test/live_preview_chrome.dart
+          flutter test --no-pub test/live_preview_chromium.dart
       - name: Verify rich clipboard item encoding in Chrome
         working-directory: flutter/packages/molecule_device
         run: flutter test --no-pub --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart

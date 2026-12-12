@@ -40,3 +40,5 @@ export 'src/local_storage.dart';
 export 'src/vendor_analytics.dart';
 export 'src/atoms.dart';
 export 'src/reducers.dart';
+export 'src/live_preview.dart';
+export 'src/workspace.dart';
