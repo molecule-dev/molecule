@@ -42,7 +42,15 @@
       "version": "1.0.3",
       "digest": "fe8e0e9ceb525eedf853ce30c9abb355d882c57638043b5421f8331c70d87fb9",
       "dependencies": ["@molecule/api-activity", "@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Providers/ConsoleActivity.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TelemetryTest.php",
+          "case": "test_published_logging_activity_and_http_events"
+        }
+      ]
     },
     "@molecule/api-activity-http": {
       "group": "bonds",
@@ -50,7 +58,15 @@
       "version": "1.0.2",
       "digest": "b0fd6f5c935c9205a54c213de801ad1dbb19d3f3943dff3c7099c77b44de156b",
       "dependencies": ["@molecule/api-activity", "@molecule/api-logger", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Providers/HttpActivity.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TelemetryTest.php",
+          "case": "test_published_logging_activity_and_http_events"
+        }
+      ]
     },
     "@molecule/api-agent-run": {
       "group": "core",
@@ -982,7 +998,15 @@
       "version": "1.0.6",
       "digest": "2874af5d7d68ac6786f030be4b2ffa15792e01dcbbfc6c43cb537582de3bdf6b",
       "dependencies": ["@molecule/api-analytics"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Providers/HttpAnalytics.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TelemetryTest.php",
+          "case": "test_published_logging_activity_and_http_events"
+        }
+      ]
     },
     "@molecule/api-analytics-mixpanel": {
       "group": "bonds",
@@ -1230,7 +1254,15 @@
       "version": "1.1.3",
       "digest": "72271a5e7afcb660c1d2098671c57c21ce0015f9a0068ade016bf8fd8fa5aa9a",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/Cache.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CacheTest.php",
+          "case": "test_cache_contract"
+        }
+      ]
     },
     "@molecule/api-cache-memcached": {
       "group": "bonds",
@@ -1238,7 +1270,15 @@
       "version": "1.1.3",
       "digest": "9547b149dce58e1d7642d5fe815546a2ecd3f99c1f24bbdf8c240bd53a7a2268",
       "dependencies": ["@molecule/api-bond", "@molecule/api-cache", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Providers/Cache.php", "php/src/Providers/Connections.php"],
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "php/tests/ProviderTest.php",
+          "case": "test_cache_tag_and_bulk_contract"
+        }
+      ]
     },
     "@molecule/api-cache-memory": {
       "group": "bonds",
@@ -1246,7 +1286,15 @@
       "version": "1.0.5",
       "digest": "ce8b37b23e740103fc805c2739910a8a5b3711018d2dcc0217ea40e850103784",
       "dependencies": ["@molecule/api-cache"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Providers/MemoryCache.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CacheTest.php",
+          "case": "test_cache_contract"
+        }
+      ]
     },
     "@molecule/api-cache-redis": {
       "group": "bonds",
@@ -1254,7 +1302,15 @@
       "version": "1.1.3",
       "digest": "e3c0bd2d65b5e35f7a87e9d91a642069e55ef2d98c8e6cae48ae338d1b095d73",
       "dependencies": ["@molecule/api-bond", "@molecule/api-cache", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Providers/Cache.php", "php/src/Providers/Connections.php"],
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "php/tests/ProviderTest.php",
+          "case": "test_cache_tag_and_bulk_contract"
+        }
+      ]
     },
     "@molecule/api-calendar": {
       "group": "core",
@@ -3111,7 +3167,15 @@
       "version": "1.0.3",
       "digest": "9525daa55af8f5196bd2fed873d246f9ea764cc2779b476038b428fe7ca0b8aa",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/Logger.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TelemetryTest.php",
+          "case": "test_published_logging_activity_and_http_events"
+        }
+      ]
     },
     "@molecule/api-logger-axiom": {
       "group": "bonds",
@@ -3127,7 +3191,15 @@
       "version": "1.0.2",
       "digest": "11dd13507bbfa4f44db220695232a9a702a0a0c178e74bd1e45fc2ace25593f7",
       "dependencies": ["@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Providers/ConsoleLogger.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TelemetryTest.php",
+          "case": "test_published_logging_activity_and_http_events"
+        }
+      ]
     },
     "@molecule/api-logger-loglevel": {
       "group": "bonds",

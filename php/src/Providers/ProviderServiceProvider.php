@@ -10,6 +10,7 @@ use Illuminate\Support\ServiceProvider;
 use Molecule\AI\Anthropic;
 use Molecule\Bonds;
 use Molecule\Contracts\EmailTransport;
+use Molecule\Core\Logger;
 use Molecule\Weather\OpenMeteo;
 use Molecule\Weather\OpenWeather;
 
@@ -32,6 +33,11 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-weather-openweather' => ['weather', new OpenWeather(new Client, env('OPENWEATHER_API_KEY', ''), env('OPENWEATHER_BASE_URL'))],
                 '@molecule/api-weather-open-meteo' => ['weather', new OpenMeteo(new Client, env('OPEN_METEO_API_KEY', ''), env('OPEN_METEO_BASE_URL'))],
                 '@molecule/api-password-bcrypt' => ['password', new Bcrypt],
+                '@molecule/api-logger-console' => ['logger', new ConsoleLogger],
+                '@molecule/api-activity-console' => ['activity-sink', new ConsoleActivity($this->app->make(Logger::class))],
+                '@molecule/api-activity-http' => ['activity-sink', new HttpActivity($http, $this->app->make(Logger::class))],
+                '@molecule/api-analytics-http' => ['analytics', new HttpAnalytics($http)],
+                '@molecule/api-cache-memory' => ['cache', new MemoryCache],
                 '@molecule/api-cache-memcached' => ['cache', new Cache(Connections::memcached(...))],
                 '@molecule/api-cache-redis' => ['cache', new Cache(Connections::redis(...))],
                 '@molecule/api-queue-memory' => ['queue', new QueueProvider],

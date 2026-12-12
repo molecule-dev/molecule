@@ -9,6 +9,26 @@
       }
     ]
   },
+  "@molecule/api-activity-console": {
+    "implementation": ["php/src/Providers/ConsoleActivity.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TelemetryTest.php",
+        "case": "test_published_logging_activity_and_http_events"
+      }
+    ]
+  },
+  "@molecule/api-activity-http": {
+    "implementation": ["php/src/Providers/HttpActivity.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TelemetryTest.php",
+        "case": "test_published_logging_activity_and_http_events"
+      }
+    ]
+  },
   "@molecule/api-agent-run": {
     "implementation": ["php/src/Core/AgentRun.php", "php/src/Core/OptionalService.php"],
     "checks": [
@@ -89,6 +109,16 @@
       }
     ]
   },
+  "@molecule/api-analytics-http": {
+    "implementation": ["php/src/Providers/HttpAnalytics.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TelemetryTest.php",
+        "case": "test_published_logging_activity_and_http_events"
+      }
+    ]
+  },
   "@molecule/api-audit": {
     "implementation": ["php/src/Core/Audit.php", "php/src/Core/Service.php"],
     "checks": [
@@ -106,6 +136,46 @@
         "mode": "contract",
         "path": "php/tests/UtilityContractTest.php",
         "case": "test_breach_check"
+      }
+    ]
+  },
+  "@molecule/api-cache": {
+    "implementation": ["php/src/Core/Cache.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CacheTest.php",
+        "case": "test_cache_contract"
+      }
+    ]
+  },
+  "@molecule/api-cache-memcached": {
+    "implementation": ["php/src/Providers/Cache.php", "php/src/Providers/Connections.php"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "php/tests/ProviderTest.php",
+        "case": "test_cache_tag_and_bulk_contract"
+      }
+    ]
+  },
+  "@molecule/api-cache-memory": {
+    "implementation": ["php/src/Providers/MemoryCache.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CacheTest.php",
+        "case": "test_cache_contract"
+      }
+    ]
+  },
+  "@molecule/api-cache-redis": {
+    "implementation": ["php/src/Providers/Cache.php", "php/src/Providers/Connections.php"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "php/tests/ProviderTest.php",
+        "case": "test_cache_tag_and_bulk_contract"
       }
     ]
   },
@@ -646,6 +716,26 @@
         "mode": "contract",
         "path": "php/tests/LocaleContractTest.php",
         "case": "test_published_dictionaries with data set \"@molecule/api-locales-user-payments\""
+      }
+    ]
+  },
+  "@molecule/api-logger": {
+    "implementation": ["php/src/Core/Logger.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TelemetryTest.php",
+        "case": "test_published_logging_activity_and_http_events"
+      }
+    ]
+  },
+  "@molecule/api-logger-console": {
+    "implementation": ["php/src/Providers/ConsoleLogger.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TelemetryTest.php",
+        "case": "test_published_logging_activity_and_http_events"
       }
     ]
   },
