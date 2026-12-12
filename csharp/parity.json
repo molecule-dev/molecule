@@ -4498,7 +4498,15 @@
       "version": "1.2.1",
       "sourceSha256": "0a860a2e84f21c093f3b71c4b5ea38fe286698db6b4eba1865b588f8b79ee399",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedLifecycleAndRegistrations",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/LifecycleTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ProcessLifecycle.cs"]
     },
     "@molecule/api-process-lifecycle-express": {
       "group": "bonds",
@@ -4506,7 +4514,23 @@
       "version": "1.3.5",
       "sourceSha256": "d9bb74aa6b76ecfd6e4ae0731c761bd9cb0bb22ee40e6779eb13007b65463e73",
       "dependencies": ["@molecule/api-bond", "@molecule/api-process-lifecycle"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedLifecycleAndRegistrations",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/LifecycleTests.cs"
+        },
+        {
+          "case": "PublishedHealthProbes",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/LifecycleTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/LifecycleProvider.cs",
+        "csharp/Molecule.Api/LifecycleRoutes.cs"
+      ]
     },
     "@molecule/api-project-archive": {
       "group": "core",
@@ -4682,7 +4706,15 @@
       "version": "1.0.6",
       "sourceSha256": "1ed13e9b90bd18e6c873158bdb73820f9778a9f0e29db224c4ff2baebc768887",
       "dependencies": ["@molecule/api-bond", "@molecule/api-queue"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedLeasesAndRedelivery",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/MemoryQueueTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Queue.cs", "csharp/Molecule.Api/MemoryQueue.cs"]
     },
     "@molecule/api-queue-rabbitmq": {
       "group": "bonds",
@@ -4695,7 +4727,15 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedBidirectionalDeliveries",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/RabbitTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Queue.cs", "csharp/Molecule.Api/Queues.cs"]
     },
     "@molecule/api-queue-redis": {
       "group": "bonds",

@@ -11,7 +11,9 @@ public interface ICache
 
 public interface IMessageQueue : IQueueProvider
 {
-  IQueue IQueueProvider.Queue(string name) => new NamedQueue(this, name);
+  string[] ListQueues();
+  Task<IManagedQueue> CreateQueueAsync(string name, QueueCreateOptions? options = null);
+  Task DeleteQueueAsync(string name);
   Task SendAsync<T>(string queue, T message, CancellationToken cancel = default);
   Task<T?> ReceiveAsync<T>(string queue, CancellationToken cancel = default);
 }

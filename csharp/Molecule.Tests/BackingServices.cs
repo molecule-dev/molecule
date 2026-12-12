@@ -55,6 +55,7 @@ public sealed class BackingServices
       Assert.Equal(value, await queue.ReceiveAsync<string[]>(id));
       Assert.Equal(new[] { "second" }, await queue.ReceiveAsync<string[]>(id));
       Assert.Null(await queue.ReceiveAsync<string[]>(id));
+      await queue.DeleteQueueAsync(id);
     }
   }
 }

@@ -14,7 +14,14 @@ builder.Services.AddSingleton<RequestTelemetry>();
 var corsConfig = new ConfigurationBuilder().AddConfiguration(builder.Configuration).AddInMemoryCollection(new Dictionary<string, string?> { ["NODE_ENV"] = builder.Environment.IsDevelopment() ? "development" : "production" }).Build();
 var cors = new CorsDefaults(corsConfig);
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy.SetIsOriginAllowed(cors.Allows).AllowCredentials().AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(cors.ExposedHeaders.Split(", "))));
+var installLifecycle = (builder.Configuration.GetSection("injected").Get<string[]>() ?? []).Contains("@molecule/api-process-lifecycle-express");
+if (installLifecycle)
+{
+  builder.Services.AddBondFactory<IProcessLifecycle>("process-lifecycle", sp => new LifecycleProvider(sp.GetRequiredService<TimeProvider>()));
+  builder.Services.AddHostedService(sp => new LifecycleHosting(sp.GetRequiredService<Bonds>().Require<IProcessLifecycle>("process-lifecycle")));
+}
 var app = builder.Build();
+if (installLifecycle) app.InstallLifecycle(app.Services.GetRequiredService<ProcessLifecycle>().GetProvider(), wireProvider: false);
 _ = app.Services.GetRequiredKeyedService<ISessionTokens>(new BondKey("jwt"));
 var injected = builder.Configuration.GetSection("injected").Get<string[]>() ?? [];
 app.UseCors();

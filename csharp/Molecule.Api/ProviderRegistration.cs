@@ -74,12 +74,20 @@ public static class ProviderRegistration
           services.AddBondFactory<ICache>("cache", sp => new RedisCache(sp.GetRequiredService<IConnectionMultiplexer>()));
           break;
         case "@molecule/api-queue-memory":
-          services.AddBond<IMessageQueue>("queue", new MemoryQueue());
+          services.AddBondFactory<IMessageQueue>("queue", _ => new MemoryQueue());
           break;
         case "@molecule/api-queue-rabbitmq":
           var factory = new ConnectionFactory();
           if (config["RABBITMQ_URL"] is string url) factory.Uri = new Uri(url);
-          services.AddBond<IMessageQueue>("queue", new RabbitQueue(factory));
+          else
+          {
+            factory.HostName = config["RABBITMQ_HOST"] ?? "localhost";
+            factory.Port = config.GetValue("RABBITMQ_PORT", 5672);
+            factory.UserName = config["RABBITMQ_USER"] ?? "guest";
+            factory.Password = config["RABBITMQ_PASSWORD"] ?? "guest";
+            factory.VirtualHost = config["RABBITMQ_VHOST"] ?? "/";
+          }
+          services.AddBondFactory<IMessageQueue>("queue", _ => new RabbitQueue(factory));
           break;
       }
     }

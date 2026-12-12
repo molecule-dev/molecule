@@ -1515,6 +1515,36 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-process-lifecycle": {
+    "checks": [
+      {
+        "case": "PublishedLifecycleAndRegistrations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LifecycleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ProcessLifecycle.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-process-lifecycle-express": {
+    "checks": [
+      {
+        "case": "PublishedLifecycleAndRegistrations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LifecycleTests.cs"
+      },
+      {
+        "case": "PublishedHealthProbes",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LifecycleTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/LifecycleProvider.cs",
+      "csharp/Molecule.Api/LifecycleRoutes.cs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-project-archive": {
     "checks": [
       {
@@ -1539,6 +1569,28 @@
     ],
     "implementation": ["csharp/Molecule.Core/Queue.cs"],
     "status": "verified"
+  },
+  "@molecule/api-queue-memory": {
+    "checks": [
+      {
+        "case": "PublishedLeasesAndRedelivery",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/MemoryQueueTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Queue.cs", "csharp/Molecule.Api/MemoryQueue.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-queue-rabbitmq": {
+    "checks": [
+      {
+        "case": "PublishedBidirectionalDeliveries",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/RabbitTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Queue.cs", "csharp/Molecule.Api/Queues.cs"],
+    "status": "partial"
   },
   "@molecule/api-rank-score": {
     "checks": [

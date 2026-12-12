@@ -33,6 +33,7 @@ public static class BondServices
     services.AddSingleton(typeof(DecisionProviders<>));
     services.AddSingleton(typeof(ProjectArchive<,>));
     services.AddSingleton<InstanceLeadership>();
+    services.AddSingleton<ProcessLifecycle>();
     services.AddSingleton<Notifications>();
     services.AddSingleton(typeof(DeployRollout<,,,>));
     services.AddSingleton(typeof(ChannelProviders<>));
