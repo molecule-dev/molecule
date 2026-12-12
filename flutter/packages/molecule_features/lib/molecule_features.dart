@@ -18,3 +18,5 @@ export 'src/markdown.dart';
 export 'src/source_view.dart';
 export 'src/editor.dart';
 export 'src/annotation.dart';
+export 'src/notices.dart';
+export 'src/outreach.dart';

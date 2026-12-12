@@ -594,6 +594,61 @@
     ],
     "sourceSha256": "8539fbcbe6c7c6c20ac1129fac27ba8540efdee405d5a3b713b76af7305c1671"
   },
+  "@molecule/app-announcement-bar-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/notices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "announcement actions and dismissals respect controlled visibility"
+      }
+    ],
+    "sourceSha256": "04d2fe65404e0551cf5977739d1f9ec647ee259c4f29df11a95fdf96946d914d"
+  },
+  "@molecule/app-announcement-bar-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/notices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "announcement actions and dismissals respect controlled visibility"
+      }
+    ],
+    "sourceSha256": "4e431edc354e77135a534452aae668975993afa08e2bdad972138833048c0b53"
+  },
+  "@molecule/app-announcement-bar-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/notices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "announcement actions and dismissals respect controlled visibility"
+      }
+    ],
+    "sourceSha256": "7ae57885eaf9dd50cf0644553197d12c5dd18e171d531cb50d2a706ba978c46c"
+  },
+  "@molecule/app-announcement-bar-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/notices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "announcement actions and dismissals respect controlled visibility"
+      }
+    ],
+    "sourceSha256": "9ebabcab6b7fb4e240ddd060f43b19f8d90aef524ca12e38c15bf305f9f048dd"
+  },
+  "@molecule/app-announcement-bar-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/notices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "announcement actions and dismissals respect controlled visibility"
+      }
+    ],
+    "sourceSha256": "970569f425d31589f1103703cad4b1e026033d0fea8097e1e56edaee8bdac99b"
+  },
   "@molecule/app-audio": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/audio.dart"],
@@ -2474,6 +2529,116 @@
       }
     ],
     "sourceSha256": "e3e56a6fc7aa9b015f4d289931b0c09e112abb99d547105c5839c7626343d3c9"
+  },
+  "@molecule/app-contact-form-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/outreach.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "contact form validates, preserves failed input and clears after retry"
+      }
+    ],
+    "sourceSha256": "47890994c61daecd4ca3a4e504058a85bc34919ce7f4c9a8c0a1f249fef6346d"
+  },
+  "@molecule/app-contact-form-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/outreach.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "contact form validates, preserves failed input and clears after retry"
+      }
+    ],
+    "sourceSha256": "db42744c4afcab765f2bb90e6bf656d9760e93535a9999fa29f7ee57fb602adc"
+  },
+  "@molecule/app-contact-form-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/outreach.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "contact form validates, preserves failed input and clears after retry"
+      }
+    ],
+    "sourceSha256": "6bd4df95a0fa576c2f072992f9010d95a6d20e2dc2040fbe1d51edf192e00509"
+  },
+  "@molecule/app-contact-form-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/outreach.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "contact form validates, preserves failed input and clears after retry"
+      }
+    ],
+    "sourceSha256": "243e0fedebda71bd1800da5b457551da906ea05124f7987b009040f92157a82d"
+  },
+  "@molecule/app-contact-form-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/outreach.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "contact form validates, preserves failed input and clears after retry"
+      }
+    ],
+    "sourceSha256": "1a6facc6c16352e27349cd9dce2b656d1256e050024e0911789ec2758f7d9dc4"
+  },
+  "@molecule/app-cookie-banner-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/notices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "cookie choices keep required categories enabled, save opt-ins and dismiss after callbacks"
+      }
+    ],
+    "sourceSha256": "0c48a680a2c23606a4bfd9e02df95cb1617e8371dd9d6dae7a5f1a66a5fa2071"
+  },
+  "@molecule/app-cookie-banner-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/notices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "cookie choices keep required categories enabled, save opt-ins and dismiss after callbacks"
+      }
+    ],
+    "sourceSha256": "733d886b3e92a65c9deed290f942d5835bb36c2fd1729287b0d24049ec630220"
+  },
+  "@molecule/app-cookie-banner-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/notices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "cookie choices keep required categories enabled, save opt-ins and dismiss after callbacks"
+      }
+    ],
+    "sourceSha256": "41fb2f6a8e69597c5a869ea8bab1bfa40d223c778a5d03d74e312b92be8c72b2"
+  },
+  "@molecule/app-cookie-banner-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/notices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "cookie choices keep required categories enabled, save opt-ins and dismiss after callbacks"
+      }
+    ],
+    "sourceSha256": "abb0a06a480a5f0258753e1921b5b67b888a343a0a5b5dc7c57c8ff95b3756ad"
+  },
+  "@molecule/app-cookie-banner-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/notices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "cookie choices keep required categories enabled, save opt-ins and dismiss after callbacks"
+      }
+    ],
+    "sourceSha256": "682ea968ac1bc6d9b94fe57af7144fdc91b5014e33cda6d8f1b65d9d1fcdec6d"
   },
   "@molecule/app-copy-link-field-angular": {
     "status": "verified",
@@ -8350,6 +8515,61 @@
       }
     ],
     "sourceSha256": "51960721e379825ea19c9500b9617cfa27b637bcc6e70b1d51eec62fe8f9b255"
+  },
+  "@molecule/app-newsletter-signup-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/outreach.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "newsletter prevents duplicate submissions and replaces fields after success"
+      }
+    ],
+    "sourceSha256": "8484b7302c0e0bfdb6ce6fc6436be2890cb0ef506ed5764c4c7e67a531a4a337"
+  },
+  "@molecule/app-newsletter-signup-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/outreach.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "newsletter prevents duplicate submissions and replaces fields after success"
+      }
+    ],
+    "sourceSha256": "fc5a944ba96f1401094507df0e21baa58768b1d6744cf3dcc6b9cb80da979ce0"
+  },
+  "@molecule/app-newsletter-signup-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/outreach.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "newsletter prevents duplicate submissions and replaces fields after success"
+      }
+    ],
+    "sourceSha256": "35181d81a543f67c89285fcb417d0f61f9ad6f420ae2712e1ff364d4f9269eea"
+  },
+  "@molecule/app-newsletter-signup-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/outreach.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "newsletter prevents duplicate submissions and replaces fields after success"
+      }
+    ],
+    "sourceSha256": "e4f472277ce1eba8ec03a5b0d5a6f48471799ba1079e1ed20318c406584641a1"
+  },
+  "@molecule/app-newsletter-signup-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/outreach.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/outreach_test.dart",
+        "case": "newsletter prevents duplicate submissions and replaces fields after success"
+      }
+    ],
+    "sourceSha256": "9307811b0c43325c37a8ce463cbf352ec4bd9e172f97cf18307288e14db950a5"
   },
   "@molecule/app-notification-badge-angular": {
     "status": "verified",
