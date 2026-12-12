@@ -4747,6 +4747,156 @@
     ],
     "sourceSha256": "71df6af141f4fcfd0efed66cc28b2e5ef76c3f9ee706639825e65a07be9e198d"
   },
+  "@molecule/app-embeddable-chat-widget": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/embedded_chat.dart",
+      "packages/molecule_ui/lib/src/chatbot.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat controlled mode delegates launcher and close actions to its host"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat preserves fragmented UTF8, raw lines and event fallbacks, stopping at done"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat posts just the current message and preserves the conversation across launcher toggles"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat recovers from server errors and clears old messages when changing endpoints"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat mounts in an existing overlay and aborts in-flight delivery on removal"
+      }
+    ],
+    "sourceSha256": "434bbb1d5f130691e3574c6462e02a0f44781d8c8649e4709ac466f90de83d19"
+  },
+  "@molecule/app-embeddable-chat-widget-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/embedded_chat.dart",
+      "packages/molecule_ui/lib/src/chatbot.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat controlled mode delegates launcher and close actions to its host"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat preserves fragmented UTF8, raw lines and event fallbacks, stopping at done"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat posts just the current message and preserves the conversation across launcher toggles"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat recovers from server errors and clears old messages when changing endpoints"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat mounts in an existing overlay and aborts in-flight delivery on removal"
+      }
+    ],
+    "sourceSha256": "3a17943c81ede48b7241d897b89c94f7fce0bfa53e8c8f3b4d97ced07a4fe6ea"
+  },
+  "@molecule/app-embeddable-chat-widget-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/embedded_chat.dart",
+      "packages/molecule_ui/lib/src/chatbot.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat controlled mode delegates launcher and close actions to its host"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat preserves fragmented UTF8, raw lines and event fallbacks, stopping at done"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat posts just the current message and preserves the conversation across launcher toggles"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat recovers from server errors and clears old messages when changing endpoints"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat mounts in an existing overlay and aborts in-flight delivery on removal"
+      }
+    ],
+    "sourceSha256": "76a2793764dec88c0b7bee46530de33cf6fa750ccb9955a4245b76c2ce9ba945"
+  },
+  "@molecule/app-embeddable-chat-widget-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/embedded_chat.dart",
+      "packages/molecule_ui/lib/src/chatbot.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat controlled mode delegates launcher and close actions to its host"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat preserves fragmented UTF8, raw lines and event fallbacks, stopping at done"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat posts just the current message and preserves the conversation across launcher toggles"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat recovers from server errors and clears old messages when changing endpoints"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat mounts in an existing overlay and aborts in-flight delivery on removal"
+      }
+    ],
+    "sourceSha256": "335b44272e346fcf02bbc58f031103044c83be855a20c327d13c04c220a675df"
+  },
+  "@molecule/app-embeddable-chat-widget-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/embedded_chat.dart",
+      "packages/molecule_ui/lib/src/chatbot.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat controlled mode delegates launcher and close actions to its host"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat preserves fragmented UTF8, raw lines and event fallbacks, stopping at done"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat posts just the current message and preserves the conversation across launcher toggles"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat recovers from server errors and clears old messages when changing endpoints"
+      },
+      {
+        "path": "packages/molecule_ui/test/embedded_chat_test.dart",
+        "case": "Embedded chat mounts in an existing overlay and aborts in-flight delivery on removal"
+      }
+    ],
+    "sourceSha256": "9735a7d78d56d605c182a6bd814b02b7ffafd4dacf627f13986c8886d7761ba7"
+  },
   "@molecule/app-emoji-reactions-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/social.dart"],

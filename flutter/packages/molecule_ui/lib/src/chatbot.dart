@@ -34,11 +34,12 @@ class ChatbotTester extends StatefulWidget {
     this.loading = false,
     this.inputPlaceholder,
     this.sendLabel,
+    this.loadingLabel,
   });
   final List<TesterMessage> messages;
   final FutureOr<void> Function(String) onSend;
   final List<TesterBotOption> bots;
-  final String? botId, inputPlaceholder, sendLabel;
+  final String? botId, inputPlaceholder, sendLabel, loadingLabel;
   final ValueChanged<String>? onBotChange;
   final Widget? botPickerLabel, error, emptyState;
   final bool loading;
@@ -66,7 +67,9 @@ class _ChatbotTesterState extends State<ChatbotTester> {
   void didUpdateWidget(ChatbotTester oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.messages.length != widget.messages.length ||
-        oldWidget.loading != widget.loading)
+        oldWidget.loading != widget.loading ||
+        (widget.messages.isNotEmpty &&
+            widget.messages.last.content != oldWidget.messages.last.content))
       bottom();
   }
 
@@ -176,10 +179,9 @@ class _ChatbotTesterState extends State<ChatbotTester> {
                         liveRegion: true,
                         child: Text(
                           '...',
-                          semanticsLabel: t(
-                            'common.loading',
-                            defaultValue: 'Loading...',
-                          ),
+                          semanticsLabel:
+                              widget.loadingLabel ??
+                              t('common.loading', defaultValue: 'Loading...'),
                         ),
                       ),
                   ],
