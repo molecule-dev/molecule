@@ -485,7 +485,7 @@
     "version": "1.1.4",
     "sha256": "ed4e6911d5fee9db0b26705d802ac290eb19cad21602eed51310fe75af411995",
     "dependencies": ["@molecule/api-ai", "@molecule/api-ai-summarization", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-summarization-molecule": {
     "group": "bonds",

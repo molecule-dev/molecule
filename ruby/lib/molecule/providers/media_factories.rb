@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'summaries/llm'
 require_relative 'translations/llm'
 require_relative 'translations/deepl'
 require_relative 'translations/amazon'
@@ -17,6 +18,7 @@ module Molecule
   # Register media adapters lazily alongside the managed service adapters.
   module Providers
     MEDIA_FACTORIES = {
+      'ai-summarization-llm' => [:'ai-summarization', -> { Summaries::Llm.new }],
       'ai-translation-llm' => [:'ai-translation', -> { Translations::Llm.new }],
       'ai-translation-amazon' => [:'ai-translation', -> { Translations::Amazon.new }],
       'ai-translation-google' => [:'ai-translation', -> { Translations::Google.new }],

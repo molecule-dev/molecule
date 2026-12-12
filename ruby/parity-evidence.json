@@ -4982,5 +4982,25 @@
         "case": "LlmTranslationTest#test_translation"
       }
     ]
+  },
+  "@molecule/api-ai-summarization-llm": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/summaries/llm.rb",
+      "lib/molecule/providers/summaries/text.rb",
+      "lib/molecule/providers/summaries/cache.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/summarization_test.rb",
+        "case": "SummarizationTest#test_text"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/summarization_test.rb",
+        "case": "SummarizationTest#test_summarize"
+      }
+    ]
   }
 }
