@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="Molecule.Api/Molecule.Api.csproj" />
   <Project Path="Molecule.Core/Molecule.Core.csproj" />
   <Project Path="Molecule.Tests/Molecule.Tests.csproj" />
   <Project Path="Molecule.Utilities/Molecule.Utilities.csproj" />
