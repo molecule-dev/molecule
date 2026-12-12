@@ -3043,8 +3043,19 @@ jobs:
       - uses: swift-actions/setup-swift@v2
         with:
           swift-version: '6.4.3'
+      - uses: actions/checkout@v7
+        with:
+          repository: molecule-dev/mlcl
+          ref: 269e980f4a38c0cbc87a8b42b6b27be4ca5558c5
+          path: mlcl
+          persist-credentials: false
+      - name: Install CLI and the published Socket.IO API bond
+        working-directory: mlcl
+        run: npm ci
       - name: Check formatting, build, test and reconcile evidence
         working-directory: swift
+        env:
+          MOLECULE_TEST_MLCL: ${{ github.workspace }}/mlcl
         shell: bash
         run: |
           swift format lint --strict --recursive Package.swift Sources Tests
@@ -3055,18 +3066,11 @@ jobs:
           node scripts/sync-icons.mjs --check
           python3 scripts/sync-fonts.py --check
           node scripts/sync-locales.mjs --check
-      - uses: actions/checkout@v7
-        with:
-          repository: molecule-dev/mlcl
-          ref: 269e980f4a38c0cbc87a8b42b6b27be4ca5558c5
-          path: mlcl
-          persist-credentials: false
       - name: Test sessions against the standard Express scaffold
         working-directory: mlcl
         env:
           DATABASE_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/swift
         run: |
-          npm ci
           npm run build
           node scripts/verify-swift-frontend.mjs --contracts "$GITHUB_WORKSPACE/swift"
       - uses: actions/upload-artifact@v7

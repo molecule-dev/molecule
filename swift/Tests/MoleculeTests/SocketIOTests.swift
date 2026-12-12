@@ -55,6 +55,57 @@ private actor EventLog {
 }
 
 final class SocketIOTests: XCTestCase {
+  #if os(Linux) || os(macOS)
+    @MainActor func testLiveSocketIO() async throws {
+      guard let root = ProcessInfo.processInfo.environment["MOLECULE_TEST_MLCL"] else {
+        throw XCTSkip("Set MOLECULE_TEST_MLCL to the installed CLI checkout")
+      }
+      let server = Process()
+      server.currentDirectoryURL = URL(fileURLWithPath: root)
+      server.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+      server.arguments = [
+        "node", "--input-type=module", "-e",
+        """
+        import {createServer} from 'node:http'
+        import {createProvider} from '@molecule/api-realtime-socketio'
+        const httpServer = createServer()
+        const bond = createProvider({httpServer})
+        bond.onJoinRequest(({room, auth}) => room === 'board' && auth.member === 'reader')
+        bond.onMessage((room, id, event, data) => bond.broadcast(room, event, data))
+        httpServer.listen(0, '127.0.0.1', () => console.log(httpServer.address().port))
+        setTimeout(() => process.exit(1), 20000).unref()
+        """,
+      ]
+      let pipe = Pipe()
+      server.standardOutput = pipe
+      try server.run()
+      defer {
+        if server.isRunning { server.terminate() }
+        server.waitUntilExit()
+      }
+      let line = String(decoding: pipe.fileHandleForReading.availableData, as: UTF8.self)
+      let port = try XCTUnwrap(Int(line.trimmingCharacters(in: .whitespacesAndNewlines)))
+      let url = try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)"))
+      let connection = try await SocketIOProvider().connect(
+        url, options: .init(autoReconnect: false, auth: ["member": .string("reader")]))
+      let log = EventLog()
+      await connection.on("edit") { value in
+        if case .string(let text) = value { Task { await log.save(text) } }
+      }
+      try await waitFor { await connection.isConnected }
+      try await connection.joinRoom("board")
+      try await waitFor { await connection.getPresence("board").count == 1 }
+      do {
+        try await connection.joinRoom("private")
+        XCTFail("Guard did not reject unauthorized membership")
+      } catch SocketIOError.denied(let reason) { XCTAssertEqual(reason, "denied") }
+      await connection.sendTo("board", event: "edit", data: .string("updated"))
+      try await waitFor { await log.updates == ["updated"] }
+      await connection.leaveRoom("board")
+      try await waitFor { await connection.getPresence("board").isEmpty }
+      await connection.disconnect()
+    }
+  #endif
   @MainActor private func waitFor(_ condition: @Sendable () async -> Bool) async throws {
     let until = ContinuousClock.now.advanced(by: .seconds(5))
     while !(await condition()) {

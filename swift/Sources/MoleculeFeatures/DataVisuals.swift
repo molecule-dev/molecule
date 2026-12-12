@@ -520,7 +520,8 @@ public struct WeatherReport: Sendable {
       let label = t("colorPicker." + key, defaultValue: fallback)
       return HStack {
         Text(label)
-        Slider(value: Binding(get: { value }, set: change), in: 0...limit).accessibilityLabel(label)
+        Slider(value: Binding(get: { value }, set: { value in change(value) }), in: 0...limit)
+          .accessibilityLabel(label)
       }
     }
     public var body: some View {

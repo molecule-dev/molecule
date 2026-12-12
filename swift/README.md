@@ -11,7 +11,7 @@ Store credentials in Keychain on Apple or wrap Linux storage in `SecureStorage` 
 
 ## Verification
 
-Run the following from this directory with Node 24, Python 3 and Swift 6.4.3 on Linux.
+Run the following from this directory with Node 24, Python 3 and Swift 6.4.3 on Linux. Set `MOLECULE_TEST_MLCL` to an absolute path to the sibling mlcl checkout after running `npm ci` there. The Socket.IO test starts the published Molecule API bond on a temporary loopback port and verifies handshake authorization, room membership, presence and message delivery.
 
 ```sh
 set -eo pipefail

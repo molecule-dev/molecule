@@ -14298,11 +14298,16 @@
         "case": "testEndpointPolicy",
         "path": "Tests/MoleculeTests/SocketIOTests.swift",
         "suite": "SocketIOTests"
+      },
+      {
+        "case": "testLiveSocketIO",
+        "path": "Tests/MoleculeTests/SocketIOTests.swift",
+        "suite": "SocketIOTests"
       }
     ],
     "implementation": ["Sources/MoleculeCore/SocketIO.swift"],
     "sourceSha256": "39712066ee25dd324dec1d2438eb4020c0956f7ca33faf6ec32607c6e47123b9",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-related-items-card-angular": {
     "evidence": [
