@@ -4,6 +4,9 @@ require 'base64'
 require 'securerandom'
 require_relative 'http'
 require_relative 'capture'
+require_relative 'emails/sendgrid'
+require_relative 'emails/ses'
+require_relative 'emails/resend'
 
 module Molecule
   module Providers
@@ -17,28 +20,6 @@ module Molecule
         recipients = Array(to)
         id = deliver(from, recipients, subject, text, **)
         { messageId: id, accepted: recipients, rejected: [] }
-      end
-    end
-
-    # SendGrid v3 mail delivery.
-    class SendGrid < Email
-      def deliver(from, to, subject, text, **options)
-        headers = { 'Authorization' => "Bearer #{ENV.fetch('SENDGRID_API_KEY')}" }
-        json = payload(from, to, subject, text, options)
-        @http.call(:post, 'https://api.sendgrid.com/v3/mail/send', headers:, json:)['X-Message-Id']
-      end
-
-      private
-
-      def payload(from, to, subject, text, options)
-        targets = { to:, **options.slice(:cc, :bcc) }.transform_values do |list|
-          Array(list).map { |email| { email: } }
-        end
-        content = [{ type: 'text/plain', value: text }]
-        content << { type: 'text/html', value: options[:html] } if options[:html]
-        result = { personalizations: [targets], from: { email: from }, subject:, content: }
-        result[:reply_to] = { email: options[:replyTo] } if options[:replyTo]
-        result
       end
     end
 

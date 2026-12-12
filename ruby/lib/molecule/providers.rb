@@ -123,6 +123,8 @@ module Molecule
         Sendmail.new
       }],
       'emails-sendgrid' => [:email, -> { SendGrid.new }],
+      'emails-resend' => [:email, -> { Resend.new }],
+      'emails-ses' => [:email, -> { Ses.new }],
       'emails-mailgun' => [:email, -> { Mailgun.new }],
       'secrets-env' => [:secrets, -> { Environment.new }],
       'secrets-molecule' => [:secrets, -> { Vault.new }],

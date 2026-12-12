@@ -19,13 +19,18 @@ module CaptureAxiom
   end
 end
 
+# In-memory HTTP response used by email and environment transports.
+ProviderResponse = Struct.new(:body) do
+  def code = 202
+
+  def [](header)
+    'mail' if header == 'X-Message-Id'
+  end
+end
+
 class ProvidersTest < Minitest::Test
   P = Molecule::Providers
-  Response = Struct.new(:body) do
-    def [](header)
-      'mail' if header == 'X-Message-Id'
-    end
-  end
+  Response = ProviderResponse
 
   def setup
     @requests = []

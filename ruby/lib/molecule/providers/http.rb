@@ -8,7 +8,15 @@ module Molecule
   module Providers
     # Keep upstream response bodies and credential-bearing headers out of exceptions.
     class HTTP
-      class ResponseError < StandardError; end
+      # Only expose status and host when the upstream refuses a request.
+      class ResponseError < StandardError
+        attr_reader :status
+
+        def initialize(message, status: nil)
+          @status = status
+          super(message)
+        end
+      end
 
       def call(method, url, headers: {}, json: nil, form: nil)
         uri = URI(url)
@@ -30,7 +38,7 @@ module Molecule
         response = Net::HTTP.start(uri.host, uri.port, **options) { |http| http.request(request) }
         return response if response.is_a?(Net::HTTPSuccess)
 
-        raise ResponseError, "#{uri.host} returned HTTP #{response.code}"
+        raise ResponseError.new("#{uri.host} returned HTTP #{response.code}", status: response.code.to_i)
       end
     end
   end

@@ -689,13 +689,16 @@
     ]
   },
   "@molecule/api-emails-sendgrid": {
-    "status": "partial",
-    "implementation": ["lib/molecule/providers/email.rb"],
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/emails/envelope.rb",
+      "lib/molecule/providers/emails/sendgrid.rb"
+    ],
     "checks": [
       {
-        "mode": "contract",
-        "path": "test/providers_test.rb",
-        "case": "ProvidersTest#test_email"
+        "mode": "published-npm",
+        "path": "test/email_api_test.rb",
+        "case": "EmailApiTest#test_sendgrid"
       }
     ]
   },
@@ -4630,6 +4633,35 @@
         "mode": "published-npm",
         "path": "test/sms_providers_test.rb",
         "case": "SmsProvidersTest#test_vonage"
+      }
+    ]
+  },
+  "@molecule/api-emails-resend": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/emails/envelope.rb",
+      "lib/molecule/providers/emails/resend.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/email_api_test.rb",
+        "case": "EmailApiTest#test_resend"
+      }
+    ]
+  },
+  "@molecule/api-emails-ses": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/emails/envelope.rb",
+      "lib/molecule/providers/emails/ses.rb",
+      "lib/molecule/utilities/mail_message.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/ses_test.rb",
+        "case": "SesTest#test_ses"
       }
     ]
   }
