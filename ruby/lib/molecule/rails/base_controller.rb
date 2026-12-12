@@ -3,6 +3,7 @@
 require 'action_controller/railtie'
 require_relative 'session_cookies'
 require_relative 'account_limits'
+require_relative 'route_policy'
 require_relative '../quota_headers'
 
 module Molecule
@@ -12,6 +13,7 @@ module Molecule
     include SessionCookies
     include AccountLimits
 
+    before_action :check_resource
     before_action :check_origin
     before_action :authenticate
     MESSAGES = Locales.load('user').fetch('en')
@@ -32,6 +34,11 @@ module Molecule
       quota = Bond.require('rate-limit').consume(key, 1, { max: maximum, windowMs: 60_000 })
       QuotaHeaders.for(quota).each { |name, value| response.set_header(name, value) }
       quota[:allowed]
+    end
+
+    def check_resource
+      policy = Bond.get('resource-routes')
+      head :not_found if policy && !policy.allow?(controller_name)
     end
 
     def check_origin
