@@ -31,6 +31,8 @@
     "molecule/api-ai-classification": "^0.1",
     "molecule/api-ai-decisions": "^0.1",
     "molecule/api-ai-embeddings": "^0.1",
+    "molecule/api-ai-embeddings-molecule": "^0.1",
+    "molecule/api-ai-embeddings-openai": "^0.1",
     "molecule/api-ai-image-generation": "^0.1",
     "molecule/api-ai-rag": "^0.1",
     "molecule/api-ai-speech": "^0.1",

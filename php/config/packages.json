@@ -23,6 +23,8 @@
   "@molecule/api-ai-classification",
   "@molecule/api-ai-decisions",
   "@molecule/api-ai-embeddings",
+  "@molecule/api-ai-embeddings-molecule",
+  "@molecule/api-ai-embeddings-openai",
   "@molecule/api-ai-image-generation",
   "@molecule/api-ai-rag",
   "@molecule/api-ai-speech",

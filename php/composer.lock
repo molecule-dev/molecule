@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "855f1ff159692596965d8e235888fa48",
+    "content-hash": "5e2cf6544494fbda8373a8aa26bd2ed2",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -2982,11 +2982,14 @@
             "dist": {
                 "type": "path",
                 "url": "packages/ai-embeddings",
-                "reference": "8f884d6ac1c8e9bdc5289d784475917eeab7e92f"
+                "reference": "07063c5b34240eaa5eb42dcf81c5e51c8db8b06b"
             },
             "require": {
+                "ext-mbstring": "*",
+                "guzzlehttp/guzzle": "^8.0",
                 "molecule/api-bond": "^0.1",
-                "php": "^8.4"
+                "php": "^8.4",
+                "psr/http-message": "^2.0"
             },
             "type": "library",
             "autoload": {
@@ -2998,6 +3001,60 @@
                 "Apache-2.0"
             ],
             "description": "Text embeddings core interface — turn text into vectors for semantic search, clustering, and similarity scoring via a swappable AI provider.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-embeddings-molecule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-embeddings-molecule",
+                "reference": "9eff69374d2b3d2df97b146b6a91168331182dc1"
+            },
+            "require": {
+                "molecule/api-ai-embeddings": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "molecule.dev hosted embeddings provider — embeddings billed to your molecule project, no vendor account",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-embeddings-openai",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-embeddings-openai",
+                "reference": "bc41aab6c0008a55bba6091498acdbd527372b1f"
+            },
+            "require": {
+                "molecule/api-ai-embeddings": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "OpenAI embeddings provider for molecule.dev — text-embedding-3-small/large",
             "transport-options": {
                 "symlink": true,
                 "relative": true

@@ -664,7 +664,20 @@
       "version": "1.1.4",
       "digest": "224469a5e4f20243599c33a0897f3910fdc73fbb45f78217b044b05b75150c7f",
       "dependencies": ["@molecule/api-ai-embeddings", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/ai-embeddings-molecule/src/Providers/HostedEmbeddings.php",
+        "php/packages/ai-embeddings/src/Core/EmbeddingError.php",
+        "php/packages/ai-embeddings/src/Core/EmbeddingsClient.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/EmbeddingsTest.php",
+          "case": "test_molecule"
+        }
+      ],
+      "composer": "molecule/api-ai-embeddings-molecule"
     },
     "@molecule/api-ai-embeddings-openai": {
       "group": "bonds",
@@ -672,7 +685,20 @@
       "version": "1.0.7",
       "digest": "844df3c5edf024fcd5fa35afc7dbd614f8ca5d5e132e5ee1d86a26bdc487c293",
       "dependencies": ["@molecule/api-ai-embeddings", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/ai-embeddings-openai/src/Providers/OpenAIEmbeddings.php",
+        "php/packages/ai-embeddings/src/Core/EmbeddingError.php",
+        "php/packages/ai-embeddings/src/Core/EmbeddingsClient.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/EmbeddingsTest.php",
+          "case": "test_openai"
+        }
+      ],
+      "composer": "molecule/api-ai-embeddings-openai"
     },
     "@molecule/api-ai-google": {
       "group": "bonds",

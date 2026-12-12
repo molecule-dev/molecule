@@ -277,6 +277,34 @@
       }
     ]
   },
+  "@molecule/api-ai-embeddings-molecule": {
+    "implementation": [
+      "php/packages/ai-embeddings-molecule/src/Providers/HostedEmbeddings.php",
+      "php/packages/ai-embeddings/src/Core/EmbeddingError.php",
+      "php/packages/ai-embeddings/src/Core/EmbeddingsClient.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EmbeddingsTest.php",
+        "case": "test_molecule"
+      }
+    ]
+  },
+  "@molecule/api-ai-embeddings-openai": {
+    "implementation": [
+      "php/packages/ai-embeddings-openai/src/Providers/OpenAIEmbeddings.php",
+      "php/packages/ai-embeddings/src/Core/EmbeddingError.php",
+      "php/packages/ai-embeddings/src/Core/EmbeddingsClient.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EmbeddingsTest.php",
+        "case": "test_openai"
+      }
+    ]
+  },
   "@molecule/api-ai-image-generation": {
     "implementation": [
       "php/packages/ai-image-generation/src/Core/AIImageGeneration.php",

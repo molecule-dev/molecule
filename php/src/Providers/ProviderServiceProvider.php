@@ -132,6 +132,8 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-agent-transcript-codex' => ['agent-transcript', new CodexTranscript],
                 '@molecule/api-agent-transcript-cursor' => ['agent-transcript', new CursorTranscript],
                 '@molecule/api-agent-transcript-aider' => ['agent-transcript', new AiderTranscript],
+                '@molecule/api-ai-embeddings-openai' => ['ai-embeddings', new OpenAIEmbeddings(['apiKey' => env('OPENAI_API_KEY', ''), 'baseUrl' => env('OPENAI_BASE_URL')])],
+                '@molecule/api-ai-embeddings-molecule' => ['ai-embeddings', new HostedEmbeddings(['apiKey' => env('MOLECULE_API_KEY', ''), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
                 '@molecule/api-ai-vector-store-memory' => ['ai-vector-store', new MemoryVectorStore],
                 '@molecule/api-ai-vector-store-chroma' => ['ai-vector-store', new Chroma(new Client, env('CHROMA_URL', 'http://localhost:8000'), apiKey: env('CHROMA_API_KEY'))],
                 '@molecule/api-ai-vector-store-pgvector' => ['ai-vector-store', new PgVector(fn () => $this->app->make('db')->connection('pgsql')->getPdo())],
