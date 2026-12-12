@@ -4519,6 +4519,146 @@
     ],
     "sourceSha256": "d752defbfa0fd29ad6f1e90ad79528f0a41a864ee8060f93ca38bbc90c995655"
   },
+  "@molecule/app-leaderboard-list-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/ranking.dart",
+      "packages/molecule_ui/lib/src/badges.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "ranking list keeps header actions while scrolling and shows empty slot"
+      }
+    ],
+    "sourceSha256": "e4bb304aaca268d9d734a0255d36a748eda00c66816aa590266f3c5edface045"
+  },
+  "@molecule/app-leaderboard-list-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/ranking.dart",
+      "packages/molecule_ui/lib/src/badges.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "ranking list keeps header actions while scrolling and shows empty slot"
+      }
+    ],
+    "sourceSha256": "f9de86248eeddb39a78e2c8a5946ef3092c3d1b8170ea35c8bf1ddaf26275248"
+  },
+  "@molecule/app-leaderboard-list-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/ranking.dart",
+      "packages/molecule_ui/lib/src/badges.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "ranking list keeps header actions while scrolling and shows empty slot"
+      }
+    ],
+    "sourceSha256": "4d128400e89690d5e368a95f3388ede29820f73db62f87aa0e55515599a2d967"
+  },
+  "@molecule/app-leaderboard-list-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/ranking.dart",
+      "packages/molecule_ui/lib/src/badges.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "ranking list keeps header actions while scrolling and shows empty slot"
+      }
+    ],
+    "sourceSha256": "1ff9f3daf33e70cce4ce8d284ddcde7b36ee9191bbd3ad197e61bfc3005d3561"
+  },
+  "@molecule/app-leaderboard-list-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/ranking.dart",
+      "packages/molecule_ui/lib/src/badges.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "ranking list keeps header actions while scrolling and shows empty slot"
+      }
+    ],
+    "sourceSha256": "fd7f0150f223c30ef1e3d60b65078f8decf097ced487641b072a7f20e91d8eb0"
+  },
+  "@molecule/app-leaderboard-row-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/ranking.dart",
+      "packages/molecule_ui/lib/src/badges.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "ranking row renders medals, score changes, identity and keyboard activation"
+      }
+    ],
+    "sourceSha256": "9e7f087a3e5ed77f378c3572cc208e1daab33bdda417bf49c119268497d42f97"
+  },
+  "@molecule/app-leaderboard-row-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/ranking.dart",
+      "packages/molecule_ui/lib/src/badges.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "ranking row renders medals, score changes, identity and keyboard activation"
+      }
+    ],
+    "sourceSha256": "fe6d3b84fcea83a7feb0e67a81b660d7698ebdeeaf9a5b8289b2879ff2117c28"
+  },
+  "@molecule/app-leaderboard-row-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/ranking.dart",
+      "packages/molecule_ui/lib/src/badges.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "ranking row renders medals, score changes, identity and keyboard activation"
+      }
+    ],
+    "sourceSha256": "0f7ab0a3ddd9b5bf89620d774c7d757108d3ff0bdffa3c0be75cba328088255e"
+  },
+  "@molecule/app-leaderboard-row-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/ranking.dart",
+      "packages/molecule_ui/lib/src/badges.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "ranking row renders medals, score changes, identity and keyboard activation"
+      }
+    ],
+    "sourceSha256": "ee1254be3674ed99a9c3de2a6b7f2c7f42b36ae8b59903444723624428998e00"
+  },
+  "@molecule/app-leaderboard-row-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/ranking.dart",
+      "packages/molecule_ui/lib/src/badges.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "ranking row renders medals, score changes, identity and keyboard activation"
+      }
+    ],
+    "sourceSha256": "517ae779ff90c7a88aae1e7da3cf937fb54f1baac6a5ecd4b7fbcda3e7eadb6b"
+  },
   "@molecule/app-lifecycle": {
     "status": "verified",
     "implementation": [
@@ -6743,6 +6883,76 @@
     ],
     "sourceSha256": "e8116eccbbf19cf7715a8d6828ae6a41f96636aaa9b2eaa3a19ca223ebf70fbd"
   },
+  "@molecule/app-loyalty-tier-badge-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/achievement.dart",
+      "packages/molecule_ui/lib/src/badge_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/achievement_test.dart",
+        "case": "loyalty levels clamp progress, localize next tier and suppress invalid bars"
+      }
+    ],
+    "sourceSha256": "db2a4a3592623ed88bd15708f14f6d078dfd48a4c3118c88d347f4bdbe72ca68"
+  },
+  "@molecule/app-loyalty-tier-badge-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/achievement.dart",
+      "packages/molecule_ui/lib/src/badge_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/achievement_test.dart",
+        "case": "loyalty levels clamp progress, localize next tier and suppress invalid bars"
+      }
+    ],
+    "sourceSha256": "1cc4d1bcb1449561c891532c602674470c6295aa15ebd77c81977d2e1286ac4f"
+  },
+  "@molecule/app-loyalty-tier-badge-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/achievement.dart",
+      "packages/molecule_ui/lib/src/badge_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/achievement_test.dart",
+        "case": "loyalty levels clamp progress, localize next tier and suppress invalid bars"
+      }
+    ],
+    "sourceSha256": "4c5dfd98fc9c14faab872b15c440189befb30eeb7d49d5df1f6d6ac403553a79"
+  },
+  "@molecule/app-loyalty-tier-badge-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/achievement.dart",
+      "packages/molecule_ui/lib/src/badge_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/achievement_test.dart",
+        "case": "loyalty levels clamp progress, localize next tier and suppress invalid bars"
+      }
+    ],
+    "sourceSha256": "022a01a02a10ad3d3509186385a684fd1c74675e40dcd2b7a81e4350cecf5490"
+  },
+  "@molecule/app-loyalty-tier-badge-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/achievement.dart",
+      "packages/molecule_ui/lib/src/badge_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/achievement_test.dart",
+        "case": "loyalty levels clamp progress, localize next tier and suppress invalid bars"
+      }
+    ],
+    "sourceSha256": "c6025b127345fdb3121bb9a643c9c48a5df99f307543e4a778c8d7dd2dc24e35"
+  },
   "@molecule/app-markdown": {
     "status": "partial",
     "implementation": ["packages/molecule_features/lib/src/content.dart"],
@@ -6913,6 +7123,76 @@
       }
     ],
     "sourceSha256": "15160e63549312f25c2f8a12434f93302477731784e7fdee33fd507c47e2ef49"
+  },
+  "@molecule/app-muscle-group-badge-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/achievement.dart",
+      "packages/molecule_ui/lib/src/badge_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/achievement_test.dart",
+        "case": "muscle badges render every synced highlight and custom sizes, label and accent"
+      }
+    ],
+    "sourceSha256": "e1d343a476aaf1914b369c0f692ca69ab298635fbc476c34be474378ef27b437"
+  },
+  "@molecule/app-muscle-group-badge-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/achievement.dart",
+      "packages/molecule_ui/lib/src/badge_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/achievement_test.dart",
+        "case": "muscle badges render every synced highlight and custom sizes, label and accent"
+      }
+    ],
+    "sourceSha256": "246fcb9364ef23da2a2fc7ecba7cd87defb9bae3565cb1a58a38d0fe6a6cf78e"
+  },
+  "@molecule/app-muscle-group-badge-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/achievement.dart",
+      "packages/molecule_ui/lib/src/badge_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/achievement_test.dart",
+        "case": "muscle badges render every synced highlight and custom sizes, label and accent"
+      }
+    ],
+    "sourceSha256": "481f713b2413219d508f0aaf7fce234a86858e8f7715504da4a965f2f761501d"
+  },
+  "@molecule/app-muscle-group-badge-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/achievement.dart",
+      "packages/molecule_ui/lib/src/badge_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/achievement_test.dart",
+        "case": "muscle badges render every synced highlight and custom sizes, label and accent"
+      }
+    ],
+    "sourceSha256": "78efc38496a9435d06df839f559707c785061c6b7c4fa29a4c782e614cdda2d0"
+  },
+  "@molecule/app-muscle-group-badge-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/achievement.dart",
+      "packages/molecule_ui/lib/src/badge_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/achievement_test.dart",
+        "case": "muscle badges render every synced highlight and custom sizes, label and accent"
+      }
+    ],
+    "sourceSha256": "3dc631ddab7f7ca2703a2b6964595fd2386d1f5d6dd703b8842e823d390d947b"
   },
   "@molecule/app-network": {
     "status": "verified",
@@ -8225,6 +8505,96 @@
       }
     ],
     "sourceSha256": "6dfbae7591f908d8300d7f065b519df309d16fe043c1a99a266ef5634b1ed285"
+  },
+  "@molecule/app-reputation-badge-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/ranking.dart",
+      "packages/molecule_ui/lib/src/badges.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "reputation uses inclusive thresholds, abbreviated scores and custom labels"
+      },
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "reputation shelf names badges and separates overflow activation"
+      }
+    ],
+    "sourceSha256": "ab0f04a74d4845eaf480710d0db4fd2a92abf1268035e6d75405caa19fa2ca01"
+  },
+  "@molecule/app-reputation-badge-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/ranking.dart",
+      "packages/molecule_ui/lib/src/badges.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "reputation uses inclusive thresholds, abbreviated scores and custom labels"
+      },
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "reputation shelf names badges and separates overflow activation"
+      }
+    ],
+    "sourceSha256": "bba8899a2980dc4096fd57906d2fe618ec7546752802a6d612e6bfca57f909ba"
+  },
+  "@molecule/app-reputation-badge-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/ranking.dart",
+      "packages/molecule_ui/lib/src/badges.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "reputation uses inclusive thresholds, abbreviated scores and custom labels"
+      },
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "reputation shelf names badges and separates overflow activation"
+      }
+    ],
+    "sourceSha256": "e352c23c3dfd294ab5e75386edcb9f16488987816d9cbdb5f1db189c6d211e08"
+  },
+  "@molecule/app-reputation-badge-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/ranking.dart",
+      "packages/molecule_ui/lib/src/badges.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "reputation uses inclusive thresholds, abbreviated scores and custom labels"
+      },
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "reputation shelf names badges and separates overflow activation"
+      }
+    ],
+    "sourceSha256": "cf959ba48f63c4b96531ac4a6cbb672c7fcc5cc14e2a02bcd663ab33634a9e29"
+  },
+  "@molecule/app-reputation-badge-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/ranking.dart",
+      "packages/molecule_ui/lib/src/badges.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "reputation uses inclusive thresholds, abbreviated scores and custom labels"
+      },
+      {
+        "path": "packages/molecule_ui/test/ranking_test.dart",
+        "case": "reputation shelf names badges and separates overflow activation"
+      }
+    ],
+    "sourceSha256": "b2d73e8e56a78133ecfdf68b8ea21ffbb68d01196ac0082fb4c82b1c136a7fe4"
   },
   "@molecule/app-rich-text-quill": {
     "status": "partial",

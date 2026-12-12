@@ -16,6 +16,7 @@ flutter analyze --fatal-infos --no-pub
 node scripts/sync-theme.mjs --check
 node scripts/sync-icons.mjs --check
 node scripts/sync-oauth.mjs --check
+node scripts/sync-badges.mjs --check
 node scripts/sync-fonts.mjs --check
 node scripts/sync-locales.mjs --check
 node scripts/sync-formats.mjs --check
@@ -87,3 +88,26 @@ font = TTFont("../packages/app/bonds/fonts/ionicons/fonts/ionicons.woff2",
 font.flavor = None
 font.save("fonts/ionicons/ionicons.ttf")
 ```
+
+## System overlays
+
+Create `NativeKeyboard(View.of(context))` and `NativeStatusBar(View.of(context))`
+once per view and dispose them when that view detaches. Use `KeyboardAware`
+with `Scaffold.resizeToAvoidBottomInset` disabled so that only one widget moves
+the content. Its builder supplies keyboard appearance and scroll padding for
+fields. The accessory is a Flutter widget owned by the app. Check provider
+capabilities before requesting changes to the platform keyboard.
+
+`StatusBarLayout` reserves top padding and paints behind system icons when
+the OS enforces edge-to-edge layout. Set `overlay` to let content extend into
+that area. `SplashOverlay` manages the in-app loading phase after the first
+Flutter frame. The platform launch screen remains part of the host app.
+
+## Display widgets
+
+`RelativeTime` accepts a date, an ISO string or milliseconds since the epoch.
+Disable periodic refresh with `Duration.zero`. Short and narrow translations
+come from the same ICU release as the long forms. The compact style uses
+the upstream abbreviations. `sync-badges.mjs` reads tier colors, dimensions
+and muscle highlights from the upstream feature sources. Run it when those
+components change, then rerun the UI tests before recording parity.
