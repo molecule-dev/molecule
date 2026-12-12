@@ -971,7 +971,7 @@ public struct ListOrder: Sendable {
         if let thumbnail = file.thumbnail {
           GalleryPicture(source: thumbnail, alt: file.name, ratio: 1)
             .frame(
-              maxWidth: layout == .row ? theme.spacingScale["3xl"] ?? theme.spacing : .infinity)
+              maxWidth: layout == .row ? theme.spacingScale["xxxl"] ?? theme.spacing : .infinity)
         } else {
           MoleculeFileIcon(file.kind)
         }

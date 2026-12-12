@@ -108,6 +108,9 @@ import Observation
   public func formatDate(
     _ date: Date, style: DateFormatter.Style = .medium, time: DateFormatter.Style = .none
   ) -> String {
+    guard date.timeIntervalSince1970.isFinite else {
+      return current.t("i18n.date.invalidDate", defaultValue: "Invalid Date")
+    }
     let formatter = DateFormatter()
     formatter.locale = current.locale
     formatter.dateStyle = style

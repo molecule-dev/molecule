@@ -225,6 +225,21 @@ final class NavigationAdapterTests: XCTestCase {
     XCTAssertEqual(try router.createHref("../next"), "/app/docs/next")
   }
 
+  @MainActor func testVueNestedHistorySnapshot() throws {
+    let router = try VueNavigator()
+    var nested: [String: RouteValue] = ["mode": .string("edit")]
+    let state = RouteValue.object(["choices": .array([.object(nested), .object(nested)])])
+    let record = router.engine.record(state, key: "view", native: ["scroll": .null])
+    nested["mode"] = .string("closed")
+    try router.afterEach("/view", params: [:], record: record)
+    XCTAssertEqual(router.entry.state, state)
+    XCTAssertNotEqual(
+      router.entry.state, .object(["choices": .array([.object(nested), .object(nested)])]))
+    let forwarded = router.engine.record(router.entry.state, key: "next")
+    try router.afterEach("/next", params: [:], record: forwarded, action: .replace)
+    XCTAssertEqual(router.entry.state, state)
+  }
+
   func testListNavigation() throws {
     let entry = try RouteEntry("/docs/fr?page=3&mode=private&q=swift#top")
     let options: [RouteList.Selection] = [

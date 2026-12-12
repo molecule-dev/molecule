@@ -143,6 +143,57 @@ public struct WebInlineStyle: Sendable {
   }
 }
 
+extension WebInlineStyle {
+  fileprivate var arguments: [[String]] {
+    declarations.filter { !$0.text.isEmpty }.map {
+      [$0.name, $0.text, $0.value, $0.important ? "important" : ""]
+    }
+  }
+  // Snapshot external writes before changing any declarations. Shorthand
+  // assignments can change the computed values of several other properties.
+  fileprivate static let applyScript = """
+    const node = document.getElementById(elementID);
+    if (!node?.style) return 'false';
+    const css = node.style;
+    const records = globalThis.__moleculeStyles ??= new WeakMap();
+    const previous = records.get(node) ?? new Map();
+    const external = new Set();
+    for (const [name,old] of previous) {
+      if (css.getPropertyValue(name) !== old.value || css.getPropertyPriority(name) !== old.priority) external.add(name);
+    }
+    const keep = new Set(parts.map(([name]) => name));
+    for (const name of previous.keys()) if (!keep.has(name) && !external.has(name)) css.removeProperty(name);
+    const next = new Map(), written = new Map();
+    for (const [name,text,value,priority] of parts) {
+      const old = previous.get(name);
+      if (old?.text === text && external.has(name)) { next.set(name,old); continue; }
+      const before = css.getPropertyValue(name), flag = css.getPropertyPriority(name);
+      css.setProperty(name,value,priority);
+      const after = css.getPropertyValue(name), current = css.getPropertyPriority(name);
+      if (after !== before || current !== flag || (after === value && priority === current) ||
+          (after === old?.value && current === old?.priority)) written.set(name,text);
+    }
+    for (const [name,text] of written) {
+      const value = css.getPropertyValue(name);
+      if (value) next.set(name, {text,value,priority:css.getPropertyPriority(name)});
+    }
+    records.set(node,next);
+    return 'true';
+    """
+  /// Apply the same binding to a Playwright or preview document.
+  @discardableResult public func apply(on id: String, in page: E2EPage) async throws -> Bool {
+    struct Payload: Encodable {
+      let elementID: String
+      let parts: [[String]]
+    }
+    let body = "({elementID,parts}) => {" + Self.applyScript + "}"
+    let result = try await page.evaluate(
+      body, as: String.self,
+      argument: JSONEncoder().encode(Payload(elementID: id, parts: arguments)))
+    return result == "true"
+  }
+}
+
 public struct WebOverlayStack: Sendable {
   public enum Side: Sendable {
     case top, bottom, left, right
@@ -878,35 +929,10 @@ public struct WebReleaseNotes: Sendable, Decodable {
     @discardableResult public func style(_ style: WebInlineStyle, on id: String) async throws
       -> Bool
     {
-      let declarations = style.declarations.filter { !$0.text.isEmpty }.map {
-        [$0.name, $0.text, $0.value, $0.important ? "important" : ""]
-      }
-      return try await call(
-        """
-        const node = document.getElementById(elementID);
-        if (!node?.style) return 'false';
-        const css = node.style;
-        const records = globalThis.__moleculeStyles ??= new WeakMap();
-        const previous = records.get(node) ?? new Map();
-        const external = name => {
-          const old = previous.get(name);
-          return old && (css.getPropertyValue(name) !== old.value || css.getPropertyPriority(name) !== old.priority);
-        };
-        const keep = new Set(parts.map(([name]) => name));
-        for (const name of previous.keys()) if (!keep.has(name) && !external(name)) css.removeProperty(name);
-        const next = new Map();
-        for (const [name,text,value,priority] of parts) {
-          const old = previous.get(name);
-          if (old?.text === text && external(name)) { next.set(name,old); continue; }
-          const before = css.getPropertyValue(name), flag = css.getPropertyPriority(name);
-          css.setProperty(name,value,priority);
-          const after = css.getPropertyValue(name), current = css.getPropertyPriority(name);
-          if (after && (after !== before || current !== flag || (after === value && priority === current) ||
-              (after === old?.value && current === old?.priority))) next.set(name,{text,value:after,priority:current});
-        }
-        records.set(node,next);
-        return 'true';
-        """, ["elementID": id, "parts": declarations])
+      try await call(WebInlineStyle.applyScript, ["elementID": id, "parts": style.arguments])
+    }
+    public func destroyStyle(on id: String) async throws {
+      _ = try await style(WebInlineStyle([]), on: id)
     }
     public func overlay(
       anchor: String, surface: String, side: WebOverlayStack.Side,

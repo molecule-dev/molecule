@@ -3075,6 +3075,14 @@ jobs:
           path: mlcl/swift-e2e-receipt.json
           if-no-files-found: error
 
+      - uses: ./mlcl/.github/actions/test-browser
+      - name: Exercise Swift browser bindings in Chromium
+        working-directory: swift
+        env:
+          NODE_PATH: ${{ github.workspace }}/mlcl/node_modules
+          MOLECULE_TEST_BROWSER: '1'
+        run: swift test -Xswiftc -warnings-as-errors --filter BrowserLiveTests
+
   swift-parity-macos:
     runs-on: macos-latest
     timeout-minutes: 20
@@ -3083,6 +3091,14 @@ jobs:
       - name: Build SwiftUI and test Apple providers
         working-directory: swift
         run: |
+          set -eo pipefail
           xcodebuild -version
           swift build -Xswiftc -warnings-as-errors
-          swift test -Xswiftc -warnings-as-errors
+          swift test -Xswiftc -warnings-as-errors | tee "$RUNNER_TEMP/swift-apple-tests.log"
+          grep -E 'testEnvironmentFollowsSchemeAndExplicitSelection.*passed' "$RUNNER_TEMP/swift-apple-tests.log"
+          grep -E 'testNativeControlsAndAccountFormsLayOut.*passed' "$RUNNER_TEMP/swift-apple-tests.log"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: swift-apple-tests
+          path: ${{ runner.temp }}/swift-apple-tests.log
+          if-no-files-found: error

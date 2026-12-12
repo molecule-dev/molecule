@@ -27,6 +27,8 @@ python3 scripts/sync-fonts.py --check
 
 For live verification, set `MOLECULE_API_URL` to a disposable development API ending in `/api` and run `swift test --filter AuthLiveTests`. The tests create two users. CI generates a standard Express API with PostgreSQL via the pinned mlcl runner and checks server response codes separately.
 
+To test the Swift browser adapter in Chromium, install `@playwright/test` in a Node project, run `npx playwright install chromium` there and set `NODE_PATH` to that project's absolute `node_modules` path. Run `MOLECULE_TEST_BROWSER=1 swift test --filter BrowserLiveTests` from the Swift package. The test checks page interaction and verifies that removing an inline style preserves subsequent edits by the host.
+
 ## Tracking coverage
 
 `parity.json` inventories the app workspaces and hashes package metadata and source files. A verified entry names an implemented native contract and passing tests in `parity-evidence.json`. Framework variants can share one native implementation when they expose the same behavior. Partial entries identify narrower implementations. Unported entries have no recorded coverage. Apple-only UI compilation is a separate CI gate.

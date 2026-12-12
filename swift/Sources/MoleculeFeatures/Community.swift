@@ -505,7 +505,7 @@ public struct CallControls: Sendable {
       .background {
         if card.promoted {
           LinearGradient(
-            colors: [theme.color("primaryContainer"), theme.color("surface")],
+            colors: [theme.color("primaryLight"), theme.color("surface")],
             startPoint: .topLeading, endPoint: .bottomTrailing)
         } else {
           theme.color("surface")

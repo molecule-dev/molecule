@@ -267,6 +267,8 @@ private actor ProfileFixture {
     XCTAssertFalse(AuthShellParts.Region.decoration.interactive)
     XCTAssertEqual(Set(AuthShellParts.Region.allCases.map(\.identifier)).count, 10)
     var theme = MoleculeTheme()
+    XCTAssertFalse(parts.visible(.panel, width: 1023, theme: theme))
+    XCTAssertTrue(parts.visible(.panel, width: 1024, theme: theme))
     theme.breakpoints["lg"] = 1000
     XCTAssertFalse(parts.visible(.panel, width: 999, theme: theme))
     XCTAssertTrue(parts.visible(.panel, width: 1000, theme: theme))

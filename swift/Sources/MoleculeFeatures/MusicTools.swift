@@ -912,7 +912,7 @@ public struct ChapterTimeline: Sendable {
           } placeholder: {
             ProgressView()
           }
-          .frame(width: theme.spacingScale["2xl"] ?? theme.spacing).accessibilityLabel(
+          .frame(width: theme.spacingScale["xxl"] ?? theme.spacing).accessibilityLabel(
             t(
               "chapterList.aria.thumbnail", values: ["title": chapter.title],
               defaultValue: "Thumbnail for {{title}}"))

@@ -16,7 +16,7 @@ def passing_cases(report):
     import re
 
     log = report.read_text()
-    if "Test Suite 'All tests' passed" not in log:
+    if "Test Suite 'All tests' passed" not in log or "Test Suite 'All tests' failed" in log:
         raise ValueError("Incomplete or failed XCTest run")
     return set(re.findall(r"^Test Case '([A-Za-z0-9_]+)\.(\w+)' passed ", log, re.M))
 
@@ -53,10 +53,9 @@ def inventory(passed):
                     target = (HERE / path).resolve()
                     if not target.is_relative_to(HERE / "Sources") or not target.is_file() or target.suffix != ".swift":
                         raise ValueError(f"{name}: missing implementation {path}")
-                if claim["status"] == "verified":
-                    if not claim["evidence"] or claim["sourceSha256"] != entry["sourceSha256"]:
-                        raise ValueError(f"{name}: missing or outdated evidence")
-                for test in claim.get("evidence", []):
+                if not claim["evidence"] or claim["sourceSha256"] != entry["sourceSha256"]:
+                    raise ValueError(f"{name}: missing or outdated evidence")
+                for test in claim["evidence"]:
                     key = (test["suite"], test["case"])
                     path = (HERE / test["path"]).resolve()
                     if not path.is_relative_to(HERE / "Tests") or path.suffix != ".swift" or not path.is_file() or f"func {key[1]}(" not in path.read_text() or f"class {key[0]}:" not in path.read_text():

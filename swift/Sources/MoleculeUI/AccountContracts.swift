@@ -488,7 +488,9 @@ public struct AuthShellParts: Equatable, Sendable {
   public func visible(_ region: Region, width: Double, theme: MoleculeTheme) -> Bool {
     switch region {
     case .split, .splitRow, .cardColumn: return layout == .split
-    case .panel: return layout == .split && width >= (theme.breakpoints["lg"] ?? .infinity)
+    case .panel:
+      return layout == .split
+        && width >= (theme.breakpoints["lg"] ?? theme.breakpoints["laptop"] ?? .infinity)
     case .backLink: return destination != nil
     default: return true
     }
@@ -789,7 +791,7 @@ public struct AuthShellParts: Equatable, Sendable {
             }.accessibilityLabel(parts.backLabel)
           }
         }
-      }.frame(maxWidth: theme.breakpoints["sm"].map { CGFloat($0) })
+      }.frame(maxWidth: theme.breakpoints["mobileL"].map { CGFloat($0) })
     }
     public var body: some View {
       GeometryReader { proxy in
