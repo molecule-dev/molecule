@@ -24,6 +24,7 @@ dependencies:
   video_player: 2.14.1
   flutter_quill: 11.6.0
   flutter_code_editor: 0.3.5
+  highlight: 0.7.0
   http: 1.7.0
   audioplayers: ^6.8.1
   record: ^7.2.0

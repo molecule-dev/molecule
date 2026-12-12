@@ -2306,8 +2306,22 @@
   },
   "@molecule/app-code-editor": {
     "status": "partial",
-    "implementation": ["packages/molecule_features/lib/src/content.dart"],
-    "evidence": [],
+    "implementation": [
+      "packages/molecule_features/lib/src/code_editor.dart",
+      "packages/molecule_features/lib/src/plugin_material.dart",
+      "packages/molecule_features/lib/src/content.dart",
+      "packages/molecule_features/lib/src/source_view.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/code_editor_test.dart",
+        "case": "editor manages preview replacement, pins and versioned subscriptions"
+      },
+      {
+        "path": "packages/molecule_features/test/code_editor_test.dart",
+        "case": "editor mounts an editable buffer, switches tabs, focuses and restores after diff"
+      }
+    ],
     "sourceSha256": "6a0918105e66a31990aa1a38952ba237ce09aa4a09c6e3a6936ccaa9fbeecf21"
   },
   "@molecule/app-collapsible-section-angular": {

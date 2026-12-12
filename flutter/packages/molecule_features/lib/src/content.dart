@@ -1,3 +1,5 @@
+import 'plugin_material.dart';
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_code_editor/flutter_code_editor.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -44,7 +46,8 @@ class FlutterContent implements ContentProvider {
     },
   );
   @override
-  Widget code(CodeController controller) => CodeField(controller: controller);
+  Widget code(CodeController controller) =>
+      PluginMaterial(child: CodeField(controller: controller));
   @override
   Widget richText(QuillController controller) => Column(
     children: [
