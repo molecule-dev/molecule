@@ -18,14 +18,16 @@ for (const name of Object.keys(classes)) {
     .filter((key) => !['getProvider', 'setProvider', 'hasProvider'].includes(key))
     .sort()
   const calls = []
-  const first = Object.fromEntries(
-    methods.map((method) => [
-      method,
-      (...args) => {
-        calls.push([method, args])
-        return { method, args }
-      },
-    ]),
+  const first = new Proxy(
+    {},
+    {
+      get:
+        (_, method) =>
+        (...args) => {
+          calls.push([method, args])
+          return { method, args }
+        },
+    },
   )
   service.setProvider(first)
   state.push(service.hasProvider(), service.getProvider() === first, get(name) === first)
@@ -36,13 +38,13 @@ for (const name of Object.keys(classes)) {
     samples.push([method, args])
     responses.push(await service[method](...args))
   }
-  const second = Object.fromEntries(
-    methods.map((key) => [
-      key,
-      () => {
+  const second = new Proxy(
+    {},
+    {
+      get: (_, key) => () => {
         throw new Error('rejected ' + key)
       },
-    ]),
+    },
   )
   service.setProvider(second)
   state.push(service.getProvider() === second)
