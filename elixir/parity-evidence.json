@@ -5030,5 +5030,33 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-ai-speech-openai": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/speech.ex",
+      "elixir/apps/molecule_core/lib/lookups.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published OpenAI speech synthesis, transcription, translation, timestamp granularities and retries",
+        "path": "elixir/apps/molecule_core/test/speech_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-speech-elevenlabs": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/speech.ex",
+      "elixir/apps/molecule_core/lib/lookups.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published ElevenLabs synthesis, stream, voice catalog, settings and retry policy",
+        "path": "elixir/apps/molecule_core/test/speech_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

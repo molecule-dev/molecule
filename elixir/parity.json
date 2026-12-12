@@ -1090,7 +1090,18 @@
       "source": "packages/api/bonds/ai-speech/elevenlabs",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published ElevenLabs synthesis, stream, voice catalog, settings and retry policy",
+          "path": "elixir/apps/molecule_core/test/speech_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/speech.ex",
+        "elixir/apps/molecule_core/lib/lookups.ex"
+      ]
     },
     "@molecule/api-ai-speech-llm": {
       "group": "bonds",
@@ -1130,7 +1141,18 @@
       "source": "packages/api/bonds/ai-speech/openai",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published OpenAI speech synthesis, transcription, translation, timestamp granularities and retries",
+          "path": "elixir/apps/molecule_core/test/speech_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/speech.ex",
+        "elixir/apps/molecule_core/lib/lookups.ex"
+      ]
     },
     "@molecule/api-ai-speech-whistle": {
       "group": "bonds",
