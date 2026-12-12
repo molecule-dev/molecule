@@ -3043,7 +3043,7 @@ jobs:
         run: |
           curl -fsSL https://repo.maven.apache.org/maven2/com/pinterest/ktlint/ktlint-cli/1.7.1/ktlint-cli-1.7.1-all.jar -o "$RUNNER_TEMP/ktlint"
           echo "5f3de4ee4014137b05c72ed68eb46fe686aeb11fbdef27faf77f55d51c1b2536  $RUNNER_TEMP/ktlint" | sha256sum -c
-          java -jar "$RUNNER_TEMP/ktlint" 'src/**/*.kt' '*.gradle.kts'
+          java -jar "$RUNNER_TEMP/ktlint" 'src/**/*.kt' '*.gradle.kts' 'android/src/**/*.kt' 'android/*.gradle.kts'
           node scripts/sync-theme.mjs --check
           node scripts/sync-locales.mjs --check
       - name: Build the unchanged Molecule API and test Desktop and Web
@@ -3065,3 +3065,5 @@ jobs:
           curl --retry 30 --retry-connrefused --retry-delay 1 -sS -o /dev/null "$MOLECULE_TEST_API"
           ./gradlew check wasmJsBrowserDistribution
           python3 scripts/parity.py --check --reports build/test-results/jvmTest
+      - name: Assemble Android host against the shared UI
+        run: ./gradlew -p android assembleDebug
