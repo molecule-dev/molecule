@@ -10,6 +10,11 @@ defmodule Molecule.Bond do
   @impl true
   def init(opts) do
     :ets.new(__MODULE__, [:named_table, :protected, read_concurrency: true])
+
+    for {type, module, config} <- Keyword.get(opts, :providers, []) do
+      true = :ets.insert_new(__MODULE__, {{type, nil}, {module, Keyword.fetch!(config, :name)}})
+    end
+
     {:ok, Keyword.get(opts, :strict, false)}
   end
 

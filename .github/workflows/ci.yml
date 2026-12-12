@@ -43,6 +43,15 @@ env:
 
 jobs:
   elixir-parity:
+    env:
+      MOLECULE_LIVE: '1'
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+      memcached:
+        image: memcached:1.6-alpine
+        ports: ['11211:11211']
     runs-on: ubuntu-latest
     defaults:
       run:

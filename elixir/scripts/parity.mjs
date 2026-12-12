@@ -22,7 +22,7 @@ try {
   execFileSync('mix', ['test', '--warnings-as-errors'], {
     cwd: join(root, 'elixir'),
     stdio: 'inherit',
-    env: { ...process.env, MOLECULE_EXUNIT_RESULTS: output },
+    env: { ...process.env, MOLECULE_LIVE: '1', MOLECULE_EXUNIT_RESULTS: output },
   })
   passed = readFileSync(output, 'utf8')
     .trim()

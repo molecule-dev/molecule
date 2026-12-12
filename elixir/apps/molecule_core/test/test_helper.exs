@@ -4,3 +4,5 @@ if System.get_env("MOLECULE_EXUNIT_RESULTS") do
 else
   ExUnit.start()
 end
+
+unless System.get_env("MOLECULE_LIVE") == "1", do: ExUnit.configure(exclude: [:live])

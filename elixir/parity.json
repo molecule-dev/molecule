@@ -1039,28 +1039,60 @@
       "source": "packages/api/core/cache",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published cache and memory provider operations agree",
+          "path": "elixir/apps/molecule_core/test/cache_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/cache.ex"]
     },
     "@molecule/api-cache-memcached": {
       "group": "bonds",
       "source": "packages/api/bonds/cache/memcached",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-cache", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "live memcached interchanges JSON with the published provider",
+          "path": "elixir/apps/molecule_core/test/live_cache_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/cache/memcached.ex"]
     },
     "@molecule/api-cache-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/cache/memory",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-cache"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published cache and memory provider operations agree",
+          "path": "elixir/apps/molecule_core/test/cache_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/cache/memory.ex"]
     },
     "@molecule/api-cache-redis": {
       "group": "bonds",
       "source": "packages/api/bonds/cache/redis",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-cache", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "live redis interchanges JSON with the published provider",
+          "path": "elixir/apps/molecule_core/test/live_cache_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/cache/redis.ex"]
     },
     "@molecule/api-calendar": {
       "group": "core",

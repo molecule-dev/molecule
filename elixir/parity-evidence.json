@@ -527,5 +527,49 @@
         "path": "elixir/apps/molecule_core/test/locales_test.exs"
       }
     ]
+  },
+  "@molecule/api-cache": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/cache.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published cache and memory provider operations agree",
+        "path": "elixir/apps/molecule_core/test/cache_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-cache-memory": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/cache/memory.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published cache and memory provider operations agree",
+        "path": "elixir/apps/molecule_core/test/cache_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-cache-redis": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/cache/redis.ex"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "live redis interchanges JSON with the published provider",
+        "path": "elixir/apps/molecule_core/test/live_cache_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-cache-memcached": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/cache/memcached.ex"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "live memcached interchanges JSON with the published provider",
+        "path": "elixir/apps/molecule_core/test/live_cache_test.exs"
+      }
+    ]
   }
 }
