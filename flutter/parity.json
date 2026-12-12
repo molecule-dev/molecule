@@ -10655,7 +10655,27 @@
       "source": "packages/app/bonds/i18n/i18next",
       "sourceSha256": "a80d17e32aa5bdd1afd62d9e9acffa4b32621eb36b6f088ef9fcae6c4f3d8d01",
       "version": "1.0.9",
-      "status": "unported"
+      "status": "verified",
+      "browserEvidence": [
+        {
+          "path": "packages/molecule_features/test/i18next_chrome.dart",
+          "case": "i18next uses catalog fallback, Arabic plural forms, document direction and fresh resources"
+        }
+      ],
+      "implementation": [
+        "packages/molecule_core/lib/src/i18n.dart",
+        "packages/molecule_core/lib/web_i18next.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_core/test/revision_test.dart",
+          "case": "Translation revisions track published fallback edits and deduplicate content registration"
+        },
+        {
+          "path": "packages/molecule_core/test/revision_test.dart",
+          "case": "Locale removal during loading prevents stale publication and plural defaults use English"
+        }
+      ]
     },
     "@molecule/app-i18n-react-i18next": {
       "group": "bonds",

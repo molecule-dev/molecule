@@ -6,6 +6,17 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
+const i18next = process.argv[5]
+const detector = process.argv[6]
+const deps = JSON.parse(
+  readFileSync('../../../packages/app/bonds/i18n/i18next/package.json'),
+).dependencies
+for (const [path, name] of [
+  [i18next, 'i18next'],
+  [detector, 'i18next-browser-languagedetector'],
+]) {
+  assert.equal(JSON.parse(readFileSync(join(path, 'package.json'))).version, deps[name])
+}
 const dir = process.argv[2]
 const hls = JSON.parse(readFileSync('../../../packages/app/bonds/video/hls/package.json'))
   .dependencies['hls.js']
@@ -36,6 +47,17 @@ wav.writeUInt16LE(16, 34)
 wav.write('data', 36)
 wav.writeUInt32LE(wav.length - 44, 40)
 const routes = new Map([
+  [
+    '/i18next.js',
+    ['application/javascript', readFileSync(join(i18next, 'dist/umd/i18next.min.js'))],
+  ],
+  [
+    '/detector.js',
+    [
+      'application/javascript',
+      readFileSync(join(detector, 'dist/umd/i18nextBrowserLanguageDetector.min.js')),
+    ],
+  ],
   ['/chart.js', ['application/javascript', readFileSync(join(chartDir, 'dist/chart.umd.min.js'))]],
   ['/howler.js', ['application/javascript', readFileSync(join(howlerDir, 'dist/howler.min.js'))]],
   ['/audio.wav', ['audio/wav', wav]],
@@ -79,6 +101,7 @@ try {
       'chrome',
       '--dart-define=HLS_TEST_ORIGIN=' + origin,
       'test/hls_chrome.dart',
+      'test/i18next_chrome.dart',
       'test/chart_js_chrome.dart',
       'test/howler_chrome.dart',
       'test/recording_chrome.dart',

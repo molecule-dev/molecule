@@ -44,11 +44,13 @@ browser_reports="$(mktemp -d)"
 (
   cd packages/molecule_features
   version=$(node -p "require('../../../packages/app/bonds/video/hls/package.json').dependencies['hls.js']")
+  i18next=$(node -p "require('../../../packages/app/bonds/i18n/i18next/package.json').dependencies['i18next']")
+  detector=$(node -p "require('../../../packages/app/bonds/i18n/i18next/package.json').dependencies['i18next-browser-languagedetector']")
   charts=$(node -p "require('../../../packages/app/bonds/charts/chartjs/package.json').dependencies['chart.js']")
   howler=$(node -p "require('../../../packages/app/bonds/audio/howler/package.json').dependencies.howler")
   tmp=$(mktemp -d)
-  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "hls.js@$version" "howler@$howler" "chart.js@$charts"
-  MEDIA_REPORT="$browser_reports/media.jsonl" node test/media.mjs "$tmp/node_modules/hls.js" "$tmp/node_modules/howler" "$tmp/node_modules/chart.js"
+  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "hls.js@$version" "howler@$howler" "chart.js@$charts" "i18next@$i18next" "i18next-browser-languagedetector@$detector"
+  MEDIA_REPORT="$browser_reports/media.jsonl" node test/media.mjs "$tmp/node_modules/hls.js" "$tmp/node_modules/howler" "$tmp/node_modules/chart.js" "$tmp/node_modules/i18next" "$tmp/node_modules/i18next-browser-languagedetector"
 )
 (
   cd packages/molecule_providers
@@ -318,11 +320,13 @@ microphone access. Run it with the upstream dependency versions.
 ```sh
 cd packages/molecule_features
 version=$(node -p "require('../../../packages/app/bonds/video/hls/package.json').dependencies['hls.js']")
+i18next=$(node -p "require('../../../packages/app/bonds/i18n/i18next/package.json').dependencies['i18next']")
+detector=$(node -p "require('../../../packages/app/bonds/i18n/i18next/package.json').dependencies['i18next-browser-languagedetector']")
 charts=$(node -p "require('../../../packages/app/bonds/charts/chartjs/package.json').dependencies['chart.js']")
 howler=$(node -p "require('../../../packages/app/bonds/audio/howler/package.json').dependencies.howler")
 tmp=$(mktemp -d)
-npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "hls.js@$version" "howler@$howler" "chart.js@$charts"
-node test/media.mjs "$tmp/node_modules/hls.js" "$tmp/node_modules/howler" "$tmp/node_modules/chart.js"
+npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "hls.js@$version" "howler@$howler" "chart.js@$charts" "i18next@$i18next" "i18next-browser-languagedetector@$detector"
+node test/media.mjs "$tmp/node_modules/hls.js" "$tmp/node_modules/howler" "$tmp/node_modules/chart.js" "$tmp/node_modules/i18next" "$tmp/node_modules/i18next-browser-languagedetector"
 ```
 
 ### Chart.js on Flutter Web
