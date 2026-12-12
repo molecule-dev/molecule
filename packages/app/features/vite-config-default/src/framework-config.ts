@@ -195,15 +195,39 @@ function pwaRegistrationPlugin(
 /**
  * Records the client files a first page load runs: the scripts and stylesheets the built
  * HTML references, each chunk those import statically (followed through), and the CSS the
- * chunks import. Read from the bundle because Rolldown names shared and runtime chunks
- * freely (`app-*.js`, `rolldown-runtime-*.js`): a precache that matched
- * `assets/index-*.js` by name left them out, and offline the entry's import of them
- * failed and the page stayed blank.
+ * chunks import — plus any dynamically imported provider chunk whose modules belong to a
+ * `@molecule/*` package declaring `molecule.pwaPrecache` (and its static imports/CSS) so
+ * lazy-loaded offline storage providers work offline without manual `pwa.precache` globs.
+ * Read from the bundle because Rolldown names shared and runtime chunks freely
+ * (`app-*.js`, `rolldown-runtime-*.js`): a precache that matched `assets/index-*.js` by
+ * name left them out, and offline the entry's import of them failed and the page stayed blank.
  *
  * @param shell - Filled with the files, relative to the build output.
+ * @param options - Controls shell collection and lazy `pwaPrecache` package chunk tracking.
  * @returns Build-only plugin.
  */
-function pageLoadFilesPlugin(shell: Set<string>): Plugin {
+function pageLoadFilesPlugin(
+  shell: Set<string>,
+  options: {
+    includeShell?: boolean
+    precachePackageDirs?: readonly string[]
+    runtimeCachePatterns?: readonly RegExp[]
+  } = {},
+): Plugin {
+  const includeShell = options.includeShell ?? true
+  const normalizedPackageDirs = (options.precachePackageDirs ?? []).map((dir) => {
+    const clean = dir.split(sep).join('/')
+    return clean.endsWith('/') ? clean : `${clean}/`
+  })
+  const runtimeCachePatterns = options.runtimeCachePatterns ?? []
+  const belongsToPrecachePackage = (moduleId: string): boolean => {
+    if (normalizedPackageDirs.length === 0) return false
+    const clean = moduleId.split(/[?#]/, 1)[0].split(sep).join('/')
+    return normalizedPackageDirs.some((dir) => clean.startsWith(dir))
+  }
+  const isRuntimeCachedOnly = (fileName: string): boolean =>
+    runtimeCachePatterns.some((pattern) => pattern.test(fileName))
+
   return {
     name: 'molecule:precache-page-load',
     apply: 'build',
@@ -214,7 +238,7 @@ function pageLoadFilesPlugin(shell: Set<string>): Plugin {
         if (this.environment && this.environment.config.consumer !== 'client') return
         shell.clear()
         const visit = (fileName: string): void => {
-          if (shell.has(fileName)) return
+          if (shell.has(fileName) || isRuntimeCachedOnly(fileName)) return
           const output = bundle[fileName]
           if (!output) return
           shell.add(fileName)
@@ -222,12 +246,43 @@ function pageLoadFilesPlugin(shell: Set<string>): Plugin {
           for (const css of output.viteMetadata?.importedCss ?? []) shell.add(css)
           for (const imported of output.imports) visit(imported)
         }
+        const providerChunks = new Set<string>()
         for (const output of Object.values(bundle)) {
-          if (output.type === 'chunk' && output.isEntry) visit(output.fileName)
-          if (output.type === 'asset' && output.fileName.endsWith('.html')) {
+          if (output.type === 'chunk') {
+            if (includeShell && output.isEntry) visit(output.fileName)
+            if (
+              normalizedPackageDirs.length > 0 &&
+              output.moduleIds.some((id) => belongsToPrecachePackage(id))
+            ) {
+              providerChunks.add(output.fileName)
+              visit(output.fileName)
+            }
+          }
+          if (includeShell && output.type === 'asset' && output.fileName.endsWith('.html')) {
             const html = String(output.source)
             for (const match of html.matchAll(/\s(?:src|href)="\/?([^"?#]+\.(?:js|css))"/g)) {
               visit(match[1])
+            }
+          }
+        }
+        // If a lazy wrapper module statically imports a split-out `pwaPrecache`
+        // provider chunk (directly or through another wrapper chunk), include
+        // it too so dynamic `import()` of the wrapper succeeds offline.
+        if (providerChunks.size > 0) {
+          let added = true
+          while (added) {
+            added = false
+            for (const output of Object.values(bundle)) {
+              if (
+                output.type === 'chunk' &&
+                !providerChunks.has(output.fileName) &&
+                !isRuntimeCachedOnly(output.fileName) &&
+                output.imports.some((imp) => providerChunks.has(imp))
+              ) {
+                providerChunks.add(output.fileName)
+                visit(output.fileName)
+                added = true
+              }
             }
           }
         }
@@ -377,8 +432,13 @@ function findInstalledManifest(appRoot: string, name: string): string | null {
 function declaredPwaRules(
   appRoot: string,
   packages: string[],
-): { precache: string[]; runtimeCaching: PackagePwaRuntimeCachingRule[] } {
+): {
+  precache: string[]
+  precachePackageDirs: string[]
+  runtimeCaching: PackagePwaRuntimeCachingRule[]
+} {
   const precache: string[] = []
+  const precachePackageDirs = new Set<string>()
   const runtimeCaching: PackagePwaRuntimeCachingRule[] = []
   const seenRules = new Set<string>()
   const visited = new Set<string>()
@@ -414,6 +474,15 @@ function declaredPwaRules(
       }
       for (const glob of declaredPrecache) {
         if (!precache.includes(glob)) precache.push(glob)
+      }
+      if (declaredPrecache.length > 0) {
+        const pkgDir = dirname(manifest)
+        precachePackageDirs.add(pkgDir)
+        try {
+          precachePackageDirs.add(realpathSync(pkgDir))
+        } catch (_error) {
+          // Non-symlink or unresolvable realpath; logical directory is already recorded.
+        }
       }
     }
 
@@ -460,7 +529,7 @@ function declaredPwaRules(
     }
   }
 
-  return { precache, runtimeCaching }
+  return { precache, precachePackageDirs: [...precachePackageDirs], runtimeCaching }
 }
 
 /**
@@ -763,8 +832,11 @@ export function createFrameworkViteConfig(
       ...(svelteKit
         ? svelteKitPrecache(
             undefined,
-            extraPrecacheEntries.length
-              ? { globPatterns: extraGlobPatterns, matchPrecache: matchesExtraPrecache }
+            extraPrecacheEntries.length || declaredPwa.precachePackageDirs.length
+              ? {
+                  globPatterns: extraGlobPatterns,
+                  matchPrecache: (url) => matchesExtraPrecache(url) || pageLoad.has(url),
+                }
               : undefined,
           )
         : {}),
@@ -884,8 +956,20 @@ export function createFrameworkViteConfig(
       ...options.plugins,
       pwaPlugins,
       pwaRegistrationPlugin(Boolean(svelteKit), (api) => (pwa = api)),
-      // SvelteKit precaches its own shell (`svelteKitPrecache`).
-      ...(svelteKit ? [] : [pageLoadFilesPlugin(pageLoad)]),
+      // SvelteKit precaches its own shell (`svelteKitPrecache`), but still uses
+      // `pageLoadFilesPlugin` with `includeShell: false` when installed packages declare
+      // `molecule.pwaPrecache` so dynamically imported provider chunks are precached too.
+      ...(!svelteKit || declaredPwa.precachePackageDirs.length > 0
+        ? [
+            pageLoadFilesPlugin(pageLoad, {
+              includeShell: !svelteKit,
+              precachePackageDirs: declaredPwa.precachePackageDirs,
+              runtimeCachePatterns: declaredPwa.runtimeCaching.map(
+                (rule) => new RegExp(rule.urlPattern),
+              ),
+            }),
+          ]
+        : []),
       moleculePushServiceWorkerPlugin(),
       // release-notes.json + the build-time stamp behind the update banner's
       // one-line summary of what a waiting update brings.

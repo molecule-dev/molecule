@@ -3,8 +3,19 @@ import { describe, expect, it } from 'vitest'
 import { LocalDbError } from '@molecule/app-local-database'
 
 import { databaseNamesFor, storageKey, validateNamespace } from '../names.js'
+import { createProvider } from '../provider.js'
 
 describe('sqlite-wasm naming', () => {
+  it('defaults createProvider() namespace to "molecule" when omitted and still rejects explicit invalid values', () => {
+    const provider = createProvider()
+    expect(typeof provider.open).toBe('function')
+    expect(typeof provider.destroy).toBe('function')
+    expect(typeof provider.probe).toBe('function')
+    expect(() => createProvider({})).not.toThrow()
+    expect(() => createProvider({ namespace: '' })).toThrow(LocalDbError)
+    expect(() => createProvider({ namespace: 'bad/namespace' })).toThrow(LocalDbError)
+  })
+
   it('validates required namespace format', () => {
     expect(validateNamespace('myapp')).toBe('myapp')
     expect(validateNamespace('  app_1-prod  ')).toBe('app_1-prod')

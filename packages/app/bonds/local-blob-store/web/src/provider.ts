@@ -12,10 +12,17 @@ import { blobNamesFor, validateNamespace } from './names.js'
 import { opfsDirectory, opfsRemoveTree } from './opfs.js'
 import type { BlobSimulate, WebBlobBackendName } from './protocol.js'
 
+/** Default storage namespace used when {@link WebBlobStoreProviderOptions.namespace} is omitted. */
+const DEFAULT_NAMESPACE = 'molecule'
+
 /** Configuration for {@link createProvider}. */
 export interface WebBlobStoreProviderOptions {
-  /** Required prefix isolating this app's OPFS directories and IndexedDB databases. */
-  namespace: string
+  /**
+   * Prefix isolating this app's OPFS directories and IndexedDB databases.
+   * Must match `/^[a-z0-9_-]{1,64}$/`. Defaults to `'molecule'`; pass an
+   * app-specific name if multiple apps share an origin.
+   */
+  namespace?: string
   /** Backends to probe, best first. Defaults to `['opfs', 'indexeddb']`. */
   backends?: readonly WebBlobBackendName[]
   /**
@@ -39,10 +46,12 @@ const settle = async (work: Promise<unknown>): Promise<void> => {
  * @returns A {@link LocalBlobStoreProvider}.
  */
 export function buildWebBlobStoreProvider(
-  options: WebBlobStoreProviderOptions,
+  options: WebBlobStoreProviderOptions = {},
   simulate?: BlobSimulate,
 ): LocalBlobStoreProvider {
-  const namespace = validateNamespace(options.namespace)
+  const namespace = validateNamespace(
+    options.namespace === undefined ? DEFAULT_NAMESPACE : options.namespace,
+  )
   const backends = options.backends ?? (['opfs', 'indexeddb'] as const)
   const supersede = options.supersede ?? true
   const config = { namespace, backends, supersede, ...(simulate ? { simulate } : {}) }
@@ -75,9 +84,9 @@ export function buildWebBlobStoreProvider(
  *
  * Nothing runs at import time; the dedicated worker is spawned lazily on first `open()`.
  *
- * @param options - Provider options (`namespace` is required).
+ * @param options - Optional provider options (`namespace` defaults to `'molecule'`).
  * @returns A {@link LocalBlobStoreProvider}.
  */
-export function createProvider(options: WebBlobStoreProviderOptions): LocalBlobStoreProvider {
+export function createProvider(options: WebBlobStoreProviderOptions = {}): LocalBlobStoreProvider {
   return buildWebBlobStoreProvider(options)
 }

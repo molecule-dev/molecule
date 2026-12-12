@@ -33,7 +33,9 @@ export interface WebBlobTestProviderOptions extends WebBlobStoreProviderOptions 
  * @param options - Provider options plus optional `simulate` flags.
  * @returns A {@link LocalBlobStoreProvider}.
  */
-export function createTestProvider(options: WebBlobTestProviderOptions): LocalBlobStoreProvider {
+export function createTestProvider(
+  options: WebBlobTestProviderOptions = {},
+): LocalBlobStoreProvider {
   return buildWebBlobStoreProvider(options, options.simulate)
 }
 

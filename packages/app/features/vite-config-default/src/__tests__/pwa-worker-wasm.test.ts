@@ -231,6 +231,156 @@ describe('PWA worker and WebAssembly precaching', () => {
     }
   }, 30_000)
 
+  it('precaches dynamically imported JS chunks of packages declaring molecule.pwaPrecache without precaching unrelated lazy routes', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'pwa-lazy-provider-'))
+    try {
+      const dbPkg = join(root, 'node_modules/@molecule/app-local-database-sqlite-wasm')
+      const blobPkg = join(root, 'node_modules/@molecule/app-local-blob-store-web')
+      await mkdir(join(dbPkg, 'dist'), { recursive: true })
+      await mkdir(join(blobPkg, 'dist'), { recursive: true })
+
+      await writeFile(
+        join(dbPkg, 'package.json'),
+        JSON.stringify({
+          name: '@molecule/app-local-database-sqlite-wasm',
+          type: 'module',
+          exports: './dist/index.js',
+          molecule: {
+            pwaPrecache: ['**/*sqlite-wasm.worker*.js', '**/*sqlite3*.wasm'],
+            pwaRuntimeCaching: [
+              {
+                urlPattern: 'wa-sqlite.*\\.(?:js|wasm)$',
+                handler: 'CacheFirst',
+                cacheName: 'molecule-sqlite-fallback',
+              },
+            ],
+          },
+        }),
+      )
+      const wasmPayload = new Uint8Array(8192)
+      wasmPayload.set([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])
+      await writeFile(join(dbPkg, 'dist/sqlite3.wasm'), wasmPayload)
+      await writeFile(join(dbPkg, 'dist/wa-sqlite-async.wasm'), wasmPayload)
+      await writeFile(
+        join(dbPkg, 'dist/sqlite-wasm.worker.js'),
+        "self.postMessage(new URL('./sqlite3.wasm', import.meta.url).href)\n",
+      )
+      await writeFile(
+        join(dbPkg, 'dist/wa-sqlite.worker.js'),
+        "self.postMessage(new URL('./wa-sqlite-async.wasm', import.meta.url).href)\n",
+      )
+      await writeFile(
+        join(dbPkg, 'dist/index.js'),
+        [
+          "export const marker = 'SQLITE_WASM_PROVIDER_CHUNK'",
+          "export const openPrimary = () => new Worker(new URL('./sqlite-wasm.worker.js', import.meta.url), { type: 'module' })",
+          "export const openFallback = () => new Worker(new URL('./wa-sqlite.worker.js', import.meta.url), { type: 'module' })",
+        ].join('\n'),
+      )
+
+      await writeFile(
+        join(blobPkg, 'package.json'),
+        JSON.stringify({
+          name: '@molecule/app-local-blob-store-web',
+          type: 'module',
+          exports: './dist/index.js',
+          molecule: {
+            pwaPrecache: ['**/*blob.worker*.js'],
+          },
+        }),
+      )
+      await writeFile(join(blobPkg, 'dist/blob.worker.js'), "self.postMessage('blob-ready')\n")
+      await writeFile(
+        join(blobPkg, 'dist/index.js'),
+        [
+          "export const marker = 'BLOB_STORE_PROVIDER_CHUNK'",
+          "export const openBlobs = () => new Worker(new URL('./blob.worker.js', import.meta.url), { type: 'module' })",
+        ].join('\n'),
+      )
+
+      await writeFile(
+        join(root, 'package.json'),
+        JSON.stringify({
+          name: 'app',
+          type: 'module',
+          dependencies: {
+            '@molecule/app-local-database-sqlite-wasm': '1.0.0',
+            '@molecule/app-local-blob-store-web': '1.0.0',
+          },
+        }),
+      )
+      await writeFile(
+        join(root, 'index.html'),
+        '<head></head><body><script type="module" src="/entry.js"></script></body>',
+      )
+      await writeFile(
+        join(root, 'lazy-page.js'),
+        "export const pageMarker = 'UNRELATED_LAZY_PAGE_CHUNK'\n",
+      )
+      await writeFile(
+        join(root, 'entry.js'),
+        [
+          "window.__loadDb = () => import('@molecule/app-local-database-sqlite-wasm')",
+          "window.__loadBlobs = () => import('@molecule/app-local-blob-store-web')",
+          "window.__loadPage = () => import('./lazy-page.js')",
+        ].join('\n'),
+      )
+
+      const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root)
+      let config
+      try {
+        config = createDefaultViteConfig(branding)
+      } finally {
+        cwd.mockRestore()
+      }
+
+      await build({ ...config, configFile: false, root, logLevel: 'silent' })
+
+      const assets = await readdir(join(root, 'dist/assets'))
+      const jsChunks = assets.filter((f) => f.endsWith('.js'))
+      const findChunkContaining = async (needle: string): Promise<string | undefined> => {
+        for (const file of jsChunks) {
+          const text = await readFile(join(root, 'dist/assets', file), 'utf8')
+          if (text.includes(needle)) return file
+        }
+        return undefined
+      }
+
+      const dbChunk = await findChunkContaining('SQLITE_WASM_PROVIDER_CHUNK')
+      const blobChunk = await findChunkContaining('BLOB_STORE_PROVIDER_CHUNK')
+      const lazyPageChunk = await findChunkContaining('UNRELATED_LAZY_PAGE_CHUNK')
+      const sqliteWorker = assets.find((f) => /sqlite-wasm\.worker.*\.js$/.test(f))
+      const sqliteWasm = assets.find((f) => /sqlite3.*\.wasm$/.test(f))
+      const blobWorker = assets.find((f) => /blob\.worker.*\.js$/.test(f))
+      const waWorker = assets.find((f) => /wa-sqlite\.worker.*\.js$/.test(f))
+      const waWasm = assets.find((f) => /wa-sqlite-async.*\.wasm$/.test(f))
+
+      expect(dbChunk).toBeDefined()
+      expect(blobChunk).toBeDefined()
+      expect(lazyPageChunk).toBeDefined()
+      expect(sqliteWorker).toBeDefined()
+      expect(sqliteWasm).toBeDefined()
+      expect(blobWorker).toBeDefined()
+
+      const sw = await readFile(join(root, 'dist/sw.js'), 'utf8')
+      const precached = new Set([...sw.matchAll(/"?url"?:\s*"([^"]+)"/g)].map((match) => match[1]))
+
+      // Both lazy provider chunks + their workers & sqlite3.wasm are automatically precached!
+      expect(precached.has(`assets/${dbChunk}`)).toBe(true)
+      expect(precached.has(`assets/${blobChunk}`)).toBe(true)
+      expect(precached.has(`assets/${sqliteWorker}`)).toBe(true)
+      expect(precached.has(`assets/${sqliteWasm}`)).toBe(true)
+      expect(precached.has(`assets/${blobWorker}`)).toBe(true)
+
+      // Unrelated lazy page chunk and on-demand wa-sqlite fallback stay out of precache!
+      expect(precached.has(`assets/${lazyPageChunk}`)).toBe(false)
+      expect(precached.has(`assets/${waWorker}`)).toBe(false)
+      expect(precached.has(`assets/${waWasm}`)).toBe(false)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  }, 30_000)
+
   it('rejects malformed molecule.pwaPrecache or molecule.pwaRuntimeCaching metadata', async () => {
     const root = await mkdtemp(join(tmpdir(), 'pwa-invalid-meta-'))
     try {

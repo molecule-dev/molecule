@@ -13,7 +13,7 @@
  * import { openLocalBlobStore, setProvider } from '@molecule/app-local-blob-store'
  * import { createProvider } from '@molecule/app-local-blob-store-web'
  *
- * setProvider(createProvider({ namespace: 'my-app' }))
+ * setProvider(createProvider({ namespace: 'my-app' })) // or createProvider() (defaults to 'molecule')
  * const blobs = await openLocalBlobStore({ name: 'user-123' })
  * await blobs.put('att-1', new Uint8Array([1, 2, 3, 4]))
  * const blob = await blobs.get('att-1')

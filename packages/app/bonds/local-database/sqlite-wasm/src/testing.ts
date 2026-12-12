@@ -498,7 +498,7 @@ async function runMigrationsOnHandle(
  * @returns Configured {@link SqliteWasmDatabaseProvider}.
  */
 export function createTestProvider(
-  options: SqliteWasmTestProviderOptions,
+  options: SqliteWasmTestProviderOptions = {},
 ): SqliteWasmDatabaseProvider {
   return createInternalProvider(options)
 }

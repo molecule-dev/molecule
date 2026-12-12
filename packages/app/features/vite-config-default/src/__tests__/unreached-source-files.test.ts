@@ -181,4 +181,22 @@ export function replyKey(ticket: string) { return ticket }
       expect(warnings[0]).toContain('"src/unused.ts"')
     },
   )
+
+  it('does not flag test-only helper modules in src/ imported by unit or e2e tests', async () => {
+    const warnings = await buildSite({
+      ...workshop,
+      'src/offline/test-helpers.ts':
+        "export { makeClock } from './fake-clock.js'\nexport const resetDb = () => {}\n",
+      'src/offline/fake-clock.ts': 'export const makeClock = () => 0\n',
+      'src/offline/__tests__/sync.test.ts':
+        "import {\n  makeClock,\n  resetDb,\n} from '../test-helpers.js'\nconsole.log(makeClock(), resetDb)\n",
+      'src/e2e-bridge.ts': 'export const seedFixture = () => true\n',
+      'e2e/offline.spec.ts':
+        "import { seedFixture } from '../src/e2e-bridge'\nconsole.log(seedFixture())\n",
+      'src/offline/truly-dead.ts': 'export const orphan = 42\n',
+    })
+    expect(warnings.map((line) => line.match(/"src\/[^"]+"/)?.[0])).toEqual([
+      '"src/offline/truly-dead.ts"',
+    ])
+  })
 })

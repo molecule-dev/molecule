@@ -27,7 +27,7 @@
  * import { setProvider, openLocalDatabase } from '@molecule/app-local-database'
  * import { createProvider } from '@molecule/app-local-database-sqlite-wasm'
  *
- * const provider = createProvider({ namespace: 'myapp' })
+ * const provider = createProvider({ namespace: 'myapp' }) // or createProvider() (defaults to 'molecule')
  * setProvider(provider)
  *
  * const db = await openLocalDatabase({

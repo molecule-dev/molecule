@@ -19,13 +19,17 @@ import { opfsDirectory, opfsRemoveTree } from './opfs.js'
 import type { Simulate, WebDatabaseBackend } from './protocol.js'
 import { requestPersistence, storageEstimate } from './storage.js'
 
+/** Default storage namespace used when {@link SqliteWasmProviderOptions.namespace} is omitted. */
+const DEFAULT_NAMESPACE = 'molecule'
+
 /** Configuration options for {@link createProvider}. */
 export interface SqliteWasmProviderOptions {
   /**
-   * Required application namespace prefix for every OPFS directory, IndexedDB
-   * database, Web Lock, and BroadcastChannel. Must match `/^[a-z0-9_-]{1,64}$/`.
+   * Application namespace prefix for every OPFS directory, IndexedDB database,
+   * Web Lock, and BroadcastChannel. Must match `/^[a-z0-9_-]{1,64}$/`.
+   * Defaults to `'molecule'`; pass an app-specific name if multiple apps share an origin.
    */
-  namespace: string
+  namespace?: string
   /**
    * Ordered storage backends to attempt, best first.
    * Defaults to `['opfs', 'indexeddb', 'memory']`.
@@ -103,9 +107,11 @@ const settle = async (work: Promise<unknown>): Promise<void> => {
  * @returns Configured {@link SqliteWasmDatabaseProvider}.
  */
 export function createInternalProvider(
-  options: SqliteWasmProviderOptions & { simulate?: Simulate },
+  options: SqliteWasmProviderOptions & { simulate?: Simulate } = {},
 ): SqliteWasmDatabaseProvider {
-  const namespace = validateNamespace(options.namespace)
+  const namespace = validateNamespace(
+    options.namespace === undefined ? DEFAULT_NAMESPACE : options.namespace,
+  )
   const backends = options.backends ? [...options.backends] : [...DEFAULT_BACKENDS]
   const supersede = options.supersede ?? true
   const config: WebDatabaseConfig = {
@@ -185,12 +191,14 @@ export function createInternalProvider(
  * Nothing executes at import or factory call time; workers and WebAssembly are
  * loaded lazily on the first `open()`.
  *
- * @param options - Provider configuration (`namespace` is required).
+ * @param options - Optional provider configuration (`namespace` defaults to `'molecule'`).
  * @returns Configured provider implementing `open`, `destroy`, `estimate`, `requestPersistence`, and `probe`.
  */
-export function createProvider(options: SqliteWasmProviderOptions): SqliteWasmDatabaseProvider {
+export function createProvider(
+  options: SqliteWasmProviderOptions = {},
+): SqliteWasmDatabaseProvider {
   return createInternalProvider({
-    namespace: options.namespace,
+    ...(options.namespace !== undefined ? { namespace: options.namespace } : {}),
     ...(options.backends ? { backends: options.backends } : {}),
     ...(options.supersede !== undefined ? { supersede: options.supersede } : {}),
   })

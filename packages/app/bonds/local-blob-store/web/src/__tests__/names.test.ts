@@ -3,8 +3,18 @@ import { describe, expect, it } from 'vitest'
 import { LocalBlobError } from '@molecule/app-local-blob-store'
 
 import { blobNamesFor, blobPath, storageKey, validateNamespace } from '../names.js'
+import { createProvider } from '../provider.js'
 
 describe('@molecule/app-local-blob-store-web naming', () => {
+  it('defaults createProvider() namespace to "molecule" when omitted and still rejects explicit invalid values', () => {
+    const provider = createProvider()
+    expect(typeof provider.open).toBe('function')
+    expect(typeof provider.destroy).toBe('function')
+    expect(() => createProvider({})).not.toThrow()
+    expect(() => createProvider({ namespace: '' })).toThrowError(LocalBlobError)
+    expect(() => createProvider({ namespace: 'bad/slash' })).toThrowError(LocalBlobError)
+  })
+
   it('requires a non-empty safe namespace', () => {
     expect(validateNamespace('tricepmail')).toBe('tricepmail')
     expect(() => validateNamespace('')).toThrowError(LocalBlobError)
