@@ -129,6 +129,7 @@ public class ResourceConfiguration {
       ResourceStore store, PasswordEncoder passwords, SessionTokens tokens) {
     return registry -> {
       registry.bond("database", store);
+      if (store instanceof Database.Store datastore) registry.bond("datastore", datastore);
       registry.bond("jwt", tokens);
       registry.bond("password", passwords);
     };

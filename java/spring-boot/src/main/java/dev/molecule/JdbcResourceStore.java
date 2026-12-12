@@ -8,19 +8,41 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-public final class JdbcResourceStore implements ResourceStore, Monitoring.Database {
+public final class JdbcResourceStore extends JdbcDatabase
+    implements ResourceStore, Monitoring.Database {
   private final JdbcTemplate db;
   private final TransactionTemplate tx;
 
   public JdbcResourceStore(DataSource source) {
+    super(source);
     db = new JdbcTemplate(source);
     tx = new TransactionTemplate(new DataSourceTransactionManager(source));
     db.execute(
         "CREATE TABLE IF NOT EXISTS molecule_users (id TEXT PRIMARY KEY, email TEXT UNIQUE, username TEXT UNIQUE, name TEXT, password_hash TEXT NOT NULL)");
+    var columns =
+        db.query(
+            "SELECT * FROM molecule_users WHERE 1=0",
+            (org.springframework.jdbc.core.ResultSetExtractor<java.util.Set<String>>)
+                result -> {
+                  var names = new java.util.HashSet<String>();
+                  var meta = result.getMetaData();
+                  for (int i = 1; i <= meta.getColumnCount(); i++)
+                    names.add(meta.getColumnLabel(i));
+                  return names;
+                });
+    if (!columns.contains("planKey"))
+      db.execute("ALTER TABLE molecule_users ADD COLUMN \"planKey\" TEXT");
+    if (!columns.contains("planExpiresAt"))
+      db.execute("ALTER TABLE molecule_users ADD COLUMN \"planExpiresAt\" TEXT");
     db.execute(
         "CREATE TABLE IF NOT EXISTS molecule_sessions (session_id TEXT UNIQUE, digest TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES molecule_users(id), expires BIGINT NOT NULL)");
     db.execute(
         "CREATE TABLE IF NOT EXISTS molecule_comments (id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES molecule_users(id), kind TEXT NOT NULL, target TEXT NOT NULL, body TEXT NOT NULL)");
+  }
+
+  @Override
+  protected String physicalTable(String table) {
+    return "users".equals(table) ? "molecule_users" : table;
   }
 
   public void checkConnection() {

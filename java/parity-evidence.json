@@ -795,17 +795,44 @@
       }
     ]
   },
+  "@molecule/api-database": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Database.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "transactionContext",
+        "path": "java/core/src/test/java/dev/molecule/TransactionTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "sqliteStore",
+        "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "postgresStore",
+        "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
+      }
+    ]
+  },
   "@molecule/api-database-postgresql": {
     "status": "partial",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java",
-      "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java"
+      "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcDatabase.java"
     ],
     "checks": [
       {
         "mode": "local-live",
         "case": "postgresTransactions",
         "path": "java/spring-boot/src/test/java/dev/molecule/ResourceStoreTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "postgresStore",
+        "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
       }
     ]
   },
@@ -813,13 +840,19 @@
     "status": "partial",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java",
-      "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java"
+      "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcDatabase.java"
     ],
     "checks": [
       {
         "mode": "local-live",
         "case": "sqliteTransactions",
         "path": "java/spring-boot/src/test/java/dev/molecule/ResourceStoreTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "sqliteStore",
+        "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
       }
     ]
   },

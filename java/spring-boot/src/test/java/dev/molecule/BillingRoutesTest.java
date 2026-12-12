@@ -82,6 +82,18 @@ class BillingRoutesTest {
           "billing.providerUnavailable",
           client.send("billing/checkout", price, token, 503).required("code").asText());
       var registry = context.getBean(BondRegistry.class);
+      var database = new Database(registry);
+      var account =
+          database
+              .findOne("users", List.of(new Database.Where("email", "=", "reader@example.invalid")))
+              .orElseThrow();
+      database.updateById("users", account.get("id"), Map.of("planKey", "paid"));
+      assertEquals(
+          "paid", client.send("billing/status", null, token, 200).required("planKey").asText());
+      database.updateById(
+          "users", account.get("id"), Map.of("planExpiresAt", "2000-01-01T00:00:00Z"));
+      assertEquals(
+          "free", client.send("billing/status", null, token, 200).required("planKey").asText());
       var calls = new ArrayList<String>();
       registry.bond(
           "payments",

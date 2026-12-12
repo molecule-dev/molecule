@@ -351,8 +351,25 @@ public final class Billing {
         var status = options.resolveStatus.apply(id);
         if (status != null) return new Result(200, status);
       }
-      var users = registry.get("datastore", Users.class);
-      var membership = users.isPresent() ? users.get().findById("users", id) : null;
+      var users = registry.get("datastore", Object.class).orElse(null);
+      Membership membership = null;
+      if (users instanceof Users lookup) membership = lookup.findById("users", id);
+      else if (users instanceof Database.Store datastore) {
+        var row = datastore.findById("users", id).orElse(Map.of());
+        if (row.get("planKey") instanceof String key) {
+          var raw = row.get("planExpiresAt");
+          Instant expiry = null;
+          if (raw instanceof java.util.Date date) expiry = date.toInstant();
+          else if (raw != null)
+            try {
+              expiry = Instant.parse(raw.toString());
+            } catch (java.time.format.DateTimeParseException invalid) {
+              // An unparseable expiry compares as NaN in the published route.
+              expiry = null;
+            }
+          membership = new Membership(key, expiry);
+        }
+      }
       if (membership != null
           && membership.planKey != null
           && !membership.planKey.isEmpty()

@@ -1917,7 +1917,25 @@
       "source": "packages/api/core/database",
       "version": "1.4.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "transactionContext",
+          "path": "java/core/src/test/java/dev/molecule/TransactionTest.java"
+        },
+        {
+          "mode": "local-live",
+          "case": "sqliteStore",
+          "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
+        },
+        {
+          "mode": "local-live",
+          "case": "postgresStore",
+          "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Database.java"]
     },
     "@molecule/api-database-d1": {
       "group": "bonds",
@@ -1994,11 +2012,17 @@
           "mode": "local-live",
           "case": "postgresTransactions",
           "path": "java/spring-boot/src/test/java/dev/molecule/ResourceStoreTest.java"
+        },
+        {
+          "mode": "local-live",
+          "case": "postgresStore",
+          "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
         }
       ],
       "implementation": [
         "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java",
-        "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java"
+        "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java",
+        "java/spring-boot/src/main/java/dev/molecule/JdbcDatabase.java"
       ]
     },
     "@molecule/api-database-remote": {
@@ -2024,11 +2048,17 @@
           "mode": "local-live",
           "case": "sqliteTransactions",
           "path": "java/spring-boot/src/test/java/dev/molecule/ResourceStoreTest.java"
+        },
+        {
+          "mode": "local-live",
+          "case": "sqliteStore",
+          "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
         }
       ],
       "implementation": [
         "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java",
-        "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java"
+        "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java",
+        "java/spring-boot/src/main/java/dev/molecule/JdbcDatabase.java"
       ]
     },
     "@molecule/api-deploy-rollout": {
