@@ -4829,7 +4829,7 @@
     "version": "1.0.3",
     "sha256": "b620a7af0f587990735c560296c440933c1ae5d0a24965f9753f9b5d3246a502",
     "dependencies": [],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-canvas-render": {
     "group": "utilities",
@@ -5010,7 +5010,7 @@
     "version": "1.0.3",
     "sha256": "481fd56c03462cecebbe5ccee5b8d24bd70eef96aa270f5a97a4cd3cf8adb9f7",
     "dependencies": ["@molecule/api-ai-embeddings", "@molecule/api-ai-vector-store"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-slug": {
     "group": "utilities",
@@ -5050,7 +5050,7 @@
     "version": "1.0.3",
     "sha256": "c4b547a27df57c503f99e8e054752b354d6a61f1cb316b2fcd38055d458e37e4",
     "dependencies": [],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-utilities-validation": {
     "group": "utilities",

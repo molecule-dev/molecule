@@ -2912,5 +2912,38 @@
         "case": "UptimeTest#test_http"
       }
     ]
+  },
+  "@molecule/api-staging-state": {
+    "status": "verified",
+    "implementation": ["lib/molecule/utilities/staging_state.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/service_utilities_test.rb",
+        "case": "ServiceUtilitiesTest#test_staging"
+      }
+    ]
+  },
+  "@molecule/api-semantic-search": {
+    "status": "verified",
+    "implementation": ["lib/molecule/utilities/semantic_search.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/service_utilities_test.rb",
+        "case": "ServiceUtilitiesTest#test_semantic"
+      }
+    ]
+  },
+  "@molecule/api-breach-check": {
+    "status": "verified",
+    "implementation": ["lib/molecule/utilities/breach_check.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/service_utilities_test.rb",
+        "case": "ServiceUtilitiesTest#test_breach"
+      }
+    ]
   }
 }
