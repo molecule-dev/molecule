@@ -12,3 +12,4 @@ export 'src/video.dart';
 export 'src/calendar.dart';
 export 'src/schedule.dart';
 export 'src/maps.dart';
+export 'src/map_drawing.dart';

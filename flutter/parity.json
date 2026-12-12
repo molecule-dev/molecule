@@ -11533,35 +11533,125 @@
       "source": "packages/app/features/map-drawing-angular",
       "sourceSha256": "6e25d7bed493f2aabffeaa0234ae10caf5d9e5908bfc566cbc3e9b84980ebdb7",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/map_drawing.dart",
+        "packages/molecule_features/lib/src/maps.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/map_drawing_test.dart",
+          "case": "map drawing closes rings, exports GeoJSON and cancels drafts on tool changes"
+        },
+        {
+          "path": "packages/molecule_features/test/map_drawing_test.dart",
+          "case": "map drawing commits circles and pins and deletes marquee selections"
+        },
+        {
+          "path": "packages/molecule_features/test/map_drawing_test.dart",
+          "case": "map drawing binds to the live camera and projects point coordinates in GeoJSON order"
+        }
+      ]
     },
     "@molecule/app-map-drawing-react": {
       "group": "features",
       "source": "packages/app/features/map-drawing-react",
       "sourceSha256": "5e905dcd6cae48fb0628c166b4b178ba0f75a00ab0e1c3db5f20c2962deba18d",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/map_drawing.dart",
+        "packages/molecule_features/lib/src/maps.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/map_drawing_test.dart",
+          "case": "map drawing closes rings, exports GeoJSON and cancels drafts on tool changes"
+        },
+        {
+          "path": "packages/molecule_features/test/map_drawing_test.dart",
+          "case": "map drawing commits circles and pins and deletes marquee selections"
+        },
+        {
+          "path": "packages/molecule_features/test/map_drawing_test.dart",
+          "case": "map drawing binds to the live camera and projects point coordinates in GeoJSON order"
+        }
+      ]
     },
     "@molecule/app-map-drawing-solid": {
       "group": "features",
       "source": "packages/app/features/map-drawing-solid",
       "sourceSha256": "cc84b7c58c248521852ed43ac06af138cc773051854b534768d5e2c2cfaedaf2",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/map_drawing.dart",
+        "packages/molecule_features/lib/src/maps.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/map_drawing_test.dart",
+          "case": "map drawing closes rings, exports GeoJSON and cancels drafts on tool changes"
+        },
+        {
+          "path": "packages/molecule_features/test/map_drawing_test.dart",
+          "case": "map drawing commits circles and pins and deletes marquee selections"
+        },
+        {
+          "path": "packages/molecule_features/test/map_drawing_test.dart",
+          "case": "map drawing binds to the live camera and projects point coordinates in GeoJSON order"
+        }
+      ]
     },
     "@molecule/app-map-drawing-svelte": {
       "group": "features",
       "source": "packages/app/features/map-drawing-svelte",
       "sourceSha256": "88c5dcae5bdb073dccad2de9d7d753b4d1b5fec6deef29481da09c3a56fc5cf3",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/map_drawing.dart",
+        "packages/molecule_features/lib/src/maps.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/map_drawing_test.dart",
+          "case": "map drawing closes rings, exports GeoJSON and cancels drafts on tool changes"
+        },
+        {
+          "path": "packages/molecule_features/test/map_drawing_test.dart",
+          "case": "map drawing commits circles and pins and deletes marquee selections"
+        },
+        {
+          "path": "packages/molecule_features/test/map_drawing_test.dart",
+          "case": "map drawing binds to the live camera and projects point coordinates in GeoJSON order"
+        }
+      ]
     },
     "@molecule/app-map-drawing-vue": {
       "group": "features",
       "source": "packages/app/features/map-drawing-vue",
       "sourceSha256": "8699a43a855032a9adde96d5d1b487bc1ff3031a1aaa7e2223bb1efcb3049bfe",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/map_drawing.dart",
+        "packages/molecule_features/lib/src/maps.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/map_drawing_test.dart",
+          "case": "map drawing closes rings, exports GeoJSON and cancels drafts on tool changes"
+        },
+        {
+          "path": "packages/molecule_features/test/map_drawing_test.dart",
+          "case": "map drawing commits circles and pins and deletes marquee selections"
+        },
+        {
+          "path": "packages/molecule_features/test/map_drawing_test.dart",
+          "case": "map drawing binds to the live camera and projects point coordinates in GeoJSON order"
+        }
+      ]
     },
     "@molecule/app-maps": {
       "group": "features",
