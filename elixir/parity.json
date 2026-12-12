@@ -2196,14 +2196,38 @@
       "source": "packages/api/bonds/crypto-prices/coingecko",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-crypto-prices"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published coingecko market listings, quotes, history, stats, identifiers and rate limits",
+          "path": "elixir/apps/molecule_core/test/crypto_prices_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/crypto_prices.ex",
+        "elixir/apps/molecule_core/lib/services.ex",
+        "elixir/apps/molecule_core/lib/hosted_ai.ex"
+      ]
     },
     "@molecule/api-crypto-prices-coinmarketcap": {
       "group": "bonds",
       "source": "packages/api/bonds/crypto-prices/coinmarketcap",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-crypto-prices", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published coinmarketcap market listings, quotes, history, stats, identifiers and rate limits",
+          "path": "elixir/apps/molecule_core/test/crypto_prices_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/crypto_prices.ex",
+        "elixir/apps/molecule_core/lib/services.ex",
+        "elixir/apps/molecule_core/lib/hosted_ai.ex"
+      ]
     },
     "@molecule/api-database": {
       "group": "core",

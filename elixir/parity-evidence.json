@@ -4224,5 +4224,35 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-crypto-prices-coingecko": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/crypto_prices.ex",
+      "elixir/apps/molecule_core/lib/services.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published coingecko market listings, quotes, history, stats, identifiers and rate limits",
+        "path": "elixir/apps/molecule_core/test/crypto_prices_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-crypto-prices-coinmarketcap": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/crypto_prices.ex",
+      "elixir/apps/molecule_core/lib/services.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published coinmarketcap market listings, quotes, history, stats, identifiers and rate limits",
+        "path": "elixir/apps/molecule_core/test/crypto_prices_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }
