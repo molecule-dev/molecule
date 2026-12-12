@@ -325,7 +325,9 @@
     "@molecule/api-logger-axiom": "1.0.6",
     "@molecule/api-flights-amadeus": "1.0.3",
     "@molecule/api-hotels-amadeus": "1.0.3",
-    "@molecule/api-travel-amadeus": "1.0.3"
+    "@molecule/api-travel-amadeus": "1.0.3",
+    "@molecule/api-search-sqlite": "1.0.2",
+    "@molecule/api-search-postgres": "1.0.5"
   },
   "devDependencies": {
     "typescript": "6.0.3"

@@ -682,25 +682,43 @@ public class ProviderConfiguration {
   }
 
   @Bean
-  @ConditionalOnProperty(name = "molecule.search")
+  @ConditionalOnProperty(name = "molecule.search", havingValue = "meilisearch")
   @ConditionalOnMissingBean(SearchService.Provider.class)
-  Search search(Environment env) {
-    return switch (env.getRequiredProperty("molecule.search")) {
-      case "meilisearch" ->
-          SearchBonds.meili(
-              URI.create(env.getRequiredProperty("MEILISEARCH_URL")),
-              env.getRequiredProperty("MEILISEARCH_API_KEY"));
-      case "typesense" ->
-          SearchBonds.typesense(
-              URI.create(env.getRequiredProperty("TYPESENSE_URL")),
-              env.getRequiredProperty("TYPESENSE_API_KEY"));
-      default -> throw new IllegalArgumentException("Unknown search bond");
-    };
+  Search meiliSearch(Environment env) {
+    return SearchBonds.meili(
+        URI.create(env.getRequiredProperty("MEILISEARCH_URL")),
+        env.getRequiredProperty("MEILISEARCH_API_KEY"));
   }
 
   @Bean
-  BondConfiguration.Registration searchBond(ObjectProvider<SearchService.Provider> search) {
-    return registry -> search.ifAvailable(provider -> registry.bond("search", provider));
+  @ConditionalOnProperty(name = "molecule.search", havingValue = "typesense")
+  @ConditionalOnMissingBean(SearchService.Provider.class)
+  Search typesenseSearch(Environment env) {
+    return SearchBonds.typesense(
+        URI.create(env.getRequiredProperty("TYPESENSE_URL")),
+        env.getRequiredProperty("TYPESENSE_API_KEY"));
+  }
+
+  @Bean
+  BondConfiguration.Registration searchBond(
+      ObjectProvider<SearchService.Provider> search, Environment env) {
+    return registry -> {
+      var provider = search.getIfAvailable();
+      if (provider == null)
+        provider =
+            switch (env.getProperty("molecule.search", "")) {
+              case "" -> null;
+              case "sqlite" -> new SqliteSearch(registry);
+              case "postgres" ->
+                  new PostgresSearch(
+                      registry,
+                      env.getProperty("molecule.search.config"),
+                      env.getProperty("molecule.search.table-prefix"),
+                      env.getProperty("molecule.search.gin", Boolean.class, true));
+              default -> throw new IllegalArgumentException("Unknown search bond");
+            };
+      if (provider != null) registry.bond("search", provider);
+    };
   }
 
   @Bean

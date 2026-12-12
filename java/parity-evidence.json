@@ -3928,6 +3928,28 @@
       }
     ]
   },
+  "@molecule/api-search-postgres": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/PostgresSearch.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "postgresInterchange",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SqlSearchTest.java"
+      }
+    ]
+  },
+  "@molecule/api-search-sqlite": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SqliteSearch.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sqliteInterchange",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SqlSearchTest.java"
+      }
+    ]
+  },
   "@molecule/api-search-typesense": {
     "status": "partial",
     "implementation": [

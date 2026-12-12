@@ -7174,14 +7174,30 @@
       "source": "packages/api/bonds/search/postgres",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-database", "@molecule/api-search"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "postgresInterchange",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SqlSearchTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/PostgresSearch.java"]
     },
     "@molecule/api-search-sqlite": {
       "group": "bonds",
       "source": "packages/api/bonds/search/sqlite",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-database", "@molecule/api-search"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "sqliteInterchange",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SqlSearchTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/SqliteSearch.java"]
     },
     "@molecule/api-search-typesense": {
       "group": "bonds",

@@ -12,7 +12,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 @EnabledIfEnvironmentVariable(named = "MOLECULE_JAVA_SERVICES", matches = "true")
 class SearchServicesTest {
-  private static JsonNode bits(JsonNode items) {
+  static JsonNode bits(JsonNode items) {
     for (var item : items) {
       var score = item.required("score");
       assertTrue(score.isNumber());
