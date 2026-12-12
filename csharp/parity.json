@@ -4754,7 +4754,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedNotificationRoutes",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/NotificationRouteTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Api/NotificationRoutes.cs",
+        "csharp/Molecule.Api/Store.cs"
+      ]
     },
     "@molecule/api-notifications-slack": {
       "group": "bonds",
@@ -6036,7 +6047,15 @@
         "@molecule/api-locales-resource",
         "@molecule/api-utilities-validation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedOperationsAndQueryGuards",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/ResourceStoreTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Resources.cs", "csharp/Molecule.Core/Database.cs"]
     },
     "@molecule/api-resource-activity-feed": {
       "group": "resources",
@@ -6099,7 +6118,19 @@
         "@molecule/api-locales-resource-api-key",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedApiKeyLifecycle",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/ApiKeyTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/ApiKeys.cs",
+        "csharp/Molecule.Core/DeviceAuthTokens.cs",
+        "csharp/Molecule.Core/Database.cs"
+      ]
     },
     "@molecule/api-resource-article": {
       "group": "resources",
@@ -6440,7 +6471,18 @@
       "version": "1.0.10",
       "sourceSha256": "d057074f72d4157e1fa6c51a85572b246070fc737aacc919366d15902c33e166",
       "dependencies": ["@molecule/api-notification-center"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedNotificationRoutes",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/NotificationRouteTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Api/NotificationRoutes.cs",
+        "csharp/Molecule.Api/Store.cs"
+      ]
     },
     "@molecule/api-resource-order": {
       "group": "resources",

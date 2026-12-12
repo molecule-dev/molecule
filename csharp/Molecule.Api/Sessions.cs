@@ -27,7 +27,8 @@ public sealed class Sessions(Store store, SessionPolicy policy, TimeProvider clo
     var expires = issued.AddSeconds(seconds == 0 ? 604800 : seconds);
     var installed = (config.GetSection("injected").Get<string[]>() ?? []).Contains("@molecule/api-resource-device");
     var name = string.IsNullOrEmpty(deviceName) ? "Unknown" : deviceName;
-    var device = installed ? await store.Devices.FirstOrDefaultAsync(d => d.UserId == account.Id && d.Name == name) : null;
+    // A missing name is a display fallback, never an identity shared by unrelated browsers.
+    var device = installed && !string.IsNullOrEmpty(deviceName) ? await store.Devices.FirstOrDefaultAsync(d => d.UserId == account.Id && d.Name == name) : null;
     var claims = new SessionClaims(Guid.NewGuid(), account.Id, device?.Id ?? Guid.NewGuid());
     var accessToken = bonds.Require<ISessionTokens>("jwt").Sign(claims, issued, expires);
     if (device == null)

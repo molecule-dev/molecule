@@ -82,5 +82,18 @@ public class DeviceTests
     var reused = Assert.Single((await client.GetFromJsonAsync<JsonArray>(path))!);
     Assert.Equal(devices[1]!["id"]!.ToString(), reused!["id"]!.ToString());
     Assert.Equal(HttpStatusCode.Unauthorized, (await other.GetAsync(path)).StatusCode);
+    using var firstUnnamed = application.CreateClient();
+    using var secondUnnamed = application.CreateClient();
+    foreach (var browser in new[] { firstUnnamed, secondUnnamed })
+      (await browser.PostAsJsonAsync("/api/users/log-in", new { email, password })).EnsureSuccessStatusCode();
+    var firstList = (await firstUnnamed.GetFromJsonAsync<JsonArray>(path))!;
+    var secondList = (await secondUnnamed.GetFromJsonAsync<JsonArray>(path))!;
+    Assert.Equal("Unknown", firstList[0]!["name"]!.ToString());
+    Assert.Equal("Unknown", secondList[0]!["name"]!.ToString());
+    Assert.NotEqual(firstList[0]!["id"]!.ToString(), secondList[0]!["id"]!.ToString());
+    var changed = await firstUnnamed.PatchAsJsonAsync("/api/users/" + userId + "/password", new { currentPassword = password, newPassword = Guid.NewGuid().ToString() });
+    changed.EnsureSuccessStatusCode();
+    Assert.Equal(HttpStatusCode.Unauthorized, (await secondUnnamed.GetAsync(path)).StatusCode);
+    Assert.Single((await firstUnnamed.GetFromJsonAsync<JsonArray>(path))!);
   }
 }

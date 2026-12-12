@@ -2357,6 +2357,17 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-notifications-preferences": {
+    "checks": [
+      {
+        "case": "PublishedNotificationRoutes",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/NotificationRouteTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/NotificationRoutes.cs", "csharp/Molecule.Api/Store.cs"],
+    "status": "partial"
+  },
   "@molecule/api-notifications-slack": {
     "checks": [
       {
@@ -2972,6 +2983,32 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-resource": {
+    "checks": [
+      {
+        "case": "PublishedOperationsAndQueryGuards",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/ResourceStoreTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Resources.cs", "csharp/Molecule.Core/Database.cs"],
+    "status": "partial"
+  },
+  "@molecule/api-resource-api-key": {
+    "checks": [
+      {
+        "case": "PublishedApiKeyLifecycle",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/ApiKeyTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/ApiKeys.cs",
+      "csharp/Molecule.Core/DeviceAuthTokens.cs",
+      "csharp/Molecule.Core/Database.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-resource-bookmark": {
     "checks": [
       {
@@ -3049,6 +3086,17 @@
       "csharp/Molecule.Api/Store.cs",
       "csharp/Molecule.Api/Program.cs"
     ],
+    "status": "verified"
+  },
+  "@molecule/api-resource-notification": {
+    "checks": [
+      {
+        "case": "PublishedNotificationRoutes",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/NotificationRouteTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/NotificationRoutes.cs", "csharp/Molecule.Api/Store.cs"],
     "status": "verified"
   },
   "@molecule/api-resource-reaction": {

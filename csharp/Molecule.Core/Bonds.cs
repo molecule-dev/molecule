@@ -34,6 +34,7 @@ public static class BondServices
     services.AddSingleton<Monitoring>();
     services.AddSingleton<Uptime>();
     services.AddSingleton<DatabaseApi>();
+    services.AddSingleton(sp => new ApiKeys(sp.GetRequiredService<DatabaseApi>(), sp.GetService<TimeProvider>() ?? TimeProvider.System));
     services.AddSingleton(sp => new DeviceAuthTokens(sp.GetRequiredService<DatabaseApi>(), sp.GetService<TimeProvider>() ?? TimeProvider.System));
     services.AddSingleton<Realtime>();
     services.AddSingleton<Entitlements>();

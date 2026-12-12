@@ -1,0 +1,105 @@
+using Microsoft.EntityFrameworkCore;
+using Molecule.Core;
+using Molecule.Core.Delegates;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Molecule.Api;
+
+public sealed class ChannelSettings
+{
+  public Guid Id { get; set; }
+  public string Preferences { get; set; } = "{}";
+}
+public sealed partial class Store
+{
+  public DbSet<ChannelSettings> ChannelSettings => Set<ChannelSettings>();
+  async Task EnsureChannels()
+  {
+    if (Database.IsSqlite()) await Database.ExecuteSqlRawAsync("""CREATE TABLE IF NOT EXISTS "ChannelSettings" ("Id" TEXT PRIMARY KEY REFERENCES "Accounts"("Id") ON DELETE CASCADE,"Preferences" TEXT NOT NULL)""");
+    else if (Database.IsNpgsql()) await Database.ExecuteSqlRawAsync("""CREATE TABLE IF NOT EXISTS "ChannelSettings" ("Id" uuid PRIMARY KEY REFERENCES "Accounts"("Id") ON DELETE CASCADE,"Preferences" text NOT NULL)""");
+  }
+}
+
+public sealed class NotificationPreferences(Store database)
+{
+  static readonly string[] Channels = ["email", "push", "sms", "inApp"];
+  public static bool Valid(JsonNode? value) => value is JsonObject input && input.All(item => item.Key != "" && item.Value is JsonObject toggles && toggles.All(t => Channels.Contains(t.Key) && t.Value?.GetValueKind() is JsonValueKind.True or JsonValueKind.False));
+  public async Task<JsonObject> GetPreferences(Guid userId)
+  {
+    var row = await database.ChannelSettings.FindAsync(userId);
+    return row == null ? new() : JsonNode.Parse(row.Preferences)!.AsObject();
+  }
+  public async Task<bool> IsEnabled(Guid userId, string type, string channel) => (await GetPreferences(userId))[type]?[channel]?.GetValue<bool>() ?? true;
+  public async Task<JsonObject> UpdatePreferences(Guid userId, JsonObject patch)
+  {
+    var merged = await GetPreferences(userId);
+    foreach (var (type, value) in patch)
+    {
+      if (merged[type] == null) merged[type] = new JsonObject { ["email"] = true, ["push"] = true, ["sms"] = true, ["inApp"] = true };
+      foreach (var (channel, toggle) in value!.AsObject()) merged[type]![channel] = toggle?.DeepClone();
+    }
+    var row = await database.ChannelSettings.FindAsync(userId);
+    if (row == null) { row = new() { Id = userId }; database.ChannelSettings.Add(row); }
+    row.Preferences = merged.ToJsonString();
+    await database.SaveChangesAsync();
+    return merged;
+  }
+}
+public static class NotificationRoutes
+{
+  static Guid User(HttpContext http) => (Guid)http.Items[typeof(NotificationRoutes)]!;
+  static IResult Changed(bool ok) => ok ? Results.NoContent() : Results.NotFound(new { error = "Not Found" });
+  public static void MapNotifications(this WebApplication app, string[] injected)
+  {
+    var routes = app.MapGroup("");
+    routes.AddEndpointFilter(async (ctx, next) =>
+    {
+      var http = ctx.HttpContext;
+      var session = await http.RequestServices.GetRequiredService<Sessions>().Resolve(http);
+      if (session == null) return http.Request.Path.StartsWithSegments("/api/me") ? ResourceResult.Unauthorized() : Results.Json(new { error = "Unauthorized" }, statusCode: 401);
+      http.Items[typeof(NotificationRoutes)] = session.User.Id;
+      return await next(ctx);
+    });
+    if (injected.Contains("@molecule/api-resource-notification"))
+    {
+      const string prefix = "/api/notifications";
+      routes.MapGet(prefix, List);
+      routes.MapGet(prefix + "/unread-count", async (HttpContext http, NotificationCenterApi api) => Results.Ok(new { count = await api.GetUnreadCount(User(http).ToString()) }));
+      routes.MapGet(prefix + "/preferences", async (HttpContext http, NotificationCenterApi api) => Results.Ok(await api.GetPreferences(User(http).ToString())));
+      routes.MapPut(prefix + "/preferences", async (HttpContext http, NotificationCenterApi api, JsonElement input) => { await api.SetPreferences(User(http).ToString(), input); return Results.NoContent(); });
+      routes.MapPost(prefix + "/{id}/read", async (HttpContext http, NotificationCenterApi api, string id) => Changed(await api.MarkRead(User(http).ToString(), id)));
+      routes.MapPost(prefix + "/read-all", async (HttpContext http, NotificationCenterApi api) => { await api.MarkAllRead(User(http).ToString()); return Results.NoContent(); });
+      routes.MapDelete(prefix + "/{id}", async (HttpContext http, NotificationCenterApi api, string id) => Changed(await api.DeleteNotification(User(http).ToString(), id)));
+    }
+    if (injected.Contains("@molecule/api-notifications-preferences"))
+    {
+      const string path = "/api/me/notification-preferences";
+      routes.MapGet(path, async (HttpContext http, NotificationPreferences service) =>
+      {
+        try { return Results.Ok(new { preferences = await service.GetPreferences(User(http)) }); }
+        catch (Exception) { return Results.Json(new { error = "Failed to load notification preferences", errorKey = "notificationsPreferences.error.loadFailed" }, statusCode: 500); }
+      });
+      routes.MapPut(path, async (HttpContext http, NotificationPreferences service, JsonNode? input) =>
+      {
+        if (!NotificationPreferences.Valid(input)) return Results.BadRequest(new { error = "Invalid notification preferences payload", errorKey = "notificationsPreferences.error.validationFailed" });
+        try { return Results.Ok(new { preferences = await service.UpdatePreferences(User(http), input!.AsObject()) }); }
+        catch (Exception) { return Results.Json(new { error = "Failed to update notification preferences", errorKey = "notificationsPreferences.error.updateFailed" }, statusCode: 500); }
+      });
+    }
+  }
+  static async Task<IResult> List(HttpContext http, NotificationCenterApi api)
+  {
+    var query = http.Request.Query;
+    var options = new JsonObject();
+    foreach (var key in new[] { "limit", "offset" })
+    {
+      var raw = query[key].FirstOrDefault();
+      if (!string.IsNullOrEmpty(raw) && Config.ParseNumber(raw) is { } n && double.IsFinite(n))
+        options[key] = (int)Math.Clamp(Math.Truncate(n), key == "limit" ? 1 : 0, key == "limit" ? 500 : int.MaxValue);
+    }
+    if (query.ContainsKey("read")) options["read"] = query["read"] == "true";
+    if (query["type"].FirstOrDefault() is { Length: > 0 } type) options["type"] = type;
+    return Results.Ok(await api.GetAll(User(http).ToString(), JsonSerializer.SerializeToElement(options)));
+  }
+}
