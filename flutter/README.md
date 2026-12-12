@@ -52,10 +52,11 @@ browser_reports="$(mktemp -d)"
 (
   cd packages/molecule_providers
   tmp=$(mktemp -d)
+  ws=$(node -p "require('../../../packages/app/bonds/e2e/preview/package.json').dependencies.ws")
   version=$(node -p "require('../../../packages/app/bonds/e2e/playwright/package.json').devDependencies['@playwright/test']")
-  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "playwright@$version"
+  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "playwright@$version" "ws@$ws"
   "$tmp/node_modules/.bin/playwright" install chromium --only-shell
-  NODE_PATH="$tmp/node_modules" flutter test --no-pub --file-reporter="json:$browser_reports/playwright.jsonl" test/playwright_chromium.dart test/fixtures_chromium.dart
+  NODE_PATH="$tmp/node_modules" flutter test --no-pub --file-reporter="json:$browser_reports/playwright.jsonl" test/playwright_chromium.dart test/fixtures_chromium.dart test/preview_driver_chromium.dart
 )
 python3 scripts/parity.py --check --browser-reports "$browser_reports"
 ```

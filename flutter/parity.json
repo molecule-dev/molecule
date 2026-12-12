@@ -6017,7 +6017,23 @@
       "source": "packages/app/bonds/e2e/preview",
       "sourceSha256": "729445891ca637c06182389663ca5e475666c9038065da32f79e1d33964b8df3",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "partial",
+      "browserEvidence": [
+        {
+          "path": "packages/molecule_providers/test/preview_driver_chromium.dart",
+          "case": "Preview driver controls the upstream TypeScript hub and Chromium client across navigation"
+        }
+      ],
+      "implementation": [
+        "packages/molecule_providers/lib/e2e_preview.dart",
+        "packages/molecule_providers/lib/e2e.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/e2e_preview_test.dart",
+          "case": "Preview prioritizes explicit pages then recent visible tabs and rejects invalid settings"
+        }
+      ]
     },
     "@molecule/app-editor-layout-angular": {
       "group": "features",
