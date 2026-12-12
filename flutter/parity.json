@@ -848,14 +848,42 @@
       "source": "packages/app/bonds/analytics/mixpanel",
       "sourceSha256": "185613f9c1ac8a1d8756d9e3dec77731d4e7e52dfa17a2714e7b73bd48d623ae",
       "version": "1.0.7",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/telemetry.dart",
+        "packages/molecule_providers/lib/src/vendor_analytics.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/vendor_analytics_test.dart",
+          "case": "Mixpanel gates delivery on consent, strips credentials and rotates anonymous identity"
+        },
+        {
+          "path": "packages/molecule_providers/test/vendor_analytics_test.dart",
+          "case": "Vendor delivery rejects insecure endpoints and surfaces ingestion errors without response data"
+        }
+      ]
     },
     "@molecule/app-analytics-posthog": {
       "group": "bonds",
       "source": "packages/app/bonds/analytics/posthog",
       "sourceSha256": "7a12027e3c88ef67d2b2839417e7fef7435958db1e0d314862c2e19f952f32ce",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/telemetry.dart",
+        "packages/molecule_providers/lib/src/vendor_analytics.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/vendor_analytics_test.dart",
+          "case": "PostHog gates delivery on consent, strips credentials and rotates anonymous identity"
+        },
+        {
+          "path": "packages/molecule_providers/test/vendor_analytics_test.dart",
+          "case": "Vendor delivery rejects insecure endpoints and surfaces ingestion errors without response data"
+        }
+      ]
     },
     "@molecule/app-analytics-react": {
       "group": "features",

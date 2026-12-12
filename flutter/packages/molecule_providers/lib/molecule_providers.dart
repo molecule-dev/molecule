@@ -37,3 +37,4 @@ export 'src/version.dart';
 export 'src/update_banner.dart';
 export 'src/service_worker.dart';
 export 'src/local_storage.dart';
+export 'src/vendor_analytics.dart';

@@ -10,8 +10,7 @@ import 'package:image_picker/image_picker.dart'
 import 'package:molecule_core/molecule_core.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-export 'package:camera/camera.dart'
-    show CameraLensDirection, ResolutionPreset, XFile;
+export 'package:camera/camera.dart' show CameraLensDirection, ResolutionPreset;
 export 'package:image_picker/image_picker.dart' show ImageSource;
 
 enum PhotoFormat { jpeg, png, webp }
