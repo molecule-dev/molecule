@@ -2173,7 +2173,22 @@
       "source": "packages/app/native/badge",
       "sourceSha256": "4ad90b72ce25dd8b1493b46f1bf34a97ca2181db59e0cc0fff1ea96eeb211df5",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_device/lib/src/badge.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/native_controls_test.dart",
+          "case": "badge queues increments, recovers from native failure and clears at zero"
+        },
+        {
+          "path": "packages/molecule_device/test/native_controls_test.dart",
+          "case": "badge prompts only when required and respects denied or missing support"
+        },
+        {
+          "path": "packages/molecule_device/test/native_controls_test.dart",
+          "case": "badge periodic sync never overlaps or persists late results after cancellation"
+        }
+      ]
     },
     "@molecule/app-badge-capacitor": {
       "group": "bonds",
@@ -2333,7 +2348,18 @@
       "source": "packages/app/native/biometrics",
       "sourceSha256": "4a7f3014d938f0778d1d28e1a8e7a67db054f96222ca33db55e53e5082841f89",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/src/biometrics.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/native_controls_test.dart",
+          "case": "biometrics distinguishes hardware, enrollment, modality and secure devices"
+        },
+        {
+          "path": "packages/molecule_device/test/native_controls_test.dart",
+          "case": "biometrics requires explicit fallback and maps cancellation and lockout"
+        }
+      ]
     },
     "@molecule/app-bluetooth": {
       "group": "native",
@@ -2473,7 +2499,18 @@
       "source": "packages/app/native/brightness",
       "sourceSha256": "c048b9bd6be39eab22d532dfb85f19add3aedda4098bdc279bae676ce449f2da",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/src/brightness.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/native_controls_test.dart",
+          "case": "brightness clamps input and restores previous brightness after failed work"
+        },
+        {
+          "path": "packages/molecule_device/test/native_controls_test.dart",
+          "case": "brightness animation eases toward its target and can be stopped"
+        }
+      ]
     },
     "@molecule/app-bulk-action-toolbar-angular": {
       "group": "features",
@@ -14058,7 +14095,26 @@
       "source": "packages/app/native/motion",
       "sourceSha256": "ffbb563e53e5226b05e1fc5f5bfe6e8c64a654e807cb6d1d393d1858bd8e90e7",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/src/motion.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/motion_test.dart",
+          "case": "motion normalizes and projects vectors with a defined zero and missing compass"
+        },
+        {
+          "path": "packages/molecule_device/test/motion_test.dart",
+          "case": "motion frames combine available sensors at the requested rate and cancel all streams"
+        },
+        {
+          "path": "packages/molecule_device/test/motion_test.dart",
+          "case": "motion shake detector expires old deltas, emits once and unsubscribes"
+        },
+        {
+          "path": "packages/molecule_device/test/motion_test.dart",
+          "case": "motion step counter starts once, resets the peak and stops consuming samples"
+        }
+      ]
     },
     "@molecule/app-muscle-group-badge-angular": {
       "group": "features",

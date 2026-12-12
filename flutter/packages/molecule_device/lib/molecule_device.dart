@@ -10,3 +10,7 @@ export 'src/share.dart';
 export 'src/keyboard.dart';
 export 'src/splash.dart';
 export 'src/status_bar.dart';
+export 'src/badge.dart';
+export 'src/brightness.dart';
+export 'src/biometrics.dart';
+export 'src/motion.dart';
