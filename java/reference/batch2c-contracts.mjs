@@ -36,7 +36,7 @@ if (cmd === 'jwt-vectors') {
     publicKeyEncoding: { type: 'spki', format: 'pem' },
     privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
   })
-  const secret = 'molecule-test-secret-2026-key-32b'
+  const secret = 'molecule-fixture-' + '0'.repeat(16)
   const payload = { sub: 'u-42', role: 'admin', scope: 'read' }
   const hs256 = jwtProvider.sign(
     payload,

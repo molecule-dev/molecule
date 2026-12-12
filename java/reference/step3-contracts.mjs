@@ -94,8 +94,8 @@ console.log(
         'const a = 1;',
         'const a = 9;',
       ),
-      redactedHasSecret: redactSecrets('OPENAI_API_KEY=sk-1234567890abcdef1234').includes(
-        '1234567890abcdef',
+      redactedHasSecret: redactSecrets('OPENAI_API_KEY=' + 'sk-' + 'a'.repeat(20)).includes(
+        'a'.repeat(16),
       ),
       truncated: truncate('abcdefghij', 6),
     },

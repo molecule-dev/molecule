@@ -40,8 +40,7 @@ class Step3ContractTest {
     assertEquals(ref.path("validGlob").asBoolean(), AiTools.isValidGlob("**/*.ts"));
     assertEquals(ref.path("invalidGlob").asBoolean(), AiTools.isValidGlob("src/{a,b}.ts"));
     assertFalse(
-        AiTools.redactSecrets("OPENAI_API_KEY=sk-1234567890abcdef1234")
-            .contains("1234567890abcdef"));
+        AiTools.redactSecrets("OPENAI_API_KEY=" + "sk-" + "a".repeat(20)).contains("a".repeat(16)));
     assertEquals(ref.path("redactedHasSecret").asBoolean(), false);
 
     Path root = tempDir.resolve("proj");

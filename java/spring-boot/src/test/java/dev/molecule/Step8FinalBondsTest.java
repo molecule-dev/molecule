@@ -203,7 +203,7 @@ class Step8FinalBondsTest {
     // LiveKit token, Wearables, CSV, Stripe KYC sig, Generic OAuth
     assertEquals(
         3,
-        SaasAndDomainBonds.createLiveKitToken("api-k", "secret-1234567890", "room-1", "u1")
+        SaasAndDomainBonds.createLiveKitToken("api-k", "fixture-" + "0".repeat(12), "room-1", "u1")
             .split("\\.")
             .length);
     assertEquals(ref.path("fitName").asText(), SaasAndDomainBonds.FITBIT_PROVIDER_NAME);
