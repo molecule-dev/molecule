@@ -32,6 +32,7 @@ interface Harness {
   packuments: Map<string, PackumentEntry>
   neverPublished: Set<string>
   urls: string[]
+  acceptHeaders: Array<string | undefined>
 }
 
 /**
@@ -57,13 +58,15 @@ function extractPackumentSource(): string {
  */
 function harness(respond: (url: string) => Promise<RegistryResponse>): Harness {
   const urls: string[] = []
+  const acceptHeaders: Array<string | undefined> = []
   const packuments = new Map<string, PackumentEntry>()
   const neverPublished = new Set<string>()
   const context = createContext({
     // The publisher's real timeout signal is irrelevant to what gets cached.
     AbortSignal: { timeout: () => ({}) },
-    fetch: async (url: string) => {
+    fetch: async (url: string, init?: { headers?: Record<string, string> }) => {
       urls.push(url)
+      acceptHeaders.push(init?.headers?.accept)
       return respond(url)
     },
     neverPublished,
@@ -73,7 +76,7 @@ function harness(respond: (url: string) => Promise<RegistryResponse>): Harness {
     `${extractPackumentSource()}\npackument`,
     context,
   ) as Harness['packument']
-  return { packument, packuments, neverPublished, urls }
+  return { packument, packuments, neverPublished, urls, acceptHeaders }
 }
 
 /**
@@ -128,11 +131,12 @@ describe('publish-paced packument read', () => {
     expect(h.neverPublished.has('@molecule/new')).toBe(true)
   })
 
-  it('caches the served version list', async () => {
+  it('caches the served version list and requests abbreviated npm metadata', async () => {
     const h = harness(async () => served(['1.0.0', '2.0.0']))
     expect(await h.packument('@molecule/a')).toEqual({ versions: ['1.0.0', '2.0.0'] })
     expect(await h.packument('@molecule/a')).toEqual({ versions: ['1.0.0', '2.0.0'] })
     expect(h.urls).toHaveLength(1)
+    expect(h.acceptHeaders).toEqual(['application/vnd.npm.install-v1+json'])
   })
 
   it('keeps two bounded attempts for a thrown timeout, then caches unknown', async () => {

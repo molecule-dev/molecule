@@ -216,6 +216,7 @@ async function packument(name) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const res = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}`, {
+        headers: { accept: 'application/vnd.npm.install-v1+json' },
         signal: AbortSignal.timeout(15_000),
       })
       if (res.status === 404) {
@@ -436,7 +437,7 @@ if (DRY) {
       else if (state === null) unknown++
     }
   }
-  await Promise.all(Array.from({ length: 8 }, worker))
+  await Promise.all(Array.from({ length: 24 }, worker))
   const pending = missing.length
   const plan = publicationPlan(missing, { last: HOLD, registry: knownVersions() })
   missing.splice(0, missing.length, ...(PHASE === 'updates' ? plan.consumer : plan.ordered))
@@ -523,7 +524,7 @@ const cycleNotes = new Map()
       else if (state === null) inconclusive.push(`${pkg.name}@${pkg.version}`)
     }
   }
-  await Promise.all(Array.from({ length: 8 }, worker))
+  await Promise.all(Array.from({ length: 24 }, worker))
   // Existing consumers first, including new requirements. The updates-only
   // dispatch confines propagation deferrals to this lane: pushing an update to
   // the end of a 500-package first-publish tail would defeat its priority.
@@ -963,7 +964,7 @@ for (const pkg of todo) {
           : ` \u2014 npm acknowledged it; the registry is not serving it yet (${availability})`) +
         ` (${done}/${todo.length - deferred.size})\n`,
     )
-    await sleep(DELAY_S * 1000)
+    if (attempted < LIMIT) await sleep(DELAY_S * 1000)
   } else if (!failed.some((f) => f.name === pkg.name)) {
     failed.push({ name: pkg.name, error: `stopped: ${abortReason}` })
   }

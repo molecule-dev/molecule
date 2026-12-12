@@ -37,12 +37,16 @@ const canonical = (value) =>
 const hash = (value) => createHash('sha256').update(canonical(value)).digest('hex')
 const bytesHash = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
 
+/** Transient compiler cache directories/files created during builds that are never source inputs. */
+const TRANSIENT_DIRS = new Set(['node_modules', '.git', '.svelte-kit', '.angular'])
+
 /** Regular-file inventory; unexpected links or unreadable bytes cannot prove a cache. */
 function inventory(dir, skip = new Set(), prefix = '', out = {}, excluded = new Set()) {
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
     a.name.localeCompare(b.name),
   )) {
     if (skip.has(entry.name) || excluded.has(join(dir, entry.name))) continue
+    if (entry.isFile() && entry.name.endsWith('.tsbuildinfo')) continue
     const name = prefix ? `${prefix}/${entry.name}` : entry.name
     const path = join(dir, entry.name)
     if (entry.isDirectory()) inventory(path, skip, name, out, excluded)
@@ -321,7 +325,7 @@ export function readCacheInputs(root) {
     if (!parsed || configError || parsed.errors.length)
       throw new Error(`unreadable build config: ${pkg.path}`)
     for (const file of parsed.fileNames) files[relative(root, file)] = bytesHash(file)
-    const own = inventory(join(root, pkg.path), new Set(['node_modules', '.git']), '', {}, excluded)
+    const own = inventory(join(root, pkg.path), TRANSIENT_DIRS, '', {}, excluded)
     pkg.input = hash({ files, own, lock: lock.packages[pkg.path] })
     const declared = {
       ...pkg.manifest.dependencies,

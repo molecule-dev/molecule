@@ -273,6 +273,31 @@ describe('CI dist proof', () => {
     expect(distCache(root, 'apply')).toEqual({ fresh: 0, rebuild: 3 })
   })
 
+  it('ignores transient compiler caches (.svelte-kit, .angular, *.tsbuildinfo) so restored dist still hits', () => {
+    const { root, write } = fixture()
+    mkdirSync(join(root, 'packages/leaf/.svelte-kit/output'), { recursive: true })
+    write('packages/leaf/.svelte-kit/output/cache.json', '{"generated":true}\n')
+    mkdirSync(join(root, 'packages/leaf/src/__tests__/kit-app/.svelte-kit'), { recursive: true })
+    write('packages/leaf/src/__tests__/kit-app/.svelte-kit/tsconfig.json', '{}\n')
+    mkdirSync(join(root, 'packages/leaf/.angular/cache'), { recursive: true })
+    write('packages/leaf/.angular/cache/tmp.json', '{}\n')
+    write('packages/leaf/tsconfig.tsbuildinfo', '{"version":"5.9.0"}\n')
+    expect(distCache(root, 'write')).toEqual({ written: 3 })
+
+    // Simulate actions/cache restoring only packages/**/dist + .dist-manifest.json on a clean checkout.
+    rmSync(join(root, 'packages/leaf/.svelte-kit'), { recursive: true, force: true })
+    rmSync(join(root, 'packages/leaf/src/__tests__/kit-app/.svelte-kit'), {
+      recursive: true,
+      force: true,
+    })
+    rmSync(join(root, 'packages/leaf/.angular'), { recursive: true, force: true })
+    rmSync(join(root, 'packages/leaf/tsconfig.tsbuildinfo'), { force: true })
+
+    expect(distCache(root, 'apply')).toEqual({ fresh: 3, rebuild: 0 })
+    expect(existsSync(join(root, 'packages/leaf/dist/index.js'))).toBe(true)
+    expect(existsSync(join(root, 'packages/client/dist/index.js'))).toBe(true)
+  })
+
   it('the actual builder skips docs-only edits and recompiles a source change and its consumer', () => {
     const { root, write } = fixture()
     write('scripts/build.js', readFileSync(new URL('../build.js', import.meta.url), 'utf8'))

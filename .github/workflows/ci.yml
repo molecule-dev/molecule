@@ -42,7 +42,40 @@ env:
   ONNXRUNTIME_NODE_INSTALL: skip
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.scope.outputs.rust }}
+      python: ${{ steps.scope.outputs.python }}
+      go: ${{ steps.scope.outputs.go }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Compute backend language CI scope
+        id: scope
+        shell: bash
+        run: node scripts/ci-language-scope.mjs >> "$GITHUB_OUTPUT"
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_EVENT_BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+
   python-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 python/scripts/parity.py --check
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - run: node python/scripts/sync-locales.mjs --check
+      - run: node python/scripts/sync-email-templates.mjs --check
+      - run: node python/scripts/sync-ai-models.mjs --check
+
+  python-contract:
+    needs: changes
+    if: ${{ github.event_name == 'schedule' || needs.changes.outputs.python == 'true' }}
     runs-on: ubuntu-latest
     services:
       rabbitmq:
@@ -115,13 +148,9 @@ jobs:
           - 8000/tcp
     steps:
       - uses: actions/checkout@v7
-      - run: python3 python/scripts/parity.py --check
       - uses: actions/setup-node@v7
         with:
           node-version: '24.22.3'
-      - run: node python/scripts/sync-locales.mjs --check
-      - run: node python/scripts/sync-email-templates.mjs --check
-      - run: node python/scripts/sync-ai-models.mjs --check
       - name: Use locked AWS SDK credential provider versions in npm fixtures
         run: |
           node --input-type=module <<'NODE'
@@ -712,6 +741,25 @@ jobs:
 
   rust-parity:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check Rust package inventory and evidence
+        run: python3 rust/scripts/parity.py --check
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - run: node rust/scripts/sync-locales.mjs --check
+      - run: node rust/scripts/sync-ai-models.mjs --check
+      - run: node rust/scripts/sync-madlad-languages.mjs --check
+      - run: node rust/scripts/sync-email-templates.mjs --check
+      - run: node rust/scripts/sync-utility-contracts.mjs --check
+      - run: node rust/scripts/sync-payroll-tax-fixture.mjs --check
+      - run: node rust/scripts/sync-ci-workflows.mjs --check
+
+  rust-contract:
+    needs: changes
+    if: ${{ github.event_name == 'schedule' || needs.changes.outputs.rust == 'true' }}
+    runs-on: ubuntu-latest
     env:
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_DEV_DEBUG: '0'
@@ -784,20 +832,20 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      - name: Check Rust package inventory and evidence
-        run: python3 rust/scripts/parity.py --check
       - uses: actions/setup-node@v7
         with:
           node-version: '24.22.3'
-      - run: node rust/scripts/sync-locales.mjs --check
-      - run: node rust/scripts/sync-ai-models.mjs --check
-      - run: node rust/scripts/sync-madlad-languages.mjs --check
-      - run: node rust/scripts/sync-email-templates.mjs --check
-      - run: node rust/scripts/sync-utility-contracts.mjs --check
-      - run: node rust/scripts/sync-payroll-tax-fixture.mjs --check
-      - run: node rust/scripts/sync-ci-workflows.mjs --check
       - name: Install Rust toolchain components
         run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            rust/target/
+          key: mol-rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml') }}
+          restore-keys: mol-rust-v1-${{ runner.os }}-${{ runner.arch }}-
       - name: Install the pinned native DuckDB library
         run: |
           tools="$RUNNER_TEMP/rust-duckdb-native"
@@ -2162,6 +2210,8 @@ jobs:
           node go/scripts/sync-resource-routes.mjs --check
 
   go-contract:
+    needs: changes
+    if: ${{ github.event_name == 'schedule' || needs.changes.outputs.go == 'true' }}
     runs-on: ubuntu-24.04
     services:
       postgres:
