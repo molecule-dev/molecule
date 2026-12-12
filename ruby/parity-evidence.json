@@ -2483,5 +2483,100 @@
         "case": "SearchTest#test_sqlite"
       }
     ]
+  },
+  "@molecule/api-middleware-cookie-parser": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/middleware/cookies.rb",
+      "lib/molecule/middleware/cookie_header.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/http_middleware_test.rb",
+        "case": "HttpMiddlewareTest#test_missing"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/http_middleware_test.rb",
+        "case": "HttpMiddlewareTest#test_express"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/http_middleware_test.rb",
+        "case": "HttpMiddlewareTest#test_hono"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser-express": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/middleware/cookies.rb",
+      "lib/molecule/middleware/cookie_header.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/http_middleware_test.rb",
+        "case": "HttpMiddlewareTest#test_express"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser-hono": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/middleware/cookies.rb",
+      "lib/molecule/middleware/cookie_header.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/http_middleware_test.rb",
+        "case": "HttpMiddlewareTest#test_hono"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/http_middleware_test.rb",
+        "case": "HttpMiddlewareTest#test_signed_header"
+      }
+    ]
+  },
+  "@molecule/api-middleware-analytics": {
+    "status": "verified",
+    "implementation": ["lib/molecule/middleware/telemetry.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/http_middleware_test.rb",
+        "case": "HttpMiddlewareTest#test_telemetry"
+      }
+    ]
+  },
+  "@molecule/api-middleware-request-logging": {
+    "status": "verified",
+    "implementation": ["lib/molecule/middleware/telemetry.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/http_middleware_test.rb",
+        "case": "HttpMiddlewareTest#test_telemetry"
+      }
+    ]
+  },
+  "@molecule/api-utilities-validation": {
+    "status": "verified",
+    "implementation": ["lib/molecule/validation.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/http_middleware_test.rb",
+        "case": "HttpMiddlewareTest#test_validation"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/http_middleware_test.rb",
+        "case": "HttpMiddlewareTest#test_schema"
+      }
+    ]
   }
 }

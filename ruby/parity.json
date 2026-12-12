@@ -1574,7 +1574,7 @@
     "version": "1.0.5",
     "sha256": "4904cd37045a9557ac73902743d6226e4a8109e038455f8043d96afb7a13b62d",
     "dependencies": ["@molecule/api-middleware-cookie-parser"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-middleware-cookie-parser-hono": {
     "group": "bonds",
@@ -1582,7 +1582,7 @@
     "version": "1.0.0",
     "sha256": "51cf05aad7aed1a52af75c19e33468dd4212449c1709acfd237c55d8a817c0f4",
     "dependencies": ["@molecule/api-middleware-cookie-parser"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-middleware-cors-express": {
     "group": "bonds",
@@ -4000,7 +4000,7 @@
     "version": "1.0.4",
     "sha256": "b693c45ebdc8ecd955e9972f36f10f5ba81df2497c01faf1258eeaf491292fb1",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-billing-routes": {
     "group": "middleware",
@@ -4029,7 +4029,7 @@
     "version": "1.0.3",
     "sha256": "ec5882bc8b03f4905a45a10aca2a1ebfc9ed6cd9348e607c26c8eccde0a46666",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-middleware-cors": {
     "group": "middleware",
@@ -4045,7 +4045,7 @@
     "version": "1.0.3",
     "sha256": "a74f3eefe30e4a49113313293e1e30fc91ce0686fa7cd09f553127ff45f4a20b",
     "dependencies": ["@molecule/api-logger"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-middleware-validation": {
     "group": "middleware",
@@ -5058,7 +5058,7 @@
     "version": "1.0.4",
     "sha256": "7f66c92dd8ed9d9f559fee6284a1e49d8b5bc58ad5604912876b9a5bee0f4775",
     "dependencies": [],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-video-render": {
     "group": "utilities",
