@@ -16127,7 +16127,43 @@
       "source": "packages/app/bonds/markdown/marked",
       "sourceSha256": "9af49fee6145f2c5d918b99b36c6267a5cfbf0057ba62a28074d95d29c59ed17",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "partial",
+      "browserEvidence": [
+        {
+          "path": "packages/molecule_features/test/marked_chrome.dart",
+          "case": "Marked renders GFM tables, safe links, Unicode anchors and isolated footnotes"
+        },
+        {
+          "path": "packages/molecule_features/test/marked_chrome.dart",
+          "case": "Marked escapes source HTML, checks attributes and removes refused URLs"
+        }
+      ],
+      "implementation": [
+        "packages/molecule_features/lib/src/markdown.dart",
+        "packages/molecule_features/lib/web_marked.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/markdown_test.dart",
+          "case": "Unicode headings use visible labels and collision-free anchors"
+        },
+        {
+          "path": "packages/molecule_features/test/markdown_test.dart",
+          "case": "raw markup is escaped by default and trusted HTML requires opt in"
+        },
+        {
+          "path": "packages/molecule_features/test/markdown_test.dart",
+          "case": "scheme policy removes active links while keeping emphasis and alt text"
+        },
+        {
+          "path": "packages/molecule_features/test/markdown_test.dart",
+          "case": "renderer protects owned attributes and applies element slots and safe targets"
+        },
+        {
+          "path": "packages/molecule_features/test/markdown_test.dart",
+          "case": "GFM tables, deletions and breaks respect options and fenced literals"
+        }
+      ]
     },
     "@molecule/app-markdown-react-markdown": {
       "group": "bonds",

@@ -3109,6 +3109,10 @@ jobs:
           howler=$(node -p "require('../../../packages/app/bonds/audio/howler/package.json').dependencies.howler")
           npm install --prefix "$RUNNER_TEMP/hls" --ignore-scripts --no-audit --no-fund "hls.js@$version" "howler@$howler" "chart.js@$charts" "i18next@$i18next" "i18next-browser-languagedetector@$detector"
           MEDIA_REPORT="$RUNNER_TEMP/browser-reports/media.jsonl" node test/media.mjs "$RUNNER_TEMP/hls/node_modules/hls.js" "$RUNNER_TEMP/hls/node_modules/howler" "$RUNNER_TEMP/hls/node_modules/chart.js" "$RUNNER_TEMP/hls/node_modules/i18next" "$RUNNER_TEMP/hls/node_modules/i18next-browser-languagedetector"
+          marked=$(node -p "require('../../../packages/app/bonds/markdown/marked/package.json').dependencies.marked")
+          footnote=$(node -p "require('../../../packages/app/bonds/markdown/marked/package.json').dependencies['marked-footnote']")
+          npm install --prefix "$RUNNER_TEMP/hls" --ignore-scripts --no-audit --no-fund "marked@$marked" "marked-footnote@$footnote"
+          node test/marked.mjs "$RUNNER_TEMP/hls/node_modules" "$RUNNER_TEMP/browser-reports/marked.jsonl"
       - name: Exercise exported margin note controls in Chrome
         working-directory: flutter/packages/molecule_ui
         run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/ui.jsonl" --platform chrome test/margin_chrome.dart

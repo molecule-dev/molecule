@@ -140,34 +140,7 @@ class DartMarkdown implements MarkdownProvider {
     MarkdownOptions options = const MarkdownOptions(),
   }) {
     checkElementAttributes(options.elementAttributes);
-    final ext = options.gfm
-        ? md.ExtensionSet.gitHubFlavored
-        : md.ExtensionSet.commonMark;
-    final syntax = md.ExtensionSet(
-      ext.blockSyntaxes,
-      ext.inlineSyntaxes
-          .where((s) => !options.sanitize || s is! md.InlineHtmlSyntax)
-          .toList(),
-    );
-    final html = md.markdownToHtml(
-      source,
-      extensionSet: syntax,
-      withDefaultBlockSyntaxes: false,
-      blockSyntaxes: [
-        ...syntax.blockSyntaxes,
-        const md.EmptyBlockSyntax(),
-        if (!options.sanitize) const md.HtmlBlockSyntax(),
-        const md.SetextHeaderSyntax(),
-        const md.HeaderSyntax(),
-        const md.CodeBlockSyntax(),
-        const md.BlockquoteSyntax(),
-        const md.HorizontalRuleSyntax(),
-        const md.UnorderedListSyntax(),
-        const md.OrderedListSyntax(),
-        const md.LinkReferenceDefinitionSyntax(),
-        const md.ParagraphSyntax(),
-      ],
-    );
+    final html = parseSource(source, options);
     final tree = parseFragment(html);
     final toc = <TocEntry>[], slug = createHeadingSlugger(slugify);
     for (final element in tree.querySelectorAll('a, img')) {
@@ -194,7 +167,9 @@ class DartMarkdown implements MarkdownProvider {
     }
     for (final element in tree.querySelectorAll('*')) {
       final tag = element.localName!;
-      if (headingIds && RegExp(r'^h[1-6]$').hasMatch(tag)) {
+      if (headingIds &&
+          element.parent?.classes.contains('footnotes') != true &&
+          RegExp(r'^h[1-6]$').hasMatch(tag)) {
         final copy = element.clone(true);
         for (final image in copy.querySelectorAll('img')) {
           image.replaceWith(dom.Text(image.attributes['alt'] ?? ''));
@@ -236,5 +211,38 @@ class DartMarkdown implements MarkdownProvider {
       }
     }
     return (html: tree.outerHtml, toc: List.unmodifiable(toc));
+  }
+
+  /// Parse source into HTML, escaping raw markup unless explicitly trusted.
+  /// All engines share the URL policy, heading IDs and attribute validation.
+  String parseSource(String source, MarkdownOptions options) {
+    final ext = options.gfm
+        ? md.ExtensionSet.gitHubFlavored
+        : md.ExtensionSet.commonMark;
+    final syntax = md.ExtensionSet(
+      ext.blockSyntaxes,
+      ext.inlineSyntaxes
+          .where((s) => !options.sanitize || s is! md.InlineHtmlSyntax)
+          .toList(),
+    );
+    return md.markdownToHtml(
+      source,
+      extensionSet: syntax,
+      withDefaultBlockSyntaxes: false,
+      blockSyntaxes: [
+        ...syntax.blockSyntaxes,
+        const md.EmptyBlockSyntax(),
+        if (!options.sanitize) const md.HtmlBlockSyntax(),
+        const md.SetextHeaderSyntax(),
+        const md.HeaderSyntax(),
+        const md.CodeBlockSyntax(),
+        const md.BlockquoteSyntax(),
+        const md.HorizontalRuleSyntax(),
+        const md.UnorderedListSyntax(),
+        const md.OrderedListSyntax(),
+        const md.LinkReferenceDefinitionSyntax(),
+        const md.ParagraphSyntax(),
+      ],
+    );
   }
 }

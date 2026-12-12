@@ -51,6 +51,10 @@ browser_reports="$(mktemp -d)"
   tmp=$(mktemp -d)
   npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "hls.js@$version" "howler@$howler" "chart.js@$charts" "i18next@$i18next" "i18next-browser-languagedetector@$detector"
   MEDIA_REPORT="$browser_reports/media.jsonl" node test/media.mjs "$tmp/node_modules/hls.js" "$tmp/node_modules/howler" "$tmp/node_modules/chart.js" "$tmp/node_modules/i18next" "$tmp/node_modules/i18next-browser-languagedetector"
+  marked=$(node -p "require('../../../packages/app/bonds/markdown/marked/package.json').dependencies.marked")
+  footnote=$(node -p "require('../../../packages/app/bonds/markdown/marked/package.json').dependencies['marked-footnote']")
+  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "marked@$marked" "marked-footnote@$footnote"
+  node test/marked.mjs "$tmp/node_modules" "$browser_reports/marked.jsonl"
 )
 (
   cd packages/molecule_providers
@@ -389,3 +393,10 @@ For Axios, load its browser distribution and pass an `AxiosTransport` from
 `molecule_http/web_axios.dart` to `HttpClient`. The caller owns the transport
 and closes it after use. This adapter buffers response bytes. Use the standard
 streaming transport when processing large responses incrementally.
+
+For Flutter Web, load the UMD bundles for `marked` and `marked-footnote`
+before binding `MarkedMarkdown` from `molecule_features/web_marked.dart`.
+The parser is created per document so references cannot leak between renders.
+The native `DartMarkdown` provider needs no browser scripts. Both renderers
+apply the same URL policy, heading IDs and attribute validation. Leave
+sanitization enabled for untrusted input.
