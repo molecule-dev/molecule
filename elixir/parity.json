@@ -2098,7 +2098,26 @@
       "source": "packages/api/core/database",
       "version": "1.4.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published database registry, transaction scope and query guards",
+          "path": "elixir/apps/molecule_core/test/datastore_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "published SQL store CRUD, filters, limits and transaction rollback",
+          "path": "elixir/apps/molecule_core/test/datastore_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/database.ex",
+        "elixir/apps/molecule_core/lib/database/contracts.ex",
+        "elixir/apps/molecule_core/lib/database/guards.ex",
+        "elixir/apps/molecule_core/lib/database/sql_store.ex",
+        "elixir/apps/molecule_core/lib/molecule_core/application.ex"
+      ]
     },
     "@molecule/api-database-d1": {
       "group": "bonds",
@@ -2151,9 +2170,20 @@
           "mode": "local-live",
           "case": "MySQL binds parameters and rolls back transactional writes",
           "path": "elixir/apps/molecule_core/test/database_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "live mysql store compares all CRUD calls against the published bond",
+          "path": "elixir/apps/molecule_core/test/datastore_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/database.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/database.ex",
+        "elixir/apps/molecule_core/lib/database/contracts.ex",
+        "elixir/apps/molecule_core/lib/database/guards.ex",
+        "elixir/apps/molecule_core/lib/database/sql_store.ex",
+        "elixir/apps/molecule_core/lib/molecule_core/application.ex"
+      ]
     },
     "@molecule/api-database-pglite": {
       "group": "bonds",
@@ -2183,9 +2213,20 @@
           "mode": "local-live",
           "case": "pgvector upserts and cosine ordering respect namespaces",
           "path": "elixir/apps/molecule_core/test/database_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "live postgresql store compares all CRUD calls against the published bond",
+          "path": "elixir/apps/molecule_core/test/datastore_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/database.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/database.ex",
+        "elixir/apps/molecule_core/lib/database/contracts.ex",
+        "elixir/apps/molecule_core/lib/database/guards.ex",
+        "elixir/apps/molecule_core/lib/database/sql_store.ex",
+        "elixir/apps/molecule_core/lib/molecule_core/application.ex"
+      ]
     },
     "@molecule/api-database-remote": {
       "group": "utilities",
@@ -2204,7 +2245,21 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published SQL store CRUD, filters, limits and transaction rollback",
+          "path": "elixir/apps/molecule_core/test/datastore_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/database.ex",
+        "elixir/apps/molecule_core/lib/database/contracts.ex",
+        "elixir/apps/molecule_core/lib/database/guards.ex",
+        "elixir/apps/molecule_core/lib/database/sql_store.ex",
+        "elixir/apps/molecule_core/lib/molecule_core/application.ex"
+      ]
     },
     "@molecule/api-deploy-rollout": {
       "group": "core",

@@ -23,6 +23,17 @@ defmodule MoleculeCore.Application do
           {"jwt", jwt_provider(Application.get_env(:molecule_core, :jwt, ["RS256", nil, nil]))}
         ]
 
+    singletons =
+      case db do
+        [{_, repo, _}] ->
+          if List.keymember?(singletons, "datastore", 0),
+            do: singletons,
+            else: [{"datastore", {Molecule.Database.SQLStore, repo}} | singletons]
+
+        _ ->
+          singletons
+      end
+
     registry =
       {Molecule.Bond,
        providers: db ++ providers,
@@ -36,6 +47,7 @@ defmodule MoleculeCore.Application do
           [
             registry,
             {DynamicSupervisor, strategy: :one_for_one, name: Molecule.Cache.Defaults},
+            {Task.Supervisor, name: Molecule.Database.Connections},
             Molecule.Realtime,
             Molecule.EmailTemplates,
             Molecule.Entitlements,

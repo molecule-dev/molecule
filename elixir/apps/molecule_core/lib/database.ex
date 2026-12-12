@@ -52,6 +52,103 @@ end
 defmodule Molecule.Database do
   @moduledoc "Starts the selected repository and migrates it before serving requests."
   def repo, do: elem(Molecule.Bond.fetch!("database"), 0)
+  alias Molecule.Bond
+  alias Molecule.Database.{Guards, EctoPool}
+  def set_pool(provider), do: Bond.bond("database", provider)
+  def has_pool?, do: Bond.bonded?("database")
+
+  def get_pool,
+    do:
+      Bond.get("database") ||
+        raise(ArgumentError, "Database pool not configured. Call setPool() first.")
+
+  def set_store(provider), do: Bond.bond("datastore", provider)
+  def has_store?, do: Bond.bonded?("datastore")
+
+  def get_store,
+    do:
+      Bond.get("datastore") ||
+        raise(ArgumentError, "DataStore not configured. Call setStore() first.")
+
+  def set_migrator(factory), do: Bond.bond("database-migrator", factory)
+  def has_migrator?, do: Bond.bonded?("database-migrator")
+
+  def get_migrator,
+    do:
+      Bond.get("database-migrator") ||
+        raise(ArgumentError, "Database migrator not configured. Call setMigrator() first.")
+
+  def run_migrations(path, options \\ nil), do: get_migrator().(path, options).()
+
+  defp pool do
+    case get_pool() do
+      {repo, repo} -> {EctoPool, repo}
+      provider -> provider
+    end
+  end
+
+  def query(text, values \\ []), do: invoke(pool(), :query, [text, values])
+  def connect, do: invoke(pool(), :connect, [])
+  def close, do: invoke(pool(), :close, [])
+  def active_transaction, do: Process.get({__MODULE__, :transaction})
+
+  def with_transaction(fun) do
+    if active_transaction() do
+      fun.()
+    else
+      {mod, opts} = pool()
+
+      unless Code.ensure_loaded?(mod) and function_exported?(mod, :with_transaction, 2),
+        do:
+          raise(
+            ArgumentError,
+            "withTransaction(): the bonded database has no interactive transactions (Cloudflare D1). Group the writes into one batch instead."
+          )
+
+      mod.with_transaction(opts, fn tx ->
+        Process.put({__MODULE__, :transaction}, tx)
+
+        try do
+          fun.()
+        after
+          Process.delete({__MODULE__, :transaction})
+        end
+      end)
+    end
+  end
+
+  defp invoke({module, options}, operation, args), do: apply(module, operation, [options | args])
+  def find_by_id(table, id), do: invoke(get_store(), :find_by_id, [table, id])
+
+  def find_one(table, where) do
+    Guards.where(where, "findOne")
+    invoke(get_store(), :find_one, [table, where])
+  end
+
+  def find_many(table, options \\ %{}) do
+    Guards.find_many(options)
+    invoke(get_store(), :find_many, [table, options])
+  end
+
+  def count(table, where \\ []) do
+    Guards.optional(where)
+    invoke(get_store(), :count, [table, where])
+  end
+
+  def create(table, data), do: invoke(get_store(), :create, [table, data])
+  def update_by_id(table, id, data), do: invoke(get_store(), :update_by_id, [table, id, data])
+
+  def update_many(table, where, data) do
+    Guards.where(where, "updateMany")
+    invoke(get_store(), :update_many, [table, where, data])
+  end
+
+  def delete_by_id(table, id), do: invoke(get_store(), :delete_by_id, [table, id])
+
+  def delete_many(table, where) do
+    Guards.where(where, "deleteMany")
+    invoke(get_store(), :delete_many, [table, where])
+  end
 
   def children do
     case Application.get_env(:molecule_core, :database) do

@@ -73,3 +73,24 @@ For a lazy connection, use the module's `default_provider/0` tuple as the
 readiness check and a shutdown hook. Shutdown leaves an unused connection
 unopened. Redis retries commands refused before dispatch and avoids replaying
 writes after an in-flight disconnect.
+
+## SQL data store
+
+The selected Ecto repository supplies the pool and a default `datastore`
+registration. Replace the store by registering a module and its options under
+`"datastore"`. Filter and projection maps use the same string keys as npm.
+
+```elixir
+Molecule.Database.with_transaction(fn ->
+  Molecule.Database.find_many("molecule_comments", %{
+    "where" => [%{"field" => "target", "operator" => "=", "value" => "issue-1"}],
+    "orderBy" => [%{"field" => "id", "direction" => "asc"}],
+    "limit" => 20
+  })
+end)
+```
+
+Nested work in the same process uses the outer transaction. A spawned task
+has a separate transaction context. The store rejects empty filters on bulk
+updates and deletes. The database-specific entries remain partial while
+migration, connection and dialect differences are under review.
