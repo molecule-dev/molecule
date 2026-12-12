@@ -10,6 +10,7 @@ module Molecule
 
       LIBRARIES = %w[libicui18n.so libicui18n.dylib /usr/lib/libicucore.dylib].freeze
       SIGNATURES = {
+        uloc_getDisplayName: 'int (const char*, const char*, void*, int, int*)',
         uplrules_open: 'void* (const char*, int*)',
         uplrules_select: 'int (void*, double, void*, int, int*)',
         ulistfmt_openForType: 'void* (const char*, int, int, int*)',

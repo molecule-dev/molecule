@@ -4278,5 +4278,33 @@
         "case": "HostedTextTest#test_summarization"
       }
     ]
+  },
+  "@molecule/api-push-notifications-molecule": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/push.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hosted_delivery_test.rb",
+        "case": "HostedDeliveryTest#test_push"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-molecule": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/translation.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hosted_delivery_test.rb",
+        "case": "HostedDeliveryTest#test_translation"
+      }
+    ]
   }
 }
