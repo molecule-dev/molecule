@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "865b2d571407f10d85f2220053ace6f5",
+    "content-hash": "7add73cd02164833ce589a69f65759b9",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -9401,6 +9401,62 @@
                 "Apache-2.0"
             ],
             "description": "Meilisearch search provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-search-postgres",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/search-postgres",
+                "reference": "aa9702b00b7ebbc786569a3c974abca7d3985333"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-search": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "PostgreSQL full-text search provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-search-sqlite",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/search-sqlite",
+                "reference": "bdbb41f22a41f1ca8ba5f242432c850c24aa3688"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-search": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "SQLite FTS5 full-text search provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true

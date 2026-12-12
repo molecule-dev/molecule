@@ -3013,6 +3013,26 @@
       }
     ]
   },
+  "@molecule/api-search-postgres": {
+    "implementation": ["php/packages/search-postgres/src/Providers/PostgresSearch.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/PostgresSearchTest.php",
+        "case": "test_postgres_search"
+      }
+    ]
+  },
+  "@molecule/api-search-sqlite": {
+    "implementation": ["php/packages/search-sqlite/src/Providers/SqliteSearch.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/SqliteSearchTest.php",
+        "case": "test_sqlite_search"
+      }
+    ]
+  },
   "@molecule/api-search-typesense": {
     "implementation": ["php/packages/search-typesense/src/Providers/Typesense.php"],
     "checks": [

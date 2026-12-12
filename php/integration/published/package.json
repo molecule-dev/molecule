@@ -12,6 +12,8 @@
     "@molecule/api-resource-follow": "1.1.4",
     "@molecule/api-resource-notification": "1.0.10",
     "@molecule/api-resource-reaction": "1.1.2",
-    "@molecule/api-resource-task": "1.1.1"
+    "@molecule/api-resource-task": "1.1.1",
+    "@molecule/api-search-postgres": "1.0.5",
+    "@molecule/api-search-sqlite": "1.0.2"
   }
 }

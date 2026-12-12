@@ -7318,7 +7318,16 @@
       "version": "1.0.5",
       "digest": "e9364252d17a940aeaadc6565c8a7fc633a7fa046224e9c3645bde0cb5ae4263",
       "dependencies": ["@molecule/api-database", "@molecule/api-search"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/search-postgres/src/Providers/PostgresSearch.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/PostgresSearchTest.php",
+          "case": "test_postgres_search"
+        }
+      ],
+      "composer": "molecule/api-search-postgres"
     },
     "@molecule/api-search-sqlite": {
       "group": "bonds",
@@ -7326,7 +7335,16 @@
       "version": "1.0.2",
       "digest": "621560af84b689794b58572c153c5a638a5ede04f9b8487a99fee263b5d4ed17",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-database", "@molecule/api-search"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/search-sqlite/src/Providers/SqliteSearch.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/SqliteSearchTest.php",
+          "case": "test_sqlite_search"
+        }
+      ],
+      "composer": "molecule/api-search-sqlite"
     },
     "@molecule/api-search-typesense": {
       "group": "bonds",
