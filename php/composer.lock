@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "aa3b0fea16d65d1e93b9ada902cc6bb4",
+    "content-hash": "1117479e19ec3d7f23a14a321a1840eb",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -3699,9 +3699,11 @@
             "dist": {
                 "type": "path",
                 "url": "packages/crypto-prices",
-                "reference": "2b8ba084921db774f87da0fe9f35b78b857d6636"
+                "reference": "9879e5cc11d273460549f9b1d2b4221fb8b6a48a"
             },
             "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/http": "^13.0",
                 "molecule/api-bond": "^0.1",
                 "php": "^8.4"
             },
@@ -3715,6 +3717,60 @@
                 "Apache-2.0"
             ],
             "description": "Crypto coin list + historical prices",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-crypto-prices-coingecko",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/crypto-prices-coingecko",
+                "reference": "309b0d516505f9abe54afbfb0a85f6192c9b5ce8"
+            },
+            "require": {
+                "molecule/api-crypto-prices": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "CoinGecko crypto-prices provider — keyless free tier with optional Pro API key for higher rate limits.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-crypto-prices-coinmarketcap",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/crypto-prices-coinmarketcap",
+                "reference": "0147c578e18dce27f0695b6e3e931930b1215325"
+            },
+            "require": {
+                "molecule/api-crypto-prices": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "CoinMarketCap crypto-prices provider — Pro v1 API with X-CMC_PRO_API_KEY auth.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

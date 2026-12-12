@@ -59,6 +59,8 @@
     "@molecule/api-content": "1.0.5",
     "@molecule/api-cron": "1.0.4",
     "@molecule/api-crypto-prices": "1.0.5",
+    "@molecule/api-crypto-prices-coingecko": "1.0.3",
+    "@molecule/api-crypto-prices-coinmarketcap": "1.0.4",
     "@molecule/api-database": "1.4.0",
     "@molecule/api-deploy-target": "1.1.1",
     "@molecule/api-document-text": "1.1.0",

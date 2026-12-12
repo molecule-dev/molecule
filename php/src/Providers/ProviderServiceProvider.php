@@ -107,6 +107,8 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-queue-redis' => ['queue', new RedisQueueProvider(Connections::redis(...))],
                 '@molecule/api-analytics-axiom' => ['analytics', new Axiom($http)],
                 '@molecule/api-analytics-posthog' => ['analytics', new PostHog],
+                '@molecule/api-crypto-prices-coingecko' => ['crypto-prices', new CoinGecko($http, env('COINGECKO_API_KEY'), env('COINGECKO_BASE_URL'))],
+                '@molecule/api-crypto-prices-coinmarketcap' => ['crypto-prices', new CoinMarketCap($http, env('COINMARKETCAP_API_KEY'), env('COINMARKETCAP_BASE_URL'))],
                 '@molecule/api-fx-rates-ecb' => ['fx-rates', new Ecb($http, $bonds)],
                 '@molecule/api-fx-rates-openexchange' => ['fx-rates', new OpenExchange($http, $bonds, env('OPENEXCHANGE_FX_BASE_URL', 'https://openexchangerates.org/api'))],
                 '@molecule/api-analytics-mixpanel' => ['analytics', new Mixpanel($http)],

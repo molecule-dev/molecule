@@ -2006,7 +2006,20 @@
       "version": "1.0.3",
       "digest": "b7ef4be73e3505dd75c2982327e14d07d74513814576445582c35d5cb778ecb0",
       "dependencies": ["@molecule/api-crypto-prices"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/crypto-prices-coingecko/src/Providers/CoinGecko.php",
+        "php/packages/crypto-prices/src/Providers/CoinProvider.php",
+        "php/packages/crypto-prices/src/Providers/CoinHttpError.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoinProviderTest.php",
+          "case": "test_coingecko"
+        }
+      ],
+      "composer": "molecule/api-crypto-prices-coingecko"
     },
     "@molecule/api-crypto-prices-coinmarketcap": {
       "group": "bonds",
@@ -2014,7 +2027,20 @@
       "version": "1.0.4",
       "digest": "5b315b4ff95511ad5ad47b84e0ed07a38ca01e2aa29057a2d1d628bba4a9ec50",
       "dependencies": ["@molecule/api-crypto-prices", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/crypto-prices-coinmarketcap/src/Providers/CoinMarketCap.php",
+        "php/packages/crypto-prices/src/Providers/CoinProvider.php",
+        "php/packages/crypto-prices/src/Providers/CoinHttpError.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoinProviderTest.php",
+          "case": "test_coinmarketcap"
+        }
+      ],
+      "composer": "molecule/api-crypto-prices-coinmarketcap"
     },
     "@molecule/api-database": {
       "group": "core",

@@ -628,6 +628,34 @@
       }
     ]
   },
+  "@molecule/api-crypto-prices-coingecko": {
+    "implementation": [
+      "php/packages/crypto-prices-coingecko/src/Providers/CoinGecko.php",
+      "php/packages/crypto-prices/src/Providers/CoinProvider.php",
+      "php/packages/crypto-prices/src/Providers/CoinHttpError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoinProviderTest.php",
+        "case": "test_coingecko"
+      }
+    ]
+  },
+  "@molecule/api-crypto-prices-coinmarketcap": {
+    "implementation": [
+      "php/packages/crypto-prices-coinmarketcap/src/Providers/CoinMarketCap.php",
+      "php/packages/crypto-prices/src/Providers/CoinProvider.php",
+      "php/packages/crypto-prices/src/Providers/CoinHttpError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoinProviderTest.php",
+        "case": "test_coinmarketcap"
+      }
+    ]
+  },
   "@molecule/api-database": {
     "implementation": [
       "php/packages/database/src/Core/DataStore.php",

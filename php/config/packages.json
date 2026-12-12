@@ -53,6 +53,8 @@
   "@molecule/api-config-env",
   "@molecule/api-cron",
   "@molecule/api-crypto-prices",
+  "@molecule/api-crypto-prices-coingecko",
+  "@molecule/api-crypto-prices-coinmarketcap",
   "@molecule/api-database",
   "@molecule/api-database-mysql",
   "@molecule/api-database-postgresql",
