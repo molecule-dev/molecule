@@ -10,6 +10,12 @@ public class BondConfiguration {
   Registration domainProviders(org.springframework.beans.factory.ListableBeanFactory beans) {
     return registry -> {
       beans
+          .getBeanProvider(ModelHosting.Provider.class)
+          .ifAvailable(provider -> registry.bond("model-hosting", provider));
+      beans
+          .getBeanProvider(Realtime.Provider.class)
+          .ifAvailable(provider -> new Realtime(registry).setProvider(provider));
+      beans
           .getBeanProvider(Templating.Provider.class)
           .ifAvailable(provider -> registry.bond("templating", provider));
       beans

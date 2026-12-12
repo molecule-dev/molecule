@@ -205,7 +205,9 @@
     "@molecule/api-deploy-rollout-default": "1.1.4",
     "@molecule/api-monitoring": "1.0.3",
     "@molecule/api-monitoring-default": "1.0.3",
-    "@molecule/api-model-hosting": "1.0.3"
+    "@molecule/api-model-hosting": "1.0.3",
+    "@molecule/api-realtime": "1.0.4",
+    "@molecule/api-realtime-ws": "1.0.5"
   },
   "devDependencies": {
     "typescript": "6.0.3"

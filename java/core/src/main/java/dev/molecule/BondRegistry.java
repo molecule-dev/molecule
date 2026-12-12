@@ -18,6 +18,11 @@ public final class BondRegistry {
   private final Set<String> expected = new LinkedHashSet<>();
   private boolean strict, verbose;
   private final Set<String> promoted = new HashSet<>();
+  private final Map<Class<?>, Object> states = new HashMap<>();
+
+  synchronized <T> T state(Class<T> type, java.util.function.Supplier<T> make) {
+    return type.cast(states.computeIfAbsent(type, k -> make.get()));
+  }
 
   synchronized void promoteIfAbsent(String type, Object provider) {
     if (!isBonded(type)) {

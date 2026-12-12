@@ -20,6 +20,8 @@ class RealtimeTest {
                   case "hashCode" -> id.hashCode();
                   case "equals" -> proxy == args[0];
                   case "getId" -> id;
+                  case "getRemoteAddress", "getUri" -> null;
+                  case "getHandshakeHeaders" -> new org.springframework.http.HttpHeaders();
                   case "isOpen" -> true;
                   case "sendMessage" -> {
                     if (closing.get())
@@ -40,12 +42,16 @@ class RealtimeTest {
     var two = session("two", closing, new ArrayList<>());
     var three = session("three", new AtomicBoolean(), frames);
     var join = new TextMessage("{\"event\":\"molecule:join\",\"data\":{\"room\":\"shared\"}}");
-    for (var client : List.of(one, two, three)) rooms.handleTextMessage(client, join);
+    for (var client : List.of(one, two, three)) {
+      rooms.afterConnectionEstablished(client);
+      rooms.handleTextMessage(client, join);
+    }
     assertTrue(frames.getLast().contains("one"));
     closing.set(true);
     rooms.afterConnectionClosed(one, CloseStatus.NORMAL);
     assertFalse(frames.getLast().contains("one"));
     assertTrue(frames.getLast().contains("three"));
+    assertFalse(frames.getLast().contains("two"));
     rooms.afterConnectionClosed(two, CloseStatus.NORMAL);
     rooms.handleTextMessage(three, join);
     assertFalse(frames.getLast().contains("two"));

@@ -2270,6 +2270,17 @@
       }
     ]
   },
+  "@molecule/api-realtime": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Realtime.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProtocol",
+        "path": "java/spring-boot/src/test/java/dev/molecule/RealtimeContractTest.java"
+      }
+    ]
+  },
   "@molecule/api-realtime-ws": {
     "status": "partial",
     "implementation": ["java/spring-boot/src/main/java/dev/molecule/RealtimeConfiguration.java"],
@@ -2281,6 +2292,11 @@
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/48963728556",
         "runtimeCommit": "d29e9d75597c1e5351a5d0f826fdcfab7e008a44",
         "receipt": "java/evidence/chromium-48963728556.json"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedProtocol",
+        "path": "java/spring-boot/src/test/java/dev/molecule/RealtimeContractTest.java"
       }
     ]
   },

@@ -115,6 +115,7 @@
   "@molecule/api-queue",
   "@molecule/api-rank-score",
   "@molecule/api-rate-limit",
+  "@molecule/api-realtime",
   "@molecule/api-recurring-schedule",
   "@molecule/api-reporting",
   "@molecule/api-scheduler",
