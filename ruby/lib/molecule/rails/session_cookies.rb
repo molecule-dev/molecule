@@ -13,10 +13,17 @@ module Molecule
       { path: '/', secure: Rails.env.production?, same_site: :lax }
     end
 
+    def device_name
+      name = request.request_parameters['deviceName']
+      name.is_a?(String) && !name.empty? ? name : 'Unknown'
+    end
+
     def issue_session(user, status)
-      device = database.devices.create!(user_id: user.id)
+      device_id = device_service.create_or_update(user.id, device_name)
+      return fail_with('unauthorized', 401) unless device_id
+
       session_id = SecureRandom.uuid
-      token = tokens.issue(user.id, device.id, session_id:)
+      token = tokens.issue(user.id, device_id, session_id:)
       response.set_header('Authorization', "Bearer #{token}")
       write_cookies(token, session_id)
       render json: { props: user.profile, user: user.profile, accessToken: token }, status:

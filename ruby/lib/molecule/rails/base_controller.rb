@@ -19,6 +19,7 @@ module Molecule
     private
 
     def database = Bond.require(:database)
+    def device_service = Bond.get(:device) || database.device_service
     def tokens = Bond.require(:jwt)
 
     def fail_with(key, status = 400, maximum: 1024)

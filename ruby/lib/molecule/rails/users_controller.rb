@@ -71,14 +71,14 @@ module Molecule
     end
 
     def logout
-      @device.destroy!
+      device_service.delete(@device.id)
       clear_session
       render json: { success: true }
     end
 
     def destroy
       @user.with_lock do
-        database.devices.where(user_id: @user.id).delete_all
+        device_service.delete_by_user_id(@user.id)
         @user.destroy!
       end
       clear_session
@@ -114,7 +114,7 @@ module Molecule
     def save_password
       @user.update!(password_digest: passwords.hash_password(params[:newPassword]), reset_digest: nil,
                     reset_sent_at: nil)
-      database.devices.where(user_id: @user.id).where.not(id: @device.id).delete_all
+      device_service.delete_others_by_user_id(@user.id, @device.id)
       render json: { success: true }
     end
 

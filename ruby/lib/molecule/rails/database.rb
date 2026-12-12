@@ -2,6 +2,7 @@
 
 require 'active_record'
 require 'securerandom'
+require_relative 'device_service'
 
 module Molecule
   # The same schema and queries run on SQLite and PostgreSQL.
@@ -26,6 +27,11 @@ module Molecule
     # One revocable session per sign-in.
     class Device < Record
       self.table_name = 'molecule_devices'
+
+      def public_fields
+        { id:, userId: user_id, name:, pushPlatform: push_platform, hasPushSubscription: has_push_subscription,
+          pushSubscription: push_subscription, createdAt: created_at.iso8601(3), updatedAt: updated_at.iso8601(3) }
+      end
     end
 
     # A comment belongs to a target and an author.
@@ -39,6 +45,7 @@ module Molecule
     end
 
     def initialize(connection)
+      @device_service = DeviceService.new
       Record.establish_connection(connection)
     end
 
@@ -47,10 +54,12 @@ module Molecule
         create_users(db) unless db.table_exists?(User.table_name)
         prepare_recovery(db)
         prepare_factors(db)
-        create_devices(db) unless db.table_exists?(Device.table_name)
+        prepare_devices(db)
         create_comments(db) unless db.table_exists?(Comment.table_name)
       end
     end
+
+    attr_reader :device_service
 
     def users = User
     def devices = Device
@@ -85,6 +94,16 @@ module Molecule
         table.string :password_digest, null: false
         table.timestamps
       end
+    end
+
+    def prepare_devices(db)
+      table = Device.table_name
+      create_devices(db) unless db.table_exists?(table)
+      { name: :string, push_platform: :string, has_push_subscription: :boolean,
+        push_subscription: :json }.each do |field, type|
+        db.add_column(table, field, type) unless db.column_exists?(table, field)
+      end
+      Device.reset_column_information
     end
 
     def create_devices(db)

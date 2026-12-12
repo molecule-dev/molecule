@@ -76,7 +76,7 @@ module Molecule
         values = { password_digest: password, reset_digest: nil, reset_sent_at: nil, updated_at: Time.current }
         next false unless valid.update_all(values) == 1
 
-        database.devices.where(user_id: user.id).delete_all
+        device_service.delete_by_user_id(user.id)
         true
       end
     end

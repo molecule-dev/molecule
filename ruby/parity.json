@@ -4285,7 +4285,7 @@
     "version": "1.0.5",
     "sha256": "d815a864ac9da3c6cda24b8fe4d30e2536c1e3096fc7de9a769331371e5ff33f",
     "dependencies": ["@molecule/api-database", "@molecule/api-resource"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-resource-device": {
     "group": "resources",
@@ -4299,7 +4299,7 @@
       "@molecule/api-locales-device",
       "@molecule/api-resource"
     ],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-resource-event-type": {
     "group": "resources",

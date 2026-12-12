@@ -11,8 +11,14 @@ require_relative 'rails/users_controller'
 require_relative 'rails/recovery_controller'
 require_relative 'rails/factor_controller'
 require_relative 'rails/comments_controller'
+require_relative 'rails/devices_controller'
 
 Molecule::Engine.routes.append do
+  get '/devices/push/public-key', to: 'molecule/devices#push_key'
+  get '/devices', to: 'molecule/devices#index'
+  get '/devices/:id', to: 'molecule/devices#show'
+  patch '/devices/:id', to: 'molecule/devices#update'
+  delete '/devices/:id', to: 'molecule/devices#destroy'
   get '/realtime', to: ->(env) { Molecule::Bond.require(:realtime).call(env) }
   post '/users', to: 'molecule/users#create'
   post '/users/log-in', to: 'molecule/users#login'

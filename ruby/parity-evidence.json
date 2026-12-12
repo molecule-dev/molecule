@@ -3566,5 +3566,54 @@
         "case": "OAuthTest#test_interface"
       }
     ]
+  },
+  "@molecule/api-resource-device-auth-token": {
+    "status": "verified",
+    "implementation": ["lib/molecule/resources/device_auth_token.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/device_tokens_test.rb",
+        "case": "DeviceTokensTest#test_interoperability"
+      }
+    ]
+  },
+  "@molecule/api-resource-device": {
+    "status": "partial",
+    "implementation": [
+      "lib/molecule/rails.rb",
+      "lib/molecule/rails/device_service.rb",
+      "lib/molecule/rails/device_update.rb",
+      "lib/molecule/rails/devices_controller.rb",
+      "lib/molecule/rails/database.rb",
+      "lib/molecule/rails/session_cookies.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/devices_test.rb",
+        "case": "RailsTest#test_device_query"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/devices_test.rb",
+        "case": "RailsTest#test_device_updates"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/devices_test.rb",
+        "case": "RailsTest#test_device_keys"
+      },
+      {
+        "mode": "contract",
+        "path": "test/devices_test.rb",
+        "case": "RailsTest#test_device_isolation"
+      },
+      {
+        "mode": "contract",
+        "path": "test/devices_test.rb",
+        "case": "RailsTest#test_device_service"
+      }
+    ]
   }
 }
