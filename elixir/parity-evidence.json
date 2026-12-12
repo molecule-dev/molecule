@@ -3859,5 +3859,38 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-ai-embeddings-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_ai.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted embeddings request validation, responses, retry hints and error redaction",
+        "path": "elixir/apps/molecule_core/test/hosted_ai_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-summarization-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_ai.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted summarization request validation, responses, retry hints and error redaction",
+        "path": "elixir/apps/molecule_core/test/hosted_ai_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "hosted responses enforce the success and error byte limits before decoding",
+        "path": "elixir/apps/molecule_core/test/hosted_ai_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

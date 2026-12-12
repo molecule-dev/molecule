@@ -1,5 +1,5 @@
 defmodule Molecule.Hosted.Error do
-  defexception [:message, :status, :error_key]
+  defexception [:message, :status, :error_key, :retry_after_seconds]
 end
 
 defmodule Molecule.Hosted do
@@ -47,7 +47,7 @@ defmodule Molecule.Hosted do
     end
   end
 
-  defp private?(host) do
+  def private?(host) do
     case :inet.parse_strict_address(String.to_charlist(host)) do
       {:ok, {prefix, _, _, _}} when prefix in [127, 10] -> true
       {:ok, {172, b, _, _}} when b in 16..31 -> true
