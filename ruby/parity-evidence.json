@@ -931,5 +931,308 @@
         "case": "ChatTest#test_minimax"
       }
     ]
+  },
+  "@molecule/api-agent-transcript": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/agent_transcript.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_agent_transcript"
+      }
+    ]
+  },
+  "@molecule/api-audit": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/audit.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_audit"
+      }
+    ]
+  },
+  "@molecule/api-cron": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/cron.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_cron"
+      }
+    ]
+  },
+  "@molecule/api-document-text": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/document_text.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_document_text"
+      }
+    ]
+  },
+  "@molecule/api-multi-tenancy": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/multi_tenancy.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_multi_tenancy"
+      }
+    ]
+  },
+  "@molecule/api-reporting": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/reporting.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_reporting"
+      }
+    ]
+  },
+  "@molecule/api-search": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/search.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_search"
+      }
+    ]
+  },
+  "@molecule/api-sitemap": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/sitemap.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_sitemap"
+      }
+    ]
+  },
+  "@molecule/api-templating": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/templating.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_templating"
+      }
+    ]
+  },
+  "@molecule/api-text-provenance": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/text_provenance.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_text_provenance"
+      }
+    ]
+  },
+  "@molecule/api-two-factor": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/two_factor.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_two_factor"
+      }
+    ]
+  },
+  "@molecule/api-web-content": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/web_content.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_web_content"
+      }
+    ]
+  },
+  "@molecule/api-agent-run": {
+    "status": "verified",
+    "implementation": ["lib/molecule/interface.rb", "lib/molecule/interfaces/agent_run.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_agent_run"
+      }
+    ]
+  },
+  "@molecule/api-ai": {
+    "status": "verified",
+    "implementation": ["lib/molecule/interface.rb", "lib/molecule/interfaces/ai.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_ai"
+      }
+    ]
+  },
+  "@molecule/api-ai-agents": {
+    "status": "verified",
+    "implementation": ["lib/molecule/interface.rb", "lib/molecule/interfaces/ai_agents.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_ai_agents"
+      }
+    ]
+  },
+  "@molecule/api-ai-classification": {
+    "status": "verified",
+    "implementation": ["lib/molecule/interface.rb", "lib/molecule/interfaces/ai_classification.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_ai_classification"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions": {
+    "status": "verified",
+    "implementation": ["lib/molecule/interface.rb", "lib/molecule/interfaces/ai_decisions.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_ai_decisions"
+      }
+    ]
+  },
+  "@molecule/api-ai-embeddings": {
+    "status": "verified",
+    "implementation": ["lib/molecule/interface.rb", "lib/molecule/interfaces/ai_embeddings.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_ai_embeddings"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/interface.rb",
+      "lib/molecule/interfaces/ai_image_generation.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_ai_image_generation"
+      }
+    ]
+  },
+  "@molecule/api-ai-rag": {
+    "status": "verified",
+    "implementation": ["lib/molecule/interface.rb", "lib/molecule/interfaces/ai_rag.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_ai_rag"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech": {
+    "status": "verified",
+    "implementation": ["lib/molecule/interface.rb", "lib/molecule/interfaces/ai_speech.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_ai_speech"
+      }
+    ]
+  },
+  "@molecule/api-ai-summarization": {
+    "status": "verified",
+    "implementation": ["lib/molecule/interface.rb", "lib/molecule/interfaces/ai_summarization.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_ai_summarization"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation": {
+    "status": "verified",
+    "implementation": ["lib/molecule/interface.rb", "lib/molecule/interfaces/ai_translation.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_ai_translation"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store": {
+    "status": "verified",
+    "implementation": ["lib/molecule/interface.rb", "lib/molecule/interfaces/ai_vector_store.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_ai_vector_store"
+      }
+    ]
+  },
+  "@molecule/api-ai-video-generation": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/interface.rb",
+      "lib/molecule/interfaces/ai_video_generation.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_ai_video_generation"
+      }
+    ]
+  },
+  "@molecule/api-ocr": {
+    "status": "verified",
+    "implementation": ["lib/molecule/interface.rb", "lib/molecule/interfaces/ocr.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_ocr"
+      }
+    ]
+  },
+  "@molecule/api-web-search": {
+    "status": "verified",
+    "implementation": ["lib/molecule/interface.rb", "lib/molecule/interfaces/web_search.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_web_search"
+      }
+    ]
   }
 }

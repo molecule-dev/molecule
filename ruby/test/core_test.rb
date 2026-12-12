@@ -21,6 +21,11 @@ class CoreTest < Minitest::Test
     end
   end
 
+  ALIASES = {
+    'setTenant' => 'select_tenant', 'getTenant' => 'tenant', 'getTenantMiddleware' => 'tenant_middleware',
+    'setFlag' => 'save_flag', 'getAllFlags' => 'all_flags'
+  }.freeze
+
   private
 
   def check_missing(name, core, trace)
@@ -52,25 +57,26 @@ class CoreTest < Minitest::Test
   def check_operations(core, calls)
     calls.each do |call|
       result = core.public_send(ruby_method(call.fetch('key')), *call.fetch('args'))
-      assert_equal call.fetch('result'), result
+      assert_equal call.fetch('received'), @received
+      assert_equal [call.fetch('result')], [result]
     end
   end
 
   def recorder(calls)
     instance = Object.new
     calls.each do |call|
-      key = call.fetch('key')
+      key = call.fetch('received').fetch('operation')
+      record = ->(args) { @received = { 'operation' => key, 'received' => args } }
       instance.define_singleton_method(ruby_method(key, provider: true)) do |*args|
-        { 'operation' => key, 'received' => args }
+        record.call(args)
       end
     end
     instance
   end
 
   def ruby_method(key, provider: false)
+    return ALIASES.fetch(key) if !provider && ALIASES.key?(key)
     return 'enabled?' if key == 'isEnabled'
-    return 'save_flag' if key == 'setFlag' && !provider
-    return 'all_flags' if key == 'getAllFlags' && !provider
 
     key.gsub(/([a-z0-9])([A-Z])/, '\1_\2').downcase
   end

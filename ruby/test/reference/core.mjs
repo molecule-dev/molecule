@@ -20,19 +20,30 @@ for (const file of await readdir(new URL('../../lib/molecule/core/', import.meta
     trace.required = true
   }
   if (core.getOptionalProvider) trace.optional = core.getOptionalProvider()
-  const provider = {}
+  let received
+  const provider = new Proxy(
+    {},
+    {
+      get:
+        (_, key) =>
+        (...args) => {
+          received = { operation: key, received: args }
+          return received
+        },
+    },
+  )
   const operations = Object.keys(core).filter(
     (key) => !['getProvider', 'hasProvider', 'setProvider', 'getOptionalProvider'].includes(key),
   )
-  for (const key of operations) {
-    provider[key] = (...args) => ({ operation: key, received: args })
-  }
   core.setProvider(provider)
   trace.installed =
     core.hasProvider() && bond.get(name) === provider && core.getProvider() === provider
   for (const key of operations) {
     const args = Array.from({ length: core[key].length }, (_, index) => ({ index }))
-    trace.calls.push({ key, args, result: await core[key](...args) })
+    received = undefined
+    const result = await core[key](...args)
+    if (!received) throw new Error('No provider call for ' + name + '.' + key)
+    trace.calls.push({ key, args, received, result: result ?? null })
   }
   bond.bond(name, {})
   trace.replaced = core.getProvider() !== provider

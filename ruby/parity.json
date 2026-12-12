@@ -2695,7 +2695,7 @@
     "version": "1.1.1",
     "sha256": "74b0cb0444cf069de09c4346db47a367ac444c3cac76dabf303b9f72a126ec4a",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-agent-transcript": {
     "group": "core",
@@ -2703,7 +2703,7 @@
     "version": "1.0.2",
     "sha256": "bd12f3ec31fa9dd4425d7a361eabdd9564f317b0053750cf0b3fbf76dd8d96b7",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-agents": {
     "group": "core",
@@ -2711,7 +2711,7 @@
     "version": "1.0.4",
     "sha256": "1bda6d7c6cfb90a2be4a1ae4ab034e1868068db16baa3cd3da0e1537913d1d54",
     "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-classification": {
     "group": "core",
@@ -2719,7 +2719,7 @@
     "version": "1.0.4",
     "sha256": "0f31410a6b8918735674018ab33572880a51c6ea1445a7d5578ead30b469cbf6",
     "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-decisions": {
     "group": "core",
@@ -2727,7 +2727,7 @@
     "version": "1.1.3",
     "sha256": "18710ee8bc6d3b0f3467900b0c2a32c21a3c9cf6c334c86541b3d3a72882a719",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-embeddings": {
     "group": "core",
@@ -2735,7 +2735,7 @@
     "version": "1.1.1",
     "sha256": "cfea4ad61ebbe6883aaca31cca3875268cf8245701042109cec5587589968df9",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-image-generation": {
     "group": "core",
@@ -2743,7 +2743,7 @@
     "version": "1.1.1",
     "sha256": "a123af1875797456bcd61ae0d878f5a6de8fb5eb5f8f7ed1d824764847167549",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-rag": {
     "group": "core",
@@ -2757,7 +2757,7 @@
       "@molecule/api-i18n",
       "@molecule/api-semantic-search"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-speech": {
     "group": "core",
@@ -2765,7 +2765,7 @@
     "version": "1.1.1",
     "sha256": "b33a2a9f3b8b73c8dcf17ab3f0fdb25c9e6dc9f38cbac960af78c6c11f481441",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-summarization": {
     "group": "core",
@@ -2773,7 +2773,7 @@
     "version": "1.1.2",
     "sha256": "0991c52962d382af3745a7b02bd5a8e7159e6d94d5e99d601c9c04ecc172f053",
     "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-tools": {
     "group": "core",
@@ -2789,7 +2789,7 @@
     "version": "1.1.1",
     "sha256": "fba35f0c900758183c23d6ec2b14d2929e0c0612f22e0d8a4d77e9dd01c66647",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-vector-store": {
     "group": "core",
@@ -2797,7 +2797,7 @@
     "version": "1.0.3",
     "sha256": "7375e736b04d2c8b34df6049a0afa244c8ace060f945f70e75817fe03328e67c",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-video-generation": {
     "group": "core",
@@ -2805,7 +2805,7 @@
     "version": "1.2.1",
     "sha256": "109737b1f6eed5af2b1e00acb4dc6fd3c1a8022ca2f17e2a67611514b70a9f4e",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai": {
     "group": "core",
@@ -2813,7 +2813,7 @@
     "version": "1.6.3",
     "sha256": "932e33ecf914fc1f072889ced30c22e4eeed2ed1404a7986b3a05ab5be910949",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-analytics": {
     "group": "core",
@@ -2829,7 +2829,7 @@
     "version": "1.0.5",
     "sha256": "44facbd6e8b6eb11b9cf6210c90bb5de34b480e09204801e22980718b0116265",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-cache": {
     "group": "core",
@@ -2893,7 +2893,7 @@
     "version": "1.0.4",
     "sha256": "c858a9bae01e6163ac8ce1685f4b84ec7ecd3fba3e15b1cbe54fc87df40bb5a0",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-crypto-prices": {
     "group": "core",
@@ -2933,7 +2933,7 @@
     "version": "1.1.0",
     "sha256": "96053175dfb7e81bc7d5c6f68ce6b3554977bad60aaed3143a64a1c090f69264",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-drug-database": {
     "group": "core",
@@ -3170,7 +3170,7 @@
     "version": "1.0.4",
     "sha256": "da5cd7cd11d5ba39ba1e1cb18834e06a70abc141cc054e832565630eb8572f34",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-notification-center": {
     "group": "core",
@@ -3218,7 +3218,7 @@
     "version": "1.1.1",
     "sha256": "a0cea41b7aab46741d22c6bfb5d7aaf76e6a0f0a27bdd1040dcc6489c05f6aa6",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-paracrine": {
     "group": "core",
@@ -3314,7 +3314,7 @@
     "version": "1.0.4",
     "sha256": "56aad4d6ba8d7797d035b6949b8e194e4db73aa52993f7657961678826478723",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-scheduler": {
     "group": "core",
@@ -3338,7 +3338,7 @@
     "version": "1.0.5",
     "sha256": "d79e043f7a13bc55d34ab7390f22d76b85175e49b988a5f40044f58d2ac6901a",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-secrets": {
     "group": "core",
@@ -3362,7 +3362,7 @@
     "version": "1.0.4",
     "sha256": "dbfe6251291eb620c53492a3e55e8816ef3d9c5398da2db0003521a0ec4cb638",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-sms": {
     "group": "core",
@@ -3386,7 +3386,7 @@
     "version": "1.0.3",
     "sha256": "871822a8491a2510abc52d5d1732cc4a675160b2c8903a4190478cfb6a546a04",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-text-provenance": {
     "group": "core",
@@ -3394,7 +3394,7 @@
     "version": "1.0.3",
     "sha256": "222063d2d4d65707099920b662f9477054d1d7939189d1519636a7443851be74",
     "dependencies": ["@molecule/api-agent-transcript", "@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-travel": {
     "group": "core",
@@ -3410,7 +3410,7 @@
     "version": "1.0.2",
     "sha256": "a1de7173e461fb0d85fcab673905a86fa4d65974a59ed4cf8b97c4e08db6ee25",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-uploads": {
     "group": "core",
@@ -3478,7 +3478,7 @@
     "version": "1.1.1",
     "sha256": "5f8fdcce00a2e18b24bb5d812d5583267eff5f51ecd1f05e9ecaf80eb0d14ddc",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-web-search": {
     "group": "core",
@@ -3486,7 +3486,7 @@
     "version": "1.1.2",
     "sha256": "43ae1cec82fb33643ad9dac4801999a91ef42a53c9a1c1bb20717f0a1bd57ddc",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-webhook": {
     "group": "core",
