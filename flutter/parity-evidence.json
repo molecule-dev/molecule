@@ -289,6 +289,58 @@
     "evidence": [],
     "sourceSha256": "1bd2f51f214a9bc72123485e516ba18a5dd7aa8c720605a4ed7ca1a6730bf21b"
   },
+  "@molecule/app-client-search": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/search.dart",
+      "packages/molecule_providers/lib/src/search_query.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/search_test.dart",
+        "case": "query syntax round trips quotes, grouped facets and unknown fields"
+      },
+      {
+        "path": "packages/molecule_providers/test/search_test.dart",
+        "case": "Unicode highlighting prefers the longest literal at word starts"
+      },
+      {
+        "path": "packages/molecule_providers/test/search_test.dart",
+        "case": "bonded index ranks, suggests, filters and removes stale postings"
+      },
+      {
+        "path": "packages/molecule_providers/test/search_test.dart",
+        "case": "custom extraction, exact terms and OR mode are configurable"
+      }
+    ],
+    "sourceSha256": "3ec84bd3929a41f8da1b5b8a6db490b8fba1c51db079ee5547f321437cccfba3"
+  },
+  "@molecule/app-client-search-minisearch": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_providers/lib/src/search.dart",
+      "packages/molecule_providers/lib/src/search_query.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/search_test.dart",
+        "case": "query syntax round trips quotes, grouped facets and unknown fields"
+      },
+      {
+        "path": "packages/molecule_providers/test/search_test.dart",
+        "case": "Unicode highlighting prefers the longest literal at word starts"
+      },
+      {
+        "path": "packages/molecule_providers/test/search_test.dart",
+        "case": "bonded index ranks, suggests, filters and removes stale postings"
+      },
+      {
+        "path": "packages/molecule_providers/test/search_test.dart",
+        "case": "custom extraction, exact terms and OR mode are configurable"
+      }
+    ],
+    "sourceSha256": "6244545dad84042e8e7134b7ae07680745fff2180138722eb91f8d34b48324ca"
+  },
   "@molecule/app-clipboard": {
     "status": "partial",
     "implementation": ["packages/molecule_device/lib/src/device.dart"],
@@ -635,6 +687,139 @@
       }
     ],
     "sourceSha256": "e06bdfbab8c46c3caa3867d5facb0b9e1f498da1d1e7cdf1a63bcd7c7442e10f"
+  },
+  "@molecule/app-keyboard-shortcuts": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/shortcuts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "shortcut stack restores handlers, reports metadata and respects scopes and modifiers"
+      },
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "shortcut binding expands mod, updates callbacks, disables and unregisters on disposal"
+      },
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "typing in an editable field suppresses shortcuts"
+      }
+    ],
+    "sourceSha256": "a72c20228e90476302647dc98d57d181fa86b2a3c2cd1802093be26add91f7ad"
+  },
+  "@molecule/app-keyboard-shortcuts-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/shortcuts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "shortcut stack restores handlers, reports metadata and respects scopes and modifiers"
+      },
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "shortcut binding expands mod, updates callbacks, disables and unregisters on disposal"
+      },
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "typing in an editable field suppresses shortcuts"
+      }
+    ],
+    "sourceSha256": "724fe975328eb36e7974eb58beb48dddb1542dfeccacc626b5a596f15a53be4e"
+  },
+  "@molecule/app-keyboard-shortcuts-hotkeys": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/shortcuts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "shortcut stack restores handlers, reports metadata and respects scopes and modifiers"
+      },
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "shortcut binding expands mod, updates callbacks, disables and unregisters on disposal"
+      },
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "typing in an editable field suppresses shortcuts"
+      }
+    ],
+    "sourceSha256": "6a7b69fa4dfa00df1e5fb89176edd59286f972c5396f0e763bd3f0dc5ddeda8b"
+  },
+  "@molecule/app-keyboard-shortcuts-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/shortcuts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "shortcut stack restores handlers, reports metadata and respects scopes and modifiers"
+      },
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "shortcut binding expands mod, updates callbacks, disables and unregisters on disposal"
+      },
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "typing in an editable field suppresses shortcuts"
+      }
+    ],
+    "sourceSha256": "0389b03fc158bf90ba677d6b126038fad02a944cda67f0b7c2b53c2d0121a7d6"
+  },
+  "@molecule/app-keyboard-shortcuts-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/shortcuts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "shortcut stack restores handlers, reports metadata and respects scopes and modifiers"
+      },
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "shortcut binding expands mod, updates callbacks, disables and unregisters on disposal"
+      },
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "typing in an editable field suppresses shortcuts"
+      }
+    ],
+    "sourceSha256": "f87216a6ee842e6d2595dccc206cf0846e7a9e7daca4843b98abce3a5a3ce49a"
+  },
+  "@molecule/app-keyboard-shortcuts-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/shortcuts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "shortcut stack restores handlers, reports metadata and respects scopes and modifiers"
+      },
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "shortcut binding expands mod, updates callbacks, disables and unregisters on disposal"
+      },
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "typing in an editable field suppresses shortcuts"
+      }
+    ],
+    "sourceSha256": "67d63f059e7680bd663d242b2a85ea129c9ec5dd92896bd4b0562ae7a296b174"
+  },
+  "@molecule/app-keyboard-shortcuts-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/shortcuts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "shortcut stack restores handlers, reports metadata and respects scopes and modifiers"
+      },
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "shortcut binding expands mod, updates callbacks, disables and unregisters on disposal"
+      },
+      {
+        "path": "packages/molecule_providers/test/shortcuts_test.dart",
+        "case": "typing in an editable field suppresses shortcuts"
+      }
+    ],
+    "sourceSha256": "9d15a8b0c99015a5857a4b9be63eb8bc49d8f918df701b2c455a9bcd28c0a543"
   },
   "@molecule/app-local-blob-store": {
     "status": "partial",
@@ -3303,6 +3488,111 @@
     ],
     "sourceSha256": "dcef7f82c3f03fc293472ec9c2a56667e26d848842a0f9dc1f0c17a1445929ec"
   },
+  "@molecule/app-stepper": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/steps.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "linear steps gate forward navigation, validation and completion"
+      },
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "dots accept any step, cards only completed steps and bars show relative progress"
+      }
+    ],
+    "sourceSha256": "a705018bf62c89c13606592fa1c05f004c4b6c9818678ed36252c1f6583fa8ef"
+  },
+  "@molecule/app-stepper-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/steps.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "linear steps gate forward navigation, validation and completion"
+      },
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "dots accept any step, cards only completed steps and bars show relative progress"
+      }
+    ],
+    "sourceSha256": "613dde5ae6fb95f313df6c193f73155d9618e13a722cab2415690c0845dfa6a1"
+  },
+  "@molecule/app-stepper-default": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/steps.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "linear steps gate forward navigation, validation and completion"
+      },
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "dots accept any step, cards only completed steps and bars show relative progress"
+      }
+    ],
+    "sourceSha256": "4d8c68c56b17d09b8d990a0b7af5e23e1ebaeecb57d731399a54b8bf84de41d0"
+  },
+  "@molecule/app-stepper-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/steps.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "linear steps gate forward navigation, validation and completion"
+      },
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "dots accept any step, cards only completed steps and bars show relative progress"
+      }
+    ],
+    "sourceSha256": "6f7e2741508c6c440ad4cf19ca05c8e438705355ae6e25a6fb7b14a124c325bd"
+  },
+  "@molecule/app-stepper-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/steps.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "linear steps gate forward navigation, validation and completion"
+      },
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "dots accept any step, cards only completed steps and bars show relative progress"
+      }
+    ],
+    "sourceSha256": "342e9401121d8d1944010332da7c8ca506d23cc85c85bf0148df2eb3292fabd2"
+  },
+  "@molecule/app-stepper-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/steps.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "linear steps gate forward navigation, validation and completion"
+      },
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "dots accept any step, cards only completed steps and bars show relative progress"
+      }
+    ],
+    "sourceSha256": "05fac08d547f45ef38f7c05b8a1c984fa1351c23eff9d62321f0474bbd10e558"
+  },
+  "@molecule/app-stepper-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/steps.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "linear steps gate forward navigation, validation and completion"
+      },
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "dots accept any step, cards only completed steps and bars show relative progress"
+      }
+    ],
+    "sourceSha256": "22d484fc6ead324298d87091a48f309e9d088122c5a0b077a1ccbbd2bb8fc443"
+  },
   "@molecule/app-storage": {
     "status": "partial",
     "implementation": ["packages/molecule_providers/lib/src/storage.dart"],
@@ -3346,6 +3636,111 @@
         "case": "both theme bonds retain tokens across brightness changes"
       }
     ]
+  },
+  "@molecule/app-timeline": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "timeline sorts stably, handles duplicate removals, isolation and manual order"
+      },
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "timeline composes empty state, separators, rail, marker, timestamp and selection"
+      }
+    ],
+    "sourceSha256": "ec3f655f519fb4b1b2df2cda6ed00de2762bd7233dbc9a574ef78df3855fcc5a"
+  },
+  "@molecule/app-timeline-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "timeline sorts stably, handles duplicate removals, isolation and manual order"
+      },
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "timeline composes empty state, separators, rail, marker, timestamp and selection"
+      }
+    ],
+    "sourceSha256": "232ec417f52fd3e46e140c6c76933ff11adcaa7a95cb45137e1371a79c8586b1"
+  },
+  "@molecule/app-timeline-default": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "timeline sorts stably, handles duplicate removals, isolation and manual order"
+      },
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "timeline composes empty state, separators, rail, marker, timestamp and selection"
+      }
+    ],
+    "sourceSha256": "81f32d61bf1a57064b2f579901d9915e8951a52b5bb986c5ad98978a1f9e5659"
+  },
+  "@molecule/app-timeline-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "timeline sorts stably, handles duplicate removals, isolation and manual order"
+      },
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "timeline composes empty state, separators, rail, marker, timestamp and selection"
+      }
+    ],
+    "sourceSha256": "9784355b16dfadbd90fbeb1c1ae740ceee0ec4945d803fdd86755bb1e8f48ee6"
+  },
+  "@molecule/app-timeline-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "timeline sorts stably, handles duplicate removals, isolation and manual order"
+      },
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "timeline composes empty state, separators, rail, marker, timestamp and selection"
+      }
+    ],
+    "sourceSha256": "dfedc09c80aaee58456df320f83a060cf1caffad6202334293bff5c90be6bb17"
+  },
+  "@molecule/app-timeline-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "timeline sorts stably, handles duplicate removals, isolation and manual order"
+      },
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "timeline composes empty state, separators, rail, marker, timestamp and selection"
+      }
+    ],
+    "sourceSha256": "67b34dc10367674625fc870f3a0c6778af71dd5409b8e4325eed77cae11a6054"
+  },
+  "@molecule/app-timeline-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "timeline sorts stably, handles duplicate removals, isolation and manual order"
+      },
+      {
+        "path": "packages/molecule_ui/test/sequence_test.dart",
+        "case": "timeline composes empty state, separators, rail, marker, timestamp and selection"
+      }
+    ],
+    "sourceSha256": "dc459ad6ea12076365a844894cc09912130a813f6254e776ae1b19cefb92bf7b"
   },
   "@molecule/app-ui": {
     "status": "partial",

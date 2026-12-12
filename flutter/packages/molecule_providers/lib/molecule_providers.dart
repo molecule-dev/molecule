@@ -13,3 +13,6 @@ export 'src/notifications.dart';
 export 'src/state_tools.dart';
 export 'src/optimistic.dart';
 export 'src/auto_tracking.dart';
+export 'src/search.dart';
+export 'src/search_query.dart';
+export 'src/shortcuts.dart';
