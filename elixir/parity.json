@@ -1390,7 +1390,20 @@
       "source": "packages/api/bonds/analytics/axiom",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-analytics"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published Axiom analytics events, batch counts, partial rejection, overload, retry and shutdown",
+          "path": "elixir/apps/molecule_core/test/axiom_test.exs"
+        },
+        {
+          "mode": "stub-server",
+          "case": "zero shutdown deadline cancels in-flight delivery and accounts for waiting events",
+          "path": "elixir/apps/molecule_core/test/axiom_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/axiom.ex"]
     },
     "@molecule/api-analytics-http": {
       "group": "bonds",
@@ -4424,7 +4437,15 @@
       "source": "packages/api/bonds/logger/axiom",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-analytics-axiom", "@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published Axiom logger levels, mirrored arguments and structured or JSON fields",
+          "path": "elixir/apps/molecule_core/test/axiom_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/axiom.ex"]
     },
     "@molecule/api-logger-console": {
       "group": "bonds",

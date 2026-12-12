@@ -4517,5 +4517,32 @@
       }
     ],
     "status": "partial"
+  },
+  "@molecule/api-analytics-axiom": {
+    "implementation": ["elixir/apps/molecule_core/lib/axiom.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published Axiom analytics events, batch counts, partial rejection, overload, retry and shutdown",
+        "path": "elixir/apps/molecule_core/test/axiom_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "zero shutdown deadline cancels in-flight delivery and accounts for waiting events",
+        "path": "elixir/apps/molecule_core/test/axiom_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-logger-axiom": {
+    "implementation": ["elixir/apps/molecule_core/lib/axiom.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published Axiom logger levels, mirrored arguments and structured or JSON fields",
+        "path": "elixir/apps/molecule_core/test/axiom_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }
