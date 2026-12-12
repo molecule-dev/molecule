@@ -37,3 +37,4 @@ export 'src/social.dart';
 export 'src/messages.dart';
 export 'src/oauth.dart';
 export 'src/contacts.dart';
+export 'src/relative_time.dart';

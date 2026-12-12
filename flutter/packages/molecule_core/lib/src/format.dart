@@ -111,12 +111,29 @@ String localizedList(
   );
 }
 
-String relativeTime(Duration difference, String locale, {TimeUnit? unit}) {
+enum RelativeStyle { long, short, narrow, compact }
+
+String relativeTime(
+  Duration difference,
+  String locale, {
+  TimeUnit? unit,
+  RelativeStyle style = RelativeStyle.long,
+}) {
   final millis = difference.inMilliseconds;
   final resolved = unit ?? TimeUnit.forDifference(millis);
   final count = (millis / resolved.ms + .5).floor();
+  if (style == RelativeStyle.compact) {
+    if (count == 0) return 'now';
+    final suffix = resolved == TimeUnit.month ? 'mo' : resolved.name[0];
+    final label = '${count.abs()}$suffix';
+    return count < 0 ? '$label ago' : 'in $label';
+  }
+  final key = style == RelativeStyle.long ? 'units' : style.name;
   final patterns =
-      (_patterns[locale] ?? _patterns['en'])['units'][resolved.name] as Map;
+      (_patterns[locale] ??
+              _patterns[locale.split('-').first] ??
+              _patterns['en'])[key][resolved.name]
+          as Map;
   final prefix = count < 0 ? 'past' : 'future';
   final template =
       patterns['$count'] ??

@@ -8131,6 +8131,101 @@
       }
     ]
   },
+  "@molecule/app-relative-time-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/relative_time.dart",
+      "packages/molecule_core/lib/src/format.dart",
+      "packages/molecule_core/lib/src/locale_patterns.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/relative_time_test.dart",
+        "case": "relative time uses the feature cutoffs, JS rounding and localized styles"
+      },
+      {
+        "path": "packages/molecule_ui/test/relative_time_test.dart",
+        "case": "relative time refreshes, stops on request and presents the absolute date"
+      }
+    ],
+    "sourceSha256": "fe0bdafab3100f2c02f864426cb80396876b4fe0e2d99dd2f946f65471339dc0"
+  },
+  "@molecule/app-relative-time-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/relative_time.dart",
+      "packages/molecule_core/lib/src/format.dart",
+      "packages/molecule_core/lib/src/locale_patterns.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/relative_time_test.dart",
+        "case": "relative time uses the feature cutoffs, JS rounding and localized styles"
+      },
+      {
+        "path": "packages/molecule_ui/test/relative_time_test.dart",
+        "case": "relative time refreshes, stops on request and presents the absolute date"
+      }
+    ],
+    "sourceSha256": "e4c74ba2cc0aa31127a84f3b1ca09a1cb265e00b8f363d08cf3d38f5a4186fe0"
+  },
+  "@molecule/app-relative-time-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/relative_time.dart",
+      "packages/molecule_core/lib/src/format.dart",
+      "packages/molecule_core/lib/src/locale_patterns.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/relative_time_test.dart",
+        "case": "relative time uses the feature cutoffs, JS rounding and localized styles"
+      },
+      {
+        "path": "packages/molecule_ui/test/relative_time_test.dart",
+        "case": "relative time refreshes, stops on request and presents the absolute date"
+      }
+    ],
+    "sourceSha256": "ce5d4a6e02e448814827e1aff4534f4aa58dad7a13580ba87934959c5eecb86a"
+  },
+  "@molecule/app-relative-time-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/relative_time.dart",
+      "packages/molecule_core/lib/src/format.dart",
+      "packages/molecule_core/lib/src/locale_patterns.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/relative_time_test.dart",
+        "case": "relative time uses the feature cutoffs, JS rounding and localized styles"
+      },
+      {
+        "path": "packages/molecule_ui/test/relative_time_test.dart",
+        "case": "relative time refreshes, stops on request and presents the absolute date"
+      }
+    ],
+    "sourceSha256": "7410210203fd67ae5665735e6f80deeb1b973e60534becc02a045cdc1f67a6bb"
+  },
+  "@molecule/app-relative-time-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/relative_time.dart",
+      "packages/molecule_core/lib/src/format.dart",
+      "packages/molecule_core/lib/src/locale_patterns.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/relative_time_test.dart",
+        "case": "relative time uses the feature cutoffs, JS rounding and localized styles"
+      },
+      {
+        "path": "packages/molecule_ui/test/relative_time_test.dart",
+        "case": "relative time refreshes, stops on request and presents the absolute date"
+      }
+    ],
+    "sourceSha256": "6dfbae7591f908d8300d7f065b519df309d16fe043c1a99a266ef5634b1ed285"
+  },
   "@molecule/app-rich-text-quill": {
     "status": "partial",
     "implementation": ["packages/molecule_features/lib/src/content.dart"],

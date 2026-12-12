@@ -5,24 +5,27 @@ import { resolve } from 'node:path'
 const base = resolve(import.meta.dirname, '../packages/molecule_core')
 const formats = {}
 for (const { code: locale } of LANGUAGE_DEFINITIONS) {
-  const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
-  const rules = new Intl.PluralRules(locale)
-  const units = {}
-  for (const unit of ['second', 'minute', 'hour', 'day', 'week', 'month', 'quarter', 'year']) {
-    const patterns = {}
-    for (const sign of [-1, 1]) {
-      const prefix = sign < 0 ? 'past' : 'future'
-      for (let i = 0; i <= 200; i++) {
-        const n = i * sign
-        const key = i < 3 ? String(n) : prefix + rules.select(i)
-        if (key in patterns) continue
-        patterns[key] = relative
-          .formatToParts(n, unit)
-          .map((part) => (part.type === 'literal' ? part.value : '{n}'))
-          .join('')
+  function relativeUnits(style) {
+    const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style })
+    const rules = new Intl.PluralRules(locale)
+    const units = {}
+    for (const unit of ['second', 'minute', 'hour', 'day', 'week', 'month', 'quarter', 'year']) {
+      const patterns = {}
+      for (const sign of [-1, 1]) {
+        const prefix = sign < 0 ? 'past' : 'future'
+        for (let i = 0; i <= 200; i++) {
+          const n = i * sign
+          const key = i < 3 ? String(n) : prefix + rules.select(i)
+          if (key in patterns) continue
+          patterns[key] = relative
+            .formatToParts(n, unit)
+            .map((part) => (part.type === 'literal' ? part.value : '{n}'))
+            .join('')
+        }
       }
+      units[unit] = patterns
     }
-    units[unit] = patterns
+    return units
   }
   const lists = {}
   for (const type of ['conjunction', 'disjunction', 'unit']) {
@@ -31,7 +34,12 @@ for (const { code: locale } of LANGUAGE_DEFINITIONS) {
       formatter.format(Array.from({ length: count }, (_, i) => '{' + i + '}')),
     )
   }
-  formats[locale] = { units, lists }
+  formats[locale] = {
+    units: relativeUnits('long'),
+    short: relativeUnits('short'),
+    narrow: relativeUnits('narrow'),
+    lists,
+  }
 }
 const target = base + '/lib/src/locale_patterns.dart'
 const text =
