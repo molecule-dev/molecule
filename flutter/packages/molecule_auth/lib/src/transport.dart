@@ -59,6 +59,7 @@ final class AuthTransport {
     Object? data,
     String? credential,
     bool allowChallenge = false,
+    bool Function(AuthJson)? isChallenge,
   }) async {
     final abort = _abort = Completer<void>();
     final request =
@@ -136,9 +137,15 @@ final class AuthTransport {
         message: safe(message) ? message : null,
       );
     }
-    if (status == 206 || decoded['twoFactorRequired'] == true) {
-      if (allowChallenge && decoded['twoFactorRequired'] == true)
-        return (body: decoded, token: null);
+    final challenge =
+        decoded['twoFactorRequired'] == true ||
+        allowChallenge && isChallenge?.call(decoded) == true;
+    if (status == 206 || challenge) {
+      if (allowChallenge && challenge)
+        return (
+          body: <String, dynamic>{'twoFactorRequired': true},
+          token: null,
+        );
       throw const AuthException('auth.error.invalidResponse');
     }
     final header =

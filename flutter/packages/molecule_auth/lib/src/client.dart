@@ -59,6 +59,14 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
   Future<void>? _restoring;
 
   Future<void> whenRestored() => _restoring ?? Future.value();
+  Future<void> validateSession() => restore();
+  VoidCallback onAuthChange(ValueChanged<AuthState<P>> callback) =>
+      subscribe(callback);
+  VoidCallback addEventListener(ValueChanged<AuthEvent<P>> callback) {
+    final subscription = events.listen(callback);
+    return () => unawaited(subscription.cancel());
+  }
+
   VoidCallback subscribe(ValueChanged<AuthState<P>> callback) {
     void notify() => callback(_state.value);
     _state.addListener(notify);
@@ -208,6 +216,7 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
           data: data,
           credential: authenticated ? _token : null,
           allowChallenge: establish == AuthEventType.login,
+          isChallenge: adapter.isChallenge,
         )
         .onError<AuthException>((error, stack) async {
           if (authenticated && error.statusCode == 401) await _clear();
@@ -227,12 +236,22 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
     return body;
   }
 
+  // Some adapters only accept a login envelope. A current-user response
+  // can instead be a bare profile, or refresh can return just a new token.
+  AuthSession<P>? _tryMap(AuthJson body) {
+    try {
+      return adapter.readSession?.call(body);
+    } catch (_) {
+      return null;
+    }
+  }
+
   AuthSession<P> _decode(
     AuthJson body,
     String? header, {
     bool renewing = false,
   }) {
-    final mapped = adapter.readSession?.call(body);
+    final mapped = renewing ? _tryMap(body) : adapter.readSession?.call(body);
     final expires = body['expiresAt'];
     final profile =
         mapped?.user ??
@@ -350,7 +369,7 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
         adapter.currentUserEndpoint,
         authenticated: true,
       );
-      final profile = adapter.readProfile(response);
+      final profile = _tryMap(response)?.user ?? adapter.readProfile(response);
       if (!_tokens) {
         if (_marker.signedOut || shouldRestoreUser?.call(profile) == false) {
           _cookieCandidate = false;
@@ -493,6 +512,7 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
   @override
   Uri oauthUri(String provider, {String redirectTo = '/'}) {
     if (!RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(provider) ||
+        adapter.oauthProviders?.contains(provider) == false ||
         !redirectTo.startsWith('/') ||
         redirectTo.startsWith('//') ||
         redirectTo.contains('\\')) {
@@ -510,6 +530,8 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
     required String state,
     String? codeVerifier,
   }) => _queue(() async {
+    if (adapter.oauthProviders?.contains(provider) == false)
+      throw ArgumentError('Unsupported OAuth provider');
     await _request(
       'POST',
       adapter.oauthEndpoint,

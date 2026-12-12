@@ -67,6 +67,8 @@ final class AuthAdapter<P extends Object, R extends Object, U extends Object> {
     required this.update,
     required this.merge,
     this.readSession,
+    this.isChallenge,
+    this.oauthProviders,
     this.requestBody,
     this.profileBody,
     this.requestEnvelope,
@@ -91,6 +93,8 @@ final class AuthAdapter<P extends Object, R extends Object, U extends Object> {
   final String Function(P user) identity;
   final P Function(AuthJson response) readProfile;
   final AuthSession<P> Function(AuthJson response)? readSession;
+  final bool Function(AuthJson response)? isChallenge;
+  final Set<String>? oauthProviders;
   final AuthJson Function(R registration) registration;
   final AuthJson Function(U update) update;
   final P Function(P user, U patch, AuthJson response) merge;

@@ -306,4 +306,79 @@ void main() {
     expect(parseJwt('a.!.c'), isNull);
     expect(isTokenExpired('malformed'), isTrue);
   });
+
+  test('custom adapters map current users and fall back for credential-only refresh answers', () async {
+    final config = Adapter(
+      identity: (v) => v.handle,
+      readProfile: readMember,
+      registration: (v) => {},
+      update: (v) => {},
+      merge: (user, _, _) => user,
+      readSession: (data) => AuthSession((
+        handle: data['uid'] as String,
+        display: data['label'] as String,
+      ), accessToken: data['credential'] as String?),
+    );
+    final client = create(config: config);
+    await client.setSession(
+      const AuthSession(member, accessToken: 'first', refreshToken: 'renew'),
+    );
+    responses.addAll([
+      reply({'uid': 'ada', 'label': 'New name'}),
+      reply({'accessToken': 'second'}),
+      reply(record),
+    ]);
+    await client.validateSession();
+    expect(client.user!.display, 'New name');
+    await client.refresh();
+    expect(client.user!.display, 'New name');
+    expect(client.accessToken, 'second');
+    expect(client.refreshToken, 'renew');
+    await client.restore();
+    expect(client.user, member);
+  });
+  test('custom two-factor answers never establish a session or adopt early credentials', () async {
+    final client = create(
+      config: Adapter(
+        identity: (v) => v.handle,
+        readProfile: readMember,
+        registration: (v) => {},
+        update: (v) => {},
+        merge: (user, _, _) => user,
+        isChallenge: (data) => data['status'] == 'otp',
+        oauthProviders: const {'github'},
+      ),
+    );
+    final events = <AuthEventType>[];
+    final stop = client.addEventListener((event) => events.add(event.type));
+    final snapshots = <AuthState<Member>>[];
+    final detach = client.onAuthChange(snapshots.add);
+    responses.addAll([
+      reply({'status': 'otp', 'accessToken': 'early', ...record}, 206),
+      reply({...record, 'accessToken': 'complete'}),
+    ]);
+    expect(await client.login(identifier: 'ada', password: 'example'), isFalse);
+    expect(client.isAuthenticated, isFalse);
+    expect(client.accessToken, isNull);
+    expect(
+      await client.login(
+        identifier: 'ada',
+        password: 'example',
+        twoFactorToken: 'otp',
+      ),
+      isTrue,
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(events, [AuthEventType.login]);
+    expect(snapshots.last.user, member);
+    stop();
+    detach();
+    expect(client.oauthUri('github').path, endsWith('/github'));
+    expect(() => client.oauthUri('other'), throwsArgumentError);
+    await expectLater(
+      client.loginOAuth(provider: 'other', code: 'test', state: 'test'),
+      throwsArgumentError,
+    );
+    expect(requests, hasLength(2));
+  });
 }

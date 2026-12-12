@@ -953,6 +953,14 @@
     ],
     "evidence": [
       {
+        "path": "packages/molecule_auth/test/generic_test.dart",
+        "case": "custom adapters map current users and fall back for credential-only refresh answers"
+      },
+      {
+        "path": "packages/molecule_auth/test/generic_test.dart",
+        "case": "custom two-factor answers never establish a session or adopt early credentials"
+      },
+      {
         "path": "packages/molecule_auth/test/restoration_test.dart",
         "case": "local sign-out survives pending and failed revocation and prevents cookie resurrection"
       },
