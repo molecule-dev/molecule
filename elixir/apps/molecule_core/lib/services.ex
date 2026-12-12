@@ -46,67 +46,6 @@ defmodule Molecule.Services do
   end
 end
 
-defmodule Molecule.Secrets do
-  @callback get(keyword(), String.t()) :: String.t() | nil
-  def get(key) when is_binary(key) do
-    if Molecule.Bond.bonded?("secrets"),
-      do: Molecule.Services.call("secrets", :get, [key]),
-      else: System.get_env(key)
-  end
-
-  def get_many(keys), do: Map.new(keys, fn key -> {key, get(key)} end)
-end
-
-defmodule Molecule.Secrets.Env do
-  defp parse(content) do
-    for line <- String.split(content, "\n"),
-        trimmed = String.trim(line),
-        not String.starts_with?(trimmed, "#"),
-        [key, value] <- [String.split(trimmed, "=", parts: 2)],
-        key != "",
-        into: %{} do
-      {String.trim(key), unquote_value(String.trim(value))}
-    end
-  end
-
-  defp unquote_value(<<quote, rest::binary>> = whole) when quote in [34, 39] do
-    value =
-      if String.ends_with?(rest, <<quote>>),
-        do: binary_part(rest, 0, byte_size(rest) - 1),
-        else: whole
-
-    if quote == 34 do
-      Regex.replace(~r/\\([nrt"\\])/, value, fn _, c ->
-        Map.get(%{"n" => "\n", "r" => "\r", "t" => "\t"}, c, c)
-      end)
-    else
-      value
-    end
-  end
-
-  defp unquote_value(value), do: value
-  @behaviour Molecule.Secrets
-  @impl true
-  def get(opts, key) do
-    env = System.get_env(key)
-
-    if is_nil(env) or opts[:override] == true do
-      case File.read(Keyword.get(opts, :path, ".env")) do
-        {:ok, content} ->
-          Map.get(parse(content), key, env)
-
-        {:error, :enoent} ->
-          env
-
-        {:error, reason} ->
-          raise File.Error, reason: reason, action: "read", path: opts[:path] || ".env"
-      end
-    else
-      env
-    end
-  end
-end
-
 defmodule Molecule.Secrets.Doppler do
   @behaviour Molecule.Secrets
   @impl true

@@ -715,24 +715,34 @@
     ]
   },
   "@molecule/api-secrets": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/secrets.ex"],
     "checks": [
       {
         "mode": "stub-server",
         "case": "environment and Doppler resolve secrets without changing callers",
         "path": "elixir/apps/molecule_core/test/services_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "ordered definitions, provisioners, masked validation, resolution and reports match npm",
+        "path": "elixir/apps/molecule_core/test/secrets_test.exs"
       }
     ]
   },
   "@molecule/api-secrets-env": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/env.ex"],
     "checks": [
       {
         "mode": "stub-server",
         "case": "environment and Doppler resolve secrets without changing callers",
         "path": "elixir/apps/molecule_core/test/services_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "layering, synchronization, escaped writes, deletion and invalid names match npm",
+        "path": "elixir/apps/molecule_core/test/env_test.exs"
       }
     ]
   },

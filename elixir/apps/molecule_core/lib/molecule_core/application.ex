@@ -30,7 +30,8 @@ defmodule MoleculeCore.Application do
 
     registry = {Molecule.Bond, providers: db ++ providers, singletons: singletons}
 
-    Supervisor.start_link(Molecule.Database.children() ++ children ++ [registry],
+    Supervisor.start_link(
+      Molecule.Database.children() ++ children ++ [registry, Molecule.Secrets],
       strategy: :one_for_one,
       name: MoleculeCore.Supervisor
     )
