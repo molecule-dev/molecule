@@ -794,12 +794,16 @@
       "replacement": "claude-haiku-5-5"
     },
     {
+      "id": "gpt-6.3-astra",
+      "replacement": "gpt-6.3-astra"
+    },
+    {
       "id": "gpt-6.2-astra",
-      "replacement": "gpt-6.2-astra"
+      "replacement": "gpt-6.3-astra"
     },
     {
       "id": "gpt-6-astra",
-      "replacement": "gpt-6.2-astra"
+      "replacement": "gpt-6.3-astra"
     },
     {
       "id": "gpt-6.2-sol",

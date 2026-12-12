@@ -218,6 +218,13 @@ fn pi_events_and_model_catalog_match_typescript_contract() {
             "api.minimax.io",
         ),
         (
+            "gpt-6.3-astra",
+            "openai",
+            "gpt-6.3-astra",
+            "OPENAI_API_KEY",
+            "api.openai.com",
+        ),
+        (
             "gpt-6.2-sol",
             "openai",
             "gpt-6.2-sol",
