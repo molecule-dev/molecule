@@ -14,6 +14,7 @@ import org.springframework.security.crypto.password.*;
 @Import({
   ModuleRegistrar.class,
   ServletMiddleware.class,
+  BillingRoutes.class,
   BondConfiguration.class,
   ProviderConfiguration.class,
   UserRoutes.class,

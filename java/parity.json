@@ -1310,7 +1310,23 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedBillingMatrix",
+          "path": "java/core/src/test/java/dev/molecule/BillingTest.java"
+        },
+        {
+          "mode": "contract",
+          "path": "java/spring-boot/src/test/java/dev/molecule/BillingRoutesTest.java",
+          "case": "authenticatedRoutes"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Billing.java",
+        "java/spring-boot/src/main/java/dev/molecule/BillingRoutes.java"
+      ]
     },
     "@molecule/api-bond": {
       "group": "infrastructure",
@@ -3870,7 +3886,15 @@
       "source": "packages/api/middleware/validation",
       "version": "1.2.0",
       "dependencies": ["@molecule/api-i18n", "@molecule/api-resource"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSchemas",
+          "path": "java/core/src/test/java/dev/molecule/ValidationMiddlewareTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ValidationMiddleware.java"]
     },
     "@molecule/api-mock-server": {
       "group": "testing",

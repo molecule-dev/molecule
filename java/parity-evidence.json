@@ -559,6 +559,25 @@
       }
     ]
   },
+  "@molecule/api-billing-routes": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Billing.java",
+      "java/spring-boot/src/main/java/dev/molecule/BillingRoutes.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedBillingMatrix",
+        "path": "java/core/src/test/java/dev/molecule/BillingTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/BillingRoutesTest.java",
+        "case": "authenticatedRoutes"
+      }
+    ]
+  },
   "@molecule/api-bond": {
     "status": "partial",
     "implementation": [
@@ -1839,6 +1858,17 @@
         "mode": "contract",
         "case": "publishedFinishEvents",
         "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-validation": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ValidationMiddleware.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSchemas",
+        "path": "java/core/src/test/java/dev/molecule/ValidationMiddlewareTest.java"
       }
     ]
   },

@@ -192,7 +192,8 @@
     "@molecule/api-middleware-request-logging": "1.0.3",
     "@molecule/api-middleware-validation": "1.2.0",
     "@molecule/api-middleware-cors-express": "1.0.6",
-    "@molecule/api-middleware-cookie-parser-express": "1.0.5"
+    "@molecule/api-middleware-cookie-parser-express": "1.0.5",
+    "@molecule/api-billing-routes": "1.2.0"
   },
   "devDependencies": {
     "typescript": "6.0.3"

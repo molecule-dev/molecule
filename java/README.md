@@ -87,3 +87,7 @@ Set `molecule.ai-vector-store` to `memory`, `pgvector` or `chroma`. The pgvector
 The module list is generated from verified packages. For example, set `molecule.modules=@molecule/api-weather,@molecule/api-shipping` and supply each interface through a registration bean. The provider tests compare the exported methods, argument order, returned values, optional capabilities, and failure behavior with the pinned npm versions. Each vendor implementation has its own scorecard entry.
 
 The workflow engine supports conditions, delays, actions, HTTP and AI prompts. Its default evaluator reads JSON values and rejects unknown expressions. Supply a custom predicate for other rules. It does not evaluate JavaScript. Only run trusted workflow definitions and use an HTTP client with an appropriate destination policy when inputs can influence outgoing URLs.
+
+## Billing
+
+Set `molecule.billing=true` and supply a `Billing.Settings` bean with tiers from `Billing.defineTiers` to enable `/api/billing/tiers`, `/status`, `/checkout`, `/cancel` and `/portal` under the same prefix. The tier list is public. The other routes resolve the signed-in user from the session. Supply a `Billing.Provider` in the settings or register a named `payments` bond. Without a checkout provider, tier responses omit purchasable IDs by returning `null`, and checkout returns 503 for a configured price.

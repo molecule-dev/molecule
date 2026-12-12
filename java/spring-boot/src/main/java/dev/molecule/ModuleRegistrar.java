@@ -96,6 +96,8 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
       case "pdf" -> bound(Pdf.class);
       case "notification-center" -> bound(NotificationCenter.class);
       case "emails-inbound" -> bound(EmailsInbound.class);
+      case "middleware-validation" ->
+          BeanDefinitionBuilder.genericBeanDefinition(ValidationMiddleware.class);
       case "middleware-cors" -> bound(Cors.class);
       case "middleware-cookie-parser" -> bound(CookieParser.class);
       case "middleware-body-parser" -> bound(BodyParser.class);

@@ -95,6 +95,7 @@
   "@molecule/api-middleware-cookie-parser",
   "@molecule/api-middleware-cors",
   "@molecule/api-middleware-request-logging",
+  "@molecule/api-middleware-validation",
   "@molecule/api-multi-tenancy",
   "@molecule/api-notification-center",
   "@molecule/api-notifications",
