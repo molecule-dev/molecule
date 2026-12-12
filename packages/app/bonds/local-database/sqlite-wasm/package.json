@@ -1,0 +1,79 @@
+{
+  "name": "@molecule/app-local-database-sqlite-wasm",
+  "version": "1.0.0",
+  "description": "SQLite WebAssembly on-device database provider (OPFS, IndexedDB, memory) for @molecule/app-local-database",
+  "homepage": "https://www.molecule.dev/packages/app-local-database-sqlite-wasm",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "local-database",
+    "sqlite",
+    "sqlite-wasm",
+    "wa-sqlite",
+    "opfs",
+    "indexeddb",
+    "fts5",
+    "offline",
+    "worker"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/app/bonds/local-database/sqlite-wasm"
+  },
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "molecule": {
+    "pwaPrecache": [
+      "**/*sqlite-wasm.worker*.js",
+      "**/*sqlite3*.wasm"
+    ],
+    "pwaRuntimeCaching": [
+      {
+        "urlPattern": "wa-sqlite.*\\.(?:js|wasm)$",
+        "handler": "CacheFirst",
+        "cacheName": "molecule-sqlite-fallback"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc && node scripts/build-workers.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@journeyapps/wa-sqlite": "2.0.11",
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1"
+  },
+  "peerDependencies": {
+    "@molecule/app-local-database": "^1.0.0"
+  },
+  "devDependencies": {
+    "@molecule/app-local-database": "1.0.0",
+    "@playwright/test": "1.64.1",
+    "@types/node": "26.6.5",
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3",
+    "vite": "8.3.5",
+    "vitest": "4.1.12"
+  }
+}

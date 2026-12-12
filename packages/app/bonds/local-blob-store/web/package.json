@@ -1,0 +1,65 @@
+{
+  "name": "@molecule/app-local-blob-store-web",
+  "version": "1.0.0",
+  "description": "Web OPFS and IndexedDB binary blob store provider for @molecule/app-local-blob-store",
+  "homepage": "https://www.molecule.dev/packages/app-local-blob-store-web",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "local-blob-store",
+    "opfs",
+    "indexeddb",
+    "blobs",
+    "attachments",
+    "offline",
+    "worker"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/app/bonds/local-blob-store/web"
+  },
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "molecule": {
+    "pwaPrecache": [
+      "**/*blob.worker*.js"
+    ]
+  },
+  "scripts": {
+    "build": "tsc && node scripts/build-workers.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "peerDependencies": {
+    "@molecule/app-local-blob-store": "^1.0.0"
+  },
+  "devDependencies": {
+    "@molecule/app-local-blob-store": "1.0.0",
+    "@playwright/test": "1.64.1",
+    "@types/node": "26.6.5",
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3",
+    "vite": "8.3.5",
+    "vitest": "4.1.12"
+  }
+}

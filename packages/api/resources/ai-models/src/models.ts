@@ -336,6 +336,18 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   gpt-6.2-sol, gpt-6.1-sol, gpt-6-astra, gpt-6.1-terra, gpt-6-luna,
  *   gpt-6-sol, gpt-5.6-terra, gpt-5.6-luna, gpt-5.5, gpt-5.4, gpt-5.4-mini),
  *   as is web search at $10/1k.)
+ *   (verified 2026-12-12 on developers.openai.com/api/docs/pricing.md,
+ *   /api/docs/models/gpt-6.3-astra.md, and /api/docs/guides/reasoning.md:
+ *   ADDED gpt-6.3-astra ($8/$40, cached $0.40 — 5% of input — 30m cache writes
+ *   $10; >272K band $16/$60, cached $0.80, 30m writes $20 not modeled; 1.05M
+ *   ctx / 922K max input / 128K out; text/image/audio input; knowledge cutoff
+ *   May 18 2026; effort low|medium|high|xhigh|max with NO 'none' — live-probed
+ *   on /v1/responses with function tool + web_search at every level 2026-12-12,
+ *   and the 'none' rejection's error names exactly those five; temperature →
+ *   400; forced tool_choice → 200). Supersedes gpt-6.2-astra (same $8/$40
+ *   flagship tier, newer generation); gpt-6-astra repointed one hop to it. No
+ *   GPT-6.3 sol, terra or luna id exists on the pricing page. Every other
+ *   cataloged OpenAI entry and web search ($10/1k) are unchanged.)
  * - Google: https://ai.google.dev/gemini-api/docs/pricing (gemini-3.6-flash GA
  *   2026-07-21 $1.50/$7.50 supersedes 3.5-flash as the agentic flagship;
  *   gemini-3.1-pro-preview still the pro tier — "3.5 Pro" has NOT shipped as
@@ -1464,7 +1476,51 @@ export const MODELS: readonly ModelDefinition[] = [
   // /v1/responses (2026-11-18), temperature → 400, forced tool_choice → 200 —
   // no pins. It supersedes gpt-6.1-sol (same tier, same price, newer
   // generation); no GPT-6.2 terra or luna id exists.
+  //
+  // gpt-6.3-astra (released 2026-12-11, added 2026-12-12) is astra's next
+  // generation at the same $8/$40 list price (cached $0.40, 30m cache writes
+  // $10; cutoff May 18 2026; text/image/audio input; Fast mode 2×, no Ultrafast
+  // mode). Identical probe shape to gpt-6.2-astra: no 'none' effort (error
+  // names low|medium|high|xhigh|max), all five levels verified live with tools
+  // + web_search on /v1/responses (2026-12-12), temperature → 400, forced
+  // tool_choice → 200. It supersedes gpt-6.2-astra (same flagship tier and
+  // price); gpt-6-astra repoints one hop to it. No GPT-6.3 sol, terra or luna
+  // id exists.
   // ---------------------------------------------------------------------------
+  {
+    id: 'gpt-6.3-astra',
+    provider: 'openai',
+    label: 'GPT-6.3 Astra',
+    description: 'OpenAI flagship — the hardest reasoning & coding work',
+    // Documented as 1.05M (922K max input); floored to 1M like the other OpenAI entries.
+    contextWindow: 1_000_000,
+    maxOutputTokens: 128_000,
+    supportsThinking: true,
+    thinkingBudgetTokens: 16_000,
+    thinkingConfigurable: true,
+    // No 'none' on this model. All five levels verified accepted with tools +
+    // web_search on /v1/responses (2026-12-12) — the 'none' rejection's own
+    // error message lists exactly these values.
+    supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+    defaultEffortLevel: 'medium',
+    // temperature → 400 "Unsupported parameter: 'temperature' is not supported
+    // with this model." (probed live 2026-12-12).
+    rejectsTemperature: true,
+    supportsVision: true,
+    supportsPromptCaching: true,
+    supportsTools: true,
+    webSearchToolType: 'web_search',
+    // $10 per 1,000 web_search_call items (pricing page tool table);
+    // search-result tokens bill as input.
+    webSearchPricePer1k: 10,
+    codeExecutionToolType: 'code_interpreter',
+    // Standard tier; >272K band ($16/$60, cached $0.80, 30m writes $20) not modeled.
+    inputPricePerMTok: 8,
+    outputPricePerMTok: 40,
+    cacheReadPricePerMTok: 0.4,
+    cacheWritePricePerMTok: 10,
+    knowledgeCutoff: '2026-05-18',
+  },
   {
     id: 'gpt-6.2-astra',
     provider: 'openai',
@@ -1498,6 +1554,11 @@ export const MODELS: readonly ModelDefinition[] = [
     cacheReadPricePerMTok: 0.4,
     cacheWritePricePerMTok: 10,
     knowledgeCutoff: '2026-05-18',
+    // Superseded by gpt-6.3-astra (released 2026-12-11, same flagship tier at
+    // identical $8/$40 pricing). Still served and priceable — just not offered
+    // in the picker.
+    deprecatedAt: '2026-12-11',
+    supersededBy: 'gpt-6.3-astra',
   },
   {
     id: 'gpt-6-astra',
@@ -1531,11 +1592,11 @@ export const MODELS: readonly ModelDefinition[] = [
     cacheReadPricePerMTok: 1,
     cacheWritePricePerMTok: 12.5,
     knowledgeCutoff: '2026-04-30',
-    // Superseded by gpt-6.2-astra — the same flagship tier at $8/$40 with a
-    // fifth of the cached-input rate. Still served and priceable — just not
-    // offered in the picker.
+    // Superseded by the current Astra flagship (gpt-6.3-astra, one hop — same
+    // flagship tier at $8/$40 with a fifth of the cached-input rate). Still
+    // served and priceable — just not offered in the picker.
     deprecatedAt: '2026-11-18',
-    supersededBy: 'gpt-6.2-astra',
+    supersededBy: 'gpt-6.3-astra',
   },
   {
     id: 'gpt-6.2-sol',

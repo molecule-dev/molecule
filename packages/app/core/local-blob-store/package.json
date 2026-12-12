@@ -1,0 +1,52 @@
+{
+  "name": "@molecule/app-local-blob-store",
+  "version": "1.0.0",
+  "description": "Provider-neutral client-side binary blob store interface, typed errors, and bond accessors",
+  "homepage": "https://www.molecule.dev/packages/app-local-blob-store",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "local-blob-store",
+    "blobs",
+    "attachments",
+    "offline",
+    "opfs",
+    "indexeddb"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/app/core/local-blob-store"
+  },
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "peerDependencies": {
+    "@molecule/app-bond": "^1.0.1"
+  },
+  "devDependencies": {
+    "@molecule/app-bond": "1.1.0",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  }
+}

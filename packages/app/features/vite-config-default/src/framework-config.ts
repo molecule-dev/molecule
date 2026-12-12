@@ -45,6 +45,40 @@ export type FrameworkViteConfigSvelteKit = Pick<
   'transformPage' | 'finishSite'
 >
 
+/**
+ * Serializable Workbox runtime-caching rule that a `@molecule/*` package can
+ * declare in its `package.json` under `"molecule": { "pwaRuntimeCaching": [...] }`.
+ */
+export interface PackagePwaRuntimeCachingRule {
+  /** Regular-expression source matched against request URLs (`new RegExp(urlPattern)`). */
+  urlPattern: string
+  /** Workbox caching strategy name. */
+  handler: 'CacheFirst' | 'CacheOnly' | 'NetworkFirst' | 'NetworkOnly' | 'StaleWhileRevalidate'
+  /** Optional Cache Storage bucket name. */
+  cacheName?: string
+}
+
+/** PWA service-worker caching options accepted by {@link createFrameworkViteConfig} and {@link createDefaultViteConfig}. */
+export interface FrameworkViteConfigPwaOptions {
+  /**
+   * Extra built assets (relative to `dist/`, e.g. `'assets/my-worker-*.js'`,
+   * `'**\/sqlite3-*.wasm'`, or a `RegExp`) to include in the service worker's
+   * precache manifest alongside the page-load shell. Glob patterns (`*`, `**`,
+   * `?`, `{a,b}`) and `RegExp` values are both accepted.
+   */
+  precache?: readonly (string | RegExp)[]
+  /**
+   * Additional Workbox `runtimeCaching` rules appended to the generated service
+   * worker (for example, caching fallback WebAssembly assets on first use).
+   */
+  runtimeCaching?: NonNullable<NonNullable<VitePWAOptions['workbox']>['runtimeCaching']>
+  /**
+   * Maximum individual file size in bytes Workbox will precache.
+   * Defaults to 10 MiB (`10 * 1024 * 1024`).
+   */
+  maximumFileSizeToCacheInBytes?: number
+}
+
 /** Options of {@link createFrameworkViteConfig}. */
 export interface FrameworkViteConfigOptions {
   /**
@@ -59,6 +93,12 @@ export interface FrameworkViteConfigOptions {
    * app's entry, root component and bonds.
    */
   warmup?: string[]
+  /**
+   * Extra service-worker precache globs/patterns, Workbox runtime caching rules,
+   * and max precache file size, merged with any `molecule.pwaPrecache` /
+   * `molecule.pwaRuntimeCaching` metadata declared by installed `@molecule/*` packages.
+   */
+  pwa?: FrameworkViteConfigPwaOptions
 }
 
 /** One entry of the service worker's precache manifest. */
@@ -251,6 +291,178 @@ export function isInstalled(spec: string, appRoot: string): boolean {
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string')
 
+const VALID_WORKBOX_HANDLERS = new Set<PackagePwaRuntimeCachingRule['handler']>([
+  'CacheFirst',
+  'CacheOnly',
+  'NetworkFirst',
+  'NetworkOnly',
+  'StaleWhileRevalidate',
+])
+
+/**
+ * Compiles a relative-path glob pattern (`*`, `**`, `?`, `{a,b}`) into a `RegExp`
+ * matching Workbox precache entry URLs (e.g. `assets/sqlite3-Ab12.wasm`).
+ *
+ * @param glob - Glob pattern string.
+ * @returns Anchored regular expression.
+ */
+export function globToRegExp(glob: string): RegExp {
+  const normalized = glob.replace(/^\/+/, '')
+  let pattern = '^'
+  for (let i = 0; i < normalized.length; i++) {
+    const ch = normalized[i]
+    if (ch === '*') {
+      if (normalized[i + 1] === '*') {
+        if (normalized[i + 2] === '/') {
+          pattern += '(?:.*/)?'
+          i += 2
+        } else {
+          pattern += '.*'
+          i += 1
+        }
+      } else {
+        pattern += '[^/]*'
+      }
+    } else if (ch === '?') {
+      pattern += '[^/]'
+    } else if (ch === '{') {
+      const close = normalized.indexOf('}', i + 1)
+      if (close > i) {
+        const alts = normalized
+          .slice(i + 1, close)
+          .split(',')
+          .map((alt) => alt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        pattern += `(?:${alts.join('|')})`
+        i = close
+      } else {
+        pattern += '\\{'
+      }
+    } else {
+      pattern += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    }
+  }
+  pattern += '$'
+  return new RegExp(pattern)
+}
+
+/**
+ * Finds the nearest `node_modules/<name>/package.json` walking upward from `appRoot`.
+ *
+ * @param appRoot - Directory to search upward from.
+ * @param name - Package name.
+ * @returns Absolute path to `package.json`, or `null` if not installed.
+ */
+function findInstalledManifest(appRoot: string, name: string): string | null {
+  let dir = resolve(appRoot)
+  for (let i = 0; i < 8; i++) {
+    const manifest = resolve(dir, 'node_modules', name, 'package.json')
+    if (existsSync(manifest)) return manifest
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
+  return null
+}
+
+/**
+ * Collects `molecule.pwaPrecache` and `molecule.pwaRuntimeCaching` metadata from
+ * the app's declared `@molecule/*` packages (and their transitive `@molecule/*`
+ * dependencies), so packages that ship dedicated workers or `.wasm` assets
+ * configure offline PWA caching automatically without app-side boilerplate.
+ *
+ * @param appRoot - The app's root directory.
+ * @param packages - Declared `@molecule/*` package names from the app's `package.json`.
+ * @returns Aggregated precache glob strings and runtime-caching rules.
+ */
+function declaredPwaRules(
+  appRoot: string,
+  packages: string[],
+): { precache: string[]; runtimeCaching: PackagePwaRuntimeCachingRule[] } {
+  const precache: string[] = []
+  const runtimeCaching: PackagePwaRuntimeCachingRule[] = []
+  const seenRules = new Set<string>()
+  const visited = new Set<string>()
+  const queue = [...packages]
+
+  while (queue.length > 0) {
+    const name = queue.shift()!
+    if (visited.has(name)) continue
+    visited.add(name)
+    const manifest = findInstalledManifest(appRoot, name)
+    if (!manifest) continue
+
+    let parsed: {
+      dependencies?: Record<string, string>
+      molecule?: { pwaPrecache?: unknown; pwaRuntimeCaching?: unknown }
+    }
+    try {
+      parsed = JSON.parse(readFileSync(manifest, 'utf8')) as typeof parsed
+    } catch (error) {
+      throw new Error(`[vite-config-default] could not read ${manifest}.`, { cause: error })
+    }
+
+    for (const dep of Object.keys(parsed.dependencies ?? {})) {
+      if (dep.startsWith('@molecule/') && !visited.has(dep)) queue.push(dep)
+    }
+
+    const declaredPrecache = parsed.molecule?.pwaPrecache
+    if (declaredPrecache !== undefined) {
+      if (!isStringList(declaredPrecache)) {
+        throw new Error(
+          `[vite-config-default] ${name}'s package.json molecule.pwaPrecache must be a list of glob strings.`,
+        )
+      }
+      for (const glob of declaredPrecache) {
+        if (!precache.includes(glob)) precache.push(glob)
+      }
+    }
+
+    const declaredRuntime = parsed.molecule?.pwaRuntimeCaching
+    if (declaredRuntime !== undefined) {
+      if (!Array.isArray(declaredRuntime)) {
+        throw new Error(
+          `[vite-config-default] ${name}'s package.json molecule.pwaRuntimeCaching must be a list of runtime-caching rules.`,
+        )
+      }
+      for (const raw of declaredRuntime) {
+        const rule = raw as Partial<PackagePwaRuntimeCachingRule> | null
+        if (
+          !rule ||
+          typeof rule !== 'object' ||
+          typeof rule.urlPattern !== 'string' ||
+          !rule.urlPattern ||
+          typeof rule.handler !== 'string' ||
+          !VALID_WORKBOX_HANDLERS.has(rule.handler) ||
+          (rule.cacheName !== undefined && typeof rule.cacheName !== 'string')
+        ) {
+          throw new Error(
+            `[vite-config-default] ${name}'s package.json molecule.pwaRuntimeCaching entry must specify { urlPattern: string, handler: WorkboxHandler, cacheName?: string }.`,
+          )
+        }
+        try {
+          new RegExp(rule.urlPattern)
+        } catch (error) {
+          throw new Error(
+            `[vite-config-default] ${name}'s package.json molecule.pwaRuntimeCaching urlPattern "${rule.urlPattern}" is not a valid RegExp.`,
+            { cause: error },
+          )
+        }
+        const key = `${rule.urlPattern}\0${rule.handler}\0${rule.cacheName ?? ''}`
+        if (!seenRules.has(key)) {
+          seenRules.add(key)
+          runtimeCaching.push({
+            urlPattern: rule.urlPattern,
+            handler: rule.handler,
+            ...(rule.cacheName ? { cacheName: rule.cacheName } : {}),
+          })
+        }
+      }
+    }
+  }
+
+  return { precache, runtimeCaching }
+}
+
 /**
  * The vitest setup files the app's declared `@molecule/*` packages name in their package.json
  * (`"molecule": { "vitestSetupFiles": ["@molecule/app-vue/testing/setup"] }`), in the order the
@@ -392,6 +604,7 @@ export function createFrameworkViteConfig(
     /* no readable package.json in cwd — keep every @molecule package excluded */
   }
   const testSetupFiles = declaredTestSetupFiles(appRoot, declaredMoleculePackages)
+  const declaredPwa = declaredPwaRules(appRoot, declaredMoleculePackages)
 
   // Collect per-package `molecule.viteOptimizeInclude` declarations from
   // every installed @molecule/* package.json. Each package that depends
@@ -447,6 +660,37 @@ export function createFrameworkViteConfig(
 
   const svelteKit = options.svelteKit
   const pageLoad = new Set<string>()
+  const extraPrecacheEntries: (string | RegExp)[] = [
+    ...declaredPwa.precache,
+    ...(options.pwa?.precache ?? []),
+  ]
+  const extraGlobPatterns: string[] = []
+  let hasRegExpPrecache = false
+  for (const entry of extraPrecacheEntries) {
+    if (typeof entry === 'string') {
+      if (!extraGlobPatterns.includes(entry)) extraGlobPatterns.push(entry)
+    } else {
+      hasRegExpPrecache = true
+    }
+  }
+  if (hasRegExpPrecache && !extraGlobPatterns.includes('**/*.{js,mjs,css,wasm}')) {
+    extraGlobPatterns.push('**/*.{js,mjs,css,wasm}')
+  }
+  const extraPrecacheMatchers = extraPrecacheEntries.map((entry) =>
+    typeof entry === 'string' ? globToRegExp(entry) : entry,
+  )
+  const matchesExtraPrecache = (url: string): boolean =>
+    extraPrecacheMatchers.some((matcher) => matcher.test(url))
+  const combinedRuntimeCaching: NonNullable<
+    NonNullable<VitePWAOptions['workbox']>['runtimeCaching']
+  > = [
+    ...declaredPwa.runtimeCaching.map((rule) => ({
+      urlPattern: new RegExp(rule.urlPattern),
+      handler: rule.handler,
+      ...(rule.cacheName ? { options: { cacheName: rule.cacheName } } : {}),
+    })),
+    ...(options.pwa?.runtimeCaching ?? []),
+  ]
   // Workbox fetches each precache entry in order before the worker can serve the shell.
   // Apple launch artwork is linked in the HTML and loaded by the device as needed.
   const launchArtwork = 'icons/splash-+([0-9])x+([0-9]).svg'
@@ -485,27 +729,30 @@ export function createFrameworkViteConfig(
       // Install the worker without a serial Workbox runtime fetch on a cold visit.
       inlineWorkboxRuntime: true,
       // vite-plugin-pwa defaults this to 2 MiB; apps that bundle heavy
-      // deps (e.g. a Monaco-based code editor) ship a >2 MiB entry chunk
-      // and fail the build outright. 5 MiB gives the fleet headroom.
-      maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+      // deps (e.g. a Monaco-based code editor or WebAssembly binaries) ship
+      // >2 MiB assets and fail the build outright. Default 10 MiB, overridable via `pwa.maximumFileSizeToCacheInBytes`.
+      maximumFileSizeToCacheInBytes: options.pwa?.maximumFileSizeToCacheInBytes ?? 10 * 1024 * 1024,
       // Pull the shared push handler (emitted by
       // moleculePushServiceWorkerPlugin) into the generated worker —
       // generateSW ships no 'push' listener of its own, so without this a
       // delivered web-push displays nothing.
       importScripts: [PUSH_SW_FILENAME],
-      // Precache the SHELL only: the HTML, the icons, and the scripts and styles a
-      // first page load runs (`pageLoadFilesPlugin`). Everything the router splits
-      // out (page and locale chunks) and the font files are fetched on demand and
-      // served from the HTTP cache; precaching them made a fresh install download
-      // the whole app (249 entries, 2.2 MB, plus ~5 MB of fonts) before the worker
-      // could even take control.
-      globPatterns: ['**/*.{html,ico,png,svg}', 'assets/**/*.{js,css}'],
+      // Precache the SHELL only: the HTML, the icons, the scripts and styles a
+      // first page load runs (`pageLoadFilesPlugin`), plus any extra worker or
+      // `.wasm` assets declared via `molecule.pwaPrecache` or `options.pwa.precache`.
+      // Everything the router splits out (page and locale chunks) and font files are
+      // fetched on demand and served from the HTTP cache; precaching them made a fresh
+      // install download the whole app (249 entries, 2.2 MB, plus ~5 MB of fonts)
+      // before the worker could even take control.
+      globPatterns: ['**/*.{html,ico,png,svg}', 'assets/**/*.{js,css}', ...extraGlobPatterns],
       globIgnores: ['**/node_modules/**/*', launchArtwork],
       manifestTransforms: [
         (entries: PrecacheEntry[]) => ({
-          manifest: entries.filter(
-            (entry) => !/^assets\/.*\.(?:js|css)$/.test(entry.url) || pageLoad.has(entry.url),
-          ),
+          manifest: entries.filter((entry) => {
+            if (matchesExtraPrecache(entry.url)) return true
+            if (/\.wasm$/.test(entry.url)) return false
+            return !/^assets\/.*\.(?:js|mjs|css)$/.test(entry.url) || pageLoad.has(entry.url)
+          }),
           warnings: [],
         }),
       ],
@@ -513,13 +760,21 @@ export function createFrameworkViteConfig(
       navigateFallbackDenylist: [/^\/(?:api|health|socket\.io)(?:\/|\?|$)/],
       // SvelteKit's hashed files live under _app/immutable/, and its shell is several
       // files rather than one entry: precache the ones a page load needs.
-      ...(svelteKit ? svelteKitPrecache() : {}),
-      // No runtime API caching. The old rule matched every /api/ request with
+      ...(svelteKit
+        ? svelteKitPrecache(
+            undefined,
+            extraPrecacheEntries.length
+              ? { globPatterns: extraGlobPatterns, matchPrecache: matchesExtraPrecache }
+              : undefined,
+          )
+        : {}),
+      // No runtime API caching by default. The old rule matched every /api/ request with
       // NetworkFirst, which tried to cache SSE/streaming GETs (EventSource,
       // text/event-stream) and threw "Cache.put() encountered a network error",
       // and parked authenticated API responses in shared cache. Let /api/ pass
-      // straight through to the network.
-      runtimeCaching: [],
+      // straight through to the network; packages and apps may append explicit
+      // runtime caching rules for static fallback assets (such as wa-sqlite WASM).
+      runtimeCaching: combinedRuntimeCaching,
     },
   }
 

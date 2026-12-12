@@ -1193,10 +1193,17 @@ const INTENTIONAL_FAMILY_OVERLAPS: { older: string; newer: string; why: string }
       '(it is what ended coder-plus being the ONLY cheap Alibaba tier), not a coder id.',
   },
   {
-    older: 'gpt-6.1-terra',
-    newer: 'gpt-6.2-astra',
+    older: 'gpt-6.2-sol',
+    newer: 'gpt-6.3-astra',
     why:
-      "OpenAI's balanced tier ($1/$5); GPT-6.2 ships no terra-tier id — " +
+      "OpenAI's coding & agentic tier ($2/$10); GPT-6.3 ships no sol-tier id — " +
+      'astra is the flagship tier ($8/$40).',
+  },
+  {
+    older: 'gpt-6.1-terra',
+    newer: 'gpt-6.3-astra',
+    why:
+      "OpenAI's balanced tier ($1/$5); GPT-6.3 ships no terra-tier id — " +
       'astra is the flagship tier ($8/$40).',
   },
   {
@@ -1208,8 +1215,8 @@ const INTENTIONAL_FAMILY_OVERLAPS: { older: string; newer: string; why: string }
   },
   {
     older: 'gpt-6-luna',
-    newer: 'gpt-6.2-astra',
-    why: "OpenAI's cheap tier ($0.10/$0.50); GPT-6.2 ships no luna-tier id.",
+    newer: 'gpt-6.3-astra',
+    why: "OpenAI's cheap tier ($0.10/$0.50); GPT-6.3 ships no luna-tier id.",
   },
   {
     older: 'gpt-6-luna',
@@ -1342,7 +1349,8 @@ describe('supersededBy', () => {
       'claude-sonnet-5': 'claude-sonnet-5-5',
       'claude-sonnet-4-6': 'claude-sonnet-5-5',
       'claude-haiku-4-5-20251001': 'claude-haiku-5-5',
-      'gpt-6-astra': 'gpt-6.2-astra',
+      'gpt-6.2-astra': 'gpt-6.3-astra',
+      'gpt-6-astra': 'gpt-6.3-astra',
       'gpt-6.1-sol': 'gpt-6.2-sol',
       'gpt-6-sol': 'gpt-6.2-sol',
       'gpt-5.6-sol': 'gpt-6.2-sol',
@@ -1383,6 +1391,34 @@ describe('resolveSelectableModelId', () => {
     expect(resolveSelectableModelId('qwen3.7-max')).toBe('qwen4-max')
     expect(resolveSelectableModelId('qwen3.8-max')).toBe('qwen4-max')
     expect(resolveSelectableModelId('claude-opus-4-6')).toBe('claude-opus-5-5')
+    expect(resolveSelectableModelId('gpt-6.2-astra')).toBe('gpt-6.3-astra')
+    expect(resolveSelectableModelId('gpt-6-astra')).toBe('gpt-6.3-astra')
+  })
+
+  it('carries gpt-6.3-astra with verified pricing, effort levels, and temperature flag', () => {
+    const astra = getModel('gpt-6.3-astra')
+    expect(astra).toMatchObject({
+      id: 'gpt-6.3-astra',
+      provider: 'openai',
+      contextWindow: 1_000_000,
+      maxOutputTokens: 128_000,
+      supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+      defaultEffortLevel: 'medium',
+      rejectsTemperature: true,
+      supportsVision: true,
+      supportsPromptCaching: true,
+      supportsTools: true,
+      webSearchToolType: 'web_search',
+      webSearchPricePer1k: 10,
+      codeExecutionToolType: 'code_interpreter',
+      inputPricePerMTok: 8,
+      outputPricePerMTok: 40,
+      cacheReadPricePerMTok: 0.4,
+      cacheWritePricePerMTok: 10,
+      knowledgeCutoff: '2026-05-18',
+    })
+    expect(astra!.rejectsForcedToolChoice).toBeUndefined()
+    expect(astra!.toolsRequireReasoningOff).toBeUndefined()
   })
 
   it('returns a selectable id unchanged', () => {

@@ -421,6 +421,37 @@
     "supersededBy": "claude-haiku-5-5"
   },
   {
+    "id": "gpt-6.3-astra",
+    "provider": "openai",
+    "label": "GPT-6.3 Astra",
+    "description": "OpenAI flagship — the hardest reasoning & coding work",
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "supportsThinking": true,
+    "thinkingBudgetTokens": 16000,
+    "thinkingConfigurable": true,
+    "supportedEffortLevels": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "defaultEffortLevel": "medium",
+    "rejectsTemperature": true,
+    "supportsVision": true,
+    "supportsPromptCaching": true,
+    "supportsTools": true,
+    "webSearchToolType": "web_search",
+    "webSearchPricePer1k": 10,
+    "codeExecutionToolType": "code_interpreter",
+    "inputPricePerMTok": 8,
+    "outputPricePerMTok": 40,
+    "cacheReadPricePerMTok": 0.4,
+    "cacheWritePricePerMTok": 10,
+    "knowledgeCutoff": "2026-05-18"
+  },
+  {
     "id": "gpt-6.2-astra",
     "provider": "openai",
     "label": "GPT-6.2 Astra",
@@ -449,7 +480,9 @@
     "outputPricePerMTok": 40,
     "cacheReadPricePerMTok": 0.4,
     "cacheWritePricePerMTok": 10,
-    "knowledgeCutoff": "2026-05-18"
+    "knowledgeCutoff": "2026-05-18",
+    "deprecatedAt": "2026-12-11",
+    "supersededBy": "gpt-6.3-astra"
   },
   {
     "id": "gpt-6-astra",
@@ -482,7 +515,7 @@
     "cacheWritePricePerMTok": 12.5,
     "knowledgeCutoff": "2026-04-30",
     "deprecatedAt": "2026-11-18",
-    "supersededBy": "gpt-6.2-astra"
+    "supersededBy": "gpt-6.3-astra"
   },
   {
     "id": "gpt-6.2-sol",
