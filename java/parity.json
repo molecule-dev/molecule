@@ -124,7 +124,15 @@
       "source": "packages/api/bonds/agent-transcript/aider",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "aider",
+          "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ChatTranscripts.java"]
     },
     "@molecule/api-agent-transcript-autodetect": {
       "group": "bonds",
@@ -144,77 +152,165 @@
         "@molecule/api-agent-transcript-opencode",
         "@molecule/api-agent-transcript-pi"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "autodetect",
+          "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/TranscriptReaders.java"]
     },
     "@molecule/api-agent-transcript-claude-code": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/claude-code",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "claudecode",
+          "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ClaudeTranscript.java"]
     },
     "@molecule/api-agent-transcript-cline": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/cline",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "cline",
+          "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/SessionTranscripts.java"]
     },
     "@molecule/api-agent-transcript-codex": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/codex",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "codex",
+          "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/CodexTranscript.java"]
     },
     "@molecule/api-agent-transcript-copilot-chat": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/copilot-chat",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "copilot",
+          "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/JsonTranscripts.java"]
     },
     "@molecule/api-agent-transcript-cursor": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/cursor",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "cursor",
+          "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ChatTranscripts.java"]
     },
     "@molecule/api-agent-transcript-gemini-cli": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/gemini-cli",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "geminicli",
+          "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/GeminiTranscript.java"]
     },
     "@molecule/api-agent-transcript-markdown-chat": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/markdown-chat",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "markdown",
+          "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ChatTranscripts.java"]
     },
     "@molecule/api-agent-transcript-molecule-ide": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/molecule-ide",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "molecule",
+          "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ChatTranscripts.java"]
     },
     "@molecule/api-agent-transcript-opencode": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/opencode",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "opencode",
+          "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/JsonTranscripts.java"]
     },
     "@molecule/api-agent-transcript-pi": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/pi",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "pi",
+          "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/SessionTranscripts.java"]
     },
     "@molecule/api-ai": {
       "group": "core",

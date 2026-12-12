@@ -57,6 +57,138 @@
       }
     ]
   },
+  "@molecule/api-agent-transcript-aider": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ChatTranscripts.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "aider",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-autodetect": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/TranscriptReaders.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "autodetect",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-claude-code": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ClaudeTranscript.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "claudecode",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-cline": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SessionTranscripts.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "cline",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-codex": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CodexTranscript.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "codex",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-copilot-chat": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/JsonTranscripts.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "copilot",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-cursor": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ChatTranscripts.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "cursor",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-gemini-cli": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/GeminiTranscript.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "geminicli",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-markdown-chat": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ChatTranscripts.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "markdown",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-molecule-ide": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ChatTranscripts.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "molecule",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-opencode": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/JsonTranscripts.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "opencode",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-pi": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SessionTranscripts.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "pi",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
   "@molecule/api-ai": {
     "status": "partial",
     "implementation": ["java/core/src/main/java/dev/molecule/Ai.java"],

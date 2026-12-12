@@ -234,7 +234,19 @@
     "@molecule/api-i18n-simple": "1.0.4",
     "@molecule/api-entitlements": "1.1.5",
     "@molecule/api-uptime": "1.1.0",
-    "@molecule/api-uptime-fetch": "1.1.1"
+    "@molecule/api-uptime-fetch": "1.1.1",
+    "@molecule/api-agent-transcript-aider": "1.0.2",
+    "@molecule/api-agent-transcript-markdown-chat": "1.0.2",
+    "@molecule/api-agent-transcript-cursor": "1.0.2",
+    "@molecule/api-agent-transcript-molecule-ide": "1.0.2",
+    "@molecule/api-agent-transcript-cline": "1.0.3",
+    "@molecule/api-agent-transcript-opencode": "1.0.2",
+    "@molecule/api-agent-transcript-copilot-chat": "1.0.2",
+    "@molecule/api-agent-transcript-pi": "1.0.2",
+    "@molecule/api-agent-transcript-claude-code": "1.0.2",
+    "@molecule/api-agent-transcript-gemini-cli": "1.0.3",
+    "@molecule/api-agent-transcript-codex": "1.0.2",
+    "@molecule/api-agent-transcript-autodetect": "1.2.7"
   },
   "devDependencies": {
     "typescript": "6.0.3"

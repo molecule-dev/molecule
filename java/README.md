@@ -91,3 +91,13 @@ The workflow engine supports conditions, delays, actions, HTTP and AI prompts. I
 ## Billing
 
 Set `molecule.billing=true` and supply a `Billing.Settings` bean with tiers from `Billing.defineTiers` to enable `/api/billing/tiers`, `/status`, `/checkout`, `/cancel` and `/portal` under the same prefix. The tier list is public. The other routes resolve the signed-in user from the session. Supply a `Billing.Provider` in the settings or register a named `payments` bond. Without a checkout provider, tier responses omit purchasable IDs by returning `null`, and checkout returns 503 for a configured price.
+
+### OAuth, uploads and language settings
+
+Set `molecule.oauth.enabled=true` and enable each named provider with a property such as `molecule.oauth.gitlab=true`. Supply the corresponding provider settings and a single trusted `APP_ORIGIN`. Start login at `GET /api/users/oauth/gitlab`. The callback posts the code, server and state to `/api/users/log-in/oauth`. By default the state must match the five-minute HttpOnly cookie. The exchange uses the original PKCE verifier and redirect path. The current implementation stores the provider and subject in `molecule_oauth` and refuses automatic linking by email. Avatar synchronization, account merging and two-factor flows remain incomplete.
+
+Select `molecule.uploads=filesystem` with a private `FILE_UPLOAD_PATH` or `molecule.uploads=s3` with an S3 endpoint, region, bucket and credentials. A `ServletMiddleware.UploadRoute` bean associates an HTTP method and path with a `BodyParser.UploadOptions` policy. The handler receives `body` and `uploads` request attributes. Configure Spring's multipart limits alongside the route limits. Use `Uploads.sendUpload` to serve stored bytes with the download and content security headers. The S3 implementation currently supports static credentials and basic object operations.
+
+The default translator uses the core fallback behavior. Choose `molecule.i18n=simple` to resolve plural suffixes. A registered `LocaleCatalog` supplies the strings for each available language. Prefer an explicit locale on `I18n.Options` for request-specific translations since the provider's default locale belongs to the whole application.
+
+Set `molecule.agent-transcript=autodetect` to choose the first matching reader. The Java readers parse supplied text locally. No client or model credentials are required. The `uptime` fetch provider is opt-in via `molecule.uptime=fetch` and rejects private network destinations by default.

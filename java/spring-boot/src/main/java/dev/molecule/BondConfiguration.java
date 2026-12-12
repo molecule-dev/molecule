@@ -30,6 +30,25 @@ public class BondConfiguration {
       if (uptime == null && "fetch".equals(env.getProperty("molecule.uptime")))
         uptime = new UptimeFetch();
       if (uptime != null) new Uptime(registry).setProvider(uptime);
+      var transcripts = beans.getBeanProvider(AgentTranscript.Reader.class).getIfAvailable();
+      if (transcripts == null)
+        transcripts =
+            switch (env.getProperty("molecule.agent-transcript", "")) {
+              case "pi" -> SessionTranscripts.PI;
+              case "cline" -> SessionTranscripts.CLINE;
+              case "codex" -> CodexTranscript.CODEX;
+              case "gemini-cli" -> GeminiTranscript.GEMINI;
+              case "claude-code" -> ClaudeTranscript.CLAUDE;
+              case "autodetect" -> TranscriptReaders.AUTO;
+              case "aider" -> ChatTranscripts.AIDER;
+              case "opencode" -> JsonTranscripts.OPENCODE;
+              case "copilot-chat" -> JsonTranscripts.COPILOT;
+              case "cursor" -> ChatTranscripts.CURSOR;
+              case "markdown-chat" -> ChatTranscripts.MARKDOWN;
+              case "molecule-ide" -> ChatTranscripts.MOLECULE;
+              default -> null;
+            };
+      if (transcripts != null) new AgentTranscript(registry).setProvider(transcripts);
       var oauth = new OAuth(registry);
       for (var server : OAuthAuthorization.Server.values()) {
         if (!env.getProperty("molecule.oauth." + server.name(), Boolean.class, false)) continue;
