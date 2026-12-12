@@ -340,8 +340,9 @@ export function useOAuth(config?: MaybeReadable<UseOAuthConfig | undefined>): Us
   }
 
   // Handle OAuth callback — detect code + state in URL params (React's mount
-  // effect; the exchange starts at init and outlives the component).
-  {
+  // effect; the exchange starts at init and outlives the component). Guarded on
+  // `window` so components using `useOAuth` can render during SSR.
+  if (typeof window !== 'undefined') {
     const params = new URLSearchParams(window.location.search)
     const code = params.get('code')
     const state = params.get('state')
