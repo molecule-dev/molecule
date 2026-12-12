@@ -1,1 +1,372 @@
-{}
+{
+  "@molecule/api-locales-ai": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-ai\""
+      }
+    ]
+  },
+  "@molecule/api-locales-ai-anthropic": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-ai-anthropic\""
+      }
+    ]
+  },
+  "@molecule/api-locales-ai-conversation": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-ai-conversation\""
+      }
+    ]
+  },
+  "@molecule/api-locales-analytics": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-analytics\""
+      }
+    ]
+  },
+  "@molecule/api-locales-body-parser": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-body-parser\""
+      }
+    ]
+  },
+  "@molecule/api-locales-cache": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-cache\""
+      }
+    ]
+  },
+  "@molecule/api-locales-code-sandbox": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-code-sandbox\""
+      }
+    ]
+  },
+  "@molecule/api-locales-code-sandbox-docker": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-code-sandbox-docker\""
+      }
+    ]
+  },
+  "@molecule/api-locales-config": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-config\""
+      }
+    ]
+  },
+  "@molecule/api-locales-database": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-database\""
+      }
+    ]
+  },
+  "@molecule/api-locales-device": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-device\""
+      }
+    ]
+  },
+  "@molecule/api-locales-emails": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-emails\""
+      }
+    ]
+  },
+  "@molecule/api-locales-monitoring": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-monitoring\""
+      }
+    ]
+  },
+  "@molecule/api-locales-notifications": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-notifications\""
+      }
+    ]
+  },
+  "@molecule/api-locales-payment": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-payment\""
+      }
+    ]
+  },
+  "@molecule/api-locales-payments-google": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-payments-google\""
+      }
+    ]
+  },
+  "@molecule/api-locales-payments-stripe": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-payments-stripe\""
+      }
+    ]
+  },
+  "@molecule/api-locales-product": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-product\""
+      }
+    ]
+  },
+  "@molecule/api-locales-project": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-project\""
+      }
+    ]
+  },
+  "@molecule/api-locales-property": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-property\""
+      }
+    ]
+  },
+  "@molecule/api-locales-queue": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-queue\""
+      }
+    ]
+  },
+  "@molecule/api-locales-queue-rabbitmq": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-queue-rabbitmq\""
+      }
+    ]
+  },
+  "@molecule/api-locales-resource": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-resource\""
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-api-key": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-resource-api-key\""
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-course": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-resource-course\""
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-grade": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-resource-grade\""
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-message": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-resource-message\""
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-version-history": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-resource-version-history\""
+      }
+    ]
+  },
+  "@molecule/api-locales-scheduler": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-scheduler\""
+      }
+    ]
+  },
+  "@molecule/api-locales-secrets": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-secrets\""
+      }
+    ]
+  },
+  "@molecule/api-locales-secrets-doppler": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-secrets-doppler\""
+      }
+    ]
+  },
+  "@molecule/api-locales-status-page": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-status-page\""
+      }
+    ]
+  },
+  "@molecule/api-locales-tag": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-tag\""
+      }
+    ]
+  },
+  "@molecule/api-locales-trash": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-trash\""
+      }
+    ]
+  },
+  "@molecule/api-locales-uploads": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-uploads\""
+      }
+    ]
+  },
+  "@molecule/api-locales-user": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-user\""
+      }
+    ]
+  },
+  "@molecule/api-locales-user-payments": {
+    "implementation": ["php/src/Catalogs/Locales.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LocaleContractTest.php",
+        "case": "test_published_dictionaries with data set \"@molecule/api-locales-user-payments\""
+      }
+    ]
+  }
+}
