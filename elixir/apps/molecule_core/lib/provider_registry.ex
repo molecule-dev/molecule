@@ -36,7 +36,8 @@ defmodule Molecule.ProviderRegistry do
         def has_provider?(name), do: Bond.bonded?(@category, name)
 
         defp ambiguous? do
-          @category == "ai-agents" and (Bond.promoted?(@category) or not Bond.bonded?(@category)) and
+          @category in ["ai", "ai-agents"] and
+            (Bond.promoted?(@category) or not Bond.bonded?(@category)) and
             map_size(all()) > 1
         end
 
@@ -69,7 +70,7 @@ defmodule Molecule.ProviderRegistry do
             do:
               raise(
                 ArgumentError,
-                "Multiple named AI agents providers are bonded and no default was set. Use getProviderByName(name) to select one."
+                "Multiple named #{unquote(if dir == "ai", do: "AI", else: "AI agents")} providers are bonded and no default was set. Use getProviderByName(name) to select one."
               )
 
           get_provider() ||

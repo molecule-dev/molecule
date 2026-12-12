@@ -28,11 +28,20 @@ defmodule MoleculeCore.Application do
            )}
         ]
 
-    registry = {Molecule.Bond, providers: db ++ providers, singletons: singletons}
+    registry =
+      {Molecule.Bond,
+       providers: db ++ providers,
+       singletons: singletons,
+       named: Application.get_env(:molecule_core, :named, [])}
 
     Supervisor.start_link(
       Molecule.Database.children() ++
-        children ++ [registry, Molecule.Secrets, Molecule.Lifecycle],
+        children ++
+        [
+          registry,
+          {Molecule.Secrets, packages: Application.get_env(:molecule_core, :packages, [])},
+          Molecule.Lifecycle
+        ],
       strategy: :one_for_one,
       name: MoleculeCore.Supervisor
     )

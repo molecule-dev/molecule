@@ -9,11 +9,19 @@ defmodule Molecule.Secrets do
   @callback get_many(keyword(), [String.t()]) :: map()
   @callback sync_to_env(keyword(), [String.t()]) :: :ok
   @optional_callbacks get_many: 2, sync_to_env: 2
-  def start_link(_),
-    do:
-      Agent.start_link(fn -> %{definitions: @catalog["common"], provisioners: []} end,
-        name: __MODULE__
-      )
+  def start_link(opts) do
+    Agent.start_link(
+      fn ->
+        definitions =
+          Keyword.get(opts, :packages, [])
+          |> Enum.flat_map(&declarations/1)
+          |> Enum.reduce(@catalog["common"], fn d, acc -> put(acc, "key", d) end)
+
+        %{definitions: definitions, provisioners: []}
+      end,
+      name: __MODULE__
+    )
+  end
 
   def declarations(package), do: @catalog["providers"][package] || []
   def register_package(package), do: register_many(declarations(package))

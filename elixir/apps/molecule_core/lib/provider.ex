@@ -8,6 +8,7 @@ defmodule Molecule.Provider do
   @external_resource Path.expand("../priv/provider-contracts.json", __DIR__)
   @contracts @external_resource |> File.read!() |> Jason.decode!()
   def contracts, do: @contracts
+  def module("ai"), do: Molecule.AI
   def module(type), do: Module.concat(Molecule, Macro.camelize(String.replace(type, "-", "_")))
   def function(name), do: Macro.underscore(name) |> String.to_atom()
 

@@ -19,6 +19,14 @@ defmodule Molecule.Bond do
       true = :ets.insert_new(__MODULE__, {{type, nil}, {module, Keyword.fetch!(config, :name)}})
     end
 
+    for {type, name, provider} <- Keyword.get(opts, :named, []) do
+      true = is_binary(name) and name != ""
+      true = :ets.insert_new(__MODULE__, {{type, name}, provider})
+
+      if :ets.insert_new(__MODULE__, {{type, nil}, provider}),
+        do: :ets.insert(__MODULE__, {{type, :promoted}, true})
+    end
+
     {:ok, %{strict: Keyword.get(opts, :strict, false), verbose: false, expected: []}}
   end
 

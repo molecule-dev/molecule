@@ -1,6 +1,26 @@
 defmodule Molecule.AI do
-  @moduledoc "Named chat providers expose a common event stream to consumers."
-  @callback chat(keyword(), map()) :: Enumerable.t()
+  use Molecule.ProviderRegistry, "ai"
+
+  def estimate_image_input_tokens({provider, opts}, image) do
+    if Code.ensure_loaded?(provider) and
+         function_exported?(provider, :estimate_image_input_tokens, 2) do
+      case provider.estimate_image_input_tokens(opts, image) do
+        %{known: true, upperBoundTokens: n} = v when is_number(n) and n >= 0 -> v
+        %{"known" => true, "upperBoundTokens" => n} = v when is_number(n) and n >= 0 -> v
+        _ -> %{known: false}
+      end
+    else
+      %{known: false}
+    end
+  end
+
+  def estimate_image_input_tokens(nil, _), do: %{known: false}
+
+  def chat(params) do
+    {provider, opts} = provider!()
+    provider.chat(opts, params)
+  end
+
   def chat(name, params) do
     {provider, opts} = Molecule.Bond.fetch!("ai", name)
     provider.chat(opts, params)

@@ -139,6 +139,17 @@
     "named": false,
     "required": true
   },
+  "ai": {
+    "name": "@molecule/api-ai",
+    "type": "ai",
+    "methods": [
+      { "name": "chat", "arity": 1, "optional": false },
+      { "name": "estimateImageInputTokens", "arity": 1, "optional": true }
+    ],
+    "missing": "AI provider not configured. Bond an AI provider first.",
+    "named": true,
+    "required": true
+  },
   "ai-agents": {
     "name": "@molecule/api-ai-agents",
     "type": "ai-agents",

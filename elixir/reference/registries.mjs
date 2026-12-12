@@ -52,6 +52,29 @@ for (const [dir, { name, type, named, required }] of Object.entries(profiles)) {
   assert.equal(bond.get(type).id, 4)
   api.setProvider({ id: 5 })
   capture()
+  if (dir === 'ai') {
+    methods.push('estimateImageInputTokens')
+    const image = { width: 400, height: 300 }
+    extra.absent = [null, {}].map((p) => api.estimateImageInputTokens(p, image))
+    extra.estimates = [
+      null,
+      {},
+      { known: 1, upperBoundTokens: 1 },
+      { known: false, upperBoundTokens: 2 },
+      ...[0, 1.5, -1, '5', null].map((upperBoundTokens) => ({ known: true, upperBoundTokens })),
+    ].map((value) => [
+      value,
+      api.estimateImageInputTokens(
+        {
+          estimateImageInputTokens(arg) {
+            assert.deepEqual(arg, image)
+            return value
+          },
+        },
+        image,
+      ),
+    ])
+  }
   if (dir === 'moderation') {
     methods.push('hasClassifier', 'getClassifier', 'setClassifier', 'requireClassifier')
     extra.error = failure(api.requireClassifier)

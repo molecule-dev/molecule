@@ -202,7 +202,19 @@
       "source": "packages/api/core/ai",
       "version": "1.6.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published ai provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/ai.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-ai-agents": {
       "group": "core",

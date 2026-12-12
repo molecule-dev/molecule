@@ -87,6 +87,21 @@ defmodule Molecule.RegistriesTest do
     end
   end
 
+  def estimate_image_input_tokens(result, %{width: 400, height: 300}), do: result
+  defp json(value), do: value |> Jason.encode!() |> Jason.decode!()
+
+  defp extra("ai", api, ref) do
+    image = %{width: 400, height: 300}
+
+    assert Enum.map(
+             [nil, {Molecule.AI.Anthropic, []}],
+             &json(api.estimate_image_input_tokens(&1, image))
+           ) == ref["absent"]
+
+    for [value, expected] <- ref["estimates"],
+        do: assert(json(api.estimate_image_input_tokens({__MODULE__, value}, image)) == expected)
+  end
+
   defp extra("moderation", api, ref) do
     assert_raise ArgumentError, ref["error"], &api.classifier!/0
     api.set_classifier(%{"id" => 1})
