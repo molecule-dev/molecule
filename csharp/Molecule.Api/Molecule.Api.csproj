@@ -7,6 +7,9 @@
 
   <ItemGroup>
     <PackageReference Include="AWSSDK.S3" Version="4.1.4.3" />
+    <PackageReference Include="AWSSDK.Translate" Version="4.1.0.6" />
+    <PackageReference Include="AWSSDK.Textract" Version="4.1.1.4" />
+    <PackageReference Include="AWSSDK.SimpleEmailV2" Version="4.1.2.1" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.2.1" />
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <PackageReference Include="MailKit" Version="5.1.0" />

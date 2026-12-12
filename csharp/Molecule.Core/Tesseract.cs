@@ -15,7 +15,7 @@ public sealed class Tesseract(TesseractOptions? options = null) : IOcr, IAsyncDi
   readonly TesseractOptions config = options ?? new();
   readonly SemaphoreSlim gate = new(2);
   static readonly Regex Language = new(@"\A[A-Za-z0-9_]+([+-][A-Za-z0-9_]+)*\z", RegexOptions.NonBacktracking);
-  static string Quote(string language)
+  public static string Quote(string language)
   {
     var result = new StringBuilder("\"");
     foreach (var ch in language.EnumerateRunes())

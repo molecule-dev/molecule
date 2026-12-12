@@ -1,3 +1,6 @@
+using Amazon.Runtime;
+using Amazon.Translate;
+using Amazon.SimpleEmailV2;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -22,6 +25,11 @@ public sealed class VendorAccessTests
 
   public static IEnumerable<object[]> Selected()
   {
+    if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AWS_ACCESS_KEY_ID")) && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AWS_SECRET_ACCESS_KEY")))
+    {
+      yield return ["aws-translate"];
+      yield return ["aws-ses"];
+    }
     foreach (var name in Endpoints.Keys)
       if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(Endpoints[name].Key)))
         yield return [name];
@@ -39,6 +47,29 @@ public sealed class VendorAccessTests
   [MemberData(nameof(Selected))]
   public async Task ReadOnlyMetadata(string name)
   {
+    if (name is "aws-translate" or "aws-ses")
+    {
+      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+      var credentials = new EnvironmentVariablesAWSCredentials();
+      try
+      {
+        if (name == "aws-translate")
+        {
+          using var translate = new AmazonTranslateClient(credentials, new AmazonTranslateConfig { ServiceURL = "https://translate.us-east-1.amazonaws.com", AuthenticationRegion = "us-east-1", MaxErrorRetry = 0 });
+          var languages = await new Molecule.Api.AmazonTranslation(translate).GetSupportedLanguagesAsync(cancel: timeout.Token);
+          Assert.Contains(languages, l => l!["language"]!.ToString() == "en");
+        }
+        else
+        {
+          using var ses = new AmazonSimpleEmailServiceV2Client(credentials, new AmazonSimpleEmailServiceV2Config { ServiceURL = "https://email.us-east-1.amazonaws.com", AuthenticationRegion = "us-east-1", MaxErrorRetry = 0 });
+          var account = await ses.GetAccountAsync(new Amazon.SimpleEmailV2.Model.GetAccountRequest(), timeout.Token);
+          Assert.NotNull(account.SendQuota);
+        }
+      }
+      catch (AmazonServiceException e) { throw new InvalidOperationException($"{name} returned HTTP {(int)e.StatusCode} ({e.ErrorCode})"); }
+      catch (AmazonClientException) { throw new InvalidOperationException($"{name} client request failed."); }
+      return;
+    }
     var (key, address, property) = Endpoints[name];
     var secret = Environment.GetEnvironmentVariable(key)!;
     if (name == "mailgun") address += Uri.EscapeDataString(Environment.GetEnvironmentVariable("MAILGUN_DOMAIN") ?? throw new InvalidOperationException("Set MAILGUN_DOMAIN."));

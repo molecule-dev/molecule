@@ -684,6 +684,48 @@
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-translation-amazon": {
+    "checks": [
+      {
+        "case": "PublishedTranslationCommands",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/AwsTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Api/AwsProviders.cs",
+      "csharp/Molecule.Api/AwsRegistration.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-translation-deepl": {
+    "checks": [
+      {
+        "case": "PublishedTranslationAndUsage",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CloudTranslationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/CloudTranslation.cs",
+      "csharp/Molecule.Core/LanguageTranslation.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-translation-google": {
+    "checks": [
+      {
+        "case": "PublishedTranslationAndUsage",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CloudTranslationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/CloudTranslation.cs",
+      "csharp/Molecule.Core/LanguageTranslation.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-ai-translation-llm": {
     "checks": [
       {
@@ -1370,6 +1412,20 @@
       }
     ],
     "implementation": ["csharp/Molecule.Api/Sendmail.cs", "csharp/Molecule.Api/Smtp.cs"],
+    "status": "partial"
+  },
+  "@molecule/api-emails-ses": {
+    "checks": [
+      {
+        "case": "PublishedDeliveryCommands",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/AwsTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Api/AwsProviders.cs",
+      "csharp/Molecule.Api/AwsRegistration.cs"
+    ],
     "status": "partial"
   },
   "@molecule/api-encryption": {
@@ -2906,6 +2962,20 @@
     ],
     "implementation": ["csharp/Molecule.Core/Tesseract.cs"],
     "status": "partial"
+  },
+  "@molecule/api-ocr-textract": {
+    "checks": [
+      {
+        "case": "PublishedDocumentCommands",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/AwsTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Api/AwsProviders.cs",
+      "csharp/Molecule.Api/AwsRegistration.cs"
+    ],
+    "status": "verified"
   },
   "@molecule/api-paracrine": {
     "checks": [

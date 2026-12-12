@@ -9,8 +9,8 @@ namespace Molecule.Core;
 public interface ILanguageTranslation
 {
   Task<JsonObject> Translate(JsonObject input, CancellationToken cancel = default);
-  JsonArray GetSupportedLanguages();
-  (long CharacterCount, double CharacterLimit) GetUsage();
+  Task<JsonArray> GetSupportedLanguagesAsync(string? type = null, CancellationToken cancel = default);
+  Task<(long CharacterCount, double CharacterLimit)> GetUsageAsync(CancellationToken cancel = default);
 }
 public sealed record MaskedText(string Masked, string[] Originals);
 public sealed class LanguageTranslation(ChatProviders chat, IChatProvider? direct = null, string? model = null, double? temperature = null, int batchSize = 40, string? instructions = null) : ILanguageTranslation
@@ -23,6 +23,8 @@ public sealed class LanguageTranslation(ChatProviders chat, IChatProvider? direc
     return JsonNode.Parse(file)!.AsArray();
   }
   internal static JsonArray LanguagesCopy() => Languages.DeepClone().AsArray();
+  public Task<JsonArray> GetSupportedLanguagesAsync(string? type = null, CancellationToken cancel = default) => Task.FromResult(GetSupportedLanguages());
+  public Task<(long CharacterCount, double CharacterLimit)> GetUsageAsync(CancellationToken cancel = default) => Task.FromResult(GetUsage());
   public JsonArray GetSupportedLanguages() => LanguagesCopy();
   public (long CharacterCount, double CharacterLimit) GetUsage() => (Interlocked.Read(ref characters), double.PositiveInfinity);
   public static string LanguageName(string code)

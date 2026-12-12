@@ -218,6 +218,13 @@ public static class ProviderRegistration
           services.AddBondFactory<IEmbeddingProvider>("ai-embeddings", sp => new GeminiEmbeddings(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(string.IsNullOrEmpty(config["GOOGLE_AI_API_KEY"]) ? config["GEMINI_API_KEY"] ?? "" : config["GOOGLE_AI_API_KEY"]!, config["GOOGLE_AI_BASE_URL"]), sp.GetRequiredService<Secrets>())); break;
         case "@molecule/api-ai-embeddings-molecule":
           services.AddBondFactory<IEmbeddingProvider>("ai-embeddings", sp => sp.GetRequiredService<Hosted>()); break;
+        case "@molecule/api-ai-translation-amazon": services.RegisterAws(config, "translate"); break;
+        case "@molecule/api-emails-ses": services.RegisterAws(config, "ses"); break;
+        case "@molecule/api-ocr-textract": services.RegisterAws(config, "textract"); break;
+        case "@molecule/api-ai-translation-google":
+          services.AddBondFactory<ILanguageTranslation>("ai-translation", sp => new CloudTranslation(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), true, new(config["GOOGLE_TRANSLATE_API_KEY"] ?? "", config["GOOGLE_TRANSLATE_BASE_URL"]))); break;
+        case "@molecule/api-ai-translation-deepl":
+          services.AddBondFactory<ILanguageTranslation>("ai-translation", sp => new CloudTranslation(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), false, new(config["DEEPL_API_KEY"] ?? "", config["DEEPL_BASE_URL"]))); break;
         case "@molecule/api-ai-translation-molecule":
           services.AddBondFactory<ILanguageTranslation>("ai-translation", sp => sp.GetRequiredService<Hosted>()); break;
         case "@molecule/api-ai-translation-llm":

@@ -7,6 +7,8 @@ namespace Molecule.Core;
 public sealed partial class Hosted : ILanguageTranslation
 {
   long charactersSent;
+  public Task<JsonArray> GetSupportedLanguagesAsync(string? type = null, CancellationToken cancel = default) => Task.FromResult(GetSupportedLanguages());
+  public Task<(long CharacterCount, double CharacterLimit)> GetUsageAsync(CancellationToken cancel = default) => Task.FromResult(GetUsage());
   public JsonArray GetSupportedLanguages() => LanguageTranslation.LanguagesCopy();
   public (long CharacterCount, double CharacterLimit) GetUsage() => (Interlocked.Read(ref charactersSent), double.PositiveInfinity);
   public async Task<JsonObject> Translate(JsonObject input, CancellationToken cancel = default)

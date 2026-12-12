@@ -1245,7 +1245,18 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedTranslationCommands",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/AwsTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Api/AwsProviders.cs",
+        "csharp/Molecule.Api/AwsRegistration.cs"
+      ]
     },
     "@molecule/api-ai-translation-bergamot": {
       "group": "bonds",
@@ -1261,7 +1272,18 @@
       "version": "1.1.2",
       "sourceSha256": "fe283271a87237c9660e632e5f498935f9e9fbf7ec5b18742b6597e6eb83635e",
       "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedTranslationAndUsage",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CloudTranslationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/CloudTranslation.cs",
+        "csharp/Molecule.Core/LanguageTranslation.cs"
+      ]
     },
     "@molecule/api-ai-translation-google": {
       "group": "bonds",
@@ -1269,7 +1291,18 @@
       "version": "1.0.3",
       "sourceSha256": "63b6a2a27119279ed40f5e7ca75182c4cb2917350d867dc93fa32ea4fd4b6967",
       "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedTranslationAndUsage",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CloudTranslationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/CloudTranslation.cs",
+        "csharp/Molecule.Core/LanguageTranslation.cs"
+      ]
     },
     "@molecule/api-ai-translation-llm": {
       "group": "bonds",
@@ -2828,7 +2861,18 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedDeliveryCommands",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/AwsTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Api/AwsProviders.cs",
+        "csharp/Molecule.Api/AwsRegistration.cs"
+      ]
     },
     "@molecule/api-encryption": {
       "group": "core",
@@ -5434,7 +5478,18 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedDocumentCommands",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/AwsTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Api/AwsProviders.cs",
+        "csharp/Molecule.Api/AwsRegistration.cs"
+      ]
     },
     "@molecule/api-oembed": {
       "group": "utilities",

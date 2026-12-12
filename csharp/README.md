@@ -38,6 +38,8 @@ To add another provider in a custom host, call `services.AddMolecule()` and regi
 
 ## Verify the port
 
+The OCR contract uses the shared Rust PNG fixture and compares native Tesseract to the published JavaScript worker. On Ubuntu install `tesseract-ocr` and `tesseract-ocr-eng`. Set `MOL_TESSDATA` if `eng.traineddata` lives outside `/usr/share/tesseract-ocr/5/tessdata`. The current C# Tesseract provider accepts PNG input up to 8 MiB and 20 million pixels. Sendmail tests use a temporary local executable and never submit messages to a mail server.
+
 The [CI workflow](../.github/workflows/ci.yml) defines the service versions, ports, and test environment variables in `csharp-parity`. Use isolated instances of PostgreSQL with pgvector, MySQL, Redis, Memcached, RabbitMQ, Meilisearch, Typesense, Chroma, MinIO and Mailpit. The live tests write disposable records, queues, and collections. Set `MOLECULE_LIVE_SERVICES=1` and the workflow’s `MOLECULE_TEST_*` settings before running the full suite.
 
 ```sh
@@ -52,7 +54,7 @@ dotnet test --no-build --logger 'trx;LogFileName=contracts.trx' --results-direct
 python3 scripts/parity.py --check --results TestResults/contracts.trx
 ```
 
-The xUnit suite runs Node reference programs against pinned published npm packages. Model responses and many vendor requests use local fixtures. To run read-only metadata checks with credentials supplied by the environment, use `MOLECULE_VENDOR_LIVE=1 dotnet test --filter FullyQualifiedName~VendorAccessTests`. Passing a metadata check alone does not establish parity for the vendor bond.
+The xUnit suite runs Node reference programs against pinned published npm packages. Model responses and many vendor requests use local fixtures. To run read-only metadata checks with credentials supplied by the environment, use `MOLECULE_VENDOR_LIVE=1 dotnet test --filter FullyQualifiedName~VendorAccessTests`. The AWS checks call Translate ListLanguages and SES GetAccount in us-east-1. Passing a metadata check alone does not establish parity for the vendor bond.
 
 After merging changes from main, review TypeScript source and package versions. Update the exact npm pins, the port and its tests together. Run the relevant sync commands without `--check` to regenerate assets. Shared catalog files live under `rust/crates` and are embedded into the .NET assembly. Record test evidence in `parity-evidence.json`, regenerate the inventory with `python3 scripts/parity.py`, then run all gates above. Leave incomplete ports marked partial.
 
