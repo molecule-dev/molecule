@@ -8,9 +8,10 @@ use Generator;
 use Molecule\Core\Encryption;
 use Molecule\Core\EncryptionStreamError;
 use Molecule\Core\Gcm;
+use Molecule\Core\StreamEncryption;
 use SensitiveParameter;
 
-final class Aes extends Gcm
+final class Aes extends Gcm implements StreamEncryption
 {
     private const MAGIC = 'MOLAEAD2';
 

@@ -6190,7 +6190,16 @@
         "@molecule/api-encryption",
         "@molecule/api-uploads"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/uploads-encrypted/src/Providers/EncryptedUploads.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/StorageTest.php",
+          "case": "test_encrypted"
+        }
+      ],
+      "composer": "molecule/api-uploads-encrypted"
     },
     "@molecule/api-uploads-filesystem": {
       "group": "bonds",
@@ -6215,7 +6224,16 @@
       "version": "1.1.8",
       "digest": "825a6422e3698968d1d9e59608f2ca5f3cda7f96191725052905e51e5aa078ad",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-uploads"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/uploads-mirror/src/Providers/MirrorUploads.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/StorageTest.php",
+          "case": "test_mirror"
+        }
+      ],
+      "composer": "molecule/api-uploads-mirror"
     },
     "@molecule/api-uploads-s3": {
       "group": "bonds",

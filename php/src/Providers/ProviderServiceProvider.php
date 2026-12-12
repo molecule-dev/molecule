@@ -12,6 +12,8 @@ use Molecule\Bonds;
 use Molecule\Contracts\EmailTransport;
 use Molecule\Core\ActivityCapture;
 use Molecule\Core\Logger;
+use Molecule\Core\StreamEncryption;
+use Molecule\Core\UploadStorage;
 use Molecule\Weather\OpenMeteo;
 use Molecule\Weather\OpenWeather;
 
@@ -31,8 +33,7 @@ final class ProviderServiceProvider extends ServiceProvider
                 continue;
             }
             $binding = match ($package) {
-                '@molecule/api-uploads-s3' => ['uploads', S3Uploads::fromEnv()],
-                '@molecule/api-uploads-filesystem' => ['uploads', new FilesystemUploads(env('FILE_UPLOAD_PATH', storage_path('app/uploads')))],
+
                 '@molecule/api-geolocation-mapbox' => ['geolocation', new Mapbox(new Client, env('MAPBOX_ACCESS_TOKEN', ''))],
                 '@molecule/api-web-search-brave' => ['web-search', new BraveWebSearch(new Client, env('BRAVE_SEARCH_API_KEY', ''))],
                 '@molecule/api-emails-capture' => ['email', new EmailCapture($bonds)],
@@ -85,6 +86,16 @@ final class ProviderServiceProvider extends ServiceProvider
 
             }
         }
+        foreach ($this->app->make('config')->get('bonds', []) as $package) {
+            if (! str_starts_with($package, '@molecule/api-uploads-')) {
+                continue;
+            }
+            $storage = $this->storage(substr($package, strlen('@molecule/api-uploads-')), $bonds);
+            $bonds->bond('uploads', $storage);
+            $this->app->instance('molecule.uploads', $storage);
+            $this->app->instance(UploadStorage::class, $storage);
+            $this->app->instance($storage::class, $storage);
+        }
         if (in_array('@molecule/api-activity-capture', config('bonds'), true)) {
             $this->app->make(ActivityCapture::class)->setupActivityCapture();
             foreach (['email', 'sms', 'channel', 'push-notifications', 'webhook', 'activity-sink'] as $name) {
@@ -96,5 +107,31 @@ final class ProviderServiceProvider extends ServiceProvider
                 $this->app->instance(EmailTransport::class, $bonds->get('email'));
             }
         }
+    }
+
+    private function storage(string $driver, Bonds $bonds): UploadStorage
+    {
+        if ($driver === 'encrypted') {
+            $cipher = $bonds->get('encryption');
+            if (! $cipher instanceof StreamEncryption) {
+                throw new \LogicException('Encrypted uploads require a bonded stream encryption provider.');
+            }
+            $inner = env('UPLOADS_ENCRYPTED_INNER', 'filesystem');
+            if ($inner === 'encrypted') {
+                throw new \LogicException('An encrypted upload provider cannot wrap itself.');
+            }
+
+            return new EncryptedUploads($this->storage($inner, $bonds), $cipher);
+        }
+
+        return match ($driver) {
+            'filesystem' => new FilesystemUploads(env('FILE_UPLOAD_PATH', storage_path('app/uploads'))),
+            's3' => S3Uploads::fromEnv(),
+            'mirror' => new MirrorUploads([
+                ['name' => 'filesystem', 'provider' => $this->storage('filesystem', $bonds)],
+                ['name' => 's3', 'provider' => $this->storage('s3', $bonds)],
+            ]),
+            default => throw new \LogicException('Unsupported upload provider.'),
+        };
     }
 }

@@ -1535,6 +1535,16 @@
       }
     ]
   },
+  "@molecule/api-uploads-encrypted": {
+    "implementation": ["php/packages/uploads-encrypted/src/Providers/EncryptedUploads.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/StorageTest.php",
+        "case": "test_encrypted"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "implementation": ["php/packages/uploads-filesystem/src/Providers/FilesystemUploads.php"],
     "checks": [
@@ -1542,6 +1552,16 @@
         "mode": "contract",
         "path": "php/tests/UploadsTest.php",
         "case": "test_filesystem"
+      }
+    ]
+  },
+  "@molecule/api-uploads-mirror": {
+    "implementation": ["php/packages/uploads-mirror/src/Providers/MirrorUploads.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/StorageTest.php",
+        "case": "test_mirror"
       }
     ]
   },

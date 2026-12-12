@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d08546497055a5ea6247eb7371c75cdc",
+    "content-hash": "829d296a56a41b97468116698a7301ba",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -5324,6 +5324,35 @@
             }
         },
         {
+            "name": "molecule/api-uploads-encrypted",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/uploads-encrypted",
+                "reference": "6b458e0ad4ae6bc2886eda4d6337d70f45a424d5"
+            },
+            "require": {
+                "guzzlehttp/psr7": "^2.7 || ^3.0",
+                "molecule/api-encryption": "^0.1",
+                "molecule/api-uploads": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Encrypting upload provider for molecule.dev — encrypts every file before another upload provider stores it, decrypts on read.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-uploads-filesystem",
             "version": "0.1.0",
             "dist": {
@@ -5345,6 +5374,33 @@
                 "Apache-2.0"
             ],
             "description": "File system upload provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-uploads-mirror",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/uploads-mirror",
+                "reference": "bddd894438b88204bf74c300e682c779d637fece"
+            },
+            "require": {
+                "molecule/api-uploads": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Mirrored upload provider for molecule.dev — writes every file to several upload providers and reads it back from whichever has it.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
