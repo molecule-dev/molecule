@@ -12062,6 +12062,44 @@
     ],
     "sourceSha256": "ab3d568874e8d57ca3cb5aa6d1e12950fa5c910793c6a0a2aaf3eaffe66379de"
   },
+  "@molecule/app-status-dashboard": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/status_dashboard.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/status_dashboard_test.dart",
+        "case": "status dashboard applies configuration precedence and decodes service and incident context"
+      },
+      {
+        "path": "packages/molecule_providers/test/status_dashboard_test.dart",
+        "case": "status dashboard distinguishes system failure from optional unavailable lists"
+      },
+      {
+        "path": "packages/molecule_providers/test/status_dashboard_test.dart",
+        "case": "status dashboard immediately polls, recovers and stops independent timers without late updates"
+      }
+    ],
+    "sourceSha256": "8401dc0c886e2d33844f1d01a20a89666faa5df3b0483fde607a37905359b1d2"
+  },
+  "@molecule/app-status-dashboard-http": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/status_dashboard.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/status_dashboard_test.dart",
+        "case": "status dashboard applies configuration precedence and decodes service and incident context"
+      },
+      {
+        "path": "packages/molecule_providers/test/status_dashboard_test.dart",
+        "case": "status dashboard distinguishes system failure from optional unavailable lists"
+      },
+      {
+        "path": "packages/molecule_providers/test/status_dashboard_test.dart",
+        "case": "status dashboard immediately polls, recovers and stops independent timers without late updates"
+      }
+    ],
+    "sourceSha256": "efa9780c0171a7b31228ac77f74a62339eb1d4a5229d760d443e8e551fe2b952"
+  },
   "@molecule/app-status-summary-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/indicators.dart"],

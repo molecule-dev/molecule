@@ -22,3 +22,4 @@ export 'src/list_route.dart';
 export 'src/analytics_listener.dart';
 export 'src/query_widgets.dart';
 export 'src/notification_views.dart';
+export 'src/status_dashboard.dart';
