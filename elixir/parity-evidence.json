@@ -1604,5 +1604,290 @@
       "elixir/apps/molecule_core/lib/jwt.ex",
       "elixir/apps/molecule_core/lib/session.ex"
     ]
+  },
+  "@molecule/api-agent-run": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published agent-run provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-embeddings": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-embeddings provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-image-generation provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-speech provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-translation provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-vector-store provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-video-generation": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-video-generation provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-code-sandbox": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published code-sandbox provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ocr": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ocr provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-web-search": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published web-search provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-agents": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-agents provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-classification": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-classification provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-decisions provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-rag": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-rag provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-summarization": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-summarization provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-content-moderation": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published moderation provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-project-archive": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published project-archive provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-paracrine": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published paracrine provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-staging": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published staging provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
   }
 }

@@ -1,0 +1,111 @@
+import { readFile } from 'node:fs/promises'
+import * as bond from '@molecule/api-bond'
+import assert from 'node:assert/strict'
+const profiles = JSON.parse(
+  await readFile(new URL('../apps/molecule_core/priv/registries.json', import.meta.url)),
+)
+const results = {}
+const failure = (fn) => {
+  try {
+    fn()
+  } catch (e) {
+    return e.message
+  }
+  throw new Error('Expected missing provider')
+}
+for (const [dir, { name, type, named, required }] of Object.entries(profiles)) {
+  const api = await import(name)
+  const cases = []
+  const capture = () => {
+    const one = api.getProvider()
+    const value = { one, present: api.hasProvider() }
+    if (api.requireProvider)
+      value.required = one ? api.requireProvider() : failure(api.requireProvider)
+    if (named)
+      Object.assign(value, {
+        all: Object.fromEntries(api.getAllProviders()),
+        first: api.getProviderByName('first'),
+        found: api.hasProvider('second'),
+      })
+    cases.push(value)
+  }
+  const extra = {}
+  const methods = ['getProvider', 'hasProvider', 'setProvider']
+  if (dir !== 'staging') methods.push('requireProvider')
+  if (named) methods.push('getProviderByName', 'getAllProviders')
+  capture()
+  if (required) assert.match(failure(bond.validateBonds), new RegExp(type))
+  if (named) {
+    api.setProvider('first', { id: 1 })
+    capture()
+    api.setProvider('second', { id: 2 })
+    capture()
+    api.setProvider({ id: 3 })
+    capture()
+    bond.unbond(type)
+    capture()
+    bond.unbond(type, 'first')
+    capture()
+  }
+  api.setProvider({ id: 4 })
+  capture()
+  assert.equal(bond.get(type).id, 4)
+  api.setProvider({ id: 5 })
+  capture()
+  if (dir === 'moderation') {
+    methods.push('hasClassifier', 'getClassifier', 'setClassifier', 'requireClassifier')
+    extra.error = failure(api.requireClassifier)
+    api.setClassifier({ id: 1 })
+    extra.values = [api.hasClassifier(), api.getClassifier(), api.requireClassifier()]
+  }
+  if (dir === 'project-archive') {
+    methods.push(
+      'ARCHIVE_FORMAT_VERSION',
+      'getExternalStateProviders',
+      'getExternalStateProvider',
+      'hasExternalStateProviders',
+      'setExternalStateProvider',
+    )
+    api.setExternalStateProvider({ kind: 'db', id: 7 })
+    extra.values = [
+      api.ARCHIVE_FORMAT_VERSION,
+      api.hasExternalStateProviders(),
+      api.getExternalStateProvider('db'),
+      Object.fromEntries(api.getExternalStateProviders()),
+    ]
+  }
+  if (dir === 'paracrine') {
+    methods.push(
+      'PARACRINE_AGENT_ID',
+      'PARACRINE_BOND_TYPE',
+      'PARACRINE_BROADCAST',
+      'isParacrineAgentId',
+    )
+    extra.values = [api.PARACRINE_BOND_TYPE, api.PARACRINE_BROADCAST]
+    extra.ids = [
+      '',
+      '*',
+      'a',
+      'node:abc-1_2@3.4',
+      '-bad',
+      'x'.repeat(128),
+      'x'.repeat(129),
+      'abc\n',
+      false,
+    ].map((id) => [id, api.isParacrineAgentId(id)])
+  }
+  if (dir === 'staging') {
+    methods.push('branchToSlug')
+    extra.slugs = [
+      'refs/heads/Feature/foo+bar',
+      '--UPPER CASE--',
+      'café',
+      'x'.repeat(52),
+      '',
+      '/hello/',
+    ].flatMap((branch) => [0, 4, 40, -2].map((n) => [branch, n, api.branchToSlug(branch, n)]))
+  }
+  assert.deepEqual(Object.keys(api).sort(), methods.sort(), name)
+  results[dir] = { cases, extra }
+}
+console.log(JSON.stringify(results))

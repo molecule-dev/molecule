@@ -90,7 +90,16 @@ defmodule Molecule.Bond do
   def bond(type, provider), do: bond(type, nil, provider)
 
   def bond(type, name, provider) when is_binary(type) and (is_binary(name) or is_nil(name)) do
-    case GenServer.call(__MODULE__, {:put, {type, name}, provider}) do
+    register(type, name, provider, :put)
+  end
+
+  def bond_named(type, name, provider) when is_binary(type) and is_binary(name),
+    do: register(type, name, provider, :promote)
+
+  def promoted?(type), do: :ets.member(__MODULE__, {type, :promoted})
+
+  defp register(type, name, provider, mode) do
+    case GenServer.call(__MODULE__, {mode, {type, name}, provider}) do
       :ok ->
         :ok
 
@@ -107,7 +116,7 @@ defmodule Molecule.Bond do
 
   def get_all(type) do
     for {{^type, name}, provider} <- :ets.tab2list(__MODULE__),
-        name != nil,
+        is_binary(name),
         into: %{},
         do: {name, provider}
   end
@@ -163,7 +172,18 @@ defmodule Molecule.Bond do
     {:reply, Enum.reject(problems, &is_nil/1), state}
   end
 
-  def handle_call({:put, {_, nil} = key, nil}, _, state) do
+  def handle_call({:promote, {type, _} = key, provider}, from, state) do
+    result = handle_call({:put, key, provider}, from, state)
+
+    if result == {:reply, :ok, state} and not bonded?(type) do
+      :ets.insert(__MODULE__, [{{type, nil}, provider}, {{type, :promoted}, true}])
+    end
+
+    result
+  end
+
+  def handle_call({:put, {type, nil} = key, nil}, _, state) do
+    :ets.delete(__MODULE__, {type, :promoted})
     :ets.delete(__MODULE__, key)
     {:reply, :ok, state}
   end
@@ -174,11 +194,14 @@ defmodule Molecule.Bond do
         do: :ets.insert_new(__MODULE__, {key, provider}),
         else: :ets.insert(__MODULE__, {key, provider})
 
+    if inserted and is_nil(elem(key, 1)), do: :ets.delete(__MODULE__, {elem(key, 0), :promoted})
     {:reply, if(inserted, do: :ok, else: :duplicate), state}
   end
 
-  def handle_call({:delete, key}, _, state),
-    do: {:reply, :ets.take(__MODULE__, key) != [], state}
+  def handle_call({:delete, {type, name} = key}, _, state) do
+    if is_nil(name), do: :ets.delete(__MODULE__, {type, :promoted})
+    {:reply, :ets.take(__MODULE__, key) != [], state}
+  end
 
   def handle_call({:clear, type}, _, state) do
     :ets.match_delete(__MODULE__, {{type, :_}, :_})

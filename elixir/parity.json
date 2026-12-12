@@ -45,7 +45,19 @@
       "source": "packages/api/core/agent-run",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published agent-run provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-agent-runtime-claude-code": {
       "group": "bonds",
@@ -197,7 +209,19 @@
       "source": "packages/api/core/ai-agents",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published ai-agents provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-ai-agents-llm": {
       "group": "bonds",
@@ -251,7 +275,19 @@
       "source": "packages/api/core/ai-classification",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published ai-classification provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-ai-classification-llm": {
       "group": "bonds",
@@ -265,7 +301,19 @@
       "source": "packages/api/core/ai-decisions",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published ai-decisions provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-ai-decisions-intern-decision": {
       "group": "bonds",
@@ -372,7 +420,19 @@
       "source": "packages/api/core/ai-embeddings",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published ai-embeddings provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-ai-embeddings-embeddinggemma": {
       "group": "bonds",
@@ -426,7 +486,19 @@
       "source": "packages/api/core/ai-image-generation",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published ai-image-generation provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-ai-image-generation-minimax": {
       "group": "bonds",
@@ -569,7 +641,19 @@
         "@molecule/api-i18n",
         "@molecule/api-semantic-search"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published ai-rag provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-ai-rag-llm": {
       "group": "bonds",
@@ -602,7 +686,19 @@
       "source": "packages/api/core/ai-speech",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published ai-speech provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-ai-speech-audio8": {
       "group": "bonds",
@@ -665,7 +761,19 @@
       "source": "packages/api/core/ai-summarization",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published ai-summarization provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",
@@ -693,7 +801,19 @@
       "source": "packages/api/core/ai-translation",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published ai-translation provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-ai-translation-amazon": {
       "group": "bonds",
@@ -755,7 +875,19 @@
       "source": "packages/api/core/ai-vector-store",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published ai-vector-store provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-ai-vector-store-chroma": {
       "group": "bonds",
@@ -806,7 +938,19 @@
       "source": "packages/api/core/ai-video-generation",
       "version": "1.2.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published ai-video-generation provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-ai-video-generation-kandinsky": {
       "group": "bonds",
@@ -1342,7 +1486,19 @@
       "source": "packages/api/core/code-sandbox",
       "version": "1.10.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published code-sandbox provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-code-sandbox-docker": {
       "group": "bonds",
@@ -1436,7 +1592,19 @@
       "source": "packages/api/core/moderation",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published moderation provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-content-moderation-molecule": {
       "group": "bonds",
@@ -3691,7 +3859,19 @@
       "source": "packages/api/core/ocr",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published ocr provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-ocr-llm": {
       "group": "bonds",
@@ -3753,7 +3933,19 @@
       "source": "packages/api/core/paracrine",
       "version": "1.1.0",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published paracrine provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-paracrine-file": {
       "group": "bonds",
@@ -4004,7 +4196,19 @@
       "source": "packages/api/core/project-archive",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published project-archive provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-project-archive-external-state-d1": {
       "group": "bonds",
@@ -5325,7 +5529,19 @@
       "source": "packages/api/core/staging",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published staging provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-staging-docker-compose": {
       "group": "staging",
@@ -5742,7 +5958,19 @@
       "source": "packages/api/core/web-search",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published web-search provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-web-search-brave": {
       "group": "bonds",

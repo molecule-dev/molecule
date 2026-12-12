@@ -1,0 +1,240 @@
+{
+  "agent-run": {
+    "name": "@molecule/api-agent-run",
+    "type": "agent-runtime",
+    "methods": [{ "name": "run", "arity": 2, "optional": false }],
+    "missing": "Agent runtime provider not configured. Bond an agent-runtime provider first (e.g. @molecule/api-agent-runtime-claude-code).",
+    "named": false,
+    "required": true
+  },
+  "ai-embeddings": {
+    "name": "@molecule/api-ai-embeddings",
+    "type": "ai-embeddings",
+    "methods": [
+      { "name": "embed", "arity": 1, "optional": false },
+      { "name": "embedQuery", "arity": 1, "optional": false },
+      { "name": "embedDocuments", "arity": 1, "optional": false },
+      { "name": "embedContent", "arity": 1, "optional": true }
+    ],
+    "missing": "AIEmbeddings provider not configured. Bond a ai-embeddings provider first.",
+    "named": false,
+    "required": true
+  },
+  "ai-image-generation": {
+    "name": "@molecule/api-ai-image-generation",
+    "type": "ai-image-generation",
+    "methods": [
+      { "name": "generate", "arity": 1, "optional": false },
+      { "name": "generateImage", "arity": 1, "optional": true },
+      { "name": "edit", "arity": 1, "optional": true },
+      { "name": "imageToImage", "arity": 1, "optional": true },
+      { "name": "upscale", "arity": 1, "optional": true }
+    ],
+    "missing": "AIImageGeneration provider not configured. Bond a ai-image-generation provider first.",
+    "named": false,
+    "required": true
+  },
+  "ai-speech": {
+    "name": "@molecule/api-ai-speech",
+    "type": "ai-speech",
+    "methods": [
+      { "name": "synthesize", "arity": 1, "optional": true },
+      { "name": "synthesizeSpeech", "arity": 1, "optional": true },
+      { "name": "synthesizeStream", "arity": 1, "optional": true },
+      { "name": "listVoices", "arity": 0, "optional": true },
+      { "name": "transcribe", "arity": 1, "optional": true },
+      { "name": "translate", "arity": 1, "optional": true },
+      { "name": "transcribeStream", "arity": 2, "optional": true },
+      { "name": "diarize", "arity": 1, "optional": true }
+    ],
+    "missing": "AISpeech provider not configured. Bond a ai-speech provider first.",
+    "named": false,
+    "required": true
+  },
+  "ai-translation": {
+    "name": "@molecule/api-ai-translation",
+    "type": "ai-translation",
+    "methods": [
+      { "name": "translate", "arity": 1, "optional": false },
+      { "name": "getSupportedLanguages", "arity": 1, "optional": false },
+      { "name": "getUsage", "arity": 0, "optional": false }
+    ],
+    "missing": "AITranslation provider not configured. Bond a ai-translation provider first.",
+    "named": false,
+    "required": true
+  },
+  "ai-vector-store": {
+    "name": "@molecule/api-ai-vector-store",
+    "type": "ai-vector-store",
+    "methods": [
+      { "name": "createCollection", "arity": 1, "optional": false },
+      { "name": "deleteCollection", "arity": 1, "optional": false },
+      { "name": "listCollections", "arity": 0, "optional": false },
+      { "name": "upsert", "arity": 1, "optional": false },
+      { "name": "query", "arity": 1, "optional": false },
+      { "name": "fetch", "arity": 1, "optional": false },
+      { "name": "delete", "arity": 1, "optional": false }
+    ],
+    "missing": "AIVectorStore provider not configured. Bond a ai-vector-store provider first.",
+    "named": false,
+    "required": true
+  },
+  "ai-video-generation": {
+    "name": "@molecule/api-ai-video-generation",
+    "type": "ai-video-generation",
+    "methods": [
+      { "name": "generate", "arity": 1, "optional": false },
+      { "name": "getStatus", "arity": 1, "optional": false },
+      { "name": "upscale", "arity": 1, "optional": true }
+    ],
+    "missing": "AIVideoGeneration provider not configured. Bond a ai-video-generation provider first.",
+    "named": false,
+    "required": true
+  },
+  "code-sandbox": {
+    "name": "@molecule/api-code-sandbox",
+    "type": "code-sandbox",
+    "methods": [
+      { "name": "activate", "arity": 2, "optional": true },
+      { "name": "create", "arity": 1, "optional": false },
+      { "name": "get", "arity": 1, "optional": false },
+      { "name": "readOnly", "arity": 1, "optional": true },
+      { "name": "list", "arity": 1, "optional": false },
+      { "name": "destroy", "arity": 1, "optional": false },
+      { "name": "createVolume", "arity": 1, "optional": true },
+      { "name": "removeVolume", "arity": 1, "optional": true },
+      { "name": "volumeExists", "arity": 1, "optional": true },
+      { "name": "listVolumes", "arity": 1, "optional": true },
+      { "name": "commitTemplate", "arity": 1, "optional": true },
+      { "name": "getTemplate", "arity": 1, "optional": true },
+      { "name": "listTemplates", "arity": 1, "optional": true },
+      { "name": "removeTemplate", "arity": 1, "optional": true },
+      { "name": "publishTemplate", "arity": 1, "optional": true },
+      { "name": "fetchTemplate", "arity": 1, "optional": true },
+      { "name": "describe", "arity": 1, "optional": true },
+      { "name": "find", "arity": 1, "optional": true },
+      { "name": "capacity", "arity": 0, "optional": true },
+      { "name": "verifyEgress", "arity": 0, "optional": true }
+    ],
+    "missing": "Code sandbox provider not configured. Bond a code-sandbox provider first.",
+    "named": false,
+    "required": true
+  },
+  "ocr": {
+    "name": "@molecule/api-ocr",
+    "type": "ocr",
+    "methods": [
+      { "name": "recognize", "arity": 2, "optional": false },
+      { "name": "dispose", "arity": 0, "optional": true }
+    ],
+    "missing": "OCR provider not configured. Bond an ocr provider first (e.g. @molecule/api-ocr-llm).",
+    "named": false,
+    "required": true
+  },
+  "web-search": {
+    "name": "@molecule/api-web-search",
+    "type": "web-search",
+    "methods": [{ "name": "search", "arity": 2, "optional": false }],
+    "missing": "Web search provider not configured. Bond a web-search provider first (e.g. @molecule/api-web-search-brave).",
+    "named": false,
+    "required": true
+  },
+  "ai-agents": {
+    "name": "@molecule/api-ai-agents",
+    "type": "ai-agents",
+    "methods": [{ "name": "run", "arity": 1, "optional": false }],
+    "missing": "AI agents provider not configured. Bond an ai-agents provider first.",
+    "named": true,
+    "required": true
+  },
+  "ai-classification": {
+    "name": "@molecule/api-ai-classification",
+    "type": "ai-classification",
+    "methods": [{ "name": "classify", "arity": 1, "optional": false }],
+    "missing": "AI classification provider not configured. Bond an ai-classification provider first.",
+    "named": true,
+    "required": true
+  },
+  "ai-decisions": {
+    "name": "@molecule/api-ai-decisions",
+    "type": "ai-decisions",
+    "methods": [{ "name": "decide", "arity": 1, "optional": false }],
+    "missing": "AI decisions provider not configured. Bond an ai-decisions provider (Laya, Jev or the LLM bond) first.",
+    "named": true,
+    "required": true
+  },
+  "ai-rag": {
+    "name": "@molecule/api-ai-rag",
+    "type": "ai-rag",
+    "methods": [
+      { "name": "ingest", "arity": 1, "optional": false },
+      { "name": "query", "arity": 1, "optional": false },
+      { "name": "remove", "arity": 1, "optional": false }
+    ],
+    "missing": "AI RAG provider not configured. Bond an ai-rag provider first.",
+    "named": true,
+    "required": true
+  },
+  "ai-summarization": {
+    "name": "@molecule/api-ai-summarization",
+    "type": "ai-summarization",
+    "methods": [{ "name": "summarize", "arity": 1, "optional": false }],
+    "missing": "AI summarization provider not configured. Bond an AI summarization provider first.",
+    "named": true,
+    "required": true
+  },
+  "moderation": {
+    "name": "@molecule/api-content-moderation",
+    "type": "content-moderation",
+    "methods": [
+      { "name": "check", "arity": 2, "optional": false },
+      { "name": "checkImage", "arity": 2, "optional": false },
+      { "name": "report", "arity": 1, "optional": false },
+      { "name": "getReports", "arity": 1, "optional": false },
+      { "name": "resolveReport", "arity": 2, "optional": false }
+    ],
+    "missing": "Content moderation provider not configured. Bond a content-moderation provider first.",
+    "named": false,
+    "required": true
+  },
+  "project-archive": {
+    "name": "@molecule/api-project-archive",
+    "type": "project-archive",
+    "methods": [
+      { "name": "archive", "arity": 1, "optional": false },
+      { "name": "restore", "arity": 1, "optional": false },
+      { "name": "status", "arity": 1, "optional": false },
+      { "name": "remove", "arity": 1, "optional": false }
+    ],
+    "missing": "ProjectArchive provider not configured. Bond a project-archive provider first.",
+    "named": false,
+    "required": true
+  },
+  "paracrine": {
+    "name": "@molecule/api-paracrine",
+    "type": "paracrine",
+    "methods": [
+      { "name": "send", "arity": 1, "optional": false },
+      { "name": "receive", "arity": 1, "optional": false },
+      { "name": "ack", "arity": 2, "optional": false },
+      { "name": "reads", "arity": 1, "optional": false },
+      { "name": "purge", "arity": 1, "optional": false }
+    ],
+    "named": false,
+    "required": false
+  },
+  "staging": {
+    "name": "@molecule/api-staging",
+    "type": "staging",
+    "methods": [
+      { "name": "checkPrerequisites", "arity": 0, "optional": false },
+      { "name": "up", "arity": 2, "optional": false },
+      { "name": "down", "arity": 2, "optional": false },
+      { "name": "health", "arity": 2, "optional": false },
+      { "name": "logs", "arity": 3, "optional": false },
+      { "name": "list", "arity": 1, "optional": false }
+    ],
+    "named": false,
+    "required": false
+  }
+}
