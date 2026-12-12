@@ -14168,35 +14168,105 @@
       "source": "packages/app/features/password-generator-angular",
       "sourceSha256": "c06a318213c3e31d3354da1f005a62df2614ca079eb7434eda154b43cdc9e83b",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/credentials.dart",
+        "packages/molecule_ui/lib/src/sharing.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/credentials_test.dart",
+          "case": "password generator clamps length, excludes similar characters and uses safe fallback pool"
+        },
+        {
+          "path": "packages/molecule_ui/test/credentials_test.dart",
+          "case": "password generator honors policy changes, opt-in copying and explicit selection"
+        }
+      ]
     },
     "@molecule/app-password-generator-react": {
       "group": "features",
       "source": "packages/app/features/password-generator-react",
       "sourceSha256": "254c33cdc00ede331304611c6e275b878452b5e82a2935413817009a9dd6e8cd",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/credentials.dart",
+        "packages/molecule_ui/lib/src/sharing.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/credentials_test.dart",
+          "case": "password generator clamps length, excludes similar characters and uses safe fallback pool"
+        },
+        {
+          "path": "packages/molecule_ui/test/credentials_test.dart",
+          "case": "password generator honors policy changes, opt-in copying and explicit selection"
+        }
+      ]
     },
     "@molecule/app-password-generator-solid": {
       "group": "features",
       "source": "packages/app/features/password-generator-solid",
       "sourceSha256": "69ac678efbe29de5f6365bb2dc4eeb1d0bfa09c7c31035ebfb26c89afbc43590",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/credentials.dart",
+        "packages/molecule_ui/lib/src/sharing.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/credentials_test.dart",
+          "case": "password generator clamps length, excludes similar characters and uses safe fallback pool"
+        },
+        {
+          "path": "packages/molecule_ui/test/credentials_test.dart",
+          "case": "password generator honors policy changes, opt-in copying and explicit selection"
+        }
+      ]
     },
     "@molecule/app-password-generator-svelte": {
       "group": "features",
       "source": "packages/app/features/password-generator-svelte",
       "sourceSha256": "1cec19331c60fc096e7ca8b105633f5608299222a37b47326374d7c35f1530b2",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/credentials.dart",
+        "packages/molecule_ui/lib/src/sharing.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/credentials_test.dart",
+          "case": "password generator clamps length, excludes similar characters and uses safe fallback pool"
+        },
+        {
+          "path": "packages/molecule_ui/test/credentials_test.dart",
+          "case": "password generator honors policy changes, opt-in copying and explicit selection"
+        }
+      ]
     },
     "@molecule/app-password-generator-vue": {
       "group": "features",
       "source": "packages/app/features/password-generator-vue",
       "sourceSha256": "71d9deda3dd9ee5f21b6c4c36c12a2bf7a37cb4506266f9371ab8a056d87c5e7",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/credentials.dart",
+        "packages/molecule_ui/lib/src/sharing.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/credentials_test.dart",
+          "case": "password generator clamps length, excludes similar characters and uses safe fallback pool"
+        },
+        {
+          "path": "packages/molecule_ui/test/credentials_test.dart",
+          "case": "password generator honors policy changes, opt-in copying and explicit selection"
+        }
+      ]
     },
     "@molecule/app-password-strength-meter-angular": {
       "group": "features",
@@ -16141,35 +16211,85 @@
       "source": "packages/app/features/secret-row-angular",
       "sourceSha256": "f1d4490c0c1f0198d0230f32a2194dbbba52ca3520c4b747d59512d5734e0786",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/credentials.dart",
+        "packages/molecule_ui/lib/src/sharing.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/credentials_test.dart",
+          "case": "secret row masks changed values, copies exact content and exposes rotation states"
+        }
+      ]
     },
     "@molecule/app-secret-row-react": {
       "group": "features",
       "source": "packages/app/features/secret-row-react",
       "sourceSha256": "b59f8f1e7b2dc7ac79b592eb77481f5db31351b063c56885cb6ce02a62c3f811",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/credentials.dart",
+        "packages/molecule_ui/lib/src/sharing.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/credentials_test.dart",
+          "case": "secret row masks changed values, copies exact content and exposes rotation states"
+        }
+      ]
     },
     "@molecule/app-secret-row-solid": {
       "group": "features",
       "source": "packages/app/features/secret-row-solid",
       "sourceSha256": "46213ebea949dbd9e1e820cf3fee0cfac04f8c33b241c3d926baadb0de8ee1ed",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/credentials.dart",
+        "packages/molecule_ui/lib/src/sharing.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/credentials_test.dart",
+          "case": "secret row masks changed values, copies exact content and exposes rotation states"
+        }
+      ]
     },
     "@molecule/app-secret-row-svelte": {
       "group": "features",
       "source": "packages/app/features/secret-row-svelte",
       "sourceSha256": "bcebca73e3b6dbf39e1d2db434d20e02f3a449f4b7e0192aa213be11a9c67a54",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/credentials.dart",
+        "packages/molecule_ui/lib/src/sharing.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/credentials_test.dart",
+          "case": "secret row masks changed values, copies exact content and exposes rotation states"
+        }
+      ]
     },
     "@molecule/app-secret-row-vue": {
       "group": "features",
       "source": "packages/app/features/secret-row-vue",
       "sourceSha256": "ede9cd345f36ef08c79fcb443b66adb9e9293cbba0c1f117a0a7d495198eea05",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/credentials.dart",
+        "packages/molecule_ui/lib/src/sharing.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/credentials_test.dart",
+          "case": "secret row masks changed values, copies exact content and exposes rotation states"
+        }
+      ]
     },
     "@molecule/app-section-divider-angular": {
       "group": "features",

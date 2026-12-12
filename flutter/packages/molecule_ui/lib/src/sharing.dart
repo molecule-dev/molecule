@@ -27,10 +27,10 @@ class CopyButton extends StatefulWidget {
   final ClipboardWriter write;
   final bool small;
   @override
-  State<CopyButton> createState() => _CopyState();
+  State<CopyButton> createState() => CopyButtonState();
 }
 
-class _CopyState extends State<CopyButton> {
+class CopyButtonState extends State<CopyButton> {
   bool copied = false;
   Timer? timer;
   int revision = 0;
