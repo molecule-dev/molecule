@@ -63,22 +63,19 @@ const origLocks = Object.getOwnPropertyDescriptor(navigator, 'locks')
 afterEach(() => {
   FakeBroadcastChannel.hubs.clear()
   if (origBroadcastChannel === undefined) {
-    // @ts-expect-error restoring global
-    delete globalThis.BroadcastChannel
+    Reflect.deleteProperty(globalThis, 'BroadcastChannel')
   } else {
     globalThis.BroadcastChannel = origBroadcastChannel
   }
   if (origWorker === undefined) {
-    // @ts-expect-error restoring global
-    delete globalThis.Worker
+    Reflect.deleteProperty(globalThis, 'Worker')
   } else {
     globalThis.Worker = origWorker
   }
   if (origLocks) {
     Object.defineProperty(navigator, 'locks', origLocks)
   } else {
-    // @ts-expect-error restoring navigator property
-    delete navigator.locks
+    Reflect.deleteProperty(navigator, 'locks')
   }
 })
 
@@ -218,8 +215,7 @@ describe('web database client multi-tab coordination', () => {
       }
     }
 
-    // @ts-expect-error simulating browser without BroadcastChannel
-    delete globalThis.BroadcastChannel
+    Reflect.deleteProperty(globalThis, 'BroadcastChannel')
     globalThis.Worker = MemoryOnlyWorker as unknown as typeof Worker
 
     const db = await openWebDatabase(
