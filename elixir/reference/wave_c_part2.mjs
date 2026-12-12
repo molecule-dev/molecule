@@ -15,7 +15,10 @@ async function withFetch(handler, fn) {
       url: typeof url === 'string' ? url : url.url,
       method: (init.method || 'GET').toUpperCase(),
       headers: Object.fromEntries(new Headers(init.headers || {}).entries()),
-      body: init.body instanceof Uint8Array ? Buffer.from(init.body).toString('utf8') : (init.body ?? null),
+      body:
+        init.body instanceof Uint8Array
+          ? Buffer.from(init.body).toString('utf8')
+          : (init.body ?? null),
     }
     calls.push(req)
     return handler(req, calls.length - 1)
@@ -60,11 +63,18 @@ const appleStatuses = [0, 21004, 21007].map((c) => payApple.describeAppleStatus(
 
 // 2. Payments Capture
 const cap = payCapture.createPaymentsCaptureProvider({ autoCompleteCheckout: true })
-const capUp = await cap.updateSubscription({ userId: 'u-1', newProductId: 'price_pro', quantity: 2 })
+const capUp = await cap.updateSubscription({
+  userId: 'u-1',
+  newProductId: 'price_pro',
+  quantity: 2,
+})
 const capSnap1 = cap.getCaptured()
 const capSubId = capSnap1.subscriptions[0].id
 const capVer = await cap.verifySubscription(capSubId)
-const capWhReq = cap.buildWebhookRequest({ type: 'customer.subscription.updated', subscriptionId: capSubId })
+const capWhReq = cap.buildWebhookRequest({
+  type: 'customer.subscription.updated',
+  subscriptionId: capSubId,
+})
 const capWhEv = await cap.handleWebhookEvent({ headers: capWhReq.headers, rawBody: capWhReq.body })
 
 // 3. Google Payments
@@ -102,9 +112,11 @@ const ppStatusMap = ['APPROVAL_PENDING', 'ACTIVE', 'SUSPENDED', 'CANCELLED', 'EX
 )
 const ppVerify = await withFetch(
   async (req) => {
-    if (req.url.includes('/v1/oauth2/token')) return jsonResp(200, { access_token: 'pp-tok', expires_in: 3600 })
+    if (req.url.includes('/v1/oauth2/token'))
+      return jsonResp(200, { access_token: 'pp-tok', expires_in: 3600 })
     if (req.url.includes('/v1/billing/subscriptions/I-SUB123')) return jsonResp(200, ppSub)
-    if (req.url.includes('/v1/billing/plans/P-PLAN1')) return jsonResp(200, { id: 'P-PLAN1', product_id: 'PROD-1' })
+    if (req.url.includes('/v1/billing/plans/P-PLAN1'))
+      return jsonResp(200, { id: 'P-PLAN1', product_id: 'PROD-1' })
     return jsonResp(404, {})
   },
   () => payPaypal.paymentProvider.verifySubscription('I-SUB123'),
@@ -143,9 +155,16 @@ const rcAuthOk = payRc.verifyWebhookSignature(rcBody, rcSig, rcSecret)
 const rcWhEv = payRc.parseWebhookEvent(JSON.parse(rcBody))
 
 // 6. Stripe normalization & status map
-const stripeStatusMap = ['active', 'canceled', 'incomplete', 'incomplete_expired', 'past_due', 'unpaid', 'paused', 'trialing'].map((s) =>
-  payStripe.normalizeSubscriptionStatus(s),
-)
+const stripeStatusMap = [
+  'active',
+  'canceled',
+  'incomplete',
+  'incomplete_expired',
+  'past_due',
+  'unpaid',
+  'paused',
+  'trialing',
+].map((s) => payStripe.normalizeSubscriptionStatus(s))
 const stripeSub = {
   id: 'sub_123',
   customer: 'cus_123',
@@ -166,7 +185,14 @@ const stripeNorm = payStripe.normalizeSubscription(stripeSub)
 // 7. Billing routes defineTiers
 const tierReg = billing.defineTiers([
   { id: 'free', name: 'Free', priceCents: 0, limits: { projects: 1 } },
-  { id: 'pro', name: 'Pro', priceCents: 1200, interval: 'month', stripePriceId: 'price_pro', limits: { projects: 25 } },
+  {
+    id: 'pro',
+    name: 'Pro',
+    priceCents: 1200,
+    interval: 'month',
+    stripePriceId: 'price_pro',
+    limits: { projects: 25 },
+  },
 ])
 const tierOrder = [
   tierReg.tierAtLeast('pro', 'free'),

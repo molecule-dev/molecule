@@ -5,7 +5,9 @@
       "group": "core",
       "source": "packages/api/core/activity",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -14,7 +16,9 @@
           "path": "elixir/apps/molecule_core/test/integrations_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/integrations.ex"
+      ]
     },
     "@molecule/api-activity-capture": {
       "group": "utilities",
@@ -51,7 +55,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/activity/console",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-activity", "@molecule/api-logger"],
+      "dependencies": [
+        "@molecule/api-activity",
+        "@molecule/api-logger"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -69,7 +76,11 @@
       "group": "bonds",
       "source": "packages/api/bonds/activity/http",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-activity", "@molecule/api-logger", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-activity",
+        "@molecule/api-logger",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -78,13 +89,18 @@
           "path": "elixir/apps/molecule_core/test/http_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/http.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/http.ex"
+      ]
     },
     "@molecule/api-agent-run": {
       "group": "core",
       "source": "packages/api/core/agent-run",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -108,7 +124,21 @@
         "@molecule/api-ai-tools",
         "@molecule/api-code-sandbox"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_workflows_agents.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "4. @molecule/api-agent-runtime-claude-code matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-agent-runtime-claude-code",
+        "version": "1.1.5"
+      }
     },
     "@molecule/api-agent-runtime-pi": {
       "group": "bonds",
@@ -119,13 +149,30 @@
         "@molecule/api-ai-tools",
         "@molecule/api-code-sandbox"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_workflows_agents.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "5. @molecule/api-agent-runtime-pi matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-agent-runtime-pi",
+        "version": "1.0.12"
+      }
     },
     "@molecule/api-agent-transcript": {
       "group": "core",
       "source": "packages/api/core/agent-transcript",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -144,7 +191,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/aider",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-agent-transcript"],
+      "dependencies": [
+        "@molecule/api-agent-transcript"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -194,7 +243,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/claude-code",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-agent-transcript"],
+      "dependencies": [
+        "@molecule/api-agent-transcript"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -212,7 +263,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/cline",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-agent-transcript"],
+      "dependencies": [
+        "@molecule/api-agent-transcript"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -221,13 +274,17 @@
           "path": "elixir/apps/molecule_core/test/transcript_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/transcript.ex"
+      ]
     },
     "@molecule/api-agent-transcript-codex": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/codex",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-agent-transcript"],
+      "dependencies": [
+        "@molecule/api-agent-transcript"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -245,7 +302,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/copilot-chat",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-agent-transcript"],
+      "dependencies": [
+        "@molecule/api-agent-transcript"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -263,7 +322,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/cursor",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-agent-transcript"],
+      "dependencies": [
+        "@molecule/api-agent-transcript"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -272,13 +333,17 @@
           "path": "elixir/apps/molecule_core/test/transcript_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/transcript.ex"
+      ]
     },
     "@molecule/api-agent-transcript-gemini-cli": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/gemini-cli",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-agent-transcript"],
+      "dependencies": [
+        "@molecule/api-agent-transcript"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -296,7 +361,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/markdown-chat",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-agent-transcript"],
+      "dependencies": [
+        "@molecule/api-agent-transcript"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -305,13 +372,17 @@
           "path": "elixir/apps/molecule_core/test/transcript_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/transcript.ex"
+      ]
     },
     "@molecule/api-agent-transcript-molecule-ide": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/molecule-ide",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-agent-transcript"],
+      "dependencies": [
+        "@molecule/api-agent-transcript"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -320,13 +391,17 @@
           "path": "elixir/apps/molecule_core/test/transcript_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/transcript.ex"
+      ]
     },
     "@molecule/api-agent-transcript-opencode": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/opencode",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-agent-transcript"],
+      "dependencies": [
+        "@molecule/api-agent-transcript"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -344,7 +419,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/pi",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-agent-transcript"],
+      "dependencies": [
+        "@molecule/api-agent-transcript"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -362,7 +439,10 @@
       "group": "core",
       "source": "packages/api/core/ai",
       "version": "1.6.3",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -381,7 +461,11 @@
       "group": "core",
       "source": "packages/api/core/ai-agents",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -400,8 +484,26 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-agents/llm",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-ai", "@molecule/api-ai-agents", "@molecule/api-i18n"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-ai-agents",
+        "@molecule/api-i18n"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_workflows_agents.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "3. @molecule/api-ai-agents-llm matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-agents-llm",
+        "version": "1.1.2"
+      }
     },
     "@molecule/api-ai-alibaba": {
       "group": "bonds",
@@ -464,7 +566,11 @@
       "group": "core",
       "source": "packages/api/core/ai-classification",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -483,7 +589,11 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-classification/llm",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-ai", "@molecule/api-ai-classification", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-ai-classification",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -492,13 +602,18 @@
           "path": "elixir/apps/molecule_core/test/language_llm_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/language_llm.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/language_llm.ex"
+      ]
     },
     "@molecule/api-ai-decisions": {
       "group": "core",
       "source": "packages/api/core/ai-decisions",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -517,7 +632,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-decisions/intern-decision",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-decisions",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -526,13 +644,18 @@
           "path": "elixir/apps/molecule_core/test/decisions_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/decisions.ex"
+      ]
     },
     "@molecule/api-ai-decisions-jeff": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-decisions/jeff",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-decisions",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -541,13 +664,18 @@
           "path": "elixir/apps/molecule_core/test/decisions_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/decisions.ex"
+      ]
     },
     "@molecule/api-ai-decisions-jev": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-decisions/jev",
       "version": "1.1.4",
-      "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-decisions",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -556,13 +684,18 @@
           "path": "elixir/apps/molecule_core/test/decisions_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/decisions.ex"
+      ]
     },
     "@molecule/api-ai-decisions-kev": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-decisions/kev",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-decisions",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -571,13 +704,18 @@
           "path": "elixir/apps/molecule_core/test/decisions_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/decisions.ex"
+      ]
     },
     "@molecule/api-ai-decisions-laya": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-decisions/laya",
       "version": "1.1.5",
-      "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-decisions",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -586,13 +724,18 @@
           "path": "elixir/apps/molecule_core/test/decisions_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/decisions.ex"
+      ]
     },
     "@molecule/api-ai-decisions-liquid-d1": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-decisions/liquid-d1",
       "version": "1.1.5",
-      "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-decisions",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -601,13 +744,18 @@
           "path": "elixir/apps/molecule_core/test/decisions_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/decisions.ex"
+      ]
     },
     "@molecule/api-ai-decisions-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-decisions/llm",
       "version": "1.2.3",
-      "dependencies": ["@molecule/api-ai", "@molecule/api-ai-decisions"],
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-ai-decisions"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -625,7 +773,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-decisions/molecule",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-decisions",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -634,7 +785,9 @@
           "path": "elixir/apps/molecule_core/test/decisions_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/hosted.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/hosted.ex"
+      ]
     },
     "@molecule/api-ai-deepseek": {
       "group": "bonds",
@@ -714,7 +867,9 @@
       "group": "core",
       "source": "packages/api/core/ai-embeddings",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -733,14 +888,33 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-embeddings/embeddinggemma",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-ai-embeddings"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai-embeddings"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "18. @molecule/api-ai-embeddings-embeddinggemma matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-embeddings-embeddinggemma",
+        "version": "1.0.4"
+      }
     },
     "@molecule/api-ai-embeddings-gemini": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-embeddings/gemini",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-ai-embeddings", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-embeddings",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -759,14 +933,33 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-embeddings/local",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-ai-embeddings"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai-embeddings"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "19. @molecule/api-ai-embeddings-local matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-embeddings-local",
+        "version": "1.0.5"
+      }
     },
     "@molecule/api-ai-embeddings-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-embeddings/molecule",
       "version": "1.1.4",
-      "dependencies": ["@molecule/api-ai-embeddings", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-embeddings",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -784,7 +977,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-embeddings/openai",
       "version": "1.0.7",
-      "dependencies": ["@molecule/api-ai-embeddings", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-embeddings",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -826,7 +1022,9 @@
       "group": "core",
       "source": "packages/api/core/ai-image-generation",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -850,13 +1048,30 @@
         "@molecule/api-bond",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_image_gen.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "6. @molecule/api-ai-image-generation-minimax matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-image-generation-minimax",
+        "version": "1.1.2"
+      }
     },
     "@molecule/api-ai-image-generation-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-image-generation/molecule",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-ai-image-generation", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-image-generation",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -875,14 +1090,34 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-image-generation/openai",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-ai-image-generation", "@molecule/api-secrets"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai-image-generation",
+        "@molecule/api-secrets"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_image_gen.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "7. @molecule/api-ai-image-generation-openai matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-image-generation-openai",
+        "version": "1.0.4"
+      }
     },
     "@molecule/api-ai-image-generation-pipeline": {
       "group": "ai",
       "source": "packages/api/ai/image-generation-pipeline",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-ai", "@molecule/api-ai-image-generation"],
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-ai-image-generation"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -891,21 +1126,57 @@
           "path": "elixir/apps/molecule_core/test/image_pipeline_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/image_pipeline.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/image_pipeline.ex"
+      ]
     },
     "@molecule/api-ai-image-generation-stability": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-image-generation/stability",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-ai-image-generation", "@molecule/api-secrets"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai-image-generation",
+        "@molecule/api-secrets"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_image_gen.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "8. @molecule/api-ai-image-generation-stability matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-image-generation-stability",
+        "version": "1.0.5"
+      }
     },
     "@molecule/api-ai-image-generation-vllm-omni": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-image-generation/vllm-omni",
       "version": "1.1.0",
-      "dependencies": ["@molecule/api-ai-image-generation", "@molecule/api-secrets"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai-image-generation",
+        "@molecule/api-secrets"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_image_gen.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "9. @molecule/api-ai-image-generation-vllm-omni matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-image-generation-vllm-omni",
+        "version": "1.1.0"
+      }
     },
     "@molecule/api-ai-local": {
       "group": "bonds",
@@ -1011,7 +1282,11 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai/openai",
       "version": "1.5.5",
-      "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1133,7 +1408,9 @@
       "group": "core",
       "source": "packages/api/core/ai-speech",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1152,21 +1429,58 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-speech/audio8",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai-speech",
+        "@molecule/api-secrets"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_speech_bonds.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "13. @molecule/api-ai-speech-audio8 matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-speech-audio8",
+        "version": "1.0.3"
+      }
     },
     "@molecule/api-ai-speech-confucius4": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-speech/confucius4",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai-speech",
+        "@molecule/api-secrets"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_speech_bonds.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "14. @molecule/api-ai-speech-confucius4 matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-speech-confucius4",
+        "version": "1.0.4"
+      }
     },
     "@molecule/api-ai-speech-elevenlabs": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-speech/elevenlabs",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-speech",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1184,14 +1498,34 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-speech/llm",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-ai", "@molecule/api-ai-speech"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-ai-speech"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_speech_bonds.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "15. @molecule/api-ai-speech-llm matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-speech-llm",
+        "version": "1.0.2"
+      }
     },
     "@molecule/api-ai-speech-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-speech/molecule",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-speech",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1210,14 +1544,34 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-speech/nemo-speech",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai-speech",
+        "@molecule/api-secrets"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_speech_bonds.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "16. @molecule/api-ai-speech-nemo-speech matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-speech-nemo-speech",
+        "version": "1.0.3"
+      }
     },
     "@molecule/api-ai-speech-openai": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-speech/openai",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-speech",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1235,14 +1589,35 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-speech/whistle",
       "version": "1.1.5",
-      "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai-speech",
+        "@molecule/api-secrets"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_speech_bonds.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "17. @molecule/api-ai-speech-whistle matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-speech-whistle",
+        "version": "1.1.5"
+      }
     },
     "@molecule/api-ai-summarization": {
       "group": "core",
       "source": "packages/api/core/ai-summarization",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1261,7 +1636,11 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
       "version": "1.1.4",
-      "dependencies": ["@molecule/api-ai", "@molecule/api-ai-summarization", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-ai-summarization",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1270,13 +1649,18 @@
           "path": "elixir/apps/molecule_core/test/summarization_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/summarization.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/summarization.ex"
+      ]
     },
     "@molecule/api-ai-summarization-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/molecule",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-ai-summarization", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-summarization",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1299,14 +1683,32 @@
       "group": "core",
       "source": "packages/api/core/ai-tools",
       "version": "2.2.4",
-      "dependencies": ["@molecule/api-ai"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_tools.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "1. @molecule/api-ai-tools matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-tools",
+        "version": "2.2.4"
+      }
     },
     "@molecule/api-ai-translation": {
       "group": "core",
       "source": "packages/api/core/ai-translation",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1332,20 +1734,53 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "20. @molecule/api-ai-translation-amazon matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-translation-amazon",
+        "version": "1.1.1"
+      }
     },
     "@molecule/api-ai-translation-bergamot": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-translation/bergamot",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-ai-translation"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai-translation"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "21. @molecule/api-ai-translation-bergamot matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-translation-bergamot",
+        "version": "1.1.3"
+      }
     },
     "@molecule/api-ai-translation-deepl": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-translation/deepl",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-translation",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1354,13 +1789,18 @@
           "path": "elixir/apps/molecule_core/test/translations_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/translation.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/translation.ex"
+      ]
     },
     "@molecule/api-ai-translation-google": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-translation/google",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-translation",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1369,13 +1809,18 @@
           "path": "elixir/apps/molecule_core/test/translations_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/translation.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/translation.ex"
+      ]
     },
     "@molecule/api-ai-translation-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-translation/llm",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-ai", "@molecule/api-ai-translation"],
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-ai-translation"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1393,14 +1838,33 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-translation/madlad",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-ai-translation"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai-translation"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "22. @molecule/api-ai-translation-madlad matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-translation-madlad",
+        "version": "1.1.2"
+      }
     },
     "@molecule/api-ai-translation-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-translation/molecule",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ai-translation",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1419,7 +1883,9 @@
       "group": "core",
       "source": "packages/api/core/ai-vector-store",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1438,7 +1904,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-vector-store/chroma",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-ai-vector-store"],
+      "dependencies": [
+        "@molecule/api-ai-vector-store"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1452,13 +1920,17 @@
           "path": "elixir/apps/molecule_core/test/vector_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/storage.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/storage.ex"
+      ]
     },
     "@molecule/api-ai-vector-store-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-vector-store/memory",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-ai-vector-store"],
+      "dependencies": [
+        "@molecule/api-ai-vector-store"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1467,13 +1939,17 @@
           "path": "elixir/apps/molecule_core/test/vector_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/vector_memory.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/vector_memory.ex"
+      ]
     },
     "@molecule/api-ai-vector-store-pgvector": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-vector-store/pgvector",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-ai-vector-store"],
+      "dependencies": [
+        "@molecule/api-ai-vector-store"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1501,14 +1977,32 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-vector-store/pinecone",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-ai-vector-store"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai-vector-store"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "23. @molecule/api-ai-vector-store-pinecone matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-vector-store-pinecone",
+        "version": "1.0.3"
+      }
     },
     "@molecule/api-ai-video-generation": {
       "group": "core",
       "source": "packages/api/core/ai-video-generation",
       "version": "1.2.1",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1527,22 +2021,73 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-video-generation/kandinsky",
       "version": "1.2.4",
-      "dependencies": ["@molecule/api-ai-video-generation", "@molecule/api-secrets"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai-video-generation",
+        "@molecule/api-secrets"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_video_gen.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "10. @molecule/api-ai-video-generation-kandinsky matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-video-generation-kandinsky",
+        "version": "1.2.4"
+      }
     },
     "@molecule/api-ai-video-generation-ltx": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-video-generation/ltx",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-ai-video-generation", "@molecule/api-secrets"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai-video-generation",
+        "@molecule/api-secrets"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_video_gen.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "11. @molecule/api-ai-video-generation-ltx matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-video-generation-ltx",
+        "version": "1.1.3"
+      }
     },
     "@molecule/api-ai-video-generation-minimax": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-video-generation/minimax",
       "version": "1.1.0",
-      "dependencies": ["@molecule/api-ai-video-generation", "@molecule/api-secrets"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai-video-generation",
+        "@molecule/api-secrets"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_video_gen.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "12. @molecule/api-ai-video-generation-minimax matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-video-generation-minimax",
+        "version": "1.1.0"
+      }
     },
     "@molecule/api-ai-workflow-engine": {
       "group": "ai",
@@ -1555,13 +2100,31 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_workflows_agents.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "2. @molecule/api-ai-workflow-engine matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ai-workflow-engine",
+        "version": "1.0.4"
+      }
     },
     "@molecule/api-ai-xai": {
       "group": "bonds",
       "source": "packages/api/bonds/ai/xai",
       "version": "1.1.0",
-      "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1614,7 +2177,10 @@
       "group": "core",
       "source": "packages/api/core/analytics",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1637,7 +2203,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/analytics/axiom",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-analytics"],
+      "dependencies": [
+        "@molecule/api-analytics"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1651,13 +2219,17 @@
           "path": "elixir/apps/molecule_core/test/axiom_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/axiom.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/axiom.ex"
+      ]
     },
     "@molecule/api-analytics-http": {
       "group": "bonds",
       "source": "packages/api/bonds/analytics/http",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-analytics"],
+      "dependencies": [
+        "@molecule/api-analytics"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1666,13 +2238,18 @@
           "path": "elixir/apps/molecule_core/test/analytics_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/analytics.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/analytics.ex"
+      ]
     },
     "@molecule/api-analytics-mixpanel": {
       "group": "bonds",
       "source": "packages/api/bonds/analytics/mixpanel",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-analytics", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1700,7 +2277,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/analytics/posthog",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-analytics", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1741,20 +2321,27 @@
           "case": "published animation interpolation, snapshots, Lottie output, queue and request validation"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/animation_renderer.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/animation_renderer.ex"
+      ]
     },
     "@molecule/api-audio-render": {
       "group": "utilities",
       "source": "packages/api/utilities/audio-render",
       "version": "2.0.5",
-      "dependencies": ["@molecule/api-queue"],
+      "dependencies": [
+        "@molecule/api-queue"
+      ],
       "status": "unported"
     },
     "@molecule/api-audit": {
       "group": "core",
       "source": "packages/api/core/audit",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1773,7 +2360,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/audit/database",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-audit", "@molecule/api-database"],
+      "dependencies": [
+        "@molecule/api-audit",
+        "@molecule/api-database"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1791,7 +2381,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/audit/file",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-audit"],
+      "dependencies": [
+        "@molecule/api-audit"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -1800,7 +2392,9 @@
           "path": "elixir/apps/molecule_core/test/audit_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/audit.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/audit.ex"
+      ]
     },
     "@molecule/api-billing-routes": {
       "group": "middleware",
@@ -1819,7 +2413,9 @@
           "case": "published billing routes defineTiers, /tiers, /status, /checkout, /cancel and open-redirect guard"
         }
       ],
-      "implementation": ["elixir/apps/molecule_web/lib/billing_routes.ex"]
+      "implementation": [
+        "elixir/apps/molecule_web/lib/billing_routes.ex"
+      ]
     },
     "@molecule/api-bond": {
       "group": "infrastructure",
@@ -1839,7 +2435,9 @@
           "path": "elixir/apps/molecule_core/test/molecule_core_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/bond.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/bond.ex"
+      ]
     },
     "@molecule/api-bonds-default-express": {
       "group": "infrastructure",
@@ -2053,13 +2651,18 @@
           "path": "elixir/apps/molecule_core/test/breach_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/breach.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/breach.ex"
+      ]
     },
     "@molecule/api-cache": {
       "group": "core",
       "source": "packages/api/core/cache",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2068,13 +2671,19 @@
           "path": "elixir/apps/molecule_core/test/cache_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/cache.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/cache.ex"
+      ]
     },
     "@molecule/api-cache-memcached": {
       "group": "bonds",
       "source": "packages/api/bonds/cache/memcached",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-cache", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-cache",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2119,7 +2728,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/cache/memory",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-cache"],
+      "dependencies": [
+        "@molecule/api-cache"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2128,13 +2739,19 @@
           "path": "elixir/apps/molecule_core/test/cache_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/cache/memory.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/cache/memory.ex"
+      ]
     },
     "@molecule/api-cache-redis": {
       "group": "bonds",
       "source": "packages/api/bonds/cache/redis",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-cache", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-cache",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2168,7 +2785,10 @@
       "group": "core",
       "source": "packages/api/core/calendar",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2200,7 +2820,9 @@
           "case": "published Google Calendar CRUD, 401 token refresh and free-slot computation"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/calendars.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/calendars.ex"
+      ]
     },
     "@molecule/api-calendar-microsoft": {
       "group": "bonds",
@@ -2219,7 +2841,9 @@
           "case": "published Microsoft Graph Calendar CRUD, schedule lookup and free-slot computation"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/calendars.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/calendars.ex"
+      ]
     },
     "@molecule/api-canvas-render": {
       "group": "utilities",
@@ -2232,7 +2856,10 @@
       "group": "core",
       "source": "packages/api/core/channel",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2251,7 +2878,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/channel/capture",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-activity", "@molecule/api-channel"],
+      "dependencies": [
+        "@molecule/api-activity",
+        "@molecule/api-channel"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2260,13 +2890,18 @@
           "path": "elixir/apps/molecule_core/test/capture_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/capture.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/capture.ex"
+      ]
     },
     "@molecule/api-channel-discord": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/discord",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-channel",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2274,13 +2909,18 @@
           "case": "published Discord channel sends, Ed25519 webhook verification and inbound parsing"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/channels.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/channels.ex"
+      ]
     },
     "@molecule/api-channel-messenger": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/messenger",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-channel",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2288,13 +2928,18 @@
           "case": "published Messenger channel sends, HMAC verification and inbound parsing"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/channels.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/channels.ex"
+      ]
     },
     "@molecule/api-channel-slack": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/slack",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-channel",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2302,13 +2947,18 @@
           "case": "published Slack channel sends, signing verification and slash/event inbound parsing"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/channels.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/channels.ex"
+      ]
     },
     "@molecule/api-channel-telegram": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/telegram",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-channel",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2316,13 +2966,18 @@
           "case": "published Telegram channel sends, secret header verification and update parsing"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/channels.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/channels.ex"
+      ]
     },
     "@molecule/api-channel-whatsapp": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/whatsapp",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-channel",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2330,7 +2985,9 @@
           "case": "published WhatsApp channel sends, HMAC verification and Cloud API webhook parsing"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/channels.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/channels.ex"
+      ]
     },
     "@molecule/api-ci-github-actions": {
       "group": "ci",
@@ -2353,7 +3010,10 @@
       "group": "core",
       "source": "packages/api/core/code-sandbox",
       "version": "1.10.0",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2372,14 +3032,22 @@
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/docker",
       "version": "1.3.3",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-code-sandbox",
+        "@molecule/api-i18n"
+      ],
       "status": "unported"
     },
     "@molecule/api-code-sandbox-e2b": {
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/e2b",
       "version": "1.4.6",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-code-sandbox",
+        "@molecule/api-i18n"
+      ],
       "status": "unported"
     },
     "@molecule/api-code-sandbox-flyio": {
@@ -2398,14 +3066,21 @@
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/flyio-sprites",
       "version": "1.0.12",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-code-sandbox",
+        "@molecule/api-i18n"
+      ],
       "status": "unported"
     },
     "@molecule/api-compliance": {
       "group": "core",
       "source": "packages/api/core/compliance",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2424,14 +3099,18 @@
       "group": "bonds",
       "source": "packages/api/bonds/compliance/gdpr",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-compliance"],
+      "dependencies": [
+        "@molecule/api-compliance"
+      ],
       "status": "unported"
     },
     "@molecule/api-config": {
       "group": "core",
       "source": "packages/api/core/config",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2440,13 +3119,18 @@
           "path": "elixir/apps/molecule_core/test/config_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/config.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/config.ex"
+      ]
     },
     "@molecule/api-config-env": {
       "group": "bonds",
       "source": "packages/api/bonds/config/env",
       "version": "1.1.0",
-      "dependencies": ["@molecule/api-config", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-config",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2455,13 +3139,18 @@
           "path": "elixir/apps/molecule_core/test/config_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/config.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/config.ex"
+      ]
     },
     "@molecule/api-content": {
       "group": "core",
       "source": "packages/api/core/content",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2480,14 +3169,19 @@
       "group": "bonds",
       "source": "packages/api/bonds/content/markdown",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-content"],
+      "dependencies": [
+        "@molecule/api-content"
+      ],
       "status": "unported"
     },
     "@molecule/api-content-moderation": {
       "group": "core",
       "source": "packages/api/core/moderation",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2506,7 +3200,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/moderation/molecule",
       "version": "1.1.4",
-      "dependencies": ["@molecule/api-content-moderation", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-content-moderation",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2525,7 +3222,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/moderation/openai",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-content-moderation", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-content-moderation",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2544,7 +3244,10 @@
       "group": "core",
       "source": "packages/api/core/cron",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2563,21 +3266,30 @@
       "group": "bonds",
       "source": "packages/api/bonds/cron/bullmq",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-cron"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-cron"
+      ],
       "status": "unported"
     },
     "@molecule/api-cron-node-cron": {
       "group": "bonds",
       "source": "packages/api/bonds/cron/node-cron",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-cron", "@molecule/api-logger"],
+      "dependencies": [
+        "@molecule/api-cron",
+        "@molecule/api-logger"
+      ],
       "status": "unported"
     },
     "@molecule/api-crypto-prices": {
       "group": "core",
       "source": "packages/api/core/crypto-prices",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2596,7 +3308,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/crypto-prices/coingecko",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-crypto-prices"],
+      "dependencies": [
+        "@molecule/api-crypto-prices"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2615,7 +3329,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/crypto-prices/coinmarketcap",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-crypto-prices", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-crypto-prices",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2634,7 +3351,10 @@
       "group": "core",
       "source": "packages/api/core/database",
       "version": "1.4.0",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2781,7 +3501,9 @@
       "group": "utilities",
       "source": "packages/api/utilities/database-remote",
       "version": "1.1.0",
-      "dependencies": ["@molecule/api-uptime"],
+      "dependencies": [
+        "@molecule/api-uptime"
+      ],
       "status": "unported"
     },
     "@molecule/api-database-sqlite": {
@@ -2820,7 +3542,9 @@
       "group": "core",
       "source": "packages/api/core/deploy-rollout",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2839,28 +3563,37 @@
       "group": "bonds",
       "source": "packages/api/bonds/deploy-rollout/default",
       "version": "1.1.4",
-      "dependencies": ["@molecule/api-deploy-rollout"],
+      "dependencies": [
+        "@molecule/api-deploy-rollout"
+      ],
       "status": "unported"
     },
     "@molecule/api-deploy-rollout-fly": {
       "group": "bonds",
       "source": "packages/api/bonds/deploy-rollout/fly",
       "version": "2.0.3",
-      "dependencies": ["@molecule/api-deploy-rollout"],
+      "dependencies": [
+        "@molecule/api-deploy-rollout"
+      ],
       "status": "unported"
     },
     "@molecule/api-deploy-rollout-sandbox": {
       "group": "bonds",
       "source": "packages/api/bonds/deploy-rollout/sandbox",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-code-sandbox", "@molecule/api-deploy-rollout"],
+      "dependencies": [
+        "@molecule/api-code-sandbox",
+        "@molecule/api-deploy-rollout"
+      ],
       "status": "unported"
     },
     "@molecule/api-deploy-target": {
       "group": "core",
       "source": "packages/api/core/deploy-target",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2869,20 +3602,28 @@
           "path": "elixir/apps/molecule_core/test/integrations_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/integrations.ex"
+      ]
     },
     "@molecule/api-deploy-target-s3": {
       "group": "bonds",
       "source": "packages/api/bonds/deploy-target/s3",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-deploy-target", "@molecule/api-proxy-agent"],
+      "dependencies": [
+        "@molecule/api-deploy-target",
+        "@molecule/api-proxy-agent"
+      ],
       "status": "unported"
     },
     "@molecule/api-document-text": {
       "group": "core",
       "source": "packages/api/core/document-text",
       "version": "1.1.0",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2901,7 +3642,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/document-text/molecule",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-document-text", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-document-text",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2920,14 +3664,19 @@
       "group": "bonds",
       "source": "packages/api/bonds/document-text/pdfjs",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-document-text"],
+      "dependencies": [
+        "@molecule/api-document-text"
+      ],
       "status": "unported"
     },
     "@molecule/api-drug-database": {
       "group": "core",
       "source": "packages/api/core/drug-database",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2946,7 +3695,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/drug-database/rxnorm",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-drug-database"],
+      "dependencies": [
+        "@molecule/api-drug-database"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2955,13 +3706,18 @@
           "path": "elixir/apps/molecule_core/test/lookups_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/lookups.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/lookups.ex"
+      ]
     },
     "@molecule/api-email-templates": {
       "group": "core",
       "source": "packages/api/core/email-templates",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-emails", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-emails",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2970,13 +3726,18 @@
           "path": "elixir/apps/molecule_core/test/email_templates_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/email_templates.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/email_templates.ex"
+      ]
     },
     "@molecule/api-emails": {
       "group": "core",
       "source": "packages/api/core/emails",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -2990,13 +3751,19 @@
           "path": "elixir/apps/molecule_core/test/integrations_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/services.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/services.ex"
+      ]
     },
     "@molecule/api-emails-capture": {
       "group": "bonds",
       "source": "packages/api/bonds/emails/capture",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-activity", "@molecule/api-analytics", "@molecule/api-emails"],
+      "dependencies": [
+        "@molecule/api-activity",
+        "@molecule/api-analytics",
+        "@molecule/api-emails"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3005,13 +3772,18 @@
           "path": "elixir/apps/molecule_core/test/capture_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/capture.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/capture.ex"
+      ]
     },
     "@molecule/api-emails-inbound": {
       "group": "core",
       "source": "packages/api/core/emails-inbound",
       "version": "1.0.7",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3029,7 +3801,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/emails-inbound/agentmail",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-emails-inbound", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-emails-inbound",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3037,7 +3812,9 @@
           "case": "published AgentMail inbound webhook signature, parsing and reply parity"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/emails_inbound.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/emails_inbound.ex"
+      ]
     },
     "@molecule/api-emails-inbound-mailgun": {
       "group": "bonds",
@@ -3055,7 +3832,9 @@
           "case": "published Mailgun inbound HMAC verification and form parsing parity"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/emails_inbound.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/emails_inbound.ex"
+      ]
     },
     "@molecule/api-emails-inbound-ses": {
       "group": "bonds",
@@ -3073,7 +3852,9 @@
           "case": "published SES inbound SNS canonical string, cert URL guard and notification parsing"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/emails_inbound.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/emails_inbound.ex"
+      ]
     },
     "@molecule/api-emails-mailgun": {
       "group": "bonds",
@@ -3165,7 +3946,11 @@
       "group": "bonds",
       "source": "packages/api/bonds/emails/sendmail",
       "version": "1.0.12",
-      "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-emails"],
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-emails"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3179,7 +3964,9 @@
           "case": "Sendmail reports signal termination and OpenWeather redacts API keys"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/sendmail.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/sendmail.ex"
+      ]
     },
     "@molecule/api-emails-ses": {
       "group": "bonds",
@@ -3199,13 +3986,18 @@
           "case": "published SES outbound SigV4 MIME delivery and error normalization"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/emails_inbound.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/emails_inbound.ex"
+      ]
     },
     "@molecule/api-encryption": {
       "group": "core",
       "source": "packages/api/core/encryption",
       "version": "1.1.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3223,7 +4015,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/encryption/aes",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-encryption", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-encryption",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3241,7 +4036,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/encryption/webcrypto",
       "version": "1.0.0",
-      "dependencies": ["@molecule/api-encryption"],
+      "dependencies": [
+        "@molecule/api-encryption"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3250,7 +4047,9 @@
           "path": "elixir/apps/molecule_core/test/aes_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/aes.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/aes.ex"
+      ]
     },
     "@molecule/api-entitlements": {
       "group": "core",
@@ -3275,13 +4074,18 @@
           "path": "elixir/apps/molecule_core/test/entitlements_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/entitlements.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/entitlements.ex"
+      ]
     },
     "@molecule/api-equity-prices": {
       "group": "core",
       "source": "packages/api/core/equity-prices",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3300,7 +4104,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/equity-prices/alpha-vantage",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-equity-prices", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-equity-prices",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3318,7 +4125,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/equity-prices/iex",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-equity-prices", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-equity-prices",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3336,7 +4146,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/equity-prices/polygon",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-equity-prices", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-equity-prices",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3354,7 +4167,10 @@
       "group": "core",
       "source": "packages/api/core/error-tracking",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3372,7 +4188,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/error-tracking/console",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-error-tracking"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-error-tracking"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3402,13 +4221,18 @@
           "case": "published Sentry no-op/envelope, HelloSign webhooks, HTTP Relay and Stripe Identity KYC"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/misc_http_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/misc_http_bonds.ex"
+      ]
     },
     "@molecule/api-esign": {
       "group": "core",
       "source": "packages/api/core/esign",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3427,7 +4251,11 @@
       "group": "bonds",
       "source": "packages/api/bonds/esign/hellosign",
       "version": "1.0.7",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-esign", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-esign",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3435,7 +4263,9 @@
           "case": "published Sentry no-op/envelope, HelloSign webhooks, HTTP Relay and Stripe Identity KYC"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/misc_http_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/misc_http_bonds.ex"
+      ]
     },
     "@molecule/api-export-pptx": {
       "group": "utilities",
@@ -3448,7 +4278,9 @@
       "group": "core",
       "source": "packages/api/core/external-auth",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3457,13 +4289,17 @@
           "path": "elixir/apps/molecule_core/test/integrations_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/integrations.ex"
+      ]
     },
     "@molecule/api-external-auth-supabase": {
       "group": "bonds",
       "source": "packages/api/bonds/external-auth/supabase",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-external-auth"],
+      "dependencies": [
+        "@molecule/api-external-auth"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3481,7 +4317,10 @@
       "group": "core",
       "source": "packages/api/core/feature-flags",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3500,7 +4339,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/feature-flags/database",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-database", "@molecule/api-feature-flags"],
+      "dependencies": [
+        "@molecule/api-database",
+        "@molecule/api-feature-flags"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3527,7 +4369,9 @@
           "path": "elixir/apps/molecule_core/test/podcast_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/podcast.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/podcast.ex"
+      ]
     },
     "@molecule/api-feed-rss": {
       "group": "utilities",
@@ -3570,7 +4414,10 @@
       "group": "core",
       "source": "packages/api/core/flights",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3589,7 +4436,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/flights/amadeus",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-flights", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-flights",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3597,7 +4447,9 @@
           "case": "published Amadeus flights, hotels and travel search/pricing parity"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/amadeus.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/amadeus.ex"
+      ]
     },
     "@molecule/api-formula-engine": {
       "group": "utilities",
@@ -3610,7 +4462,10 @@
       "group": "core",
       "source": "packages/api/core/fx-rates",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3629,7 +4484,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/fx-rates/ecb",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-fx-rates"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-fx-rates"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3647,7 +4505,11 @@
       "group": "bonds",
       "source": "packages/api/bonds/fx-rates/openexchange",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-fx-rates", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-fx-rates",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3665,7 +4527,10 @@
       "group": "core",
       "source": "packages/api/core/geolocation",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3684,7 +4549,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/geolocation/google",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-geolocation", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-geolocation",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3702,7 +4570,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/geolocation/mapbox",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-geolocation", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-geolocation",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3720,7 +4591,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/geolocation/molecule",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-geolocation", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-geolocation",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3739,7 +4613,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/geolocation/nominatim",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-geolocation"],
+      "dependencies": [
+        "@molecule/api-geolocation"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3757,7 +4633,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/geolocation/photon",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-geolocation"],
+      "dependencies": [
+        "@molecule/api-geolocation"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3784,13 +4662,18 @@
           "path": "elixir/apps/molecule_core/test/integrations_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/integrations.ex"
+      ]
     },
     "@molecule/api-git-provider-gitea": {
       "group": "bonds",
       "source": "packages/api/bonds/git-provider/gitea",
       "version": "1.0.7",
-      "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
+      "dependencies": [
+        "@molecule/api-git-provider",
+        "@molecule/api-http"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3799,13 +4682,18 @@
           "path": "elixir/apps/molecule_core/test/forge_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/forge.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/forge.ex"
+      ]
     },
     "@molecule/api-git-provider-github": {
       "group": "bonds",
       "source": "packages/api/bonds/git-provider/github",
       "version": "1.0.7",
-      "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
+      "dependencies": [
+        "@molecule/api-git-provider",
+        "@molecule/api-http"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3814,13 +4702,18 @@
           "path": "elixir/apps/molecule_core/test/forge_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/forge.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/forge.ex"
+      ]
     },
     "@molecule/api-git-provider-gitlab": {
       "group": "bonds",
       "source": "packages/api/bonds/git-provider/gitlab",
       "version": "1.0.7",
-      "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
+      "dependencies": [
+        "@molecule/api-git-provider",
+        "@molecule/api-http"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3829,13 +4722,18 @@
           "path": "elixir/apps/molecule_core/test/forge_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/forge.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/forge.ex"
+      ]
     },
     "@molecule/api-git-provider-smolforge": {
       "group": "bonds",
       "source": "packages/api/bonds/git-provider/smolforge",
       "version": "1.0.7",
-      "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
+      "dependencies": [
+        "@molecule/api-git-provider",
+        "@molecule/api-http"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3844,7 +4742,9 @@
           "path": "elixir/apps/molecule_core/test/forge_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/forge.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/forge.ex"
+      ]
     },
     "@molecule/api-git-workspace": {
       "group": "utilities",
@@ -3857,7 +4757,10 @@
       "group": "core",
       "source": "packages/api/core/hotels",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3876,7 +4779,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/hotels/amadeus",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-hotels", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-hotels",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3884,13 +4790,17 @@
           "case": "published Amadeus flights, hotels and travel search/pricing parity"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/amadeus.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/amadeus.ex"
+      ]
     },
     "@molecule/api-http": {
       "group": "core",
       "source": "packages/api/core/http",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3899,13 +4809,17 @@
           "path": "elixir/apps/molecule_core/test/http_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/http.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/http.ex"
+      ]
     },
     "@molecule/api-http-axios": {
       "group": "bonds",
       "source": "packages/api/bonds/http/axios",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-http"],
+      "dependencies": [
+        "@molecule/api-http"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3919,13 +4833,17 @@
           "path": "elixir/apps/molecule_core/test/http_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/http.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/http.ex"
+      ]
     },
     "@molecule/api-http-fetch": {
       "group": "bonds",
       "source": "packages/api/bonds/http/fetch",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-http"],
+      "dependencies": [
+        "@molecule/api-http"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3934,13 +4852,18 @@
           "path": "elixir/apps/molecule_core/test/http_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/http.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/http.ex"
+      ]
     },
     "@molecule/api-http-relay": {
       "group": "bonds",
       "source": "packages/api/bonds/http/relay",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-http", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-http",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3948,13 +4871,17 @@
           "case": "published Sentry no-op/envelope, HelloSign webhooks, HTTP Relay and Stripe Identity KYC"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/misc_http_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/misc_http_bonds.ex"
+      ]
     },
     "@molecule/api-i18n": {
       "group": "core",
       "source": "packages/api/core/i18n",
       "version": "1.0.7",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3972,7 +4899,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/i18n/simple",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -3990,7 +4919,10 @@
       "group": "core",
       "source": "packages/api/core/image",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4021,14 +4953,19 @@
       "group": "bonds",
       "source": "packages/api/bonds/image/jimp",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-image"],
+      "dependencies": [
+        "@molecule/api-image"
+      ],
       "status": "unported"
     },
     "@molecule/api-image-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/image/molecule",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-image", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-image",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4047,7 +4984,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/image/sharp",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-image"],
+      "dependencies": [
+        "@molecule/api-image"
+      ],
       "status": "unported"
     },
     "@molecule/api-imap": {
@@ -4061,7 +5000,10 @@
       "group": "core",
       "source": "packages/api/core/import-export",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4080,7 +5022,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/import-export/csv",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-database", "@molecule/api-import-export"],
+      "dependencies": [
+        "@molecule/api-database",
+        "@molecule/api-import-export"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4103,7 +5048,9 @@
       "group": "core",
       "source": "packages/api/core/instance-leadership",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4121,7 +5068,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/instance-leadership/postgresql",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-instance-leadership"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-instance-leadership"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4139,7 +5089,9 @@
       "group": "core",
       "source": "packages/api/core/jwt",
       "version": "1.1.0",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4169,7 +5121,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/jwt/jsonwebtoken",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-jwt", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-jwt",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4193,7 +5148,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/jwt/webcrypto",
       "version": "1.0.0",
-      "dependencies": ["@molecule/api-jwt"],
+      "dependencies": [
+        "@molecule/api-jwt"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4211,7 +5168,10 @@
       "group": "core",
       "source": "packages/api/core/kyc",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4230,7 +5190,11 @@
       "group": "bonds",
       "source": "packages/api/bonds/kyc/stripe-identity",
       "version": "1.0.7",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-kyc", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-kyc",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4238,13 +5202,17 @@
           "case": "published Sentry no-op/envelope, HelloSign webhooks, HTTP Relay and Stripe Identity KYC"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/misc_http_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/misc_http_bonds.ex"
+      ]
     },
     "@molecule/api-leaderboard": {
       "group": "utilities",
       "source": "packages/api/utilities/leaderboard",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-database"],
+      "dependencies": [
+        "@molecule/api-database"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4253,7 +5221,9 @@
           "path": "elixir/apps/molecule_core/test/leaderboard_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/leaderboard.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/leaderboard.ex"
+      ]
     },
     "@molecule/api-link-preview": {
       "group": "utilities",
@@ -4266,7 +5236,9 @@
       "group": "locales",
       "source": "packages/api/locales/ai",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4284,7 +5256,9 @@
       "group": "locales",
       "source": "packages/api/locales/ai-anthropic",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4302,7 +5276,9 @@
       "group": "locales",
       "source": "packages/api/locales/ai-conversation",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4320,7 +5296,9 @@
       "group": "locales",
       "source": "packages/api/locales/analytics",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4338,7 +5316,9 @@
       "group": "locales",
       "source": "packages/api/locales/body-parser",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4356,7 +5336,9 @@
       "group": "locales",
       "source": "packages/api/locales/cache",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4374,7 +5356,9 @@
       "group": "locales",
       "source": "packages/api/locales/code-sandbox",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4392,7 +5376,9 @@
       "group": "locales",
       "source": "packages/api/locales/code-sandbox-docker",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4410,7 +5396,9 @@
       "group": "locales",
       "source": "packages/api/locales/config",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4428,7 +5416,9 @@
       "group": "locales",
       "source": "packages/api/locales/database",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4446,7 +5436,9 @@
       "group": "locales",
       "source": "packages/api/locales/device",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4464,7 +5456,9 @@
       "group": "locales",
       "source": "packages/api/locales/emails",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4482,7 +5476,9 @@
       "group": "locales",
       "source": "packages/api/locales/monitoring",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4500,7 +5496,9 @@
       "group": "locales",
       "source": "packages/api/locales/notifications",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4518,7 +5516,9 @@
       "group": "locales",
       "source": "packages/api/locales/payment",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4536,7 +5536,9 @@
       "group": "locales",
       "source": "packages/api/locales/payments-google",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4554,7 +5556,9 @@
       "group": "locales",
       "source": "packages/api/locales/payments-stripe",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4572,7 +5576,9 @@
       "group": "locales",
       "source": "packages/api/locales/product",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4590,7 +5596,9 @@
       "group": "locales",
       "source": "packages/api/locales/project",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4608,7 +5616,9 @@
       "group": "locales",
       "source": "packages/api/locales/property",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4626,7 +5636,9 @@
       "group": "locales",
       "source": "packages/api/locales/queue",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4644,7 +5656,9 @@
       "group": "locales",
       "source": "packages/api/locales/queue-rabbitmq",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4662,7 +5676,9 @@
       "group": "locales",
       "source": "packages/api/locales/resource",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4680,7 +5696,9 @@
       "group": "locales",
       "source": "packages/api/locales/resource-api-key",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4698,7 +5716,9 @@
       "group": "locales",
       "source": "packages/api/locales/resource-course",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4716,7 +5736,9 @@
       "group": "locales",
       "source": "packages/api/locales/resource-grade",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4734,7 +5756,9 @@
       "group": "locales",
       "source": "packages/api/locales/resource-message",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4752,7 +5776,9 @@
       "group": "locales",
       "source": "packages/api/locales/resource-version-history",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4770,7 +5796,9 @@
       "group": "locales",
       "source": "packages/api/locales/scheduler",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4788,7 +5816,9 @@
       "group": "locales",
       "source": "packages/api/locales/secrets",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4806,7 +5836,9 @@
       "group": "locales",
       "source": "packages/api/locales/secrets-doppler",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4824,7 +5856,9 @@
       "group": "locales",
       "source": "packages/api/locales/status-page",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4842,7 +5876,9 @@
       "group": "locales",
       "source": "packages/api/locales/tag",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4860,7 +5896,9 @@
       "group": "locales",
       "source": "packages/api/locales/trash",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4878,7 +5916,9 @@
       "group": "locales",
       "source": "packages/api/locales/uploads",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4896,7 +5936,9 @@
       "group": "locales",
       "source": "packages/api/locales/user",
       "version": "1.2.2",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4914,7 +5956,9 @@
       "group": "locales",
       "source": "packages/api/locales/user-payments",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4932,7 +5976,9 @@
       "group": "core",
       "source": "packages/api/core/logger",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4941,13 +5987,18 @@
           "path": "elixir/apps/molecule_core/test/logger_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/logger.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/logger.ex"
+      ]
     },
     "@molecule/api-logger-axiom": {
       "group": "bonds",
       "source": "packages/api/bonds/logger/axiom",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-analytics-axiom", "@molecule/api-logger"],
+      "dependencies": [
+        "@molecule/api-analytics-axiom",
+        "@molecule/api-logger"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4956,13 +6007,17 @@
           "path": "elixir/apps/molecule_core/test/axiom_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/axiom.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/axiom.ex"
+      ]
     },
     "@molecule/api-logger-console": {
       "group": "bonds",
       "source": "packages/api/bonds/logger/console",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-logger"],
+      "dependencies": [
+        "@molecule/api-logger"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4980,7 +6035,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/logger/loglevel",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-logger"],
+      "dependencies": [
+        "@molecule/api-logger"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -4998,7 +6055,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/logger/pino",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-logger"],
+      "dependencies": [
+        "@molecule/api-logger"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5012,13 +6071,17 @@
           "path": "elixir/apps/molecule_core/test/loggers_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/loggers.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/loggers.ex"
+      ]
     },
     "@molecule/api-logger-winston": {
       "group": "bonds",
       "source": "packages/api/bonds/logger/winston",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-logger"],
+      "dependencies": [
+        "@molecule/api-logger"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5032,13 +6095,18 @@
           "path": "elixir/apps/molecule_core/test/loggers_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/loggers.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/loggers.ex"
+      ]
     },
     "@molecule/api-media-streaming": {
       "group": "core",
       "source": "packages/api/core/media-streaming",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5057,14 +6125,18 @@
       "group": "bonds",
       "source": "packages/api/bonds/media-streaming/hls",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-media-streaming"],
+      "dependencies": [
+        "@molecule/api-media-streaming"
+      ],
       "status": "unported"
     },
     "@molecule/api-middleware-analytics": {
       "group": "middleware",
       "source": "packages/api/middleware/analytics",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5073,13 +6145,17 @@
           "path": "elixir/apps/molecule_core/test/request_middleware_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/request_middleware.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/request_middleware.ex"
+      ]
     },
     "@molecule/api-middleware-body-parser": {
       "group": "middleware",
       "source": "packages/api/middleware/body-parser",
       "version": "1.2.0",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5147,7 +6223,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-hono",
       "version": "1.0.0",
-      "dependencies": ["@molecule/api-i18n", "@molecule/api-middleware-body-parser"],
+      "dependencies": [
+        "@molecule/api-i18n",
+        "@molecule/api-middleware-body-parser"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5177,7 +6256,9 @@
       "group": "middleware",
       "source": "packages/api/middleware/cookie-parser",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5195,7 +6276,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-express",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-middleware-cookie-parser"],
+      "dependencies": [
+        "@molecule/api-middleware-cookie-parser"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5204,20 +6287,26 @@
           "path": "elixir/apps/molecule_web/test/parsers_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_web/lib/cookies.ex"]
+      "implementation": [
+        "elixir/apps/molecule_web/lib/cookies.ex"
+      ]
     },
     "@molecule/api-middleware-cookie-parser-fastify": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-fastify",
       "version": "1.1.0",
-      "dependencies": ["@molecule/api-middleware-cookie-parser"],
+      "dependencies": [
+        "@molecule/api-middleware-cookie-parser"
+      ],
       "status": "unported"
     },
     "@molecule/api-middleware-cookie-parser-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-hono",
       "version": "1.0.0",
-      "dependencies": ["@molecule/api-middleware-cookie-parser"],
+      "dependencies": [
+        "@molecule/api-middleware-cookie-parser"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5235,14 +6324,19 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-nestjs",
       "version": "1.1.0",
-      "dependencies": ["@molecule/api-middleware-cookie-parser"],
+      "dependencies": [
+        "@molecule/api-middleware-cookie-parser"
+      ],
       "status": "unported"
     },
     "@molecule/api-middleware-cors": {
       "group": "middleware",
       "source": "packages/api/middleware/cors",
       "version": "1.2.0",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5270,7 +6364,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-express",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-middleware-cors"],
+      "dependencies": [
+        "@molecule/api-middleware-cors"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5293,14 +6389,18 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-fastify",
       "version": "1.1.0",
-      "dependencies": ["@molecule/api-middleware-cors"],
+      "dependencies": [
+        "@molecule/api-middleware-cors"
+      ],
       "status": "unported"
     },
     "@molecule/api-middleware-cors-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-hono",
       "version": "1.0.0",
-      "dependencies": ["@molecule/api-middleware-cors"],
+      "dependencies": [
+        "@molecule/api-middleware-cors"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5318,14 +6418,18 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-nestjs",
       "version": "1.1.0",
-      "dependencies": ["@molecule/api-middleware-cors"],
+      "dependencies": [
+        "@molecule/api-middleware-cors"
+      ],
       "status": "unported"
     },
     "@molecule/api-middleware-request-logging": {
       "group": "middleware",
       "source": "packages/api/middleware/request-logging",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-logger"],
+      "dependencies": [
+        "@molecule/api-logger"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5334,13 +6438,18 @@
           "path": "elixir/apps/molecule_core/test/request_middleware_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/request_middleware.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/request_middleware.ex"
+      ]
     },
     "@molecule/api-middleware-validation": {
       "group": "middleware",
       "source": "packages/api/middleware/validation",
       "version": "1.2.0",
-      "dependencies": ["@molecule/api-i18n", "@molecule/api-resource"],
+      "dependencies": [
+        "@molecule/api-i18n",
+        "@molecule/api-resource"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5349,7 +6458,9 @@
           "path": "elixir/apps/molecule_core/test/request_middleware_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/request_middleware.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/request_middleware.ex"
+      ]
     },
     "@molecule/api-mock-server": {
       "group": "testing",
@@ -5362,7 +6473,10 @@
       "group": "core",
       "source": "packages/api/core/model-hosting",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5440,7 +6554,10 @@
       "group": "core",
       "source": "packages/api/core/monitoring",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5454,13 +6571,19 @@
           "path": "elixir/apps/molecule_core/test/monitoring_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/monitoring.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/monitoring.ex"
+      ]
     },
     "@molecule/api-monitoring-default": {
       "group": "bonds",
       "source": "packages/api/bonds/monitoring/default",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-monitoring"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n",
+        "@molecule/api-monitoring"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5469,13 +6592,18 @@
           "path": "elixir/apps/molecule_core/test/monitoring_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/monitoring.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/monitoring.ex"
+      ]
     },
     "@molecule/api-multi-tenancy": {
       "group": "core",
       "source": "packages/api/core/multi-tenancy",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5494,14 +6622,19 @@
       "group": "bonds",
       "source": "packages/api/bonds/multi-tenancy/schema",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-multi-tenancy"],
+      "dependencies": [
+        "@molecule/api-multi-tenancy"
+      ],
       "status": "unported"
     },
     "@molecule/api-notification-center": {
       "group": "core",
       "source": "packages/api/core/notification-center",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5520,7 +6653,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/notifications/database",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-database", "@molecule/api-notification-center"],
+      "dependencies": [
+        "@molecule/api-database",
+        "@molecule/api-notification-center"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5539,7 +6675,10 @@
       "group": "core",
       "source": "packages/api/core/notifications",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5581,7 +6720,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/notifications/slack",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-notifications", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-notifications",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5590,13 +6732,18 @@
           "path": "elixir/apps/molecule_core/test/notification_transports_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/notification_transports.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/notification_transports.ex"
+      ]
     },
     "@molecule/api-notifications-webhook": {
       "group": "bonds",
       "source": "packages/api/bonds/notifications/webhook",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-notifications", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-notifications",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5605,13 +6752,18 @@
           "path": "elixir/apps/molecule_core/test/notification_transports_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/notification_transports.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/notification_transports.ex"
+      ]
     },
     "@molecule/api-nutrition-database": {
       "group": "core",
       "source": "packages/api/core/nutrition-database",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5630,7 +6782,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/nutrition-database/open-food-facts",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-nutrition-database"],
+      "dependencies": [
+        "@molecule/api-nutrition-database"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5639,7 +6793,9 @@
           "path": "elixir/apps/molecule_core/test/lookups_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/lookups.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/lookups.ex"
+      ]
     },
     "@molecule/api-oauth": {
       "group": "core",
@@ -5654,7 +6810,9 @@
           "path": "elixir/apps/molecule_core/test/oauth_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/oauth.ex"
+      ]
     },
     "@molecule/api-oauth-apple": {
       "group": "bonds",
@@ -5674,13 +6832,18 @@
           "case": "published Apple OAuth authorize URL, ES256 client secret, JWKS RS256 ID-token verify"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/oauth_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/oauth_bonds.ex"
+      ]
     },
     "@molecule/api-oauth-client": {
       "group": "core",
       "source": "packages/api/core/oauth-client",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5699,7 +6862,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/oauth-client/generic",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-oauth-client"],
+      "dependencies": [
+        "@molecule/api-oauth-client"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5707,7 +6872,9 @@
           "case": "published generic OAuth client auth URL, Basic header token exchange and resource calls"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/oauth_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/oauth_bonds.ex"
+      ]
     },
     "@molecule/api-oauth-discord": {
       "group": "bonds",
@@ -5728,7 +6895,9 @@
           "path": "elixir/apps/molecule_core/test/oauth_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/oauth.ex"
+      ]
     },
     "@molecule/api-oauth-facebook": {
       "group": "bonds",
@@ -5749,7 +6918,9 @@
           "path": "elixir/apps/molecule_core/test/oauth_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/oauth.ex"
+      ]
     },
     "@molecule/api-oauth-github": {
       "group": "bonds",
@@ -5770,7 +6941,9 @@
           "path": "elixir/apps/molecule_core/test/oauth_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/oauth.ex"
+      ]
     },
     "@molecule/api-oauth-gitlab": {
       "group": "bonds",
@@ -5791,7 +6964,9 @@
           "path": "elixir/apps/molecule_core/test/oauth_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/oauth.ex"
+      ]
     },
     "@molecule/api-oauth-google": {
       "group": "bonds",
@@ -5812,7 +6987,9 @@
           "path": "elixir/apps/molecule_core/test/oauth_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/oauth.ex"
+      ]
     },
     "@molecule/api-oauth-linkedin": {
       "group": "bonds",
@@ -5833,7 +7010,9 @@
           "path": "elixir/apps/molecule_core/test/oauth_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/oauth.ex"
+      ]
     },
     "@molecule/api-oauth-microsoft": {
       "group": "bonds",
@@ -5853,7 +7032,9 @@
           "case": "published Microsoft OAuth authorize URL, tenant-pinned RS256 verify and Graph profile"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/oauth_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/oauth_bonds.ex"
+      ]
     },
     "@molecule/api-oauth-slack": {
       "group": "bonds",
@@ -5874,7 +7055,9 @@
           "path": "elixir/apps/molecule_core/test/oauth_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/oauth.ex"
+      ]
     },
     "@molecule/api-oauth-twitter": {
       "group": "bonds",
@@ -5895,13 +7078,18 @@
           "path": "elixir/apps/molecule_core/test/oauth_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/oauth.ex"
+      ]
     },
     "@molecule/api-ocr": {
       "group": "core",
       "source": "packages/api/core/ocr",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5920,7 +7108,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/ocr/llm",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-ai", "@molecule/api-ocr"],
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-ocr"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5929,13 +7120,18 @@
           "path": "elixir/apps/molecule_core/test/gemini_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/ocr_llm.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ocr_llm.ex"
+      ]
     },
     "@molecule/api-ocr-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/ocr/molecule",
       "version": "1.1.4",
-      "dependencies": ["@molecule/api-ocr", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-ocr",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -5954,15 +7150,48 @@
       "group": "bonds",
       "source": "packages/api/bonds/ocr/teleocr",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-ai", "@molecule/api-ocr"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-ocr"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "24. @molecule/api-ocr-teleocr matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ocr-teleocr",
+        "version": "1.0.2"
+      }
     },
     "@molecule/api-ocr-tesseract": {
       "group": "bonds",
       "source": "packages/api/bonds/ocr/tesseract",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-ocr"],
-      "status": "unported"
+      "dependencies": [
+        "@molecule/api-ocr"
+      ],
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "25. @molecule/api-ocr-tesseract matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ocr-tesseract",
+        "version": "1.1.2"
+      }
     },
     "@molecule/api-ocr-textract": {
       "group": "bonds",
@@ -5975,7 +7204,21 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+      ],
+      "checks": [
+        {
+          "mode": "contract",
+          "case": "26. @molecule/api-ocr-textract matches published npm contract",
+          "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+        }
+      ],
+      "reference": {
+        "package": "@molecule/api-ocr-textract",
+        "version": "1.1.0"
+      }
     },
     "@molecule/api-oembed": {
       "group": "utilities",
@@ -5995,7 +7238,9 @@
       "group": "core",
       "source": "packages/api/core/paracrine",
       "version": "1.1.0",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6014,14 +7259,18 @@
       "group": "bonds",
       "source": "packages/api/bonds/paracrine/file",
       "version": "1.3.4",
-      "dependencies": ["@molecule/api-paracrine"],
+      "dependencies": [
+        "@molecule/api-paracrine"
+      ],
       "status": "unported"
     },
     "@molecule/api-password": {
       "group": "core",
       "source": "packages/api/core/password",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6030,13 +7279,18 @@
           "path": "elixir/apps/molecule_core/test/password_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/password.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/password.ex"
+      ]
     },
     "@molecule/api-password-bcrypt": {
       "group": "bonds",
       "source": "packages/api/bonds/password/bcrypt",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-analytics", "@molecule/api-password"],
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-password"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6050,13 +7304,17 @@
           "path": "elixir/apps/molecule_core/test/password_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/password.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/password.ex"
+      ]
     },
     "@molecule/api-password-scrypt": {
       "group": "bonds",
       "source": "packages/api/bonds/password/scrypt",
       "version": "1.0.0",
-      "dependencies": ["@molecule/api-password"],
+      "dependencies": [
+        "@molecule/api-password"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6065,7 +7323,9 @@
           "path": "elixir/apps/molecule_core/test/password_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/password.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/password.ex"
+      ]
     },
     "@molecule/api-payments": {
       "group": "core",
@@ -6080,7 +7340,9 @@
           "path": "elixir/apps/molecule_core/test/payments_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/payments.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/payments.ex"
+      ]
     },
     "@molecule/api-payments-apple": {
       "group": "bonds",
@@ -6100,13 +7362,17 @@
           "case": "published Apple payments status descriptions, subscription normalization and verifyReceipt"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/payments_bonds.ex"
+      ]
     },
     "@molecule/api-payments-capture": {
       "group": "bonds",
       "source": "packages/api/bonds/payments/capture",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-payments"],
+      "dependencies": [
+        "@molecule/api-payments"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6114,7 +7380,9 @@
           "case": "published Payments Capture in-memory checkout, verifySubscription and signed webhooks"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/payments_bonds.ex"
+      ]
     },
     "@molecule/api-payments-google": {
       "group": "bonds",
@@ -6133,13 +7401,19 @@
           "case": "published Google Play billing normalization, verifyPurchase and RTDN parsing"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/payments_bonds.ex"
+      ]
     },
     "@molecule/api-payments-paypal": {
       "group": "bonds",
       "source": "packages/api/bonds/payments/paypal",
       "version": "1.0.11",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-payments", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-payments",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6147,7 +7421,9 @@
           "case": "published PayPal OAuth2 token, status mapping and verifySubscription"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/payments_bonds.ex"
+      ]
     },
     "@molecule/api-payments-revenuecat": {
       "group": "bonds",
@@ -6166,7 +7442,9 @@
           "case": "published RevenueCat subscriber lookup, normalization and HMAC webhook parsing"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/payments_bonds.ex"
+      ]
     },
     "@molecule/api-payments-stripe": {
       "group": "bonds",
@@ -6188,7 +7466,9 @@
           "case": "published Stripe subscription normalization, webhook signing, off-session charge and Connect"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/payments_bonds.ex"
+      ]
     },
     "@molecule/api-payroll-tax-us": {
       "group": "utilities",
@@ -6211,7 +7491,10 @@
       "group": "core",
       "source": "packages/api/core/pdf",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6230,7 +7513,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/pdf/molecule",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-pdf", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-pdf",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6249,21 +7535,29 @@
       "group": "bonds",
       "source": "packages/api/bonds/pdf/pdfkit",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-pdf"],
+      "dependencies": [
+        "@molecule/api-pdf"
+      ],
       "status": "unported"
     },
     "@molecule/api-pdf-puppeteer": {
       "group": "bonds",
       "source": "packages/api/bonds/pdf/puppeteer",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-pdf", "@molecule/api-uptime"],
+      "dependencies": [
+        "@molecule/api-pdf",
+        "@molecule/api-uptime"
+      ],
       "status": "unported"
     },
     "@molecule/api-permissions": {
       "group": "core",
       "source": "packages/api/core/permissions",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6282,14 +7576,18 @@
       "group": "bonds",
       "source": "packages/api/bonds/permissions/casbin",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-permissions"],
+      "dependencies": [
+        "@molecule/api-permissions"
+      ],
       "status": "unported"
     },
     "@molecule/api-permissions-custom": {
       "group": "bonds",
       "source": "packages/api/bonds/permissions/custom",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-permissions"],
+      "dependencies": [
+        "@molecule/api-permissions"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6298,13 +7596,17 @@
           "path": "elixir/apps/molecule_core/test/permissions_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/permissions_custom.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/permissions_custom.ex"
+      ]
     },
     "@molecule/api-process-lifecycle": {
       "group": "core",
       "source": "packages/api/core/process-lifecycle",
       "version": "1.2.1",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6323,7 +7625,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/process-lifecycle/express",
       "version": "1.3.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-process-lifecycle"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-process-lifecycle"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6352,7 +7657,9 @@
       "group": "core",
       "source": "packages/api/core/project-archive",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6371,49 +7678,64 @@
       "group": "bonds",
       "source": "packages/api/bonds/project-archive-external-state/d1",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-project-archive"],
+      "dependencies": [
+        "@molecule/api-project-archive"
+      ],
       "status": "unported"
     },
     "@molecule/api-project-archive-external-state-duckdb": {
       "group": "bonds",
       "source": "packages/api/bonds/project-archive-external-state/duckdb",
       "version": "1.1.0",
-      "dependencies": ["@molecule/api-project-archive"],
+      "dependencies": [
+        "@molecule/api-project-archive"
+      ],
       "status": "unported"
     },
     "@molecule/api-project-archive-external-state-motherduck": {
       "group": "bonds",
       "source": "packages/api/bonds/project-archive-external-state/motherduck",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-project-archive"],
+      "dependencies": [
+        "@molecule/api-project-archive"
+      ],
       "status": "unported"
     },
     "@molecule/api-project-archive-external-state-mysql": {
       "group": "bonds",
       "source": "packages/api/bonds/project-archive-external-state/mysql",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-project-archive"],
+      "dependencies": [
+        "@molecule/api-project-archive"
+      ],
       "status": "unported"
     },
     "@molecule/api-project-archive-external-state-pglite": {
       "group": "bonds",
       "source": "packages/api/bonds/project-archive-external-state/pglite",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-database-pglite", "@molecule/api-project-archive"],
+      "dependencies": [
+        "@molecule/api-database-pglite",
+        "@molecule/api-project-archive"
+      ],
       "status": "unported"
     },
     "@molecule/api-project-archive-external-state-postgresql": {
       "group": "bonds",
       "source": "packages/api/bonds/project-archive-external-state/postgresql",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-project-archive"],
+      "dependencies": [
+        "@molecule/api-project-archive"
+      ],
       "status": "unported"
     },
     "@molecule/api-project-archive-external-state-sqlite": {
       "group": "bonds",
       "source": "packages/api/bonds/project-archive-external-state/sqlite",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-project-archive"],
+      "dependencies": [
+        "@molecule/api-project-archive"
+      ],
       "status": "unported"
     },
     "@molecule/api-project-archive-object-storage": {
@@ -6454,7 +7776,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/push-notifications/capture",
       "version": "1.2.1",
-      "dependencies": ["@molecule/api-activity", "@molecule/api-push-notifications"],
+      "dependencies": [
+        "@molecule/api-activity",
+        "@molecule/api-push-notifications"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6472,7 +7797,9 @@
       "group": "core",
       "source": "packages/api/core/push-notifications",
       "version": "1.3.0",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6481,7 +7808,9 @@
           "path": "elixir/apps/molecule_core/test/push_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/push.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/push.ex"
+      ]
     },
     "@molecule/api-push-notifications-fcm": {
       "group": "bonds",
@@ -6500,13 +7829,18 @@
           "case": "published FCM message builder, RS256 token exchange and 410 UNREGISTERED normalization"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/push_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/push_bonds.ex"
+      ]
     },
     "@molecule/api-push-notifications-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/push-notifications/molecule",
       "version": "1.2.1",
-      "dependencies": ["@molecule/api-push-notifications", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-push-notifications",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6543,7 +7877,9 @@
           "case": "published Web Push VAPID keygen, ES256 auth header and RFC 8291 aes128gcm send"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/push_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/push_bonds.ex"
+      ]
     },
     "@molecule/api-qr-code": {
       "group": "utilities",
@@ -6557,13 +7893,18 @@
           "case": "published QR code SVG, PNG, dataUrl, color parsing and HTTP handler contracts"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/qr_code.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/qr_code.ex"
+      ]
     },
     "@molecule/api-queue": {
       "group": "core",
       "source": "packages/api/core/queue",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6582,13 +7923,18 @@
           "path": "elixir/apps/molecule_core/test/queue_contract_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/queue.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/queue.ex"
+      ]
     },
     "@molecule/api-queue-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/queue/memory",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-queue"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-queue"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6602,7 +7948,9 @@
           "path": "elixir/apps/molecule_core/test/queue_contract_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/queue.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/queue.ex"
+      ]
     },
     "@molecule/api-queue-rabbitmq": {
       "group": "bonds",
@@ -6632,13 +7980,19 @@
           "case": "RabbitMQ preserves subscriptions and queue options across connection and channel loss, rejecting stale receipts"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/queue.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/queue.ex"
+      ]
     },
     "@molecule/api-queue-redis": {
       "group": "bonds",
       "source": "packages/api/bonds/queue/redis",
       "version": "1.1.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-queue", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-queue",
+        "@molecule/api-secrets"
+      ],
       "status": "unported"
     },
     "@molecule/api-queue-sqs": {
@@ -6666,7 +8020,9 @@
           "path": "elixir/apps/molecule_core/test/quiz_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/quiz.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/quiz.ex"
+      ]
     },
     "@molecule/api-rank-score": {
       "group": "utilities",
@@ -6681,13 +8037,18 @@
           "path": "elixir/apps/molecule_core/test/ranking_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/ranking.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ranking.ex"
+      ]
     },
     "@molecule/api-rate-limit": {
       "group": "core",
       "source": "packages/api/core/rate-limit",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6701,15 +8062,22 @@
           "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/rate_limit.ex"
+      ]
     },
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/memory",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-rate-limit"],
+      "dependencies": [
+        "@molecule/api-rate-limit"
+      ],
       "status": "partial",
-      "pendingPublication": { "source": "1.1.2", "npm": "1.1.1" },
+      "pendingPublication": {
+        "source": "1.1.2",
+        "npm": "1.1.1"
+      },
       "evidence": [
         {
           "mode": "contract",
@@ -6722,13 +8090,19 @@
           "case": "main route limits, bucket overrides and RFC 9562 UUIDs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/rate_limit.ex"
+      ]
     },
     "@molecule/api-rate-limit-redis": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/redis",
       "version": "1.1.0",
-      "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-rate-limit"],
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-rate-limit"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6742,13 +8116,18 @@
           "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/rate_limit.ex"
+      ]
     },
     "@molecule/api-realtime": {
       "group": "core",
       "source": "packages/api/core/realtime",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6757,13 +8136,18 @@
           "case": "published realtime buffering, dispatch and managed WebSocket room contracts"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/realtime.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/realtime.ex"
+      ]
     },
     "@molecule/api-realtime-rooms": {
       "group": "utilities",
       "source": "packages/api/utilities/realtime-rooms",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-database", "@molecule/api-realtime"],
+      "dependencies": [
+        "@molecule/api-database",
+        "@molecule/api-realtime"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6777,27 +8161,38 @@
           "path": "elixir/apps/molecule_core/test/realtime_rooms_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/realtime_rooms.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/realtime_rooms.ex"
+      ]
     },
     "@molecule/api-realtime-socketio": {
       "group": "bonds",
       "source": "packages/api/bonds/realtime/socketio",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-realtime"
+      ],
       "status": "unported"
     },
     "@molecule/api-realtime-sse": {
       "group": "bonds",
       "source": "packages/api/bonds/realtime/sse",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-realtime"
+      ],
       "status": "unported"
     },
     "@molecule/api-realtime-ws": {
       "group": "bonds",
       "source": "packages/api/bonds/realtime/ws",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-realtime"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6816,13 +8211,17 @@
           "case": "guard persistent channels and remove disconnected clients"
         }
       ],
-      "implementation": ["elixir/apps/molecule_web/lib/ws.ex"]
+      "implementation": [
+        "elixir/apps/molecule_web/lib/ws.ex"
+      ]
     },
     "@molecule/api-realtime-yjs": {
       "group": "bonds",
       "source": "packages/api/bonds/realtime/yjs",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-realtime"],
+      "dependencies": [
+        "@molecule/api-realtime"
+      ],
       "status": "unported"
     },
     "@molecule/api-recurring-schedule": {
@@ -6838,13 +8237,18 @@
           "path": "elixir/apps/molecule_core/test/recurring_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/recurring.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/recurring.ex"
+      ]
     },
     "@molecule/api-reporting": {
       "group": "core",
       "source": "packages/api/core/reporting",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -6863,7 +8267,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/reporting/database",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-database", "@molecule/api-reporting"],
+      "dependencies": [
+        "@molecule/api-database",
+        "@molecule/api-reporting"
+      ],
       "status": "unported"
     },
     "@molecule/api-reputation": {
@@ -6890,7 +8297,10 @@
         "@molecule/api-utilities-validation"
       ],
       "status": "partial",
-      "pendingPublication": { "source": "1.7.0", "npm": "1.6.0" },
+      "pendingPublication": {
+        "source": "1.7.0",
+        "npm": "1.6.0"
+      },
       "evidence": [
         {
           "mode": "contract",
@@ -6981,7 +8391,11 @@
       "group": "resources",
       "source": "packages/api/resources/ai-models",
       "version": "1.26.0",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n",
+        "@molecule/api-resource"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -7149,7 +8563,10 @@
       "group": "resources",
       "source": "packages/api/resources/device-auth-token",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-database", "@molecule/api-resource"],
+      "dependencies": [
+        "@molecule/api-database",
+        "@molecule/api-resource"
+      ],
       "status": "unported"
     },
     "@molecule/api-resource-event-type": {
@@ -7322,7 +8739,9 @@
       "group": "resources",
       "source": "packages/api/resources/notification",
       "version": "1.0.10",
-      "dependencies": ["@molecule/api-notification-center"],
+      "dependencies": [
+        "@molecule/api-notification-center"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -7717,7 +9136,10 @@
       "group": "core",
       "source": "packages/api/core/scheduler",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -7736,28 +9158,40 @@
       "group": "bonds",
       "source": "packages/api/bonds/scheduler/cloudflare",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-scheduler"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-scheduler"
+      ],
       "status": "unported"
     },
     "@molecule/api-scheduler-default": {
       "group": "bonds",
       "source": "packages/api/bonds/scheduler/default",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-scheduler"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-scheduler"
+      ],
       "status": "unported"
     },
     "@molecule/api-scheduler-postgresql": {
       "group": "bonds",
       "source": "packages/api/bonds/scheduler/postgresql",
       "version": "1.1.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-scheduler"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-scheduler"
+      ],
       "status": "unported"
     },
     "@molecule/api-screenshots": {
       "group": "core",
       "source": "packages/api/core/screenshots",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -7776,7 +9210,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/screenshots/molecule",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-screenshots", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-screenshots",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -7796,14 +9233,20 @@
       "group": "bonds",
       "source": "packages/api/bonds/screenshots/puppeteer",
       "version": "1.2.0",
-      "dependencies": ["@molecule/api-screenshots", "@molecule/api-uptime"],
+      "dependencies": [
+        "@molecule/api-screenshots",
+        "@molecule/api-uptime"
+      ],
       "status": "unported"
     },
     "@molecule/api-search": {
       "group": "core",
       "source": "packages/api/core/search",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -7822,14 +9265,20 @@
       "group": "bonds",
       "source": "packages/api/bonds/search/elasticsearch",
       "version": "1.0.7",
-      "dependencies": ["@molecule/api-proxy-agent", "@molecule/api-search"],
+      "dependencies": [
+        "@molecule/api-proxy-agent",
+        "@molecule/api-search"
+      ],
       "status": "unported"
     },
     "@molecule/api-search-meilisearch": {
       "group": "bonds",
       "source": "packages/api/bonds/search/meilisearch",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-search", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-search",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -7852,21 +9301,31 @@
       "group": "bonds",
       "source": "packages/api/bonds/search/postgres",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-database", "@molecule/api-search"],
+      "dependencies": [
+        "@molecule/api-database",
+        "@molecule/api-search"
+      ],
       "status": "unported"
     },
     "@molecule/api-search-sqlite": {
       "group": "bonds",
       "source": "packages/api/bonds/search/sqlite",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-analytics", "@molecule/api-database", "@molecule/api-search"],
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-database",
+        "@molecule/api-search"
+      ],
       "status": "unported"
     },
     "@molecule/api-search-typesense": {
       "group": "bonds",
       "source": "packages/api/bonds/search/typesense",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-search", "@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-search",
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -7889,7 +9348,9 @@
       "group": "core",
       "source": "packages/api/core/secrets",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -7903,7 +9364,9 @@
           "path": "elixir/apps/molecule_core/test/secrets_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/secrets.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/secrets.ex"
+      ]
     },
     "@molecule/api-secrets-doppler": {
       "group": "bonds",
@@ -7943,7 +9406,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/secrets/env",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-secrets"],
+      "dependencies": [
+        "@molecule/api-secrets"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -7957,7 +9422,9 @@
           "path": "elixir/apps/molecule_core/test/env_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/env.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/env.ex"
+      ]
     },
     "@molecule/api-secrets-molecule": {
       "group": "bonds",
@@ -7991,7 +9458,10 @@
       "group": "utilities",
       "source": "packages/api/utilities/semantic-search",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-ai-embeddings", "@molecule/api-ai-vector-store"],
+      "dependencies": [
+        "@molecule/api-ai-embeddings",
+        "@molecule/api-ai-vector-store"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8000,7 +9470,9 @@
           "path": "elixir/apps/molecule_core/test/utilities_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/semantic_search.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/semantic_search.ex"
+      ]
     },
     "@molecule/api-server-default-express": {
       "group": "infrastructure",
@@ -8071,7 +9543,10 @@
       "group": "core",
       "source": "packages/api/core/shipping",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8090,7 +9565,11 @@
       "group": "bonds",
       "source": "packages/api/bonds/shipping/easypost",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-secrets", "@molecule/api-shipping"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-shipping"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8098,13 +9577,19 @@
           "case": "published EasyPost and Shippo carrier lists, unit conversion and shipment quoting"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/shipping.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/shipping.ex"
+      ]
     },
     "@molecule/api-shipping-shippo": {
       "group": "bonds",
       "source": "packages/api/bonds/shipping/shippo",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-secrets", "@molecule/api-shipping"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-shipping"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8112,13 +9597,18 @@
           "case": "published EasyPost and Shippo carrier lists, unit conversion and shipment quoting"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/shipping.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/shipping.ex"
+      ]
     },
     "@molecule/api-sitemap": {
       "group": "core",
       "source": "packages/api/core/sitemap",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8137,7 +9627,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/sitemap/xml",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-sitemap"],
+      "dependencies": [
+        "@molecule/api-sitemap"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8146,13 +9638,17 @@
           "path": "elixir/apps/molecule_core/test/publishing_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/sitemap.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/sitemap.ex"
+      ]
     },
     "@molecule/api-slug": {
       "group": "utilities",
       "source": "packages/api/utilities/slug",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-database"],
+      "dependencies": [
+        "@molecule/api-database"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8166,13 +9662,18 @@
           "path": "elixir/apps/molecule_core/test/slug_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/slug.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/slug.ex"
+      ]
     },
     "@molecule/api-sms": {
       "group": "core",
       "source": "packages/api/core/sms",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8191,7 +9692,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/sms/capture",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-activity", "@molecule/api-sms"],
+      "dependencies": [
+        "@molecule/api-activity",
+        "@molecule/api-sms"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8200,13 +9704,19 @@
           "path": "elixir/apps/molecule_core/test/capture_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/capture.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/capture.ex"
+      ]
     },
     "@molecule/api-sms-twilio": {
       "group": "bonds",
       "source": "packages/api/bonds/sms/twilio",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-logger", "@molecule/api-secrets", "@molecule/api-sms"],
+      "dependencies": [
+        "@molecule/api-logger",
+        "@molecule/api-secrets",
+        "@molecule/api-sms"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8215,13 +9725,18 @@
           "path": "elixir/apps/molecule_core/test/sms_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/sms.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/sms.ex"
+      ]
     },
     "@molecule/api-sms-vonage": {
       "group": "bonds",
       "source": "packages/api/bonds/sms/vonage",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-secrets", "@molecule/api-sms"],
+      "dependencies": [
+        "@molecule/api-secrets",
+        "@molecule/api-sms"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8230,7 +9745,9 @@
           "path": "elixir/apps/molecule_core/test/sms_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/sms.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/sms.ex"
+      ]
     },
     "@molecule/api-smtp": {
       "group": "utilities",
@@ -8274,7 +9791,9 @@
           "path": "elixir/apps/molecule_core/test/ranking_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/ranking.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/ranking.ex"
+      ]
     },
     "@molecule/api-stack-fingerprint": {
       "group": "utilities",
@@ -8289,13 +9808,17 @@
           "path": "elixir/apps/molecule_core/test/stack_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/stack.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/stack.ex"
+      ]
     },
     "@molecule/api-staging": {
       "group": "core",
       "source": "packages/api/core/staging",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8314,7 +9837,9 @@
       "group": "staging",
       "source": "packages/api/staging/docker-compose",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-staging"],
+      "dependencies": [
+        "@molecule/api-staging"
+      ],
       "status": "unported"
     },
     "@molecule/api-staging-state": {
@@ -8330,7 +9855,9 @@
           "path": "elixir/apps/molecule_core/test/utilities_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/staging_state.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/staging_state.ex"
+      ]
     },
     "@molecule/api-streak": {
       "group": "resources",
@@ -8361,7 +9888,10 @@
       "group": "core",
       "source": "packages/api/core/templating",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8380,14 +9910,18 @@
       "group": "bonds",
       "source": "packages/api/bonds/templating/handlebars",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-templating"],
+      "dependencies": [
+        "@molecule/api-templating"
+      ],
       "status": "unported"
     },
     "@molecule/api-templating-mjml": {
       "group": "bonds",
       "source": "packages/api/bonds/templating/mjml",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-templating"],
+      "dependencies": [
+        "@molecule/api-templating"
+      ],
       "status": "unported"
     },
     "@molecule/api-testing": {
@@ -8430,7 +9964,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/text-provenance/overlap",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-agent-transcript", "@molecule/api-text-provenance"],
+      "dependencies": [
+        "@molecule/api-agent-transcript",
+        "@molecule/api-text-provenance"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8439,7 +9976,9 @@
           "path": "elixir/apps/molecule_core/test/publishing_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/provenance.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provenance.ex"
+      ]
     },
     "@molecule/api-trash": {
       "group": "resources",
@@ -8458,7 +9997,10 @@
       "group": "core",
       "source": "packages/api/core/travel",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8477,7 +10019,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/travel/amadeus",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-secrets", "@molecule/api-travel"],
+      "dependencies": [
+        "@molecule/api-secrets",
+        "@molecule/api-travel"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8485,13 +10030,17 @@
           "case": "published Amadeus flights, hotels and travel search/pricing parity"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/amadeus.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/amadeus.ex"
+      ]
     },
     "@molecule/api-two-factor": {
       "group": "core",
       "source": "packages/api/core/two-factor",
       "version": "1.0.2",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8510,7 +10059,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/two-factor/otplib",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-two-factor"],
+      "dependencies": [
+        "@molecule/api-two-factor"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8519,7 +10070,9 @@
           "path": "elixir/apps/molecule_core/test/totp_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/totp.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/totp.ex"
+      ]
     },
     "@molecule/api-uploads": {
       "group": "core",
@@ -8575,7 +10128,11 @@
       "group": "bonds",
       "source": "packages/api/bonds/uploads/filesystem",
       "version": "1.2.2",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-uploads"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n",
+        "@molecule/api-uploads"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8599,7 +10156,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/uploads/mirror",
       "version": "1.1.8",
-      "dependencies": ["@molecule/api-analytics", "@molecule/api-uploads"],
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-uploads"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8653,7 +10213,9 @@
       "group": "core",
       "source": "packages/api/core/upstream-balancer",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-bond"],
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8671,7 +10233,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/upstream-balancer/default",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-upstream-balancer"],
+      "dependencies": [
+        "@molecule/api-upstream-balancer"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8680,13 +10244,18 @@
           "path": "elixir/apps/molecule_core/test/balancer_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/upstream_balancer.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/upstream_balancer.ex"
+      ]
     },
     "@molecule/api-uptime": {
       "group": "core",
       "source": "packages/api/core/uptime",
       "version": "1.1.0",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8695,13 +10264,17 @@
           "path": "elixir/apps/molecule_core/test/uptime_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/uptime.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/uptime.ex"
+      ]
     },
     "@molecule/api-uptime-fetch": {
       "group": "bonds",
       "source": "packages/api/bonds/uptime/fetch",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-uptime"],
+      "dependencies": [
+        "@molecule/api-uptime"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8719,7 +10292,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/uptime/molecule",
       "version": "1.2.0",
-      "dependencies": ["@molecule/api-secrets", "@molecule/api-uptime"],
+      "dependencies": [
+        "@molecule/api-secrets",
+        "@molecule/api-uptime"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8740,7 +10316,10 @@
       "version": "1.0.5",
       "dependencies": [],
       "status": "partial",
-      "pendingPublication": { "source": "1.0.5", "npm": "1.0.4" },
+      "pendingPublication": {
+        "source": "1.0.5",
+        "npm": "1.0.4"
+      },
       "evidence": [
         {
           "mode": "contract",
@@ -8753,13 +10332,18 @@
           "case": "main route limits, bucket overrides and RFC 9562 UUIDs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/validation.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/validation.ex"
+      ]
     },
     "@molecule/api-video-meetings": {
       "group": "core",
       "source": "packages/api/core/video-meetings",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8778,7 +10362,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/video-meetings/zoom",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-secrets", "@molecule/api-video-meetings"],
+      "dependencies": [
+        "@molecule/api-secrets",
+        "@molecule/api-video-meetings"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8786,20 +10373,27 @@
           "case": "published Zoom meetings, Daily.co rooms and LiveKit rooms/JWT tokens"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/video_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/video_bonds.ex"
+      ]
     },
     "@molecule/api-video-render": {
       "group": "utilities",
       "source": "packages/api/utilities/video-render",
       "version": "2.0.4",
-      "dependencies": ["@molecule/api-queue"],
+      "dependencies": [
+        "@molecule/api-queue"
+      ],
       "status": "unported"
     },
     "@molecule/api-video-rooms": {
       "group": "core",
       "source": "packages/api/core/video-rooms",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8818,7 +10412,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/video-rooms/daily-co",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-secrets", "@molecule/api-video-rooms"],
+      "dependencies": [
+        "@molecule/api-secrets",
+        "@molecule/api-video-rooms"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8826,13 +10423,18 @@
           "case": "published Zoom meetings, Daily.co rooms and LiveKit rooms/JWT tokens"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/video_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/video_bonds.ex"
+      ]
     },
     "@molecule/api-video-rooms-livekit": {
       "group": "bonds",
       "source": "packages/api/bonds/video-rooms/livekit",
       "version": "1.0.6",
-      "dependencies": ["@molecule/api-secrets", "@molecule/api-video-rooms"],
+      "dependencies": [
+        "@molecule/api-secrets",
+        "@molecule/api-video-rooms"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8840,7 +10442,9 @@
           "case": "published Zoom meetings, Daily.co rooms and LiveKit rooms/JWT tokens"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/video_bonds.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/video_bonds.ex"
+      ]
     },
     "@molecule/api-wallet-pass": {
       "group": "utilities",
@@ -8853,7 +10457,10 @@
       "group": "core",
       "source": "packages/api/core/wearable",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8884,7 +10491,9 @@
           "case": "published Fitbit and Oura wearable normalizers and hypnogram decoding"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/wearables.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/wearables.ex"
+      ]
     },
     "@molecule/api-wearable-oura": {
       "group": "bonds",
@@ -8903,13 +10512,18 @@
           "case": "published Fitbit and Oura wearable normalizers and hypnogram decoding"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/wearables.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/wearables.ex"
+      ]
     },
     "@molecule/api-weather": {
       "group": "core",
       "source": "packages/api/core/weather",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8928,7 +10542,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/weather/open-meteo",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-weather"],
+      "dependencies": [
+        "@molecule/api-weather"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8937,13 +10553,18 @@
           "path": "elixir/apps/molecule_core/test/weather_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/weather.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/weather.ex"
+      ]
     },
     "@molecule/api-weather-openweather": {
       "group": "bonds",
       "source": "packages/api/bonds/weather/openweather",
       "version": "1.0.3",
-      "dependencies": ["@molecule/api-secrets", "@molecule/api-weather"],
+      "dependencies": [
+        "@molecule/api-secrets",
+        "@molecule/api-weather"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8957,13 +10578,18 @@
           "case": "Sendmail reports signal termination and OpenWeather redacts API keys"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/weather.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/weather.ex"
+      ]
     },
     "@molecule/api-web-content": {
       "group": "core",
       "source": "packages/api/core/web-content",
       "version": "1.1.1",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -8982,7 +10608,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/web-content/molecule",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-secrets", "@molecule/api-web-content"],
+      "dependencies": [
+        "@molecule/api-secrets",
+        "@molecule/api-web-content"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -9001,14 +10630,20 @@
       "group": "bonds",
       "source": "packages/api/bonds/web-content/readability",
       "version": "1.2.0",
-      "dependencies": ["@molecule/api-uptime", "@molecule/api-web-content"],
+      "dependencies": [
+        "@molecule/api-uptime",
+        "@molecule/api-web-content"
+      ],
       "status": "unported"
     },
     "@molecule/api-web-search": {
       "group": "core",
       "source": "packages/api/core/web-search",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -9027,7 +10662,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/web-search/brave",
       "version": "1.1.2",
-      "dependencies": ["@molecule/api-secrets", "@molecule/api-web-search"],
+      "dependencies": [
+        "@molecule/api-secrets",
+        "@molecule/api-web-search"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -9046,7 +10684,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/web-search/molecule",
       "version": "1.1.3",
-      "dependencies": ["@molecule/api-secrets", "@molecule/api-web-search"],
+      "dependencies": [
+        "@molecule/api-secrets",
+        "@molecule/api-web-search"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -9065,7 +10706,10 @@
       "group": "core",
       "source": "packages/api/core/webhook",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -9084,7 +10728,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/webhook/capture",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-activity", "@molecule/api-webhook"],
+      "dependencies": [
+        "@molecule/api-activity",
+        "@molecule/api-webhook"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -9102,7 +10749,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/webhook/http",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-logger", "@molecule/api-webhook"],
+      "dependencies": [
+        "@molecule/api-logger",
+        "@molecule/api-webhook"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -9125,7 +10775,9 @@
       "group": "bonds",
       "source": "packages/api/bonds/webhook/queue",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-webhook"],
+      "dependencies": [
+        "@molecule/api-webhook"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -9148,7 +10800,10 @@
       "group": "core",
       "source": "packages/api/core/workflow",
       "version": "1.0.4",
-      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
       "status": "verified",
       "evidence": [
         {
@@ -9167,8 +10822,18 @@
       "group": "bonds",
       "source": "packages/api/bonds/workflow/database",
       "version": "1.0.5",
-      "dependencies": ["@molecule/api-database", "@molecule/api-i18n", "@molecule/api-workflow"],
+      "dependencies": [
+        "@molecule/api-database",
+        "@molecule/api-i18n",
+        "@molecule/api-workflow"
+      ],
       "status": "unported"
     }
+  },
+  "summary": {
+    "total": 539,
+    "verified": 413,
+    "partial": 3,
+    "unported": 123
   }
 }

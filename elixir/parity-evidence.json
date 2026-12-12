@@ -1,6 +1,8 @@
 {
   "@molecule/api-activity": {
-    "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/integrations.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -41,7 +43,9 @@
     "status": "verified"
   },
   "@molecule/api-activity-http": {
-    "implementation": ["elixir/apps/molecule_core/lib/http.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/http.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -63,6 +67,32 @@
         "mode": "contract",
         "case": "published agent-run provider resolution and public exports",
         "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-agent-runtime-claude-code": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_workflows_agents.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "4. @molecule/api-agent-runtime-claude-code matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-agent-runtime-pi": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_workflows_agents.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "5. @molecule/api-agent-runtime-pi matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
       }
     ]
   },
@@ -125,7 +155,9 @@
     "status": "verified"
   },
   "@molecule/api-agent-transcript-cline": {
-    "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -164,7 +196,9 @@
     "status": "verified"
   },
   "@molecule/api-agent-transcript-cursor": {
-    "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -189,7 +223,9 @@
     "status": "verified"
   },
   "@molecule/api-agent-transcript-markdown-chat": {
-    "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -200,7 +236,9 @@
     "status": "verified"
   },
   "@molecule/api-agent-transcript-molecule-ide": {
-    "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -268,6 +306,19 @@
       }
     ]
   },
+  "@molecule/api-ai-agents-llm": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_workflows_agents.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "3. @molecule/api-ai-agents-llm matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
   "@molecule/api-ai-alibaba": {
     "status": "verified",
     "implementation": [
@@ -323,7 +374,9 @@
     ]
   },
   "@molecule/api-ai-classification-llm": {
-    "implementation": ["elixir/apps/molecule_core/lib/language_llm.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/language_llm.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -349,7 +402,9 @@
     ]
   },
   "@molecule/api-ai-decisions-intern-decision": {
-    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/decisions.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -360,7 +415,9 @@
     "status": "verified"
   },
   "@molecule/api-ai-decisions-jeff": {
-    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/decisions.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -371,7 +428,9 @@
     "status": "verified"
   },
   "@molecule/api-ai-decisions-jev": {
-    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/decisions.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -382,7 +441,9 @@
     "status": "verified"
   },
   "@molecule/api-ai-decisions-kev": {
-    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/decisions.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -393,7 +454,9 @@
     "status": "verified"
   },
   "@molecule/api-ai-decisions-laya": {
-    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/decisions.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -404,7 +467,9 @@
     "status": "verified"
   },
   "@molecule/api-ai-decisions-liquid-d1": {
-    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/decisions.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -429,7 +494,9 @@
     "status": "verified"
   },
   "@molecule/api-ai-decisions-molecule": {
-    "implementation": ["elixir/apps/molecule_core/lib/hosted.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -501,6 +568,19 @@
       }
     ]
   },
+  "@molecule/api-ai-embeddings-embeddinggemma": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "18. @molecule/api-ai-embeddings-embeddinggemma matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
   "@molecule/api-ai-embeddings-gemini": {
     "implementation": [
       "elixir/apps/molecule_core/lib/gemini.ex",
@@ -515,6 +595,19 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-ai-embeddings-local": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "19. @molecule/api-ai-embeddings-local matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
   },
   "@molecule/api-ai-embeddings-molecule": {
     "implementation": [
@@ -574,6 +667,19 @@
       }
     ]
   },
+  "@molecule/api-ai-image-generation-minimax": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_image_gen.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "6. @molecule/api-ai-image-generation-minimax matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
   "@molecule/api-ai-image-generation-molecule": {
     "implementation": [
       "elixir/apps/molecule_core/lib/hosted_media.ex",
@@ -589,8 +695,23 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-ai-image-generation-openai": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_image_gen.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "7. @molecule/api-ai-image-generation-openai matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
   "@molecule/api-ai-image-generation-pipeline": {
-    "implementation": ["elixir/apps/molecule_core/lib/image_pipeline.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/image_pipeline.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -599,6 +720,32 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-ai-image-generation-stability": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_image_gen.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "8. @molecule/api-ai-image-generation-stability matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation-vllm-omni": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_image_gen.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "9. @molecule/api-ai-image-generation-vllm-omni matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
   },
   "@molecule/api-ai-local": {
     "implementation": [
@@ -757,6 +904,32 @@
       }
     ]
   },
+  "@molecule/api-ai-speech-audio8": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_speech_bonds.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "13. @molecule/api-ai-speech-audio8 matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-confucius4": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_speech_bonds.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "14. @molecule/api-ai-speech-confucius4 matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
   "@molecule/api-ai-speech-elevenlabs": {
     "implementation": [
       "elixir/apps/molecule_core/lib/speech.ex",
@@ -770,6 +943,19 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-ai-speech-llm": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_speech_bonds.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "15. @molecule/api-ai-speech-llm matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
   },
   "@molecule/api-ai-speech-molecule": {
     "implementation": [
@@ -786,6 +972,19 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-ai-speech-nemo-speech": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_speech_bonds.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "16. @molecule/api-ai-speech-nemo-speech matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
   "@molecule/api-ai-speech-openai": {
     "implementation": [
       "elixir/apps/molecule_core/lib/speech.ex",
@@ -799,6 +998,19 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-ai-speech-whistle": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_speech_bonds.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "17. @molecule/api-ai-speech-whistle matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
   },
   "@molecule/api-ai-summarization": {
     "status": "verified",
@@ -816,7 +1028,9 @@
     ]
   },
   "@molecule/api-ai-summarization-llm": {
-    "implementation": ["elixir/apps/molecule_core/lib/summarization.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/summarization.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -845,6 +1059,19 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-ai-tools": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_tools.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "1. @molecule/api-ai-tools matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
   "@molecule/api-ai-translation": {
     "status": "verified",
     "implementation": [
@@ -860,8 +1087,36 @@
       }
     ]
   },
+  "@molecule/api-ai-translation-amazon": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "20. @molecule/api-ai-translation-amazon matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-bergamot": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "21. @molecule/api-ai-translation-bergamot matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
   "@molecule/api-ai-translation-deepl": {
-    "implementation": ["elixir/apps/molecule_core/lib/translation.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/translation.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -872,7 +1127,9 @@
     "status": "verified"
   },
   "@molecule/api-ai-translation-google": {
-    "implementation": ["elixir/apps/molecule_core/lib/translation.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/translation.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -895,6 +1152,19 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-ai-translation-madlad": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "22. @molecule/api-ai-translation-madlad matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
   },
   "@molecule/api-ai-translation-molecule": {
     "implementation": [
@@ -928,7 +1198,9 @@
   },
   "@molecule/api-ai-vector-store-chroma": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/storage.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/storage.ex"
+    ],
     "checks": [
       {
         "mode": "local-live",
@@ -943,7 +1215,9 @@
     ]
   },
   "@molecule/api-ai-vector-store-memory": {
-    "implementation": ["elixir/apps/molecule_core/lib/vector_memory.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/vector_memory.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -977,6 +1251,19 @@
       }
     ]
   },
+  "@molecule/api-ai-vector-store-pinecone": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "23. @molecule/api-ai-vector-store-pinecone matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
   "@molecule/api-ai-video-generation": {
     "status": "verified",
     "implementation": [
@@ -989,6 +1276,58 @@
         "mode": "contract",
         "case": "published ai-video-generation provider resolution and public exports",
         "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-video-generation-kandinsky": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_video_gen.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "10. @molecule/api-ai-video-generation-kandinsky matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-video-generation-ltx": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_video_gen.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "11. @molecule/api-ai-video-generation-ltx matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-video-generation-minimax": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_video_gen.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "12. @molecule/api-ai-video-generation-minimax matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-workflow-engine": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_workflows_agents.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "2. @molecule/api-ai-workflow-engine matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
       }
     ]
   },
@@ -1052,7 +1391,9 @@
     ]
   },
   "@molecule/api-analytics-axiom": {
-    "implementation": ["elixir/apps/molecule_core/lib/axiom.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/axiom.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -1068,7 +1409,9 @@
     "status": "verified"
   },
   "@molecule/api-analytics-http": {
-    "implementation": ["elixir/apps/molecule_core/lib/analytics.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/analytics.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -1133,7 +1476,9 @@
   },
   "@molecule/api-animation-renderer": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/animation_renderer.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/animation_renderer.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/animation_renderer_test.exs",
@@ -1171,7 +1516,9 @@
     "status": "verified"
   },
   "@molecule/api-audit-file": {
-    "implementation": ["elixir/apps/molecule_core/lib/audit.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/audit.ex"
+    ],
     "checks": [
       {
         "mode": "local-live",
@@ -1183,7 +1530,9 @@
   },
   "@molecule/api-billing-routes": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_web/lib/billing_routes.ex"],
+    "implementation": [
+      "elixir/apps/molecule_web/lib/billing_routes.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_web/test/billing_routes_test.exs",
@@ -1193,7 +1542,9 @@
   },
   "@molecule/api-bond": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/bond.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1209,7 +1560,9 @@
   },
   "@molecule/api-breach-check": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/breach.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/breach.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1220,7 +1573,9 @@
   },
   "@molecule/api-cache": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/cache.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/cache.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1272,7 +1627,9 @@
   },
   "@molecule/api-cache-memory": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/cache/memory.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/cache/memory.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1328,7 +1685,9 @@
   },
   "@molecule/api-calendar-google": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/calendars.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/calendars.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/calendars_test.exs",
@@ -1338,7 +1697,9 @@
   },
   "@molecule/api-calendar-microsoft": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/calendars.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/calendars.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/calendars_test.exs",
@@ -1362,7 +1723,9 @@
     ]
   },
   "@molecule/api-channel-capture": {
-    "implementation": ["elixir/apps/molecule_core/lib/capture.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/capture.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1374,7 +1737,9 @@
   },
   "@molecule/api-channel-discord": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/channels.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/channels.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/channels_test.exs",
@@ -1384,7 +1749,9 @@
   },
   "@molecule/api-channel-messenger": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/channels.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/channels.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/channels_test.exs",
@@ -1394,7 +1761,9 @@
   },
   "@molecule/api-channel-slack": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/channels.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/channels.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/channels_test.exs",
@@ -1404,7 +1773,9 @@
   },
   "@molecule/api-channel-telegram": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/channels.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/channels.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/channels_test.exs",
@@ -1414,7 +1785,9 @@
   },
   "@molecule/api-channel-whatsapp": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/channels.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/channels.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/channels_test.exs",
@@ -1466,7 +1839,9 @@
     ]
   },
   "@molecule/api-config": {
-    "implementation": ["elixir/apps/molecule_core/lib/config.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/config.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1477,7 +1852,9 @@
     "status": "verified"
   },
   "@molecule/api-config-env": {
-    "implementation": ["elixir/apps/molecule_core/lib/config.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/config.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1724,7 +2101,9 @@
     ]
   },
   "@molecule/api-deploy-target": {
-    "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/integrations.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1780,7 +2159,9 @@
     ]
   },
   "@molecule/api-drug-database-rxnorm": {
-    "implementation": ["elixir/apps/molecule_core/lib/lookups.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/lookups.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -1791,7 +2172,9 @@
     "status": "verified"
   },
   "@molecule/api-email-templates": {
-    "implementation": ["elixir/apps/molecule_core/lib/email_templates.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/email_templates.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1803,7 +2186,9 @@
   },
   "@molecule/api-emails": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/services.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -1818,7 +2203,9 @@
     ]
   },
   "@molecule/api-emails-capture": {
-    "implementation": ["elixir/apps/molecule_core/lib/capture.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/capture.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1844,7 +2231,9 @@
   },
   "@molecule/api-emails-inbound-agentmail": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/emails_inbound.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/emails_inbound.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
@@ -1854,7 +2243,9 @@
   },
   "@molecule/api-emails-inbound-mailgun": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/emails_inbound.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/emails_inbound.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
@@ -1864,7 +2255,9 @@
   },
   "@molecule/api-emails-inbound-ses": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/emails_inbound.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/emails_inbound.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
@@ -1932,7 +2325,9 @@
     ]
   },
   "@molecule/api-emails-sendmail": {
-    "implementation": ["elixir/apps/molecule_core/lib/sendmail.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/sendmail.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1949,7 +2344,9 @@
   },
   "@molecule/api-emails-ses": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/emails_inbound.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/emails_inbound.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
@@ -1986,7 +2383,9 @@
     "status": "verified"
   },
   "@molecule/api-encryption-webcrypto": {
-    "implementation": ["elixir/apps/molecule_core/lib/aes.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/aes.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1997,7 +2396,9 @@
     "status": "verified"
   },
   "@molecule/api-entitlements": {
-    "implementation": ["elixir/apps/molecule_core/lib/entitlements.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/entitlements.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2099,7 +2500,9 @@
   },
   "@molecule/api-error-tracking-sentry": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/misc_http_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/misc_http_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
@@ -2124,7 +2527,9 @@
   },
   "@molecule/api-esign-hellosign": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/misc_http_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/misc_http_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
@@ -2133,7 +2538,9 @@
     ]
   },
   "@molecule/api-external-auth": {
-    "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/integrations.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2187,7 +2594,9 @@
     "status": "verified"
   },
   "@molecule/api-feed-podcast": {
-    "implementation": ["elixir/apps/molecule_core/lib/podcast.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/podcast.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2243,7 +2652,9 @@
   },
   "@molecule/api-flights-amadeus": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/amadeus.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/amadeus.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
@@ -2381,7 +2792,9 @@
     "status": "verified"
   },
   "@molecule/api-git-provider": {
-    "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/integrations.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2392,7 +2805,9 @@
     "status": "verified"
   },
   "@molecule/api-git-provider-gitea": {
-    "implementation": ["elixir/apps/molecule_core/lib/forge.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/forge.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -2403,7 +2818,9 @@
     "status": "verified"
   },
   "@molecule/api-git-provider-github": {
-    "implementation": ["elixir/apps/molecule_core/lib/forge.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/forge.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -2414,7 +2831,9 @@
     "status": "verified"
   },
   "@molecule/api-git-provider-gitlab": {
-    "implementation": ["elixir/apps/molecule_core/lib/forge.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/forge.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -2425,7 +2844,9 @@
     "status": "verified"
   },
   "@molecule/api-git-provider-smolforge": {
-    "implementation": ["elixir/apps/molecule_core/lib/forge.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/forge.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -2452,7 +2873,9 @@
   },
   "@molecule/api-hotels-amadeus": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/amadeus.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/amadeus.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
@@ -2461,7 +2884,9 @@
     ]
   },
   "@molecule/api-http": {
-    "implementation": ["elixir/apps/molecule_core/lib/http.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/http.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -2472,7 +2897,9 @@
     "status": "verified"
   },
   "@molecule/api-http-axios": {
-    "implementation": ["elixir/apps/molecule_core/lib/http.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/http.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -2488,7 +2915,9 @@
     "status": "verified"
   },
   "@molecule/api-http-fetch": {
-    "implementation": ["elixir/apps/molecule_core/lib/http.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/http.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -2500,7 +2929,9 @@
   },
   "@molecule/api-http-relay": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/misc_http_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/misc_http_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
@@ -2705,7 +3136,9 @@
   },
   "@molecule/api-kyc-stripe-identity": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/misc_http_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/misc_http_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
@@ -2714,7 +3147,9 @@
     ]
   },
   "@molecule/api-leaderboard": {
-    "implementation": ["elixir/apps/molecule_core/lib/leaderboard.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/leaderboard.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3244,7 +3679,9 @@
   },
   "@molecule/api-logger": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/logger.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/logger.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3254,7 +3691,9 @@
     ]
   },
   "@molecule/api-logger-axiom": {
-    "implementation": ["elixir/apps/molecule_core/lib/axiom.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/axiom.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -3293,7 +3732,9 @@
     "status": "verified"
   },
   "@molecule/api-logger-pino": {
-    "implementation": ["elixir/apps/molecule_core/lib/loggers.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/loggers.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3309,7 +3750,9 @@
     "status": "verified"
   },
   "@molecule/api-logger-winston": {
-    "implementation": ["elixir/apps/molecule_core/lib/loggers.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/loggers.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3340,7 +3783,9 @@
     ]
   },
   "@molecule/api-middleware-analytics": {
-    "implementation": ["elixir/apps/molecule_core/lib/request_middleware.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/request_middleware.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3423,7 +3868,9 @@
   },
   "@molecule/api-middleware-cookie-parser-express": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_web/lib/cookies.ex"],
+    "implementation": [
+      "elixir/apps/molecule_web/lib/cookies.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3504,7 +3951,9 @@
     ]
   },
   "@molecule/api-middleware-request-logging": {
-    "implementation": ["elixir/apps/molecule_core/lib/request_middleware.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/request_middleware.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3515,7 +3964,9 @@
     "status": "verified"
   },
   "@molecule/api-middleware-validation": {
-    "implementation": ["elixir/apps/molecule_core/lib/request_middleware.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/request_middleware.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3540,7 +3991,9 @@
     "status": "verified"
   },
   "@molecule/api-monitoring": {
-    "implementation": ["elixir/apps/molecule_core/lib/monitoring.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/monitoring.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3556,7 +4009,9 @@
     "status": "verified"
   },
   "@molecule/api-monitoring-default": {
-    "implementation": ["elixir/apps/molecule_core/lib/monitoring.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/monitoring.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3641,7 +4096,9 @@
     ]
   },
   "@molecule/api-notifications-slack": {
-    "implementation": ["elixir/apps/molecule_core/lib/notification_transports.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/notification_transports.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -3652,7 +4109,9 @@
     "status": "verified"
   },
   "@molecule/api-notifications-webhook": {
-    "implementation": ["elixir/apps/molecule_core/lib/notification_transports.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/notification_transports.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -3678,7 +4137,9 @@
     ]
   },
   "@molecule/api-nutrition-database-open-food-facts": {
-    "implementation": ["elixir/apps/molecule_core/lib/lookups.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/lookups.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -3689,7 +4150,9 @@
     "status": "verified"
   },
   "@molecule/api-oauth": {
-    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/oauth.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3701,7 +4164,9 @@
   },
   "@molecule/api-oauth-apple": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/oauth_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/oauth_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
@@ -3726,7 +4191,9 @@
   },
   "@molecule/api-oauth-client-generic": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/oauth_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/oauth_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
@@ -3735,7 +4202,9 @@
     ]
   },
   "@molecule/api-oauth-discord": {
-    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/oauth.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3746,7 +4215,9 @@
     "status": "verified"
   },
   "@molecule/api-oauth-facebook": {
-    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/oauth.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3757,7 +4228,9 @@
     "status": "verified"
   },
   "@molecule/api-oauth-github": {
-    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/oauth.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3768,7 +4241,9 @@
     "status": "verified"
   },
   "@molecule/api-oauth-gitlab": {
-    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/oauth.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3779,7 +4254,9 @@
     "status": "verified"
   },
   "@molecule/api-oauth-google": {
-    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/oauth.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3790,7 +4267,9 @@
     "status": "verified"
   },
   "@molecule/api-oauth-linkedin": {
-    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/oauth.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3802,7 +4281,9 @@
   },
   "@molecule/api-oauth-microsoft": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/oauth_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/oauth_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
@@ -3811,7 +4292,9 @@
     ]
   },
   "@molecule/api-oauth-slack": {
-    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/oauth.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3822,7 +4305,9 @@
     "status": "verified"
   },
   "@molecule/api-oauth-twitter": {
-    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/oauth.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3848,7 +4333,9 @@
     ]
   },
   "@molecule/api-ocr-llm": {
-    "implementation": ["elixir/apps/molecule_core/lib/ocr_llm.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ocr_llm.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -3872,6 +4359,45 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-ocr-teleocr": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "24. @molecule/api-ocr-teleocr matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ocr-tesseract": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "25. @molecule/api-ocr-tesseract matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ocr-textract": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ai_embed_translate_vector_ocr.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "26. @molecule/api-ocr-textract matches published npm contract",
+        "path": "elixir/apps/molecule_core/test/wave_b_ai_ocr_test.exs"
+      }
+    ]
   },
   "@molecule/api-paracrine": {
     "status": "verified",
@@ -3897,11 +4423,15 @@
       }
     ],
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/password.ex"]
+    "implementation": [
+      "elixir/apps/molecule_core/lib/password.ex"
+    ]
   },
   "@molecule/api-password-bcrypt": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/password.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/password.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3924,10 +4454,14 @@
       }
     ],
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/password.ex"]
+    "implementation": [
+      "elixir/apps/molecule_core/lib/password.ex"
+    ]
   },
   "@molecule/api-payments": {
-    "implementation": ["elixir/apps/molecule_core/lib/payments.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/payments.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3939,7 +4473,9 @@
   },
   "@molecule/api-payments-apple": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/payments_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/payments_billing_test.exs",
@@ -3949,7 +4485,9 @@
   },
   "@molecule/api-payments-capture": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/payments_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/payments_billing_test.exs",
@@ -3959,7 +4497,9 @@
   },
   "@molecule/api-payments-google": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/payments_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/payments_billing_test.exs",
@@ -3969,7 +4509,9 @@
   },
   "@molecule/api-payments-paypal": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/payments_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/payments_billing_test.exs",
@@ -3979,7 +4521,9 @@
   },
   "@molecule/api-payments-revenuecat": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/payments_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/payments_billing_test.exs",
@@ -3989,7 +4533,9 @@
   },
   "@molecule/api-payments-stripe": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/payments_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/payments_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/payments_billing_test.exs",
@@ -4057,7 +4603,9 @@
   },
   "@molecule/api-permissions-custom": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/permissions_custom.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/permissions_custom.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -4155,7 +4703,9 @@
     "status": "verified"
   },
   "@molecule/api-push-notifications": {
-    "implementation": ["elixir/apps/molecule_core/lib/push.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/push.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -4167,7 +4717,9 @@
   },
   "@molecule/api-push-notifications-fcm": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/push_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/push_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
@@ -4198,7 +4750,9 @@
   },
   "@molecule/api-push-notifications-web-push": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/push_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/push_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/emails_oauth_push_test.exs",
@@ -4208,7 +4762,9 @@
   },
   "@molecule/api-qr-code": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/qr_code.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/qr_code.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/qr_code_test.exs",
@@ -4218,7 +4774,9 @@
   },
   "@molecule/api-queue": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/queue.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/queue.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -4239,7 +4797,9 @@
   },
   "@molecule/api-queue-memory": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/queue.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/queue.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -4255,7 +4815,9 @@
   },
   "@molecule/api-queue-rabbitmq": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/queue.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/queue.ex"
+    ],
     "checks": [
       {
         "mode": "local-live",
@@ -4276,7 +4838,9 @@
   },
   "@molecule/api-quiz-grading": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/quiz.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/quiz.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -4287,7 +4851,9 @@
   },
   "@molecule/api-rank-score": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/ranking.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ranking.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -4297,7 +4863,9 @@
     ]
   },
   "@molecule/api-rate-limit": {
-    "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/rate_limit.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -4313,7 +4881,9 @@
     "status": "verified"
   },
   "@molecule/api-rate-limit-memory": {
-    "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/rate_limit.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -4327,10 +4897,15 @@
       }
     ],
     "status": "partial",
-    "pendingPublication": { "source": "1.1.2", "npm": "1.1.1" }
+    "pendingPublication": {
+      "source": "1.1.2",
+      "npm": "1.1.1"
+    }
   },
   "@molecule/api-rate-limit-redis": {
-    "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/rate_limit.ex"
+    ],
     "checks": [
       {
         "mode": "local-live",
@@ -4347,7 +4922,9 @@
   },
   "@molecule/api-realtime": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/realtime.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/realtime.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -4357,7 +4934,9 @@
     ]
   },
   "@molecule/api-realtime-rooms": {
-    "implementation": ["elixir/apps/molecule_core/lib/realtime_rooms.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/realtime_rooms.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -4374,7 +4953,9 @@
   },
   "@molecule/api-realtime-ws": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_web/lib/ws.ex"],
+    "implementation": [
+      "elixir/apps/molecule_web/lib/ws.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -4394,7 +4975,9 @@
     ]
   },
   "@molecule/api-recurring-schedule": {
-    "implementation": ["elixir/apps/molecule_core/lib/recurring.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/recurring.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -4454,7 +5037,10 @@
       }
     ],
     "status": "partial",
-    "pendingPublication": { "source": "1.7.0", "npm": "1.6.0" }
+    "pendingPublication": {
+      "source": "1.7.0",
+      "npm": "1.6.0"
+    }
   },
   "@molecule/api-resource-address": {
     "implementation": [
@@ -4775,7 +5361,9 @@
   },
   "@molecule/api-secrets": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/secrets.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/secrets.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -4816,7 +5404,9 @@
   },
   "@molecule/api-secrets-env": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/env.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/env.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -4850,7 +5440,9 @@
     "status": "verified"
   },
   "@molecule/api-semantic-search": {
-    "implementation": ["elixir/apps/molecule_core/lib/semantic_search.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/semantic_search.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -4877,7 +5469,9 @@
   },
   "@molecule/api-shipping-easypost": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/shipping.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/shipping.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
@@ -4887,7 +5481,9 @@
   },
   "@molecule/api-shipping-shippo": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/shipping.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/shipping.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
@@ -4911,7 +5507,9 @@
     ]
   },
   "@molecule/api-sitemap-xml": {
-    "implementation": ["elixir/apps/molecule_core/lib/sitemap.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/sitemap.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -4923,7 +5521,9 @@
   },
   "@molecule/api-slug": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/slug.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/slug.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -4953,7 +5553,9 @@
     ]
   },
   "@molecule/api-sms-capture": {
-    "implementation": ["elixir/apps/molecule_core/lib/capture.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/capture.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -4964,7 +5566,9 @@
     "status": "verified"
   },
   "@molecule/api-sms-twilio": {
-    "implementation": ["elixir/apps/molecule_core/lib/sms.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/sms.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -4975,7 +5579,9 @@
     "status": "verified"
   },
   "@molecule/api-sms-vonage": {
-    "implementation": ["elixir/apps/molecule_core/lib/sms.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/sms.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -5012,7 +5618,9 @@
   },
   "@molecule/api-spaced-repetition": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/ranking.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/ranking.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -5023,7 +5631,9 @@
   },
   "@molecule/api-stack-fingerprint": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/stack.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/stack.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -5048,7 +5658,9 @@
     ]
   },
   "@molecule/api-staging-state": {
-    "implementation": ["elixir/apps/molecule_core/lib/staging_state.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/staging_state.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -5105,7 +5717,9 @@
     ]
   },
   "@molecule/api-text-provenance-overlap": {
-    "implementation": ["elixir/apps/molecule_core/lib/provenance.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provenance.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -5132,7 +5746,9 @@
   },
   "@molecule/api-travel-amadeus": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/amadeus.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/amadeus.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
@@ -5156,7 +5772,9 @@
     ]
   },
   "@molecule/api-two-factor-otplib": {
-    "implementation": ["elixir/apps/molecule_core/lib/totp.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/totp.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -5274,7 +5892,9 @@
     "status": "verified"
   },
   "@molecule/api-upstream-balancer-default": {
-    "implementation": ["elixir/apps/molecule_core/lib/upstream_balancer.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/upstream_balancer.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -5285,7 +5905,9 @@
     "status": "verified"
   },
   "@molecule/api-uptime": {
-    "implementation": ["elixir/apps/molecule_core/lib/uptime.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/uptime.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -5325,7 +5947,9 @@
     "status": "verified"
   },
   "@molecule/api-utilities-validation": {
-    "implementation": ["elixir/apps/molecule_core/lib/validation.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/validation.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -5339,7 +5963,10 @@
       }
     ],
     "status": "partial",
-    "pendingPublication": { "source": "1.0.5", "npm": "1.0.4" }
+    "pendingPublication": {
+      "source": "1.0.5",
+      "npm": "1.0.4"
+    }
   },
   "@molecule/api-video-meetings": {
     "status": "verified",
@@ -5358,7 +5985,9 @@
   },
   "@molecule/api-video-meetings-zoom": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/video_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/video_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
@@ -5383,7 +6012,9 @@
   },
   "@molecule/api-video-rooms-daily-co": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/video_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/video_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
@@ -5393,7 +6024,9 @@
   },
   "@molecule/api-video-rooms-livekit": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/video_bonds.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/video_bonds.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
@@ -5417,7 +6050,9 @@
   },
   "@molecule/api-wearable-fitbit": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/wearables.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/wearables.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
@@ -5427,7 +6062,9 @@
   },
   "@molecule/api-wearable-oura": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/wearables.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/wearables.ex"
+    ],
     "checks": [
       {
         "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
@@ -5452,7 +6089,9 @@
   },
   "@molecule/api-weather-open-meteo": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/weather.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/weather.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
@@ -5463,7 +6102,9 @@
   },
   "@molecule/api-weather-openweather": {
     "status": "verified",
-    "implementation": ["elixir/apps/molecule_core/lib/weather.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/weather.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",

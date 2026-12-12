@@ -5,7 +5,7 @@ defmodule Molecule.Cache.Memcached do
   require Logger
 
   @default_timeout 3000
-  @version_ttl_ms 30_000
+  @default_version_ttl_ms 0
   @default_max_value 67_108_864
 
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
@@ -35,6 +35,7 @@ defmodule Molecule.Cache.Memcached do
       ring: Ketama.new(servers(opts)),
       namespace: validate!(Keyword.get(opts, :key_prefix, "molecule:"), 128),
       timeout: Keyword.get(opts, :timeout, @default_timeout),
+      version_ttl_ms: Keyword.get(opts, :version_ttl_ms, @default_version_ttl_ms),
       max_value: Keyword.get(opts, :max_value, @default_max_value),
       version_cache: nil,
       sockets: %{}
@@ -251,7 +252,8 @@ defmodule Molecule.Cache.Memcached do
     now = System.monotonic_time(:millisecond)
 
     case state.version_cache do
-      {ver, fetched_at} when now - fetched_at < @version_ttl_ms ->
+      {ver, fetched_at}
+      when state.version_ttl_ms > 0 and now - fetched_at < state.version_ttl_ms ->
         {ver, state}
 
       _ ->
@@ -409,13 +411,26 @@ defmodule Molecule.Cache.Memcached do
     end
   end
 
+  defp escape_wire(value) do
+    value
+    |> String.replace("\r", <<92, 13>>)
+    |> String.replace("\n", <<92, 10>>)
+  end
+
+  defp unescape_wire(value) do
+    value
+    |> String.replace(<<92, 10>>, "\n")
+    |> String.replace(<<92, 13>>, "\r")
+  end
+
   defp store(state, command, key, value, ttl) do
     validate!(key, 250)
+    wire = escape_wire(value)
     node = Ketama.select(state.ring, key)
 
     with_node_socket(state, node, fn fd, st ->
       :ok =
-        :gen_tcp.send(fd, ["#{command} #{key} 0 #{ttl} #{byte_size(value)}\r\n", value, "\r\n"])
+        :gen_tcp.send(fd, ["#{command} #{key} 0 #{ttl} #{byte_size(wire)}\r\n", wire, "\r\n"])
 
       case :gen_tcp.recv(fd, 0, st.timeout) do
         {:ok, "STORED\r\n"} -> {true, st}
@@ -445,7 +460,7 @@ defmodule Molecule.Cache.Memcached do
             :gen_tcp.recv(fd, len + 7, st.timeout)
 
           :ok = :inet.setopts(fd, packet: :line)
-          {{:ok, value}, st}
+          {{:ok, unescape_wire(value)}, st}
       end
     end)
   end
@@ -471,7 +486,7 @@ defmodule Molecule.Cache.Memcached do
         :ok = :inet.setopts(fd, packet: :raw)
         {:ok, <<value::binary-size(len), "\r\n">>} = :gen_tcp.recv(fd, len + 2, st.timeout)
         :ok = :inet.setopts(fd, packet: :line)
-        collect_multi(fd, st, Map.put(acc, key, value))
+        collect_multi(fd, st, Map.put(acc, key, unescape_wire(value)))
     end
   end
 

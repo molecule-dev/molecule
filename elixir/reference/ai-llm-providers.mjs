@@ -29,7 +29,10 @@ async function collect(iter) {
   for await (const ev of iter) {
     if (ev.type === 'done' && ev.provider) {
       const { requestId, ...rest } = ev.provider
-      out.push({ ...ev, provider: { ...rest, hasRequestId: typeof requestId === 'string' && requestId.length > 0 } })
+      out.push({
+        ...ev,
+        provider: { ...rest, hasRequestId: typeof requestId === 'string' && requestId.length > 0 },
+      })
     } else {
       out.push(ev)
     }
@@ -43,7 +46,11 @@ const results = {}
 {
   let captured
   globalThis.fetch = async (url, init) => {
-    captured = { url: String(url), body: JSON.parse(init.body), beta: init.headers['anthropic-beta'] }
+    captured = {
+      url: String(url),
+      body: JSON.parse(init.body),
+      beta: init.headers['anthropic-beta'],
+    }
     return sseResponse([
       'event: message_start',
       'data: {"type":"message_start","message":{"id":"msg_1","model":"claude-opus-5-5","usage":{"input_tokens":10,"cache_creation_input_tokens":4,"cache_read_input_tokens":6}}}',
@@ -79,12 +86,20 @@ const results = {}
     p.chat({
       messages: [
         { role: 'user', content: 'hi' },
-        { role: 'assistant', content: [{ type: 'tool_use', id: 'call.with:bad/chars', name: 'lookup', input: {} }] },
-        { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'call.with:bad/chars', content: 'ok' }] },
+        {
+          role: 'assistant',
+          content: [{ type: 'tool_use', id: 'call.with:bad/chars', name: 'lookup', input: {} }],
+        },
+        {
+          role: 'user',
+          content: [{ type: 'tool_result', tool_use_id: 'call.with:bad/chars', content: 'ok' }],
+        },
       ],
       system: 'sys',
       thinking: { type: 'enabled', budgetTokens: 2048 },
-      tools: [{ name: 'lookup', description: 'desc', parameters: { type: 'object', properties: {} } }],
+      tools: [
+        { name: 'lookup', description: 'desc', parameters: { type: 'object', properties: {} } },
+      ],
       requestId: 'req-anth-1',
     }),
   )
@@ -132,7 +147,9 @@ const results = {}
     p.chat({
       system: 'dev-prompt',
       messages: [{ role: 'user', content: 'hi' }],
-      tools: [{ name: 'calc', description: 'math', parameters: { type: 'object', properties: {} } }],
+      tools: [
+        { name: 'calc', description: 'math', parameters: { type: 'object', properties: {} } },
+      ],
       requestId: 'req-oai-1',
     }),
   )
@@ -143,7 +160,11 @@ const results = {}
 {
   let captured
   globalThis.fetch = async (url, init) => {
-    captured = { url: String(url), body: JSON.parse(init.body), keyHeader: init.headers['X-Goog-Api-Key'] }
+    captured = {
+      url: String(url),
+      body: JSON.parse(init.body),
+      keyHeader: init.headers['X-Goog-Api-Key'],
+    }
     return sseResponse([
       'data:{"responseId":"g_1","modelVersion":"gemini-4-hydrogen","candidates":[{"content":{"parts":[{"text":"hmm","thought":true},{"text":"ans"},{"functionCall":{"name":"fn","args":{"a":1}},"thoughtSignature":"AbCd1234=="}]},"groundingMetadata":{"webSearchQueries":["q1","q2"]}}],"usageMetadata":{"promptTokenCount":30,"cachedContentTokenCount":10,"candidatesTokenCount":8,"thoughtsTokenCount":5}}',
       '',
@@ -153,7 +174,15 @@ const results = {}
   const events = await collect(
     p.chat({
       system: 'gsys',
-      messages: [{ role: 'user', content: [{ type: 'text', text: 'go' }, { type: 'image', mediaType: 'image/png', data: 'AA==' }] }],
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'go' },
+            { type: 'image', mediaType: 'image/png', data: 'AA==' },
+          ],
+        },
+      ],
       thinking: { type: 'enabled', budgetTokens: 1024 },
       tools: [{ name: 'fn', description: 'd', parameters: { type: 'object', properties: {} } }],
       serverTools: [{ type: 'google_search' }],
@@ -167,7 +196,11 @@ const results = {}
 {
   let captured
   globalThis.fetch = async (url, init) => {
-    captured = { url: String(url), body: JSON.parse(init.body), auth: init.headers['Authorization'] ?? null }
+    captured = {
+      url: String(url),
+      body: JSON.parse(init.body),
+      auth: init.headers['Authorization'] ?? null,
+    }
     return Response.json({
       id: 'loc_1',
       model: 'llama3.1',
@@ -185,7 +218,9 @@ const results = {}
     }),
   )
   globalThis.fetch = async () => new Response('not found', { status: 404 })
-  const err404 = await collect(p.chat({ stream: false, messages: [{ role: 'user', content: 'hi' }] }))
+  const err404 = await collect(
+    p.chat({ stream: false, messages: [{ role: 'user', content: 'hi' }] }),
+  )
   results.local = { captured, events, err404 }
 }
 
@@ -235,7 +270,9 @@ const results = {}
       '',
     ])
   const p = createDeepSeek({ apiKey: 'dk', baseUrl: 'http://local.test' })
-  const events = await collect(p.chat({ messages: [{ role: 'user', content: 'hi' }], requestId: 'req-ds-1' }))
+  const events = await collect(
+    p.chat({ messages: [{ role: 'user', content: 'hi' }], requestId: 'req-ds-1' }),
+  )
   results.deepseek = { estimates, events }
 }
 

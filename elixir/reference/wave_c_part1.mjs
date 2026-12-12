@@ -18,7 +18,10 @@ async function withFetch(handler, fn) {
       url: typeof url === 'string' ? url : url.url,
       method: (init.method || 'GET').toUpperCase(),
       headers: Object.fromEntries(new Headers(init.headers || {}).entries()),
-      body: init.body instanceof Uint8Array ? Buffer.from(init.body).toString('utf8') : (init.body ?? null),
+      body:
+        init.body instanceof Uint8Array
+          ? Buffer.from(init.body).toString('utf8')
+          : (init.body ?? null),
     }
     calls.push(req)
     return handler(req, calls.length - 1)
@@ -96,7 +99,11 @@ const mgForm = new URLSearchParams({
   'Message-Id': '<mg-42@example.test>',
   'body-plain': 'Hi there',
   'body-html': '<p>Hi</p>',
-  'message-headers': JSON.stringify([['X-Tag', 'one'], ['X-Tag', 'two'], ['Date', 'Fri, 01 May 2026 12:00:00 +0000']]),
+  'message-headers': JSON.stringify([
+    ['X-Tag', 'one'],
+    ['X-Tag', 'two'],
+    ['Date', 'Fri, 01 May 2026 12:00:00 +0000'],
+  ]),
 }).toString()
 const mgVerified = await mailgun.verifySignature({}, mgForm)
 const mgParsed = await mailgun.parseWebhookPayload({}, mgForm)
@@ -247,7 +254,8 @@ const msIdToken = signRs256(
 oauthMicrosoft.clearJwksCache()
 const msIdClaims = await withFetch(
   async () => jsonResp(200, { keys: [rsaJwk] }),
-  () => oauthMicrosoft.verifyMicrosoftIdToken(msIdToken, { tenantId: 'common', audience: 'ms-client' }),
+  () =>
+    oauthMicrosoft.verifyMicrosoftIdToken(msIdToken, { tenantId: 'common', audience: 'ms-client' }),
 )
 const msVerify = await withFetch(
   async (req) => {
@@ -277,7 +285,14 @@ const ocCfg = {
 }
 const ocAuthUrl = ocProv.getAuthorizationUrl(ocCfg, { state: 's1', codeChallenge: 'cc1' })
 const ocTok = await withFetch(
-  async () => jsonResp(200, { access_token: 'tok-1', token_type: 'Bearer', refresh_token: 'ref-1', expires_in: 3600, scope: 'read write' }),
+  async () =>
+    jsonResp(200, {
+      access_token: 'tok-1',
+      token_type: 'Bearer',
+      refresh_token: 'ref-1',
+      expires_in: 3600,
+      scope: 'read write',
+    }),
   () => ocProv.getToken(ocCfg, 'auth-code', { codeVerifier: 'cv1' }),
 )
 
@@ -286,7 +301,13 @@ const fcmMsg = fcm.buildFcmMessage(
   'dev-tok-1',
   {
     title: 'Alert',
-    options: { body: 'Server up', image: 'https://cdn.test/i.png', data: { count: 3, ok: true }, tag: 't1', badge: '7' },
+    options: {
+      body: 'Server up',
+      image: 'https://cdn.test/i.png',
+      data: { count: 3, ok: true },
+      tag: 't1',
+      badge: '7',
+    },
   },
   { ttl: 120, urgency: 'high', topic: 'ops' },
 )

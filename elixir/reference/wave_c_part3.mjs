@@ -22,7 +22,10 @@ async function withFetch(handler, fn) {
       url: typeof url === 'string' ? url : url.url,
       method: (init.method || 'GET').toUpperCase(),
       headers: Object.fromEntries(new Headers(init.headers || {}).entries()),
-      body: init.body instanceof Uint8Array ? Buffer.from(init.body).toString('utf8') : (init.body ?? null),
+      body:
+        init.body instanceof Uint8Array
+          ? Buffer.from(init.body).toString('utf8')
+          : (init.body ?? null),
     }
     calls.push(req)
     return handler(req, calls.length - 1)
@@ -73,12 +76,18 @@ const rawFlightOffer = {
 const fp = flights.createProvider({ clientId: 'cid', clientSecret: 'csec' })
 const flRes = await withFetch(
   async (req) => {
-    if (req.url.includes('/oauth2/token')) return jsonResp(200, { access_token: 'am-tok', expires_in: 1800 })
-    if (req.url.includes('/flight-offers/pricing')) return jsonResp(200, { data: { flightOffers: [rawFlightOffer] } })
+    if (req.url.includes('/oauth2/token'))
+      return jsonResp(200, { access_token: 'am-tok', expires_in: 1800 })
+    if (req.url.includes('/flight-offers/pricing'))
+      return jsonResp(200, { data: { flightOffers: [rawFlightOffer] } })
     return jsonResp(200, { data: [rawFlightOffer] })
   },
   async () => {
-    const list = await fp.searchFlights({ origin: 'SFO', destination: 'JFK', departureDate: '2026-06-01' })
+    const list = await fp.searchFlights({
+      origin: 'SFO',
+      destination: 'JFK',
+      departureDate: '2026-06-01',
+    })
     const detail = await fp.getOffer('1')
     return { list, detail }
   },
@@ -87,7 +96,8 @@ const flRes = await withFetch(
 const hp = hotels.createProvider({ clientId: 'cid', clientSecret: 'csec' })
 const hoRes = await withFetch(
   async (req) => {
-    if (req.url.includes('/oauth2/token')) return jsonResp(200, { access_token: 'am-tok', expires_in: 1800 })
+    if (req.url.includes('/oauth2/token'))
+      return jsonResp(200, { access_token: 'am-tok', expires_in: 1800 })
     if (req.url.includes('/hotels/by-city')) {
       return jsonResp(200, {
         data: [
@@ -97,7 +107,12 @@ const hoRes = await withFetch(
             iataCode: 'NYC',
             rating: '5',
             geoCode: { latitude: 40.75, longitude: -73.98 },
-            address: { countryCode: 'US', cityName: 'New York', lines: ['1 Main St'], postalCode: '10001' },
+            address: {
+              countryCode: 'US',
+              cityName: 'New York',
+              lines: ['1 Main St'],
+              postalCode: '10001',
+            },
           },
         ],
       })
@@ -122,8 +137,17 @@ const hoRes = await withFetch(
     })
   },
   async () => {
-    const search = await hp.searchHotels({ cityCode: 'NYC', checkInDate: '2026-06-01', checkOutDate: '2026-06-03', adults: 2 })
-    const offers = await hp.getHotelOffers('H1', { checkInDate: '2026-06-01', checkOutDate: '2026-06-03', adults: 2 })
+    const search = await hp.searchHotels({
+      cityCode: 'NYC',
+      checkInDate: '2026-06-01',
+      checkOutDate: '2026-06-03',
+      adults: 2,
+    })
+    const offers = await hp.getHotelOffers('H1', {
+      checkInDate: '2026-06-01',
+      checkOutDate: '2026-06-03',
+      adults: 2,
+    })
     return { search, offers }
   },
 )
@@ -131,9 +155,11 @@ const hoRes = await withFetch(
 const tp = travel.createProvider({ clientId: 'cid', clientSecret: 'csec' })
 const trRes = await withFetch(
   async (req) => {
-    if (req.url.includes('/oauth2/token')) return jsonResp(200, { access_token: 'am-tok', expires_in: 1800 })
+    if (req.url.includes('/oauth2/token'))
+      return jsonResp(200, { access_token: 'am-tok', expires_in: 1800 })
     if (req.url.includes('/flight-offers')) return jsonResp(200, { data: [rawFlightOffer] })
-    if (req.url.includes('/locations/cities')) return jsonResp(200, { data: [{ geoCode: { latitude: 40.75, longitude: -73.98 } }] })
+    if (req.url.includes('/locations/cities'))
+      return jsonResp(200, { data: [{ geoCode: { latitude: 40.75, longitude: -73.98 } }] })
     if (req.url.includes('/shopping/activities')) {
       return jsonResp(200, {
         data: [
@@ -165,15 +191,40 @@ const trRes = await withFetch(
 // 4-5. Shipping (EasyPost, Shippo)
 process.env.EASYPOST_API_KEY = 'EZTK_test123'
 const epShipmentInput = {
-  from: { name: 'Sender', street1: '1 A St', city: 'SF', state: 'CA', postalCode: '94105', country: 'US' },
-  to: { name: 'Recv', street1: '2 B St', city: 'NYC', state: 'NY', postalCode: '10001', country: 'US' },
-  parcels: [{ length: 25.4, width: 12.7, height: 5.08, distanceUnit: 'cm', weight: 1, massUnit: 'kg' }],
+  from: {
+    name: 'Sender',
+    street1: '1 A St',
+    city: 'SF',
+    state: 'CA',
+    postalCode: '94105',
+    country: 'US',
+  },
+  to: {
+    name: 'Recv',
+    street1: '2 B St',
+    city: 'NYC',
+    state: 'NY',
+    postalCode: '10001',
+    country: 'US',
+  },
+  parcels: [
+    { length: 25.4, width: 12.7, height: 5.08, distanceUnit: 'cm', weight: 1, massUnit: 'kg' },
+  ],
 }
 const epRes = await withFetch(
   async () =>
     jsonResp(200, {
       id: 'shp_1',
-      rates: [{ id: 'rate_1', carrier: 'USPS', service: 'Priority', rate: '9.50', currency: 'USD', delivery_days: 2 }],
+      rates: [
+        {
+          id: 'rate_1',
+          carrier: 'USPS',
+          service: 'Priority',
+          rate: '9.50',
+          currency: 'USD',
+          delivery_days: 2,
+        },
+      ],
     }),
   () => easypost.createShipment(epShipmentInput),
 )
@@ -232,21 +283,43 @@ const dailyProv = daily.createProvider({
       config: { max_participants: 10, enable_recording: 'cloud' },
     }),
 })
-const dailyRoom = await dailyProv.createRoom({ name: 'standup', privacy: 'private', maxParticipants: 10, recording: true })
+const dailyRoom = await dailyProv.createRoom({
+  name: 'standup',
+  privacy: 'private',
+  maxParticipants: 10,
+  recording: true,
+})
 
-const lkProv = livekit.createProvider({ host: 'wss://lk.example.test', apiKey: 'lk-key', apiSecret: 'lk-secret-12345678901234567890123456789012' })
+const lkProv = livekit.createProvider({
+  host: 'wss://lk.example.test',
+  apiKey: 'lk-key',
+  apiSecret: 'lk-secret-00000000000000000000000000000000',
+})
 const lkToken = await lkProv.createMeetingToken('room-a', { userName: 'alice', isOwner: true })
 
 // 9-10. Wearables (Fitbit, Oura)
-const fitbitAct = fitbit.fromFitbitActivity(
-  '2026-05-01',
-  { summary: { steps: 8500, caloriesOut: 2200, distances: [{ activity: 'total', distance: 6.4 }], fairlyActiveMinutes: 20, veryActiveMinutes: 15, lightlyActiveMinutes: 45, floors: 10, restingHeartRate: 58 } },
-)
+const fitbitAct = fitbit.fromFitbitActivity('2026-05-01', {
+  summary: {
+    steps: 8500,
+    caloriesOut: 2200,
+    distances: [{ activity: 'total', distance: 6.4 }],
+    fairlyActiveMinutes: 20,
+    veryActiveMinutes: 15,
+    lightlyActiveMinutes: 45,
+    floors: 10,
+    restingHeartRate: 58,
+  },
+})
 const ouraHypno = oura.decodeOuraHypnogram('1122334', '2026-05-01T23:00:00Z')
-const ouraAct = oura.fromOuraActivity(
-  '2026-05-01',
-  { day: '2026-05-01', steps: 9100, equivalent_walking_distance: 7200, total_calories: 2400, high_activity_time: 1200, medium_activity_time: 1800, low_activity_time: 3600 },
-)
+const ouraAct = oura.fromOuraActivity('2026-05-01', {
+  day: '2026-05-01',
+  steps: 9100,
+  equivalent_walking_distance: 7200,
+  total_calories: 2400,
+  high_activity_time: 1200,
+  medium_activity_time: 1800,
+  low_activity_time: 3600,
+})
 
 // 11-14. Misc (Sentry, HelloSign, Relay, Stripe Identity)
 delete process.env.SENTRY_DSN
@@ -263,7 +336,12 @@ const hsHash = crypto.createHmac('sha256', 'hs-test-key').update(`${hsTime}${hsT
 const hsWh = await hellosign.processWebhook(
   {},
   {
-    event: { event_time: hsTime, event_type: hsType, event_hash: hsHash, event_metadata: { related_signature_id: 'sig-1' } },
+    event: {
+      event_time: hsTime,
+      event_type: hsType,
+      event_hash: hsHash,
+      event_metadata: { related_signature_id: 'sig-1' },
+    },
     signature_request: {
       signature_request_id: 'sr-1',
       signatures: [{ signature_id: 'sig-1', signer_email_address: 'signer@example.test' }],

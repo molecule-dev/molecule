@@ -96,7 +96,8 @@ defmodule Molecule.WaveAParityTest do
     end)
 
     pid =
-      start_supervised!({Memcached, host: "127.0.0.1", port: port, key_prefix: "t:"},
+      start_supervised!(
+        {Memcached, host: "127.0.0.1", port: port, key_prefix: "t:", version_ttl_ms: 30_000},
         id: :mc_stub
       )
 

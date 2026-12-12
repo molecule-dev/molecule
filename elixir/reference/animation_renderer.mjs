@@ -72,10 +72,18 @@ const cancel = createAnimationCancelHandler()
 const callH = async (fn, req) => {
   const out = { status: null, headers: {}, json: null, buffer: null }
   await fn(req, {
-    setHeader: (k, v) => { out.headers[k] = v },
-    setStatus: (s) => { out.status = s },
-    sendBuffer: (b) => { out.buffer = b.toString('utf8') },
-    sendJson: (j) => { out.json = j },
+    setHeader: (k, v) => {
+      out.headers[k] = v
+    },
+    setStatus: (s) => {
+      out.status = s
+    },
+    sendBuffer: (b) => {
+      out.buffer = b.toString('utf8')
+    },
+    sendJson: (j) => {
+      out.json = j
+    },
   })
   return out
 }
@@ -92,12 +100,14 @@ const badBodies = [
 const validations = []
 for (const body of badBodies) validations.push(await callH(submit, { body }))
 
-console.log(JSON.stringify({
-  snapshots,
-  lottie,
-  lottieJson: lottieResult.buffer.toString('utf8'),
-  statusAfter,
-  validations,
-  missingStatus: await callH(status, { params: { id: 'nope' } }),
-  missingCancel: await callH(cancel, { params: { id: 'nope' } }),
-}))
+console.log(
+  JSON.stringify({
+    snapshots,
+    lottie,
+    lottieJson: lottieResult.buffer.toString('utf8'),
+    statusAfter,
+    validations,
+    missingStatus: await callH(status, { params: { id: 'nope' } }),
+    missingCancel: await callH(cancel, { params: { id: 'nope' } }),
+  }),
+)

@@ -306,7 +306,7 @@ defmodule Molecule.TravelShippingVideoWearableMiscTest do
     lk_opts = [
       host: "wss://lk.example.test",
       api_key: "lk-key",
-      api_secret: "lk-secret-12345678901234567890123456789012"
+      api_secret: "lk-secret-00000000000000000000000000000000"
     ]
 
     tok = LiveKit.create_meeting_token(lk_opts, "room-a", %{userName: "alice", isOwner: true})

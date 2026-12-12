@@ -34,10 +34,22 @@ const slots = computeFreeSlots(
 )
 
 // Google Calendar
-const g = createGoogle({ clientId: 'gid', clientSecret: 'gsec', apiBaseUrl: 'https://gcal.test', tokenUrl: 'https://gtok.test/token' })
+const g = createGoogle({
+  clientId: 'gid',
+  clientSecret: 'gsec',
+  apiBaseUrl: 'https://gcal.test',
+  tokenUrl: 'https://gtok.test/token',
+})
 const creds = { accessToken: 'tok1', refreshToken: 'ref1', expiresAt: Date.now() + 600_000 }
 
-queue.push({ status: 200, body: { items: [{ id: 'primary', summary: 'Main', timeZone: 'UTC', primary: true, accessRole: 'owner' }] } })
+queue.push({
+  status: 200,
+  body: {
+    items: [
+      { id: 'primary', summary: 'Main', timeZone: 'UTC', primary: true, accessRole: 'owner' },
+    ],
+  },
+})
 const gCals = await g.listCalendars(creds)
 
 queue.push({ status: 401, body: {} })
@@ -51,13 +63,19 @@ queue.push({
         summary: 'Standup',
         start: { dateTime: '2026-05-01T10:00:00Z', timeZone: 'UTC' },
         end: { dateTime: '2026-05-01T10:30:00Z', timeZone: 'UTC' },
-        attendees: [{ email: 'a@x.test', displayName: 'Ada', optional: true, responseStatus: 'accepted' }],
+        attendees: [
+          { email: 'a@x.test', displayName: 'Ada', optional: true, responseStatus: 'accepted' },
+        ],
         status: 'confirmed',
       },
     ],
   },
 })
-const gEvents = await g.listEvents(creds, 'primary', { timeMin: '2026-05-01T00:00:00Z', timeMax: '2026-05-02T00:00:00Z', maxResults: 10 })
+const gEvents = await g.listEvents(creds, 'primary', {
+  timeMin: '2026-05-01T00:00:00Z',
+  timeMax: '2026-05-02T00:00:00Z',
+  maxResults: 10,
+})
 
 queue.push({
   status: 200,
@@ -68,20 +86,39 @@ queue.push({
     end: { date: '2026-05-06' },
   },
 })
-const gCreated = await g.createEvent(creds, 'primary', { summary: 'Holiday', start: '2026-05-05', end: '2026-05-06', allDay: true })
+const gCreated = await g.createEvent(creds, 'primary', {
+  summary: 'Holiday',
+  start: '2026-05-05',
+  end: '2026-05-06',
+  allDay: true,
+})
 
 queue.push({
   status: 200,
   body: {
-    calendars: { primary: { busy: [{ start: '2026-05-01T10:00:00Z', end: '2026-05-01T11:00:00Z' }] } },
+    calendars: {
+      primary: { busy: [{ start: '2026-05-01T10:00:00Z', end: '2026-05-01T11:00:00Z' }] },
+    },
   },
 })
-const gFree = await g.findFreeSlots(creds, ['primary'], { timeMin: '2026-05-01T09:00:00Z', timeMax: '2026-05-01T12:00:00Z', durationMinutes: 60 })
+const gFree = await g.findFreeSlots(creds, ['primary'], {
+  timeMin: '2026-05-01T09:00:00Z',
+  timeMax: '2026-05-01T12:00:00Z',
+  durationMinutes: 60,
+})
 const gCalls = calls.splice(0)
 
 // Microsoft Calendar
-const m = createMicrosoft({ clientId: 'mid', clientSecret: 'msec', apiBaseUrl: 'https://mcal.test', tokenUrl: 'https://mtok.test/token' })
-queue.push({ status: 200, body: { value: [{ id: 'cal1', name: 'Work', isDefaultCalendar: true, canEdit: true }] } })
+const m = createMicrosoft({
+  clientId: 'mid',
+  clientSecret: 'msec',
+  apiBaseUrl: 'https://mcal.test',
+  tokenUrl: 'https://mtok.test/token',
+})
+queue.push({
+  status: 200,
+  body: { value: [{ id: 'cal1', name: 'Work', isDefaultCalendar: true, canEdit: true }] },
+})
 const mCals = await m.listCalendars(creds)
 
 queue.push({
@@ -97,12 +134,22 @@ queue.push({
         end: { dateTime: '2026-05-01T10:30:00', timeZone: 'UTC' },
         isAllDay: false,
         showAs: 'busy',
-        attendees: [{ type: 'optional', emailAddress: { address: 'b@x.test', name: 'Bob' }, status: { response: 'accepted' } }],
+        attendees: [
+          {
+            type: 'optional',
+            emailAddress: { address: 'b@x.test', name: 'Bob' },
+            status: { response: 'accepted' },
+          },
+        ],
       },
     ],
   },
 })
-const mEvents = await m.listEvents(creds, 'cal1', { timeMin: '2026-05-01T00:00:00Z', timeMax: '2026-05-02T00:00:00Z', orderBy: 'updated' })
+const mEvents = await m.listEvents(creds, 'cal1', {
+  timeMin: '2026-05-01T00:00:00Z',
+  timeMax: '2026-05-02T00:00:00Z',
+  orderBy: 'updated',
+})
 
 queue.push({
   status: 200,
@@ -111,19 +158,33 @@ queue.push({
       {
         scheduleId: 'cal1',
         scheduleItems: [
-          { status: 'free', start: { dateTime: '2026-05-01T09:00:00', timeZone: 'UTC' }, end: { dateTime: '2026-05-01T09:30:00', timeZone: 'UTC' } },
-          { status: 'busy', start: { dateTime: '2026-05-01T10:00:00', timeZone: 'UTC' }, end: { dateTime: '2026-05-01T11:00:00', timeZone: 'UTC' } },
+          {
+            status: 'free',
+            start: { dateTime: '2026-05-01T09:00:00', timeZone: 'UTC' },
+            end: { dateTime: '2026-05-01T09:30:00', timeZone: 'UTC' },
+          },
+          {
+            status: 'busy',
+            start: { dateTime: '2026-05-01T10:00:00', timeZone: 'UTC' },
+            end: { dateTime: '2026-05-01T11:00:00', timeZone: 'UTC' },
+          },
         ],
       },
     ],
   },
 })
-const mFree = await m.findFreeSlots(creds, ['cal1'], { timeMin: '2026-05-01T09:00:00Z', timeMax: '2026-05-01T12:00:00Z', durationMinutes: 60 })
+const mFree = await m.findFreeSlots(creds, ['cal1'], {
+  timeMin: '2026-05-01T09:00:00Z',
+  timeMax: '2026-05-01T12:00:00Z',
+  durationMinutes: 60,
+})
 const mCalls = calls.splice(0)
 
 globalThis.fetch = realFetch
-console.log(JSON.stringify({
-  slots,
-  google: { cals: gCals, events: gEvents, created: gCreated, free: gFree, calls: gCalls },
-  microsoft: { cals: mCals, events: mEvents, free: mFree, calls: mCalls },
-}))
+console.log(
+  JSON.stringify({
+    slots,
+    google: { cals: gCals, events: gEvents, created: gCreated, free: gFree, calls: gCalls },
+    microsoft: { cals: mCals, events: mEvents, free: mFree, calls: mCalls },
+  }),
+)
