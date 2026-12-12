@@ -153,7 +153,16 @@
       "version": "1.0.2",
       "digest": "7b275d57e978b47d9f1f1f2a8da66151bbd47cddc0ce9fa7ec6d0968b576ab51",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/agent-transcript-aider/src/Providers/AiderTranscript.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TranscriptTest.php",
+          "case": "test_aider"
+        }
+      ],
+      "composer": "molecule/api-agent-transcript-aider"
     },
     "@molecule/api-agent-transcript-autodetect": {
       "group": "bonds",
@@ -198,7 +207,16 @@
       "version": "1.0.2",
       "digest": "4ed0cd42c59499c06c04fd4395744af5a8ef76500e422637fd13778714cdd4b8",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/agent-transcript-codex/src/Providers/CodexTranscript.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TranscriptTest.php",
+          "case": "test_codex"
+        }
+      ],
+      "composer": "molecule/api-agent-transcript-codex"
     },
     "@molecule/api-agent-transcript-copilot-chat": {
       "group": "bonds",
@@ -214,7 +232,16 @@
       "version": "1.0.2",
       "digest": "dd88097033a24b4848811f57282142c1ec1bd433cc62dea6b247aa65df5f94db",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/agent-transcript-cursor/src/Providers/CursorTranscript.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TranscriptTest.php",
+          "case": "test_cursor"
+        }
+      ],
+      "composer": "molecule/api-agent-transcript-cursor"
     },
     "@molecule/api-agent-transcript-gemini-cli": {
       "group": "bonds",
@@ -230,7 +257,18 @@
       "version": "1.0.2",
       "digest": "32a4359d5655947c48b6aa5a6ffd13b2abb50f63431e085e07f2782a4341b6c2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/agent-transcript-markdown-chat/src/Providers/MarkdownTranscript.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TranscriptTest.php",
+          "case": "test_markdown"
+        }
+      ],
+      "composer": "molecule/api-agent-transcript-markdown-chat"
     },
     "@molecule/api-agent-transcript-molecule-ide": {
       "group": "bonds",
@@ -238,7 +276,18 @@
       "version": "1.0.2",
       "digest": "53003b6806aa1f31ef945ac880a44483b6e91dbbb172dc330ff50118f241f081",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/agent-transcript-molecule-ide/src/Providers/IdeTranscript.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TranscriptTest.php",
+          "case": "test_ide"
+        }
+      ],
+      "composer": "molecule/api-agent-transcript-molecule-ide"
     },
     "@molecule/api-agent-transcript-opencode": {
       "group": "bonds",

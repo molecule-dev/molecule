@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b227bc6b7cebfc4be2ef8142f5748ae3",
+    "content-hash": "8b7644dcd4079722d4d9cf40b75d42a6",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -2389,6 +2389,141 @@
                 "Apache-2.0"
             ],
             "description": "Reads a coding agent's session export (Claude Code, Codex, Molecule IDE) into one normalized session: turns, models and the files the agent wrote",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-agent-transcript-aider",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/agent-transcript-aider",
+                "reference": "233862a3368d0e5d0ee4d437aba7651f0c81157c"
+            },
+            "require": {
+                "molecule/api-agent-transcript": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Reads Aider's chat history file (.aider.chat.history.md) into a normalized agent session",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-agent-transcript-codex",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/agent-transcript-codex",
+                "reference": "8716b5242c816e870e575d698e1bf4fe264fe914"
+            },
+            "require": {
+                "molecule/api-agent-transcript": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Reads Codex CLI sessions — the Markdown export and the rollout .jsonl — into a normalized agent session",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-agent-transcript-cursor",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/agent-transcript-cursor",
+                "reference": "d8145a455e365651264bcc35b3c1f4aa4a5e19fa"
+            },
+            "require": {
+                "molecule/api-agent-transcript": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Reads Cursor's \"Export Chat\" Markdown into a normalized agent session",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-agent-transcript-markdown-chat",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/agent-transcript-markdown-chat",
+                "reference": "f50a147ece5ca3b27ba19336109926d3b2606bf6"
+            },
+            "require": {
+                "molecule/api-agent-transcript": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "A last-resort transcript reader for plain Markdown or text chats with clear User / Assistant speaker markers",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-agent-transcript-molecule-ide",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/agent-transcript-molecule-ide",
+                "reference": "ad6efec0bf37dfbec1b7f28b503e25b49d79d31a"
+            },
+            "require": {
+                "molecule/api-agent-transcript": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Reads a Molecule IDE conversation (its stored JSON) into a normalized agent session",
             "transport-options": {
                 "symlink": true,
                 "relative": true

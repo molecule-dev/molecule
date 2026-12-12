@@ -68,6 +68,60 @@
       }
     ]
   },
+  "@molecule/api-agent-transcript-aider": {
+    "implementation": ["php/packages/agent-transcript-aider/src/Providers/AiderTranscript.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TranscriptTest.php",
+        "case": "test_aider"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-codex": {
+    "implementation": ["php/packages/agent-transcript-codex/src/Providers/CodexTranscript.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TranscriptTest.php",
+        "case": "test_codex"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-cursor": {
+    "implementation": ["php/packages/agent-transcript-cursor/src/Providers/CursorTranscript.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TranscriptTest.php",
+        "case": "test_cursor"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-markdown-chat": {
+    "implementation": [
+      "php/packages/agent-transcript-markdown-chat/src/Providers/MarkdownTranscript.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TranscriptTest.php",
+        "case": "test_markdown"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-molecule-ide": {
+    "implementation": [
+      "php/packages/agent-transcript-molecule-ide/src/Providers/IdeTranscript.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TranscriptTest.php",
+        "case": "test_ide"
+      }
+    ]
+  },
   "@molecule/api-ai": {
     "implementation": ["php/packages/ai/src/Core/AI.php", "php/packages/ai/src/Core/NamedAI.php"],
     "checks": [
