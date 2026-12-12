@@ -96,6 +96,8 @@
     "molecule/api-fx-rates-openexchange": "^0.1",
     "molecule/api-geolocation": "^0.1",
     "molecule/api-geolocation-mapbox": "^0.1",
+    "molecule/api-geolocation-nominatim": "^0.1",
+    "molecule/api-geolocation-photon": "^0.1",
     "molecule/api-git-provider": "^0.1",
     "molecule/api-git-provider-gitea": "^0.1",
     "molecule/api-git-provider-github": "^0.1",

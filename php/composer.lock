@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9facf3086f95eab18e073cfddbde22df",
+    "content-hash": "e8348c6eccac3c8b7236cd2d2e93e547",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -4752,9 +4752,10 @@
             "dist": {
                 "type": "path",
                 "url": "packages/geolocation",
-                "reference": "3cbda20bf5c54373753a49bd053171cab7235a04"
+                "reference": "f1a6b3424ace79bd5973d69bb876812ec8fc6d2b"
             },
             "require": {
+                "guzzlehttp/guzzle": "^8.0",
                 "molecule/api-bond": "^0.1",
                 "php": "^8.4"
             },
@@ -4797,6 +4798,60 @@
                 "Apache-2.0"
             ],
             "description": "Mapbox geolocation provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-geolocation-nominatim",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/geolocation-nominatim",
+                "reference": "e835249fbea4bef1a21be7394e8034f912510a96"
+            },
+            "require": {
+                "molecule/api-geolocation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Nominatim (OpenStreetMap) geolocation provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-geolocation-photon",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/geolocation-photon",
+                "reference": "c7a1d6b1dc8fa91bcd10b1199ffaf3fd23805eec"
+            },
+            "require": {
+                "molecule/api-geolocation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Photon (OpenStreetMap) geolocation provider for molecule.dev — point it at your own instance",
             "transport-options": {
                 "symlink": true,
                 "relative": true

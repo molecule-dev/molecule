@@ -1072,6 +1072,32 @@
       }
     ]
   },
+  "@molecule/api-geolocation-nominatim": {
+    "implementation": [
+      "php/packages/geolocation-nominatim/src/Providers/Nominatim.php",
+      "php/packages/geolocation/src/Core/OsmClient.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/OsmTest.php",
+        "case": "test_nominatim"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-photon": {
+    "implementation": [
+      "php/packages/geolocation-photon/src/Providers/Photon.php",
+      "php/packages/geolocation/src/Core/OsmClient.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/OsmTest.php",
+        "case": "test_photon"
+      }
+    ]
+  },
   "@molecule/api-git-provider": {
     "implementation": ["php/packages/git-provider/src/Core/GitProvider.php"],
     "checks": [

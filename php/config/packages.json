@@ -88,6 +88,8 @@
   "@molecule/api-fx-rates-openexchange",
   "@molecule/api-geolocation",
   "@molecule/api-geolocation-mapbox",
+  "@molecule/api-geolocation-nominatim",
+  "@molecule/api-geolocation-photon",
   "@molecule/api-git-provider",
   "@molecule/api-git-provider-gitea",
   "@molecule/api-git-provider-github",
