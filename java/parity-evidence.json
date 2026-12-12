@@ -1034,6 +1034,28 @@
       }
     ]
   },
+  "@molecule/api-animation-renderer": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/MediaRenderUtilities.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedMediaRenderUtilities",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step5UtilitiesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-audio-render": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/MediaRenderUtilities.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedMediaRenderUtilities",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step5UtilitiesTest.java"
+      }
+    ]
+  },
   "@molecule/api-audit": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Audit.java"],
@@ -1238,6 +1260,17 @@
         "mode": "contract",
         "case": "calendars",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-canvas-render": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DocumentAndPassUtilities.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDocumentAndPassUtilities",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step5UtilitiesTest.java"
       }
     ]
   },
@@ -1545,6 +1578,17 @@
         "mode": "local-live",
         "case": "postgresTransactions",
         "path": "java/spring-boot/src/test/java/dev/molecule/ResourceStoreTest.java"
+      }
+    ]
+  },
+  "@molecule/api-database-remote": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/FormulaAndDataUtilities.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedFormulaAndDataUtilities",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step5UtilitiesTest.java"
       }
     ]
   },
@@ -1942,6 +1986,17 @@
       }
     ]
   },
+  "@molecule/api-export-pptx": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DocumentAndPassUtilities.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDocumentAndPassUtilities",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step5UtilitiesTest.java"
+      }
+    ]
+  },
   "@molecule/api-external-auth": {
     "status": "verified",
     "implementation": [
@@ -2043,6 +2098,17 @@
         "mode": "contract",
         "case": "publishedFlights",
         "path": "java/core/src/test/java/dev/molecule/AmadeusTest.java"
+      }
+    ]
+  },
+  "@molecule/api-formula-engine": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/FormulaAndDataUtilities.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedFormulaAndDataUtilities",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step5UtilitiesTest.java"
       }
     ]
   },
@@ -2188,6 +2254,17 @@
       }
     ]
   },
+  "@molecule/api-git-workspace": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/FormulaAndDataUtilities.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedFormulaAndDataUtilities",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step5UtilitiesTest.java"
+      }
+    ]
+  },
   "@molecule/api-hotels": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Hotels.java"],
@@ -2260,6 +2337,17 @@
       }
     ]
   },
+  "@molecule/api-image-compositor": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/MediaRenderUtilities.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedMediaRenderUtilities",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step5UtilitiesTest.java"
+      }
+    ]
+  },
   "@molecule/api-image-molecule": {
     "status": "verified",
     "implementation": [
@@ -2271,6 +2359,17 @@
         "mode": "contract",
         "case": "hostedServices",
         "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-imap": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/FormulaAndDataUtilities.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedFormulaAndDataUtilities",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step5UtilitiesTest.java"
       }
     ]
   },
@@ -3626,6 +3725,17 @@
       }
     ]
   },
+  "@molecule/api-openapi": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/FormulaAndDataUtilities.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedFormulaAndDataUtilities",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step5UtilitiesTest.java"
+      }
+    ]
+  },
   "@molecule/api-paracrine": {
     "status": "verified",
     "implementation": [
@@ -3904,6 +4014,17 @@
         "mode": "contract",
         "case": "publishedRegistries",
         "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-proxy-agent": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/FormulaAndDataUtilities.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedFormulaAndDataUtilities",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step5UtilitiesTest.java"
       }
     ]
   },
@@ -5442,6 +5563,17 @@
       }
     ]
   },
+  "@molecule/api-video-render": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/MediaRenderUtilities.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedMediaRenderUtilities",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step5UtilitiesTest.java"
+      }
+    ]
+  },
   "@molecule/api-video-rooms": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/VideoRooms.java"],
@@ -5450,6 +5582,17 @@
         "mode": "contract",
         "case": "contractVideoRooms",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-wallet-pass": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DocumentAndPassUtilities.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDocumentAndPassUtilities",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step5UtilitiesTest.java"
       }
     ]
   },

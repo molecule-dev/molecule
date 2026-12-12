@@ -269,6 +269,48 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
           BeanDefinitionBuilder.genericBeanDefinition(
               TierDefiner.class, () -> Billing::defineTiers);
       case "http" -> bound(Http.class);
+      case "formula-engine" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              FormulaAndDataUtilities.FormulaEngine.Sheet.class,
+              FormulaAndDataUtilities.FormulaEngine.Sheet::new);
+      case "openapi" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              Object.class,
+              () -> FormulaAndDataUtilities.OpenApi.defineOpenApi("Molecule API", "1.0.0"));
+      case "proxy-agent" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              Object.class, () -> FormulaAndDataUtilities.ProxyAgent.class);
+      case "database-remote" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              Object.class, () -> FormulaAndDataUtilities.RemoteDatabase.class);
+      case "git-workspace" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              Object.class, () -> FormulaAndDataUtilities.GitWorkspace.class);
+      case "imap" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              Object.class, () -> FormulaAndDataUtilities.ImapClient.class);
+      case "export-pptx" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              Object.class, () -> DocumentAndPassUtilities.ExportPptx.class);
+      case "wallet-pass" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              Object.class, () -> DocumentAndPassUtilities.WalletPass.class);
+      case "canvas-render" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              Object.class, () -> DocumentAndPassUtilities.CanvasRender.class);
+      case "image-compositor" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              Object.class, () -> MediaRenderUtilities.ImageCompositor.class);
+      case "animation-renderer" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              Object.class, () -> MediaRenderUtilities.AnimationRenderer.class);
+      case "audio-render" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              MediaRenderUtilities.AudioRender.JobStore.class,
+              MediaRenderUtilities.AudioRender.JobStore::new);
+      case "video-render" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              Object.class, () -> MediaRenderUtilities.VideoRender.class);
       default -> category(key);
     };
   }
