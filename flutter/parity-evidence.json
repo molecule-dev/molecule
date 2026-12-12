@@ -519,6 +519,81 @@
     ],
     "sourceSha256": "a42b34430b3d11b9be121839ee05d31026f57068f0408f7d0eef51458228c50a"
   },
+  "@molecule/app-annotation-pin-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/annotation.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "annotation layer converts surface positions, isolates markers and centers keyboard input"
+      },
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "annotation layer supports pixel coordinates and directional empty notes"
+      }
+    ],
+    "sourceSha256": "ab7f1178224876204bff397eeda9ed83ea08a5b433f56a5c15dc814631b7523d"
+  },
+  "@molecule/app-annotation-pin-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/annotation.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "annotation layer converts surface positions, isolates markers and centers keyboard input"
+      },
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "annotation layer supports pixel coordinates and directional empty notes"
+      }
+    ],
+    "sourceSha256": "afec4aeaee1c53166677a0e4d36eec19a7f75ab33117bbf4428aacd5eb23b9f7"
+  },
+  "@molecule/app-annotation-pin-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/annotation.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "annotation layer converts surface positions, isolates markers and centers keyboard input"
+      },
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "annotation layer supports pixel coordinates and directional empty notes"
+      }
+    ],
+    "sourceSha256": "305e72591a59de7579594787b0d6600b31c7e6f3b2fc17655287e52bb6f5b536"
+  },
+  "@molecule/app-annotation-pin-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/annotation.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "annotation layer converts surface positions, isolates markers and centers keyboard input"
+      },
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "annotation layer supports pixel coordinates and directional empty notes"
+      }
+    ],
+    "sourceSha256": "b9a04f5878e36ba2eb23c22cfec54b99474ea3f98b2ad7c501a5926efa7a415e"
+  },
+  "@molecule/app-annotation-pin-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/annotation.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "annotation layer converts surface positions, isolates markers and centers keyboard input"
+      },
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "annotation layer supports pixel coordinates and directional empty notes"
+      }
+    ],
+    "sourceSha256": "8539fbcbe6c7c6c20ac1129fac27ba8540efdee405d5a3b713b76af7305c1671"
+  },
   "@molecule/app-audio": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/audio.dart"],
@@ -3214,6 +3289,171 @@
       }
     ],
     "sourceSha256": "8894fd5ae32d0ee9375b9afab7e76443cc063482bd6476e58028da0caa97f7e9"
+  },
+  "@molecule/app-drawing-toolbar-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/editor.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "drawing toolbar selects defaults and custom vertical tools with extras"
+      }
+    ],
+    "sourceSha256": "d6e2d5127a7ab364b1a0be6c43141155a7befcb2d5450c7421e43329b2251c97"
+  },
+  "@molecule/app-drawing-toolbar-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/editor.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "drawing toolbar selects defaults and custom vertical tools with extras"
+      }
+    ],
+    "sourceSha256": "655e5982ccbb4fdb533cbd0960b72d48d32eab352f93f15a117f8749f984c996"
+  },
+  "@molecule/app-drawing-toolbar-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/editor.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "drawing toolbar selects defaults and custom vertical tools with extras"
+      }
+    ],
+    "sourceSha256": "3e96b76c202f7a643b0c74c97988d68a87b1fa63826b45a3d9969e966de5ed9c"
+  },
+  "@molecule/app-drawing-toolbar-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/editor.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "drawing toolbar selects defaults and custom vertical tools with extras"
+      }
+    ],
+    "sourceSha256": "ec3d33deb2c2b560167021d0e8930a56a4ec1f259304c5e1919c04be2060b423"
+  },
+  "@molecule/app-drawing-toolbar-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/editor.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "drawing toolbar selects defaults and custom vertical tools with extras"
+      }
+    ],
+    "sourceSha256": "f7dd451c971cec9d83b53a1bba07dd5d95493b268174b8dc7237aecc187c32a1"
+  },
+  "@molecule/app-editor-layout-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/editor.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "editor layout keeps the toolbar above the canvas and docks either side or closes"
+      }
+    ],
+    "sourceSha256": "9a3fb776a4b8ba948c8c73eaa6922e08b31058a95147fbe3b2c703eda0919459"
+  },
+  "@molecule/app-editor-layout-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/editor.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "editor layout keeps the toolbar above the canvas and docks either side or closes"
+      }
+    ],
+    "sourceSha256": "f1096fe68b4d4795e1399da5e03781cc450470beb50cd3041c059f235261d70d"
+  },
+  "@molecule/app-editor-layout-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/editor.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "editor layout keeps the toolbar above the canvas and docks either side or closes"
+      }
+    ],
+    "sourceSha256": "757efd1b3217c2ce9fd3e747ecb71a20c3fcd99d660a42f43057dc008ac41806"
+  },
+  "@molecule/app-editor-layout-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/editor.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "editor layout keeps the toolbar above the canvas and docks either side or closes"
+      }
+    ],
+    "sourceSha256": "d154133fe7c3edffc4207355b943048e8a2286f60515121a79dfed64d3e18545"
+  },
+  "@molecule/app-editor-layout-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/editor.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "editor layout keeps the toolbar above the canvas and docks either side or closes"
+      }
+    ],
+    "sourceSha256": "c3e7a836396defae0cb5469a49ff14313e231d79bdb0f3ea0aba8195448ba268"
+  },
+  "@molecule/app-editor-toolbar-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/editor.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "editor toolbar orders actions, routes links and locks disabled commands"
+      }
+    ],
+    "sourceSha256": "5c596a39884d9c5042357fc176db3487ef771ca2a230be5249a6f84678451c74"
+  },
+  "@molecule/app-editor-toolbar-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/editor.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "editor toolbar orders actions, routes links and locks disabled commands"
+      }
+    ],
+    "sourceSha256": "c34debb9927172ec8422f9d9299948c370458e30a7c8d6c5bd75212d3deef697"
+  },
+  "@molecule/app-editor-toolbar-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/editor.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "editor toolbar orders actions, routes links and locks disabled commands"
+      }
+    ],
+    "sourceSha256": "edc959c53ebcd61d4810a2e826b9aa759124d7bb5c7bfcf870b9225afea9aa56"
+  },
+  "@molecule/app-editor-toolbar-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/editor.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "editor toolbar orders actions, routes links and locks disabled commands"
+      }
+    ],
+    "sourceSha256": "3c905be216924336395195b8685adcd11415b5695edac19af2c174ea0165e0d2"
+  },
+  "@molecule/app-editor-toolbar-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/editor.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/editor_test.dart",
+        "case": "editor toolbar orders actions, routes links and locks disabled commands"
+      }
+    ],
+    "sourceSha256": "e3eb48fadb0c2702e084aefb092414da4f2183d829beac4f70e862349d037b12"
   },
   "@molecule/app-embed-snippet-angular": {
     "status": "verified",

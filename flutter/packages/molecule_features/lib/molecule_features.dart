@@ -16,3 +16,5 @@ export 'src/map_drawing.dart';
 export 'src/charts.dart';
 export 'src/markdown.dart';
 export 'src/source_view.dart';
+export 'src/editor.dart';
+export 'src/annotation.dart';
