@@ -8656,6 +8656,28 @@
     ],
     "sourceSha256": "e70a829aa8b3ee856648fd8bb68ddacb8f667b6217210fd4134a806e271b0627"
   },
+  "@molecule/app-http-axios": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_http/lib/src/axios.dart",
+      "packages/molecule_http/lib/src/client.dart",
+      "packages/molecule_http/lib/src/contract.dart",
+      "packages/molecule_http/lib/web_axios.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_http/test/axios_test.dart",
+        "case": "Axios config preserves raw bytes and headers, enforces redirect policy and rejects embedded credentials"
+      }
+    ],
+    "sourceSha256": "c161c7e033fa7559b7cb2deb3310962704f39d05cafddb424527be7df65dadd1",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_http/test/axios_chrome.dart",
+        "case": "Axios fetch adapter relays JSON and headers, preserves status, rejects redirects and aborts in-flight requests"
+      }
+    ]
+  },
   "@molecule/app-http-inspector-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/inspectors.dart"],

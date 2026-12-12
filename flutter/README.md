@@ -61,6 +61,13 @@ browser_reports="$(mktemp -d)"
   "$tmp/node_modules/.bin/playwright" install chromium --only-shell
   NODE_PATH="$tmp/node_modules" flutter test --no-pub --file-reporter="json:$browser_reports/playwright.jsonl" test/playwright_chromium.dart test/fixtures_chromium.dart test/preview_driver_chromium.dart
 )
+(
+  cd packages/molecule_http
+  tmp=$(mktemp -d)
+  version=$(node -p "require('../../../packages/app/bonds/http/axios/package.json').devDependencies.axios")
+  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "axios@$version"
+  node test/axios.mjs "$tmp/node_modules/axios" "$browser_reports/axios.jsonl"
+)
 python3 scripts/parity.py --check --browser-reports "$browser_reports"
 ```
 
@@ -370,3 +377,15 @@ a Capacitor web view. For push, pass the PushNotifications proxy's `call` and
 `listen` methods to `CapacitorPush`, the LocalNotifications proxy's `call` as
 `local` and the badge provider's `set` and `get` methods for badge access.
 The registration tests use simulated plugin events, including late arrivals.
+
+### Browser translation and HTTP adapters
+
+Load i18next in the web host before creating `I18nextTranslations` from
+`molecule_core/web_i18next.dart`. Detection additionally needs the browser
+language detector. The adapter uses the same packs as native Flutter and
+updates the document language and direction when the locale changes.
+
+For Axios, load its browser distribution and pass an `AxiosTransport` from
+`molecule_http/web_axios.dart` to `HttpClient`. The caller owns the transport
+and closes it after use. This adapter buffers response bytes. Use the standard
+streaming transport when processing large responses incrementally.

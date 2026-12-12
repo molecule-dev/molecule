@@ -3124,4 +3124,11 @@ jobs:
           npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "playwright@$version" "ws@$ws"
           "$tmp/node_modules/.bin/playwright" install chromium --only-shell
           NODE_PATH="$tmp/node_modules" flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/playwright.jsonl" test/playwright_chromium.dart test/fixtures_chromium.dart test/preview_driver_chromium.dart
+      - name: Exercise Axios status, body, redirect and abort handling
+        working-directory: flutter/packages/molecule_http
+        run: |
+          tmp=$(mktemp -d)
+          version=$(node -p "require('../../../packages/app/bonds/http/axios/package.json').devDependencies.axios")
+          npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "axios@$version"
+          node test/axios.mjs "$tmp/node_modules/axios" "$RUNNER_TEMP/browser-reports/axios.jsonl"
       - run: python3 scripts/parity.py --check --browser-reports "$RUNNER_TEMP/browser-reports"
