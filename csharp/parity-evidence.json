@@ -2757,6 +2757,40 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-realtime": {
+    "checks": [
+      {
+        "case": "PublishedRoomAndProtocolContracts",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/RealtimeTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Realtime.cs",
+      "csharp/Molecule.Core/ProviderAccess.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-realtime-ws": {
+    "checks": [
+      {
+        "case": "PublishedRoomAndProtocolContracts",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/RealtimeTests.cs"
+      },
+      {
+        "case": "CommentsAndPresenceUseAuthenticatedSessions",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/ResourceTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Realtime.cs",
+      "csharp/Molecule.Api/WebSocketRealtime.cs",
+      "csharp/Molecule.Api/Rooms.cs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-reporting": {
     "checks": [
       {

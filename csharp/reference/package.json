@@ -220,6 +220,8 @@
     "@molecule/api-rate-limit": "1.1.1",
     "@molecule/api-rate-limit-memory": "1.1.1",
     "@molecule/api-rate-limit-redis": "1.1.0",
+    "@molecule/api-realtime": "1.0.4",
+    "@molecule/api-realtime-ws": "1.0.5",
     "@molecule/api-reporting": "1.0.4",
     "@molecule/api-resource": "1.6.0",
     "@molecule/api-resource-bookmark": "1.0.8",
@@ -273,7 +275,8 @@
     "otplib": "13.5.0",
     "pg": "8.23.1",
     "pngjs": "7.0.0",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "ws": "8.23.1"
   },
   "devDependencies": {
     "prettier": "3.9.10"

@@ -68,3 +68,19 @@ For vector search, select one of `@molecule/api-ai-vector-store-memory`, `@molec
 Inject `@molecule/api-two-factor-otplib` to mount `POST /api/users/{id}/verify-two-factor`. Send `action` as `setup` to enroll, then `enable` or `disable` with a six-digit `token`. When login returns HTTP 206, repeat the login with `twoFactorToken`. With rate limiting enabled the settings endpoint permits five attempts per account per 15 minutes.
 
 The native provider uses RFC 6238, QRCoder and ASP.NET Core Data Protection. Persist the Data Protection key ring separately from the account database, share it between replicas, protect it at rest and include it in recovery procedures. Losing those keys makes existing encrypted factors unreadable. Keep QR codes, enrollment URLs and secrets out of logs.
+
+## Data access
+
+Resolve `DatabaseApi` for parameterized CRUD, presence checks for installed providers and nested `WithTransaction` calls. An exception in the outer transaction rolls back its changes. Bulk updates and deletes require a nonempty condition array. Supply an options object with a `where` array for `FindMany`. Use `ilike` for a literal substring search and `like` for an application-defined pattern.
+
+The API's SQLite and PostgreSQL registrations include this store alongside the account context. A custom host can call `services.AddMolecule().AddSqlStore(SqlDialect.MySql, connection)` for the MySQL data store. The account context still supports SQLite and PostgreSQL only. Migration translation and driver-specific pool options remain incomplete.
+
+## Realtime rooms
+
+Inject `@molecule/api-realtime-ws` to enable `/api/realtime`. A valid session is required. Set `MOLECULE_REALTIME_ORIGIN` to the exact browser origin, including its scheme and port. The scaffold denies client-initiated room joins by default. Set `MOLECULE_REALTIME_PUBLIC_ROOMS=1` only for rooms that all signed-in users may join. Register additional authorization checks through `Realtime.OnJoinRequest` before serving private data. A failed or throwing guard denies the join.
+
+The server accepts `molecule:join`, `molecule:leave` and `molecule:room-send`. The latter invokes application message handlers only for members. To deliver a message, the application calls `Broadcast` or `SendTo`. Membership and presence are local to the process.
+
+## Transcript import
+
+Inject `@molecule/api-agent-transcript-autodetect` or an individual reader such as `@molecule/api-agent-transcript-codex`. Resolve `AgentTranscriptApi` from `Molecule.Core.Delegates` and pass a JSON element with `text` and optional `fileName` to `CanReadTranscript` and `ReadTranscript`. A reader returns turn text and file changes as data. It never writes the imported paths or runs commands.

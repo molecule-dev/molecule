@@ -61,6 +61,8 @@ public static class ProviderRegistration
       }
       switch (package)
       {
+        case "@molecule/api-realtime-ws":
+          services.AddBondFactory<IRealtime>("realtime", sp => new WebSocketRealtime(sp.GetService<TimeProvider>())); break;
         case "@molecule/api-ai-anthropic":
           services.AddBondFactory<IChatProvider>("ai", sp => ActivatorUtilities.CreateInstance<Anthropic>(sp), "anthropic");
           break;

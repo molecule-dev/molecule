@@ -1716,6 +1716,38 @@
       ],
       "status": "unported"
     },
+    "@molecule/api-bonds-default-nestjs": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/bonds-default-nestjs",
+      "version": "1.0.0",
+      "sourceSha256": "3870e83eb1a05e1207d47ae9ef3cbf878a7437ff7f86bf540cff197800f76338",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-config",
+        "@molecule/api-config-env",
+        "@molecule/api-database",
+        "@molecule/api-emails",
+        "@molecule/api-emails-capture",
+        "@molecule/api-i18n",
+        "@molecule/api-jwt",
+        "@molecule/api-jwt-webcrypto",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-body-parser-nestjs",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-nestjs",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-middleware-cors-nestjs",
+        "@molecule/api-password",
+        "@molecule/api-password-scrypt",
+        "@molecule/api-rate-limit",
+        "@molecule/api-rate-limit-memory",
+        "@molecule/api-resource",
+        "@molecule/api-resource-device",
+        "@molecule/api-resource-user",
+        "@molecule/api-server-default-nestjs"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-breach-check": {
       "group": "utilities",
       "source": "packages/api/utilities/breach-check",
@@ -4239,6 +4271,19 @@
       "dependencies": ["@molecule/api-i18n", "@molecule/api-middleware-body-parser"],
       "status": "unported"
     },
+    "@molecule/api-middleware-body-parser-nestjs": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/body-parser-nestjs",
+      "version": "1.0.0",
+      "sourceSha256": "be5afaa19bd9cfd48799dd4751456101c91404099bd4bd546153c350aaa41bd2",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-i18n",
+        "@molecule/api-middleware-body-parser"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-middleware-cookie-parser": {
       "group": "middleware",
       "source": "packages/api/middleware/cookie-parser",
@@ -4271,6 +4316,14 @@
       "dependencies": ["@molecule/api-middleware-cookie-parser"],
       "status": "unported"
     },
+    "@molecule/api-middleware-cookie-parser-nestjs": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cookie-parser-nestjs",
+      "version": "1.0.0",
+      "sourceSha256": "0b0bf2fa11a6ef2923f8b3d7c037ae16a8f301cf387a1396a2e94245e78ffb45",
+      "dependencies": ["@molecule/api-middleware-cookie-parser"],
+      "status": "unported"
+    },
     "@molecule/api-middleware-cors": {
       "group": "middleware",
       "source": "packages/api/middleware/cors",
@@ -4300,6 +4353,14 @@
       "source": "packages/api/bonds/middleware/cors-hono",
       "version": "1.0.0",
       "sourceSha256": "2c6ee0bce67dae83726e0a988e954f12216636e36d1a55f5b77b6f0eee594834",
+      "dependencies": ["@molecule/api-middleware-cors"],
+      "status": "unported"
+    },
+    "@molecule/api-middleware-cors-nestjs": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cors-nestjs",
+      "version": "1.0.0",
+      "sourceSha256": "7313ae27cfda2f8a60d3852e97677bf9fd60ab18c9d9ad36072178b3ddf9e6fb",
       "dependencies": ["@molecule/api-middleware-cors"],
       "status": "unported"
     },
@@ -5708,7 +5769,18 @@
       "version": "1.0.4",
       "sourceSha256": "5a65fd64fd3a713bfb207f2a80a2ecb0a8808dae053fb9ab33bf57a1e966f342",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedRoomAndProtocolContracts",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/RealtimeTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Realtime.cs",
+        "csharp/Molecule.Core/ProviderAccess.cs"
+      ]
     },
     "@molecule/api-realtime-rooms": {
       "group": "utilities",
@@ -5740,7 +5812,24 @@
       "version": "1.0.5",
       "sourceSha256": "be5d7358fdd3d58a109345af9dec3d019f97da756aa54bc51e43ebbdf66d9a0d",
       "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedRoomAndProtocolContracts",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/RealtimeTests.cs"
+        },
+        {
+          "case": "CommentsAndPresenceUseAuthenticatedSessions",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/ResourceTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Realtime.cs",
+        "csharp/Molecule.Api/WebSocketRealtime.cs",
+        "csharp/Molecule.Api/Rooms.cs"
+      ]
     },
     "@molecule/api-realtime-yjs": {
       "group": "bonds",
@@ -6849,6 +6938,24 @@
         "@molecule/api-middleware-cookie-parser",
         "@molecule/api-middleware-cookie-parser-hono",
         "@molecule/api-middleware-cors",
+        "@molecule/api-resource"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-server-default-nestjs": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/server-default-nestjs",
+      "version": "1.0.0",
+      "sourceSha256": "8213058de694e4266ce3d12d9a29113a7451ca6151398ba444dd0faf76b25b86",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-error-tracking",
+        "@molecule/api-logger",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-nestjs",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-process-lifecycle",
         "@molecule/api-resource"
       ],
       "status": "unported"
