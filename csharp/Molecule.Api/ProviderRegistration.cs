@@ -1,0 +1,34 @@
+using Molecule.Core;
+using RabbitMQ.Client;
+using StackExchange.Redis;
+
+namespace Molecule.Api;
+
+public static class ProviderRegistration
+{
+  public static IServiceCollection AddProviders(this IServiceCollection services, IConfiguration config)
+  {
+    foreach (var package in config.GetSection("injected").Get<string[]>() ?? [])
+    {
+      switch (package)
+      {
+        case "@molecule/api-cache-memcached":
+          services.AddBond<ICache>("cache", new MemcachedCache(config["MEMCACHED_HOST"] ?? "localhost", config.GetValue("MEMCACHED_PORT", 11211)));
+          break;
+        case "@molecule/api-cache-redis":
+          services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(config["REDIS_CONNECTION"] ?? "localhost:6379"));
+          services.AddBondFactory<ICache>("cache", sp => new RedisCache(sp.GetRequiredService<IConnectionMultiplexer>()));
+          break;
+        case "@molecule/api-queue-memory":
+          services.AddBond<IMessageQueue>("queue", new MemoryQueue());
+          break;
+        case "@molecule/api-queue-rabbitmq":
+          var factory = new ConnectionFactory();
+          if (config["RABBITMQ_URL"] is string url) factory.Uri = new Uri(url);
+          services.AddBond<IMessageQueue>("queue", new RabbitQueue(factory));
+          break;
+      }
+    }
+    return services;
+  }
+}

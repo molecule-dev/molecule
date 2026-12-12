@@ -14,6 +14,14 @@ public static class BondServices
     return services;
   }
 
+  public static IServiceCollection AddBondFactory<T>(this IServiceCollection services, string category, Func<IServiceProvider, T> factory, string? name = null) where T : class
+  {
+    var key = new BondKey(category, name);
+    services.AddKeyedSingleton<T>(key, (sp, _) => factory(sp));
+    services.AddSingleton(sp => new Registration(key, sp.GetRequiredKeyedService<T>(key)));
+    return services;
+  }
+
   public static IServiceCollection AddMolecule(this IServiceCollection services)
   {
     services.AddSingleton(sp => new Bonds(sp.GetServices<Registration>()

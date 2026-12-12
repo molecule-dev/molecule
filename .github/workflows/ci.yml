@@ -755,6 +755,21 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379/tcp
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211/tcp
+      rabbitmq:
+        image: rabbitmq:3-alpine
+        ports:
+          - 5672/tcp
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -773,6 +788,13 @@ jobs:
         env:
           MOLECULE_TEST_POSTGRES: Host=127.0.0.1;Port=${{ job.services.postgres.ports[5432] }};Database=csharp_test;Username=postgres
         run: dotnet test --no-build --filter FullyQualifiedName~UserTests
+      - name: Exercise Redis, Memcached and RabbitMQ bonds
+        env:
+          MOLECULE_LIVE_SERVICES: '1'
+          MOLECULE_TEST_MEMCACHED_PORT: ${{ job.services.memcached.ports[11211] }}
+          MOLECULE_TEST_REDIS: 127.0.0.1:${{ job.services.redis.ports[6379] }}
+          MOLECULE_TEST_RABBITMQ: amqp://127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}
+        run: dotnet test --no-build --filter FullyQualifiedName~BackingServices
 
   rust-parity:
     runs-on: ubuntu-latest

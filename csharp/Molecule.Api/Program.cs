@@ -5,7 +5,7 @@ using Molecule.Core;
 var builder = WebApplication.CreateBuilder(args);
 var address = builder.Configuration["MOLECULE_LISTEN_ADDR"] ?? "127.0.0.1:4000";
 if (builder.Configuration["urls"] is null) builder.WebHost.UseUrls($"http://{address}");
-builder.Services.AddMolecule().AddDatabase(builder.Configuration);
+builder.Services.AddMolecule().AddProviders(builder.Configuration).AddDatabase(builder.Configuration);
 builder.Services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();
 builder.Services.AddScoped<Sessions>();
 builder.Services.AddSingleton(TimeProvider.System);
