@@ -111,6 +111,11 @@ public final class JdbcResourceStore extends JdbcDatabase
       case "users" -> "molecule_users";
       case "leaderboard_events" -> "molecule_leaderboard_events";
       case "leaderboard_rollups" -> "molecule_leaderboard_rollups";
+      case "notifications_preferences" -> "molecule_notification_preferences";
+      case "reputation_scores" -> "molecule_reputation_scores";
+      case "reputation_events" -> "molecule_reputation_events";
+      case "badges" -> "molecule_badges";
+      case "streaks" -> "molecule_streaks";
       case "follows" -> "molecule_follows";
       case "bookmarks" -> "molecule_bookmarks";
       case "reactions" -> "molecule_reactions";
@@ -145,6 +150,53 @@ CREATE TABLE IF NOT EXISTS molecule_follows (
 id VARCHAR(64) PRIMARY KEY, "followerId" VARCHAR(64) NOT NULL, "targetType" VARCHAR(255) NOT NULL,
 "targetId" VARCHAR(255) NOT NULL, "createdAt" VARCHAR(32) NOT NULL, "updatedAt" VARCHAR(32) NOT NULL,
 UNIQUE("followerId","targetType","targetId"))
+"""
+            + (mysql ? " COLLATE=utf8mb4_bin" : ""));
+  }
+
+  void installPreferences() {
+    db.execute(
+        """
+CREATE TABLE IF NOT EXISTS molecule_notification_preferences (
+"userId" VARCHAR(64) PRIMARY KEY, preferences TEXT NOT NULL,
+"createdAt" VARCHAR(32) NOT NULL, "updatedAt" VARCHAR(32) NOT NULL)
+"""
+            + (mysql ? " COLLATE=utf8mb4_bin" : ""));
+  }
+
+  void installReputation() {
+    String options = mysql ? " COLLATE=utf8mb4_bin" : "";
+    db.execute(
+        """
+CREATE TABLE IF NOT EXISTS molecule_reputation_scores (
+"userId" VARCHAR(64) PRIMARY KEY, score INTEGER NOT NULL, "level" INTEGER NOT NULL,
+"updatedAt" VARCHAR(32) NOT NULL)
+"""
+            + options);
+    db.execute(
+        """
+CREATE TABLE IF NOT EXISTS molecule_reputation_events (
+id VARCHAR(64) PRIMARY KEY, "userId" VARCHAR(64) NOT NULL, kind VARCHAR(64) NOT NULL,
+delta INTEGER NOT NULL, "sourceId" TEXT, metadata TEXT, "createdAt" VARCHAR(32) NOT NULL)
+"""
+            + options);
+    db.execute(
+        """
+CREATE TABLE IF NOT EXISTS molecule_badges (
+id VARCHAR(64) PRIMARY KEY, "userId" VARCHAR(64) NOT NULL, kind VARCHAR(64) NOT NULL,
+"awardedAt" VARCHAR(32) NOT NULL, UNIQUE("userId",kind))
+"""
+            + options);
+  }
+
+  void installStreaks() {
+    db.execute(
+        """
+CREATE TABLE IF NOT EXISTS molecule_streaks (
+id VARCHAR(64) PRIMARY KEY, user_id VARCHAR(64) NOT NULL, activity_kind VARCHAR(64) NOT NULL,
+current_streak INTEGER NOT NULL CHECK(current_streak>=0), longest_streak INTEGER NOT NULL CHECK(longest_streak>=current_streak),
+last_activity_date VARCHAR(32), freezes_used INTEGER NOT NULL CHECK(freezes_used>=0),
+"createdAt" VARCHAR(32) NOT NULL, "updatedAt" VARCHAR(32) NOT NULL, UNIQUE(user_id,activity_kind))
 """
             + (mysql ? " COLLATE=utf8mb4_bin" : ""));
   }

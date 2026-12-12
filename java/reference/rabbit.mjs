@@ -1,3 +1,5 @@
+import amqp from 'amqplib'
+import { setTimeout as delay } from 'node:timers/promises'
 import { createProvider } from '@molecule/api-queue-rabbitmq'
 import { strict as assert } from 'node:assert'
 const name = process.argv[2]
@@ -17,6 +19,22 @@ try {
     ]),
     ['first', 'second'],
   )
+  // The published sender uses an ordinary AMQP channel. sendBatch returning
+  // means both frames were written, not that the broker has routed both.
+  // Wait on a separate channel before checking the provider's size result.
+  const observer = await amqp.connect(process.env.RABBITMQ_URL)
+  try {
+    const channel = await observer.createChannel()
+    const deadline = performance.now() + 3000
+    let count = (await channel.checkQueue(name)).messageCount
+    while (count < 2 && performance.now() < deadline) {
+      await delay(10)
+      count = (await channel.checkQueue(name)).messageCount
+    }
+    assert.equal(count, 2)
+  } finally {
+    await observer.close()
+  }
   assert.equal(await q.size(), 2)
 } finally {
   await provider.close()

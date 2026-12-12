@@ -2476,6 +2476,21 @@
       }
     ]
   },
+  "@molecule/api-notifications-preferences": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/NotificationPreferences.java",
+      "java/spring-boot/src/main/java/dev/molecule/PreferenceRoutes.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "publishedPreferences",
+        "path": "java/spring-boot/src/test/java/dev/molecule/PreferencesTest.java"
+      }
+    ]
+  },
   "@molecule/api-notifications-slack": {
     "status": "verified",
     "implementation": [
@@ -3117,6 +3132,21 @@
       }
     ]
   },
+  "@molecule/api-reputation": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Reputation.java",
+      "java/spring-boot/src/main/java/dev/molecule/ReputationRoutes.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "publishedReputation",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ReputationTest.java"
+      }
+    ]
+  },
   "@molecule/api-resource-bookmark": {
     "status": "partial",
     "implementation": [
@@ -3501,6 +3531,21 @@
         "mode": "contract",
         "case": "publishedRegistries",
         "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-streak": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Streaks.java",
+      "java/spring-boot/src/main/java/dev/molecule/StreakRoutes.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedStreaks",
+        "path": "java/spring-boot/src/test/java/dev/molecule/StreakTest.java"
       }
     ]
   },

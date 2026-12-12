@@ -141,3 +141,11 @@ Enable `molecule.bookmarks=true` for the authenticated collection at `/api/bookm
 Enable `molecule.follows=true` for `/api/follow/{targetType}/{targetId}`, the signed-in following list, follow checks and public follower lists. The npm comparison covers 112 requests across these three resources on both PostgreSQL and SQLite.
 
 Add `@molecule/api-leaderboard` to `molecule.modules` for the `Leaderboard` bean. It uses UTC calendar windows, scoped events and competition ranking. The SQLite conformance test compares 720 computed boards and exercises repeated rollups and event deletion against the published implementation.
+
+## User preferences and reputation
+
+Enable `molecule.notifications-preferences=true` for authenticated `GET` and `PUT` at `/api/me/notification-preferences`. The session determines the owner. Updates merge boolean email, SMS, push and in-app settings per notification type. Missing settings default to enabled. The contract test runs the published handlers on PostgreSQL with their original JSONB schema and compares Spring responses with SQLite and PostgreSQL storage.
+
+Enable `molecule.reputation=true` for public reputation scores and badges under `/api/users/{id}`. Score events and badge writes are service methods. Java records the score update and event in one transaction and selects the score by `userId`. The published service calls `updateById` for subsequent events although the schema uses `userId` as its key, so repeated score updates have Java-only coverage.
+
+Enable `molecule.streak=true` for the authenticated streak and freeze endpoints. A `Streaks.Resolver` can override the default 24-hour window and freeze allowance per user and activity. Updates compare the previous streak state before writing to prevent lost updates. The contract test compares calculations, SQLite persistence and HTTP responses against the published package.

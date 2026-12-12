@@ -4546,7 +4546,19 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "publishedPreferences",
+          "path": "java/spring-boot/src/test/java/dev/molecule/PreferencesTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/NotificationPreferences.java",
+        "java/spring-boot/src/main/java/dev/molecule/PreferenceRoutes.java",
+        "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+      ]
     },
     "@molecule/api-notifications-slack": {
       "group": "bonds",
@@ -5751,7 +5763,19 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "publishedReputation",
+          "path": "java/spring-boot/src/test/java/dev/molecule/ReputationTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Reputation.java",
+        "java/spring-boot/src/main/java/dev/molecule/ReputationRoutes.java",
+        "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+      ]
     },
     "@molecule/api-resource": {
       "group": "infrastructure",
@@ -6987,7 +7011,19 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedStreaks",
+          "path": "java/spring-boot/src/test/java/dev/molecule/StreakTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Streaks.java",
+        "java/spring-boot/src/main/java/dev/molecule/StreakRoutes.java",
+        "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+      ]
     },
     "@molecule/api-templating": {
       "group": "core",
