@@ -126,13 +126,28 @@ defmodule Molecule.Analytics.PostHog do
 end
 
 defmodule Molecule.Email do
+  alias Molecule.Bond
+  def expect, do: Bond.expect("email")
+  def set_transport(provider), do: Bond.bond("email", provider)
+  def has_transport?, do: Bond.bonded?("email")
+
+  def get_transport,
+    do:
+      Bond.get("email") ||
+        raise(ArgumentError, "Email transport not configured. Call setTransport() first.")
+
+  def send_mail(message) do
+    {module, opts} = get_transport()
+    module.deliver(opts, message)
+  end
+
   @callback deliver(keyword(), map()) :: {:ok, map()} | {:error, term()}
   def deliver(%{from: from, to: to, subject: subject, text: text} = message)
       when is_binary(text) do
     if Enum.all?([from, to, subject], fn field ->
          is_binary(field) and not String.contains?(field, ["\r", "\n"])
        end) do
-      Molecule.Services.call("email", :deliver, [message])
+      send_mail(message)
     else
       {:error, :invalid_header}
     end

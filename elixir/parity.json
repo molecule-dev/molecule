@@ -6,7 +6,15 @@
       "source": "packages/api/core/activity",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published activity sink delivery and best effort warnings",
+          "path": "elixir/apps/molecule_core/test/integrations_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"]
     },
     "@molecule/api-activity-capture": {
       "group": "utilities",
@@ -1844,7 +1852,15 @@
       "source": "packages/api/core/deploy-target",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published deploy-target lookup, replacement, errors and listing",
+          "path": "elixir/apps/molecule_core/test/integrations_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"]
     },
     "@molecule/api-deploy-target-s3": {
       "group": "bonds",
@@ -1924,12 +1940,17 @@
       "source": "packages/api/core/emails",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "case": "email provider swaps preserve message contents and reject injected headers",
           "path": "elixir/apps/molecule_core/test/services_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "published emails transport selection and delegation",
+          "path": "elixir/apps/molecule_core/test/integrations_test.exs"
         }
       ],
       "implementation": ["elixir/apps/molecule_core/lib/services.ex"]
@@ -2185,7 +2206,15 @@
       "source": "packages/api/core/external-auth",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published external-auth verification and provider replacement",
+          "path": "elixir/apps/molecule_core/test/integrations_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"]
     },
     "@molecule/api-external-auth-supabase": {
       "group": "bonds",
@@ -2366,7 +2395,15 @@
       "source": "packages/api/core/git-provider",
       "version": "1.0.7",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published git-provider lookup, replacement, errors and listing",
+          "path": "elixir/apps/molecule_core/test/integrations_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"]
     },
     "@molecule/api-git-provider-gitea": {
       "group": "bonds",

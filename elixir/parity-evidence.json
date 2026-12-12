@@ -556,13 +556,18 @@
     ]
   },
   "@molecule/api-emails": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
     "checks": [
       {
         "mode": "stub-server",
         "case": "email provider swaps preserve message contents and reject injected headers",
         "path": "elixir/apps/molecule_core/test/services_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published emails transport selection and delegation",
+        "path": "elixir/apps/molecule_core/test/integrations_test.exs"
       }
     ]
   },
@@ -2159,5 +2164,49 @@
         "path": "elixir/apps/molecule_core/test/providers_test.exs"
       }
     ]
+  },
+  "@molecule/api-deploy-target": {
+    "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published deploy-target lookup, replacement, errors and listing",
+        "path": "elixir/apps/molecule_core/test/integrations_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-git-provider": {
+    "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published git-provider lookup, replacement, errors and listing",
+        "path": "elixir/apps/molecule_core/test/integrations_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-activity": {
+    "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published activity sink delivery and best effort warnings",
+        "path": "elixir/apps/molecule_core/test/integrations_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-external-auth": {
+    "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published external-auth verification and provider replacement",
+        "path": "elixir/apps/molecule_core/test/integrations_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }
