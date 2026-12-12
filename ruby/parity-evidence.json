@@ -614,13 +614,33 @@
     ]
   },
   "@molecule/api-queue-memory": {
-    "status": "partial",
-    "implementation": ["lib/molecule/providers/queue.rb"],
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/queue/memory.rb",
+      "lib/molecule/providers/queue/delivery.rb",
+      "lib/molecule/providers/queue/leases.rb",
+      "lib/molecule/providers/queue/subscription.rb"
+    ],
     "checks": [
       {
-        "mode": "contract",
-        "path": "test/live/queue_test.rb",
-        "case": "QueueTest#test_fifo"
+        "mode": "published-npm",
+        "path": "test/queue_contract_test.rb",
+        "case": "QueueContractTest#test_fifo"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/queue_contract_test.rb",
+        "case": "QueueContractTest#test_dead_letter"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/queue_contract_test.rb",
+        "case": "QueueContractTest#test_close"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/queue_contract_test.rb",
+        "case": "QueueContractTest#test_subscription"
       }
     ]
   },
@@ -1603,6 +1623,27 @@
         "mode": "published-npm",
         "path": "test/observability_test.rb",
         "case": "ObservabilityTest#test_logger"
+      }
+    ]
+  },
+  "@molecule/api-queue": {
+    "status": "verified",
+    "implementation": ["lib/molecule/queue.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/queue_contract_test.rb",
+        "case": "QueueContractTest#test_facade"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/queue_contract_test.rb",
+        "case": "QueueContractTest#test_fifo"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/queue_contract_test.rb",
+        "case": "QueueContractTest#test_subscription"
       }
     ]
   }

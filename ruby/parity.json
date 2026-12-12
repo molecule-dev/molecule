@@ -2182,7 +2182,7 @@
     "version": "1.0.6",
     "sha256": "af40cfda7db4b52ec1933749fdfa319541cdda485b0fd6696c41729f25c012c6",
     "dependencies": ["@molecule/api-bond", "@molecule/api-queue"],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-queue-rabbitmq": {
     "group": "bonds",
@@ -3290,7 +3290,7 @@
     "version": "1.1.2",
     "sha256": "f13efc2a5ca4d931ebc700d632d470d4d7b37a5171c7a3d2f1cb84439a6fda70",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-rate-limit": {
     "group": "core",

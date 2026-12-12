@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require_relative 'queue/memory'
 require 'securerandom'
 
 module Molecule
@@ -15,23 +16,6 @@ module Molecule
       def receive(queue)
         raw = pop(queue)
         JSON.parse(raw) if raw
-      end
-    end
-
-    # Process-local FIFO for development.
-    class MemoryQueue < MessageQueue
-      def initialize
-        super
-        @queues = {}
-        @mutex = Mutex.new
-      end
-
-      def publish(queue, data)
-        @mutex.synchronize { (@queues[queue] ||= []) << data }
-      end
-
-      def pop(queue)
-        @mutex.synchronize { @queues[queue]&.shift }
       end
     end
 
