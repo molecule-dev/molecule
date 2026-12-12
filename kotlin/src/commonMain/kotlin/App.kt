@@ -238,6 +238,15 @@ fun MoleculeApp(
                   }) {
                     Text(t("settings.darkMode", "Dark mode"))
                   }
+                  var showDevices by remember(account.id) { mutableStateOf(false) }
+                  TextButton({ showDevices = !showDevices }) {
+                    Text(t("settings.devices", "Devices"))
+                  }
+                  if (showDevices) {
+                    val devices = remember(auth, account.id) { auth.devices() }
+                    services.get(deviceKey)?.let { MoleculeThisDevice(it.device, it.online) }
+                    MoleculeDevicesSection(devices)
+                  }
                 }
               "/signup" ->
                 MoleculeSignupForm { username, email, password ->

@@ -1617,6 +1617,111 @@
     "sourceSha256": "28a386dd2e6bf6b6526854949df7ac986a27fc3e9b2e73977fd316589e6299f0",
     "status": "verified"
   },
+  "@molecule/app-billing-angular": {
+    "evidence": [
+      {
+        "case": "billingPostsBeforeLoginAndRefreshesOnlyAfterSuccessfulCancellation",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+        "class": "dev.molecule.BillingTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Billing.kt",
+      "src/commonMain/kotlin/BillingStatus.kt",
+      "src/commonMain/kotlin/CardGrid.kt",
+      "src/commonMain/kotlin/Auth.kt",
+      "src/commonMain/kotlin/Core.kt"
+    ],
+    "sourceSha256": "e60fd043881c4117353893890ef9c4fcaa5aee7209cb35e1ac647990fa38bd8f",
+    "status": "verified"
+  },
+  "@molecule/app-billing-react": {
+    "evidence": [
+      {
+        "case": "billingPostsBeforeLoginAndRefreshesOnlyAfterSuccessfulCancellation",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+        "class": "dev.molecule.BillingTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Billing.kt",
+      "src/commonMain/kotlin/BillingStatus.kt",
+      "src/commonMain/kotlin/CardGrid.kt",
+      "src/commonMain/kotlin/Auth.kt",
+      "src/commonMain/kotlin/Core.kt"
+    ],
+    "sourceSha256": "a671353aec3c2f70be0d704939d43f6e7bb2f144efdc2390587f6a5fb5132015",
+    "status": "verified"
+  },
+  "@molecule/app-billing-solid": {
+    "evidence": [
+      {
+        "case": "billingPostsBeforeLoginAndRefreshesOnlyAfterSuccessfulCancellation",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+        "class": "dev.molecule.BillingTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Billing.kt",
+      "src/commonMain/kotlin/BillingStatus.kt",
+      "src/commonMain/kotlin/CardGrid.kt",
+      "src/commonMain/kotlin/Auth.kt",
+      "src/commonMain/kotlin/Core.kt"
+    ],
+    "sourceSha256": "95c93e1e13c2ece5719b642d6417e206aa90789e7a6327081160f5844c85abc4",
+    "status": "verified"
+  },
+  "@molecule/app-billing-svelte": {
+    "evidence": [
+      {
+        "case": "billingPostsBeforeLoginAndRefreshesOnlyAfterSuccessfulCancellation",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+        "class": "dev.molecule.BillingTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Billing.kt",
+      "src/commonMain/kotlin/BillingStatus.kt",
+      "src/commonMain/kotlin/CardGrid.kt",
+      "src/commonMain/kotlin/Auth.kt",
+      "src/commonMain/kotlin/Core.kt"
+    ],
+    "sourceSha256": "22fda2629615ebdc48bc1b35ffdaafc798c3be0e28275d9333e3065a7798c1b6",
+    "status": "verified"
+  },
+  "@molecule/app-billing-vue": {
+    "evidence": [
+      {
+        "case": "billingPostsBeforeLoginAndRefreshesOnlyAfterSuccessfulCancellation",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+        "class": "dev.molecule.BillingTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Billing.kt",
+      "src/commonMain/kotlin/BillingStatus.kt",
+      "src/commonMain/kotlin/CardGrid.kt",
+      "src/commonMain/kotlin/Auth.kt",
+      "src/commonMain/kotlin/Core.kt"
+    ],
+    "sourceSha256": "5d8ef86581145dde7fec3d77082cb72ede0e627dfd5d3cf5047c53b72bd82578",
+    "status": "verified"
+  },
   "@molecule/app-bond": {
     "evidence": [
       {
@@ -1797,6 +1902,81 @@
       "src/commonMain/kotlin/Bonds.kt"
     ],
     "status": "partial"
+  },
+  "@molecule/app-card-grid-angular": {
+    "evidence": [
+      {
+        "case": "bentoHonorsNamedRegionsAndKeepsSpanningCardsOutOfLaterRows",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "cardGridCollapsesAtNarrowWidthsAndRestoresEqualColumns",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/CardGrid.kt"],
+    "sourceSha256": "414ebe9bcf884cf797d5176557eb8a55929b2a4387bd93ac1dbe3b4ba8070b1c",
+    "status": "verified"
+  },
+  "@molecule/app-card-grid-react": {
+    "evidence": [
+      {
+        "case": "bentoHonorsNamedRegionsAndKeepsSpanningCardsOutOfLaterRows",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "cardGridCollapsesAtNarrowWidthsAndRestoresEqualColumns",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/CardGrid.kt"],
+    "sourceSha256": "b1d8fff2eee3e2ec85b95442dd721c197172df04c6972d597736fc300b744394",
+    "status": "verified"
+  },
+  "@molecule/app-card-grid-solid": {
+    "evidence": [
+      {
+        "case": "bentoHonorsNamedRegionsAndKeepsSpanningCardsOutOfLaterRows",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "cardGridCollapsesAtNarrowWidthsAndRestoresEqualColumns",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/CardGrid.kt"],
+    "sourceSha256": "628e1c9adb58b55935b15d05ce9a8391b3c57837f18182253a822fda3ef5819f",
+    "status": "verified"
+  },
+  "@molecule/app-card-grid-svelte": {
+    "evidence": [
+      {
+        "case": "bentoHonorsNamedRegionsAndKeepsSpanningCardsOutOfLaterRows",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "cardGridCollapsesAtNarrowWidthsAndRestoresEqualColumns",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/CardGrid.kt"],
+    "sourceSha256": "2d1285ac7989d9676117f265a2a288153413c47942fa9fc50213470159cdc775",
+    "status": "verified"
+  },
+  "@molecule/app-card-grid-vue": {
+    "evidence": [
+      {
+        "case": "bentoHonorsNamedRegionsAndKeepsSpanningCardsOutOfLaterRows",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "cardGridCollapsesAtNarrowWidthsAndRestoresEqualColumns",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/CardGrid.kt"],
+    "sourceSha256": "f8d4c953ed3a195f9b907b74ea98073201eb7f1b4d2b77aacf1b40d97b0b291b",
+    "status": "verified"
   },
   "@molecule/app-carousel-angular": {
     "evidence": [
@@ -5706,6 +5886,61 @@
       "src/commonMain/kotlin/Indicators.kt"
     ],
     "sourceSha256": "097e6503e553a27a7a5e1643dde54cc38c477af8aa282e37a1a6392582f01d98",
+    "status": "verified"
+  },
+  "@molecule/app-home-page-angular": {
+    "evidence": [
+      {
+        "case": "homePrefersProfileNameThenEmailAndFinallyTheLocalizedWorld",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Billing.kt", "src/commonMain/kotlin/Auth.kt"],
+    "sourceSha256": "c921291d4bc3259654c765086615af42726971dccb5cbcb5fcb178a5879c1a5d",
+    "status": "verified"
+  },
+  "@molecule/app-home-page-react": {
+    "evidence": [
+      {
+        "case": "homePrefersProfileNameThenEmailAndFinallyTheLocalizedWorld",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Billing.kt", "src/commonMain/kotlin/Auth.kt"],
+    "sourceSha256": "032f1c6dd47eb98590adfbe9dbadb85e0392c3c913a1ba58b7d85426f12769c4",
+    "status": "verified"
+  },
+  "@molecule/app-home-page-solid": {
+    "evidence": [
+      {
+        "case": "homePrefersProfileNameThenEmailAndFinallyTheLocalizedWorld",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Billing.kt", "src/commonMain/kotlin/Auth.kt"],
+    "sourceSha256": "911f82fc7022293f5b21060cff507c71638eaa5449f39435685ee2becd2b4325",
+    "status": "verified"
+  },
+  "@molecule/app-home-page-svelte": {
+    "evidence": [
+      {
+        "case": "homePrefersProfileNameThenEmailAndFinallyTheLocalizedWorld",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Billing.kt", "src/commonMain/kotlin/Auth.kt"],
+    "sourceSha256": "833f265474dfe27df24bfbd8023db57efc5ceaf3f42a92742fadc128683f9cb6",
+    "status": "verified"
+  },
+  "@molecule/app-home-page-vue": {
+    "evidence": [
+      {
+        "case": "homePrefersProfileNameThenEmailAndFinallyTheLocalizedWorld",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Billing.kt", "src/commonMain/kotlin/Auth.kt"],
+    "sourceSha256": "1123ca5e1c28c42baea72b4f064545527ca0aafec01e5febe9a13f96fe4e58e0",
     "status": "verified"
   },
   "@molecule/app-http": {
@@ -11209,6 +11444,101 @@
     "sourceSha256": "95ba39330ab424ac8e21ac493b0acb338eccc99e9240b2dffae9a5b445b0fd19",
     "status": "verified"
   },
+  "@molecule/app-pricing-page-angular": {
+    "evidence": [
+      {
+        "case": "pricingPeriodChangesTheCheckoutAndReceiptActionPrefersHref",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+        "class": "dev.molecule.BillingTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Billing.kt",
+      "src/commonMain/kotlin/CardGrid.kt",
+      "src/commonMain/kotlin/Plans.kt"
+    ],
+    "sourceSha256": "d2ea060069b3e75dcc5b3451333f258268293643b37f2565bd6807f2c19718b2",
+    "status": "verified"
+  },
+  "@molecule/app-pricing-page-react": {
+    "evidence": [
+      {
+        "case": "pricingPeriodChangesTheCheckoutAndReceiptActionPrefersHref",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+        "class": "dev.molecule.BillingTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Billing.kt",
+      "src/commonMain/kotlin/CardGrid.kt",
+      "src/commonMain/kotlin/Plans.kt"
+    ],
+    "sourceSha256": "898dd5f7b82e473d8d68787b26779de512e8b2154325f5c5a8abf4ba686fae27",
+    "status": "verified"
+  },
+  "@molecule/app-pricing-page-solid": {
+    "evidence": [
+      {
+        "case": "pricingPeriodChangesTheCheckoutAndReceiptActionPrefersHref",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+        "class": "dev.molecule.BillingTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Billing.kt",
+      "src/commonMain/kotlin/CardGrid.kt",
+      "src/commonMain/kotlin/Plans.kt"
+    ],
+    "sourceSha256": "a30da26a32ccd92370aead19b7f666bbcacbca95c455b4a4803f18c787d4dc05",
+    "status": "verified"
+  },
+  "@molecule/app-pricing-page-svelte": {
+    "evidence": [
+      {
+        "case": "pricingPeriodChangesTheCheckoutAndReceiptActionPrefersHref",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+        "class": "dev.molecule.BillingTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Billing.kt",
+      "src/commonMain/kotlin/CardGrid.kt",
+      "src/commonMain/kotlin/Plans.kt"
+    ],
+    "sourceSha256": "4c738172ad27d8b52ae99497d16e89a4aa54e48df2164057957c3c421632ed56",
+    "status": "verified"
+  },
+  "@molecule/app-pricing-page-vue": {
+    "evidence": [
+      {
+        "case": "pricingPeriodChangesTheCheckoutAndReceiptActionPrefersHref",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+        "class": "dev.molecule.BillingTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Billing.kt",
+      "src/commonMain/kotlin/CardGrid.kt",
+      "src/commonMain/kotlin/Plans.kt"
+    ],
+    "sourceSha256": "d74ac44266aa8feec252e3b5ca79f1872f03bda81fc67a47a4f4e40be31ff405",
+    "status": "verified"
+  },
   "@molecule/app-pricing-table-angular": {
     "evidence": [
       {
@@ -12524,6 +12854,106 @@
     "implementation": ["src/commonMain/kotlin/Layouts.kt"],
     "sourceSha256": "ec6181761dab5e1ca55881b266300fd9b96c4c1a605046a849d5944085cdd99b",
     "status": "verified"
+  },
+  "@molecule/app-settings-panel-angular": {
+    "evidence": [
+      {
+        "case": "deviceSettingsProtectCurrentSessionAndConfirmRemoteRevocation",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "liveAccountLifecycle",
+        "class": "dev.molecule.AuthContractTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/App.kt",
+      "src/commonMain/kotlin/Auth.kt",
+      "src/commonMain/kotlin/RegisteredDevices.kt",
+      "src/commonMain/kotlin/DeviceInfo.kt",
+      "src/commonMain/kotlin/TwoFactor.kt"
+    ],
+    "status": "partial"
+  },
+  "@molecule/app-settings-panel-react": {
+    "evidence": [
+      {
+        "case": "deviceSettingsProtectCurrentSessionAndConfirmRemoteRevocation",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "liveAccountLifecycle",
+        "class": "dev.molecule.AuthContractTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/App.kt",
+      "src/commonMain/kotlin/Auth.kt",
+      "src/commonMain/kotlin/RegisteredDevices.kt",
+      "src/commonMain/kotlin/DeviceInfo.kt",
+      "src/commonMain/kotlin/TwoFactor.kt"
+    ],
+    "status": "partial"
+  },
+  "@molecule/app-settings-panel-solid": {
+    "evidence": [
+      {
+        "case": "deviceSettingsProtectCurrentSessionAndConfirmRemoteRevocation",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "liveAccountLifecycle",
+        "class": "dev.molecule.AuthContractTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/App.kt",
+      "src/commonMain/kotlin/Auth.kt",
+      "src/commonMain/kotlin/RegisteredDevices.kt",
+      "src/commonMain/kotlin/DeviceInfo.kt",
+      "src/commonMain/kotlin/TwoFactor.kt"
+    ],
+    "status": "partial"
+  },
+  "@molecule/app-settings-panel-svelte": {
+    "evidence": [
+      {
+        "case": "deviceSettingsProtectCurrentSessionAndConfirmRemoteRevocation",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "liveAccountLifecycle",
+        "class": "dev.molecule.AuthContractTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/App.kt",
+      "src/commonMain/kotlin/Auth.kt",
+      "src/commonMain/kotlin/RegisteredDevices.kt",
+      "src/commonMain/kotlin/DeviceInfo.kt",
+      "src/commonMain/kotlin/TwoFactor.kt"
+    ],
+    "status": "partial"
+  },
+  "@molecule/app-settings-panel-vue": {
+    "evidence": [
+      {
+        "case": "deviceSettingsProtectCurrentSessionAndConfirmRemoteRevocation",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "liveAccountLifecycle",
+        "class": "dev.molecule.AuthContractTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/App.kt",
+      "src/commonMain/kotlin/Auth.kt",
+      "src/commonMain/kotlin/RegisteredDevices.kt",
+      "src/commonMain/kotlin/DeviceInfo.kt",
+      "src/commonMain/kotlin/TwoFactor.kt"
+    ],
+    "status": "partial"
   },
   "@molecule/app-share": {
     "evidence": [

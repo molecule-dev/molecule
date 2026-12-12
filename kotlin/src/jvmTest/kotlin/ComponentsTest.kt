@@ -2,6 +2,7 @@ package dev.molecule
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -3866,5 +3867,169 @@ class ComponentsTest {
       assertEquals(listOf(RecordingError.PermissionDenied), errors)
       assertEquals(2, recordings.single().durationSeconds)
     }
+  }
+
+  @Test fun bentoHonorsNamedRegionsAndKeepsSpanningCardsOutOfLaterRows() {
+    val items =
+      listOf(
+        BentoItem("b", 1, area = "bottom") {
+          Text("Bottom")
+        },
+        BentoItem("a", 2, 2, "left") { Text("Left") },
+        BentoItem("c", 1, area = "top") { Text("Top") },
+      )
+    val areas = listOf(listOf("left", "left", "top"), listOf("left", "left", "bottom"))
+    screen { MoleculeBentoGrid(items, areas = areas) }
+
+    fun rect(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
+    assertEquals(rect("Left").top, rect("Top").top)
+    assertEquals(rect("Bottom").left, rect("Top").left)
+    kotlin.test.assertTrue(rect("Left").right < rect("Top").left)
+    kotlin.test.assertTrue(rect("Bottom").top > rect("Top").bottom)
+    assertEquals(listOf(GridCell(0, 0, 1, 1), GridCell(1, 0, 2, 2), GridCell(0, 1, 1, 1)), bentoCells(items, 3, emptyList()))
+    kotlin.test.assertFailsWith<IllegalArgumentException> { bentoCells(items, 2, listOf(listOf("left", "top"), listOf("bottom", "left"))) }
+  }
+
+  @Test fun homePrefersProfileNameThenEmailAndFinallyTheLocalizedWorld() {
+    var user by mutableStateOf<Account?>(Account("1", "reader@example.org", "Reader"))
+    screen { MoleculeHome(user) }
+    compose.onNodeWithText("Hello, Reader!").assertExists()
+    compose.runOnIdle { user = user?.copy(name = "") }
+    compose.onNodeWithText("Hello, reader@example.org!").assertExists()
+    compose.runOnIdle { user = null }
+    compose.onNodeWithText("Hello, World!").assertExists()
+  }
+
+  @Test fun pricingPeriodChangesTheCheckoutAndReceiptActionPrefersHref() {
+    val tier =
+      BillingTier(
+        "plus",
+        "Plus",
+        listOf(TierPrice(BillingPeriod.Month, "15", null), TierPrice(BillingPeriod.Year, "120", "yearly", "Save 60")),
+        kotlinx.serialization.json.buildJsonObject { put("seats", kotlinx.serialization.json.JsonPrimitive(999999)) },
+        true,
+      )
+    val requests = mutableListOf<String>()
+    val billing =
+      HttpBilling(
+        Transport { _, path, body, _ ->
+          requests.add("$path $body")
+          Reply(kotlinx.serialization.json.buildJsonObject { put("updated", kotlinx.serialization.json.JsonPrimitive(true)) })
+        },
+      )
+    var updated by mutableStateOf(false)
+    screen {
+      if (!updated) {
+        MoleculePricingPage(billing, { requests.add(it) }, { updated = true }, listOf(tier))
+      } else {
+        MoleculePlanUpdatedPage("Plus", PlanAction("Back", "/home") { requests.add("wrong") }) { requests.add(it) }
+      }
+    }
+    compose.onNodeWithText("Current plan").assertIsNotEnabled()
+    compose.onNodeWithText("∞").assertExists()
+    compose.onNodeWithText("Yearly").performClick().assertIsSelected()
+    compose.onNodeWithText("Save 60").assertExists()
+    compose.onNodeWithText("120").assertExists()
+    compose.onNodeWithText("Upgrade to Plus").performClick()
+    compose.onNodeWithText("You're now on the Plus plan").assertExists()
+    compose.onNodeWithText("Back").performClick()
+    compose.runOnIdle { assertEquals(listOf("""billing/checkout {"priceId":"yearly"}""", "/home"), requests) }
+  }
+
+  @Test fun billingPostsBeforeLoginAndRefreshesOnlyAfterSuccessfulCancellation() {
+    val events = mutableListOf<String>()
+    var canceled = false
+    val billing =
+      HttpBilling(
+        Transport { _, path, _, _ ->
+          events.add(path)
+          val payload =
+            when (path) {
+              "billing/status" -> """{"planKey":"pro","category":"user","name":"Pro","isFree":false,"limits":{}}"""
+              "billing/tiers" ->
+                """{"data":[{"key":"pro","name":"Pro","prices":[{"period":"month","price":"25","stripePriceId":"p"}],
+ "limits":{"maxTasks":999999}}]}"""
+              "billing/cancel" -> """{"canceled":$canceled}"""
+              else -> throw RequestFailure(401)
+            }
+          Reply(
+            kotlinx.serialization.json.Json
+              .parseToJsonElement(payload) as kotlinx.serialization.json.JsonObject,
+          )
+        },
+      )
+    var badge by mutableStateOf(false)
+    screen {
+      if (badge) {
+        MoleculeBillingStatusBadge(billing) { events.add("done") }
+      } else {
+        MoleculeBillingPage(billing, false, { events.add(it) }, { events.add("wrong") })
+      }
+    }
+    compose.onNodeWithText("Most popular").assertExists()
+    compose.onNodeWithText("Max tasks").assertExists()
+    compose.onNodeWithText("Unlimited").assertExists()
+    compose.onNodeWithText("Upgrade to Pro").performClick()
+    compose.runOnIdle {
+      assertEquals(listOf("billing/tiers", "billing/checkout", "/login"), events)
+      badge = true
+    }
+    compose.onNodeWithText("Current plan: Pro").assertExists()
+    compose.onNodeWithText("Cancel subscription").performClick()
+    compose.onNodeWithText("Could not cancel. Please try again.").assertExists()
+    compose.runOnIdle {
+      assertEquals("billing/cancel", events.last())
+      canceled = true
+    }
+    compose.onNodeWithText("Cancel subscription").performClick()
+    compose.runOnIdle { assertEquals(listOf("billing/status", "billing/cancel", "billing/cancel", "done"), events.takeLast(4)) }
+  }
+
+  @Test fun cardGridCollapsesAtNarrowWidthsAndRestoresEqualColumns() {
+    var narrow by mutableStateOf(true)
+    screen {
+      val width = LocalTokens.current.width
+      androidx.compose.foundation.layout.Box(
+        androidx.compose.ui.Modifier
+          .width(if (narrow)width / 2 else width),
+      ) {
+        MoleculeCardGrid(listOf({ Text("First") }, { Text("Second") }, { Text("Third") }))
+      }
+    }
+
+    fun bounds(name: String) = compose.onNodeWithText(name).fetchSemanticsNode().boundsInRoot
+    kotlin.test.assertTrue(bounds("First").top < bounds("Second").top)
+    compose.runOnIdle { narrow = false }
+    assertEquals(bounds("First").top, bounds("Third").top)
+    kotlin.test.assertTrue(bounds("First").left < bounds("Second").left && bounds("Second").left < bounds("Third").left)
+  }
+
+  @Test fun deviceSettingsProtectCurrentSessionAndConfirmRemoteRevocation() {
+    var attempts = 0
+    val here = RegisteredDevice("here", "This laptop", "desktop", null, true)
+    val phone = RegisteredDevice("other", "", "Phone", null, false)
+    val api =
+      object : RegisteredDevices {
+        override suspend fun list() = if (attempts == 2) listOf(here) else listOf(here, phone)
+
+        override suspend fun revoke(device: RegisteredDevice) {
+          assertEquals(phone, device)
+          attempts++
+          if (attempts == 1) error("Retry")
+        }
+      }
+    screen { MoleculeDevicesSection(api) }
+    compose.onNodeWithText("Phone").assertExists()
+    compose.onNodeWithText("Sign out").performClick()
+    compose.onNodeWithText("Cancel").performClick()
+    compose.runOnIdle { assertEquals(0, attempts) }
+    compose.onNodeWithText("Sign out").performClick()
+    compose.onNodeWithText("Sign out").performClick()
+    compose.onNodeWithText("Could not update devices. Please try again.").assertExists()
+    compose.onNodeWithText("Sign out").performClick()
+    compose.onNodeWithText("Phone").assertDoesNotExist()
+    compose.onNodeWithText("This laptop").assertExists()
+    compose.onNodeWithText("Sign out").assertDoesNotExist()
+    compose.runOnIdle { assertEquals(2, attempts) }
   }
 }

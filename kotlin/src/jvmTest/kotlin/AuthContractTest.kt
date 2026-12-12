@@ -26,6 +26,9 @@ class AuthContractTest {
         val password = "Aa1!" + UUID.randomUUID()
         val next = "Bb2!" + UUID.randomUUID()
         api.signup(username, email, password)
+        val devices = api.devices().list()
+        assertTrue(devices.isNotEmpty())
+        assertTrue(devices.any { it.isCurrent })
         assertEquals(email, api.user.value?.email)
         val id = requireNotNull(api.user.value).id
         api.restore()
