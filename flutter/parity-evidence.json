@@ -449,6 +449,60 @@
     ],
     "sourceSha256": "a983b2ac237e05095334fe2bea42a27edf924ed0621f74e0fd189dc874e1ad1a"
   },
+  "@molecule/app-ai-chat": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_providers/lib/src/chat_history.dart",
+      "packages/molecule_providers/lib/src/chat.dart",
+      "packages/molecule_providers/lib/src/ai.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/chat_test.dart",
+        "case": "Chat reconciles pending tool output, queued edits and optimistic echoes without regressing streamed content"
+      },
+      {
+        "path": "packages/molecule_providers/test/chat_test.dart",
+        "case": "Chat history restores timestamps, tool status, legacy blocks, authors and conversation metadata"
+      },
+      {
+        "path": "packages/molecule_providers/test/chat_test.dart",
+        "case": "Chat resumes fragmented events using the last cursor and isolates side turns"
+      },
+      {
+        "path": "packages/molecule_providers/test/chat_test.dart",
+        "case": "Chat queue preserves project queries, validates acknowledgement and handles server-side abort"
+      }
+    ],
+    "sourceSha256": "5f591dad2e4b6666852435c4d1a35bb1f6ddb4b7be583efeccd72d0995e66217"
+  },
+  "@molecule/app-ai-chat-http": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_providers/lib/src/chat_history.dart",
+      "packages/molecule_providers/lib/src/chat.dart",
+      "packages/molecule_providers/lib/src/ai.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/chat_test.dart",
+        "case": "Chat reconciles pending tool output, queued edits and optimistic echoes without regressing streamed content"
+      },
+      {
+        "path": "packages/molecule_providers/test/chat_test.dart",
+        "case": "Chat history restores timestamps, tool status, legacy blocks, authors and conversation metadata"
+      },
+      {
+        "path": "packages/molecule_providers/test/chat_test.dart",
+        "case": "Chat resumes fragmented events using the last cursor and isolates side turns"
+      },
+      {
+        "path": "packages/molecule_providers/test/chat_test.dart",
+        "case": "Chat queue preserves project queries, validates acknowledgement and handles server-side abort"
+      }
+    ],
+    "sourceSha256": "e87234c9207c61b21cc5c18f0d510c4f75307de30f30c7f50478decec7fe6447"
+  },
   "@molecule/app-ai-copilot": {
     "status": "verified",
     "implementation": ["packages/molecule_providers/lib/src/ai.dart"],
