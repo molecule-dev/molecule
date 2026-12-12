@@ -1107,6 +1107,34 @@
       }
     ]
   },
+  "@molecule/api-crypto-prices-coingecko": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/CryptoFeeds.java",
+      "java/core/src/main/java/dev/molecule/MarketHttp.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "coinGecko",
+        "path": "java/core/src/test/java/dev/molecule/CryptoFeedsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-crypto-prices-coinmarketcap": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/CryptoFeeds.java",
+      "java/core/src/main/java/dev/molecule/MarketHttp.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "coinMarketCap",
+        "path": "java/core/src/test/java/dev/molecule/CryptoFeedsTest.java"
+      }
+    ]
+  },
   "@molecule/api-database": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Database.java"],
@@ -1386,6 +1414,48 @@
         "mode": "contract",
         "case": "equityPrices",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices-alpha-vantage": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/EquityFeeds.java",
+      "java/core/src/main/java/dev/molecule/MarketHttp.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "alphaVantage",
+        "path": "java/core/src/test/java/dev/molecule/EquityFeedsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices-iex": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/EquityFeeds.java",
+      "java/core/src/main/java/dev/molecule/MarketHttp.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "iex",
+        "path": "java/core/src/test/java/dev/molecule/EquityFeedsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices-polygon": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/EquityFeeds.java",
+      "java/core/src/main/java/dev/molecule/MarketHttp.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "polygon",
+        "path": "java/core/src/test/java/dev/molecule/EquityFeedsTest.java"
       }
     ]
   },

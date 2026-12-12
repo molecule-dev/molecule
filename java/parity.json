@@ -2168,14 +2168,36 @@
       "source": "packages/api/bonds/crypto-prices/coingecko",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-crypto-prices"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "coinGecko",
+          "path": "java/core/src/test/java/dev/molecule/CryptoFeedsTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/CryptoFeeds.java",
+        "java/core/src/main/java/dev/molecule/MarketHttp.java"
+      ]
     },
     "@molecule/api-crypto-prices-coinmarketcap": {
       "group": "bonds",
       "source": "packages/api/bonds/crypto-prices/coinmarketcap",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-crypto-prices", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "coinMarketCap",
+          "path": "java/core/src/test/java/dev/molecule/CryptoFeedsTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/CryptoFeeds.java",
+        "java/core/src/main/java/dev/molecule/MarketHttp.java"
+      ]
     },
     "@molecule/api-database": {
       "group": "core",
@@ -2728,21 +2750,54 @@
       "source": "packages/api/bonds/equity-prices/alpha-vantage",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-equity-prices", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "alphaVantage",
+          "path": "java/core/src/test/java/dev/molecule/EquityFeedsTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/EquityFeeds.java",
+        "java/core/src/main/java/dev/molecule/MarketHttp.java"
+      ]
     },
     "@molecule/api-equity-prices-iex": {
       "group": "bonds",
       "source": "packages/api/bonds/equity-prices/iex",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-equity-prices", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "iex",
+          "path": "java/core/src/test/java/dev/molecule/EquityFeedsTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/EquityFeeds.java",
+        "java/core/src/main/java/dev/molecule/MarketHttp.java"
+      ]
     },
     "@molecule/api-equity-prices-polygon": {
       "group": "bonds",
       "source": "packages/api/bonds/equity-prices/polygon",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-equity-prices", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "polygon",
+          "path": "java/core/src/test/java/dev/molecule/EquityFeedsTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/EquityFeeds.java",
+        "java/core/src/main/java/dev/molecule/MarketHttp.java"
+      ]
     },
     "@molecule/api-error-tracking": {
       "group": "core",

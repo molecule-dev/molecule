@@ -13,6 +13,59 @@ class ModulesTest {
   static class Modules {}
 
   @Test
+  void swapMarketFeeds() {
+    for (var eq : java.util.List.of("alpha-vantage", "iex", "polygon"))
+      for (var coin : java.util.List.of("coingecko", "coinmarketcap")) {
+        try (var ctx = new AnnotationConfigApplicationContext()) {
+          ctx.getEnvironment()
+              .getPropertySources()
+              .addFirst(
+                  new MapPropertySource(
+                      "test",
+                      Map.of(
+                          "molecule.modules",
+                          "@molecule/api-crypto-prices,@molecule/api-equity-prices",
+                          "molecule.crypto-prices",
+                          coin,
+                          "molecule.equity-prices",
+                          eq,
+                          "ALPHA_VANTAGE_API_KEY",
+                          "test",
+                          "IEX_API_KEY",
+                          "test",
+                          "POLYGON_API_KEY",
+                          "test")));
+          ctx.register(Modules.class, ProviderConfiguration.class);
+          ctx.refresh();
+          var registry = ctx.getBean(BondRegistry.class);
+          new Http(registry)
+              .setClient(
+                  (url, options) -> {
+                    Object body;
+                    if (url.contains("coingecko.com")) body = Map.of("btc", Map.of("usd", 43));
+                    else if (url.contains("coinmarketcap.com"))
+                      body =
+                          Map.of(
+                              "data",
+                              Map.of("BTC", Map.of("quote", Map.of("USD", Map.of("price", 45)))));
+                    else if (url.contains("alphavantage.co"))
+                      body = Map.of("Global Quote", Map.of("05. price", "47"));
+                    else if (url.contains("iexapis.com")) body = Map.of("latestPrice", 49);
+                    else if (url.contains("polygon.io")) body = Map.of("results", Map.of("p", 51));
+                    else throw new AssertionError("Unexpected feed host");
+                    return new Http.Response(200, "OK", Map.of(), body, new Http.Request(url));
+                  });
+          assertEquals(
+              coin.equals("coingecko") ? 43d : 45d,
+              ctx.getBean(CryptoPrices.class).getPrice("btc", "usd").price());
+          assertEquals(
+              eq.equals("alpha-vantage") ? 47d : eq.equals("iex") ? 49d : 51d,
+              ctx.getBean(EquityPrices.class).getQuote("TEST").price());
+        }
+      }
+  }
+
+  @Test
   void injectCatalog() {
     var names = ModuleRegistrar.catalog();
     assertFalse(names.isEmpty());

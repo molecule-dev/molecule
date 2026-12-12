@@ -37,6 +37,10 @@ final class MarketHttp {
   }
 
   JsonNode get(String path, String params, Map<String, String> headers) {
+    return get(path, params, headers, "manual");
+  }
+
+  JsonNode get(String path, String params, Map<String, String> headers, String redirect) {
     var h = new LinkedHashMap<String, String>();
     h.put("Accept", "application/json");
     h.putAll(headers);
@@ -45,6 +49,8 @@ final class MarketHttp {
           http.get(
               endpoint + path + (params.isEmpty() ? "" : "?" + params),
               Map.of(
+                  "redirect",
+                  redirect,
                   "timeout",
                   timeout,
                   "headers",
@@ -53,17 +59,34 @@ final class MarketHttp {
                   16777216,
                   "maxErrorBytes",
                   4096));
-      if (reply.status() < 200 || reply.status() > 299) throw error(reply.status());
+      if (reply.status() < 200 || reply.status() > 299) throw new Status(name, reply);
       if (reply.data() == null) throw new IllegalStateException(name + " returned invalid JSON");
       return JSON.valueToTree(reply.data());
     } catch (Http.Failure failure) {
-      if (failure.response != null) throw error(failure.response.status());
+      if (failure.response != null) throw new Status(name, failure.response);
       throw error(null);
     } catch (IOException failure) {
       throw error(null);
     } catch (InterruptedException stopped) {
       Thread.currentThread().interrupt();
       throw error(null);
+    }
+  }
+
+  static final class Status extends IllegalStateException {
+    private static final long serialVersionUID = 1L;
+    final int status;
+    final String retryAfter;
+
+    Status(String provider, Http.Response response) {
+      super(provider + " API request failed with status " + response.status());
+      status = response.status();
+      retryAfter =
+          response.headers().entrySet().stream()
+              .filter(e -> "retry-after".equalsIgnoreCase(e.getKey()))
+              .map(Map.Entry::getValue)
+              .findFirst()
+              .orElse(null);
     }
   }
 

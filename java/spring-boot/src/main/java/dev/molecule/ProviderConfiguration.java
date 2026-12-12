@@ -10,6 +10,51 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.crypto-prices")
+  @ConditionalOnMissingBean(CryptoPrices.Provider.class)
+  BondConfiguration.Registration cryptoFeed(Environment env) {
+    var feed =
+        switch (env.getRequiredProperty("molecule.crypto-prices")) {
+          case "coingecko" -> CryptoFeeds.Feed.COINGECKO;
+          case "coinmarketcap" -> CryptoFeeds.Feed.COINMARKETCAP;
+          default -> throw new IllegalArgumentException("Unknown crypto price provider");
+        };
+    return registry ->
+        new CryptoPrices(registry)
+            .setProvider(
+                new CryptoFeeds(
+                    registry,
+                    feed,
+                    env.getProperty(feed.name() + "_API_KEY"),
+                    env.getProperty(feed.name() + "_BASE_URL"),
+                    10000,
+                    java.time.Clock.systemUTC()));
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.equity-prices")
+  @ConditionalOnMissingBean(EquityPrices.Provider.class)
+  BondConfiguration.Registration equityFeed(Environment env) {
+    var feed =
+        switch (env.getRequiredProperty("molecule.equity-prices")) {
+          case "alpha-vantage" -> EquityFeeds.Feed.ALPHA_VANTAGE;
+          case "iex" -> EquityFeeds.Feed.IEX;
+          case "polygon" -> EquityFeeds.Feed.POLYGON;
+          default -> throw new IllegalArgumentException("Unknown equity price provider");
+        };
+    return registry ->
+        new EquityPrices(registry)
+            .setProvider(
+                new EquityFeeds(
+                    registry,
+                    feed,
+                    env.getProperty(feed.name() + "_API_KEY"),
+                    env.getProperty(feed.name() + "_BASE_URL"),
+                    10000,
+                    java.time.Clock.systemUTC()));
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.weather")
   @ConditionalOnMissingBean(Weather.Provider.class)
   BondConfiguration.Registration weatherFeed(Environment env) {
