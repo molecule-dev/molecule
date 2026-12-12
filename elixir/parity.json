@@ -4566,7 +4566,18 @@
       "source": "packages/api/bonds/middleware/body-parser-hono",
       "version": "1.0.0",
       "dependencies": ["@molecule/api-i18n", "@molecule/api-middleware-body-parser"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_web/test/hono_test.exs",
+          "mode": "contract",
+          "case": "published Hono body parser JSON types, strict limits, raw body, BOM, forms and field counts"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_web/lib/hono.ex",
+        "elixir/apps/molecule_web/lib/request_body.ex"
+      ]
     },
     "@molecule/api-middleware-body-parser-nestjs": {
       "group": "bonds",
@@ -4625,7 +4636,18 @@
       "source": "packages/api/bonds/middleware/cookie-parser-hono",
       "version": "1.0.0",
       "dependencies": ["@molecule/api-middleware-cookie-parser"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_web/test/hono_test.exs",
+          "mode": "contract",
+          "case": "published Hono WebCrypto cookie serialization, rotation, duplicate names, malformed signatures and JSON"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_web/lib/hono.ex",
+        "elixir/apps/molecule_web/lib/cookies.ex"
+      ]
     },
     "@molecule/api-middleware-cookie-parser-nestjs": {
       "group": "bonds",
@@ -4697,7 +4719,18 @@
       "source": "packages/api/bonds/middleware/cors-hono",
       "version": "1.0.0",
       "dependencies": ["@molecule/api-middleware-cors"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_web/test/hono_test.exs",
+          "mode": "contract",
+          "case": "published Hono CORS credentials, origin reflection, allowed headers and preflight continuation"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_web/lib/hono.ex",
+        "elixir/apps/molecule_web/lib/middleware.ex"
+      ]
     },
     "@molecule/api-middleware-cors-nestjs": {
       "group": "bonds",

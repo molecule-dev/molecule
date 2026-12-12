@@ -4450,5 +4450,47 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-middleware-cors-hono": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_web/lib/hono.ex",
+      "elixir/apps/molecule_web/lib/middleware.ex"
+    ],
+    "checks": [
+      {
+        "path": "elixir/apps/molecule_web/test/hono_test.exs",
+        "mode": "contract",
+        "case": "published Hono CORS credentials, origin reflection, allowed headers and preflight continuation"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser-hono": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_web/lib/hono.ex",
+      "elixir/apps/molecule_web/lib/cookies.ex"
+    ],
+    "checks": [
+      {
+        "path": "elixir/apps/molecule_web/test/hono_test.exs",
+        "mode": "contract",
+        "case": "published Hono WebCrypto cookie serialization, rotation, duplicate names, malformed signatures and JSON"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser-hono": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_web/lib/hono.ex",
+      "elixir/apps/molecule_web/lib/request_body.ex"
+    ],
+    "checks": [
+      {
+        "path": "elixir/apps/molecule_web/test/hono_test.exs",
+        "mode": "contract",
+        "case": "published Hono body parser JSON types, strict limits, raw body, BOM, forms and field counts"
+      }
+    ]
   }
 }
