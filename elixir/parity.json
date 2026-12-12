@@ -5876,7 +5876,25 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published comment threads, persistent numbering, guest authors and scoped access policies",
+          "path": "elixir/apps/molecule_web/test/comment_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "concurrent guest comments get unique permanent numbers and reject unrelated parents",
+          "path": "elixir/apps/molecule_web/test/comment_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/comment_service.ex",
+        "elixir/apps/molecule_core/lib/resource.ex",
+        "elixir/apps/molecule_web/lib/comments.ex",
+        "elixir/apps/molecule_web/lib/router.ex"
+      ]
     },
     "@molecule/api-resource-course": {
       "group": "resources",

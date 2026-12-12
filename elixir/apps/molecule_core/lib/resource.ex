@@ -404,6 +404,7 @@ defmodule Molecule.Resource.Schema do
   end
 
   def parse(_, v), do: {:error, [%{path: [], message: invalid("object", v)}]}
+  defp check({:trim, type}, v) when is_binary(v), do: check(type, String.trim(v))
   defp check({:optional, _}, :undefined), do: {:ok, :undefined}
   defp check({:optional, type}, v), do: check(type, v)
   defp check(:any, :undefined), do: {:error, invalid("nonoptional", :undefined)}

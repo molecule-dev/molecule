@@ -3686,5 +3686,26 @@
         "path": "elixir/apps/molecule_web/test/address_test.exs"
       }
     ]
+  },
+  "@molecule/api-resource-comment": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/comment_service.ex",
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_web/lib/comments.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published comment threads, persistent numbering, guest authors and scoped access policies",
+        "path": "elixir/apps/molecule_web/test/comment_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "concurrent guest comments get unique permanent numbers and reject unrelated parents",
+        "path": "elixir/apps/molecule_web/test/comment_test.exs"
+      }
+    ]
   }
 }

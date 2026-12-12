@@ -39,9 +39,7 @@ defmodule MoleculeWeb.Router do
     get("/bookmarks/check/:resourceType/:resourceId", BookmarkController, :check)
     delete("/bookmarks/:resourceType/:resourceId", BookmarkController, :del)
     get("/realtime", RealtimeController, :open)
-    post("/project/:target/comments", CommentController, :create)
-    get("/project/:target/comments/count", CommentController, :count)
-    get("/comments/:id", CommentController, :show)
+    post("/:resourceType/:resourceId/comments", CommentController, :create)
     put("/comments/:id", CommentController, :edit)
     delete("/comments/:id", CommentController, :remove)
     get("/ai/models", ModelController, :list)
@@ -56,6 +54,10 @@ defmodule MoleculeWeb.Router do
 
   scope "/api", MoleculeWeb do
     pipe_through(:api)
+    get("/:resourceType/:resourceId/comments", CommentController, :list)
+    get("/:resourceType/:resourceId/comments/count", CommentController, :count)
+    get("/comments/:id", CommentController, :show)
+    get("/comments/:id/replies", CommentController, :replies)
     get("/:targetType/:targetId/followers", FollowController, :list)
   end
 

@@ -183,7 +183,9 @@ defmodule Molecule.Database do
                  {2_026_121_208, Molecule.Database.FlagsAndNotifications},
                  {2_026_121_209, Molecule.Database.BookmarkMigration},
                  {2_026_121_210, Molecule.Database.FollowMigration},
-                 {2_026_121_211, Molecule.Database.AddressMigration}
+                 {2_026_121_211, Molecule.Database.AddressMigration},
+                 {2_026_121_212, Molecule.Database.ThreadMigration},
+                 {2_026_121_213, Molecule.Database.CommentSequenceMigration}
                ],
                d,
                o
