@@ -2996,6 +2996,21 @@
       }
     ]
   },
+  "@molecule/api-payments-google": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/GooglePlay.java",
+      "java/core/src/main/java/dev/molecule/Payments.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPublisher",
+        "path": "java/core/src/test/java/dev/molecule/GooglePlayTest.java"
+      }
+    ]
+  },
   "@molecule/api-payments-revenuecat": {
     "status": "verified",
     "implementation": [

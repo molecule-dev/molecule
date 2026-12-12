@@ -25,7 +25,17 @@ public final class Payments {
   @com.fasterxml.jackson.annotation.JsonInclude(
       com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
   public record ParsedNotification(
-      String transactionId, String productId, String type, String expiresAt, Boolean autoRenews) {}
+      String transactionId,
+      String productId,
+      String type,
+      String expiresAt,
+      Boolean autoRenews,
+      String customerId) {
+    public ParsedNotification(
+        String transactionId, String productId, String type, String expiresAt, Boolean autoRenews) {
+      this(transactionId, productId, type, expiresAt, autoRenews, null);
+    }
+  }
 
   public interface Notifications {
     ParsedNotification parseNotification(com.fasterxml.jackson.databind.JsonNode body);

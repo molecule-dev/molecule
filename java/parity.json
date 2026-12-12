@@ -5282,7 +5282,19 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedPublisher",
+          "path": "java/core/src/test/java/dev/molecule/GooglePlayTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/GooglePlay.java",
+        "java/core/src/main/java/dev/molecule/Payments.java",
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+      ]
     },
     "@molecule/api-payments-paypal": {
       "group": "bonds",

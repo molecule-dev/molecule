@@ -10,6 +10,20 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.payments", havingValue = "google")
+  BondConfiguration.Registration googlePlay(Environment env) {
+    var settings = new java.util.LinkedHashMap<String, String>();
+    for (var k : java.util.List.of("GOOGLE_PLAY_PACKAGE_NAME", "GOOGLE_API_SERVICE_KEY_OBJECT"))
+      if (env.containsProperty(k)) settings.put(k, env.getProperty(k));
+    return registry ->
+        registry.bond(
+            "payments",
+            "google",
+            new Billing.Provider(
+                null, null, null, new GooglePlay(registry, settings, java.time.Clock.systemUTC())));
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.payments", havingValue = "apple")
   BondConfiguration.Registration appStore(Environment env) {
     var settings = new java.util.LinkedHashMap<String, String>();

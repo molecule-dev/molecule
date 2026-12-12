@@ -49,4 +49,32 @@ class PaymentRegistrationTest {
     assertThrows(
         IllegalStateException.class, () -> new ProviderConfiguration().capturedBilling(env));
   }
+
+  @Test
+  void receiptProviders() {
+    for (var choice :
+        Map.of(
+                "apple",
+                ApplePurchases.class,
+                "google",
+                GooglePlay.class,
+                "revenuecat",
+                RevenueCat.class)
+            .entrySet()) {
+      try (var context = new AnnotationConfigApplicationContext()) {
+        context
+            .getEnvironment()
+            .getPropertySources()
+            .addFirst(new MapPropertySource("test", Map.of("molecule.payments", choice.getKey())));
+        context.register(BondConfiguration.class, ProviderConfiguration.class);
+        context.refresh();
+        var payments =
+            context
+                .getBean(BondRegistry.class)
+                .require("payments", choice.getKey(), Billing.Provider.class);
+        assertInstanceOf(choice.getValue(), payments.receipts());
+        assertNull(payments.checkout());
+      }
+    }
+  }
 }
