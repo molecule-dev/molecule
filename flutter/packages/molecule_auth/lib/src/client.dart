@@ -23,6 +23,10 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
     CredentialMode? mode,
     this.timeout = const Duration(seconds: 30),
     bool Function()? hasSessionHint,
+    this.cookieRestore = CookieRestore.hint,
+    this.shouldRestoreUser,
+    String storagePrefix = 'molecule:auth:',
+    SignOutMarker? signOutMarker,
   }) : _transport = AuthTransport(
          apiBase ?? Uri.base.resolve('/api/'),
          httpClient,
@@ -32,6 +36,7 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
        _mode = mode ?? (kIsWeb ? CredentialMode.cookie : CredentialMode.token),
        _store = kIsWeb ? null : tokenStore,
        _refreshStore = kIsWeb ? null : refreshStore,
+       _marker = signOutMarker ?? platform.signOutMarker(storagePrefix),
        _hasSessionHint = hasSessionHint ?? platform.hasSessionHint {
     if (adapter.rejectionStatuses.any((s) => s < 400 || s >= 500))
       throw RangeError('Expected HTTP 4xx rejection statuses.');
@@ -47,6 +52,19 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
   final TokenStore? _store, _refreshStore;
   final CredentialMode _mode;
   final bool Function() _hasSessionHint;
+  final SignOutMarker _marker;
+  final CookieRestore cookieRestore;
+  final bool Function(P)? shouldRestoreUser;
+  bool _cookieCandidate = false;
+  Future<void>? _restoring;
+
+  Future<void> whenRestored() => _restoring ?? Future.value();
+  VoidCallback subscribe(ValueChanged<AuthState<P>> callback) {
+    void notify() => callback(_state.value);
+    _state.addListener(notify);
+    return () => _state.removeListener(notify);
+  }
+
   final _events = StreamController<AuthEvent<P>>.broadcast();
   final _state = ValueNotifier<AuthState<P>>(
     AuthState(status: AuthStatus.loading, loading: true),
@@ -160,6 +178,7 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
 
   Future<void> _clear() async {
     _timer?.cancel();
+    _cookieCandidate = false;
     _session++;
     _token = _refreshToken = null;
     _publish(null, event: AuthEventType.logout);
@@ -257,6 +276,10 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
       refresh: value.refreshToken,
       replace: !renewing,
     );
+    if (!_tokens) {
+      _marker.signedOut = false;
+      _cookieCandidate = true;
+    }
     if (!renewing) _session++;
     _publish(value.user, event: event);
     _schedule(value.expiresAt);
@@ -312,7 +335,12 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
       await _renew();
       return;
     }
-    if (_tokens ? _token == null : !_hasSessionHint()) {
+    if (_tokens
+        ? _token == null
+        : _marker.signedOut ||
+              !_cookieCandidate &&
+                  cookieRestore == CookieRestore.hint &&
+                  !_hasSessionHint()) {
       if (isAuthenticated) await _clear();
       return;
     }
@@ -323,6 +351,14 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
         authenticated: true,
       );
       final profile = adapter.readProfile(response);
+      if (!_tokens) {
+        if (_marker.signedOut || shouldRestoreUser?.call(profile) == false) {
+          _cookieCandidate = false;
+          if (isAuthenticated) await _clear();
+          return;
+        }
+        _cookieCandidate = true;
+      }
       if (_user == null ||
           adapter.identity(profile) != adapter.identity(_user!))
         _session++;
@@ -335,7 +371,17 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
   }
 
   @override
-  Future<void> restore() => _queue(_validate, validating: true);
+  Future<void> restore() {
+    final future = _queue(_validate, validating: true);
+    late final Future<void> barrier;
+    barrier = future.then<void>((_) {}, onError: (Object _) {}).whenComplete(
+      () {
+        if (identical(_restoring, barrier)) _restoring = null;
+      },
+    );
+    _restoring = barrier;
+    return future;
+  }
 
   Future<void> _renew() async {
     final endpoint = adapter.refreshEndpoint;
@@ -541,15 +587,18 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
   @override
   Future<void> logout() => _queue(() async {
     final path = adapter.logoutEndpoint;
-    if (path != null && path.isNotEmpty) {
+    final token = _token;
+    final revoke = token != null || isAuthenticated || _cookieCandidate;
+    if (!_tokens) _marker.signedOut = true;
+    await _clear();
+    if (!_closed) _state.value = AuthState(status: AuthStatus.unauthenticated);
+    if (revoke && path != null && path.isNotEmpty) {
       try {
-        await _request('POST', path, authenticated: true);
-      } on AuthException catch (error) {
-        if (error.statusCode == 401) return;
-        rethrow;
+        await _transport.send('POST', path, credential: token);
+      } on AuthException {
+        // A failed remote revocation must never restore the signed-out user.
       }
     }
-    await _clear();
   });
 }
 
@@ -594,6 +643,10 @@ class AuthClient extends TypedAuthClient<User, AuthJson, AuthJson>
     super.tokenStore,
     super.timeout,
     super.hasSessionHint,
+    super.cookieRestore,
+    super.shouldRestoreUser,
+    super.storagePrefix,
+    super.signOutMarker,
   }) : super(adapter: usersAdapter);
 
   @override

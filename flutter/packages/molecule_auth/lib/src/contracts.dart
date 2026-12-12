@@ -8,6 +8,18 @@ enum AuthEventType { login, register, logout, refresh, error }
 
 enum AuthWrite { patch, put, post }
 
+enum CookieRestore { hint, always }
+
+abstract interface class SignOutMarker {
+  bool get signedOut;
+  set signedOut(bool value);
+}
+
+class MemorySignOutMarker implements SignOutMarker {
+  @override
+  bool signedOut = false;
+}
+
 enum CredentialMode { cookie, token }
 
 final class AuthState<P extends Object> {

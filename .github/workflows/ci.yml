@@ -3058,3 +3058,6 @@ jobs:
               tee "$reports/${package##*/}.jsonl"
           done
           python3 scripts/parity.py --check --reports "$reports"
+      - name: Verify browser cookie restoration and sign-out persistence
+        working-directory: flutter/packages/molecule_auth
+        run: flutter test --no-pub --platform chrome

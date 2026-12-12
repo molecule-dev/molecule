@@ -45,7 +45,9 @@ void main() {
   late Store store;
   late List<http.Response> responses;
   late AuthClient client;
+  var fixture = 0;
   AuthClient create({bool hint = true}) => AuthClient(
+    storagePrefix: "auth-test-${++fixture}:",
     apiBase: apiBase,
     hasSessionHint: () => hint,
     tokenStore: store,

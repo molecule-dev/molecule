@@ -768,6 +768,22 @@
     ],
     "evidence": [
       {
+        "path": "packages/molecule_auth/test/restoration_test.dart",
+        "case": "local sign-out survives pending and failed revocation and prevents cookie resurrection"
+      },
+      {
+        "path": "packages/molecule_auth/test/restoration_test.dart",
+        "case": "cookie restore policy can bypass missing hint and reject a profile before publishing it"
+      },
+      {
+        "path": "packages/molecule_auth/test/restoration_test.dart",
+        "case": "restoration barrier waits for server validation and subscription cancels cleanly"
+      },
+      {
+        "path": "packages/molecule_auth/test/restoration_test.dart",
+        "case": "bearer revocation sends the captured credential after local ownership ends"
+      },
+      {
         "path": "packages/molecule_auth/test/auth_test.dart",
         "case": "OAuth sends state and PKCE, accepts props and response header"
       },

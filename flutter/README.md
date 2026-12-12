@@ -26,6 +26,7 @@ for package in packages/*; do
     tee "$reports/${package##*/}.jsonl"
 done
 python3 scripts/parity.py --check --reports "$reports"
+(cd packages/molecule_auth && flutter test --no-pub --platform chrome)
 ```
 
 ## Updating the inventory
@@ -111,3 +112,27 @@ come from the same ICU release as the long forms. The compact style uses
 the upstream abbreviations. `sync-badges.mjs` reads tier colors, dimensions
 and muscle highlights from the upstream feature sources. Run it when those
 components change, then rerun the UI tests before recording parity.
+
+## Cookie sessions
+
+The web auth client checks the session hint before restoring the account.
+For an API without a readable hint, use `CookieRestore.always`. An optional
+`shouldRestoreUser` callback can decline the restored profile. On logout,
+the client clears its local account before requesting server revocation.
+A signed-out marker prevents an old cookie from restoring that account
+after a failed revocation. A fresh login clears the marker. Give separate
+apps sharing an origin distinct `storagePrefix` values.
+
+## Charts, calendars and maps
+
+Use `FlutterCalendarProvider` to create the instance shared by `EventCalendar`
+and application commands. Supply event drop and resize callbacks to persist
+edits. The default minimum resize duration is 30 minutes. Use `ClassSchedule`
+for weekly hour slots and `DayTimeline` for fractional start and end times.
+
+`FlutterCharts.supportedTypes` lists the eight available renderers. For map
+tiles, provide a style with attribution and your app package name. Omit
+the style to draw vector overlays without network requests. Mount
+`MoleculeMap` before projecting coordinates or capturing a PNG. Dispose
+controllers when their owner goes away. The map and chart providers have
+partial upstream coverage. Check the manifest before choosing an integration.
