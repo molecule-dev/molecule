@@ -2410,28 +2410,60 @@
       "source": "packages/api/bonds/git-provider/gitea",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published gitea repository metadata, HTTP requests, normalization and errors",
+          "path": "elixir/apps/molecule_core/test/forge_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/forge.ex"]
     },
     "@molecule/api-git-provider-github": {
       "group": "bonds",
       "source": "packages/api/bonds/git-provider/github",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published github repository metadata, HTTP requests, normalization and errors",
+          "path": "elixir/apps/molecule_core/test/forge_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/forge.ex"]
     },
     "@molecule/api-git-provider-gitlab": {
       "group": "bonds",
       "source": "packages/api/bonds/git-provider/gitlab",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published gitlab repository metadata, HTTP requests, normalization and errors",
+          "path": "elixir/apps/molecule_core/test/forge_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/forge.ex"]
     },
     "@molecule/api-git-provider-smolforge": {
       "group": "bonds",
       "source": "packages/api/bonds/git-provider/smolforge",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published smolforge repository metadata, HTTP requests, normalization and errors",
+          "path": "elixir/apps/molecule_core/test/forge_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/forge.ex"]
     },
     "@molecule/api-git-workspace": {
       "group": "utilities",

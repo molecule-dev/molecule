@@ -2247,5 +2247,49 @@
         "path": "elixir/apps/molecule_web/test/recovery_test.exs"
       }
     ]
+  },
+  "@molecule/api-git-provider-github": {
+    "implementation": ["elixir/apps/molecule_core/lib/forge.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published github repository metadata, HTTP requests, normalization and errors",
+        "path": "elixir/apps/molecule_core/test/forge_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-git-provider-gitlab": {
+    "implementation": ["elixir/apps/molecule_core/lib/forge.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published gitlab repository metadata, HTTP requests, normalization and errors",
+        "path": "elixir/apps/molecule_core/test/forge_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-git-provider-gitea": {
+    "implementation": ["elixir/apps/molecule_core/lib/forge.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published gitea repository metadata, HTTP requests, normalization and errors",
+        "path": "elixir/apps/molecule_core/test/forge_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-git-provider-smolforge": {
+    "implementation": ["elixir/apps/molecule_core/lib/forge.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published smolforge repository metadata, HTTP requests, normalization and errors",
+        "path": "elixir/apps/molecule_core/test/forge_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }
