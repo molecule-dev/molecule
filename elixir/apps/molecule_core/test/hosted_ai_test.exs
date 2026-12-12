@@ -33,6 +33,12 @@ defmodule Molecule.HostedAITest do
     end
   end
 
+  test "Retry-After dates are parsed on a pruned release code path" do
+    assert Molecule.Hosted.AI.retry("Wed, 18 May 2022 14:25:17 GMT") == 0
+    assert Molecule.Hosted.AI.retry("Wed, 18 May 2050 14:25:17 GMT") > 0
+    assert is_nil(Molecule.Hosted.AI.retry("bad"))
+  end
+
   defp check(kind, mod) do
     {raw, 0} =
       System.cmd("node", [Path.expand("../../../reference/hosted-ai.mjs", __DIR__), kind])

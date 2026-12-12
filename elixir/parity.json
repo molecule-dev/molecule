@@ -7119,14 +7119,30 @@
       "source": "packages/api/bonds/sms/twilio",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-logger", "@molecule/api-secrets", "@molecule/api-sms"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published twilio SDK requests, scheduling, delivery states and failed bulk recipients",
+          "path": "elixir/apps/molecule_core/test/sms_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/sms.ex"]
     },
     "@molecule/api-sms-vonage": {
       "group": "bonds",
       "source": "packages/api/bonds/sms/vonage",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-sms"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published vonage SDK requests, scheduling, delivery states and failed bulk recipients",
+          "path": "elixir/apps/molecule_core/test/sms_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/sms.ex"]
     },
     "@molecule/api-smtp": {
       "group": "utilities",

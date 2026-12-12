@@ -56,16 +56,9 @@ defmodule Molecule.Hosted.AI do
         ceil(n)
 
       _ ->
-        case :httpd_util.convert_request_date(String.to_charlist(value)) do
-          :bad_date ->
-            nil
-
-          dt ->
-            max(
-              0,
-              :calendar.datetime_to_gregorian_seconds(dt) -
-                :calendar.datetime_to_gregorian_seconds(:calendar.universal_time())
-            )
+        case Req.Utils.parse_http_date(String.trim(value)) do
+          {:ok, dt} -> max(0, DateTime.diff(dt, DateTime.utc_now(), :second))
+          _ -> nil
         end
     end
   rescue

@@ -4174,5 +4174,27 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-sms-twilio": {
+    "implementation": ["elixir/apps/molecule_core/lib/sms.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published twilio SDK requests, scheduling, delivery states and failed bulk recipients",
+        "path": "elixir/apps/molecule_core/test/sms_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-sms-vonage": {
+    "implementation": ["elixir/apps/molecule_core/lib/sms.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published vonage SDK requests, scheduling, delivery states and failed bulk recipients",
+        "path": "elixir/apps/molecule_core/test/sms_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }
