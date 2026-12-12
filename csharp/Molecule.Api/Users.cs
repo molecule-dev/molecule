@@ -33,18 +33,19 @@ public static partial class Users
   public static void MapUsers(this WebApplication app)
   {
     var users = app.MapGroup("/api/users");
-    users.AddEndpointFilter(async (ctx, next) =>
+    static async ValueTask<object?> AccountHeaders(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next)
     {
       ctx.HttpContext.Response.Headers.CacheControl = "no-store";
       try { return await next(ctx); }
       catch (PasswordLengthException) { return Error("passwordTooLong", maximum: "72"); }
-    });
+    }
+    users.AddEndpointFilter(AccountHeaders);
     if (app.Services.GetRequiredService<Bonds>().GetAll<IOAuthAuthorization>("oauth").Count > 0)
     {
       users.MapGet("/oauth/{provider}", AuthorizeOAuth).AddEndpointFilter(Throttle);
       users.MapPost("/log-in/oauth", LoginOAuth).AddEndpointFilter(Throttle);
     }
-    users.MapPost("", Signup).AddEndpointFilter(Throttle);
+    app.MapPost("/api/users", Signup).AddEndpointFilter(AccountHeaders).AddEndpointFilter(Throttle);
     users.MapPost("/log-in", Login).AddEndpointFilter(Throttle);
     users.MapPost("/forgot-password", ForgotPassword).AddEndpointFilter(Throttle);
     users.MapPost("/reset-password", ResetPassword).AddEndpointFilter(Throttle);
@@ -62,6 +63,9 @@ public static partial class Users
       secured.MapPost("/{id:guid}/verify-two-factor", VerifyFactor).AddEndpointFilter(Throttle);
     secured.MapGet("/me", Profile);
     secured.MapDelete("/{id:guid}", DeleteAccount);
+    secured.MapPatch("/{id:guid}/plan", UpdatePlan);
+    secured.MapMethods("/{id:guid}/verify-payment/{provider}", ["GET", "POST"], VerifyPayment);
+    users.MapPost("/payment-notification/{provider}", PaymentNotification);
     secured.MapPost("/{id:guid}/billing-portal/{provider}", BillingPortal);
     secured.MapGet("/{id:guid}", Profile);
     secured.MapPatch("/{id:guid}", Update);

@@ -11,6 +11,11 @@ public static class ProviderRegistration
     services.AddHttpClient(string.Empty).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
     var packages = config.GetSection("injected").Get<string[]>() ?? [];
     services.RegisterDataServices(config, packages);
+    if (config.GetSection("PaymentPlans").Get<PaymentPlan[]>() is { Length: > 0 } plans)
+    {
+      services.AddBond<IPlanService>("plans", new PlanCatalog(plans));
+      services.AddBondFactory<IPaymentRecords>("paymentRecords", sp => new DatabasePaymentRecords(sp.GetRequiredService<IServiceScopeFactory>()));
+    }
     if (packages.Contains("@molecule/api-jwt-webcrypto")) services.AddBondFactory<ISessionTokens>("jwt", sp => new WebCryptoJwt(config.Required("JWT_SECRET"), config.GetValue("JWT_EXPIRES_TIME", 604800), sp.GetRequiredService<TimeProvider>()));
     else services.AddBondFactory<ISessionTokens>("jwt", sp => ActivatorUtilities.CreateInstance<RsaSessionTokens>(sp));
     if (packages.Contains("@molecule/api-cache-redis") || packages.Contains("@molecule/api-rate-limit-redis"))

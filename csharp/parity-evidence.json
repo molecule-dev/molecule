@@ -3083,6 +3083,11 @@
         "case": "PublishedCallbacks",
         "mode": "local-live",
         "path": "csharp/Molecule.Tests/LoginOAuthTests.cs"
+      },
+      {
+        "case": "PublishedUserPaymentRoutes",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/UserPaymentTests.cs"
       }
     ],
     "implementation": [
@@ -3095,7 +3100,11 @@
       "csharp/Molecule.Api/BillingPortal.cs",
       "csharp/Molecule.Api/TwoFactor.cs",
       "csharp/Molecule.Api/OAuth.cs",
-      "csharp/Molecule.Api/LoginOAuth.cs"
+      "csharp/Molecule.Api/LoginOAuth.cs",
+      "csharp/Molecule.Api/UserPayments.cs",
+      "csharp/Molecule.Api/PaymentNotification.cs",
+      "csharp/Molecule.Api/PlanStorage.cs",
+      "csharp/Molecule.Core/PlanServices.cs"
     ],
     "status": "partial"
   },

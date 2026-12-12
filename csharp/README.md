@@ -45,6 +45,7 @@ dotnet format --verify-no-changes
 dotnet build -warnaserror
 python3 scripts/sync-providers.py --check
 node scripts/sync-ai-prompts.mjs --check
+node scripts/sync-plurals.mjs --check
 node scripts/sync-secret-definitions.mjs --check
 node scripts/sync-catalogs.mjs --check
 dotnet test --no-build --logger 'trx;LogFileName=contracts.trx' --results-directory TestResults
@@ -84,3 +85,11 @@ The server accepts `molecule:join`, `molecule:leave` and `molecule:room-send`. T
 ## Transcript import
 
 Inject `@molecule/api-agent-transcript-autodetect` or an individual reader such as `@molecule/api-agent-transcript-codex`. Resolve `AgentTranscriptApi` from `Molecule.Core.Delegates` and pass a JSON element with `text` and optional `fileName` to `CanReadTranscript` and `ReadTranscript`. A reader returns turn text and file changes as data. It never writes the imported paths or runs commands.
+
+## Session and payment providers
+
+The host defaults to RSA session tokens. Inject `@molecule/api-jwt-webcrypto` with an independent, randomly generated `JWT_SECRET` of at least 32 bytes to use HS256. Rotating this secret invalidates existing tokens.
+
+Configure `PaymentPlans` as an array of objects with `PlanKey`, `PlatformKey` and `PlatformProductId` to install a plan catalog and database-backed purchase records. Use an empty plan key for the free tier. The provider and transaction ID form the unique purchase key. The capture payment provider is a local simulator. Set `PAYMENTS_CAPTURE_WEBHOOK_SECRET` for signed local notifications. Other notification providers require `PAYMENT_NOTIFICATION_SECRET` unless they authenticate their own webhooks. Keep receipt data and secrets out of logs.
+
+The simple translation provider implements scoped dictionaries, English fallback and CLDR cardinal rules. Formatting dates, relative times, lists and numbers remains incomplete. Regenerate the native rules with `node scripts/sync-plurals.mjs` after updating the pinned CLDR data.

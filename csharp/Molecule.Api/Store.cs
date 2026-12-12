@@ -16,7 +16,18 @@ public sealed class Account
   public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
   public bool? TwoFactorEnabled { get; set; }
   public OAuthIdentity? Identity { get; set; }
-  public object Profile() => Identity != null ? new { Id, Username, Email, Name, CreatedAt, UpdatedAt, TwoFactorEnabled, oauthServer = Identity.Server, Identity.EmailVerified, Identity.Bio } : TwoFactorEnabled.HasValue ? new { Id, Username, Email, Name, CreatedAt, UpdatedAt, TwoFactorEnabled } : new { Id, Username, Email, Name, CreatedAt, UpdatedAt };
+  public AccountPlan? Plan { get; set; }
+  public object Profile()
+  {
+    var profile = BaseProfile();
+    if (Plan == null) return profile;
+    var fields = System.Text.Json.JsonSerializer.SerializeToNode(profile, System.Text.Json.JsonSerializerOptions.Web)!.AsObject();
+    fields["planKey"] = Plan.PlanKey;
+    if (Plan.PlanAutoRenews.HasValue) fields["planAutoRenews"] = Plan.PlanAutoRenews;
+    if (Plan.PlanExpiresAt != null) fields["planExpiresAt"] = Plan.PlanExpiresAt;
+    return fields;
+  }
+  private object BaseProfile() => Identity != null ? new { Id, Username, Email, Name, CreatedAt, UpdatedAt, TwoFactorEnabled, oauthServer = Identity.Server, Identity.EmailVerified, Identity.Bio } : TwoFactorEnabled.HasValue ? new { Id, Username, Email, Name, CreatedAt, UpdatedAt, TwoFactorEnabled } : new { Id, Username, Email, Name, CreatedAt, UpdatedAt };
 }
 
 public sealed class Session
@@ -47,6 +58,7 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
       }
     }
     else if (await Database.EnsureCreatedAsync()) return;
+    await EnsurePlans();
     await EnsureLinks();
     await EnsureRecovery();
     await EnsureFactors();
@@ -70,6 +82,11 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
   }
   protected override void OnModelCreating(ModelBuilder builder)
   {
+    builder.Entity<AccountPlan>().HasKey(p => p.AccountId);
+    builder.Entity<Account>().HasOne(a => a.Plan).WithOne().HasForeignKey<AccountPlan>(p => p.AccountId).OnDelete(DeleteBehavior.Cascade);
+    builder.Entity<Account>().Navigation(a => a.Plan).AutoInclude();
+    builder.Entity<PaymentClaim>().HasKey(p => new { p.Platform, p.TransactionId });
+    builder.Entity<PaymentClaim>().HasOne<Account>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
     builder.Entity<Account>().HasOne(a => a.Identity).WithOne().HasForeignKey<OAuthIdentity>(i => i.AccountId).OnDelete(DeleteBehavior.Cascade);
     builder.Entity<Account>().Navigation(a => a.Identity).AutoInclude();
     builder.Entity<OAuthIdentity>().HasIndex(i => new { i.Server, i.Subject }).IsUnique();

@@ -35,7 +35,7 @@ public sealed class Config(Bonds bonds)
   {
     return ParseNumber(Get(key), fallback);
   }
-  internal static double? ParseNumber(string? raw, double? fallback = null)
+  public static double? ParseNumber(string? raw, double? fallback = null)
   {
     var value = raw?.Trim();
     if (value == null) return fallback;
