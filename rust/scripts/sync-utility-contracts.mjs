@@ -1,4 +1,5 @@
 /** Generate deterministic Rust contract cases using the current TypeScript utilities. */
+import { execFileSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { registerHooks } from 'node:module'
 
@@ -375,18 +376,47 @@ const breach = ['rust-contract', 'rust-café🔐', 'rust-\u0000fixture'].map((in
   }
 })
 
-const generated =
-  JSON.stringify(
-    { slug, rank, review, quiz, recurrence, stack, groups, validation, breach, animation },
-    null,
-    2,
-  ) + '\n'
+const raw = JSON.stringify(
+  {
+    slug,
+    rank,
+    review,
+    quiz,
+    recurrence,
+    stack,
+    groups,
+    validation,
+    breach,
+    animation,
+  },
+  null,
+  2,
+)
+const generated = execFileSync(
+  'npm',
+  [
+    'exec',
+    '--yes',
+    '--prefer-offline',
+    '--package=prettier@3.9.10',
+    '--',
+    'prettier',
+    '--no-config',
+    '--parser',
+    'json',
+    '--print-width',
+    '100',
+  ],
+  { input: raw, encoding: 'utf8' },
+)
 if (process.argv.includes('--check')) {
   if ((await readFile(output, 'utf8')) !== generated) {
     throw new Error(
       'Rust utility contract cases have drifted. Run rust/scripts/sync-utility-contracts.mjs.',
     )
   }
+} else if (process.argv.includes('--stdout')) {
+  process.stdout.write(generated)
 } else {
   await writeFile(output, generated)
 }

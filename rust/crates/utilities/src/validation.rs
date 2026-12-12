@@ -7,11 +7,14 @@ use serde_json::Value;
 
 pub use molecule_api::middleware::validation::{Schema, ValidationIssue};
 
-/// Determine whether the text matches Molecule's legacy UUID validation rule.
+/// Determine whether the text matches the resource utility's UUID validation rule.
 pub fn is_uuid(value: &str) -> bool {
+    if value.eq_ignore_ascii_case("ffffffff-ffff-ffff-ffff-ffffffffffff") {
+        return true;
+    }
     let bytes = value.as_bytes();
     bytes.len() == 36
-        && (b'0'..=b'5').contains(&bytes[14])
+        && (b'0'..=b'8').contains(&bytes[14])
         && matches!(
             bytes[19].to_ascii_lowercase(),
             b'0' | b'8' | b'9' | b'a' | b'b'
