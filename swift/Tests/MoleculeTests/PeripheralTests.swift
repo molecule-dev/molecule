@@ -74,6 +74,44 @@ private struct ProbeNetwork: DeviceNetwork {
   func cancel() { cancelled = true }
 }
 @MainActor final class PeripheralTests: XCTestCase {
+  func testIOSBrowsersAndDeviceRefresh() async throws {
+    for (token, browser, major) in [
+      ("CriOS/125.0.6422.80", "Chrome", 125), ("FxiOS/126.0", "Firefox", 126),
+      ("Version/17.0 EdgiOS/125.0.2535.67", "Microsoft Edge", 125),
+      ("Version/17.5", "Safari", 17),
+    ] {
+      let profile = DeviceProfile.parse(
+        "Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 " + token
+          + " Mobile/15E148 Safari/605.1.15")
+      XCTAssertEqual(profile.name, "iOS " + browser)
+      XCTAssertEqual(profile.osVersion, "17.5")
+      XCTAssertEqual(profile.kind, .tablet)
+      XCTAssertEqual(profile.browserMajorVersion, major)
+    }
+    @MainActor final class Source: DeviceInformation {
+      var features: Set<String> = ["serviceWorker"]
+      var cores = 4
+      var profile = DeviceProfile.parse("Android 13; Chrome/121.0")
+      var languages = ["en"]
+      var screen: DeviceProfile.Screen?
+      var memoryBytes: UInt64 = 4096
+      func isOnline() async throws -> Bool { true }
+    }
+    let source = Source()
+    let registry = BondRegistry()
+    await registry.bond(DeviceBonds.device, CachedDevice(source))
+    let device = try await registry.require(DeviceBonds.device)
+    source.features.removeAll()
+    source.cores = 8
+    source.profile = DeviceProfile.parse("iPhone OS 17_5")
+    XCTAssertTrue(device.features.contains("serviceWorker"))
+    XCTAssertEqual(device.cores, 4)
+    XCTAssertEqual(device.profile.os, "Android")
+    device.refresh()
+    XCTAssertTrue(device.features.isEmpty)
+    XCTAssertEqual(device.cores, 8)
+    XCTAssertEqual(device.profile.os, "iOS")
+  }
   func testDevice() async throws {
     let agent =
       "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Version/17.3 Mobile/15 Safari/604"

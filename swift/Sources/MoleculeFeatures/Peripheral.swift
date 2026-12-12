@@ -59,9 +59,10 @@ public struct DeviceProfile: Equatable, Sendable {
       agent.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
     let browsers = [
-      ("Opera|OPR", "Opera", "(?:Opera|OPR)[/ ]"), ("Edg", "Microsoft Edge", "Edg/"),
-      ("Chrome", "Chrome", "Chrome/"), ("Safari", "Safari", "Version/"),
-      ("Firefox", "Firefox", "Firefox/"), ("MSIE|Trident", "Internet Explorer", "(?:MSIE |rv:)"),
+      ("Opera|OPR", "Opera", "(?:Opera|OPR)[/ ]"), ("Edg", "Microsoft Edge", "Edg(?:iOS)?/"),
+      ("Chrome|CriOS/", "Chrome", "(?:Chrome|CriOS)/"),
+      ("Firefox|FxiOS/", "Firefox", "(?:Firefox|FxiOS)/"), ("Safari", "Safari", "Version/"),
+      ("MSIE|Trident", "Internet Explorer", "(?:MSIE |rv:)"),
     ]
     let browser = browsers.first { candidate in
       matches(candidate.0) && !(candidate.1 == "Chrome" && matches("Chromium"))
@@ -92,7 +93,53 @@ public struct DeviceProfile: Equatable, Sendable {
   var memoryBytes: UInt64 { get }
   var features: Set<String> { get }
   func isOnline() async throws -> Bool
+  @discardableResult func refresh() -> DeviceSnapshot
 }
+
+public struct DeviceSnapshot: Sendable {
+  public let profile: DeviceProfile
+  public let screen: DeviceProfile.Screen?
+  public let languages: [String]
+  public let cores: Int
+  public let memoryBytes: UInt64
+  public let features: Set<String>
+
+  @MainActor public init(_ device: any DeviceInformation) {
+    profile = device.profile
+    screen = device.screen
+    languages = device.languages
+    cores = device.cores
+    memoryBytes = device.memoryBytes
+    features = device.features
+  }
+}
+
+extension DeviceInformation {
+  /// Native providers read directly from the OS on each access.
+  @discardableResult public func refresh() -> DeviceSnapshot { DeviceSnapshot(self) }
+}
+
+/// Cache hardware and feature reads together. Connectivity always stays live.
+@MainActor public final class CachedDevice: DeviceInformation {
+  private let source: any DeviceInformation
+  private var snapshot: DeviceSnapshot
+  public init(_ source: any DeviceInformation) {
+    self.source = source
+    snapshot = source.refresh()
+  }
+  public var profile: DeviceProfile { snapshot.profile }
+  public var screen: DeviceProfile.Screen? { snapshot.screen }
+  public var languages: [String] { snapshot.languages }
+  public var cores: Int { snapshot.cores }
+  public var memoryBytes: UInt64 { snapshot.memoryBytes }
+  public var features: Set<String> { snapshot.features }
+  public func isOnline() async throws -> Bool { try await source.isOnline() }
+  @discardableResult public func refresh() -> DeviceSnapshot {
+    snapshot = source.refresh()
+    return snapshot
+  }
+}
+
 @MainActor public struct SystemDevice: DeviceInformation {
   private let network: (any DeviceNetwork)?
   public init(network: (any DeviceNetwork)? = nil) {
