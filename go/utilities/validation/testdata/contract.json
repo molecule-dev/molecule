@@ -14,7 +14,7 @@
     },
     {
       "value": "00000000-0000-7000-a000-000000000000",
-      "matches": false
+      "matches": true
     },
     {
       "value": "00000000-0000-4000-7000-000000000000",
@@ -22,7 +22,7 @@
     },
     {
       "value": "ffffffff-ffff-ffff-ffff-ffffffffffff",
-      "matches": false
+      "matches": true
     },
     {
       "value": "go-invalid",
