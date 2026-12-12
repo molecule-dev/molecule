@@ -58,7 +58,7 @@ Inject `BondRegistry` and call `registry.require("clock", Clock.class)` from Jav
 | `molecule.ai`                            | `alibaba`, `anthropic`, `deepseek`, `minimax`, `moonshot`, `openai`, `xai` or `zhipu`   |
 | `molecule.comments`, `molecule.realtime` | `true` to enable                                                                        |
 
-AI adapters currently support non-streaming text chat. The wire tests intercept the published clients' requests and compare URLs, authentication headers, JSON bodies, text events and token usage with the JVM adapters. No language model grades the responses.
+AI adapters currently support non-streaming chat with text and provider-specific image inputs. The wire tests intercept the published clients' requests and compare URLs, authentication headers, JSON bodies, text events and token usage with the JVM adapters. No language model grades the responses.
 
 ## Injecting API modules
 
@@ -175,3 +175,27 @@ Choose `molecule.geolocation=google`, `mapbox`, `nominatim`, `photon` or `molecu
 Use `molecule.ai-classification.llm=true`, `molecule.ai-rag.llm=true`, `molecule.ai-summarization.llm=true` or `molecule.ai-translation=llm` alongside a chat provider. Retrieval also requires embeddings and a vector store. Scripted chat events exercise prompt content, retries, token accounting and malformed output handling without billing a model provider. The translation adapter follows the npm fallback for malformed retries, which can return a masked string. Check placeholders before publishing translated content.
 
 `molecule.ocr=llm` and `molecule.ai-decisions.llm=true` use the configured chat provider. Use a vision-capable model for images. The fixture checks the encoded request for nine endpoint configurations using a simulated transport. It never asks an external model to assess results.
+
+## Owner-scoped data and previews
+
+Enable `molecule.addresses=true` for `/api/addresses` and `molecule.tasks=true` for `/api/tasks`. The address routes manage separate shipping and billing defaults. The task routes support completion, recurrence, parent and date filters, and reordering. Both look up the owner from the session. `ResourceRateLimit` uses a route scope plus an authenticated actor or client IP. It logs missing or unavailable providers and lets requests proceed in those cases, following the TypeScript middleware. Use additional controls where an application must reject requests during limiter outages.
+
+Enable `molecule.journal=true` for `/api/journal/entries`, `/api/journal/streak` and `/api/journal/export/{format}`. With `molecule.encryption=aes` and a 64-digit hexadecimal `ENCRYPTION_KEY`, the journal stores only encrypted body text. The TypeScript implementation also keeps a plaintext copy. Without an encryption bond, new entries use plaintext. Titles, tags, prompts and mood data are outside body encryption. Protect the database, backups, key material and decrypted exports.
+
+Enable `molecule.link-preview=true` or `molecule.oembed=true` and inject `LinkPreview` or `OEmbed`. Fetches use a byte limit and a redirect limit. Private addresses are blocked by default and each connection uses a checked address. Keep the private-network override disabled for untrusted input. Treat all returned HTML as untrusted. Use a sandbox for embedded content.
+
+Set `molecule.text-provenance=overlap` to compare paragraphs with user prompts, assistant turns and file writes. The result measures shared text. It cannot establish authorship without the relevant transcript.
+
+## Messaging
+
+Select `molecule.channel` from `capture`, `discord`, `messenger`, `slack`, `telegram` or `whatsapp`. To register another provider by name, set its flag, such as `molecule.channel.telegram=true`. Resolve providers with `MessagingChannel.providers(registry)`. Verify the raw request bytes and headers before parsing an inbound event. Telegram uses a shared header token. Discord, Messenger, Slack and WhatsApp use signed payloads. Application code is responsible for handling duplicate deliveries.
+
+| Provider  | Required settings for sending and verification                                                     |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| Discord   | `CHANNEL_DISCORD_BOT_TOKEN`, `CHANNEL_DISCORD_PUBLIC_KEY`                                          |
+| Messenger | `CHANNEL_MESSENGER_PAGE_ACCESS_TOKEN`, `CHANNEL_MESSENGER_APP_SECRET`                              |
+| Slack     | `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`                                                          |
+| Telegram  | `CHANNEL_TELEGRAM_BOT_TOKEN`, `CHANNEL_TELEGRAM_WEBHOOK_SECRET`                                    |
+| WhatsApp  | `CHANNEL_WHATSAPP_ACCESS_TOKEN`, `CHANNEL_WHATSAPP_PHONE_NUMBER_ID`, `CHANNEL_WHATSAPP_APP_SECRET` |
+
+The contract tests use synthetic messages, temporary keys and simulated HTTP responses. They do not deliver messages to real recipients.

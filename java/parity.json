@@ -3767,7 +3767,18 @@
       "source": "packages/api/utilities/link-preview",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedPages",
+          "path": "java/core/src/test/java/dev/molecule/PagesTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LinkPreview.java",
+        "java/core/src/main/java/dev/molecule/PageFetch.java"
+      ]
     },
     "@molecule/api-locales-ai": {
       "group": "locales",
@@ -5456,7 +5467,18 @@
       "source": "packages/api/utilities/oembed",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedPages",
+          "path": "java/core/src/test/java/dev/molecule/PagesTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/OEmbed.java",
+        "java/core/src/main/java/dev/molecule/PageFetch.java"
+      ]
     },
     "@molecule/api-openapi": {
       "group": "utilities",
@@ -6251,10 +6273,10 @@
         {
           "mode": "client-e2e",
           "case": "realtimePresence",
-          "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
-          "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
-          "receipt": "java/evidence/chromium-48989397660.json"
+          "url": "https://github.com/molecule-dev/mlcl/blob/ce0bbdd6be859e16f1ad70b13474a59e64c4d116/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48996587444",
+          "runtimeCommit": "b6423d06addd05fe0deeea34b15d1f49eb633b68",
+          "receipt": "java/evidence/chromium-48996587444.json"
         },
         {
           "mode": "contract",
@@ -6480,10 +6502,10 @@
         {
           "mode": "client-e2e",
           "case": "bookmarkAndReaction",
-          "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
-          "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
-          "receipt": "java/evidence/chromium-48989397660.json"
+          "url": "https://github.com/molecule-dev/mlcl/blob/ce0bbdd6be859e16f1ad70b13474a59e64c4d116/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48996587444",
+          "runtimeCommit": "b6423d06addd05fe0deeea34b15d1f49eb633b68",
+          "receipt": "java/evidence/chromium-48996587444.json"
         }
       ],
       "implementation": [
@@ -6520,10 +6542,10 @@
         {
           "mode": "client-e2e",
           "case": "commentCrud",
-          "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
-          "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
-          "receipt": "java/evidence/chromium-48989397660.json"
+          "url": "https://github.com/molecule-dev/mlcl/blob/ce0bbdd6be859e16f1ad70b13474a59e64c4d116/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48996587444",
+          "runtimeCommit": "b6423d06addd05fe0deeea34b15d1f49eb633b68",
+          "receipt": "java/evidence/chromium-48996587444.json"
         },
         {
           "mode": "local-live",
@@ -6879,10 +6901,10 @@
         {
           "mode": "client-e2e",
           "case": "bookmarkAndReaction",
-          "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
-          "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
-          "receipt": "java/evidence/chromium-48989397660.json"
+          "url": "https://github.com/molecule-dev/mlcl/blob/ce0bbdd6be859e16f1ad70b13474a59e64c4d116/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48996587444",
+          "runtimeCommit": "b6423d06addd05fe0deeea34b15d1f49eb633b68",
+          "receipt": "java/evidence/chromium-48996587444.json"
         }
       ],
       "implementation": [
@@ -7063,10 +7085,10 @@
         {
           "mode": "client-e2e",
           "case": "authJourney",
-          "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
-          "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
-          "receipt": "java/evidence/chromium-48989397660.json"
+          "url": "https://github.com/molecule-dev/mlcl/blob/ce0bbdd6be859e16f1ad70b13474a59e64c4d116/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48996587444",
+          "runtimeCommit": "b6423d06addd05fe0deeea34b15d1f49eb633b68",
+          "receipt": "java/evidence/chromium-48996587444.json"
         },
         {
           "mode": "contract",
@@ -7873,10 +7895,10 @@
         {
           "mode": "client-e2e",
           "case": "twoFactor",
-          "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
-          "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
-          "receipt": "java/evidence/chromium-48989397660.json"
+          "url": "https://github.com/molecule-dev/mlcl/blob/ce0bbdd6be859e16f1ad70b13474a59e64c4d116/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48996587444",
+          "runtimeCommit": "b6423d06addd05fe0deeea34b15d1f49eb633b68",
+          "receipt": "java/evidence/chromium-48996587444.json"
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/Totp.java"]

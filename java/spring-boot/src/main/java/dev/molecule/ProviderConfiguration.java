@@ -10,6 +10,20 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.link-preview", havingValue = "true")
+  @ConditionalOnMissingBean(LinkPreview.class)
+  LinkPreview linkPreview() {
+    return new LinkPreview();
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.oembed", havingValue = "true")
+  @ConditionalOnMissingBean(OEmbed.class)
+  OEmbed oEmbed() {
+    return new OEmbed();
+  }
+
+  @Bean
   BondConfiguration.Registration languageTasks(Environment env) {
     return registry -> {
       if (env.getProperty("molecule.ocr", "").equals("llm"))
