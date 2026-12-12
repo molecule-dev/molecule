@@ -310,7 +310,7 @@
     "@molecule/app-video-call-controls-react": "4.1.1",
     "@molecule/app-video-player-react": "4.1.1",
     "@molecule/app-vote-cluster-react": "4.1.1",
-    "@molecule/app-vue": "4.0.2",
+    "@molecule/app-vue": "4.0.3",
     "@molecule/app-weather-card-react": "4.1.2",
     "@molecule/app-webhook-inspector-react": "4.1.2",
     "@molecule/app-whiteboard-canvas-react": "4.1.0",

@@ -6177,7 +6177,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-nestjs",
       "sourceSha256": "3870e83eb1a05e1207d47ae9ef3cbf878a7437ff7f86bf540cff197800f76338",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -17097,7 +17097,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-nestjs",
       "sourceSha256": "be5afaa19bd9cfd48799dd4751456101c91404099bd4bd546153c350aaa41bd2",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -18167,7 +18167,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-nestjs",
       "sourceSha256": "0b0bf2fa11a6ef2923f8b3d7c037ae16a8f301cf387a1396a2e94245e78ffb45",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
@@ -18308,7 +18308,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-nestjs",
       "sourceSha256": "7313ae27cfda2f8a60d3852e97677bf9fd60ab18c9d9ad36072178b3ddf9e6fb",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
@@ -32837,7 +32837,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-nestjs",
       "sourceSha256": "8213058de694e4266ce3d12d9a29113a7451ca6151398ba444dd0faf76b25b86",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-error-tracking",

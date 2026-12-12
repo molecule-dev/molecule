@@ -2860,7 +2860,7 @@
     "@molecule/api-bonds-default-nestjs": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -7440,7 +7440,7 @@
     "@molecule/api-middleware-body-parser-nestjs": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -7513,7 +7513,7 @@
     "@molecule/api-middleware-cookie-parser-nestjs": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
@@ -7591,7 +7591,7 @@
     "@molecule/api-middleware-cors-nestjs": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
@@ -12540,7 +12540,7 @@
     "@molecule/api-server-default-nestjs": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-error-tracking",
