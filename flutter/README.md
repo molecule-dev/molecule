@@ -38,7 +38,7 @@ browser_reports="$(mktemp -d)"
   flutter build web --no-pub --no-web-resources-cdn --no-wasm-dry-run --target test/live_preview_chrome.dart
   flutter test --no-pub --file-reporter="json:$browser_reports/preview.jsonl" test/live_preview_chromium.dart
 )
-(cd packages/molecule_device && flutter test --no-pub --file-reporter="json:$browser_reports/device.jsonl" --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart)
+(cd packages/molecule_device && flutter test --no-pub --file-reporter="json:$browser_reports/device.jsonl" --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart test/capacitor_chrome.dart)
 (
   cd packages/molecule_features
   version=$(node -p "require('../../../packages/app/bonds/video/hls/package.json').dependencies['hls.js']")
@@ -323,3 +323,14 @@ existing canvas and removes only canvases it created. Dispose the chart when
 the view unmounts. The Chrome suite checks pixel output, all nine plot types,
 updates, PNG export and disposal. Native `FlutterCharts` renders polar plots
 with equal angles and a value-dependent radius.
+
+### Capacitor hosts
+
+For a web view with Capacitor plugins installed, import
+`package:molecule_device/web_capacitor.dart`. The `browserHaptics()` and
+`browserBadge()` factories prefer registered plugins and fall back to browser
+vibration and badging APIs. Pass `BrowserCapacitorPlugin(proxy)` to
+`CapacitorStatusBar` or `CapacitorSplash` for explicitly imported plugins.
+Supply the platform and initial status bar state, then call `refresh()` to
+read the host's current appearance. The tests cover the Dart contracts and
+JavaScript proxy behavior in Chrome. Physical devices require separate testing.

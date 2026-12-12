@@ -2510,7 +2510,24 @@
       "source": "packages/app/bonds/native/badge/capacitor",
       "sourceSha256": "76c7b6463fc0db9b3a37fd04fd8672e9a4265f542316267791530eb204abb87c",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "verified",
+      "browserEvidence": [
+        {
+          "path": "packages/molecule_device/test/capacitor_chrome.dart",
+          "case": "Capacitor bridge resolves a host plugin, awaits JavaScript promises and decodes returned objects"
+        }
+      ],
+      "implementation": [
+        "packages/molecule_device/lib/src/capacitor.dart",
+        "packages/molecule_device/lib/src/badge.dart",
+        "packages/molecule_device/lib/web_capacitor.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/capacitor_test.dart",
+          "case": "Capacitor badge uses atomic native counters, permission states and ordered browser fallback"
+        }
+      ]
     },
     "@molecule/app-battery": {
       "group": "native",
@@ -9796,7 +9813,24 @@
       "source": "packages/app/bonds/native/haptics/capacitor",
       "sourceSha256": "f48eabcd4a35f1a7c2c56c5dabf703612bca99c1341d45d1f52fb2409bb27d6f",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "verified",
+      "browserEvidence": [
+        {
+          "path": "packages/molecule_device/test/capacitor_chrome.dart",
+          "case": "Capacitor bridge resolves a host plugin, awaits JavaScript promises and decodes returned objects"
+        }
+      ],
+      "implementation": [
+        "packages/molecule_device/lib/src/capacitor.dart",
+        "packages/molecule_device/lib/src/haptics.dart",
+        "packages/molecule_device/lib/web_capacitor.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/capacitor_test.dart",
+          "case": "Capacitor haptics maps all styles, guarantees selection cleanup and times patterns"
+        }
+      ]
     },
     "@molecule/app-header-angular": {
       "group": "features",
@@ -21854,7 +21888,24 @@
       "source": "packages/app/bonds/native/splash-screen/capacitor",
       "sourceSha256": "b3b20436d0ec1af9393589a7969bf7bf9c98fbb0f3ba5eb59f044a5853bd788a",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "verified",
+      "browserEvidence": [
+        {
+          "path": "packages/molecule_device/test/capacitor_chrome.dart",
+          "case": "Capacitor bridge resolves a host plugin, awaits JavaScript promises and decodes returned objects"
+        }
+      ],
+      "implementation": [
+        "packages/molecule_device/lib/src/capacitor.dart",
+        "packages/molecule_device/lib/src/splash.dart",
+        "packages/molecule_device/lib/web_capacitor.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/capacitor_test.dart",
+          "case": "Capacitor splash applies timing overrides and ignores stale transitions and failed hides"
+        }
+      ]
     },
     "@molecule/app-splash-screen-react-native": {
       "group": "bonds",
@@ -22239,7 +22290,18 @@
       "source": "packages/app/bonds/native/status-bar/capacitor",
       "sourceSha256": "eb7635cb8e25b9a6cde87de0a84abe3aa33b5284044191d127b561018120d75c",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_device/lib/src/capacitor.dart",
+        "packages/molecule_device/lib/src/status_bar.dart",
+        "packages/molecule_device/lib/web_capacitor.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/capacitor_test.dart",
+          "case": "Capacitor status bar inverts background styles, refreshes state and retains successful changes"
+        }
+      ]
     },
     "@molecule/app-status-bar-react-native": {
       "group": "bonds",

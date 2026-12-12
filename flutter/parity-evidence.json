@@ -2101,6 +2101,27 @@
     ],
     "sourceSha256": "4ad90b72ce25dd8b1493b46f1bf34a97ca2181db59e0cc0fff1ea96eeb211df5"
   },
+  "@molecule/app-badge-capacitor": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_device/lib/src/capacitor.dart",
+      "packages/molecule_device/lib/src/badge.dart",
+      "packages/molecule_device/lib/web_capacitor.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/capacitor_test.dart",
+        "case": "Capacitor badge uses atomic native counters, permission states and ordered browser fallback"
+      }
+    ],
+    "sourceSha256": "76c7b6463fc0db9b3a37fd04fd8672e9a4265f542316267791530eb204abb87c",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_device/test/capacitor_chrome.dart",
+        "case": "Capacitor bridge resolves a host plugin, awaits JavaScript promises and decodes returned objects"
+      }
+    ]
+  },
   "@molecule/app-battery": {
     "status": "verified",
     "implementation": [
@@ -8111,6 +8132,27 @@
       }
     ],
     "sourceSha256": "6a1fd427ecf3d8c356ae2c792802814b9b4c06edfb51dd47b8ad54db1b3f2af5"
+  },
+  "@molecule/app-haptics-capacitor": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_device/lib/src/capacitor.dart",
+      "packages/molecule_device/lib/src/haptics.dart",
+      "packages/molecule_device/lib/web_capacitor.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/capacitor_test.dart",
+        "case": "Capacitor haptics maps all styles, guarantees selection cleanup and times patterns"
+      }
+    ],
+    "sourceSha256": "f48eabcd4a35f1a7c2c56c5dabf703612bca99c1341d45d1f52fb2409bb27d6f",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_device/test/capacitor_chrome.dart",
+        "case": "Capacitor bridge resolves a host plugin, awaits JavaScript promises and decodes returned objects"
+      }
+    ]
   },
   "@molecule/app-header-angular": {
     "status": "verified",
@@ -17918,6 +17960,27 @@
     ],
     "sourceSha256": "3968cfe92210ee9ee925b48baac014eb93e2ddc01ab11483fdc00117068c23f4"
   },
+  "@molecule/app-splash-screen-capacitor": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_device/lib/src/capacitor.dart",
+      "packages/molecule_device/lib/src/splash.dart",
+      "packages/molecule_device/lib/web_capacitor.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/capacitor_test.dart",
+        "case": "Capacitor splash applies timing overrides and ignores stale transitions and failed hides"
+      }
+    ],
+    "sourceSha256": "b3b20436d0ec1af9393589a7969bf7bf9c98fbb0f3ba5eb59f044a5853bd788a",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_device/test/capacitor_chrome.dart",
+        "case": "Capacitor bridge resolves a host plugin, awaits JavaScript promises and decodes returned objects"
+      }
+    ]
+  },
   "@molecule/app-spreadsheet-grid-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/sheet.dart"],
@@ -18228,6 +18291,21 @@
       }
     ],
     "sourceSha256": "ab3d568874e8d57ca3cb5aa6d1e12950fa5c910793c6a0a2aaf3eaffe66379de"
+  },
+  "@molecule/app-status-bar-capacitor": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_device/lib/src/capacitor.dart",
+      "packages/molecule_device/lib/src/status_bar.dart",
+      "packages/molecule_device/lib/web_capacitor.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/capacitor_test.dart",
+        "case": "Capacitor status bar inverts background styles, refreshes state and retains successful changes"
+      }
+    ],
+    "sourceSha256": "eb7635cb8e25b9a6cde87de0a84abe3aa33b5284044191d127b561018120d75c"
   },
   "@molecule/app-status-dashboard": {
     "status": "verified",
