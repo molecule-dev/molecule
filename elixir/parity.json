@@ -925,12 +925,17 @@
       "source": "packages/api/bonds/ai-vector-store/chroma",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-ai-vector-store"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
           "case": "Chroma ranks the closest vector first",
           "path": "elixir/apps/molecule_core/test/storage_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "published Chroma exchanges collections, metadata, distances and filters in both directions",
+          "path": "elixir/apps/molecule_core/test/vector_test.exs"
         }
       ],
       "implementation": ["elixir/apps/molecule_core/lib/storage.ex"]
@@ -940,22 +945,38 @@
       "source": "packages/api/bonds/ai-vector-store/memory",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-ai-vector-store"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published memory vector metrics, filters, ordering and atomic writes",
+          "path": "elixir/apps/molecule_core/test/vector_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/vector_memory.ex"]
     },
     "@molecule/api-ai-vector-store-pgvector": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-vector-store/pgvector",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-ai-vector-store"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
           "case": "pgvector upserts and cosine ordering respect namespaces",
           "path": "elixir/apps/molecule_core/test/database_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "published pgvector exchanges collections, metadata, distances and filters in both directions",
+          "path": "elixir/apps/molecule_core/test/vector_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/database.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/database.ex",
+        "elixir/apps/molecule_core/lib/pgvector.ex"
+      ]
     },
     "@molecule/api-ai-vector-store-pinecone": {
       "group": "bonds",

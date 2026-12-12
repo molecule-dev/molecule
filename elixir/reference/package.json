@@ -23,6 +23,7 @@
     "@molecule/api-ai-translation": "1.1.1",
     "@molecule/api-ai-vector-store": "1.0.3",
     "@molecule/api-ai-vector-store-chroma": "1.0.3",
+    "@molecule/api-ai-vector-store-memory": "1.0.4",
     "@molecule/api-ai-vector-store-pgvector": "1.0.5",
     "@molecule/api-ai-video-generation": "1.2.1",
     "@molecule/api-ai-xai": "1.1.0",

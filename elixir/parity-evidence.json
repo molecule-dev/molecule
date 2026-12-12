@@ -250,24 +250,37 @@
     ]
   },
   "@molecule/api-ai-vector-store-chroma": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["elixir/apps/molecule_core/lib/storage.ex"],
     "checks": [
       {
         "mode": "local-live",
         "case": "Chroma ranks the closest vector first",
         "path": "elixir/apps/molecule_core/test/storage_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published Chroma exchanges collections, metadata, distances and filters in both directions",
+        "path": "elixir/apps/molecule_core/test/vector_test.exs"
       }
     ]
   },
   "@molecule/api-ai-vector-store-pgvector": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/database.ex"],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/database.ex",
+      "elixir/apps/molecule_core/lib/pgvector.ex"
+    ],
     "checks": [
       {
         "mode": "local-live",
         "case": "pgvector upserts and cosine ordering respect namespaces",
         "path": "elixir/apps/molecule_core/test/database_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published pgvector exchanges collections, metadata, distances and filters in both directions",
+        "path": "elixir/apps/molecule_core/test/vector_test.exs"
       }
     ]
   },
@@ -2728,6 +2741,17 @@
         "mode": "contract",
         "case": "published webcrypto exchanges authenticated ciphertext, hashes and rotated keys",
         "path": "elixir/apps/molecule_core/test/aes_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-vector-store-memory": {
+    "implementation": ["elixir/apps/molecule_core/lib/vector_memory.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published memory vector metrics, filters, ordering and atomic writes",
+        "path": "elixir/apps/molecule_core/test/vector_test.exs"
       }
     ],
     "status": "verified"
