@@ -1,5 +1,11 @@
 # @molecule/app-routing-vue-router
 
+## 1.4.2
+
+### Patch Changes
+
+- Unwrap Vue reactive proxies before writing history state in `@molecule/app-routing-vue-router` and store `useRouter()` snapshots in `shallowRef` in `@molecule/app-vue` so forwarding `location.state` never triggers `DataCloneError` in `history.replaceState`.
+
 ## 1.4.1
 
 ### Patch Changes

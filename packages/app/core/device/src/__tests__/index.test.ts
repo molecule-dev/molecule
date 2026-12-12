@@ -221,19 +221,60 @@ describe('@molecule/app-device', () => {
         expect(info.os.version).toBe('10.15.7')
       })
 
-      it('should detect OS from iPhone user agent', () => {
-        // Note: In the current implementation, /Mac OS X/ pattern is checked
-        // before /iPhone|iPad|iPod/, so iPhone UAs match macOS first.
-        // Device type detection still correctly identifies it as mobile via iPhone match.
-        const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15'
+      it('should detect iOS from iPhone and iPad user agents rather than macOS', () => {
+        const ua =
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
         const info = parseUserAgent(ua)
 
-        // OS detection matches Mac OS X first in the pattern order
-        expect(info.os.name).toBe('macOS')
-        expect(info.os.family).toBe('macOS')
-        // But device type is correctly detected as mobile
+        expect(info.os.name).toBe('iOS')
+        expect(info.os.family).toBe('iOS')
+        expect(info.os.version).toBe('17.5')
+        expect(info.browser.name).toBe('Safari')
+        expect(info.browser.version).toBe('17.5')
+        expect(info.name).toBe('iOS Safari')
         expect(info.isMobile).toBe(true)
         expect(info.type).toBe('mobile')
+
+        // Chrome, Firefox, and Edge on iOS
+        const crios = parseUserAgent(
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/125.0.6422.80 Mobile/15E148 Safari/604.1',
+        )
+        expect(crios.os.family).toBe('iOS')
+        expect(crios.browser.name).toBe('Chrome')
+        expect(crios.browser.majorVersion).toBe(125)
+
+        const fxios = parseUserAgent(
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/126.0 Mobile/15E148 Safari/605.1.15',
+        )
+        expect(fxios.os.family).toBe('iOS')
+        expect(fxios.browser.name).toBe('Firefox')
+        expect(fxios.browser.majorVersion).toBe(126)
+
+        const edgios = parseUserAgent(
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 EdgiOS/125.0.2535.67 Mobile/15E148 Safari/605.1.15',
+        )
+        expect(edgios.os.family).toBe('iOS')
+        expect(edgios.browser.name).toBe('Microsoft Edge')
+        expect(edgios.browser.majorVersion).toBe(125)
+      })
+
+      it('clears cached feature support when refresh() is called', () => {
+        const provider = createWebDeviceProvider()
+        const hadSw = provider.supports('serviceWorker')
+        const desc = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker')
+        try {
+          Object.defineProperty(navigator, 'serviceWorker', {
+            value: hadSw ? undefined : {},
+            configurable: true,
+          })
+          // Cached value persists until refresh()
+          expect(provider.supports('serviceWorker')).toBe(hadSw)
+          provider.refresh?.()
+          expect(provider.supports('serviceWorker')).toBe(detectFeatureSupport().serviceWorker)
+        } finally {
+          if (desc) Object.defineProperty(navigator, 'serviceWorker', desc)
+          else Reflect.deleteProperty(navigator, 'serviceWorker')
+        }
       })
 
       it('should detect Android', () => {
@@ -730,14 +771,11 @@ describe('@molecule/app-device', () => {
     })
 
     it('should handle detection with proper casing', () => {
-      // The regex patterns use case-insensitive flags where needed
-      // Testing with proper capitalization
       const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)'
       const info = parseUserAgent(ua)
 
-      // Mac OS X pattern matches before iPhone pattern in current implementation
-      expect(info.os.family).toBe('macOS')
-      // But device type detection correctly identifies iPhone
+      expect(info.os.family).toBe('iOS')
+      expect(info.os.version).toBe('17.0')
       expect(info.isMobile).toBe(true)
     })
   })
