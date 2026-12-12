@@ -820,7 +820,18 @@
         "@molecule/api-bond",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedImageResponses",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/MinimaxImageTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/MinimaxImages.cs",
+        "csharp/Molecule.Core/ImageServices.cs"
+      ]
     },
     "@molecule/api-ai-image-generation-molecule": {
       "group": "bonds",
@@ -844,7 +855,18 @@
       "version": "1.0.4",
       "sourceSha256": "26c85c4d7967196eb375fd1d2fab8581d023c364369764e2732021d81065f3ec",
       "dependencies": ["@molecule/api-ai-image-generation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedImagesAndMultipart",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ImageServiceTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/ImageServices.cs",
+        "csharp/Molecule.Core/ImagePipeline.cs"
+      ]
     },
     "@molecule/api-ai-image-generation-pipeline": {
       "group": "ai",
@@ -868,7 +890,18 @@
       "version": "1.0.5",
       "sourceSha256": "7bd20429c0bcfa42f32edbac5fc0893cf24b4cc166d7ec7e74e0bc72e5e4210c",
       "dependencies": ["@molecule/api-ai-image-generation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedImagesAndMultipart",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ImageServiceTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/ImageServices.cs",
+        "csharp/Molecule.Core/ImagePipeline.cs"
+      ]
     },
     "@molecule/api-ai-image-generation-vllm-omni": {
       "group": "bonds",

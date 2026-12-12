@@ -493,6 +493,20 @@
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-image-generation-minimax": {
+    "checks": [
+      {
+        "case": "PublishedImageResponses",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/MinimaxImageTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/MinimaxImages.cs",
+      "csharp/Molecule.Core/ImageServices.cs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-ai-image-generation-molecule": {
     "checks": [
       {
@@ -504,6 +518,20 @@
     "implementation": ["csharp/Molecule.Core/Hosted.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-image-generation-openai": {
+    "checks": [
+      {
+        "case": "PublishedImagesAndMultipart",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ImageServiceTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/ImageServices.cs",
+      "csharp/Molecule.Core/ImagePipeline.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-ai-image-generation-pipeline": {
     "checks": [
       {
@@ -513,6 +541,20 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/ImagePipeline.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-image-generation-stability": {
+    "checks": [
+      {
+        "case": "PublishedImagesAndMultipart",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ImageServiceTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/ImageServices.cs",
+      "csharp/Molecule.Core/ImagePipeline.cs"
+    ],
     "status": "verified"
   },
   "@molecule/api-ai-minimax": {

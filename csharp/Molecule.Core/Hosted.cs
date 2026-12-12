@@ -22,7 +22,7 @@ public interface ISpeech
   Task<(byte[] Audio, string ContentType)> Synthesize(JsonObject input, CancellationToken cancel = default) => throw new NotSupportedException("The selected speech provider does not support synthesis.");
   Task<JsonObject> Transcribe(byte[] audio, JsonObject? options = null, CancellationToken cancel = default);
 }
-public sealed partial class Hosted(HttpClient http, IConfiguration config, int? timeoutMs = null) : IDecisions, IGeolocationProvider, IWebSearch, ISpeech, IImageGenerator
+public sealed partial class Hosted(HttpClient http, IConfiguration config, int? timeoutMs = null) : IDecisions, IGeolocationProvider, IWebSearch, ISpeech, IImageService
 {
   public string Name => "molecule";
   public const string DefaultUrl = "https://api.molecule.dev/api/v1/services";

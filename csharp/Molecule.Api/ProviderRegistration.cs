@@ -264,6 +264,12 @@ public static class ProviderRegistration
         case "@molecule/api-ai-speech-molecule":
           services.AddBondFactory<ISpeech>("ai-speech", sp => sp.GetRequiredService<Hosted>());
           break;
+        case "@molecule/api-ai-image-generation-minimax":
+          services.AddBondFactory<IImageGenerator>("ai-image-generation", sp => { var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"); http.Timeout = Timeout.InfiniteTimeSpan; return new MinimaxImages(http, new(config["MINIMAX_API_KEY"] ?? "", config["MINIMAX_BASE_URL"], config["MINIMAX_IMAGE_MODEL"]), sp.GetRequiredService<Secrets>(), sp.GetRequiredService<Bonds>().GetLogger()); }); break;
+        case "@molecule/api-ai-image-generation-openai":
+          services.AddBondFactory<IImageGenerator>("ai-image-generation", sp => new OpenAiImages(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["OPENAI_API_KEY"] ?? "", config["OPENAI_BASE_URL"]))); break;
+        case "@molecule/api-ai-image-generation-stability":
+          services.AddBondFactory<IImageGenerator>("ai-image-generation", sp => new StabilityImages(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["STABILITY_API_KEY"] ?? "", config["STABILITY_BASE_URL"]))); break;
         case "@molecule/api-ai-image-generation-molecule":
           services.AddBondFactory<IImageGenerator>("ai-image-generation", sp => sp.GetRequiredService<Hosted>());
           break;
