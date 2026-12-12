@@ -3242,7 +3242,7 @@
     "version": "1.2.4",
     "sha256": "d79890db5a9c3be77a258120bf6a23229a076407aad9edfe76630886bfe804ba",
     "dependencies": [],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-pdf": {
     "group": "core",

@@ -3007,5 +3007,16 @@
         "case": "RoomsTest#test_rooms"
       }
     ]
+  },
+  "@molecule/api-payments": {
+    "status": "verified",
+    "implementation": ["lib/molecule/payments.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/payments_test.rb",
+        "case": "PaymentsTest#test_status_and_redirects"
+      }
+    ]
   }
 }
