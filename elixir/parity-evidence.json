@@ -2582,5 +2582,63 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-sms-capture": {
+    "implementation": ["elixir/apps/molecule_core/lib/capture.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published sms interception, forwarding and failure capture",
+        "path": "elixir/apps/molecule_core/test/capture_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-channel-capture": {
+    "implementation": ["elixir/apps/molecule_core/lib/capture.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published channel interception, forwarding and failure capture",
+        "path": "elixir/apps/molecule_core/test/capture_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-emails-capture": {
+    "implementation": ["elixir/apps/molecule_core/lib/capture.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published emails interception, forwarding and failure capture",
+        "path": "elixir/apps/molecule_core/test/capture_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-push-notifications": {
+    "implementation": ["elixir/apps/molecule_core/lib/push.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published native and web routing with isolated per-device failures",
+        "path": "elixir/apps/molecule_core/test/push_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-push-capture": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/push.ex",
+      "elixir/apps/molecule_core/lib/capture.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published push interception, forwarding and VAPID delegation",
+        "path": "elixir/apps/molecule_core/test/push_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }
