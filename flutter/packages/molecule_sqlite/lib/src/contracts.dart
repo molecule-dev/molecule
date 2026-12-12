@@ -12,6 +12,8 @@ typedef SqlDatabaseInfo = ({
   String engine,
   bool fts5,
   int schemaVersion,
+  String role,
+  List<DatabaseAttempt> attempts,
 });
 
 abstract interface class SqlExecutor {
@@ -26,6 +28,7 @@ abstract interface class SqlDatabase implements SqlExecutor {
   Future<T> transaction<T>(Future<T> Function(SqlExecutor tx) run);
   Future<SqlDatabaseInfo> info();
   Stream<void> get destroyed;
+  Stream<DatabaseEvent> get events;
   Future<void> close();
   Future<void> destroy();
 }
@@ -34,3 +37,12 @@ abstract interface class SqlDatabaseProvider {
   Future<SqlDatabase> open(String name, {List<SqlMigration> migrations});
   Future<void> destroy(String name);
 }
+
+typedef DatabaseAttempt = ({
+  String backend,
+  bool ok,
+  int milliseconds,
+  String? error,
+});
+typedef DatabaseEvent = ({String type, String? role});
+typedef MigrationResult = ({int from, int to, List<int> applied});

@@ -7675,9 +7675,9 @@
       "packages/molecule_sqlite/lib/src/provider.dart",
       "packages/molecule_sqlite/lib/src/native.dart",
       "packages/molecule_sqlite/lib/src/web.dart",
-      "packages/molecule_sqlite/lib/src/connection.dart"
+      "packages/molecule_sqlite/lib/src/connection.dart",
+      "packages/molecule_sqlite/lib/src/migrations.dart"
     ],
-    "sourceSha256": "b57a71ee5d751987a8fe0cb7ba7a83b5ec7408b4a67c35fc16062c8e0ef4e1e9",
     "evidence": [
       {
         "path": "packages/molecule_sqlite/test/sqlite_test.dart",
@@ -7690,8 +7690,21 @@
       {
         "path": "packages/molecule_sqlite/test/sqlite_test.dart",
         "case": "failed migrations leave both schema and user version unchanged"
+      },
+      {
+        "path": "packages/molecule_sqlite/test/sqlite_test.dart",
+        "case": "older builds reject newer schemas without mutating persisted data"
+      },
+      {
+        "path": "packages/molecule_sqlite/test/sqlite_test.dart",
+        "case": "incremental migrations checkpoint each step, reject duplicates and roll back failed versions"
+      },
+      {
+        "path": "packages/molecule_sqlite/test/sqlite_test.dart",
+        "case": "SQLite wire errors preserve extended result codes without bound values"
       }
-    ]
+    ],
+    "sourceSha256": "b57a71ee5d751987a8fe0cb7ba7a83b5ec7408b4a67c35fc16062c8e0ef4e1e9"
   },
   "@molecule/app-locales-achievement-card": {
     "status": "verified",

@@ -6,6 +6,7 @@ import 'package:sqlite3/common.dart';
 
 import 'connection.dart';
 import 'contracts.dart';
+import 'migrations.dart';
 import 'native.dart' if (dart.library.js_interop) 'web.dart' as platform;
 
 /// Use one provider for a logical application. Every handle for a given name
@@ -31,6 +32,7 @@ class SQLiteProvider implements SqlDatabaseProvider {
   }) {
     final slot = _slot(name);
     return slot.enqueue(() async {
+      final timer = Stopwatch()..start();
       final connection = slot.connection ??= await platform.connect(
         slot.filename,
         directory,
@@ -39,15 +41,8 @@ class SQLiteProvider implements SqlDatabaseProvider {
       try {
         final db = connection.db;
         db.execute('pragma foreign_keys=on');
-        final versions = <int>{};
-        final steps = migrations.toList()
-          ..sort((a, b) => a.version.compareTo(b.version));
-        for (final step in steps) {
-          if (step.version <= 0 ||
-              step.version > 0x7fffffff ||
-              !versions.add(step.version))
-            throw ArgumentError.value(step.version, 'migration version');
-        }
+        final steps = orderMigrations(migrations);
+        checkSchema(db.userVersion, steps);
         await slot.atomic((_) async {
           for (final step in steps) {
             if (step.version <= db.userVersion) continue;
@@ -57,7 +52,7 @@ class SQLiteProvider implements SqlDatabaseProvider {
             db.userVersion = step.version;
           }
         });
-        final handle = _Handle(this, name, slot);
+        final handle = _Handle(this, name, slot, timer.elapsedMilliseconds);
         slot.handles.add(handle);
         return handle;
       } catch (_) {
@@ -123,7 +118,8 @@ class _Slot {
 }
 
 class _Handle implements SqlDatabase {
-  _Handle(this._owner, this.name, this._slot);
+  _Handle(this._owner, this.name, this._slot, this._elapsed);
+  final int _elapsed;
   final SQLiteProvider _owner;
   @override
   final String name;
@@ -132,6 +128,10 @@ class _Handle implements SqlDatabase {
 
   @override
   Stream<void> get destroyed => _destroyed.stream;
+
+  @override
+  Stream<DatabaseEvent> get events =>
+      destroyed.map((_) => (type: 'destroyed', role: null));
 
   Future<T> _run<T>(Future<T> Function(Connection connection) operation) =>
       _slot.enqueue(() async {
@@ -173,6 +173,15 @@ class _Handle implements SqlDatabase {
       engine: 'SQLite ${row['engine']}',
       fts5: row['fts5'] == 1,
       schemaVersion: db.userVersion,
+      role: 'owner',
+      attempts: <DatabaseAttempt>[
+        (
+          backend: connection.backend,
+          ok: true,
+          milliseconds: _elapsed,
+          error: null,
+        ),
+      ],
     );
   });
 

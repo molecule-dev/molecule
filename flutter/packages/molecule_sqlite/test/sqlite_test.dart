@@ -140,4 +140,87 @@ void main() {
       await db.close();
     },
   );
+  test(
+    'older builds reject newer schemas without mutating persisted data',
+    () async {
+      final db = await provider.open('user', migrations: migrations);
+      await db.exec("insert into notes(title) values('safe')");
+      await db.close();
+      await expectLater(
+        provider.open('user', migrations: [migrations.last]),
+        throwsA(
+          isA<LocalDbError>().having((e) => e.code, 'code', 'schema-too-new'),
+        ),
+      );
+      final current = await provider.open('user');
+      final info = await current.info();
+      expect(info.schemaVersion, 2);
+      expect(info.role, 'owner');
+      expect(info.attempts.single.ok, isTrue);
+      expect(
+        (await current.query('select title from notes')).single['title'],
+        'safe',
+      );
+      final event = expectLater(
+        current.events,
+        emits((type: 'destroyed', role: null)),
+      );
+      await current.destroy();
+      await event;
+    },
+  );
+  test('incremental migrations checkpoint each step, reject duplicates and roll back failed versions', () async {
+    final db = await provider.open('user');
+    await expectLater(
+      runMigrations(db, [migrations.first, migrations.first]),
+      throwsA(isA<LocalDbError>().having((e) => e.code, 'code', 'invalid')),
+    );
+    await expectLater(
+      runMigrations(db, [
+        ...migrations,
+        (
+          version: 4,
+          name: 'broken',
+          statements: ['create table scratch(id integer)', 'bad syntax'],
+        ),
+      ]),
+      throwsA(
+        isA<LocalDbError>()
+            .having((e) => e.code, 'code', 'sql')
+            .having((e) => e.message, 'name', contains('broken')),
+      ),
+    );
+    expect((await db.info()).schemaVersion, 2);
+    expect(
+      await db.query("select name from sqlite_master where name='scratch'"),
+      isEmpty,
+    );
+    final result = await runMigrations(db, [
+      ...migrations,
+      (
+        version: 4,
+        name: 'fixed',
+        statements: ['create table scratch(id integer)'],
+      ),
+    ]);
+    expect(result.from, 2);
+    expect(result.to, 4);
+    expect(result.applied, [4]);
+    await db.close();
+  });
+  test(
+    'SQLite wire errors preserve extended result codes without bound values',
+    () {
+      final e = SqliteException(
+        extendedResultCode: 269,
+        message: 'full',
+        parametersToStatement: ['private'],
+      );
+      final result = toLocalDbError(e);
+      expect(result.code, 'quota-exceeded');
+      expect(result.toJson().toString(), isNot(contains('private')));
+      expect(LocalDbError.fromJson(result.toJson()).sqliteCode, 269);
+      expect(toLocalDbError(result), same(result));
+    },
+  );
 }
