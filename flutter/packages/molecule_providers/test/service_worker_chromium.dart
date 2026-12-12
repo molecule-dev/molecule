@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:molecule_providers/src/service_worker.dart';
 
+import 'chromium_profile.dart';
+
 void main() {
   test('Chromium installs two scoped workers, waits for approval and serves the new shell', () async {
     final home = await Directory.systemTemp.createTemp('molecule-sw-');
@@ -112,7 +114,7 @@ const wait = async (label, check) => {
       browser.kill();
       await browser.exitCode;
       await server.close(force: true);
-      await home.delete(recursive: true);
+      await removeChromiumProfile(home);
     }
   }, timeout: const Timeout(Duration(seconds: 55)));
 }

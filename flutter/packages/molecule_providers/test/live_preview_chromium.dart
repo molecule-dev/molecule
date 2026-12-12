@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'chromium_profile.dart';
+
 void main() {
   test(
     'Compiled preview constrains and replaces a sandboxed iframe in Chromium',
@@ -94,7 +96,7 @@ const wait = async fn => {
         browser.kill();
         await browser.exitCode;
         await server.close(force: true);
-        await home.delete(recursive: true);
+        await removeChromiumProfile(home);
       }
     },
     timeout: const Timeout(Duration(seconds: 55)),

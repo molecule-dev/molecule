@@ -12,7 +12,7 @@ def load(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def passing_cases(directory):
+def passing_cases(directory, browser=False):
     passed = set()
     for report in directory.glob("*.jsonl"):
         suites, tests = {}, {}
@@ -22,6 +22,10 @@ def passing_cases(directory):
             if event["type"] == "suite":
                 suite = event["suite"]
                 suites[suite["id"]] = Path(suite["path"]).resolve().relative_to(HERE).as_posix()
+                path = suites[suite["id"]]
+                expected = "chrome" if browser and not path.endswith("_chromium.dart") else "vm"
+                if suite["platform"] != expected:
+                    raise ValueError(f"{path}: expected {expected} in {report}")
             elif event["type"] == "testStart":
                 test = event["test"]
                 tests[test["id"]] = (suites[test["suiteID"]], test["name"])
@@ -41,7 +45,21 @@ def digest(package):
     return h.hexdigest()
 
 
-def inventory(passed):
+def validate_cases(name, cases, passed, suffixes):
+    for test in cases:
+        key = (test["path"], test["case"])
+        target = (HERE / key[0]).resolve()
+        if (not target.is_relative_to(HERE / "packages")
+                or "test" not in target.relative_to(HERE / "packages").parts
+                or not target.name.endswith(suffixes)
+                or not target.is_file() or not key[1].strip()
+                or key[1].startswith("loading ")):
+            raise ValueError(key)
+        if passed is not None and key not in passed:
+            raise ValueError(f"{name}: no passing result for {key}")
+
+
+def inventory(passed, browser_passed):
     claims = load(HERE / "parity-evidence.json")
     packages = {}
     for pattern in load(ROOT / "package.json")["workspaces"]:
@@ -66,17 +84,14 @@ def inventory(passed):
                         raise ValueError(f"{name}: missing implementation {path}")
                 if not claim.get("evidence") or claim.get("sourceSha256") != entry["sourceSha256"]:
                     raise ValueError(f"{name}: missing or outdated evidence")
-                for test in claim.get("evidence", []):
-                    key = (test["path"], test["case"])
-                    target = (HERE / key[0]).resolve()
-                    if (not target.is_relative_to(HERE / "packages")
-                            or "test" not in target.relative_to(HERE / "packages").parts
-                            or not target.name.endswith("_test.dart")
-                            or not target.is_file() or not key[1].strip()
-                            or key[1].startswith("loading ")):
-                        raise ValueError(key)
-                    if passed is not None and key not in passed:
-                        raise ValueError(f"{name}: no passing result for {key}")
+                validate_cases(name, claim["evidence"], passed, ("_test.dart",))
+                if "browserEvidence" in claim:
+                    cases = claim["browserEvidence"]
+                    if not cases:
+                        raise ValueError(f"{name}: empty browser evidence")
+                    validate_cases(name, cases, browser_passed,
+                                   ("_chrome.dart", "_chromium.dart", "_test.dart"))
+                    entry["browserEvidence"] = cases
                 entry.update(status=claim["status"], implementation=claim["implementation"],
                              evidence=claim.get("evidence", []))
             packages[name] = entry
@@ -89,8 +104,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--reports", type=Path)
+    parser.add_argument("--browser-reports", type=Path)
     args = parser.parse_args()
-    result = inventory(passing_cases(args.reports) if args.reports else None)
+    result = inventory(
+        passing_cases(args.reports) if args.reports else None,
+        passing_cases(args.browser_reports, browser=True) if args.browser_reports else None,
+    )
     path = HERE / "parity.json"
     if args.check:
         if result != load(path):

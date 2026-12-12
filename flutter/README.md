@@ -28,16 +28,26 @@ for package in packages/*; do
     tee "$reports/${package##*/}.jsonl"
 done
 python3 scripts/parity.py --check --reports "$reports"
-(cd packages/molecule_auth && flutter test --no-pub --platform chrome)
-(cd packages/molecule_ui && flutter test --no-pub --platform chrome test/margin_chrome.dart)
+browser_reports="$(mktemp -d)"
+(cd packages/molecule_auth && flutter test --no-pub --file-reporter="json:$browser_reports/auth.jsonl" --platform chrome)
+(cd packages/molecule_ui && flutter test --no-pub --file-reporter="json:$browser_reports/ui.jsonl" --platform chrome test/margin_chrome.dart)
 (
   cd packages/molecule_providers
-  flutter test --no-pub --platform chrome test/blob_portable_test.dart test/web_push_chrome.dart test/version_chrome.dart test/local_storage_chrome.dart test/voice_chrome.dart test/style_chrome.dart test/overlay_chrome.dart test/pointer_chrome.dart
-  flutter test --no-pub test/service_worker_chromium.dart
+  flutter test --no-pub --file-reporter="json:$browser_reports/providers.jsonl" --platform chrome test/blob_portable_test.dart test/web_push_chrome.dart test/version_chrome.dart test/local_storage_chrome.dart test/voice_chrome.dart test/style_chrome.dart test/overlay_chrome.dart test/pointer_chrome.dart
+  flutter test --no-pub --file-reporter="json:$browser_reports/worker.jsonl" test/service_worker_chromium.dart
   flutter build web --no-pub --no-web-resources-cdn --no-wasm-dry-run --target test/live_preview_chrome.dart
-  flutter test --no-pub test/live_preview_chromium.dart
+  flutter test --no-pub --file-reporter="json:$browser_reports/preview.jsonl" test/live_preview_chromium.dart
 )
-(cd packages/molecule_device && flutter test --no-pub --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart)
+(cd packages/molecule_device && flutter test --no-pub --file-reporter="json:$browser_reports/device.jsonl" --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart)
+(
+  cd packages/molecule_features
+  version=$(node -p "require('../../../packages/app/bonds/video/hls/package.json').dependencies['hls.js']")
+  howler=$(node -p "require('../../../packages/app/bonds/audio/howler/package.json').dependencies.howler")
+  tmp=$(mktemp -d)
+  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "hls.js@$version" "howler@$howler"
+  MEDIA_REPORT="$browser_reports/media.jsonl" node test/media.mjs "$tmp/node_modules/hls.js" "$tmp/node_modules/howler"
+)
+python3 scripts/parity.py --check --browser-reports "$browser_reports"
 ```
 
 ## Updating the inventory

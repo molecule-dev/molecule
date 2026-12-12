@@ -620,7 +620,13 @@
         "case": "Voice synthesis propagates options, completion, cancellation, errors and unsupported states"
       }
     ],
-    "sourceSha256": "6168b97cce0a7ef41fc933d919c5f9ab90825e483917a3e951ed6ddc8b52122f"
+    "sourceSha256": "6168b97cce0a7ef41fc933d919c5f9ab90825e483917a3e951ed6ddc8b52122f",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_providers/test/voice_chrome.dart",
+        "case": "Web speech discovers the browser recognition engine and lists installed voices without recording"
+      }
+    ]
   },
   "@molecule/app-amount-input-angular": {
     "status": "verified",
@@ -1002,7 +1008,13 @@
         "case": "Howler updates progress only during playback, clamps controls and unloads once"
       }
     ],
-    "sourceSha256": "f9ee5f72fb07c6a0d3fb0191aa653d3fa1192fd9ea3fe0e04b2427fd0c9e47ed"
+    "sourceSha256": "f9ee5f72fb07c6a0d3fb0191aa653d3fa1192fd9ea3fe0e04b2427fd0c9e47ed",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_features/test/howler_chrome.dart",
+        "case": "Howler loads local PCM, seeks, changes volume and completes real browser playback"
+      }
+    ]
   },
   "@molecule/app-audio-player-angular": {
     "status": "verified",
@@ -1240,7 +1252,17 @@
         "case": "Browser recordings keep container type, bytes and a matching filename even with codec parameters"
       }
     ],
-    "sourceSha256": "df278156a9a36a0f810ac5d0dac0cfdc4564bde02d007fd92e7a486b477345dc"
+    "sourceSha256": "df278156a9a36a0f810ac5d0dac0cfdc4564bde02d007fd92e7a486b477345dc",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_features/test/recording_chrome.dart",
+        "case": "MediaRecorder captures synthetic audio, pauses its clock and releases tracks after export"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_chrome.dart",
+        "case": "MediaRecorder drops cancelled requests and distinguishes denied access"
+      }
+    ]
   },
   "@molecule/app-audit-log-row-angular": {
     "status": "verified",
@@ -1432,7 +1454,13 @@
         "case": "temporary validation failures preserve profile while explicit rejections clear it"
       }
     ],
-    "sourceSha256": "1df0060c3ba0d075544b25c61bd195038503d708bdcb32a1183bf9ca12eec8f7"
+    "sourceSha256": "1df0060c3ba0d075544b25c61bd195038503d708bdcb32a1183bf9ca12eec8f7",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_auth/test/restoration_test.dart",
+        "case": "browser sign-out marker survives client recreation and stays scoped to storage prefix"
+      }
+    ]
   },
   "@molecule/app-auth-brand-header-angular": {
     "status": "verified",
@@ -3381,7 +3409,13 @@
         "case": "Clipboard preserves the image MIME type and data URL bytes separately from fallback text"
       }
     ],
-    "sourceSha256": "9e4e979e4218efba793d77c44705ad2b8b52aae6e3c45123f91bbadb5b7ac229"
+    "sourceSha256": "9e4e979e4218efba793d77c44705ad2b8b52aae6e3c45123f91bbadb5b7ac229",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_device/test/clipboard_chrome.dart",
+        "case": "Browser clipboard encodes and decodes real multi-format ClipboardItems without changing the user clipboard"
+      }
+    ]
   },
   "@molecule/app-code-block-angular": {
     "status": "verified",
@@ -4523,7 +4557,13 @@
         "case": "Device info separates Android tablets, phones and unknown agents"
       }
     ],
-    "sourceSha256": "1ffd75cb63eba2c7991db16886dd8ddfed1ef69a415c48d19d7961e5c576e086"
+    "sourceSha256": "1ffd75cb63eba2c7991db16886dd8ddfed1ef69a415c48d19d7961e5c576e086",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_device/test/device_profile_chrome.dart",
+        "case": "Browser device reads screen and hardware and exposes browser capabilities"
+      }
+    ]
   },
   "@molecule/app-device-calendar": {
     "status": "partial",
@@ -9302,7 +9342,13 @@
         "case": "Inline styles release owned declarations and preserve external edits and invalid writes"
       }
     ],
-    "sourceSha256": "f3f9465f4fdea1c365e2d7621ab85575166257abf7d72edbd1480dff7a787bd4"
+    "sourceSha256": "f3f9465f4fdea1c365e2d7621ab85575166257abf7d72edbd1480dff7a787bd4",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_providers/test/style_chrome.dart",
+        "case": "Browser preserves priority changes and normalized CSS during style disposal"
+      }
+    ]
   },
   "@molecule/app-integration-card-angular": {
     "status": "verified",
@@ -10318,7 +10364,13 @@
         "case": "Preview frame selection, relative paths and external opening use the validated current location"
       }
     ],
-    "sourceSha256": "7543710c880d4e6385d8e1f30f3f7d227e0af451d8a3872c462919838bc52c40"
+    "sourceSha256": "7543710c880d4e6385d8e1f30f3f7d227e0af451d8a3872c462919838bc52c40",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_providers/test/live_preview_chromium.dart",
+        "case": "Compiled preview constrains and replaces a sandboxed iframe in Chromium"
+      }
+    ]
   },
   "@molecule/app-local-blob-store": {
     "status": "verified",
@@ -10363,7 +10415,17 @@
         "case": "blob bond reopens streamed bytes, isolates stores, and destroys durable records"
       }
     ],
-    "sourceSha256": "91e2087849122cfffacb140864b15ab7cccda49ceea6afff519774532c7b59f3"
+    "sourceSha256": "91e2087849122cfffacb140864b15ab7cccda49ceea6afff519774532c7b59f3",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_providers/test/blob_portable_test.dart",
+        "case": "blob wire errors preserve quota and closed codes without serializing causes"
+      },
+      {
+        "path": "packages/molecule_providers/test/blob_portable_test.dart",
+        "case": "blob bond reopens streamed bytes, isolates stores, and destroys durable records"
+      }
+    ]
   },
   "@molecule/app-local-database": {
     "status": "partial",
@@ -12854,7 +12916,13 @@
         "case": "HTML margin notes merge repeated content and separate tap-only notes without losing section references"
       }
     ],
-    "sourceSha256": "9ad261a905ed2809a72bcd908bc06844cd5fa772ef2f1bf6c48e1af789b2d892"
+    "sourceSha256": "9ad261a905ed2809a72bcd908bc06844cd5fa772ef2f1bf6c48e1af789b2d892",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_ui/test/margin_chrome.dart",
+        "case": "Published HTML synchronizes switches, pins a hidden note and restores reading mode in Chrome"
+      }
+    ]
   },
   "@molecule/app-margin-notes-react": {
     "status": "verified",
@@ -14491,7 +14559,13 @@
         "case": "Overlay flips on the main axis, clamps oversized surfaces and adds scroll after collision resolution"
       }
     ],
-    "sourceSha256": "6bb37d71ea9ce989e7aaf24cc93cef483242a0c1a9a412d02910d41576ca09a0"
+    "sourceSha256": "6bb37d71ea9ce989e7aaf24cc93cef483242a0c1a9a412d02910d41576ca09a0",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_providers/test/overlay_chrome.dart",
+        "case": "Nested overlays trap keyboard focus, dismiss only the foreground and restore scrolling and focus"
+      }
+    ]
   },
   "@molecule/app-page-chrome-angular": {
     "status": "verified",
@@ -14936,7 +15010,13 @@
         "case": "Pointer pinch rebases when a third contact replaces a finger and hands off exactly once"
       }
     ],
-    "sourceSha256": "18521448481876b8bfd5ee8e7d920bda6fb7b10e3be08bd011e69a179395a22e"
+    "sourceSha256": "18521448481876b8bfd5ee8e7d920bda6fb7b10e3be08bd011e69a179395a22e",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_providers/test/pointer_chrome.dart",
+        "case": "Nested wheel handlers claim each zoom once and detach cleanly"
+      }
+    ]
   },
   "@molecule/app-presence-indicator-angular": {
     "status": "verified",
@@ -15350,7 +15430,13 @@
         "case": "sessions revoke only the encoded device and reject invalid identifiers"
       }
     ],
-    "sourceSha256": "1013707365d5e52a8d394802f4bb0488b7c2bdf4a73c255b0cf96cdad1f0642a"
+    "sourceSha256": "1013707365d5e52a8d394802f4bb0488b7c2bdf4a73c255b0cf96cdad1f0642a",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_providers/test/web_push_chrome.dart",
+        "case": "clean Chromium origin has no subscription or notifications and fails registration without a worker"
+      }
+    ]
   },
   "@molecule/app-pwa-default": {
     "status": "partial",
@@ -16932,7 +17018,13 @@
         "case": "Worker rejects URLs outside its scope, API precaching and invalid limits"
       }
     ],
-    "sourceSha256": "da7c151ec8322bdc0eb308991155cdf61fdc01bd1044636b0024bfa88ed29923"
+    "sourceSha256": "da7c151ec8322bdc0eb308991155cdf61fdc01bd1044636b0024bfa88ed29923",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_providers/test/service_worker_chromium.dart",
+        "case": "Chromium installs two scoped workers, waits for approval and serves the new shell"
+      }
+    ]
   },
   "@molecule/app-settings-actions-bar-angular": {
     "status": "verified",
@@ -18429,7 +18521,13 @@
         "case": "Browser storage falls back to isolated memory on non-browser targets"
       }
     ],
-    "sourceSha256": "b56236814c87344630b40cb108d885cf06228441ab0408423f76bc7a57f186f8"
+    "sourceSha256": "b56236814c87344630b40cb108d885cf06228441ab0408423f76bc7a57f186f8",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_providers/test/local_storage_chrome.dart",
+        "case": "Browser local and session areas persist separately and filter cross-context events"
+      }
+    ]
   },
   "@molecule/app-storefront-chrome-angular": {
     "status": "verified",
@@ -19912,7 +20010,13 @@
         "case": "Version notes exclude the running build, use specific text and shorten long summaries"
       }
     ],
-    "sourceSha256": "f89fcf3871e2b88f4f228b9db0f1835710b2cb78ef63040544ea3d1b5a700f30"
+    "sourceSha256": "f89fcf3871e2b88f4f228b9db0f1835710b2cb78ef63040544ea3d1b5a700f30",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_providers/test/version_chrome.dart",
+        "case": "Browser reads the deployed build timestamp and handles an unregistered scope"
+      }
+    ]
   },
   "@molecule/app-video": {
     "status": "partial",
@@ -20033,7 +20137,13 @@
         "case": "HLS maps bitrate and resolution, switches levels and detaches before replacement"
       }
     ],
-    "sourceSha256": "511a63682fcd92627975456d62ade021b642e8f1c1b767bb634172a419bdc001"
+    "sourceSha256": "511a63682fcd92627975456d62ade021b642e8f1c1b767bb634172a419bdc001",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_features/test/hls_chrome.dart",
+        "case": "Chrome decodes an HLS segment through the adaptive engine and releases it on clear"
+      }
+    ]
   },
   "@molecule/app-video-player-angular": {
     "status": "verified",
