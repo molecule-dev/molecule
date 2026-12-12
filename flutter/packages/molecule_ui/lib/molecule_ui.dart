@@ -56,3 +56,4 @@ export 'src/exif.dart';
 export 'src/diagnostics.dart';
 export 'src/admin.dart';
 export 'src/moderation.dart';
+export 'src/inspectors.dart';

@@ -6780,6 +6780,61 @@
     ],
     "sourceSha256": "e70a829aa8b3ee856648fd8bb68ddacb8f667b6217210fd4134a806e271b0627"
   },
+  "@molecule/app-http-inspector-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/inspectors.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/inspectors_test.dart",
+        "case": "HTTP edits method, URL, headers and body and locks send while displaying response"
+      }
+    ],
+    "sourceSha256": "9be7e41380ec489b9b7e1993a28dbcd0aac80667eb4d13b1470165ce48b1b4fc"
+  },
+  "@molecule/app-http-inspector-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/inspectors.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/inspectors_test.dart",
+        "case": "HTTP edits method, URL, headers and body and locks send while displaying response"
+      }
+    ],
+    "sourceSha256": "7100a5d905dcd90ce1b6acc63eb0d23117961b29ce72e30b2f4d673c0cab1bce"
+  },
+  "@molecule/app-http-inspector-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/inspectors.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/inspectors_test.dart",
+        "case": "HTTP edits method, URL, headers and body and locks send while displaying response"
+      }
+    ],
+    "sourceSha256": "b7c0076c6c882df173355102fc0a92ddf72e9fdb5872d3e31cd6f494dc82479f"
+  },
+  "@molecule/app-http-inspector-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/inspectors.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/inspectors_test.dart",
+        "case": "HTTP edits method, URL, headers and body and locks send while displaying response"
+      }
+    ],
+    "sourceSha256": "bb9fae51cb39e013ea7662b55cb84d64e1294c67bca2c5c682567c2d4febdf2a"
+  },
+  "@molecule/app-http-inspector-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/inspectors.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/inspectors_test.dart",
+        "case": "HTTP edits method, URL, headers and body and locks send while displaying response"
+      }
+    ],
+    "sourceSha256": "250d72da84fa7fab1970b34a7c0f5c32ed682ba3c271b80d284d62a99946a19e"
+  },
   "@molecule/app-i18n": {
     "status": "partial",
     "implementation": [
@@ -16564,6 +16619,61 @@
       }
     ],
     "sourceSha256": "eee97f3c3c10c9bc2373351ee2dfa5c3483abb9ee4c7e5066f25ce870185e5b0"
+  },
+  "@molecule/app-webhook-inspector-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/inspectors.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/inspectors_test.dart",
+        "case": "webhook controlled selection, independent failure retry and structured payloads"
+      }
+    ],
+    "sourceSha256": "5834fc7e6d0a526911d1da7fdd598e9c9fc59f547ceb616bbb949c7314ebdbd0"
+  },
+  "@molecule/app-webhook-inspector-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/inspectors.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/inspectors_test.dart",
+        "case": "webhook controlled selection, independent failure retry and structured payloads"
+      }
+    ],
+    "sourceSha256": "74acba58982f0267329b6a343032f4419d62d6233e37559010644bcb4238fe13"
+  },
+  "@molecule/app-webhook-inspector-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/inspectors.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/inspectors_test.dart",
+        "case": "webhook controlled selection, independent failure retry and structured payloads"
+      }
+    ],
+    "sourceSha256": "5f4f8af51de0ed08b1ac8b317c7ed16edc10df93ab2da0622bb039c9063132a8"
+  },
+  "@molecule/app-webhook-inspector-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/inspectors.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/inspectors_test.dart",
+        "case": "webhook controlled selection, independent failure retry and structured payloads"
+      }
+    ],
+    "sourceSha256": "d635ee40f891fb77519d3dbde6d7fb4ae74913a8677181a9eaa112050bb1681a"
+  },
+  "@molecule/app-webhook-inspector-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/inspectors.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/inspectors_test.dart",
+        "case": "webhook controlled selection, independent failure retry and structured payloads"
+      }
+    ],
+    "sourceSha256": "7922132ee53d0dae2d404a0a7af55572f97e4e8b85ae9ba167a71a41360fd9f1"
   },
   "@molecule/app-wiki-page-header-angular": {
     "status": "verified",
