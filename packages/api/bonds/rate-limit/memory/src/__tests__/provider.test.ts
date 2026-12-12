@@ -226,6 +226,33 @@ describe('@molecule/api-rate-limit-memory', () => {
       expect(other.total).toBe(100)
       expect(other.remaining).toBe(99)
     })
+
+    it('honors per-bucket windowMs and max in refund(), check(), and getRemaining() after the global window passes', async () => {
+      provider.configure({ windowMs: 60_000, max: 100 })
+      const opts = { windowMs: 900_000, max: 5 }
+      const first = await provider.consume('long-window', 1, opts)
+      expect(first.remaining).toBe(4)
+      expect(first.total).toBe(5)
+
+      // Advance past the 60s global window while still inside the 15-minute bucket window
+      vi.advanceTimersByTime(61_000)
+
+      // check() and getRemaining() must read the bucket's own window/max and never evict it
+      const checked = await provider.check('long-window')
+      expect(checked.allowed).toBe(true)
+      expect(checked.total).toBe(5)
+      expect(checked.remaining).toBe(4)
+      expect(await provider.getRemaining('long-window')).toBe(4)
+
+      // refund() must still succeed within the bucket's 15-minute window
+      await provider.refund('long-window')
+      const afterRefund = await provider.consume('long-window', 1, opts)
+      expect(afterRefund.remaining).toBe(4)
+      expect(afterRefund.total).toBe(5)
+
+      // Cleanup
+      await provider.reset('long-window')
+    })
   })
 
   describe('window expiry', () => {

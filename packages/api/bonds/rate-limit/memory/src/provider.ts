@@ -53,31 +53,52 @@ const resolveKey = (key: string): string => {
  * @param fullKey - The prefixed bucket key.
  * @returns The current bucket.
  */
-const getBucket = (
-  fullKey: string,
-  windowMs: number = config.windowMs,
-  max: number = config.max,
-): MemoryBucket => {
+const getBucket = (fullKey: string, windowMs?: number, max?: number): MemoryBucket => {
   const now = Date.now()
   const existing = store.get(fullKey)
 
-  if (existing && now - existing.windowStart < windowMs) {
+  if (existing && now - existing.windowStart < existing.windowMs) {
     return existing
   }
 
   if (existing) store.delete(fullKey)
+  const effectiveWindowMs = windowMs ?? config.windowMs
+  const effectiveMax = max ?? config.max
   if (store.size >= MAX_BUCKETS) {
-    // New buckets are inserted in window-start order. Reclaim expired space
-    // on demand so the bounded store needs no background timer.
-    for (const [key, oldest] of store) {
-      if (now - oldest.windowStart < windowMs) {
-        return { consumed: max, windowStart: oldest.windowStart }
+    // Reclaim an expired entry on demand so the bounded store needs no background timer.
+    // Because buckets may have distinct per-call windows, check each entry against its own window.
+    let earliestReset = Infinity
+    let earliestStart = now
+    let earliestWindow = effectiveWindowMs
+    let reclaimed = false
+    for (const [key, entry] of store) {
+      if (now - entry.windowStart >= entry.windowMs) {
+        store.delete(key)
+        reclaimed = true
+        break
       }
-      store.delete(key)
-      break
+      const reset = entry.windowStart + entry.windowMs
+      if (reset < earliestReset) {
+        earliestReset = reset
+        earliestStart = entry.windowStart
+        earliestWindow = entry.windowMs
+      }
+    }
+    if (!reclaimed) {
+      return {
+        consumed: effectiveMax,
+        windowStart: earliestStart,
+        windowMs: earliestWindow,
+        max: effectiveMax,
+      }
     }
   }
-  return { consumed: 0, windowStart: now }
+  return {
+    consumed: 0,
+    windowStart: now,
+    windowMs: effectiveWindowMs,
+    max: effectiveMax,
+  }
 }
 
 /**
@@ -121,8 +142,8 @@ export const provider: RateLimitProvider = {
   async check(key: string): Promise<RateLimitResult> {
     const fullKey = resolveKey(key)
     const bucket = getBucket(fullKey)
-    const allowed = bucket.consumed < config.max
-    return buildResult(bucket, allowed)
+    const allowed = bucket.consumed < bucket.max
+    return buildResult(bucket, allowed, bucket.windowMs, bucket.max)
   },
 
   async consume(
@@ -142,15 +163,19 @@ export const provider: RateLimitProvider = {
     }
     const fullKey = resolveKey(key)
     const bucket = getBucket(fullKey, windowMs, max)
+    const effectiveWindowMs = options?.windowMs ?? bucket.windowMs
+    const effectiveMax = options?.max ?? bucket.max
 
-    const wouldExceed = bucket.consumed + cost > max
+    const wouldExceed = bucket.consumed + cost > effectiveMax
     if (wouldExceed) {
-      return buildResult(bucket, false, windowMs, max)
+      return buildResult(bucket, false, effectiveWindowMs, effectiveMax)
     }
 
+    bucket.windowMs = effectiveWindowMs
+    bucket.max = effectiveMax
     bucket.consumed += cost
     store.set(fullKey, bucket)
-    return buildResult(bucket, true, windowMs, max)
+    return buildResult(bucket, true, effectiveWindowMs, effectiveMax)
   },
 
   async reset(key: string): Promise<void> {
@@ -161,7 +186,7 @@ export const provider: RateLimitProvider = {
   async getRemaining(key: string): Promise<number> {
     const fullKey = resolveKey(key)
     const bucket = getBucket(fullKey)
-    return Math.max(0, config.max - bucket.consumed)
+    return Math.max(0, bucket.max - bucket.consumed)
   },
 
   async refund(key: string, cost = 1): Promise<void> {
@@ -173,7 +198,7 @@ export const provider: RateLimitProvider = {
     // Read the existing bucket directly — never create/refresh one via getBucket,
     // since there's nothing to refund on an unknown or expired window.
     const bucket = store.get(fullKey)
-    if (!bucket || Date.now() - bucket.windowStart >= config.windowMs) {
+    if (!bucket || Date.now() - bucket.windowStart >= bucket.windowMs) {
       return
     }
     bucket.consumed = Math.max(0, bucket.consumed - cost)

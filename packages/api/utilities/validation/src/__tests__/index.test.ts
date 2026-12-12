@@ -158,6 +158,13 @@ describe('@molecule/api-utilities-validation', () => {
         expect(isUuid('550e8400-e29b-51d4-a716-446655440000')).toBe(true)
       })
 
+      it('should return true for valid RFC 9562 v6, v7, v8, and max UUIDs', () => {
+        expect(isUuid('1ec9414c-232a-6b00-b3c8-9e6bdeced846')).toBe(true)
+        expect(isUuid('018f4e5a-7b3c-7def-8abc-0123456789ab')).toBe(true)
+        expect(isUuid('320c3d4d-cc00-875b-8ec9-32d5f69181c0')).toBe(true)
+        expect(isUuid('ffffffff-ffff-ffff-ffff-ffffffffffff')).toBe(true)
+      })
+
       it('should return true for nil UUID', () => {
         expect(isUuid('00000000-0000-0000-0000-000000000000')).toBe(true)
       })
@@ -218,9 +225,9 @@ describe('@molecule/api-utilities-validation', () => {
       })
 
       it('should return false for UUIDs with invalid version digit', () => {
-        // Version must be 0-5 in third segment
-        expect(isUuid('550e8400-e29b-61d4-a716-446655440000')).toBe(false)
-        expect(isUuid('550e8400-e29b-71d4-a716-446655440000')).toBe(false)
+        // Version must be 0-8 (RFC 4122 / RFC 9562) in third segment
+        expect(isUuid('550e8400-e29b-91d4-a716-446655440000')).toBe(false)
+        expect(isUuid('550e8400-e29b-a1d4-a716-446655440000')).toBe(false)
       })
 
       it('should return false for UUIDs with invalid variant bits', () => {

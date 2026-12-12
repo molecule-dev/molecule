@@ -13,4 +13,10 @@ export interface MemoryBucket {
 
   /** Timestamp (ms since epoch) when the current window started. */
   windowStart: number
+
+  /** Window duration (ms) this bucket was created with. */
+  windowMs: number
+
+  /** Maximum requests allowed within this bucket's window. */
+  max: number
 }
