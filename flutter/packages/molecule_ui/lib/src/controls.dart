@@ -1,8 +1,22 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' as material;
 import 'package:material_ui/material_ui.dart' hide Card, Dialog, Table;
 import 'package:molecule_core/molecule_core.dart';
 
-enum ButtonVariant { primary, secondary, text }
+enum ButtonVariant {
+  primary,
+  secondary,
+  text,
+  link;
+
+  static const solid = primary, outline = secondary, ghost = text;
+}
+
+enum ButtonSize { xs, sm, md, lg, xl }
+
+enum ButtonColor { primary, secondary, success, warning, error, info }
+
+enum ButtonType { button, submit, reset }
 
 class Button extends StatelessWidget {
   const Button({
@@ -10,37 +24,128 @@ class Button extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.busy = false,
+    this.showSpinner = true,
+    this.loadingText,
+    this.disabled = false,
+    this.fullWidth = false,
     this.variant = ButtonVariant.primary,
+    this.color = ButtonColor.primary,
+    this.size = ButtonSize.md,
+    this.type = ButtonType.button,
+    this.leftIcon,
+    this.rightIcon,
+    this.focusNode,
+    this.onFocusChange,
+    this.onDoubleClick,
+    this.accessibleName,
+    this.identifier,
+    this.style,
   });
   final String label;
-  final VoidCallback? onPressed;
-  final bool busy;
+  final String? loadingText, accessibleName, identifier;
+  final VoidCallback? onPressed, onDoubleClick;
+  final ValueChanged<bool>? onFocusChange;
+  final FocusNode? focusNode;
+  final bool busy, disabled, fullWidth, showSpinner;
   final ButtonVariant variant;
+  final ButtonSize size;
+  final ButtonType type;
+  final ButtonColor color;
+  final Widget? leftIcon, rightIcon;
+  final ButtonStyle? style;
 
   @override
   Widget build(BuildContext context) {
-    final action = busy ? null : onPressed;
-    final child = busy
-        ? Semantics(
-            liveRegion: true,
-            child: Text(t('common.loading', defaultValue: 'Loading...')),
+    final theme = MoleculeTheme.of(context);
+    final enabled = !disabled && !busy && onPressed != null;
+    void activate() {
+      final form = Form.maybeOf(context);
+      if (type == ButtonType.submit && form != null && !form.validate()) return;
+      if (type == ButtonType.reset) form?.reset();
+      onPressed?.call();
+    }
+
+    final action = enabled ? activate : null;
+    final caption = busy ? loadingText ?? label : label;
+    final text = Text(caption, semanticsLabel: accessibleName);
+    final child = busy || leftIcon != null || rightIcon != null
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: theme.smallGap,
+            children: [
+              if (busy && showSpinner)
+                SizedBox.square(
+                  dimension: theme.gap,
+                  child: CircularProgressIndicator(
+                    semanticsLabel: t(
+                      'common.loading',
+                      defaultValue: 'Loading...',
+                    ),
+                  ),
+                ),
+              if (!busy && leftIcon != null) ExcludeSemantics(child: leftIcon!),
+              Flexible(child: text),
+              if (!busy && rightIcon != null)
+                ExcludeSemantics(child: rightIcon!),
+            ],
           )
-        : Text(label);
-    return switch (variant) {
-      ButtonVariant.primary => FilledButton(onPressed: action, child: child),
-      ButtonVariant.secondary => OutlinedButton(
+        : text;
+    final base = theme
+        .buttonStyle(
+          context,
+          color: color.name,
+          size: size.name,
+          filled: variant == ButtonVariant.primary,
+          link: variant == ButtonVariant.link,
+        )
+        .merge(style);
+    Widget button = switch (variant) {
+      ButtonVariant.primary => FilledButton(
+        style: base,
+        focusNode: focusNode,
+        onFocusChange: onFocusChange,
         onPressed: action,
         child: child,
       ),
-      ButtonVariant.text => TextButton(onPressed: action, child: child),
+      ButtonVariant.secondary => OutlinedButton(
+        style: base,
+        focusNode: focusNode,
+        onFocusChange: onFocusChange,
+        onPressed: action,
+        child: child,
+      ),
+      ButtonVariant.text || ButtonVariant.link => TextButton(
+        style: base,
+        focusNode: focusNode,
+        onFocusChange: onFocusChange,
+        onPressed: action,
+        child: child,
+      ),
     };
+    if (onDoubleClick != null && enabled)
+      button = GestureDetector(onDoubleTap: onDoubleClick, child: button);
+    if (fullWidth) button = SizedBox(width: double.infinity, child: button);
+    return Semantics(identifier: identifier, liveRegion: busy, child: button);
   }
 }
 
-class Input extends StatelessWidget {
+enum InputType {
+  text,
+  email,
+  password,
+  number,
+  tel,
+  url,
+  search,
+  date,
+  time,
+  dateTime,
+}
+
+class Input extends StatefulWidget {
   const Input({
     super.key,
-    required this.label,
+    this.label,
     this.controller,
     this.obscure = false,
     this.validator,
@@ -50,37 +155,192 @@ class Input extends StatelessWidget {
     this.autofillHints,
     this.keyboardType,
     this.focusNode,
-  });
-  final String label;
+    this.value,
+    this.defaultValue,
+    this.type = InputType.text,
+    this.align = TextAlign.start,
+    this.size = ButtonSize.md,
+    this.placeholder,
+    this.hint,
+    this.error,
+    this.readOnly = false,
+    this.required = false,
+    this.clearable = false,
+    this.clearLabel,
+    this.onClear,
+    this.onFocusChange,
+    this.onKeyDown,
+    this.leftElement,
+    this.rightElement,
+    this.accessibleName,
+    this.identifier,
+    this.maxLength,
+  }) : assert(controller == null || value == null && defaultValue == null);
+  final String? label,
+      value,
+      defaultValue,
+      placeholder,
+      hint,
+      error,
+      clearLabel,
+      accessibleName,
+      identifier;
   final TextEditingController? controller;
-  final bool obscure;
-  final bool enabled;
+  final bool obscure, enabled, readOnly, required, clearable;
   final FormFieldValidator<String>? validator;
-  final ValueChanged<String>? onChanged;
-  final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String>? onChanged, onSubmitted;
+  final ValueChanged<bool>? onFocusChange;
+  final ValueChanged<KeyDownEvent>? onKeyDown;
+  final VoidCallback? onClear;
   final Iterable<String>? autofillHints;
   final TextInputType? keyboardType;
   final FocusNode? focusNode;
+  final TextAlign align;
+  final ButtonSize size;
+  final InputType type;
+  final Widget? leftElement, rightElement;
+  final int? maxLength;
 
   @override
-  Widget build(BuildContext context) => TextFormField(
-    decoration: InputDecoration(labelText: label),
-    focusNode: focusNode,
-    controller: controller,
-    obscureText: obscure,
-    enabled: enabled,
-    autocorrect: false,
-    enableSuggestions: !obscure,
-    enableIMEPersonalizedLearning: !obscure,
-    keyboardType: keyboardType,
-    autofillHints: autofillHints,
-    validator: validator,
-    onChanged: onChanged,
-    onFieldSubmitted: onSubmitted,
-    textInputAction: onSubmitted == null
-        ? TextInputAction.next
-        : TextInputAction.done,
+  State<Input> createState() => _InputState();
+}
+
+class _InputState extends State<Input> {
+  late final _internal = TextEditingController(
+    text: widget.value ?? widget.defaultValue,
   );
+  final _focus = FocusNode();
+  TextEditingController get controller => widget.controller ?? _internal;
+  FocusNode get focus => widget.focusNode ?? _focus;
+  void _focusChanged() => widget.onFocusChange?.call(focus.hasFocus);
+  bool _key(KeyEvent event) {
+    if (focus.hasPrimaryFocus && event is KeyDownEvent)
+      widget.onKeyDown?.call(event);
+    return false;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    focus.addListener(_focusChanged);
+    if (widget.onKeyDown != null) HardwareKeyboard.instance.addHandler(_key);
+  }
+
+  @override
+  void didUpdateWidget(Input oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      (oldWidget.focusNode ?? _focus).removeListener(_focusChanged);
+      focus.addListener(_focusChanged);
+    }
+    if (oldWidget.onKeyDown == null && widget.onKeyDown != null)
+      HardwareKeyboard.instance.addHandler(_key);
+    if (oldWidget.onKeyDown != null && widget.onKeyDown == null)
+      HardwareKeyboard.instance.removeHandler(_key);
+    if (oldWidget.controller != null && widget.controller == null)
+      _internal.value = oldWidget.controller!.value;
+    _sync();
+  }
+
+  void _sync() {
+    final value = widget.value;
+    if (value != null && controller.text != value) {
+      controller.value = TextEditingValue(
+        text: value,
+        selection: TextSelection.collapsed(offset: value.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.onKeyDown != null) HardwareKeyboard.instance.removeHandler(_key);
+    focus.removeListener(_focusChanged);
+    _focus.dispose();
+    _internal.dispose();
+    super.dispose();
+  }
+
+  TextInputType? get keyboard =>
+      widget.keyboardType ??
+      switch (widget.type) {
+        InputType.email => TextInputType.emailAddress,
+        InputType.password => TextInputType.visiblePassword,
+        InputType.number => TextInputType.number,
+        InputType.tel => TextInputType.phone,
+        InputType.url => TextInputType.url,
+        InputType.date ||
+        InputType.time ||
+        InputType.dateTime => TextInputType.datetime,
+        _ => null,
+      };
+  @override
+  Widget build(BuildContext context) {
+    final secret = widget.obscure || widget.type == InputType.password;
+    final title = widget.label;
+    final editable = widget.enabled && !widget.readOnly;
+    return Semantics(
+      label: widget.accessibleName,
+      identifier: widget.identifier,
+      isRequired: widget.required,
+      child: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: controller,
+        builder: (context, current, _) => TextFormField(
+          decoration: InputDecoration(
+            labelText: title,
+            hintText: widget.placeholder,
+            helperText: widget.error == null ? widget.hint : null,
+            errorText: widget.error,
+            prefixIcon: widget.leftElement,
+            suffixIcon: widget.clearable && current.text.isNotEmpty
+                ? IconButton(
+                    tooltip:
+                        widget.clearLabel ??
+                        t('common.clear', defaultValue: 'Clear'),
+                    icon: const Icon(Icons.clear),
+                    onPressed: !editable
+                        ? null
+                        : () {
+                            if (widget.value == null) {
+                              controller.clear();
+                              widget.onChanged?.call('');
+                            }
+                            widget.onClear?.call();
+                          },
+                  )
+                : widget.rightElement,
+            contentPadding: MoleculeTheme.of(context)
+                .inputPadding(widget.size.name),
+          ),
+          focusNode: focus,
+          controller: controller,
+          textAlign: widget.align,
+          obscureText: secret,
+          enabled: widget.enabled,
+          readOnly: widget.readOnly,
+          maxLength: widget.maxLength,
+          autocorrect: false,
+          enableSuggestions: !secret,
+          enableIMEPersonalizedLearning: !secret,
+          keyboardType: keyboard,
+          autofillHints: widget.autofillHints,
+          validator: (s) => widget.required && (s == null || s.trim().isEmpty)
+              ? t('validation.required', defaultValue: 'This field is required')
+              : widget.validator?.call(s),
+          onChanged: (s) {
+            widget.onChanged?.call(s);
+            _sync();
+          },
+          onFieldSubmitted: widget.onSubmitted,
+          textInputAction: widget.type == InputType.search
+              ? TextInputAction.search
+              : widget.onSubmitted == null
+              ? TextInputAction.next
+              : TextInputAction.done,
+        ),
+      ),
+    );
+  }
 }
 
 class Card extends StatelessWidget {

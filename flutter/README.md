@@ -22,6 +22,7 @@ node scripts/sync-margin-notes.mjs --check
 node scripts/sync-e2e.mjs --check
 node scripts/sync-showcase.mjs --check
 node scripts/sync-bindings.mjs --check
+node scripts/sync-controls.mjs --check
 node scripts/sync-fonts.mjs --check
 node scripts/sync-locales.mjs --check
 node scripts/sync-formats.mjs --check

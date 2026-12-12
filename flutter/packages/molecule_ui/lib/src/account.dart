@@ -266,6 +266,8 @@ class _AccountFormState extends State<_AccountForm> {
               label: widget.submit,
               onPressed: widget.canSubmit ? _submit : null,
               busy: _pending,
+              showSpinner: false,
+              loadingText: t('common.loading', defaultValue: 'Loading...'),
             ),
           ],
         ),

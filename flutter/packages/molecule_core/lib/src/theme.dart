@@ -156,6 +156,72 @@ class MoleculeTheme extends ThemeExtension<MoleculeTheme> {
     );
   }
 
+  EdgeInsets inputPadding(String size) => EdgeInsets.symmetric(
+    horizontal: gap,
+    vertical: switch (size) {
+      'xs' => smallGap / 2,
+      'sm' => smallGap,
+      'lg' => gap + smallGap / 2,
+      'xl' => largeGap,
+      _ => gap,
+    },
+  );
+
+  ButtonStyle buttonStyle(
+    BuildContext context, {
+    required String color,
+    required String size,
+    required bool filled,
+    required bool link,
+  }) {
+    final palette = Theme.of(context).colorScheme;
+    final accent = tone(context, color);
+    final surface = palette.surface;
+    double contrast(Color a, Color b) {
+      final x = a.computeLuminance(), y = b.computeLuminance();
+      return x > y ? (x + .05) / (y + .05) : (y + .05) / (x + .05);
+    }
+
+    final foreground = filled
+        ? (contrast(accent, palette.onSurface) > contrast(accent, surface)
+              ? palette.onSurface
+              : surface)
+        : contrast(accent, surface) >= 4.5
+        ? accent
+        : palette.onSurface;
+    final typography = Theme.of(context).textTheme;
+    final label = switch (size) {
+      'xs' => typography.labelSmall,
+      'sm' => typography.labelMedium,
+      'lg' => typography.titleSmall,
+      'xl' => typography.titleMedium,
+      _ => typography.labelLarge,
+    };
+    final padding = switch (size) {
+      'xs' => smallGap,
+      'sm' => gap,
+      'lg' => largeGap + smallGap,
+      'xl' => largeGap + gap,
+      _ => largeGap,
+    };
+    return ButtonStyle(
+      backgroundColor: filled
+          ? WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.disabled) ? null : accent,
+            )
+          : null,
+      foregroundColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled) ? null : foreground,
+      ),
+      padding: WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: padding, vertical: smallGap),
+      ),
+      textStyle: WidgetStatePropertyAll(
+        label?.copyWith(decoration: link ? TextDecoration.underline : null),
+      ),
+    );
+  }
+
   static ThemeData fromSpec(ThemeSpec source) {
     final color = source.color;
     final scheme = ColorScheme.fromSeed(

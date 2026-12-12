@@ -1189,6 +1189,302 @@
         {
           "path": "packages/molecule_providers/test/bindings_test.dart",
           "case": "useStore Riverpod \u2014 without a state provider"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant solid"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant outline"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant ghost"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant link"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color primary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color secondary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color success"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color warning"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color info"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 full width"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading with text"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 left and right icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading hides icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 submit type"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 click calls onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled click does not call onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading toggles off"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 double-click handler fires on dblclick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 focus and blur handlers get the button as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type email"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type password"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type number"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type tel"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type url"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type search"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type date"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type time"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type datetime-local"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align left"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align center"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label required"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 placeholder"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error overrides hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 explicit id"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left and right elements"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with value shows clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with custom clear label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable without value hides clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element wins over clearable"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 uncontrolled typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 controlled value restored after typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 numeric value"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus and blur callbacks"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown is forwarded"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 readOnly, maxLength and autoComplete passthrough"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error appears on re-render"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 change handler reads the typed value from target and the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus handler gets the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown handler reads key and modifier keys"
         }
       ]
     },
@@ -9885,7 +10181,9 @@
       "implementation": [
         "packages/molecule_providers/lib/src/chat_history.dart",
         "packages/molecule_providers/lib/src/state.dart",
-        "packages/molecule_providers/lib/src/store_selection.dart"
+        "packages/molecule_providers/lib/src/store_selection.dart",
+        "packages/molecule_ui/lib/src/controls.dart",
+        "packages/molecule_core/lib/src/theme.dart"
       ],
       "evidence": [
         {
@@ -10011,6 +10309,302 @@
         {
           "path": "packages/molecule_providers/test/bindings_test.dart",
           "case": "useStore Riverpod \u2014 without a state provider"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant solid"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant outline"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant ghost"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant link"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color primary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color secondary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color success"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color warning"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color info"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 full width"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading with text"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 left and right icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading hides icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 submit type"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 click calls onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled click does not call onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading toggles off"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 double-click handler fires on dblclick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 focus and blur handlers get the button as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type email"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type password"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type number"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type tel"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type url"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type search"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type date"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type time"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type datetime-local"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align left"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align center"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label required"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 placeholder"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error overrides hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 explicit id"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left and right elements"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with value shows clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with custom clear label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable without value hides clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element wins over clearable"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 uncontrolled typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 controlled value restored after typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 numeric value"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus and blur callbacks"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown is forwarded"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 readOnly, maxLength and autoComplete passthrough"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error appears on re-render"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 change handler reads the typed value from target and the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus handler gets the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown handler reads key and modifier keys"
         }
       ]
     },
@@ -20308,6 +20902,302 @@
         {
           "path": "packages/molecule_providers/test/bindings_test.dart",
           "case": "useStore Riverpod \u2014 without a state provider"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant solid"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant outline"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant ghost"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant link"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color primary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color secondary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color success"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color warning"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color info"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 full width"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading with text"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 left and right icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading hides icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 submit type"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 click calls onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled click does not call onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading toggles off"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 double-click handler fires on dblclick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 focus and blur handlers get the button as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type email"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type password"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type number"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type tel"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type url"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type search"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type date"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type time"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type datetime-local"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align left"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align center"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label required"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 placeholder"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error overrides hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 explicit id"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left and right elements"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with value shows clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with custom clear label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable without value hides clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element wins over clearable"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 uncontrolled typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 controlled value restored after typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 numeric value"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus and blur callbacks"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown is forwarded"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 readOnly, maxLength and autoComplete passthrough"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error appears on re-render"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 change handler reads the typed value from target and the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus handler gets the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown handler reads key and modifier keys"
         }
       ]
     },
@@ -22587,6 +23477,302 @@
         {
           "path": "packages/molecule_providers/test/bindings_test.dart",
           "case": "useStore Riverpod \u2014 without a state provider"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant solid"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant outline"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant ghost"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant link"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color primary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color secondary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color success"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color warning"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color info"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 full width"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading with text"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 left and right icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading hides icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 submit type"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 click calls onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled click does not call onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading toggles off"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 double-click handler fires on dblclick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 focus and blur handlers get the button as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type email"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type password"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type number"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type tel"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type url"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type search"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type date"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type time"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type datetime-local"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align left"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align center"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label required"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 placeholder"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error overrides hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 explicit id"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left and right elements"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with value shows clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with custom clear label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable without value hides clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element wins over clearable"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 uncontrolled typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 controlled value restored after typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 numeric value"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus and blur callbacks"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown is forwarded"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 readOnly, maxLength and autoComplete passthrough"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error appears on re-render"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 change handler reads the typed value from target and the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus handler gets the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown handler reads key and modifier keys"
         }
       ]
     },
@@ -24100,6 +25286,302 @@
         {
           "path": "packages/molecule_providers/test/bindings_test.dart",
           "case": "useStore Riverpod \u2014 without a state provider"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant solid"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant outline"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant ghost"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant link"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color primary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color secondary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color success"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color warning"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color info"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 full width"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading with text"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 left and right icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading hides icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 submit type"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 click calls onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled click does not call onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading toggles off"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 double-click handler fires on dblclick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 focus and blur handlers get the button as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type email"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type password"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type number"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type tel"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type url"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type search"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type date"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type time"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type datetime-local"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align left"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align center"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label required"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 placeholder"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error overrides hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 explicit id"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left and right elements"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with value shows clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with custom clear label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable without value hides clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element wins over clearable"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 uncontrolled typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 controlled value restored after typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 numeric value"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus and blur callbacks"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown is forwarded"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 readOnly, maxLength and autoComplete passthrough"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error appears on re-render"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 change handler reads the typed value from target and the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus handler gets the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown handler reads key and modifier keys"
         }
       ]
     },
@@ -25298,7 +26780,8 @@
         "packages/molecule_ui/lib/src/controls.dart",
         "packages/molecule_ui/lib/src/feedback.dart",
         "packages/molecule_ui/lib/src/navigation.dart",
-        "packages/molecule_ui/lib/src/selection.dart"
+        "packages/molecule_ui/lib/src/selection.dart",
+        "packages/molecule_core/lib/src/theme.dart"
       ],
       "evidence": [
         {
@@ -25372,6 +26855,302 @@
         {
           "path": "packages/molecule_ui/test/selection_test.dart",
           "case": "feedback includes named avatar, progress and actionable empty state"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant solid"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant outline"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant ghost"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant link"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color primary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color secondary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color success"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color warning"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color info"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 full width"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading with text"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 left and right icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading hides icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 submit type"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 click calls onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled click does not call onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading toggles off"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 double-click handler fires on dblclick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 focus and blur handlers get the button as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type email"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type password"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type number"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type tel"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type url"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type search"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type date"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type time"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type datetime-local"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align left"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align center"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label required"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 placeholder"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error overrides hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 explicit id"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left and right elements"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with value shows clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with custom clear label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable without value hides clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element wins over clearable"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 uncontrolled typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 controlled value restored after typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 numeric value"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus and blur callbacks"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown is forwarded"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 readOnly, maxLength and autoComplete passthrough"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error appears on re-render"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 change handler reads the typed value from target and the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus handler gets the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown handler reads key and modifier keys"
         }
       ]
     },
@@ -25380,7 +27159,309 @@
       "source": "packages/app/frameworks/angular-ui",
       "sourceSha256": "3e5e4492e9fb58110af6d00780ab21ab8224d5ceb30f84052c9e029123c92e68",
       "version": "1.13.8",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/controls.dart",
+        "packages/molecule_core/lib/src/theme.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant solid"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant outline"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant ghost"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant link"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color primary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color secondary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color success"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color warning"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color info"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 full width"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading with text"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 left and right icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading hides icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 submit type"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 click calls onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled click does not call onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading toggles off"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 double-click handler fires on dblclick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 focus and blur handlers get the button as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type email"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type password"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type number"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type tel"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type url"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type search"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type date"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type time"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type datetime-local"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align left"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align center"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label required"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 placeholder"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error overrides hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 explicit id"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left and right elements"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with value shows clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with custom clear label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable without value hides clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element wins over clearable"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 uncontrolled typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 controlled value restored after typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 numeric value"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus and blur callbacks"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown is forwarded"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 readOnly, maxLength and autoComplete passthrough"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error appears on re-render"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 change handler reads the typed value from target and the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus handler gets the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown handler reads key and modifier keys"
+        }
+      ]
     },
     "@molecule/app-ui-nativewind": {
       "group": "bonds",
@@ -25394,14 +27475,618 @@
       "source": "packages/app/frameworks/react-ui",
       "sourceSha256": "198eb77956154a5289de205d274f8818d29cfc894037fc6e9594e1f7552fe65e",
       "version": "4.15.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/controls.dart",
+        "packages/molecule_core/lib/src/theme.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant solid"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant outline"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant ghost"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant link"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color primary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color secondary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color success"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color warning"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color info"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 full width"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading with text"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 left and right icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading hides icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 submit type"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 click calls onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled click does not call onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading toggles off"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 double-click handler fires on dblclick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 focus and blur handlers get the button as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type email"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type password"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type number"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type tel"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type url"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type search"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type date"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type time"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type datetime-local"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align left"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align center"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label required"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 placeholder"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error overrides hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 explicit id"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left and right elements"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with value shows clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with custom clear label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable without value hides clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element wins over clearable"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 uncontrolled typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 controlled value restored after typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 numeric value"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus and blur callbacks"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown is forwarded"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 readOnly, maxLength and autoComplete passthrough"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error appears on re-render"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 change handler reads the typed value from target and the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus handler gets the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown handler reads key and modifier keys"
+        }
+      ]
     },
     "@molecule/app-ui-react-native": {
       "group": "frameworks",
       "source": "packages/app/frameworks/react-native-ui",
       "sourceSha256": "9c16465c726479e0162961007d310e77720d7a512b5ef93b97e5fc9f3fb14adc",
       "version": "2.5.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/controls.dart",
+        "packages/molecule_core/lib/src/theme.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant solid"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant outline"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant ghost"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant link"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color primary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color secondary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color success"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color warning"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color info"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 full width"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading with text"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 left and right icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading hides icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 submit type"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 click calls onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled click does not call onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading toggles off"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 double-click handler fires on dblclick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 focus and blur handlers get the button as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type email"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type password"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type number"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type tel"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type url"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type search"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type date"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type time"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type datetime-local"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align left"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align center"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label required"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 placeholder"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error overrides hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 explicit id"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left and right elements"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with value shows clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with custom clear label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable without value hides clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element wins over clearable"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 uncontrolled typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 controlled value restored after typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 numeric value"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus and blur callbacks"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown is forwarded"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 readOnly, maxLength and autoComplete passthrough"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error appears on re-render"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 change handler reads the typed value from target and the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus handler gets the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown handler reads key and modifier keys"
+        }
+      ]
     },
     "@molecule/app-ui-showcase": {
       "group": "core",
@@ -25429,14 +28114,618 @@
       "source": "packages/app/frameworks/solid-ui",
       "sourceSha256": "57078cbaab71c09d6607c613d98a4ac27cade2832e200f7f35ccbadf20dfe396",
       "version": "1.12.7",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/controls.dart",
+        "packages/molecule_core/lib/src/theme.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant solid"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant outline"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant ghost"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant link"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color primary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color secondary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color success"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color warning"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color info"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 full width"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading with text"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 left and right icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading hides icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 submit type"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 click calls onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled click does not call onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading toggles off"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 double-click handler fires on dblclick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 focus and blur handlers get the button as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type email"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type password"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type number"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type tel"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type url"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type search"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type date"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type time"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type datetime-local"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align left"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align center"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label required"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 placeholder"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error overrides hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 explicit id"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left and right elements"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with value shows clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with custom clear label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable without value hides clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element wins over clearable"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 uncontrolled typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 controlled value restored after typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 numeric value"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus and blur callbacks"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown is forwarded"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 readOnly, maxLength and autoComplete passthrough"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error appears on re-render"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 change handler reads the typed value from target and the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus handler gets the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown handler reads key and modifier keys"
+        }
+      ]
     },
     "@molecule/app-ui-svelte": {
       "group": "frameworks",
       "source": "packages/app/frameworks/svelte-ui",
       "sourceSha256": "d9028ba641445676d310ab46629c0bfee8291e4671a6b387a66a9b59ecb93083",
       "version": "1.12.7",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/controls.dart",
+        "packages/molecule_core/lib/src/theme.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant solid"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant outline"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant ghost"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant link"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color primary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color secondary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color success"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color warning"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color info"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 full width"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading with text"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 left and right icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading hides icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 submit type"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 click calls onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled click does not call onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading toggles off"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 double-click handler fires on dblclick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 focus and blur handlers get the button as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type email"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type password"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type number"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type tel"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type url"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type search"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type date"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type time"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type datetime-local"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align left"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align center"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label required"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 placeholder"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error overrides hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 explicit id"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left and right elements"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with value shows clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with custom clear label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable without value hides clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element wins over clearable"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 uncontrolled typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 controlled value restored after typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 numeric value"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus and blur callbacks"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown is forwarded"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 readOnly, maxLength and autoComplete passthrough"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error appears on re-render"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 change handler reads the typed value from target and the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus handler gets the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown handler reads key and modifier keys"
+        }
+      ]
     },
     "@molecule/app-ui-tailwind": {
       "group": "bonds",
@@ -25457,7 +28746,309 @@
       "source": "packages/app/frameworks/vue-ui",
       "sourceSha256": "57bfa65050ad351f305120b486811d80aff30d64a4fe55d50c1f17f65630abed",
       "version": "1.11.7",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/controls.dart",
+        "packages/molecule_core/lib/src/theme.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant solid"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant outline"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant ghost"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant link"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color primary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color secondary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color success"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color warning"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color info"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 full width"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading with text"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 left and right icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading hides icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 submit type"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 click calls onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled click does not call onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading toggles off"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 double-click handler fires on dblclick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 focus and blur handlers get the button as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type email"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type password"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type number"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type tel"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type url"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type search"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type date"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type time"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type datetime-local"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align left"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align center"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label required"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 placeholder"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error overrides hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 explicit id"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left and right elements"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with value shows clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with custom clear label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable without value hides clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element wins over clearable"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 uncontrolled typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 controlled value restored after typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 numeric value"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus and blur callbacks"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown is forwarded"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 readOnly, maxLength and autoComplete passthrough"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error appears on re-render"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 change handler reads the typed value from target and the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus handler gets the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown handler reads key and modifier keys"
+        }
+      ]
     },
     "@molecule/app-utilities": {
       "group": "core",
@@ -26135,6 +29726,302 @@
         {
           "path": "packages/molecule_providers/test/bindings_test.dart",
           "case": "useStore Riverpod \u2014 without a state provider"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant solid"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant outline"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant ghost"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 variant link"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color primary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color secondary"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color success"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color warning"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 color info"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 full width"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading with text"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 left and right icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading hides icons"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 submit type"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 click calls onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 disabled click does not call onClick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 loading toggles off"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 double-click handler fires on dblclick"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Button conformance \u2014 focus and blur handlers get the button as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 defaults"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type email"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type password"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type number"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type tel"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type url"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type search"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type date"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type time"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 type datetime-local"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xs"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size sm"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size md"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size lg"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 size xl"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align left"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 align center"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 label required"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 placeholder"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error overrides hint"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 disabled"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 explicit id"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 left and right elements"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with value shows clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable with custom clear label"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 clearable without value hides clear button"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 right element wins over clearable"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 uncontrolled typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 controlled value restored after typing"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 numeric value"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 className, style and testId"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 passes through aria and data attributes"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus and blur callbacks"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown is forwarded"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 readOnly, maxLength and autoComplete passthrough"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 error appears on re-render"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 change handler reads the typed value from target and the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 focus handler gets the input as currentTarget"
+        },
+        {
+          "path": "packages/molecule_ui/test/control_contract_test.dart",
+          "case": "Input conformance \u2014 keydown handler reads key and modifier keys"
         }
       ]
     },
