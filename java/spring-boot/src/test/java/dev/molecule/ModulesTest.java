@@ -40,8 +40,43 @@ class ModulesTest {
                   return java.util.List.of();
                 }
               });
+      var contracts =
+          Map.<String, Class<?>>ofEntries(
+              Map.entry("templating", Templating.Provider.class),
+              Map.entry("scheduler", Scheduler.Provider.class),
+              Map.entry("cron", Cron.Provider.class),
+              Map.entry("import-export", ImportExport.Provider.class),
+              Map.entry("geolocation", Geolocation.Provider.class),
+              Map.entry("esign", Esign.Provider.class),
+              Map.entry("webhook", Webhook.Provider.class),
+              Map.entry("video-rooms", VideoRooms.Provider.class),
+              Map.entry("multi-tenancy", MultiTenancy.Provider.class),
+              Map.entry("video-meetings", VideoMeetings.Provider.class),
+              Map.entry("oauth-client", OAuthClient.Provider.class),
+              Map.entry("image", Images.Provider.class),
+              Map.entry("shipping", Shipping.Provider.class),
+              Map.entry("pdf", Pdf.Provider.class),
+              Map.entry("notification-center", NotificationCenter.Provider.class),
+              Map.entry("emails-inbound", EmailsInbound.Provider.class));
+      contracts.forEach(
+          (name, contract) ->
+              context
+                  .getBeanFactory()
+                  .registerSingleton(
+                      name + "Provider",
+                      java.lang.reflect.Proxy.newProxyInstance(
+                          contract.getClassLoader(),
+                          new Class<?>[] {contract},
+                          (proxy, method, args) -> {
+                            throw new AssertionError(method);
+                          })));
       context.register(Modules.class);
       context.refresh();
+      contracts.forEach(
+          (name, contract) ->
+              assertSame(
+                  context.getBean(contract),
+                  context.getBean(BondRegistry.class).require(name, contract)));
       assertSame(
           context.getBean(Weather.Provider.class), context.getBean(Weather.class).getProvider());
       for (var name : names) assertNotNull(context.getBean(name), name);

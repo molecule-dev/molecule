@@ -1755,6 +1755,93 @@
       }
     ]
   },
+  "@molecule/api-middleware-analytics": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Middleware.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedFinishEvents",
+        "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/BodyParser.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedUploads",
+        "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedBindings",
+        "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CookieParser.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedBindings",
+        "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser-express": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/ExpressCookies.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "signedCookies",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ExpressTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Cors.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedOrigins",
+        "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedBindings",
+        "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors-express": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/ExpressCors.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "preflightHeaders",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ExpressTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-request-logging": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Middleware.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedFinishEvents",
+        "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+      }
+    ]
+  },
   "@molecule/api-multi-tenancy": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/MultiTenancy.java"],

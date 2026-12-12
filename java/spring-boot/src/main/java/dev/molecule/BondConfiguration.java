@@ -10,6 +10,54 @@ public class BondConfiguration {
   Registration domainProviders(org.springframework.beans.factory.ListableBeanFactory beans) {
     return registry -> {
       beans
+          .getBeanProvider(Templating.Provider.class)
+          .ifAvailable(provider -> registry.bond("templating", provider));
+      beans
+          .getBeanProvider(Scheduler.Provider.class)
+          .ifAvailable(provider -> registry.bond("scheduler", provider));
+      beans
+          .getBeanProvider(Cron.Provider.class)
+          .ifAvailable(provider -> registry.bond("cron", provider));
+      beans
+          .getBeanProvider(ImportExport.Provider.class)
+          .ifAvailable(provider -> registry.bond("import-export", provider));
+      beans
+          .getBeanProvider(Geolocation.Provider.class)
+          .ifAvailable(provider -> registry.bond("geolocation", provider));
+      beans
+          .getBeanProvider(Esign.Provider.class)
+          .ifAvailable(provider -> registry.bond("esign", provider));
+      beans
+          .getBeanProvider(Webhook.Provider.class)
+          .ifAvailable(provider -> registry.bond("webhook", provider));
+      beans
+          .getBeanProvider(VideoRooms.Provider.class)
+          .ifAvailable(provider -> registry.bond("video-rooms", provider));
+      beans
+          .getBeanProvider(MultiTenancy.Provider.class)
+          .ifAvailable(provider -> registry.bond("multi-tenancy", provider));
+      beans
+          .getBeanProvider(VideoMeetings.Provider.class)
+          .ifAvailable(provider -> registry.bond("video-meetings", provider));
+      beans
+          .getBeanProvider(OAuthClient.Provider.class)
+          .ifAvailable(provider -> registry.bond("oauth-client", provider));
+      beans
+          .getBeanProvider(Images.Provider.class)
+          .ifAvailable(provider -> registry.bond("image", provider));
+      beans
+          .getBeanProvider(Shipping.Provider.class)
+          .ifAvailable(provider -> registry.bond("shipping", provider));
+      beans
+          .getBeanProvider(Pdf.Provider.class)
+          .ifAvailable(provider -> registry.bond("pdf", provider));
+      beans
+          .getBeanProvider(NotificationCenter.Provider.class)
+          .ifAvailable(provider -> registry.bond("notification-center", provider));
+      beans
+          .getBeanProvider(EmailsInbound.Provider.class)
+          .ifAvailable(provider -> registry.bond("emails-inbound", provider));
+      beans
           .getBeanProvider(Calendars.Provider.class)
           .ifAvailable(provider -> registry.bond("calendar", provider));
       beans

@@ -3722,14 +3722,35 @@
       "source": "packages/api/middleware/analytics",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedFinishEvents",
+          "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Middleware.java"]
     },
     "@molecule/api-middleware-body-parser": {
       "group": "middleware",
       "source": "packages/api/middleware/body-parser",
       "version": "1.2.0",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedUploads",
+          "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedBindings",
+          "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/BodyParser.java"]
     },
     "@molecule/api-middleware-body-parser-express": {
       "group": "bonds",
@@ -3755,14 +3776,30 @@
       "source": "packages/api/middleware/cookie-parser",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedBindings",
+          "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/CookieParser.java"]
     },
     "@molecule/api-middleware-cookie-parser-express": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-express",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-middleware-cookie-parser"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "signedCookies",
+          "path": "java/spring-boot/src/test/java/dev/molecule/ExpressTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/ExpressCookies.java"]
     },
     "@molecule/api-middleware-cookie-parser-hono": {
       "group": "bonds",
@@ -3776,14 +3813,35 @@
       "source": "packages/api/middleware/cors",
       "version": "1.2.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedOrigins",
+          "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedBindings",
+          "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Cors.java"]
     },
     "@molecule/api-middleware-cors-express": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-express",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-middleware-cors"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "preflightHeaders",
+          "path": "java/spring-boot/src/test/java/dev/molecule/ExpressTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/ExpressCors.java"]
     },
     "@molecule/api-middleware-cors-hono": {
       "group": "bonds",
@@ -3797,7 +3855,15 @@
       "source": "packages/api/middleware/request-logging",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedFinishEvents",
+          "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Middleware.java"]
     },
     "@molecule/api-middleware-validation": {
       "group": "middleware",

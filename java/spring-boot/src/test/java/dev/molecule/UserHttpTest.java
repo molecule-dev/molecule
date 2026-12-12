@@ -43,10 +43,32 @@ class UserHttpTest {
                     BootTest.App.class,
                     "--server.address=127.0.0.1",
                     "--server.port=0",
+                    "--APP_ORIGIN=https://trusted.example/path",
                     "--SALT_ROUNDS=10",
                     "--SQLITE_PATH=" + temp.resolve("users.db"));
         var http = HttpClient.newHttpClient()) {
       var base = URI.create("http://127.0.0.1:" + context.getWebServer().getPort());
+      for (String origin : List.of("https://trusted.example", "https://trusted.example.other")) {
+        var preflight =
+            http.send(
+                request(base, "/api/users")
+                    .header("Origin", origin)
+                    .header("Access-Control-Request-Headers", "authorization, content-type")
+                    .header("Access-Control-Request-Method", "POST")
+                    .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+                    .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(204, preflight.statusCode());
+        assertEquals("", preflight.body());
+        assertEquals(
+            origin.equals("https://trusted.example") ? List.of(origin) : List.of(),
+            preflight.headers().allValues("Access-Control-Allow-Origin"));
+        assertEquals(
+            List.of("authorization, content-type"),
+            preflight.headers().allValues("Access-Control-Allow-Headers"));
+        assertEquals(
+            List.of("true"), preflight.headers().allValues("Access-Control-Allow-Credentials"));
+      }
       var rows = reference.required("rows");
       assertEquals(11, rows.size());
       for (var row : rows) {

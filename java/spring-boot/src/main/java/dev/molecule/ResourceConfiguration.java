@@ -13,6 +13,7 @@ import org.springframework.security.crypto.password.*;
 @Configuration(proxyBeanMethods = false)
 @Import({
   ModuleRegistrar.class,
+  ServletMiddleware.class,
   BondConfiguration.class,
   ProviderConfiguration.class,
   UserRoutes.class,
