@@ -7281,21 +7281,52 @@
       "source": "packages/api/core/uptime",
       "version": "1.1.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published uptime validation, status precedence, public addresses and bond dispatch",
+          "path": "elixir/apps/molecule_core/test/uptime_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/uptime.ex"]
     },
     "@molecule/api-uptime-fetch": {
       "group": "bonds",
       "source": "packages/api/bonds/uptime/fetch",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-uptime"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published uptime fetch redirects, body caps, private target refusal and deadlines",
+          "path": "elixir/apps/molecule_core/test/uptime_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/uptime.ex",
+        "elixir/apps/molecule_core/lib/uptime_fetch.ex"
+      ]
     },
     "@molecule/api-uptime-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/uptime/molecule",
       "version": "1.2.0",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-uptime"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published hosted monitor schedule, history, removal, request shapes and service errors",
+          "path": "elixir/apps/molecule_core/test/uptime_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/uptime.ex",
+        "elixir/apps/molecule_core/lib/uptime_hosted.ex",
+        "elixir/apps/molecule_core/lib/hosted.ex"
+      ]
     },
     "@molecule/api-utilities-validation": {
       "group": "utilities",

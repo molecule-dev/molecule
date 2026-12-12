@@ -6,6 +6,27 @@ defmodule Molecule.Hosted do
   @moduledoc "Authenticated Molecule services transport with restricted plaintext targets."
   alias Molecule.Hosted.Error
   @default "https://api.molecule.dev/api/v1/services"
+  @external_resource Path.expand("../priv/hosted-hints.json", __DIR__)
+  @hints @external_resource
+         |> File.read!()
+         |> Jason.decode!()
+         |> Map.new(fn {service, hints} ->
+           {service, Map.new(hints, fn {k, v} -> {String.to_integer(k), v} end)}
+         end)
+  def hints(service), do: Map.fetch!(@hints, service)
+
+  def invalid(message),
+    do:
+      raise(Error, status: 400, error_key: "hostedServices.error.invalidInput", message: message)
+
+  def upstream(message),
+    do:
+      raise(Error,
+        status: 502,
+        error_key: "hostedServices.error.upstreamFailed",
+        message: message
+      )
+
   def url(opts) do
     raw = opts[:services_url] || System.get_env("MOLECULE_SERVICES_URL") || @default
     url = String.trim_trailing(raw, "/")
@@ -86,16 +107,7 @@ defmodule Molecule.AiDecisions.Hosted do
   @behaviour Molecule.AiDecisions
   alias Molecule.Hosted
 
-  @hints %{
-    401 =>
-      ~s|Check MOLECULE_API_KEY: it must be a molecule project API key with the "broker" or "broker:ai-decisions" scope, and not revoked.|,
-    402 =>
-      "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another AI decisions provider.",
-    413 =>
-      "The state, questions or images exceed the service limits (100k chars of text / 10 questions / 3 images of 2 MB).",
-    429 => "Too many requests for this project right now. Slow down and retry.",
-    503 => "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
-  }
+  @hints Hosted.hints("ai-decisions")
   def name, do: "molecule"
   @impl true
   def decide(opts, input) do

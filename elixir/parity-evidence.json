@@ -3767,5 +3767,45 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-uptime": {
+    "implementation": ["elixir/apps/molecule_core/lib/uptime.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published uptime validation, status precedence, public addresses and bond dispatch",
+        "path": "elixir/apps/molecule_core/test/uptime_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-uptime-fetch": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/uptime.ex",
+      "elixir/apps/molecule_core/lib/uptime_fetch.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published uptime fetch redirects, body caps, private target refusal and deadlines",
+        "path": "elixir/apps/molecule_core/test/uptime_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-uptime-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/uptime.ex",
+      "elixir/apps/molecule_core/lib/uptime_hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted monitor schedule, history, removal, request shapes and service errors",
+        "path": "elixir/apps/molecule_core/test/uptime_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

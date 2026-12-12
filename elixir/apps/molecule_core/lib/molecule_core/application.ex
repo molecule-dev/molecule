@@ -52,6 +52,7 @@ defmodule MoleculeCore.Application do
             ),
             {DynamicSupervisor, strategy: :one_for_one, name: Molecule.Cache.Defaults},
             {Task.Supervisor, name: Molecule.Database.Connections},
+            {Task.Supervisor, name: Molecule.Uptime.Tasks},
             Molecule.Realtime,
             Molecule.EmailTemplates,
             Molecule.Entitlements,
