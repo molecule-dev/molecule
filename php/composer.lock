@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "dfbb2f85801c2102760ae4080ae6e974",
+    "content-hash": "662e38109eda5fdd83df62bf8ef13a12",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -3347,6 +3347,35 @@
             }
         },
         {
+            "name": "molecule/api-ai-moderation-pipeline",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-moderation-pipeline",
+                "reference": "b9e2589ace38c55746a3bfde2b4845fa28690f3b"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-logger": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Classify + policy match + action + audit log",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-quiz-generation",
             "version": "0.1.0",
             "dist": {
@@ -4505,6 +4534,62 @@
                 "Apache-2.0"
             ],
             "description": "Abstract content moderation interface with AI-powered checking and user report management",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-content-moderation-molecule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/content-moderation-molecule",
+                "reference": "93f367284c5ad353c6a829d1cd1ddd44b16e4506"
+            },
+            "require": {
+                "molecule/api-content-moderation": "^0.1",
+                "molecule/api-http": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "molecule.dev hosted content classifier — text and image moderation billed to your molecule project, no vendor account",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-content-moderation-openai",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/content-moderation-openai",
+                "reference": "e65a3f73d057e7b7aebc37e42dd3d4bda6e834cb"
+            },
+            "require": {
+                "molecule/api-content-moderation": "^0.1",
+                "molecule/api-http": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "OpenAI content classifier for molecule.dev — text and image moderation with omni-moderation",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -6891,6 +6976,34 @@
             }
         },
         {
+            "name": "molecule/api-logger-axiom",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/logger-axiom",
+                "reference": "1d0d7b8b5f0d94f08bd9548803ba41e3a37cf90f"
+            },
+            "require": {
+                "molecule/api-analytics-axiom": "^0.1",
+                "molecule/api-logger": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Axiom logger provider for molecule.dev — mirrors log lines with structured fields into an Axiom dataset while still printing them locally.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-logger-console",
             "version": "0.1.0",
             "dist": {
@@ -6939,6 +7052,60 @@
                 "Apache-2.0"
             ],
             "description": "Loglevel logger provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-logger-pino",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/logger-pino",
+                "reference": "3ea2b3bb652dd02a67437118e2366baa2f98dcea"
+            },
+            "require": {
+                "molecule/api-logger": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Pino logger provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-logger-winston",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/logger-winston",
+                "reference": "80502ec9fe3f31d222b06a2d1434822dacaf64bc"
+            },
+            "require": {
+                "molecule/api-logger": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Winston logger provider for molecule.dev.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -8012,6 +8179,33 @@
                 "Apache-2.0"
             ],
             "description": "Subscriptions and in-app purchases",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-payments-capture",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/payments-capture",
+                "reference": "8b6600989460c7498765376739f64086d9667ecb"
+            },
+            "require": {
+                "molecule/api-payments": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "In-memory payments provider for the dev, browser and offline profile — simulates a hosted-checkout vendor with no network calls: checkouts complete, subscriptions activate, refunds record, and signed webhook events can be built locally. Answers to the stripe name by default so app code is identical; production swaps the stripe bond in.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

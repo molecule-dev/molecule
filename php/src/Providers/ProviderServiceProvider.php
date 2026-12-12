@@ -52,6 +52,13 @@ final class ProviderServiceProvider extends ServiceProvider
             $bonds->bond('password', new Bcrypt);
         }
         foreach ($this->app->make('config')->get('bonds', []) as $package) {
+            if ($package === '@molecule/api-payments-capture') {
+                $capture = new PaymentsCapture(['webhookSecret' => env('PAYMENTS_CAPTURE_WEBHOOK_SECRET'), 'catalog' => $this->app->make('config')->get('payments.catalog', [])]);
+                $bonds->bond('payments', $capture->providerName, $capture);
+                $this->app->instance(PaymentsCapture::class, $capture);
+
+                continue;
+            }
             if (str_starts_with($package, '@molecule/api-project-archive-external-state-')) {
                 $kind = substr($package, strlen('@molecule/api-project-archive-external-state-'));
                 $resolve = function (string $id) use ($kind): array {
@@ -216,6 +223,11 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-weather-openweather' => ['weather', new OpenWeather(new Client, env('OPENWEATHER_API_KEY', ''), env('OPENWEATHER_BASE_URL'))],
                 '@molecule/api-weather-open-meteo' => ['weather', new OpenMeteo(new Client, env('OPEN_METEO_API_KEY', ''), env('OPEN_METEO_BASE_URL'))],
                 '@molecule/api-password-bcrypt' => ['password', new Bcrypt],
+                '@molecule/api-logger-axiom' => ['logger', new AxiomLogger(new Axiom($http), ['level' => env('AXIOM_LOG_LEVEL', 'info')])],
+                '@molecule/api-logger-pino' => ['logger', new Pino(['level' => env('LOG_LEVEL', 'trace'), 'name' => env('APP_NAME')])],
+                '@molecule/api-logger-winston' => ['logger', new Winston(['level' => env('LOG_LEVEL', 'trace')])],
+                '@molecule/api-content-moderation-openai' => ['content-classifier', new OpenaiClassifier(['apiKey' => env('OPENAI_API_KEY'), 'baseUrl' => env('OPENAI_BASE_URL')])],
+                '@molecule/api-content-moderation-molecule' => ['content-classifier', new HostedClassifier(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
                 '@molecule/api-logger-loglevel' => ['logger', new Loglevel],
                 '@molecule/api-logger-console' => ['logger', new ConsoleLogger],
                 '@molecule/api-activity-console' => ['activity-sink', new ConsoleActivity($this->app->make(Logger::class))],
@@ -264,7 +276,7 @@ final class ProviderServiceProvider extends ServiceProvider
                     default => $provider::class,
                 };
                 $this->app->instance($contract, $provider);
-                if ($provider instanceof Analytics) {
+                if ($provider instanceof Analytics || $provider instanceof AxiomLogger) {
                     $this->app->terminating($provider->flush(...));
                 }
 

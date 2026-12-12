@@ -899,7 +899,16 @@
         "@molecule/api-logger",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ai-moderation-pipeline/src/Core/ModerationPipeline.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ModerationPipelineTest.php",
+          "case": "test_decisions"
+        }
+      ],
+      "composer": "molecule/api-ai-moderation-pipeline"
     },
     "@molecule/api-ai-moonshot": {
       "group": "bonds",
@@ -2263,7 +2272,18 @@
       "version": "1.1.4",
       "digest": "be58caa00f5b3fb171fc769b3e1fae67db80643bb80522514cfc630108a32601",
       "dependencies": ["@molecule/api-content-moderation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/content-moderation-molecule/src/Providers/HostedClassifier.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ModerationTest.php",
+          "case": "test_molecule"
+        }
+      ],
+      "composer": "molecule/api-content-moderation-molecule"
     },
     "@molecule/api-content-moderation-openai": {
       "group": "bonds",
@@ -2271,7 +2291,18 @@
       "version": "1.1.3",
       "digest": "36321f4648ae3552b321039e8f8f7be2c366905533c2b1740ef8bdb5098873c0",
       "dependencies": ["@molecule/api-content-moderation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/content-moderation-openai/src/Providers/OpenaiClassifier.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ModerationTest.php",
+          "case": "test_openai"
+        }
+      ],
+      "composer": "molecule/api-content-moderation-openai"
     },
     "@molecule/api-cron": {
       "group": "core",
@@ -4448,7 +4479,16 @@
       "version": "1.0.6",
       "digest": "7e71832da5d2292f8614071f5ac156798ccade5c3299cd3f61bfb95d93d646ba",
       "dependencies": ["@molecule/api-analytics-axiom", "@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/logger-axiom/src/Providers/AxiomLogger.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/StructuredLogTest.php",
+          "case": "test_axiom"
+        }
+      ],
+      "composer": "molecule/api-logger-axiom"
     },
     "@molecule/api-logger-console": {
       "group": "bonds",
@@ -4490,7 +4530,16 @@
       "version": "1.0.5",
       "digest": "94b8c74a006ae7cd3dec33bad0844860ec98ca9cc52154bf2bad9ccf2bc07c7e",
       "dependencies": ["@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/logger-pino/src/Providers/Pino.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/StructuredLogTest.php",
+          "case": "test_pino"
+        }
+      ],
+      "composer": "molecule/api-logger-pino"
     },
     "@molecule/api-logger-winston": {
       "group": "bonds",
@@ -4498,7 +4547,16 @@
       "version": "1.0.5",
       "digest": "f408dfab3d5ba7b4566de2c23643e4d78b4a43b01955d83645e117b81172a01f",
       "dependencies": ["@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/logger-winston/src/Providers/Winston.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/StructuredLogTest.php",
+          "case": "test_winston"
+        }
+      ],
+      "composer": "molecule/api-logger-winston"
     },
     "@molecule/api-media-streaming": {
       "group": "core",
@@ -5599,7 +5657,20 @@
       "version": "1.0.6",
       "digest": "641e25f1d9fa8379162f26709997d370fb9f7125f1e578d4f4f3e652682f1f8f",
       "dependencies": ["@molecule/api-payments"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/payments-capture/src/Providers/CaptureWebhook.php",
+        "php/packages/payments-capture/src/Providers/PaymentsCapture.php",
+        "php/packages/payments-capture/src/Providers/PaymentsCaptureError.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/PaymentCaptureTest.php",
+          "case": "test_capture"
+        }
+      ],
+      "composer": "molecule/api-payments-capture"
     },
     "@molecule/api-payments-google": {
       "group": "bonds",

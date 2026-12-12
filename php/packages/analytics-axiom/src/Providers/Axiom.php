@@ -61,6 +61,12 @@ final class Axiom implements Analytics
         return array_filter($fields, static fn ($v) => $v !== '' && $v !== null);
     }
 
+    /** @param array{level:string,message:string,fields?:mixed} $row */
+    public function ingestLog(array $row): void
+    {
+        $this->emit('log', $row);
+    }
+
     /** @param array<string,mixed> $fields */
     private function emit(string $kind, array $fields, ?DateTimeInterface $timestamp = null): void
     {
@@ -76,6 +82,9 @@ final class Axiom implements Analytics
             $time = DateTimeImmutable::createFromInterface($timestamp ?? new DateTimeImmutable)->setTimezone(new DateTimeZone('UTC'));
             $stamp = ($this->options['stamp'] ?? []) + array_intersect_key($this->options, array_flip(['service', 'env', 'version', 'region'])) + ['env' => env('NODE_ENV')];
             $row = self::defined(['_time' => $time->format('Y-m-d\TH:i:s.v\Z'), 'kind' => $kind] + $fields) + self::defined($stamp);
+            if ($kind === 'log' && $fields['message'] === '') {
+                $row['message'] = '';
+            }
             if (isset($this->options['beforeSend'])) {
                 $row = ($this->options['beforeSend'])($row);
             }

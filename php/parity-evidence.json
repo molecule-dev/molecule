@@ -399,6 +399,16 @@
       }
     ]
   },
+  "@molecule/api-ai-moderation-pipeline": {
+    "implementation": ["php/packages/ai-moderation-pipeline/src/Core/ModerationPipeline.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ModerationPipelineTest.php",
+        "case": "test_decisions"
+      }
+    ]
+  },
   "@molecule/api-ai-quiz-generation": {
     "implementation": [
       "php/packages/ai-quiz-generation/src/AI/QuizGeneration.php",
@@ -884,6 +894,28 @@
         "mode": "contract",
         "path": "php/tests/ServiceAdaptersTest.php",
         "case": "test_content_moderation"
+      }
+    ]
+  },
+  "@molecule/api-content-moderation-molecule": {
+    "implementation": [
+      "php/packages/content-moderation-molecule/src/Providers/HostedClassifier.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ModerationTest.php",
+        "case": "test_molecule"
+      }
+    ]
+  },
+  "@molecule/api-content-moderation-openai": {
+    "implementation": ["php/packages/content-moderation-openai/src/Providers/OpenaiClassifier.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ModerationTest.php",
+        "case": "test_openai"
       }
     ]
   },
@@ -1952,6 +1984,16 @@
       }
     ]
   },
+  "@molecule/api-logger-axiom": {
+    "implementation": ["php/packages/logger-axiom/src/Providers/AxiomLogger.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/StructuredLogTest.php",
+        "case": "test_axiom"
+      }
+    ]
+  },
   "@molecule/api-logger-console": {
     "implementation": ["php/packages/logger-console/src/Providers/ConsoleLogger.php"],
     "checks": [
@@ -1969,6 +2011,26 @@
         "mode": "contract",
         "path": "php/tests/RuntimeUtilityTest.php",
         "case": "test_loglevel"
+      }
+    ]
+  },
+  "@molecule/api-logger-pino": {
+    "implementation": ["php/packages/logger-pino/src/Providers/Pino.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/StructuredLogTest.php",
+        "case": "test_pino"
+      }
+    ]
+  },
+  "@molecule/api-logger-winston": {
+    "implementation": ["php/packages/logger-winston/src/Providers/Winston.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/StructuredLogTest.php",
+        "case": "test_winston"
       }
     ]
   },
@@ -2444,6 +2506,20 @@
         "mode": "contract",
         "path": "php/tests/ServiceAdaptersTest.php",
         "case": "test_payments"
+      }
+    ]
+  },
+  "@molecule/api-payments-capture": {
+    "implementation": [
+      "php/packages/payments-capture/src/Providers/CaptureWebhook.php",
+      "php/packages/payments-capture/src/Providers/PaymentsCapture.php",
+      "php/packages/payments-capture/src/Providers/PaymentsCaptureError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/PaymentCaptureTest.php",
+        "case": "test_capture"
       }
     ]
   },
