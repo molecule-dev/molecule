@@ -18,3 +18,4 @@ export 'src/nfc.dart';
 export 'src/contacts.dart';
 export 'src/clipboard.dart';
 export 'src/geolocation.dart';
+export 'src/camera.dart';

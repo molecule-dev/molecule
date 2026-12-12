@@ -2293,8 +2293,21 @@
   },
   "@molecule/app-camera": {
     "status": "partial",
-    "implementation": ["packages/molecule_device/lib/src/device.dart"],
-    "evidence": [],
+    "implementation": ["packages/molecule_device/lib/src/camera.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/camera_test.dart",
+        "case": "Camera edits and exports bounded images with correct format, gallery bytes and data URIs"
+      },
+      {
+        "path": "packages/molecule_device/test/camera_test.dart",
+        "case": "Camera preview switches lenses, captures and releases its controller"
+      },
+      {
+        "path": "packages/molecule_device/test/camera_test.dart",
+        "case": "Camera stop during pending initialization prevents stale preview resurrection"
+      }
+    ],
     "sourceSha256": "1bd2f51f214a9bc72123485e516ba18a5dd7aa8c720605a4ed7ca1a6730bf21b"
   },
   "@molecule/app-canvas-engine-angular": {
