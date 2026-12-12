@@ -1690,5 +1690,49 @@
         "case": "RabbitTest#test_subscribe"
       }
     ]
+  },
+  "@molecule/api-content": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/content.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_content"
+      }
+    ]
+  },
+  "@molecule/api-emails-inbound": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/emails_inbound.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_emails_inbound"
+      }
+    ]
+  },
+  "@molecule/api-channel": {
+    "status": "verified",
+    "implementation": ["lib/molecule/interface.rb", "lib/molecule/interfaces/channel.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_channel"
+      }
+    ]
+  },
+  "@molecule/api-model-hosting": {
+    "status": "verified",
+    "implementation": ["lib/molecule/interface.rb", "lib/molecule/interfaces/model_hosting.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/interfaces_test.rb",
+        "case": "InterfacesTest#test_model_hosting"
+      }
+    ]
   }
 }

@@ -16,6 +16,7 @@ class CoreTest < Minitest::Test
       check_calls(name, core, trace)
       check_replacement(name, core, trace)
       check_unsupported(core, trace)
+      check_helpers(name, core, trace)
     ensure
       Molecule::Bond.unexpect_bond(name)
       Molecule::Bond.unbond(name)
@@ -29,6 +30,11 @@ class CoreTest < Minitest::Test
   }.freeze
 
   private
+
+  def check_helpers(name, core, trace)
+    trace.fetch('validation', []).each { |item, valid| assert_equal valid, core.validation_error?(item) }
+    refute core.supports_reply if name == 'emails-inbound'
+  end
 
   def check_missing(name, core, trace)
     assert_equal trace.fetch('before'), core.provider?

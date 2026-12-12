@@ -42,6 +42,17 @@ for (const file of await readdir(new URL('../../lib/molecule/core/', import.meta
   trace.installed =
     core.hasProvider() && bond.get(name) === provider && core.getProvider() === provider
   for (const key of operations) {
+    if (key === 'isContentValidationError') {
+      trace.validation = [
+        null,
+        {},
+        { code: 'CONTENT_VALIDATION' },
+        { code: 'CONTENT_VALIDATION', path: 1 },
+        { code: 'wrong', path: 'x' },
+        { code: 'CONTENT_VALIDATION', path: 'article' },
+      ].map((error) => [error, core[key](error)])
+      continue
+    }
     const args = Array.from({ length: core[key].length }, (_, index) => ({ index }))
     received = undefined
     const result = await core[key](...args)
@@ -52,6 +63,7 @@ for (const file of await readdir(new URL('../../lib/molecule/core/', import.meta
   trace.replaced = core.getProvider() !== provider
   trace.unsupported = []
   const optional = {
+    'emails-inbound': ['replyTo'],
     pdf: ['getMetadata', 'toImages'],
     image: ['rotate', 'flip', 'flop'],
     geolocation: ['autocomplete', 'getTimezone'],

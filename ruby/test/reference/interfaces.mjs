@@ -16,6 +16,14 @@ function capture(core) {
     state.first = core.getProviderByName('first')?.id ?? null
     state.hasSecond = core.hasProvider('second')
   }
+  if (core.requireProviderByName)
+    state.channels = ['first', 'missing'].map((id) => {
+      try {
+        return core.requireProviderByName(id).id
+      } catch (error) {
+        return error.message
+      }
+    })
   return state
 }
 for (const file of await readdir(new URL('../../lib/molecule/interfaces/', import.meta.url))) {

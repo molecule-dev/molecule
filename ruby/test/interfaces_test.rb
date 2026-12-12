@@ -2,9 +2,12 @@
 
 require 'minitest/autorun'
 require 'open3'
+require_relative 'deployment_assertions'
 require_relative '../lib/molecule'
 
 class InterfacesTest < Minitest::Test
+  include DeploymentAssertions
+
   output, status = Open3.capture2('node', File.join(__dir__, 'reference/interfaces.mjs'))
   raise 'Published interfaces unavailable' unless status.success?
 
@@ -16,11 +19,16 @@ class InterfacesTest < Minitest::Test
       error = assert_raises(Molecule::Bond::ConfigurationError) { Molecule::Bond.validate_bonds }
       assert_includes error.message, slot
       assert_equal expected, exercise(core, slot)
-      check_image_estimates if name == :ai
+      check_features(name)
     ensure
       Molecule::Bond.unexpect_bond(slot)
       Molecule::Bond.unbond_all(slot)
     end
+  end
+
+  def check_features(name)
+    check_image_estimates if name == :ai
+    check_capabilities if name == :'model-hosting'
   end
 
   def check_image_estimates
@@ -57,9 +65,18 @@ class InterfacesTest < Minitest::Test
 
   def capture(core)
     state = { required: required(core), current: core.provider, has: core.provider? }
+    state[:channels] = channels(core) if core.respond_to?(:require_provider_by_name)
     return state unless core.respond_to?(:providers)
 
     state.merge(names: core.providers.keys, first: core.provider_by_name('first'), hasSecond: core.provider?('second'))
+  end
+
+  def channels(core)
+    %w[first missing].map do |id|
+      core.require_provider_by_name(id)
+    rescue Molecule::Bond::ConfigurationError => e
+      e.message
+    end
   end
 
   def required(core)
