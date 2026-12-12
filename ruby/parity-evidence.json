@@ -1412,8 +1412,8 @@
     ]
   },
   "@molecule/api-password-bcrypt": {
-    "status": "partial",
-    "implementation": ["lib/molecule/providers/passwords.rb"],
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/passwords.rb", "lib/molecule/analytics.rb"],
     "checks": [
       {
         "mode": "published-npm",
@@ -1429,6 +1429,16 @@
         "mode": "published-npm",
         "path": "test/passwords_test.rb",
         "case": "PasswordsTest#test_bcrypt_comparison"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/passwords_test.rb",
+        "case": "PasswordsTest#test_invalid_inputs"
+      },
+      {
+        "mode": "contract",
+        "path": "test/passwords_test.rb",
+        "case": "PasswordsTest#test_failure_privacy"
       }
     ]
   },
@@ -1561,6 +1571,38 @@
         "mode": "published-npm",
         "path": "test/registries_test.rb",
         "case": "RegistriesTest#test_project_archive"
+      }
+    ]
+  },
+  "@molecule/api-analytics": {
+    "status": "verified",
+    "implementation": ["lib/molecule/analytics.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/observability_test.rb",
+        "case": "ObservabilityTest#test_analytics"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/observability_test.rb",
+        "case": "ObservabilityTest#test_operations"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/observability_test.rb",
+        "case": "ObservabilityTest#test_failure"
+      }
+    ]
+  },
+  "@molecule/api-logger": {
+    "status": "verified",
+    "implementation": ["lib/molecule/logger.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/observability_test.rb",
+        "case": "ObservabilityTest#test_logger"
       }
     ]
   }

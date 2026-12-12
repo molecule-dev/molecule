@@ -1937,7 +1937,7 @@
     "version": "1.1.3",
     "sha256": "7aae8c790999b32b60981e073a85648a634e8c2f3044e4839003d96577f5a55d",
     "dependencies": ["@molecule/api-analytics", "@molecule/api-password"],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-password-scrypt": {
     "group": "bonds",
@@ -2821,7 +2821,7 @@
     "version": "1.1.2",
     "sha256": "485f9b7d59c22051d395d6bb4bfb60e991c567366124831f93699af05cc772c2",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-audit": {
     "group": "core",
@@ -3130,7 +3130,7 @@
     "version": "1.0.3",
     "sha256": "0e824367edf43c21fec041042bbc94b6e4ba3dc05dec5337e16b45f15f157fe4",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-media-streaming": {
     "group": "core",

@@ -3,6 +3,7 @@
 require 'bcrypt'
 require 'openssl'
 require 'securerandom'
+require_relative '../analytics'
 
 module Molecule
   # Explicit calls may select a low cost for tests. Environment configuration cannot.
@@ -25,25 +26,63 @@ module Molecule
   class Passwords
     include PasswordVerification
 
-    class TooLong < RangeError; end
+    # Metadata is part of the public error contract for account handlers.
+    class TooLong < RangeError
+      def status_code = 400
+      def error_key = 'user.error.passwordTooLong'
+    end
 
     def hash_password(value, rounds = PasswordCost.default)
-      raise TypeError, 'hash() needs the password as a string' unless value.is_a?(String)
+      unless value.is_a?(String)
+        raise TypeError, "hash() needs the password as a string, received #{value_type(value)}."
+      end
       raise TooLong, 'bcrypt passwords must be at most 72 UTF-8 bytes.' if value.bytesize > 72
       unless rounds.is_a?(Integer) && rounds.between?(4, 16)
         raise RangeError, 'Explicit bcrypt cost must be an integer from 4 to 16.'
       end
 
-      BCrypt::Password.create(value, cost: rounds).to_s.sub(/\A\$2a\$/, '$2b$')
+      create_digest(value, rounds)
     end
 
+    def create_digest(value, rounds)
+      BCrypt::Password.create(value, cost: rounds).to_s.sub(/\A\$2a\$/, '$2b$')
+    rescue StandardError
+      Analytics.track_bond_failure(bond: 'password-bcrypt', operation: 'hash',
+                                   error: RuntimeError.new('bcrypt hashing failed.'))
+      raise
+    end
+    private :create_digest
+
     def compare(value, digest)
-      raise TypeError, 'compare() needs the stored hash as a string' unless digest.is_a?(String)
+      unless digest.is_a?(String)
+        raise TypeError, "compare() needs the stored hash as a string, received #{value_type(digest)}. " \
+                         'An account without a password (an OAuth-only row) has to be handled before calling ' \
+                         'compare() — this is a wiring bug, not a wrong password.'
+      end
       return false unless value.is_a?(String)
 
+      verify_digest(value, digest)
+    end
+
+    private
+
+    def value_type(value)
+      case value
+      when nil then 'null'
+      when Numeric then 'number'
+      when true, false then 'boolean'
+      else 'object'
+      end
+    end
+
+    def verify_digest(value, digest)
       BCrypt::Password.new(digest) == value
     rescue BCrypt::Errors::InvalidHash
       false
+    rescue StandardError
+      Analytics.track_bond_failure(bond: 'password-bcrypt', operation: 'compare',
+                                   error: RuntimeError.new('bcrypt verification failed.'))
+      raise
     end
   end
 

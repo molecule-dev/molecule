@@ -2,6 +2,7 @@
 
 require 'minitest/autorun'
 require 'open3'
+require 'minitest/mock'
 require_relative '../lib/molecule'
 require_relative '../lib/molecule/password'
 
@@ -45,14 +46,44 @@ class PasswordsTest < Minitest::Test
   def test_bcrypt
     adapter = ADAPTERS.fetch(:bcrypt)
     error = assert_raises(RangeError) { adapter.hash_password('é' * 37, 4) }
-    assert_equal REFERENCE.fetch(:limit), error.message
+    assert_equal REFERENCE.fetch(:limit), [error.message, error.status_code, error.error_key]
     [3, 17, 4.5].each { |rounds| assert_raises(RangeError) { adapter.hash_password(VALUE, rounds) } }
+  end
+
+  def test_invalid_inputs
+    adapter = ADAPTERS.fetch(:bcrypt)
+    REFERENCE.fetch(:invalid).each do |value, hash_error, compare_error|
+      assert_equal hash_error, assert_raises(TypeError) { adapter.hash_password(value, 4) }.message
+      assert_equal compare_error, assert_raises(TypeError) { adapter.compare(VALUE, value) }.message
+      refute adapter.compare(value, DIGESTS.fetch(:bcrypt))
+    end
   end
 
   def test_bcrypt_comparison
     adapter = ADAPTERS.fetch(:bcrypt)
     refute adapter.compare('wrong', 'malformed')
     assert adapter.compare('é' * 36, adapter.hash_password('é' * 36, 4))
+  end
+
+  def test_failure_privacy
+    events = capture_failures
+    BCrypt::Password.stub(:create, ->(*) { raise VALUE }) do
+      problem = assert_raises(RuntimeError) { ADAPTERS.fetch(:bcrypt).hash_password(VALUE, 4) }
+      assert_equal VALUE, problem.message
+    end
+    assert_equal 'bcrypt hashing failed.', events.first.dig(:properties, :message)
+    refute_includes JSON.generate(events), VALUE
+  ensure
+    Molecule::Bond.unbond(:analytics)
+    Molecule::Analytics.reset_failure_throttle
+  end
+
+  def capture_failures
+    events = []
+    reporter = Object.new
+    reporter.define_singleton_method(:track) { |**event| events << event }
+    Molecule::Analytics.provider = reporter
+    events
   end
 
   def test_scrypt

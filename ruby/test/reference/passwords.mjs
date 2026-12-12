@@ -16,6 +16,18 @@ result.legacy = await scrypt.compare(password, digests.bcrypt)
 try {
   await bcrypt.hash('é'.repeat(37), 4)
 } catch (error) {
-  result.limit = error.message
+  result.limit = [error.message, error.statusCode, error.errorKey]
+}
+result.invalid = []
+for (const value of [null, false, 123, {}]) {
+  const messages = []
+  for (const fn of [() => bcrypt.hash(value, 4), () => bcrypt.compare(password, value)]) {
+    try {
+      await fn()
+    } catch (error) {
+      messages.push(error.message)
+    }
+  }
+  result.invalid.push([value, ...messages])
 }
 console.log(JSON.stringify(result))
