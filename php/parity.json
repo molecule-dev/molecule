@@ -1945,7 +1945,16 @@
       "version": "1.0.5",
       "digest": "0c9d2b41f98f7269a38aec39067c5f3e02ccdb5a0aab2bffe4a74483e6db3aa8",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/content/src/Core/Content.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ServiceAdaptersTest.php",
+          "case": "test_content"
+        }
+      ],
+      "composer": "molecule/api-content"
     },
     "@molecule/api-content-markdown": {
       "group": "bonds",
@@ -1961,7 +1970,16 @@
       "version": "1.1.1",
       "digest": "3b2d3bac046d08158f42168db7f10c4e22b2f418b59d023359895d8849030be7",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/content-moderation/src/Core/ContentModeration.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ServiceAdaptersTest.php",
+          "case": "test_content_moderation"
+        }
+      ],
+      "composer": "molecule/api-content-moderation"
     },
     "@molecule/api-content-moderation-molecule": {
       "group": "bonds",
@@ -2226,7 +2244,16 @@
       "version": "1.1.2",
       "digest": "e552be1ffaf826d950029c3d3441bc4452d29fbb617f530690662c4f552b119e",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/deploy-rollout/src/Core/DeployRollout.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ServiceAdaptersTest.php",
+          "case": "test_deploy_rollout"
+        }
+      ],
+      "composer": "molecule/api-deploy-rollout"
     },
     "@molecule/api-deploy-rollout-default": {
       "group": "bonds",
@@ -2413,7 +2440,16 @@
       "version": "1.0.7",
       "digest": "cdef2e0bc91071aa1da2808ed79f20f371599c19d7a333255b902fd64c406fd1",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/emails-inbound/src/Core/EmailsInbound.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ServiceAdaptersTest.php",
+          "case": "test_emails_inbound"
+        }
+      ],
+      "composer": "molecule/api-emails-inbound"
     },
     "@molecule/api-emails-inbound-agentmail": {
       "group": "bonds",
@@ -2713,7 +2749,16 @@
       "version": "1.0.2",
       "digest": "0e7a0e27446d5f5889b9794cfbaffadbc5a253a419b7cedcd40eaf20a5cafa10",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/external-auth/src/Core/ExternalAuth.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ServiceAdaptersTest.php",
+          "case": "test_external_auth"
+        }
+      ],
+      "composer": "molecule/api-external-auth"
     },
     "@molecule/api-external-auth-supabase": {
       "group": "bonds",
@@ -3167,7 +3212,16 @@
       "version": "1.1.1",
       "digest": "26e0c18487478a34002b60cd0601d5b87e629022a42e2f6a63579358906a8fa7",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/instance-leadership/src/Core/InstanceLeadership.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ServiceAdaptersTest.php",
+          "case": "test_instance_leadership"
+        }
+      ],
+      "composer": "molecule/api-instance-leadership"
     },
     "@molecule/api-instance-leadership-postgresql": {
       "group": "bonds",
@@ -4378,7 +4432,16 @@
       "version": "1.0.4",
       "digest": "bffef35dcaec19326ae24cabb8c308ba2c9a46b676be9a02815ba4967e677c82",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/notification-center/src/Core/NotificationCenter.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ServiceAdaptersTest.php",
+          "case": "test_notification_center"
+        }
+      ],
+      "composer": "molecule/api-notification-center"
     },
     "@molecule/api-notification-center-database": {
       "group": "bonds",
@@ -4841,7 +4904,16 @@
       "version": "1.1.0",
       "digest": "0868ec612854cfe757e392243a845d5ecbdbaacb3e973927b3693041bf749c11",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/paracrine/src/Core/Paracrine.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ServiceAdaptersTest.php",
+          "case": "test_paracrine"
+        }
+      ],
+      "composer": "molecule/api-paracrine"
     },
     "@molecule/api-paracrine-file": {
       "group": "bonds",
@@ -4905,7 +4977,16 @@
       "version": "1.2.4",
       "digest": "232d7fcbcaf3f4a044d35d5f830d145eb7e310398802138ee0fe6bd0caeb94db",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/payments/src/Core/Payments.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ServiceAdaptersTest.php",
+          "case": "test_payments"
+        }
+      ],
+      "composer": "molecule/api-payments"
     },
     "@molecule/api-payments-apple": {
       "group": "bonds",
@@ -5001,7 +5082,16 @@
       "version": "1.0.4",
       "digest": "c3d80a2abe1ba1397a91421b80eabf160d47f2604547037e2f2009f37ba60241",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/pdf/src/Core/Pdf.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ServiceAdaptersTest.php",
+          "case": "test_pdf"
+        }
+      ],
+      "composer": "molecule/api-pdf"
     },
     "@molecule/api-pdf-molecule": {
       "group": "bonds",
@@ -5085,7 +5175,16 @@
       "version": "1.0.3",
       "digest": "a0c1b22e2a628d972d425b2330c351cce62e8b365c1e0f6a2fd2a41cad5e3d84",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/project-archive/src/Core/ProjectArchive.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ServiceAdaptersTest.php",
+          "case": "test_project_archive"
+        }
+      ],
+      "composer": "molecule/api-project-archive"
     },
     "@molecule/api-project-archive-external-state-d1": {
       "group": "bonds",
@@ -7029,7 +7128,16 @@
       "version": "1.1.2",
       "digest": "46c39189fabd8ebea9550c91a66846900b4fa137c6c85a794d8e8d1e274102f0",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/upstream-balancer/src/Core/UpstreamBalancer.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ServiceAdaptersTest.php",
+          "case": "test_upstream_balancer"
+        }
+      ],
+      "composer": "molecule/api-upstream-balancer"
     },
     "@molecule/api-upstream-balancer-default": {
       "group": "bonds",

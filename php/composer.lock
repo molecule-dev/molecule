@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6a498e0e96fa8660f8f53deefff50377",
+    "content-hash": "b7e7f26e2cca8dd7080503aa4cf8e93b",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -3774,6 +3774,60 @@
             }
         },
         {
+            "name": "molecule/api-content",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/content",
+                "reference": "edec89b9d541cc8b80510583b558d5cc57b760b9"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Content core interface: read a directory of front-matter markdown files into typed records (front matter, body, slug, path, draft), validating loudly; bond a provider for the parsing",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-content-moderation",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/content-moderation",
+                "reference": "fc554fe1b7df7f5cde33dcdc9f812be09c100834"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Abstract content moderation interface with AI-powered checking and user report management",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-cron",
             "version": "0.1.0",
             "dist": {
@@ -3998,6 +4052,33 @@
             }
         },
         {
+            "name": "molecule/api-deploy-rollout",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/deploy-rollout",
+                "reference": "c832afde033fac5de0f40b6530ef7c1eea2bcb93"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Deploy-rollout core interface for molecule.dev: replace a deployment's running instances without downtime, grow-then-shrink or in place, with a capacity floor, soak, reverse rollback and idempotent resume.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-deploy-target",
             "version": "0.1.0",
             "dist": {
@@ -4130,6 +4211,33 @@
                 "Apache-2.0"
             ],
             "description": "Email capture provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-emails-inbound",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/emails-inbound",
+                "reference": "5e0f3a94688e9935376bc6437ab94a5d23dc4d2f"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Inbound email-to-ticket bond (Mailgun Routes / SES Inbound) — sibling to outbound @molecule/api-emails-*.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -4326,6 +4434,33 @@
                 "Apache-2.0"
             ],
             "description": "E-signature core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-external-auth",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/external-auth",
+                "reference": "43139c2ec233afcef5e1d85d4ce655a070646fcc"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "External-auth verification interface for molecule.dev — verify a user token issued by an imported app's own auth platform (Supabase, Firebase, Clerk, …) via a swappable provider bond.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -4657,6 +4792,33 @@
                 "Apache-2.0"
             ],
             "description": "Data import/export core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-instance-leadership",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/instance-leadership",
+                "reference": "8f529bfb73661841407b04d8aedf1272fdae543a"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Instance-leadership core interface for molecule.dev: elect one API instance to run platform-wide singleton work, with demotion and takeover when the holder's connection is lost.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -5938,6 +6100,33 @@
             }
         },
         {
+            "name": "molecule/api-notification-center",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/notification-center",
+                "reference": "02ffcd3aabf7c775a20c45488886d89de0122d26"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Notification center core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-notifications",
             "version": "0.1.0",
             "dist": {
@@ -6318,6 +6507,33 @@
             }
         },
         {
+            "name": "molecule/api-paracrine",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/paracrine",
+                "reference": "9eea5524fa000e7230e1f6f4eb15613046c00dcc"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Paracrine core interface — messages between the AI agents sharing one machine: send, receive, ack, reads, purge over a bonded store.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-password",
             "version": "0.1.0",
             "dist": {
@@ -6373,6 +6589,60 @@
             }
         },
         {
+            "name": "molecule/api-payments",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/payments",
+                "reference": "d723fccaa3166cee94c97998c1b73a6ba16fe79a"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Subscriptions and in-app purchases",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-pdf",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/pdf",
+                "reference": "e3c2ec7fdd10c7432047ce457fc944431aba7af5"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "PDF generation and manipulation core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-permissions",
             "version": "0.1.0",
             "dist": {
@@ -6394,6 +6664,33 @@
                 "Apache-2.0"
             ],
             "description": "Permissions core interface for molecule.dev — RBAC/ABAC access control",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-project-archive",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/project-archive",
+                "reference": "96c15dc4f5bd6c9ee26c1713ff5692791e3ce886"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Project archive core interface — pack a dormant project (source + database dump) into a verified artifact in cold storage and restore it on demand, via swappable providers.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -7457,6 +7754,33 @@
                 "Apache-2.0"
             ],
             "description": "AWS S3 upload provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-upstream-balancer",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/upstream-balancer",
+                "reference": "877a83fc608f4f3b7434b1bc908d841aeac475bb"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Upstream-balancer core interface for molecule.dev: choose which instance of a multi-instance deployment one request goes to — health-aware round-robin, failure cooldown, retry elsewhere, drain-aware.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

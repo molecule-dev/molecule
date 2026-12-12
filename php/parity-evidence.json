@@ -605,6 +605,26 @@
       }
     ]
   },
+  "@molecule/api-content": {
+    "implementation": ["php/packages/content/src/Core/Content.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ServiceAdaptersTest.php",
+        "case": "test_content"
+      }
+    ]
+  },
+  "@molecule/api-content-moderation": {
+    "implementation": ["php/packages/content-moderation/src/Core/ContentModeration.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ServiceAdaptersTest.php",
+        "case": "test_content_moderation"
+      }
+    ]
+  },
   "@molecule/api-cron": {
     "implementation": ["php/packages/cron/src/Core/Cron.php"],
     "checks": [
@@ -700,6 +720,16 @@
       }
     ]
   },
+  "@molecule/api-deploy-rollout": {
+    "implementation": ["php/packages/deploy-rollout/src/Core/DeployRollout.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ServiceAdaptersTest.php",
+        "case": "test_deploy_rollout"
+      }
+    ]
+  },
   "@molecule/api-deploy-target": {
     "implementation": ["php/packages/deploy-target/src/Core/DeployTarget.php"],
     "checks": [
@@ -776,6 +806,16 @@
         "mode": "contract",
         "path": "php/tests/CaptureTest.php",
         "case": "test_interception_and_failures"
+      }
+    ]
+  },
+  "@molecule/api-emails-inbound": {
+    "implementation": ["php/packages/emails-inbound/src/Core/EmailsInbound.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ServiceAdaptersTest.php",
+        "case": "test_emails_inbound"
       }
     ]
   },
@@ -861,6 +901,16 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-esign\""
+      }
+    ]
+  },
+  "@molecule/api-external-auth": {
+    "implementation": ["php/packages/external-auth/src/Core/ExternalAuth.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ServiceAdaptersTest.php",
+        "case": "test_external_auth"
       }
     ]
   },
@@ -992,6 +1042,16 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-import-export\""
+      }
+    ]
+  },
+  "@molecule/api-instance-leadership": {
+    "implementation": ["php/packages/instance-leadership/src/Core/InstanceLeadership.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ServiceAdaptersTest.php",
+        "case": "test_instance_leadership"
       }
     ]
   },
@@ -1584,6 +1644,16 @@
       }
     ]
   },
+  "@molecule/api-notification-center": {
+    "implementation": ["php/packages/notification-center/src/Core/NotificationCenter.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ServiceAdaptersTest.php",
+        "case": "test_notification_center"
+      }
+    ]
+  },
   "@molecule/api-notifications": {
     "implementation": ["php/packages/notifications/src/Core/Notifications.php"],
     "checks": [
@@ -1758,6 +1828,16 @@
       }
     ]
   },
+  "@molecule/api-paracrine": {
+    "implementation": ["php/packages/paracrine/src/Core/Paracrine.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ServiceAdaptersTest.php",
+        "case": "test_paracrine"
+      }
+    ]
+  },
   "@molecule/api-password": {
     "implementation": [
       "php/packages/password/src/Core/Password.php",
@@ -1784,6 +1864,16 @@
       }
     ]
   },
+  "@molecule/api-payments": {
+    "implementation": ["php/packages/payments/src/Core/Payments.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ServiceAdaptersTest.php",
+        "case": "test_payments"
+      }
+    ]
+  },
   "@molecule/api-payroll-tax-us": {
     "implementation": ["php/src/Utilities/PayrollTaxUs.php"],
     "checks": [
@@ -1791,6 +1881,16 @@
         "mode": "contract",
         "path": "php/tests/UtilityContractTest.php",
         "case": "test_payroll_tax_us"
+      }
+    ]
+  },
+  "@molecule/api-pdf": {
+    "implementation": ["php/packages/pdf/src/Core/Pdf.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ServiceAdaptersTest.php",
+        "case": "test_pdf"
       }
     ]
   },
@@ -1804,6 +1904,16 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-permissions\""
+      }
+    ]
+  },
+  "@molecule/api-project-archive": {
+    "implementation": ["php/packages/project-archive/src/Core/ProjectArchive.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ServiceAdaptersTest.php",
+        "case": "test_project_archive"
       }
     ]
   },
@@ -2307,6 +2417,16 @@
         "mode": "contract",
         "path": "php/tests/S3UploadsTest.php",
         "case": "test_s3"
+      }
+    ]
+  },
+  "@molecule/api-upstream-balancer": {
+    "implementation": ["php/packages/upstream-balancer/src/Core/UpstreamBalancer.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ServiceAdaptersTest.php",
+        "case": "test_upstream_balancer"
       }
     ]
   },
