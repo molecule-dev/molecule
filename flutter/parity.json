@@ -3498,35 +3498,90 @@
       "source": "packages/app/features/file-dropzone-angular",
       "sourceSha256": "f961abf1986c6f7bbc30776fdd946969701eab32e249aed91ab8f02d75df42fa",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/dropzone.dart",
+        "packages/molecule_features/lib/src/upload.dart",
+        "packages/molecule_device/lib/src/filesystem.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/dropzone_test.dart",
+          "case": "dropzone accepts keyboard and drop events, filters types, reports errors and disables input"
+        }
+      ]
     },
     "@molecule/app-file-dropzone-react": {
       "group": "features",
       "source": "packages/app/features/file-dropzone-react",
       "sourceSha256": "72ecab0e6d45b174411b3a1ef260ac4ca0b3c8dd8c176c681eaffa0e3e917e8b",
       "version": "5.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/dropzone.dart",
+        "packages/molecule_features/lib/src/upload.dart",
+        "packages/molecule_device/lib/src/filesystem.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/dropzone_test.dart",
+          "case": "dropzone accepts keyboard and drop events, filters types, reports errors and disables input"
+        }
+      ]
     },
     "@molecule/app-file-dropzone-solid": {
       "group": "features",
       "source": "packages/app/features/file-dropzone-solid",
       "sourceSha256": "dd60ecfc166d36f15181ab11d19d26aee8214403862f789735a6b10fd33d15d9",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/dropzone.dart",
+        "packages/molecule_features/lib/src/upload.dart",
+        "packages/molecule_device/lib/src/filesystem.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/dropzone_test.dart",
+          "case": "dropzone accepts keyboard and drop events, filters types, reports errors and disables input"
+        }
+      ]
     },
     "@molecule/app-file-dropzone-svelte": {
       "group": "features",
       "source": "packages/app/features/file-dropzone-svelte",
       "sourceSha256": "13042794bf4c892832ef0efff794d787bb7bdb44b9b0fe18eea7d7a472b1d130",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/dropzone.dart",
+        "packages/molecule_features/lib/src/upload.dart",
+        "packages/molecule_device/lib/src/filesystem.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/dropzone_test.dart",
+          "case": "dropzone accepts keyboard and drop events, filters types, reports errors and disables input"
+        }
+      ]
     },
     "@molecule/app-file-dropzone-vue": {
       "group": "features",
       "source": "packages/app/features/file-dropzone-vue",
       "sourceSha256": "9645721699acb300f2919fc50919bc000ec12ab60f8154d715c6f189fc9e5276",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/dropzone.dart",
+        "packages/molecule_features/lib/src/upload.dart",
+        "packages/molecule_device/lib/src/filesystem.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/dropzone_test.dart",
+          "case": "dropzone accepts keyboard and drop events, filters types, reports errors and disables input"
+        }
+      ]
     },
     "@molecule/app-file-picker": {
       "group": "core",
@@ -3570,7 +3625,31 @@
       "source": "packages/app/native/filesystem",
       "sourceSha256": "ba2925afc6cbb083802b5e40e29b6265472278444e9b63aa1dfffc712f11e443",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_device/lib/src/filesystem.dart",
+        "packages/molecule_device/lib/native_filesystem.dart",
+        "packages/molecule_features/lib/src/dropzone.dart",
+        "packages/molecule_features/lib/src/upload.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/filesystem_test.dart",
+          "case": "native files round trip text, bytes, metadata, directories and hidden entries"
+        },
+        {
+          "path": "packages/molecule_device/test/filesystem_test.dart",
+          "case": "cross-directory move preserves originals on conflicts and rejects escapes"
+        },
+        {
+          "path": "packages/molecule_device/test/filesystem_test.dart",
+          "case": "file type filters combine accepted extensions, MIME families and byte limits"
+        },
+        {
+          "path": "packages/molecule_features/test/dropzone_test.dart",
+          "case": "dropzone accepts keyboard and drop events, filters types, reports errors and disables input"
+        }
+      ]
     },
     "@molecule/app-filter-bar-angular": {
       "group": "features",
