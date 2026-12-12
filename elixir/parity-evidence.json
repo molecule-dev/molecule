@@ -4058,5 +4058,45 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-push-notifications-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_push.ex",
+      "elixir/apps/molecule_core/lib/push.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted push payloads, subscription errors, expired endpoints and batch order",
+        "path": "elixir/apps/molecule_core/test/hosted_push_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "published hosted push VAPID key caching, concurrency and recovery",
+        "path": "elixir/apps/molecule_core/test/hosted_push_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-secrets-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/vault.ex",
+      "elixir/apps/molecule_core/lib/services.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published vault TTL, cached misses, stale fallback, writes, probes, denial and recovery",
+        "path": "elixir/apps/molecule_core/test/vault_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "a denied concurrent probe invalidates in-flight reads and prevents stale fallback",
+        "path": "elixir/apps/molecule_core/test/vault_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

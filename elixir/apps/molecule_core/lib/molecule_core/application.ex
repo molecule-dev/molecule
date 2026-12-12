@@ -54,6 +54,7 @@ defmodule MoleculeCore.Application do
             {Task.Supervisor, name: Molecule.Database.Connections},
             {Task.Supervisor, name: Molecule.Uptime.Tasks},
             {Task.Supervisor, name: Molecule.Webhook.Tasks},
+            {Task.Supervisor, name: Molecule.Push.Tasks},
             Molecule.Realtime,
             Molecule.EmailTemplates,
             Molecule.Entitlements,
