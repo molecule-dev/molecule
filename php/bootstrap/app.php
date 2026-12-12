@@ -7,9 +7,11 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
+use Illuminate\Http\Middleware\HandleCors;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Molecule\BondServiceProvider;
+use Molecule\HttpMiddleware;
 use Molecule\Providers\ProviderServiceProvider;
 use Molecule\RequestGuard;
 
@@ -32,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
     })
     ->withMiddleware(static function (Middleware $middleware): void {
+        $middleware->replace(HandleCors::class, HttpMiddleware::class);
         $middleware->remove([TrimStrings::class, ConvertEmptyStringsToNull::class]);
         $middleware->api(append: [RequestGuard::class]);
     })

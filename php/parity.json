@@ -4091,7 +4091,24 @@
       "version": "1.0.5",
       "digest": "36bb82588c90e35925c2204970ab15384429fbcd5c2a83ff9522f098a0fc3510",
       "dependencies": ["@molecule/api-middleware-cookie-parser"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/middleware-cookie-parser-express/src/Middleware/ExpressCookies.php",
+        "php/packages/middleware-cookie-parser/src/Middleware/CookieAdapter.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HttpMiddlewareTest.php",
+          "case": "test_express_cookies"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_bonded_http_middleware"
+        }
+      ],
+      "composer": "molecule/api-middleware-cookie-parser-express"
     },
     "@molecule/api-middleware-cookie-parser-hono": {
       "group": "bonds",
@@ -4099,7 +4116,19 @@
       "version": "1.0.0",
       "digest": "9c4a77dca5d3df7eb9ea3c1be5793b8116a9501a708d9e029d5f830047b35616",
       "dependencies": ["@molecule/api-middleware-cookie-parser"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/middleware-cookie-parser-hono/src/Middleware/HonoCookies.php",
+        "php/packages/middleware-cookie-parser/src/Middleware/CookieAdapter.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HttpMiddlewareTest.php",
+          "case": "test_hono_cookies"
+        }
+      ],
+      "composer": "molecule/api-middleware-cookie-parser-hono"
     },
     "@molecule/api-middleware-cookie-parser-nestjs": {
       "group": "bonds",
@@ -4132,7 +4161,19 @@
       "version": "1.0.6",
       "digest": "c5ee7b45f339f13b652bb6c8210dcb36ba11ff1d54bc2360d6f568160194cbfb",
       "dependencies": ["@molecule/api-middleware-cors"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/middleware-cors-express/src/Middleware/ExpressCors.php",
+        "php/packages/middleware-cors/src/Middleware/CorsAdapter.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HttpMiddlewareTest.php",
+          "case": "test_express_cors"
+        }
+      ],
+      "composer": "molecule/api-middleware-cors-express"
     },
     "@molecule/api-middleware-cors-hono": {
       "group": "bonds",
@@ -4140,7 +4181,24 @@
       "version": "1.0.0",
       "digest": "f9b2471b57d5e60421a63ebaa2e8372aa202619db365a8809f9e8f1bd3c92639",
       "dependencies": ["@molecule/api-middleware-cors"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/middleware-cors-hono/src/Middleware/HonoCors.php",
+        "php/packages/middleware-cors/src/Middleware/CorsAdapter.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HttpMiddlewareTest.php",
+          "case": "test_hono_cors"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_bonded_http_middleware"
+        }
+      ],
+      "composer": "molecule/api-middleware-cors-hono"
     },
     "@molecule/api-middleware-cors-nestjs": {
       "group": "bonds",

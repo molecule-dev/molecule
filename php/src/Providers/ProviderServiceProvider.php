@@ -16,6 +16,13 @@ use Molecule\Core\Jwt;
 use Molecule\Core\Logger;
 use Molecule\Core\StreamEncryption;
 use Molecule\Core\UploadStorage;
+use Molecule\Middleware\CookieAdapter;
+use Molecule\Middleware\CookieParser;
+use Molecule\Middleware\Cors;
+use Molecule\Middleware\ExpressCookies;
+use Molecule\Middleware\ExpressCors;
+use Molecule\Middleware\HonoCookies;
+use Molecule\Middleware\HonoCors;
 use Molecule\Middleware\RequestAnalytics;
 use Molecule\Middleware\RequestLogging;
 use Molecule\Weather\OpenMeteo;
@@ -39,6 +46,27 @@ final class ProviderServiceProvider extends ServiceProvider
             $bonds->bond('password', new Bcrypt);
         }
         foreach ($this->app->make('config')->get('bonds', []) as $package) {
+            $adapter = match ($package) {
+                '@molecule/api-middleware-cookie-parser-express' => new ExpressCookies,
+                '@molecule/api-middleware-cookie-parser-hono' => new HonoCookies,
+                '@molecule/api-middleware-cors-express' => new ExpressCors,
+                '@molecule/api-middleware-cors-hono' => new HonoCors,
+                default => null,
+            };
+            if ($adapter !== null) {
+                $this->app->instance($adapter::class, $adapter);
+                if ($adapter instanceof CookieAdapter) {
+                    $parser = $this->app->make(CookieParser::class);
+                    $parser->setCookieParser($adapter);
+                    $parser->setCookieParserFactory($adapter->cookieParserFactory(...));
+                } else {
+                    $cors = $this->app->make(Cors::class);
+                    $cors->setCors($adapter);
+                    $cors->setCorsFactory($adapter->corsFactory(...));
+                }
+
+                continue;
+            }
             if ($package === '@molecule/api-ai-anthropic') {
                 $provider = new Anthropic(new Client, env('ANTHROPIC_API_KEY', ''), env('ANTHROPIC_BASE_URL', 'https://api.anthropic.com'));
                 $this->app->make(AI::class)->setProvider('anthropic', $provider);

@@ -1476,6 +1476,37 @@
       }
     ]
   },
+  "@molecule/api-middleware-cookie-parser-express": {
+    "implementation": [
+      "php/packages/middleware-cookie-parser-express/src/Middleware/ExpressCookies.php",
+      "php/packages/middleware-cookie-parser/src/Middleware/CookieAdapter.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HttpMiddlewareTest.php",
+        "case": "test_express_cookies"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_bonded_http_middleware"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser-hono": {
+    "implementation": [
+      "php/packages/middleware-cookie-parser-hono/src/Middleware/HonoCookies.php",
+      "php/packages/middleware-cookie-parser/src/Middleware/CookieAdapter.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HttpMiddlewareTest.php",
+        "case": "test_hono_cookies"
+      }
+    ]
+  },
   "@molecule/api-middleware-cors": {
     "implementation": ["php/packages/middleware-cors/src/Middleware/Cors.php"],
     "checks": [
@@ -1483,6 +1514,37 @@
         "mode": "contract",
         "path": "php/tests/MiddlewareTest.php",
         "case": "test_cors"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors-express": {
+    "implementation": [
+      "php/packages/middleware-cors-express/src/Middleware/ExpressCors.php",
+      "php/packages/middleware-cors/src/Middleware/CorsAdapter.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HttpMiddlewareTest.php",
+        "case": "test_express_cors"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors-hono": {
+    "implementation": [
+      "php/packages/middleware-cors-hono/src/Middleware/HonoCors.php",
+      "php/packages/middleware-cors/src/Middleware/CorsAdapter.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HttpMiddlewareTest.php",
+        "case": "test_hono_cors"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_bonded_http_middleware"
       }
     ]
   },

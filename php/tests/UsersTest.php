@@ -16,6 +16,10 @@ use Molecule\Contracts\EmailTransport;
 use Molecule\Core\Jwt;
 use Molecule\Devices;
 use Molecule\DeviceService;
+use Molecule\Middleware\CookieParser;
+use Molecule\Middleware\Cors;
+use Molecule\Middleware\ExpressCookies;
+use Molecule\Middleware\HonoCors;
 use Molecule\Providers\JsonWebToken;
 use Molecule\Providers\MemoryRateLimit;
 use Molecule\Providers\Totp;
@@ -437,5 +441,21 @@ JS], __DIR__.'/published');
         $this->send('POST', '/log-in', ['password' => $new] + $login)->assertOk();
         $this->send('POST', '/log-in', $login)->assertOk();
         $this->send('POST', '/log-in', $login)->assertForbidden();
+    }
+
+    public function test_bonded_http_middleware(): void
+    {
+        $cors = app(Cors::class);
+        $adapter = new HonoCors;
+        $cors->setCors($adapter);
+        $cors->setCorsFactory($adapter->corsFactory(...));
+        config(['cors.allowed_origins' => ['https://client.test']]);
+        $req = Request::create('/api/users/me', 'OPTIONS', [], [], [], ['HTTP_ORIGIN' => 'https://client.test', 'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'GET']);
+        $res = TestResponse::fromBaseResponse($this->kernel->handle($req), $req);
+        $res->assertNoContent()->assertHeader('Access-Control-Allow-Origin', 'https://client.test')->assertHeader('Access-Control-Allow-Credentials', 'true');
+        $signup = $this->send('POST', '', ['email' => 'cors@example.test', 'password' => bin2hex(random_bytes(12))], [], 'https://client.test')->assertCreated();
+        app(CookieParser::class)->setCookieParser(new ExpressCookies);
+        $req = Request::create('/api/users/me', 'GET', [], [], [], ['HTTP_COOKIE' => 'token='.$signup->json('accessToken'), 'HTTP_ORIGIN' => 'https://client.test']);
+        TestResponse::fromBaseResponse($this->kernel->handle($req), $req)->assertOk()->assertHeader('Access-Control-Allow-Origin', 'https://client.test')->assertJsonPath('user.id', $signup->json('user.id'));
     }
 }

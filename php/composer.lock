@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5d01fc4c7afd4420030e7f7deda30791",
+    "content-hash": "6a498e0e96fa8660f8f53deefff50377",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -5693,11 +5693,12 @@
             "dist": {
                 "type": "path",
                 "url": "packages/middleware-cookie-parser",
-                "reference": "8451d17457823c6c6717d94bdbadc486338effd2"
+                "reference": "ad73cd91e3ecf17a3025764bb2db92a6cc6fd737"
             },
             "require": {
                 "molecule/api-bond": "^0.1",
-                "php": "^8.4"
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
             },
             "type": "library",
             "autoload": {
@@ -5715,16 +5716,73 @@
             }
         },
         {
+            "name": "molecule/api-middleware-cookie-parser-express",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-cookie-parser-express",
+                "reference": "1002d3fa40b4d7f2430e3c6a1750fdf022438cd8"
+            },
+            "require": {
+                "molecule/api-middleware-cookie-parser": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Express cookie parser provider",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-middleware-cookie-parser-hono",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-cookie-parser-hono",
+                "reference": "f5b3c221d06db3916a0fca24f224defebfd3f38b"
+            },
+            "require": {
+                "molecule/api-middleware-cookie-parser": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Express-compatible cookies and HMAC signatures for the Hono server.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-middleware-cors",
             "version": "0.1.0",
             "dist": {
                 "type": "path",
                 "url": "packages/middleware-cors",
-                "reference": "493f5f99a20ea00b39133f02a6374c2a44d045e3"
+                "reference": "7bf09aca13d1f81f7711cfee05d09e221015a924"
             },
             "require": {
                 "molecule/api-bond": "^0.1",
-                "php": "^8.4"
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
             },
             "type": "library",
             "autoload": {
@@ -5736,6 +5794,62 @@
                 "Apache-2.0"
             ],
             "description": "CORS middleware interface",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-middleware-cors-express",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-cors-express",
+                "reference": "244910ead445e99bce56d0be2d592a4e0452e8ba"
+            },
+            "require": {
+                "molecule/api-middleware-cors": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Express CORS provider",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-middleware-cors-hono",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-cors-hono",
+                "reference": "1d8258ecacdd22000784309bb249d5d7edffba90"
+            },
+            "require": {
+                "molecule/api-middleware-cors": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Credentialed CORS middleware for the Hono server.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
