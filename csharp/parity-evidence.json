@@ -860,6 +860,17 @@
     "implementation": ["csharp/Molecule.Api/PgVectors.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-vector-store-pinecone": {
+    "checks": [
+      {
+        "case": "PublishedRequests",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/PineconeTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Pinecone.cs", "csharp/Molecule.Core/Providers.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-video-generation": {
     "checks": [
       {
@@ -3301,6 +3312,36 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/FileArchive.cs", "csharp/Molecule.Core/Operations.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-project-archive-external-state-mysql": {
+    "checks": [
+      {
+        "case": "PublishedServerRoundTrips",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/ServerArchiveTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/ServerArchive.cs",
+      "csharp/Molecule.Core/FileArchive.cs",
+      "csharp/Molecule.Core/Operations.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-project-archive-external-state-postgresql": {
+    "checks": [
+      {
+        "case": "PublishedServerRoundTrips",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/ServerArchiveTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/ServerArchive.cs",
+      "csharp/Molecule.Core/FileArchive.cs",
+      "csharp/Molecule.Core/Operations.cs"
+    ],
     "status": "verified"
   },
   "@molecule/api-project-archive-external-state-sqlite": {

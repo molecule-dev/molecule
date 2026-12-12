@@ -1467,7 +1467,15 @@
       "version": "1.0.3",
       "sourceSha256": "ecfe0e59b1e640c98708e834f097e51e377cc3d8775a591115c582669a68d9ce",
       "dependencies": ["@molecule/api-ai-vector-store"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedRequests",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/PineconeTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Pinecone.cs", "csharp/Molecule.Core/Providers.cs"]
     },
     "@molecule/api-ai-video-generation": {
       "group": "core",
@@ -6068,7 +6076,19 @@
       "version": "1.0.5",
       "sourceSha256": "b25b3fce4909b2fff0698332fe3b9b7ded8e473a2e069f313182129341e9386a",
       "dependencies": ["@molecule/api-project-archive"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedServerRoundTrips",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/ServerArchiveTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/ServerArchive.cs",
+        "csharp/Molecule.Core/FileArchive.cs",
+        "csharp/Molecule.Core/Operations.cs"
+      ]
     },
     "@molecule/api-project-archive-external-state-pglite": {
       "group": "bonds",
@@ -6084,7 +6104,19 @@
       "version": "1.0.5",
       "sourceSha256": "1d61cf14c05d9b117411e91968f9a4f49810167321e0a231f4e588a36b5fdfc4",
       "dependencies": ["@molecule/api-project-archive"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedServerRoundTrips",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/ServerArchiveTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/ServerArchive.cs",
+        "csharp/Molecule.Core/FileArchive.cs",
+        "csharp/Molecule.Core/Operations.cs"
+      ]
     },
     "@molecule/api-project-archive-external-state-sqlite": {
       "group": "bonds",

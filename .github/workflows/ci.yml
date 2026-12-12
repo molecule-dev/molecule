@@ -830,6 +830,16 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+      - name: Use the PostgreSQL 16 and MySQL 8.4 service clients for archive tests
+        run: |
+          fixture="$RUNNER_TEMP/csharp-archive-clients"
+          mkdir -p "$fixture"
+          for tool in mysql mysqldump pg_dump pg_restore; do
+            install -m755 Molecule.Tests/fixtures/archive-client "$fixture/$tool"
+          done
+          echo "$fixture" >> "$GITHUB_PATH"
+          echo "MOLECULE_TEST_MYSQL_CONTAINER=${{ job.services.mysql.id }}" >> "$GITHUB_ENV"
+          echo "MOLECULE_TEST_PG_CONTAINER=${{ job.services.postgres.id }}" >> "$GITHUB_ENV"
       - name: Install the pinned SQLite archive CLI
         run: |
           fixture="$RUNNER_TEMP/csharp-sqlite-archive"

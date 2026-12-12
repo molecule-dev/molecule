@@ -130,6 +130,15 @@ public static class ProviderRegistration
           break;
         case "@molecule/api-templating-handlebars":
           services.AddBond<Molecule.Core.Delegates.ITemplatingProvider>("templating", new HandlebarsTemplates()); break;
+        case "@molecule/api-project-archive-external-state-postgresql":
+        case "@molecule/api-project-archive-external-state-mysql":
+          var server = package.Split('-')[^1];
+          services.AddBondFactory<IDatabaseArchive>("project-archive-external-state", sp => new ServerArchive(server, project =>
+          {
+            var resolver = sp.GetKeyedService<Func<string, Task<string[]>>>("archive-" + server);
+            if (resolver == null) throw new InvalidOperationException("No project database URL resolver was registered for " + server);
+            return resolver(project);
+          }), server); break;
         case "@molecule/api-project-archive-external-state-duckdb":
         case "@molecule/api-project-archive-external-state-sqlite":
           var engine = package.Split('-')[^1];
