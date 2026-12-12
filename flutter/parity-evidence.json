@@ -4227,8 +4227,21 @@
   },
   "@molecule/app-device": {
     "status": "partial",
-    "implementation": ["packages/molecule_device/lib/src/device.dart"],
-    "evidence": [],
+    "implementation": [
+      "packages/molecule_device/lib/src/device.dart",
+      "packages/molecule_device/lib/src/device_profile.dart",
+      "packages/molecule_device/lib/web_device.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/device_profile_test.dart",
+        "case": "Device info distinguishes browser families when user agents contain multiple engines"
+      },
+      {
+        "path": "packages/molecule_device/test/device_profile_test.dart",
+        "case": "Device info separates Android tablets, phones and unknown agents"
+      }
+    ],
     "sourceSha256": "96fa04046fdeb1916d3158a6763e7672b933345ba9dd68ef9477c11dacc5fd47"
   },
   "@molecule/app-device-calendar": {
@@ -6510,9 +6523,21 @@
     "sourceSha256": "9645721699acb300f2919fc50919bc000ec12ab60f8154d715c6f189fc9e5276"
   },
   "@molecule/app-file-picker": {
-    "status": "partial",
-    "implementation": ["packages/molecule_features/lib/src/upload.dart"],
-    "evidence": [],
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/upload.dart",
+      "packages/molecule_device/lib/src/filesystem.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/file_picker_test.dart",
+        "case": "File picker forwards native selection constraints and preserves order and rejected files on request"
+      },
+      {
+        "path": "packages/molecule_features/test/file_picker_test.dart",
+        "case": "File picker cancellation is empty and platform failures preserve the cause"
+      }
+    ],
     "sourceSha256": "c2c7b20abcec0018260dfbeefc7147399fa2f651cef13ecd11b632df11ac0058"
   },
   "@molecule/app-file-upload": {
@@ -17184,6 +17209,62 @@
         "case": "RiverpodStateProvider store updates, middleware, subscriptions and disposal"
       }
     ]
+  },
+  "@molecule/app-state-jotai": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_providers/lib/src/atoms.dart",
+      "packages/molecule_providers/lib/src/state.dart",
+      "packages/molecule_providers/lib/src/state_tools.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/atoms_test.dart",
+        "case": "Atom dependency switching unsubscribes stale parents and preserves scope boundaries"
+      },
+      {
+        "path": "packages/molecule_providers/test/atoms_test.dart",
+        "case": "Atom persistence restores synchronously, async evaluations cache until refreshed and cycles fail"
+      },
+      {
+        "path": "packages/molecule_providers/test/atoms_test.dart",
+        "case": "Atom state provider runs middleware and publishes previous values"
+      }
+    ],
+    "sourceSha256": "a72380a50268904885c024fbc1d33974d187da44110169d018be027a5b2bc947"
+  },
+  "@molecule/app-state-redux": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_providers/lib/src/reducers.dart",
+      "packages/molecule_providers/lib/src/state.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/reducers_test.dart",
+        "case": "Reducer slices isolate namespaces and selectors memoize unchanged inputs"
+      },
+      {
+        "path": "packages/molecule_providers/test/reducers_test.dart",
+        "case": "Reducer async actions dispatch ordered lifecycle events and propagate failures"
+      }
+    ],
+    "sourceSha256": "5f4f4d3eba804c5e14e9a9e22efb74e63fcaa583249c56e2361df8bc12970d06"
+  },
+  "@molecule/app-state-zustand": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_providers/lib/src/reducers.dart",
+      "packages/molecule_providers/lib/src/state.dart",
+      "packages/molecule_providers/lib/src/state_tools.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/reducers_test.dart",
+        "case": "Action stores bind actions to current state and isolate named slices"
+      }
+    ],
+    "sourceSha256": "02f97e53e7385e40f99c4eed06fec7bcd4ce024660e92e4938741bba4acd1676"
   },
   "@molecule/app-status-badge-angular": {
     "status": "verified",

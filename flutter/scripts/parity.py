@@ -64,12 +64,16 @@ def inventory(passed):
                     target = (HERE / path).resolve()
                     if not target.is_relative_to(HERE / "packages") or not target.is_file() or "lib" not in target.parts:
                         raise ValueError(f"{name}: missing implementation {path}")
-                if claim["status"] == "verified":
-                    if not claim["evidence"] or claim["sourceSha256"] != entry["sourceSha256"]:
-                        raise ValueError(f"{name}: missing or outdated evidence")
+                if not claim.get("evidence") or claim.get("sourceSha256") != entry["sourceSha256"]:
+                    raise ValueError(f"{name}: missing or outdated evidence")
                 for test in claim.get("evidence", []):
                     key = (test["path"], test["case"])
-                    if not key[0].endswith("_test.dart") or not (HERE / key[0]).is_file() or not key[1]:
+                    target = (HERE / key[0]).resolve()
+                    if (not target.is_relative_to(HERE / "packages")
+                            or "test" not in target.relative_to(HERE / "packages").parts
+                            or not target.name.endswith("_test.dart")
+                            or not target.is_file() or not key[1].strip()
+                            or key[1].startswith("loading ")):
                         raise ValueError(key)
                     if passed is not None and key not in passed:
                         raise ValueError(f"{name}: no passing result for {key}")

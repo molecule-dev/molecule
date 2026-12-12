@@ -19,3 +19,4 @@ export 'src/contacts.dart';
 export 'src/clipboard.dart';
 export 'src/geolocation.dart';
 export 'src/camera.dart';
+export 'src/device_profile.dart';

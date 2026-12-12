@@ -1,6 +1,8 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:molecule_core/molecule_core.dart';
+import 'package:molecule_device/molecule_device.dart'
+    show filterPickedFiles, getMimeType;
 
 const filePicker = Bond<FileSelection>('file-picker');
 const fileUpload = Bond<UploadProvider>('file-upload');
@@ -9,13 +11,94 @@ abstract interface class FileSelection {
   Future<List<PlatformFile>> pick({List<String>? extensions});
 }
 
+typedef OpenFiles = Future<List<PlatformFile>> Function(
+  FileType type,
+  List<String>? extensions,
+  bool multiple,
+);
+
 class NativeFileSelection implements FileSelection {
+  NativeFileSelection({OpenFiles? open}) : _open = open ?? _dialog;
+  final OpenFiles _open;
+  static Future<List<PlatformFile>> _dialog(
+    FileType type,
+    List<String>? extensions,
+    bool multiple,
+  ) async {
+    if (multiple)
+      return FilePicker.pickFiles(type: type, allowedExtensions: extensions);
+    final single = await FilePicker.pickFile(
+      type: type,
+      allowedExtensions: extensions,
+    );
+    return [?single];
+  }
+
   @override
-  Future<List<PlatformFile>> pick({List<String>? extensions}) =>
-      FilePicker.pickFiles(
-        type: extensions == null ? FileType.any : FileType.custom,
-        allowedExtensions: extensions,
+  Future<List<PlatformFile>> pick({List<String>? extensions}) => _open(
+    extensions == null ? FileType.any : FileType.custom,
+    extensions,
+    true,
+  );
+}
+
+extension PortablePicker on FileSelection {
+  Future<List<PlatformFile>> pickFiles({
+    String? accept,
+    bool multiple = false,
+    bool includeRejected = false,
+  }) async {
+    final rules =
+        accept
+            ?.split(',')
+            .map((rule) => rule.trim().toLowerCase())
+            .where((rule) => rule.isNotEmpty)
+            .toSet() ??
+        {};
+    final extensions =
+        rules.isNotEmpty &&
+            rules.every((rule) => RegExp(r'^\.[a-z0-9]+$').hasMatch(rule))
+        ? rules.map((rule) => rule.substring(1)).toList()
+        : null;
+    final type = extensions != null
+        ? FileType.custom
+        : rules.length == 1
+        ? switch (rules.first) {
+            'image/*' => FileType.image,
+            'video/*' => FileType.video,
+            'audio/*' => FileType.audio,
+            _ => FileType.any,
+          }
+        : FileType.any;
+    try {
+      final source = this;
+      final files = source is NativeFileSelection
+          ? await source._open(type, extensions, multiple)
+          : await source.pick(extensions: extensions);
+      if (includeRejected) return List.unmodifiable(files);
+      final accepted = <PlatformFile>[];
+      for (final file in files) {
+        final mime = file.xFile.mimeType;
+        final match = filterPickedFiles([
+          (
+            name: file.name,
+            size: 0,
+            type: mime == null || mime.isEmpty ? getMimeType(file.name) : mime,
+          ),
+        ], accept: accept);
+        if (match.accepted.isEmpty) continue;
+        accepted.add(file);
+        if (!multiple) break;
+      }
+      return List.unmodifiable(accepted);
+    } catch (e) {
+      throw I18nError(
+        'filePicker.error.failed',
+        fallback: 'Could not select files',
+        cause: e,
       );
+    }
+  }
 }
 
 abstract interface class UploadProvider {

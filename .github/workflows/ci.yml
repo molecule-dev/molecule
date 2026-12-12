@@ -3070,4 +3070,4 @@ jobs:
         run: flutter test --no-pub test/service_worker_chromium.dart
       - name: Verify rich clipboard item encoding in Chrome
         working-directory: flutter/packages/molecule_device
-        run: flutter test --no-pub --platform chrome test/clipboard_chrome.dart
+        run: flutter test --no-pub --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart
