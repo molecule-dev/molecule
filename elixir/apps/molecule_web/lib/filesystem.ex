@@ -40,16 +40,6 @@ defmodule Molecule.Uploads.Filesystem do
 
   defp path(_, _), do: nil
 
-  defp limit(name, n) do
-    bytes = :unicode.characters_to_binary(name || "", :utf8, :utf16)
-    prefix = binary_part(bytes, 0, min(n * 2, byte_size(bytes)))
-
-    case :unicode.characters_to_binary(prefix, :utf16, :utf8) do
-      {:incomplete, part, _} -> part <> "�"
-      data -> data
-    end
-  end
-
   @impl true
   def store(opts, field, stream, info) do
     case Uploads.refusal(info.mime_type, info[:allow_active_types]) do
@@ -65,10 +55,10 @@ defmodule Molecule.Uploads.Filesystem do
 
     file = %{
       id: id,
-      filename: limit(info[:filename], 1023),
+      filename: Uploads.limit(info[:filename], 1023),
       fieldname: field,
-      encoding: limit(info[:encoding], 1023),
-      mimetype: limit(info.mime_type, 255),
+      encoding: Uploads.limit(info[:encoding], 1023),
+      mimetype: Uploads.limit(info.mime_type, 255),
       uploaded: true
     }
 

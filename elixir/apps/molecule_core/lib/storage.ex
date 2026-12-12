@@ -1,32 +1,106 @@
 defmodule Molecule.Uploads.S3 do
-  @moduledoc "Path-style S3 storage with signed uploads, downloads and deletion."
-  def put(opts, bucket, key, body), do: request(opts, :put, bucket, key, body)
-  def get(opts, bucket, key), do: request(opts, :get, bucket, key, "")
-  def delete(opts, bucket, key), do: request(opts, :delete, bucket, key, "")
+  @moduledoc "Signed bucket and object operations for S3-compatible stores."
+  def put(opts, bucket, key, body, headers \\ []),
+    do: request(opts, :put, bucket, key, body, headers)
 
-  defp request(opts, method, bucket, key, body) do
-    unless Regex.match?(~r/^[a-z0-9][a-z0-9.-]+$/, bucket),
+  def get(opts, bucket, key), do: request(opts, :get, bucket, key, "", [])
+
+  def range(opts, key, etag, first, last) do
+    headers = [{"if-match", etag}, {"range", "bytes=#{first}-#{last}"}]
+
+    with {:ok, response} <- perform(opts, :get, opts[:bucket], key, "", headers, "") do
+      if response.status == 206 and byte_size(response.body) == last - first + 1,
+        do: {:ok, response.body},
+        else: {:error, :invalid_range}
+    end
+  end
+
+  def delete(opts, bucket, key), do: request(opts, :delete, bucket, key, "", [])
+
+  defp request(opts, method, bucket, key, body, headers) do
+    with {:ok, resp} <- perform(opts, method, bucket, key, body, headers, "") do
+      {:ok, resp.body}
+    end
+  end
+
+  def head(opts, bucket, key), do: perform(opts, :head, bucket, key, "", [], "")
+
+  def config(opts, bucket, subresource) when subresource in ["versioning", "object-lock"] do
+    with {:ok, resp} <- perform(opts, :get, bucket, "", "", [], "?" <> subresource <> "=") do
+      Saxy.SimpleForm.parse_string(resp.body)
+    end
+  end
+
+  def multipart(opts, method, key, body, headers, query),
+    do: perform(opts, method, opts[:bucket], key, body, headers, query)
+
+  def object_url(opts, bucket, key) do
+    unless is_binary(bucket) and Regex.match?(~r/\A[a-z0-9][a-z0-9.-]+\z/, bucket),
       do: raise(ArgumentError, "invalid bucket")
 
     parts = String.split(key, "/")
     if Enum.any?(parts, &(&1 in [".", ".."])), do: raise(ArgumentError, "invalid object key")
+    base = Keyword.fetch!(opts, :url) |> String.trim_trailing("/")
 
-    path =
-      "/" <>
-        bucket <>
-        "/" <>
-        Enum.map_join(parts, "/", &URI.encode(&1, fn char -> URI.char_unreserved?(char) end))
+    uri = URI.parse(base)
+    host = uri.host
 
+    virtual =
+      opts[:force_path_style] == false and !String.contains?(bucket, ".") and
+        host !=
+          "localhost" and !match?({:ok, _}, :inet.parse_address(to_charlist(host)))
+
+    root =
+      if virtual,
+        do: URI.to_string(%{uri | host: bucket <> "." <> host}),
+        else: base <> "/" <> bucket
+
+    root <>
+      "/" <> Enum.map_join(parts, "/", &URI.encode(&1, fn char -> URI.char_unreserved?(char) end))
+  end
+
+  defp perform(opts, method, bucket, key, body, headers, query) do
     signature =
       Keyword.take(opts, [:access_key_id, :secret_access_key, :region, :token]) ++ [service: :s3]
 
-    Molecule.Services.request(opts,
-      method: method,
-      url: Keyword.fetch!(opts, :url) <> path,
-      aws_sigv4: signature,
-      body: body,
-      decode_body: false
-    )
+    args =
+      Molecule.Services.connection(
+        method: method,
+        url: object_url(opts, bucket, key) <> query,
+        aws_sigv4: signature,
+        headers: headers,
+        body: body,
+        raw: true,
+        decode_body: false,
+        redirect: false,
+        retry: :transient,
+        max_retries: (opts[:max_attempts] || 3) - 1,
+        receive_timeout: opts[:socket_timeout_ms] || 60000
+      )
+
+    args =
+      Keyword.update(
+        args,
+        :connect_options,
+        [timeout: opts[:connection_timeout_ms] || 10000],
+        &Keyword.put(&1, :timeout, opts[:connection_timeout_ms] || 10000)
+      )
+
+    case Req.request(Keyword.merge(args, Keyword.take(opts, [:plug]))) do
+      {:ok, %{status: s} = resp} when s in 200..299 ->
+        {:ok, resp}
+
+      {:ok, %{status: 404, body: xml}} when query == "?object-lock=" ->
+        if String.contains?(xml, "<Code>NoSuchBucket</Code>"),
+          do: {:error, :missing_bucket},
+          else: {:error, {:http, 404}}
+
+      {:ok, %{status: s}} ->
+        {:error, {:http, s}}
+
+      {:error, _} ->
+        {:error, :unavailable}
+    end
   end
 end
 

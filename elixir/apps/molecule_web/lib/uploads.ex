@@ -16,6 +16,16 @@ defmodule Molecule.Uploads do
     defexception [:message, :errorKey, :values, status: 415]
   end
 
+  def limit(name, n) do
+    bytes = :unicode.characters_to_binary(name || "", :utf8, :utf16)
+    prefix = binary_part(bytes, 0, min(n * 2, byte_size(bytes)))
+
+    case :unicode.characters_to_binary(prefix, :utf16, :utf8) do
+      {:incomplete, part, _} -> part <> "�"
+      data -> data
+    end
+  end
+
   def set_provider(provider), do: Bond.bond("uploads", provider)
 
   def get_provider,

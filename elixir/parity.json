@@ -7624,7 +7624,7 @@
         "@molecule/api-secrets",
         "@molecule/api-uploads"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -7635,9 +7635,17 @@
           "mode": "local-live",
           "case": "a rejected Phoenix upload deletes its signed MinIO object",
           "path": "elixir/apps/molecule_web/test/parsers_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "path": "elixir/apps/molecule_web/test/s3_test.exs",
+          "case": "published S3 provider and Phoenix exchange prefixed objects, heads, deletion and protection reports on MinIO"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/storage.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/storage.ex",
+        "elixir/apps/molecule_web/lib/upload.ex"
+      ]
     },
     "@molecule/api-upstream-balancer": {
       "group": "core",

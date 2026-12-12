@@ -1938,8 +1938,11 @@
     ]
   },
   "@molecule/api-uploads-s3": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/storage.ex"],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/storage.ex",
+      "elixir/apps/molecule_web/lib/upload.ex"
+    ],
     "checks": [
       {
         "mode": "local-live",
@@ -1950,6 +1953,11 @@
         "mode": "local-live",
         "case": "a rejected Phoenix upload deletes its signed MinIO object",
         "path": "elixir/apps/molecule_web/test/parsers_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "path": "elixir/apps/molecule_web/test/s3_test.exs",
+        "case": "published S3 provider and Phoenix exchange prefixed objects, heads, deletion and protection reports on MinIO"
       }
     ]
   },
