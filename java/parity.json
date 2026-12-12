@@ -274,6 +274,12 @@
           "mode": "contract",
           "case": "publishedChat",
           "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+        },
+        {
+          "mode": "vendor-live",
+          "case": "alibabaModels",
+          "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
+          "receipt": "java/evidence/vendor/alibabaModels.json"
         }
       ],
       "implementation": [
@@ -601,6 +607,12 @@
           "mode": "contract",
           "case": "publishedChat",
           "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+        },
+        {
+          "mode": "vendor-live",
+          "case": "minimaxModels",
+          "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
+          "receipt": "java/evidence/vendor/minimaxModels.json"
         }
       ],
       "implementation": [
@@ -637,6 +649,12 @@
           "mode": "contract",
           "case": "publishedChat",
           "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+        },
+        {
+          "mode": "vendor-live",
+          "case": "moonshotModels",
+          "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
+          "receipt": "java/evidence/vendor/moonshotModels.json"
         }
       ],
       "implementation": [
@@ -1018,6 +1036,12 @@
           "mode": "contract",
           "case": "publishedChat",
           "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+        },
+        {
+          "mode": "vendor-live",
+          "case": "xaiModels",
+          "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
+          "receipt": "java/evidence/vendor/xaiModels.json"
         }
       ],
       "implementation": [
@@ -1041,6 +1065,12 @@
           "mode": "contract",
           "case": "publishedChat",
           "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+        },
+        {
+          "mode": "vendor-live",
+          "case": "zhipuModels",
+          "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
+          "receipt": "java/evidence/vendor/zhipuModels.json"
         }
       ],
       "implementation": [

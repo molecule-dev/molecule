@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "runtimeCommit": "761386cdbcfa588c51a7a7e506e8b9f65e257c82",
+  "runtimeCommit": "2090b6f183c1ab997241dcf49dc809332ddfa6ce",
   "mode": "vendor-live",
   "case": "openAiModels",
   "result": "passed",
