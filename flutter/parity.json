@@ -8517,35 +8517,105 @@
       "source": "packages/app/features/header-angular",
       "sourceSha256": "5f0726b23ff245a84b54f9507a27362c3dadc030db35cc397c016e138d609918",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/shell.dart",
+        "packages/molecule_providers/lib/src/theme_controller.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/shell_test.dart",
+          "case": "header routes logo and declared links, orders actions and toggles the bonded theme"
+        },
+        {
+          "path": "packages/molecule_providers/test/shell_test.dart",
+          "case": "header supports unpinned sliver placement and an explicit theme slot without a provider"
+        }
+      ]
     },
     "@molecule/app-header-react": {
       "group": "features",
       "source": "packages/app/features/header-react",
       "sourceSha256": "c9b81fab2c56e477a5006712b6950d26651c414a3bd9f458fba9fd42d399d7fe",
       "version": "4.3.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/shell.dart",
+        "packages/molecule_providers/lib/src/theme_controller.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/shell_test.dart",
+          "case": "header routes logo and declared links, orders actions and toggles the bonded theme"
+        },
+        {
+          "path": "packages/molecule_providers/test/shell_test.dart",
+          "case": "header supports unpinned sliver placement and an explicit theme slot without a provider"
+        }
+      ]
     },
     "@molecule/app-header-solid": {
       "group": "features",
       "source": "packages/app/features/header-solid",
       "sourceSha256": "fe8f1e87f43755063b6bce459eaa7423176a46622e05b0762dd57351518974f6",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/shell.dart",
+        "packages/molecule_providers/lib/src/theme_controller.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/shell_test.dart",
+          "case": "header routes logo and declared links, orders actions and toggles the bonded theme"
+        },
+        {
+          "path": "packages/molecule_providers/test/shell_test.dart",
+          "case": "header supports unpinned sliver placement and an explicit theme slot without a provider"
+        }
+      ]
     },
     "@molecule/app-header-svelte": {
       "group": "features",
       "source": "packages/app/features/header-svelte",
       "sourceSha256": "fc2032a3162c9e29f56b32448276cd90b3237d27ff6db54ba5902cd758129d63",
       "version": "1.2.5",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/shell.dart",
+        "packages/molecule_providers/lib/src/theme_controller.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/shell_test.dart",
+          "case": "header routes logo and declared links, orders actions and toggles the bonded theme"
+        },
+        {
+          "path": "packages/molecule_providers/test/shell_test.dart",
+          "case": "header supports unpinned sliver placement and an explicit theme slot without a provider"
+        }
+      ]
     },
     "@molecule/app-header-vue": {
       "group": "features",
       "source": "packages/app/features/header-vue",
       "sourceSha256": "1cbb39198fc7d9146cdbf0f014e30c6a281ab8abd58e6f7462f730cb47b6740c",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/shell.dart",
+        "packages/molecule_providers/lib/src/theme_controller.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/shell_test.dart",
+          "case": "header routes logo and declared links, orders actions and toggles the bonded theme"
+        },
+        {
+          "path": "packages/molecule_providers/test/shell_test.dart",
+          "case": "header supports unpinned sliver placement and an explicit theme slot without a provider"
+        }
+      ]
     },
     "@molecule/app-health": {
       "group": "native",
@@ -8769,35 +8839,70 @@
       "source": "packages/app/features/home-page-angular",
       "sourceSha256": "c921291d4bc3259654c765086615af42726971dccb5cbcb5fcb178a5879c1a5d",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/shell.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/shell_test.dart",
+          "case": "home reacts to bonded session changes, prioritizes names, falls back to email and localizes the greeting"
+        }
+      ]
     },
     "@molecule/app-home-page-react": {
       "group": "features",
       "source": "packages/app/features/home-page-react",
       "sourceSha256": "032f1c6dd47eb98590adfbe9dbadb85e0392c3c913a1ba58b7d85426f12769c4",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/shell.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/shell_test.dart",
+          "case": "home reacts to bonded session changes, prioritizes names, falls back to email and localizes the greeting"
+        }
+      ]
     },
     "@molecule/app-home-page-solid": {
       "group": "features",
       "source": "packages/app/features/home-page-solid",
       "sourceSha256": "911f82fc7022293f5b21060cff507c71638eaa5449f39435685ee2becd2b4325",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/shell.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/shell_test.dart",
+          "case": "home reacts to bonded session changes, prioritizes names, falls back to email and localizes the greeting"
+        }
+      ]
     },
     "@molecule/app-home-page-svelte": {
       "group": "features",
       "source": "packages/app/features/home-page-svelte",
       "sourceSha256": "9d4d8c901bb891e3ae1b5f62bc642baff0d6abc6659e21e08688cae811cf48ac",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/shell.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/shell_test.dart",
+          "case": "home reacts to bonded session changes, prioritizes names, falls back to email and localizes the greeting"
+        }
+      ]
     },
     "@molecule/app-home-page-vue": {
       "group": "features",
       "source": "packages/app/features/home-page-vue",
       "sourceSha256": "0d2c28199c58b17c3504144a91d2d24a5e79f6490badb43da38e03f8ae61a08b",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/shell.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/shell_test.dart",
+          "case": "home reacts to bonded session changes, prioritizes names, falls back to email and localizes the greeting"
+        }
+      ]
     },
     "@molecule/app-http": {
       "group": "core",
