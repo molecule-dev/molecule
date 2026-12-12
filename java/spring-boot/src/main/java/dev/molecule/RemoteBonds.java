@@ -11,8 +11,7 @@ import org.springframework.core.env.Environment;
 public final class RemoteBonds {
   private RemoteBonds() {}
 
-  @FunctionalInterface
-  public interface Secrets {
+  public interface Secrets extends dev.molecule.Secrets.Provider {
     Optional<String> get(String key) throws IOException;
   }
 
@@ -86,16 +85,44 @@ public final class RemoteBonds {
     };
   }
 
+  private static final class SpringEnv extends EnvSecrets implements Secrets {
+    private final Environment env;
+
+    SpringEnv(Environment env) {
+      super(
+          List.of(java.nio.file.Path.of(env.getProperty("molecule.secrets.path", ".env"))),
+          false,
+          new java.util.concurrent.ConcurrentHashMap<>());
+      this.env = env;
+    }
+
+    @Override
+    public Optional<String> get(String key) throws IOException {
+      var value = env.getProperty(key);
+      return value != null ? Optional.of(value) : super.get(key);
+    }
+  }
+
   public static Secrets secrets(String provider, Environment env, Transport transport) {
     return switch (provider) {
-      case "env" -> key -> Optional.ofNullable(env.getProperty(key));
+      case "env" -> new SpringEnv(env);
       case "doppler" ->
-          key -> {
-            var uri =
-                URI.create(
-                    "https://api.doppler.com/v3/configs/config/secrets/download?format=json");
-            var result = transport.request(uri, env.getRequiredProperty("DOPPLER_TOKEN"), null);
-            return Optional.ofNullable(result.path(key).textValue());
+          new Secrets() {
+            public String name() {
+              return "doppler";
+            }
+
+            public boolean isAvailable() {
+              return env.containsProperty("DOPPLER_TOKEN");
+            }
+
+            public Optional<String> get(String key) throws IOException {
+              var uri =
+                  URI.create(
+                      "https://api.doppler.com/v3/configs/config/secrets/download?format=json");
+              var result = transport.request(uri, env.getRequiredProperty("DOPPLER_TOKEN"), null);
+              return Optional.ofNullable(result.path(key).textValue());
+            }
           };
       default -> throw new IllegalArgumentException("Unknown secrets bond");
     };

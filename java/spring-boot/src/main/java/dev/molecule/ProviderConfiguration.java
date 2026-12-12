@@ -10,6 +10,41 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.notifications.slack", havingValue = "true")
+  NotificationChannel slack(Environment env) {
+    return new NotificationChannel(
+        NotificationChannel.Kind.slack, env.getProperty("NOTIFICATIONS_SLACK_WEBHOOK_URL"), null);
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.notifications.webhook", havingValue = "true")
+  NotificationChannel webhook(Environment env) {
+    return new NotificationChannel(
+        NotificationChannel.Kind.webhook,
+        env.getProperty("NOTIFICATIONS_WEBHOOK_URL"),
+        env.getProperty("NOTIFICATIONS_WEBHOOK_SECRET"));
+  }
+
+  @Bean
+  BondConfiguration.Registration notificationBinding(
+      ObjectProvider<Notifications.Provider> providers) {
+    return registry ->
+        providers
+            .orderedStream()
+            .forEach(
+                provider -> new Notifications(registry).setProvider(provider.name(), provider));
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.sitemap", havingValue = "xml")
+  @ConditionalOnMissingBean
+  Sitemap.Provider xmlSitemap(Environment env) {
+    return new XmlSitemap(
+        env.getProperty("molecule.sitemap.pretty", Boolean.class, false),
+        env.getProperty("molecule.sitemap.xsl-url"));
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.encryption")
   @ConditionalOnMissingBean
   Encryption.Provider encryption(Environment env) {
@@ -146,6 +181,19 @@ public class ProviderConfiguration {
       ObjectProvider<Activity.Sink> sink) {
     return registry -> {
       sink.ifAvailable(value -> new Activity(registry).setSink(value));
+      var activity = new Activity(registry);
+      if (!activity.hasSink() && env.containsProperty("molecule.activity"))
+        activity.setSink(
+            switch (env.getRequiredProperty("molecule.activity")) {
+              case "console" -> ActivitySinks.console(registry.getLogger());
+              case "http" ->
+                  ActivitySinks.http(
+                      registry.getLogger(),
+                      env.getProperty("MOLECULE_ACTIVITY_URL"),
+                      env.getProperty("MOLECULE_VAULT_TOKEN"),
+                      env.getProperty("MOLECULE_APP_ID"));
+              default -> throw new IllegalArgumentException("Unknown activity bond");
+            });
       var capture = new Capture(registry);
       var provider = mail.getIfAvailable();
       var selection = env.getProperty("molecule.emails");

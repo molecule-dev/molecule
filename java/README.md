@@ -62,4 +62,8 @@ The PostgreSQL leadership bond holds a dedicated database session. Call `acquire
 
 Choose `molecule.encryption=webcrypto` for the Web Crypto contract or `molecule.encryption=aes` for the streaming provider. Supply a 256-bit `ENCRYPTION_KEY` as 64 hex digits through your secret manager. A custom provider bean can load prior versions. Retain them until stored data has been re-encrypted. Rotation updates the in-memory keyring only.
 
-The AES provider reads and writes `mol-aead-chunked-v2`. It verifies each chunk before releasing its bytes. Write to a temporary destination and publish only after `decryptStream` returns successfully, because truncation can be detected after earlier chunks were read. The Node AES package remains partial. Java rejects malformed hexadecimal input more strictly, and its Spring configuration does not yet register the Node secret metadata.
+The AES provider reads and writes `mol-aead-chunked-v2`. It verifies each chunk before releasing its bytes. Write to a temporary destination and publish only after `decryptStream` returns successfully, because truncation can be detected after earlier chunks were read. The Node AES package remains partial. Java rejects malformed hexadecimal input more strictly, and some parser error messages differ.
+
+## Configuration reports
+
+Inject `@molecule/api-secrets` to load the common definitions and metadata for selected adapters. `java/scripts/sync-secret-definitions.mjs` reads static TypeScript literals only. The generated catalog contains public descriptions and examples. Runtime values never belong in the catalog or in reports. `EnvSecrets` reads layers in order and writes only the final layer by atomic replacement. Java uses an application-local environment map for `syncToEnv` and `resolveAll` because the JVM does not support modifying process environment variables.

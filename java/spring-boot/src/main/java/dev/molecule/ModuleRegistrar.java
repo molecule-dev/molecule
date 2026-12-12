@@ -97,7 +97,35 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
       case "weather" -> bound(Weather.class);
       case "web-content" -> bound(WebContent.class);
       case "workflow" -> bound(Workflows.class);
+      case "secrets" -> {
+        var modules = new ArrayList<String>();
+        for (String kind :
+            List.of(
+                "ai",
+                "emails",
+                "analytics",
+                "secrets",
+                "sms",
+                "encryption",
+                "search",
+                "queue",
+                "cache",
+                "activity",
+                "database",
+                "password",
+                "rate-limit",
+                "logger",
+                "feature-flags")) {
+          String choice = env.getProperty("molecule." + kind);
+          if (choice != null) modules.add("@molecule/api-" + kind + "-" + choice);
+        }
+        for (String channel : List.of("slack", "webhook"))
+          if (env.getProperty("molecule.notifications." + channel, Boolean.class, false))
+            modules.add("@molecule/api-notifications-" + channel);
+        yield bound(Secrets.class, (Object) modules.toArray(String[]::new));
+      }
       case "activity" -> bound(Activity.class);
+      case "notifications" -> bound(Notifications.class);
       case "encryption" -> bound(Encryption.class);
       case "audit" -> bound(Audit.class);
       case "error-tracking" -> bound(ErrorTracking.class);

@@ -10,6 +10,28 @@
       }
     ]
   },
+  "@molecule/api-activity-console": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ActivitySinks.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSinks",
+        "path": "java/core/src/test/java/dev/molecule/ActivitySinksTest.java"
+      }
+    ]
+  },
+  "@molecule/api-activity-http": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/ActivitySinks.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSinks",
+        "path": "java/core/src/test/java/dev/molecule/ActivitySinksTest.java"
+      }
+    ]
+  },
   "@molecule/api-agent-run": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
@@ -1475,6 +1497,55 @@
       }
     ]
   },
+  "@molecule/api-notifications": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Notifications.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelivery",
+        "path": "java/core/src/test/java/dev/molecule/NotificationsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-notifications-slack": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/NotificationChannel.java",
+      "java/core/src/main/java/dev/molecule/Secrets.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelivery",
+        "path": "java/core/src/test/java/dev/molecule/NotificationsTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedSecrets",
+        "path": "java/core/src/test/java/dev/molecule/SecretsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-notifications-webhook": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/NotificationChannel.java",
+      "java/core/src/main/java/dev/molecule/Secrets.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelivery",
+        "path": "java/core/src/test/java/dev/molecule/NotificationsTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedSecrets",
+        "path": "java/core/src/test/java/dev/molecule/SecretsTest.java"
+      }
+    ]
+  },
   "@molecule/api-nutrition-database": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/NutritionDatabase.java"],
@@ -1702,10 +1773,10 @@
       {
         "mode": "client-e2e",
         "case": "realtimePresence",
-        "url": "https://github.com/molecule-dev/mlcl/blob/e0773394ac0733ccfd8dec6dd81c6291936e2313/scripts/verify-java-backend.mjs",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48958492153",
-        "runtimeCommit": "c4a3ca4897bd7e5acacd187cc1242c49faa8ae2b",
-        "receipt": "java/evidence/chromium-48958492153.json"
+        "url": "https://github.com/molecule-dev/mlcl/blob/26d5d40b2052266023424cfb33e7ab45bb75e8ee/scripts/verify-java-backend.mjs",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48963728556",
+        "runtimeCommit": "d29e9d75597c1e5351a5d0f826fdcfab7e008a44",
+        "receipt": "java/evidence/chromium-48963728556.json"
       }
     ]
   },
@@ -1738,10 +1809,10 @@
       {
         "mode": "client-e2e",
         "case": "commentCrud",
-        "url": "https://github.com/molecule-dev/mlcl/blob/e0773394ac0733ccfd8dec6dd81c6291936e2313/scripts/verify-java-backend.mjs",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48958492153",
-        "runtimeCommit": "c4a3ca4897bd7e5acacd187cc1242c49faa8ae2b",
-        "receipt": "java/evidence/chromium-48958492153.json"
+        "url": "https://github.com/molecule-dev/mlcl/blob/26d5d40b2052266023424cfb33e7ab45bb75e8ee/scripts/verify-java-backend.mjs",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48963728556",
+        "runtimeCommit": "d29e9d75597c1e5351a5d0f826fdcfab7e008a44",
+        "receipt": "java/evidence/chromium-48963728556.json"
       }
     ]
   },
@@ -1755,10 +1826,10 @@
       {
         "mode": "client-e2e",
         "case": "authJourney",
-        "url": "https://github.com/molecule-dev/mlcl/blob/e0773394ac0733ccfd8dec6dd81c6291936e2313/scripts/verify-java-backend.mjs",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48958492153",
-        "runtimeCommit": "c4a3ca4897bd7e5acacd187cc1242c49faa8ae2b",
-        "receipt": "java/evidence/chromium-48958492153.json"
+        "url": "https://github.com/molecule-dev/mlcl/blob/26d5d40b2052266023424cfb33e7ab45bb75e8ee/scripts/verify-java-backend.mjs",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48963728556",
+        "runtimeCommit": "d29e9d75597c1e5351a5d0f826fdcfab7e008a44",
+        "receipt": "java/evidence/chromium-48963728556.json"
       },
       {
         "mode": "contract",
@@ -1819,6 +1890,17 @@
       }
     ]
   },
+  "@molecule/api-secrets": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Secrets.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSecrets",
+        "path": "java/core/src/test/java/dev/molecule/SecretsTest.java"
+      }
+    ]
+  },
   "@molecule/api-secrets-doppler": {
     "status": "partial",
     "implementation": [
@@ -1833,6 +1915,17 @@
       }
     ]
   },
+  "@molecule/api-secrets-env": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/EnvSecrets.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSecrets",
+        "path": "java/core/src/test/java/dev/molecule/SecretsTest.java"
+      }
+    ]
+  },
   "@molecule/api-sitemap": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Sitemap.java"],
@@ -1841,6 +1934,17 @@
         "mode": "contract",
         "case": "sitemap",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-sitemap-xml": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/XmlSitemap.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedXml",
+        "path": "java/core/src/test/java/dev/molecule/XmlTest.java"
       }
     ]
   },

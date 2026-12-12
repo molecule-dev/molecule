@@ -39,14 +39,30 @@
       "source": "packages/api/bonds/activity/console",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-activity", "@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSinks",
+          "path": "java/core/src/test/java/dev/molecule/ActivitySinksTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ActivitySinks.java"]
     },
     "@molecule/api-activity-http": {
       "group": "bonds",
       "source": "packages/api/bonds/activity/http",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-activity", "@molecule/api-logger", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSinks",
+          "path": "java/core/src/test/java/dev/molecule/ActivitySinksTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ActivitySinks.java"]
     },
     "@molecule/api-agent-run": {
       "group": "core",
@@ -3707,7 +3723,15 @@
       "source": "packages/api/core/notifications",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedDelivery",
+          "path": "java/core/src/test/java/dev/molecule/NotificationsTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Notifications.java"]
     },
     "@molecule/api-notifications-preferences": {
       "group": "resources",
@@ -3726,14 +3750,46 @@
       "source": "packages/api/bonds/notifications/slack",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-notifications", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedDelivery",
+          "path": "java/core/src/test/java/dev/molecule/NotificationsTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedSecrets",
+          "path": "java/core/src/test/java/dev/molecule/SecretsTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/NotificationChannel.java",
+        "java/core/src/main/java/dev/molecule/Secrets.java"
+      ]
     },
     "@molecule/api-notifications-webhook": {
       "group": "bonds",
       "source": "packages/api/bonds/notifications/webhook",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-notifications", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedDelivery",
+          "path": "java/core/src/test/java/dev/molecule/NotificationsTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedSecrets",
+          "path": "java/core/src/test/java/dev/molecule/SecretsTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/NotificationChannel.java",
+        "java/core/src/main/java/dev/molecule/Secrets.java"
+      ]
     },
     "@molecule/api-nutrition-database": {
       "group": "core",
@@ -4549,10 +4605,10 @@
         {
           "mode": "client-e2e",
           "case": "realtimePresence",
-          "url": "https://github.com/molecule-dev/mlcl/blob/e0773394ac0733ccfd8dec6dd81c6291936e2313/scripts/verify-java-backend.mjs",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48958492153",
-          "runtimeCommit": "c4a3ca4897bd7e5acacd187cc1242c49faa8ae2b",
-          "receipt": "java/evidence/chromium-48958492153.json"
+          "url": "https://github.com/molecule-dev/mlcl/blob/26d5d40b2052266023424cfb33e7ab45bb75e8ee/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48963728556",
+          "runtimeCommit": "d29e9d75597c1e5351a5d0f826fdcfab7e008a44",
+          "receipt": "java/evidence/chromium-48963728556.json"
         }
       ],
       "implementation": ["java/spring-boot/src/main/java/dev/molecule/RealtimeConfiguration.java"]
@@ -4751,10 +4807,10 @@
         {
           "mode": "client-e2e",
           "case": "commentCrud",
-          "url": "https://github.com/molecule-dev/mlcl/blob/e0773394ac0733ccfd8dec6dd81c6291936e2313/scripts/verify-java-backend.mjs",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48958492153",
-          "runtimeCommit": "c4a3ca4897bd7e5acacd187cc1242c49faa8ae2b",
-          "receipt": "java/evidence/chromium-48958492153.json"
+          "url": "https://github.com/molecule-dev/mlcl/blob/26d5d40b2052266023424cfb33e7ab45bb75e8ee/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48963728556",
+          "runtimeCommit": "d29e9d75597c1e5351a5d0f826fdcfab7e008a44",
+          "receipt": "java/evidence/chromium-48963728556.json"
         }
       ],
       "implementation": ["java/spring-boot/src/main/java/dev/molecule/CommentRoutes.java"]
@@ -5203,10 +5259,10 @@
         {
           "mode": "client-e2e",
           "case": "authJourney",
-          "url": "https://github.com/molecule-dev/mlcl/blob/e0773394ac0733ccfd8dec6dd81c6291936e2313/scripts/verify-java-backend.mjs",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48958492153",
-          "runtimeCommit": "c4a3ca4897bd7e5acacd187cc1242c49faa8ae2b",
-          "receipt": "java/evidence/chromium-48958492153.json"
+          "url": "https://github.com/molecule-dev/mlcl/blob/26d5d40b2052266023424cfb33e7ab45bb75e8ee/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48963728556",
+          "runtimeCommit": "d29e9d75597c1e5351a5d0f826fdcfab7e008a44",
+          "receipt": "java/evidence/chromium-48963728556.json"
         },
         {
           "mode": "contract",
@@ -5398,7 +5454,15 @@
       "source": "packages/api/core/secrets",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSecrets",
+          "path": "java/core/src/test/java/dev/molecule/SecretsTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Secrets.java"]
     },
     "@molecule/api-secrets-doppler": {
       "group": "bonds",
@@ -5428,7 +5492,15 @@
       "source": "packages/api/bonds/secrets/env",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSecrets",
+          "path": "java/core/src/test/java/dev/molecule/SecretsTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/EnvSecrets.java"]
     },
     "@molecule/api-secrets-molecule": {
       "group": "bonds",
@@ -5521,7 +5593,15 @@
       "source": "packages/api/bonds/sitemap/xml",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-sitemap"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedXml",
+          "path": "java/core/src/test/java/dev/molecule/XmlTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/XmlSitemap.java"]
     },
     "@molecule/api-slug": {
       "group": "utilities",
