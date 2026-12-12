@@ -1241,7 +1241,18 @@
       "source": "packages/app/bonds/audio/howler",
       "sourceSha256": "f9ee5f72fb07c6a0d3fb0191aa653d3fa1192fd9ea3fe0e04b2427fd0c9e47ed",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/howler.dart",
+        "packages/molecule_features/lib/src/audio.dart",
+        "packages/molecule_features/lib/web_howler.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/howler_test.dart",
+          "case": "Howler updates progress only during playback, clamps controls and unloads once"
+        }
+      ]
     },
     "@molecule/app-audio-player-angular": {
       "group": "features",
@@ -1512,7 +1523,17 @@
       "source": "packages/app/bonds/audio-recording/media-recorder",
       "sourceSha256": "df278156a9a36a0f810ac5d0dac0cfdc4564bde02d007fd92e7a486b477345dc",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/recording.dart",
+        "packages/molecule_features/lib/web_recording.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/recording_formats_test.dart",
+          "case": "Browser recordings keep container type, bytes and a matching filename even with codec parameters"
+        }
+      ]
     },
     "@molecule/app-audit-log-row-angular": {
       "group": "features",
@@ -24476,7 +24497,26 @@
       "source": "packages/app/bonds/video/hls",
       "sourceSha256": "511a63682fcd92627975456d62ade021b642e8f1c1b767bb634172a419bdc001",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/hls.dart",
+        "packages/molecule_features/lib/src/video.dart",
+        "packages/molecule_features/lib/web_hls.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/hls_test.dart",
+          "case": "HLS native quality changes preserve selectable fallback sources"
+        },
+        {
+          "path": "packages/molecule_features/test/hls_test.dart",
+          "case": "HLS prioritizes native playback and falls back without a compatible engine"
+        },
+        {
+          "path": "packages/molecule_features/test/hls_test.dart",
+          "case": "HLS maps bitrate and resolution, switches levels and detaches before replacement"
+        }
+      ]
     },
     "@molecule/app-video-player-angular": {
       "group": "features",

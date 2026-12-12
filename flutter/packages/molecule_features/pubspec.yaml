@@ -6,6 +6,7 @@ resolution: workspace
 environment:
   sdk: ^3.14.0
 dependencies:
+  web: 1.1.2
   flutter:
     sdk: flutter
   molecule_core: 0.1.0

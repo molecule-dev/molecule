@@ -48,3 +48,4 @@ export 'src/canvas.dart';
 export 'src/vector.dart';
 export 'src/mesh.dart';
 export 'src/three.dart';
+export 'src/hls.dart';

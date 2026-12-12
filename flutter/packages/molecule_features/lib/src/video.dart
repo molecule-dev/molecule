@@ -75,8 +75,9 @@ class NativeVideoProvider implements VideoProvider {
         : media.VideoPlayerController.networkUrl(
             source.uri,
             httpHeaders: source.headers,
-            formatHint: switch (type) {
-              'application/x-mpegURL' => media.VideoFormat.hls,
+            formatHint: switch (type?.toLowerCase()) {
+              'application/x-mpegurl' ||
+              'application/vnd.apple.mpegurl' => media.VideoFormat.hls,
               'application/dash+xml' => media.VideoFormat.dash,
               _ => null,
             },

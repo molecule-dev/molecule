@@ -273,3 +273,31 @@ Use `MarginNotes` for native widget layouts. For a static web page, call
 `html` in the body and include `marginNotesScriptTag` after the last block.
 Assign each layout a unique ID. `NoteContent` escapes plain text. Use
 `NoteContent.trusted` only with HTML the publisher has already sanitized.
+
+## Adaptive video
+
+In a web entry point, import `package:molecule_features/web_hls.dart` and
+create an `HlsPlayer` with `BrowserVideoSurface(videoElement)`. Load the
+upstream version of `hls.js` before the player on browsers without native HLS.
+Call `load` with a playlist and optional fallback sources. After the manifest
+loads, use `qualityLevels` to choose a level and `setQuality(-1)` to return
+to automatic selection. Dispose the player before removing the video element.
+
+Pass `preferAdaptive: true` to `BrowserVideoSurface` to prefer hls.js on
+browsers with both playback options. For browser audio, load Howler and bind
+`HowlerProvider` from `web_howler.dart` to `audioBond`. Bind
+`BrowserRecordingProvider` from `web_recording.dart` to `recordingBond` for
+MediaRecorder. Request recording from an explicit user action.
+
+The browser suite plays silent PCM, decodes a two-second video fixture and
+records an oscillator using a test-only autoplay flag. It never requests
+microphone access. Run it with the upstream dependency versions.
+
+```sh
+cd packages/molecule_features
+version=$(node -p "require('../../../packages/app/bonds/video/hls/package.json').dependencies['hls.js']")
+howler=$(node -p "require('../../../packages/app/bonds/audio/howler/package.json').dependencies.howler")
+tmp=$(mktemp -d)
+npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "hls.js@$version" "howler@$howler"
+node test/media.mjs "$tmp/node_modules/hls.js" "$tmp/node_modules/howler"
+```

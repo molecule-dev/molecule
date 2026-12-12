@@ -20,18 +20,34 @@ enum RecordingError {
 
 enum RecordingStatus { recorded, discarded, error }
 
+String recordingFilename(String mimeType) {
+  final base = mimeType.split(';').first.trim().toLowerCase();
+  final suffix =
+      const {
+        'audio/aac': '.aac',
+        'audio/mp4': '.m4a',
+        'audio/mpeg': '.mp3',
+        'audio/ogg': '.ogg',
+        'audio/wav': '.wav',
+        'audio/x-wav': '.wav',
+        'audio/webm': '.webm',
+      }[base] ??
+      '';
+  return 'recording$suffix';
+}
+
 class AudioRecording {
-  AudioRecording(this.bytes, this.duration)
+  AudioRecording(this.bytes, this.duration, {this.mimeType = 'audio/wav'})
     : file = XFile.fromData(
         bytes,
-        name: 'recording.wav',
-        path: kIsWeb ? null : 'recording.wav',
-        mimeType: 'audio/wav',
+        name: recordingFilename(mimeType),
+        path: kIsWeb ? null : recordingFilename(mimeType),
+        mimeType: mimeType,
       );
   final Uint8List bytes;
   final Duration duration;
   final XFile file;
-  String get mimeType => 'audio/wav';
+  final String mimeType;
 }
 
 class RecordingResult {
