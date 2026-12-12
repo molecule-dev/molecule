@@ -75,6 +75,7 @@ class AuthContractTest {
               buildJsonObject {
                 if (data?.containsKey("twoFactorToken") == true) put("id", "verified") else put("twoFactorRequired", true)
               },
+              if (data?.containsKey("twoFactorToken") == true) "verified-session" else null,
             )
           },
           false,
@@ -85,5 +86,41 @@ class AuthContractTest {
       assertEquals("verified", auth.user.value?.id)
       assertFailsWith<IllegalArgumentException> { auth.oauthPath("provider", "//external") }
       Unit
+    }
+
+  @Test
+  fun invalidSessionsCannotReplaceCredentialsOrLeakIntoPasswordRecovery() =
+    runBlocking {
+      var count = 0
+      val auth =
+        AuthClient(
+          Transport { _, path, _, token ->
+            val user = buildJsonObject { put("id", "original") }
+            when (path) {
+              "users/log-in" ->
+                when (count++) {
+                  0 -> Reply(user, "original-session")
+                  1 -> Reply(buildJsonObject {}, "broken-profile")
+                  2 -> Reply(user, "invalid header")
+                  else -> Reply(user)
+                }
+              "users/forgot-password" -> {
+                assertNull(token)
+                Reply(buildJsonObject {}, "unrelated")
+              }
+              else -> {
+                assertEquals("users/me", path)
+                assertEquals("original-session", token)
+                Reply(user)
+              }
+            }
+          },
+          false,
+        )
+      assertTrue(auth.login("user", "first"))
+      repeat(3) { assertFailsWith<IllegalArgumentException> { auth.login("user", "next") } }
+      auth.forgot("user@example.test")
+      auth.restore()
+      assertEquals("original", auth.user.value?.id)
     }
 }

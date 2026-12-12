@@ -9,10 +9,18 @@
     "implementation": ["src/commonMain/kotlin/Foundations.kt"],
     "status": "partial"
   },
+  "@molecule/app-audio": {
+    "implementation": ["src/commonMain/kotlin/Device.kt", "src/jvmMain/kotlin/DesktopDevice.kt"],
+    "status": "partial"
+  },
   "@molecule/app-auth": {
     "evidence": [
       {
         "case": "liveAccountLifecycle",
+        "class": "dev.molecule.AuthContractTest"
+      },
+      {
+        "case": "invalidSessionsCannotReplaceCredentialsOrLeakIntoPasswordRecovery",
         "class": "dev.molecule.AuthContractTest"
       },
       {
@@ -30,14 +38,28 @@
   "@molecule/app-bond": {
     "evidence": [
       {
+        "case": "overrideAndRemovalKeepDefaultAndNamedSlotsSeparate",
+        "class": "dev.molecule.RegistryTest"
+      },
+      {
+        "case": "strictConflictsAndDiagnosticHistorySurviveUnbondUntilReset",
+        "class": "dev.molecule.RegistryTest"
+      },
+      {
         "case": "namedBondsAndDefaultOverridesAreIndependent",
         "class": "dev.molecule.FoundationsTest"
       }
     ],
-    "implementation": ["src/commonMain/kotlin/Core.kt"],
+    "implementation": ["src/commonMain/kotlin/Registry.kt"],
     "status": "partial"
   },
   "@molecule/app-calendar": {
+    "evidence": [
+      {
+        "case": "calendarHandlesLeapDaysAndCustomStartOfWeek",
+        "class": "dev.molecule.GeographyTest"
+      }
+    ],
     "implementation": ["src/commonMain/kotlin/Calendar.kt"],
     "status": "partial"
   },
@@ -51,6 +73,10 @@
     "implementation": ["src/commonMain/kotlin/Features.kt"],
     "status": "partial"
   },
+  "@molecule/app-clipboard": {
+    "implementation": ["src/commonMain/kotlin/Device.kt", "src/jvmMain/kotlin/DesktopDevice.kt"],
+    "status": "partial"
+  },
   "@molecule/app-data-table": {
     "evidence": [
       {
@@ -62,6 +88,12 @@
     "status": "partial"
   },
   "@molecule/app-file-upload": {
+    "evidence": [
+      {
+        "case": "multipartUploadValidatesFileAndReportsTransferredBytes",
+        "class": "dev.molecule.UploadContractTest"
+      }
+    ],
     "implementation": ["src/commonMain/kotlin/UploadClient.kt"],
     "status": "partial"
   },
@@ -79,6 +111,10 @@
     "evidence": [
       {
         "case": "liveAccountLifecycle",
+        "class": "dev.molecule.AuthContractTest"
+      },
+      {
+        "case": "invalidSessionsCannotReplaceCredentialsOrLeakIntoPasswordRecovery",
         "class": "dev.molecule.AuthContractTest"
       },
       {
@@ -2272,6 +2308,16 @@
     "implementation": ["src/commonMain/kotlin/Foundations.kt"],
     "status": "partial"
   },
+  "@molecule/app-maps": {
+    "evidence": [
+      {
+        "case": "mercatorRoundTripCrossesTheAntimeridianByTheShortestPath",
+        "class": "dev.molecule.GeographyTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/MapView.kt"],
+    "status": "partial"
+  },
   "@molecule/app-markdown": {
     "evidence": [
       {
@@ -2282,6 +2328,56 @@
     "implementation": ["src/commonMain/kotlin/Features.kt"],
     "status": "partial"
   },
+  "@molecule/app-notification-badge-angular": {
+    "evidence": [
+      {
+        "case": "notificationsHideNonPositiveCountsAndAnnounceUncappedCount",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-notification-badge-react": {
+    "evidence": [
+      {
+        "case": "notificationsHideNonPositiveCountsAndAnnounceUncappedCount",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-notification-badge-solid": {
+    "evidence": [
+      {
+        "case": "notificationsHideNonPositiveCountsAndAnnounceUncappedCount",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-notification-badge-svelte": {
+    "evidence": [
+      {
+        "case": "notificationsHideNonPositiveCountsAndAnnounceUncappedCount",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-notification-badge-vue": {
+    "evidence": [
+      {
+        "case": "notificationsHideNonPositiveCountsAndAnnounceUncappedCount",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
   "@molecule/app-notification-center": {
     "evidence": [
       {
@@ -2290,6 +2386,106 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Foundations.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-presence-indicator-angular": {
+    "evidence": [
+      {
+        "case": "presenceUsesTranslatedStatusAndOverride",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-presence-indicator-react": {
+    "evidence": [
+      {
+        "case": "presenceUsesTranslatedStatusAndOverride",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-presence-indicator-solid": {
+    "evidence": [
+      {
+        "case": "presenceUsesTranslatedStatusAndOverride",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-presence-indicator-svelte": {
+    "evidence": [
+      {
+        "case": "presenceUsesTranslatedStatusAndOverride",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-presence-indicator-vue": {
+    "evidence": [
+      {
+        "case": "presenceUsesTranslatedStatusAndOverride",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-progress-bar-angular": {
+    "evidence": [
+      {
+        "case": "progressClampsAndReportsAccessibleRange",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-progress-bar-react": {
+    "evidence": [
+      {
+        "case": "progressClampsAndReportsAccessibleRange",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-progress-bar-solid": {
+    "evidence": [
+      {
+        "case": "progressClampsAndReportsAccessibleRange",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-progress-bar-svelte": {
+    "evidence": [
+      {
+        "case": "progressClampsAndReportsAccessibleRange",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-progress-bar-vue": {
+    "evidence": [
+      {
+        "case": "progressClampsAndReportsAccessibleRange",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
     "status": "partial"
   },
   "@molecule/app-query": {
@@ -2324,6 +2520,56 @@
     "implementation": ["src/commonMain/kotlin/Providers.kt"],
     "status": "partial"
   },
+  "@molecule/app-status-badge-angular": {
+    "evidence": [
+      {
+        "case": "statusSupportsIconsAndUppercaseAlongsidePlainPills",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-status-badge-react": {
+    "evidence": [
+      {
+        "case": "statusSupportsIconsAndUppercaseAlongsidePlainPills",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-status-badge-solid": {
+    "evidence": [
+      {
+        "case": "statusSupportsIconsAndUppercaseAlongsidePlainPills",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-status-badge-svelte": {
+    "evidence": [
+      {
+        "case": "statusSupportsIconsAndUppercaseAlongsidePlainPills",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-status-badge-vue": {
+    "evidence": [
+      {
+        "case": "statusSupportsIconsAndUppercaseAlongsidePlainPills",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
   "@molecule/app-storage": {
     "evidence": [
       {
@@ -2349,6 +2595,56 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Theme.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-trend-chip-angular": {
+    "evidence": [
+      {
+        "case": "trendsPreserveSignDirectionAndCustomAccessibleLabel",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-trend-chip-react": {
+    "evidence": [
+      {
+        "case": "trendsPreserveSignDirectionAndCustomAccessibleLabel",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-trend-chip-solid": {
+    "evidence": [
+      {
+        "case": "trendsPreserveSignDirectionAndCustomAccessibleLabel",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-trend-chip-svelte": {
+    "evidence": [
+      {
+        "case": "trendsPreserveSignDirectionAndCustomAccessibleLabel",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-trend-chip-vue": {
+    "evidence": [
+      {
+        "case": "trendsPreserveSignDirectionAndCustomAccessibleLabel",
+        "class": "dev.molecule.IndicatorsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Indicators.kt"],
     "status": "partial"
   },
   "@molecule/app-ui": {

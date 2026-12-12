@@ -1,12 +1,16 @@
 package dev.molecule
 
+import android.app.Application
+import android.content.Context
 import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.AndroidViewModel
 import io.ktor.client.HttpClient
 
 private class AndroidStorage(
@@ -26,21 +30,31 @@ private class AndroidStorage(
   }
 }
 
-class MainActivity : ComponentActivity() {
+class SessionModel(
+  application: Application,
+) : AndroidViewModel(application) {
   private val client = HttpClient { followRedirects = false }
+  private val store = AndroidStorage(application.getSharedPreferences("molecule", Context.MODE_PRIVATE))
+  val services =
+    registry(store, KtorTransport(client, BuildConfig.API_BASE), false).apply {
+      bond(Device.audio, AndroidAudio)
+      bond(Device.clipboard, AndroidClipboard(application))
+    }
+  val router = Router("/login") {}
+
+  override fun onCleared() {
+    client.close()
+    super.onCleared()
+  }
+}
+
+class MainActivity : ComponentActivity() {
+  private val session by viewModels<SessionModel>()
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    val store = AndroidStorage(getSharedPreferences("molecule", MODE_PRIVATE))
-    val services = registry(store, KtorTransport(client, BuildConfig.API_BASE), false)
-    val router = Router("/login") {}
     setContent {
-      Box(Modifier.safeDrawingPadding()) { MoleculeApp(services, router, false) }
+      Box(Modifier.safeDrawingPadding()) { MoleculeApp(session.services, session.router, false) }
     }
-  }
-
-  override fun onDestroy() {
-    client.close()
-    super.onDestroy()
   }
 }

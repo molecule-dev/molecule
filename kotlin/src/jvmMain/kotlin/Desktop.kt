@@ -22,6 +22,8 @@ fun main() {
   val client = HttpClient { followRedirects = false }
   val base = System.getenv("MOLECULE_API_URL") ?: "http://localhost:4000/api"
   val services = registry(DesktopStorage, KtorTransport(client, base), false)
+  services.bond(Device.audio, DesktopAudio)
+  services.bond(Device.clipboard, DesktopClipboard)
   val router = Router("/login") {}
   application {
     Window(onCloseRequest = {

@@ -106,14 +106,39 @@ class AuthClient(
         if (authenticated && failure.status == 401) clear()
         throw failure
       }
-    if (!cookies && reply.token != null) jwt = reply.token
+    if (!cookies && authenticated && reply.token != null) jwt = validateToken(reply.token)
     return reply.data
   }
 
+  private fun validateToken(token: String): String {
+    require(token.isNotBlank() && token.none { it.isWhitespace() || it.isISOControl() })
+    return token
+  }
+
+  private suspend fun establish(
+    path: String,
+    data: JsonObject,
+  ): Boolean {
+    val reply = http.send("POST", "users$path", data, null)
+    if (reply.data.string("twoFactorRequired") == "true") {
+      require(path == "/log-in")
+      return false
+    }
+    val token = if (cookies) null else validateToken(requireNotNull(reply.token))
+    val profile = decode(reply.data)
+    jwt = token
+    account.value = profile
+    return true
+  }
+
   private fun adopt(response: JsonObject) {
+    account.value = decode(response)
+  }
+
+  private fun decode(response: JsonObject): Account {
     val data = (response["user"] ?: response["props"] ?: response).jsonObject
     val id = requireNotNull(data.string("id")).also { require(it.isNotBlank()) }
-    account.value = Account(id, data.string("email").orEmpty(), data.string("name").orEmpty())
+    return Account(id, data.string("email").orEmpty(), data.string("name").orEmpty())
   }
 
   suspend fun restore() =
@@ -131,7 +156,7 @@ class AuthClient(
     email: String,
     password: String,
   ) = lock.withLock {
-    adopt(request("POST", "", fields("username" to username, "email" to email, "password" to password)))
+    establish("", fields("username" to username, "email" to email, "password" to password))
   }
 
   suspend fun login(
@@ -141,10 +166,7 @@ class AuthClient(
   ): Boolean =
     lock.withLock {
       val field = if ('@' in identifier) "email" else "username"
-      val response = request("POST", "/log-in", fields(field to identifier, "password" to password, "twoFactorToken" to code))
-      if (response.string("twoFactorRequired") == "true") return@withLock false
-      adopt(response)
-      true
+      establish("/log-in", fields(field to identifier, "password" to password, "twoFactorToken" to code))
     }
 
   suspend fun logout() =
@@ -194,7 +216,7 @@ class AuthClient(
     state: String,
     verifier: String? = null,
   ) = lock.withLock {
-    adopt(request("POST", "/log-in/oauth", fields("server" to provider, "code" to code, "state" to state, "codeVerifier" to verifier)))
+    establish("/log-in/oauth", fields("server" to provider, "code" to code, "state" to state, "codeVerifier" to verifier))
   }
 
   suspend fun forgot(email: String) =
