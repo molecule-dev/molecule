@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f55e0af9cf6b874386ce4c95772b9e90",
+    "content-hash": "cbc835f4359bf38373548f3c8dc98928",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -2253,6 +2253,36 @@
             }
         },
         {
+            "name": "molecule/api-activity-capture",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/activity-capture",
+                "reference": "b23b4e7cdee5e0338b6ebb7f6480c8403c2acd71"
+            },
+            "require": {
+                "molecule/api-activity": "^0.1",
+                "molecule/api-activity-http": "^0.1",
+                "molecule/api-analytics": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Records the email, SMS, push, webhook and channel messages your API sends in the molecule.dev Activity panel: captured in the dev sandbox, delivered and recorded in production.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-activity-console",
             "version": "0.1.0",
             "dist": {
@@ -2717,6 +2747,34 @@
             }
         },
         {
+            "name": "molecule/api-channel-capture",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/channel-capture",
+                "reference": "323d2911dc1adf35323e130b0769a8d140d281c3"
+            },
+            "require": {
+                "molecule/api-activity-capture": "^0.1",
+                "molecule/api-channel": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Channel capture provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-code-sandbox",
             "version": "0.1.0",
             "dist": {
@@ -2954,6 +3012,61 @@
                 "Apache-2.0"
             ],
             "description": "Drug catalog + interactions core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-emails",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/emails",
+                "reference": "723d695a82cbc92c045067e93c46df650a4da6df"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Transactional email (password reset, notifications)",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-emails-capture",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/emails-capture",
+                "reference": "9e07500ee830200776d6929afad77794c6063bd8"
+            },
+            "require": {
+                "molecule/api-activity-capture": "^0.1",
+                "molecule/api-emails": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Email capture provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -4415,6 +4528,33 @@
             }
         },
         {
+            "name": "molecule/api-push-capture",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/push-capture",
+                "reference": "86f346739510ca5fde56243d14f65eae105f59ea"
+            },
+            "require": {
+                "molecule/api-activity-capture": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Push notification capture provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-queue",
             "version": "0.1.0",
             "dist": {
@@ -4963,6 +5103,34 @@
             }
         },
         {
+            "name": "molecule/api-sms-capture",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/sms-capture",
+                "reference": "c8dacd1fa5891e721f6ce26a389bdb098662a11b"
+            },
+            "require": {
+                "molecule/api-activity-capture": "^0.1",
+                "molecule/api-sms": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "SMS capture provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-staging",
             "version": "0.1.0",
             "dist": {
@@ -5281,6 +5449,34 @@
                 "Apache-2.0"
             ],
             "description": "Webhook core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-webhook-capture",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/webhook-capture",
+                "reference": "e76be9e22b9c45b2913bd01d7ed34be60c923b81"
+            },
+            "require": {
+                "molecule/api-activity-capture": "^0.1",
+                "molecule/api-webhook": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Webhook capture provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true

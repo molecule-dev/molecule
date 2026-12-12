@@ -9,6 +9,19 @@
       }
     ]
   },
+  "@molecule/api-activity-capture": {
+    "implementation": [
+      "php/packages/activity-capture/src/Core/ActivityCapture.php",
+      "php/packages/activity-capture/src/Core/Capture.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CaptureTest.php",
+        "case": "test_interception_and_failures"
+      }
+    ]
+  },
   "@molecule/api-activity-console": {
     "implementation": ["php/packages/activity-console/src/Providers/ConsoleActivity.php"],
     "checks": [
@@ -261,6 +274,16 @@
       }
     ]
   },
+  "@molecule/api-channel-capture": {
+    "implementation": ["php/packages/channel-capture/src/Providers/ChannelCapture.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CaptureTest.php",
+        "case": "test_interception_and_failures"
+      }
+    ]
+  },
   "@molecule/api-code-sandbox": {
     "implementation": [
       "php/packages/code-sandbox/src/Core/CodeSandbox.php",
@@ -387,12 +410,25 @@
     ]
   },
   "@molecule/api-emails": {
-    "implementation": ["php/src/Emails.php", "php/src/Contracts/EmailTransport.php"],
+    "implementation": [
+      "php/packages/emails/src/Emails.php",
+      "php/packages/emails/src/Contracts/EmailTransport.php"
+    ],
     "checks": [
       {
         "mode": "contract",
         "path": "php/tests/EmailContractTest.php",
         "case": "test_published_transport_and_template_delivery"
+      }
+    ]
+  },
+  "@molecule/api-emails-capture": {
+    "implementation": ["php/packages/emails-capture/src/Providers/EmailCapture.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CaptureTest.php",
+        "case": "test_interception_and_failures"
       }
     ]
   },
@@ -1080,6 +1116,16 @@
       }
     ]
   },
+  "@molecule/api-push-capture": {
+    "implementation": ["php/packages/push-capture/src/Providers/PushCapture.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CaptureTest.php",
+        "case": "test_interception_and_failures"
+      }
+    ]
+  },
   "@molecule/api-queue": {
     "implementation": ["php/packages/queue/src/Core/Queue.php"],
     "checks": [
@@ -1381,6 +1427,16 @@
       }
     ]
   },
+  "@molecule/api-sms-capture": {
+    "implementation": ["php/packages/sms-capture/src/Providers/SmsCapture.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CaptureTest.php",
+        "case": "test_interception_and_failures"
+      }
+    ]
+  },
   "@molecule/api-spaced-repetition": {
     "implementation": ["php/src/Utilities/SpacedRepetition.php"],
     "checks": [
@@ -1555,6 +1611,16 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-webhook\""
+      }
+    ]
+  },
+  "@molecule/api-webhook-capture": {
+    "implementation": ["php/packages/webhook-capture/src/Providers/WebhookCapture.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CaptureTest.php",
+        "case": "test_interception_and_failures"
       }
     ]
   },

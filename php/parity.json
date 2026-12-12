@@ -35,7 +35,19 @@
         "@molecule/api-sms-capture",
         "@molecule/api-webhook-capture"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/activity-capture/src/Core/ActivityCapture.php",
+        "php/packages/activity-capture/src/Core/Capture.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CaptureTest.php",
+          "case": "test_interception_and_failures"
+        }
+      ],
+      "composer": "molecule/api-activity-capture"
     },
     "@molecule/api-activity-console": {
       "group": "bonds",
@@ -1460,7 +1472,16 @@
       "version": "1.0.4",
       "digest": "09cf137ce4f14976853a1fe7e3cde16d3dcf23a363f1a43e314baed388fac96e",
       "dependencies": ["@molecule/api-activity", "@molecule/api-channel"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/channel-capture/src/Providers/ChannelCapture.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CaptureTest.php",
+          "case": "test_interception_and_failures"
+        }
+      ],
+      "composer": "molecule/api-channel-capture"
     },
     "@molecule/api-channel-discord": {
       "group": "bonds",
@@ -2001,14 +2022,18 @@
       "digest": "2c765fe8d05988f449eaf0da167ffcb36c1570cbc0bdbee58258a0c14fa06442",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Emails.php", "php/src/Contracts/EmailTransport.php"],
+      "implementation": [
+        "php/packages/emails/src/Emails.php",
+        "php/packages/emails/src/Contracts/EmailTransport.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/EmailContractTest.php",
           "case": "test_published_transport_and_template_delivery"
         }
-      ]
+      ],
+      "composer": "molecule/api-emails"
     },
     "@molecule/api-emails-capture": {
       "group": "bonds",
@@ -2016,7 +2041,16 @@
       "version": "1.0.5",
       "digest": "c2dd272019b0737e567b4048bb9979e05c0f2701dd26297ca6045cee2af5bffe",
       "dependencies": ["@molecule/api-activity", "@molecule/api-analytics", "@molecule/api-emails"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/emails-capture/src/Providers/EmailCapture.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CaptureTest.php",
+          "case": "test_interception_and_failures"
+        }
+      ],
+      "composer": "molecule/api-emails-capture"
     },
     "@molecule/api-emails-inbound": {
       "group": "core",
@@ -4432,7 +4466,16 @@
       "version": "1.2.1",
       "digest": "16f9ae5bb644a7e7eaaa9af04af8b5c5a33b6e7361deee7d23cad78988747bec",
       "dependencies": ["@molecule/api-activity", "@molecule/api-push-notifications"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/push-capture/src/Providers/PushCapture.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CaptureTest.php",
+          "case": "test_interception_and_failures"
+        }
+      ],
+      "composer": "molecule/api-push-capture"
     },
     "@molecule/api-push-notifications": {
       "group": "core",
@@ -5844,7 +5887,16 @@
       "version": "1.0.4",
       "digest": "5d25d2b36d38a5d6f95e3d3c12b2f6c8d833f84f779cfdc985e2524b2cb3fcb6",
       "dependencies": ["@molecule/api-activity", "@molecule/api-sms"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/sms-capture/src/Providers/SmsCapture.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CaptureTest.php",
+          "case": "test_interception_and_failures"
+        }
+      ],
+      "composer": "molecule/api-sms-capture"
     },
     "@molecule/api-sms-twilio": {
       "group": "bonds",
@@ -6465,7 +6517,16 @@
       "version": "1.0.4",
       "digest": "bdd6c054c600bf7cddcd8bdc481b9d844327e31bc251c4b3ea0fcaab6322a297",
       "dependencies": ["@molecule/api-activity", "@molecule/api-webhook"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/webhook-capture/src/Providers/WebhookCapture.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CaptureTest.php",
+          "case": "test_interception_and_failures"
+        }
+      ],
+      "composer": "molecule/api-webhook-capture"
     },
     "@molecule/api-webhook-http": {
       "group": "bonds",

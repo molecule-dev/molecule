@@ -1,5 +1,6 @@
 [
   "@molecule/api-activity",
+  "@molecule/api-activity-capture",
   "@molecule/api-activity-console",
   "@molecule/api-activity-http",
   "@molecule/api-agent-run",
@@ -23,6 +24,7 @@
   "@molecule/api-cache-redis",
   "@molecule/api-calendar",
   "@molecule/api-channel",
+  "@molecule/api-channel-capture",
   "@molecule/api-code-sandbox",
   "@molecule/api-compliance",
   "@molecule/api-config",
@@ -37,6 +39,7 @@
   "@molecule/api-document-text",
   "@molecule/api-drug-database",
   "@molecule/api-emails",
+  "@molecule/api-emails-capture",
   "@molecule/api-emails-mailgun",
   "@molecule/api-emails-sendgrid",
   "@molecule/api-encryption",
@@ -101,6 +104,7 @@
   "@molecule/api-password",
   "@molecule/api-password-bcrypt",
   "@molecule/api-permissions",
+  "@molecule/api-push-capture",
   "@molecule/api-queue",
   "@molecule/api-queue-memory",
   "@molecule/api-queue-redis",
@@ -125,6 +129,7 @@
   "@molecule/api-sitemap",
   "@molecule/api-sitemap-xml",
   "@molecule/api-sms",
+  "@molecule/api-sms-capture",
   "@molecule/api-staging",
   "@molecule/api-templating",
   "@molecule/api-text-provenance",
@@ -139,5 +144,6 @@
   "@molecule/api-web-content",
   "@molecule/api-web-search",
   "@molecule/api-webhook",
+  "@molecule/api-webhook-capture",
   "@molecule/api-workflow"
 ]

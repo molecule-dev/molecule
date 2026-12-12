@@ -10,6 +10,7 @@ use Illuminate\Support\ServiceProvider;
 use Molecule\AI\Anthropic;
 use Molecule\Bonds;
 use Molecule\Contracts\EmailTransport;
+use Molecule\Core\ActivityCapture;
 use Molecule\Core\Logger;
 use Molecule\Weather\OpenMeteo;
 use Molecule\Weather\OpenWeather;
@@ -30,6 +31,11 @@ final class ProviderServiceProvider extends ServiceProvider
                 continue;
             }
             $binding = match ($package) {
+                '@molecule/api-emails-capture' => ['email', new EmailCapture($bonds)],
+                '@molecule/api-sms-capture' => ['sms', new SmsCapture($bonds)],
+                '@molecule/api-channel-capture' => ['channel', new ChannelCapture($bonds)],
+                '@molecule/api-push-capture' => ['push-notifications', new PushCapture($bonds)],
+                '@molecule/api-webhook-capture' => ['webhook', new WebhookCapture($bonds)],
                 '@molecule/api-weather-openweather' => ['weather', new OpenWeather(new Client, env('OPENWEATHER_API_KEY', ''), env('OPENWEATHER_BASE_URL'))],
                 '@molecule/api-weather-open-meteo' => ['weather', new OpenMeteo(new Client, env('OPEN_METEO_API_KEY', ''), env('OPEN_METEO_BASE_URL'))],
                 '@molecule/api-password-bcrypt' => ['password', new Bcrypt],
@@ -73,6 +79,17 @@ final class ProviderServiceProvider extends ServiceProvider
                     $this->app->terminating($provider->flush(...));
                 }
 
+            }
+        }
+        if (in_array('@molecule/api-activity-capture', config('bonds'), true)) {
+            $this->app->make(ActivityCapture::class)->setupActivityCapture();
+            foreach (['email', 'sms', 'channel', 'push-notifications', 'webhook', 'activity-sink'] as $name) {
+                if ($provider = $bonds->get($name)) {
+                    $this->app->instance('molecule.'.$name, $provider);
+                }
+            }
+            if ($bonds->get('email') instanceof EmailTransport) {
+                $this->app->instance(EmailTransport::class, $bonds->get('email'));
             }
         }
     }

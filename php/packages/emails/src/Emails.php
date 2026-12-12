@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Molecule;
 
 use LogicException;
-use Molecule\Catalogs\Locales;
 use Molecule\Contracts\EmailTransport;
 
 final readonly class Emails
@@ -30,7 +29,7 @@ final readonly class Emails
         $transport = $this->bonds->get('email');
         if (! $transport instanceof EmailTransport) {
             $key = 'emails.error.noProvider';
-            $default = (new Locales('@molecule/api-locales-emails'))->t($key);
+            $default = 'Email transport not configured. Call setTransport() first.';
             throw new LogicException($this->bonds->get('i18n')?->t($key, null, ['defaultValue' => $default]) ?? $default);
         }
 
