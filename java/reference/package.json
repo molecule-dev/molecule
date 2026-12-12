@@ -246,7 +246,15 @@
     "@molecule/api-agent-transcript-claude-code": "1.0.2",
     "@molecule/api-agent-transcript-gemini-cli": "1.0.3",
     "@molecule/api-agent-transcript-codex": "1.0.2",
-    "@molecule/api-agent-transcript-autodetect": "1.2.7"
+    "@molecule/api-agent-transcript-autodetect": "1.2.7",
+    "@molecule/api-ai-decisions-jeff": "1.1.3",
+    "@molecule/api-ai-decisions-jev": "1.1.4",
+    "@molecule/api-ai-decisions-kev": "1.0.3",
+    "@molecule/api-ai-decisions-laya": "1.1.5",
+    "@molecule/api-ai-decisions-intern-decision": "1.1.3",
+    "@molecule/api-ai-decisions-liquid-d1": "1.1.5",
+    "@molecule/api-ai-decisions-molecule": "1.1.1",
+    "@molecule/api-ai-decisions-llm": "1.2.3"
   },
   "devDependencies": {
     "typescript": "6.0.3"

@@ -272,6 +272,72 @@
       }
     ]
   },
+  "@molecule/api-ai-decisions-intern-decision": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "intern",
+        "path": "java/core/src/test/java/dev/molecule/DecisionsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-jeff": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "jeff",
+        "path": "java/core/src/test/java/dev/molecule/DecisionsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-jev": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "jev",
+        "path": "java/core/src/test/java/dev/molecule/DecisionsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-kev": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "kev",
+        "path": "java/core/src/test/java/dev/molecule/DecisionsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-laya": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "laya",
+        "path": "java/core/src/test/java/dev/molecule/DecisionsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-liquid-d1": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "liquid",
+        "path": "java/core/src/test/java/dev/molecule/DecisionsTest.java"
+      }
+    ]
+  },
   "@molecule/api-ai-deepseek": {
     "status": "partial",
     "implementation": [

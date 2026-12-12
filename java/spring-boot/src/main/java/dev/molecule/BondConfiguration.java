@@ -49,6 +49,44 @@ public class BondConfiguration {
               default -> null;
             };
       if (transcripts != null) new AgentTranscript(registry).setProvider(transcripts);
+      for (var service : Decisions.Service.values()) {
+        if (!env.getProperty("molecule.ai-decisions." + service.key(), Boolean.class, false))
+          continue;
+        var prefix =
+            service == Decisions.Service.liquid_d1
+                ? "LIQUID"
+                : service == Decisions.Service.jev
+                    ? "TYPESAFE"
+                    : service.name().toUpperCase(java.util.Locale.ROOT);
+        var config =
+            new Decisions.Config(
+                env.getProperty(
+                    prefix
+                        + (service == Decisions.Service.jev
+                                || service == Decisions.Service.liquid_d1
+                            ? "_BASE_URL"
+                            : "_URL")),
+                env.getProperty(prefix + "_API_KEY"),
+                null,
+                null,
+                null,
+                null);
+        Decisions.providers(registry)
+            .setProvider(
+                service.key(),
+                new Decisions.SystemOne(
+                    service,
+                    config,
+                    new Http(registry),
+                    service == Decisions.Service.liquid_d1
+                        ? env.getProperty("LIQUID_DECISIONS_URL")
+                        : null));
+      }
+      beans
+          .getBeanProvider(Decisions.Provider.class)
+          .orderedStream()
+          .forEach(
+              provider -> Decisions.providers(registry).setProvider(provider.name(), provider));
       var oauth = new OAuth(registry);
       for (var server : OAuthAuthorization.Server.values()) {
         if (!env.getProperty("molecule.oauth." + server.name(), Boolean.class, false)) continue;
