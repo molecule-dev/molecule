@@ -6082,35 +6082,90 @@
       "source": "packages/app/features/feature-animation-canvas-angular",
       "sourceSha256": "c04018148fb623333799bce556057a4fc059728c3d40de229414b6495960ad90",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/animation_canvas.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/animation_canvas_test.dart",
+          "case": "animation brackets timestamps, resolves destination easing and crossfades absent IDs"
+        },
+        {
+          "path": "packages/molecule_features/test/animation_canvas_test.dart",
+          "case": "animation places shapes on the native canvas and seeks across its rendered width"
+        }
+      ]
     },
     "@molecule/app-feature-animation-canvas-react": {
       "group": "features",
       "source": "packages/app/features/animation-canvas-react",
       "sourceSha256": "5f962e51cf9f94723ca05815f5e6c2fc874fe9af57b41d8726a7c638367ea091",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/animation_canvas.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/animation_canvas_test.dart",
+          "case": "animation brackets timestamps, resolves destination easing and crossfades absent IDs"
+        },
+        {
+          "path": "packages/molecule_features/test/animation_canvas_test.dart",
+          "case": "animation places shapes on the native canvas and seeks across its rendered width"
+        }
+      ]
     },
     "@molecule/app-feature-animation-canvas-solid": {
       "group": "features",
       "source": "packages/app/features/feature-animation-canvas-solid",
       "sourceSha256": "eb534e29a5d0bae4fdfaaee6a759c397e63a4267f0fc06777afdb955ddc3f68a",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/animation_canvas.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/animation_canvas_test.dart",
+          "case": "animation brackets timestamps, resolves destination easing and crossfades absent IDs"
+        },
+        {
+          "path": "packages/molecule_features/test/animation_canvas_test.dart",
+          "case": "animation places shapes on the native canvas and seeks across its rendered width"
+        }
+      ]
     },
     "@molecule/app-feature-animation-canvas-svelte": {
       "group": "features",
       "source": "packages/app/features/feature-animation-canvas-svelte",
       "sourceSha256": "f45df0d927be673ea9925bfe1f5ef15a48159515e57fa007ab8cd41af0a92d1d",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/animation_canvas.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/animation_canvas_test.dart",
+          "case": "animation brackets timestamps, resolves destination easing and crossfades absent IDs"
+        },
+        {
+          "path": "packages/molecule_features/test/animation_canvas_test.dart",
+          "case": "animation places shapes on the native canvas and seeks across its rendered width"
+        }
+      ]
     },
     "@molecule/app-feature-animation-canvas-vue": {
       "group": "features",
       "source": "packages/app/features/feature-animation-canvas-vue",
       "sourceSha256": "2f3798f4da68b581491f6ef108eec8b0850b3ca4472a9e1a1bdffee5741cace6",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/animation_canvas.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/animation_canvas_test.dart",
+          "case": "animation brackets timestamps, resolves destination easing and crossfades absent IDs"
+        },
+        {
+          "path": "packages/molecule_features/test/animation_canvas_test.dart",
+          "case": "animation places shapes on the native canvas and seeks across its rendered width"
+        }
+      ]
     },
     "@molecule/app-feature-audio-effects-rack-angular": {
       "group": "features",

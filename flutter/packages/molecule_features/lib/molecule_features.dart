@@ -35,3 +35,4 @@ export 'src/barcode_scanner.dart';
 export 'src/survey.dart';
 export 'src/legal.dart';
 export 'src/sheet.dart';
+export 'src/animation_canvas.dart';
