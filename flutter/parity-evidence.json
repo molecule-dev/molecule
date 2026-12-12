@@ -911,6 +911,76 @@
     "evidence": [],
     "sourceSha256": "1bd2f51f214a9bc72123485e516ba18a5dd7aa8c720605a4ed7ca1a6730bf21b"
   },
+  "@molecule/app-card-grid-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/layouts.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "card grid collapses below tablet breakpoint and bento respects column and named spans"
+      }
+    ],
+    "sourceSha256": "414ebe9bcf884cf797d5176557eb8a55929b2a4387bd93ac1dbe3b4ba8070b1c"
+  },
+  "@molecule/app-card-grid-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/layouts.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "card grid collapses below tablet breakpoint and bento respects column and named spans"
+      }
+    ],
+    "sourceSha256": "b1d8fff2eee3e2ec85b95442dd721c197172df04c6972d597736fc300b744394"
+  },
+  "@molecule/app-card-grid-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/layouts.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "card grid collapses below tablet breakpoint and bento respects column and named spans"
+      }
+    ],
+    "sourceSha256": "628e1c9adb58b55935b15d05ce9a8391b3c57837f18182253a822fda3ef5819f"
+  },
+  "@molecule/app-card-grid-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/layouts.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "card grid collapses below tablet breakpoint and bento respects column and named spans"
+      }
+    ],
+    "sourceSha256": "7a349305a13195fc198ebe647992c42b7e2509ba21312823ed1f20be9af0bfd4"
+  },
+  "@molecule/app-card-grid-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/layouts.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "card grid collapses below tablet breakpoint and bento respects column and named spans"
+      }
+    ],
+    "sourceSha256": "c872e28c3942cf0589a3b87780f3aab359f84568e53a2eeb01580ae04848c7f3"
+  },
   "@molecule/app-client-search": {
     "status": "verified",
     "implementation": [
@@ -1599,6 +1669,116 @@
       }
     ],
     "sourceSha256": "52f6e85a82f3b7f231230b23698dd22c0ea809066e841ad6a1ee649258088dce"
+  },
+  "@molecule/app-detail-header-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "detail header pins status, search and actions while detail content scrolls"
+      }
+    ],
+    "sourceSha256": "914d34be9a3f9354b6e9b8e34f39cf4a5e303bf77582deb1054cae3a3fa7f017"
+  },
+  "@molecule/app-detail-header-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "detail header pins status, search and actions while detail content scrolls"
+      }
+    ],
+    "sourceSha256": "7567aefc889399236ca45b6c8a99d3a87831c342b83fab00d84dfca75f16e3e2"
+  },
+  "@molecule/app-detail-header-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "detail header pins status, search and actions while detail content scrolls"
+      }
+    ],
+    "sourceSha256": "fc60d9adab01dec190ae073739565481660411d25603c069308b4b86fbc04427"
+  },
+  "@molecule/app-detail-header-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "detail header pins status, search and actions while detail content scrolls"
+      }
+    ],
+    "sourceSha256": "d019c03e0c30e6fef170489765747ac6b56b9367ff205129e15f03f283fe17c1"
+  },
+  "@molecule/app-detail-header-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "detail header pins status, search and actions while detail content scrolls"
+      }
+    ],
+    "sourceSha256": "9957e0f617a2edc202204ce48b700c9f27efc13538cc5a9c654029985e3b0298"
+  },
+  "@molecule/app-detail-page-layout-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "detail layout puts left and right sidebars beside wide content and below narrow content"
+      }
+    ],
+    "sourceSha256": "8ee2041ad53d4500ab2f9e0f94da6ea8aeab3b7e5d602d070c617d2868584ff8"
+  },
+  "@molecule/app-detail-page-layout-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "detail layout puts left and right sidebars beside wide content and below narrow content"
+      }
+    ],
+    "sourceSha256": "0a79c140437ec9e1604823c987681e0293b7510d0f410d3a7cafa9f6d2c7df66"
+  },
+  "@molecule/app-detail-page-layout-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "detail layout puts left and right sidebars beside wide content and below narrow content"
+      }
+    ],
+    "sourceSha256": "77313f56faec214f15521ddb4ce3f46b9776826d9385f3710478fcfae79c05cc"
+  },
+  "@molecule/app-detail-page-layout-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "detail layout puts left and right sidebars beside wide content and below narrow content"
+      }
+    ],
+    "sourceSha256": "d1f83a410b4dc7033f74a643f5199b01935b837bac85eed19cb4090d4bd5e2dc"
+  },
+  "@molecule/app-detail-page-layout-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "detail layout puts left and right sidebars beside wide content and below narrow content"
+      }
+    ],
+    "sourceSha256": "2905454f1f23522813bbed5269399930b9098325937520efe441a2ad09a3514b"
   },
   "@molecule/app-device": {
     "status": "partial",
@@ -5397,6 +5577,61 @@
       }
     ]
   },
+  "@molecule/app-page-chrome-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "page chrome composes headings, metadata, actions and responsive hero media"
+      }
+    ],
+    "sourceSha256": "378b613308e552e377c78e71a1a89fa0ec9654c57b4365cab25fa5aa7aadd4bc"
+  },
+  "@molecule/app-page-chrome-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "page chrome composes headings, metadata, actions and responsive hero media"
+      }
+    ],
+    "sourceSha256": "e0ce1eaf38776d31d9de1caf21342a6c94efc00efe51b470588628d456928c3e"
+  },
+  "@molecule/app-page-chrome-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "page chrome composes headings, metadata, actions and responsive hero media"
+      }
+    ],
+    "sourceSha256": "de0d571ec5f07a23270c723a661051a2d0773d1a71261ec3fdcf86f97643fb02"
+  },
+  "@molecule/app-page-chrome-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "page chrome composes headings, metadata, actions and responsive hero media"
+      }
+    ],
+    "sourceSha256": "d91d0bb566f990bad5af69fba1da68977f366a1296cd51fb3637088dde14438c"
+  },
+  "@molecule/app-page-chrome-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "page chrome composes headings, metadata, actions and responsive hero media"
+      }
+    ],
+    "sourceSha256": "12a6ef1408c1a99b7c9d28f2ebc8c6ce88f0bdb2196b902a5cee63b2ae68d65a"
+  },
   "@molecule/app-pagination-bar-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/paging.dart"],
@@ -6124,6 +6359,116 @@
     ],
     "sourceSha256": "820c15f73ffa390e17cc5d39c9add1f1e1517d461fe4a0515fecb0e673ed2a9d"
   },
+  "@molecule/app-shell-layout-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "application shell bounds content while retaining full header and footer"
+      }
+    ],
+    "sourceSha256": "b6b858686cbe54d5bbcdd20e1872423601329efcc7840930f40f4f2d221e5e6d"
+  },
+  "@molecule/app-shell-layout-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "application shell bounds content while retaining full header and footer"
+      }
+    ],
+    "sourceSha256": "30fb52131a8a00d441e92a8743243b02dad328a42f7b6fb7081c8d8d65ae7ea7"
+  },
+  "@molecule/app-shell-layout-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "application shell bounds content while retaining full header and footer"
+      }
+    ],
+    "sourceSha256": "7185a989b5b13890dca3e25b5a4d9ff1207c4a2fa5cb8e0c7689037d06a87229"
+  },
+  "@molecule/app-shell-layout-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "application shell bounds content while retaining full header and footer"
+      }
+    ],
+    "sourceSha256": "f9aa8ebe2e6de693036fb80edb4620cde8dbaf1bd98b2eabfb76a719f635f894"
+  },
+  "@molecule/app-shell-layout-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "application shell bounds content while retaining full header and footer"
+      }
+    ],
+    "sourceSha256": "e9b8f67ca8a751a459500eef1d127350be9a7df359896d852942535d76d8bace"
+  },
+  "@molecule/app-sidebar-layout-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "sidebar chooses longest active path, adds top fragment and switches to drawer"
+      }
+    ],
+    "sourceSha256": "76f9f0d56a3cf8c03a80905c33ec26a217d5e4d4f1b8366e7c886ac922f99b22"
+  },
+  "@molecule/app-sidebar-layout-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "sidebar chooses longest active path, adds top fragment and switches to drawer"
+      }
+    ],
+    "sourceSha256": "e5a31c7598c59461c406d5a73f3152890b89bd8b3e781fba9082264c27d217b7"
+  },
+  "@molecule/app-sidebar-layout-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "sidebar chooses longest active path, adds top fragment and switches to drawer"
+      }
+    ],
+    "sourceSha256": "72c8e7f4af80173f35b7073a1fb4e3b2d913b68867c6cf7c156868bb679a2b63"
+  },
+  "@molecule/app-sidebar-layout-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "sidebar chooses longest active path, adds top fragment and switches to drawer"
+      }
+    ],
+    "sourceSha256": "ec5331f434ed8a301d931534e62587213926ad754e1c1ce6af426c2cc45f3bd3"
+  },
+  "@molecule/app-sidebar-layout-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "sidebar chooses longest active path, adds top fragment and switches to drawer"
+      }
+    ],
+    "sourceSha256": "0bee6e570ba864b2ca76e2b0f00715fba10cafe028a9b763d2123b1c8a7268ae"
+  },
   "@molecule/app-social-share-buttons-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
@@ -6762,6 +7107,61 @@
       }
     ],
     "sourceSha256": "dc459ad6ea12076365a844894cc09912130a813f6254e776ae1b19cefb92bf7b"
+  },
+  "@molecule/app-top-nav-layout-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "top navigation matches case-insensitive segment boundaries and keeps compact icons accessible"
+      }
+    ],
+    "sourceSha256": "546fbbf991dffa6884f095eff9d009a54a115cd99a00b4bd3f2f4eebb5cdeaaf"
+  },
+  "@molecule/app-top-nav-layout-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "top navigation matches case-insensitive segment boundaries and keeps compact icons accessible"
+      }
+    ],
+    "sourceSha256": "3d80db56bb6c58173ecc954838e7a4c326d642bce771c7721d77cd6fd9890bf0"
+  },
+  "@molecule/app-top-nav-layout-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "top navigation matches case-insensitive segment boundaries and keeps compact icons accessible"
+      }
+    ],
+    "sourceSha256": "0e60347b06f4c91254b6bf350b146e925e5de8f5b83245e8a6167c5a11ebc4aa"
+  },
+  "@molecule/app-top-nav-layout-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "top navigation matches case-insensitive segment boundaries and keeps compact icons accessible"
+      }
+    ],
+    "sourceSha256": "0a8a83c52ee825160dc9fedab2a972742296d67ab76b7a2487157a3f7706c51f"
+  },
+  "@molecule/app-top-nav-layout-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layouts_test.dart",
+        "case": "top navigation matches case-insensitive segment boundaries and keeps compact icons accessible"
+      }
+    ],
+    "sourceSha256": "5b8c83ebc8f86785516178f0bd07bac9b4c6bd9af516f105ecb6801acf7a598c"
   },
   "@molecule/app-tree-view": {
     "status": "verified",
