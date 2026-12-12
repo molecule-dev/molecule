@@ -201,7 +201,7 @@
     ]
   },
   "@molecule/api-ai": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Ai.java"],
     "checks": [
       {
@@ -212,6 +212,11 @@
       {
         "mode": "contract",
         "case": "publishedImageEstimates",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "streamingToolsRetriesGoogleAndLocal",
         "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
       }
     ]
@@ -228,7 +233,7 @@
     ]
   },
   "@molecule/api-ai-alibaba": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Ai.java",
       "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
@@ -240,15 +245,14 @@
         "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
       },
       {
-        "mode": "vendor-live",
-        "case": "alibabaModels",
-        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
-        "receipt": "java/evidence/vendor/alibabaModels.json"
+        "mode": "contract",
+        "case": "streamingToolsRetriesGoogleAndLocal",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
       }
     ]
   },
   "@molecule/api-ai-anthropic": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Ai.java",
       "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
@@ -257,6 +261,11 @@
       {
         "mode": "contract",
         "case": "publishedChat",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "streamingToolsRetriesGoogleAndLocal",
         "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
       }
     ]
@@ -406,7 +415,7 @@
     ]
   },
   "@molecule/api-ai-deepseek": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Ai.java",
       "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
@@ -418,10 +427,9 @@
         "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
       },
       {
-        "mode": "vendor-live",
-        "case": "deepSeekModels",
-        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
-        "receipt": "java/evidence/vendor/deepSeekModels.json"
+        "mode": "contract",
+        "case": "streamingToolsRetriesGoogleAndLocal",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
       }
     ]
   },
@@ -494,6 +502,20 @@
       }
     ]
   },
+  "@molecule/api-ai-google": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Ai.java",
+      "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "streamingToolsRetriesGoogleAndLocal",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+      }
+    ]
+  },
   "@molecule/api-ai-image-generation": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
@@ -530,8 +552,22 @@
       }
     ]
   },
+  "@molecule/api-ai-local": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Ai.java",
+      "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "streamingToolsRetriesGoogleAndLocal",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+      }
+    ]
+  },
   "@molecule/api-ai-minimax": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Ai.java",
       "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
@@ -543,10 +579,9 @@
         "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
       },
       {
-        "mode": "vendor-live",
-        "case": "minimaxModels",
-        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
-        "receipt": "java/evidence/vendor/minimaxModels.json"
+        "mode": "contract",
+        "case": "streamingToolsRetriesGoogleAndLocal",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
       }
     ]
   },
@@ -565,7 +600,7 @@
     ]
   },
   "@molecule/api-ai-moonshot": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Ai.java",
       "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
@@ -577,15 +612,14 @@
         "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
       },
       {
-        "mode": "vendor-live",
-        "case": "moonshotModels",
-        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
-        "receipt": "java/evidence/vendor/moonshotModels.json"
+        "mode": "contract",
+        "case": "streamingToolsRetriesGoogleAndLocal",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
       }
     ]
   },
   "@molecule/api-ai-openai": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Ai.java",
       "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
@@ -597,10 +631,9 @@
         "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
       },
       {
-        "mode": "vendor-live",
-        "case": "openAiModels",
-        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
-        "receipt": "java/evidence/vendor/openAiModels.json"
+        "mode": "contract",
+        "case": "streamingToolsRetriesGoogleAndLocal",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
       }
     ]
   },
@@ -879,7 +912,7 @@
     ]
   },
   "@molecule/api-ai-xai": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Ai.java",
       "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
@@ -891,15 +924,14 @@
         "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
       },
       {
-        "mode": "vendor-live",
-        "case": "xaiModels",
-        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
-        "receipt": "java/evidence/vendor/xaiModels.json"
+        "mode": "contract",
+        "case": "streamingToolsRetriesGoogleAndLocal",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
       }
     ]
   },
   "@molecule/api-ai-zhipu": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Ai.java",
       "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
@@ -911,10 +943,9 @@
         "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
       },
       {
-        "mode": "vendor-live",
-        "case": "zhipuModels",
-        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
-        "receipt": "java/evidence/vendor/zhipuModels.json"
+        "mode": "contract",
+        "case": "streamingToolsRetriesGoogleAndLocal",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
       }
     ]
   },

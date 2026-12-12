@@ -116,6 +116,12 @@ public final class LlmTasks {
         case Ai.Error e ->
             throw new IOException(
                 failure == null ? "AI summarization failed: " + e.message() : failure);
+        case Ai.UsageEvent u -> usage = u.usage();
+        case Ai.ThinkingEvent ignored -> {}
+        case Ai.ToolUse ignored -> {}
+        case Ai.ToolUseStart ignored -> {}
+        case Ai.ToolInputDelta ignored -> {}
+        case Ai.KeepAlive ignored -> {}
       }
     }
     return new Output(text.toString(), usage);

@@ -3,6 +3,7 @@
   "@molecule/api-activity-capture",
   "@molecule/api-agent-run",
   "@molecule/api-agent-transcript",
+  "@molecule/api-ai",
   "@molecule/api-ai-agents",
   "@molecule/api-ai-classification",
   "@molecule/api-ai-decisions",
