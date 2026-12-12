@@ -3749,7 +3749,15 @@
       "source": "packages/api/utilities/rank-score",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "all ranking algorithms agree with npm and the TypeScript source",
+          "path": "elixir/apps/molecule_core/test/ranking_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/ranking.ex"]
     },
     "@molecule/api-rate-limit": {
       "group": "core",
@@ -3904,7 +3912,15 @@
       "source": "packages/api/resources/ai-models",
       "version": "1.26.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "catalog, successors and pricing agree with published model definitions",
+          "path": "elixir/apps/molecule_core/test/models_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/models.ex"]
     },
     "@molecule/api-resource-api-key": {
       "group": "resources",
@@ -4710,7 +4726,15 @@
       "source": "packages/api/utilities/slug",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-database"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "folding, boundaries and collision resolution match npm",
+          "path": "elixir/apps/molecule_core/test/ranking_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/slug.ex"]
     },
     "@molecule/api-sms": {
       "group": "core",
@@ -4760,7 +4784,15 @@
       "source": "packages/api/utilities/spaced-repetition",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "all SM2 grades and intervals agree with published review states",
+          "path": "elixir/apps/molecule_core/test/ranking_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/ranking.ex"]
     },
     "@molecule/api-stack-fingerprint": {
       "group": "utilities",

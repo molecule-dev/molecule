@@ -813,5 +813,49 @@
         "path": "elixir/apps/molecule_core/test/storage_test.exs"
       }
     ]
+  },
+  "@molecule/api-spaced-repetition": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/ranking.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "all SM2 grades and intervals agree with published review states",
+        "path": "elixir/apps/molecule_core/test/ranking_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-rank-score": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/ranking.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "all ranking algorithms agree with npm and the TypeScript source",
+        "path": "elixir/apps/molecule_core/test/ranking_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-slug": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/slug.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "folding, boundaries and collision resolution match npm",
+        "path": "elixir/apps/molecule_core/test/ranking_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-resource-ai-models": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/models.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "catalog, successors and pricing agree with published model definitions",
+        "path": "elixir/apps/molecule_core/test/models_test.exs"
+      }
+    ]
   }
 }
