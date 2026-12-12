@@ -10,6 +10,20 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  BondConfiguration.Registration languageTasks(Environment env) {
+    return registry -> {
+      if (env.getProperty("molecule.ai-translation", "").equals("llm"))
+        Translation.providers(registry).setProvider(new LlmTranslation(registry));
+      if (env.getProperty("molecule.ai-classification.llm", Boolean.class, false))
+        LlmTasks.classifiers(registry).setProvider("llm", new LlmTasks(registry).classifier());
+      if (env.getProperty("molecule.ai-rag.llm", Boolean.class, false))
+        LlmTasks.retrieval(registry).setProvider("llm", new LlmTasks(registry).rag());
+      if (env.getProperty("molecule.ai-summarization.llm", Boolean.class, false))
+        Summarization.providers(registry).setProvider("llm", new LlmSummarizer(registry));
+    };
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.geolocation")
   BondConfiguration.Registration geoFeeds(Environment env) {
     var id = env.getRequiredProperty("molecule.geolocation");
@@ -350,12 +364,12 @@ public class ProviderConfiguration {
   @Bean
   @ConditionalOnProperty(name = "molecule.ai-vector-store")
   @ConditionalOnMissingBean
-  VectorStore vectorStore(Environment env, javax.sql.DataSource source) {
+  VectorStore vectorStore(Environment env, ObjectProvider<javax.sql.DataSource> source) {
     return switch (env.getRequiredProperty("molecule.ai-vector-store")) {
       case "memory" -> new MemoryVectors();
       case "pgvector" ->
           new PgVectors(
-              source,
+              source.getObject(),
               env.getProperty("PGVECTOR_SCHEMA", "public"),
               env.getProperty("PGVECTOR_TABLE_PREFIX", "mol_vectors_"),
               VectorStore.Metric.cosine);

@@ -272,6 +272,25 @@
       }
     ]
   },
+  "@molecule/api-ai-classification-llm": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LlmTasks.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTasks",
+        "path": "java/core/src/test/java/dev/molecule/LlmTasksTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LlmRegistrationTest.java",
+        "case": "selectTasks"
+      }
+    ]
+  },
   "@molecule/api-ai-decisions": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/NamedProviders.java"],
@@ -584,6 +603,25 @@
       }
     ]
   },
+  "@molecule/api-ai-rag-llm": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LlmTasks.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTasks",
+        "path": "java/core/src/test/java/dev/molecule/LlmTasksTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LlmRegistrationTest.java",
+        "case": "selectTasks"
+      }
+    ]
+  },
   "@molecule/api-ai-rag-qa": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/RagQa.java"],
@@ -637,6 +675,25 @@
       }
     ]
   },
+  "@molecule/api-ai-summarization-llm": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LlmSummarizer.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTasks",
+        "path": "java/core/src/test/java/dev/molecule/LlmTasksTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LlmRegistrationTest.java",
+        "case": "selectTasks"
+      }
+    ]
+  },
   "@molecule/api-ai-summarization-molecule": {
     "status": "partial",
     "implementation": [
@@ -659,6 +716,25 @@
         "mode": "contract",
         "case": "publishedProviderAccess",
         "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-llm": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LlmTranslation.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTranslation",
+        "path": "java/core/src/test/java/dev/molecule/LlmTranslationTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LlmRegistrationTest.java",
+        "case": "selectTasks"
       }
     ]
   },
