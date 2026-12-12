@@ -1394,6 +1394,17 @@
       }
     ]
   },
+  "@molecule/api-audio-render": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/render_export_media_utils.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "11-16. Audio/canvas/video render, export-pptx, image-compositor, and wallet-pass match published npm"
+      }
+    ]
+  },
   "@molecule/api-audit": {
     "status": "verified",
     "implementation": [
@@ -1596,6 +1607,17 @@
       {
         "path": "elixir/apps/molecule_core/test/calendars_test.exs",
         "case": "published Microsoft Graph Calendar CRUD, schedule lookup and free-slot computation"
+      }
+    ]
+  },
+  "@molecule/api-canvas-render": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/render_export_media_utils.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "11-16. Audio/canvas/video render, export-pptx, image-compositor, and wallet-pass match published npm"
       }
     ]
   },
@@ -2070,6 +2092,17 @@
       }
     ]
   },
+  "@molecule/api-database-remote": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/formula_git_net_openapi_utils.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "17-23. Database-remote, formula-engine, git-workspace, imap, link-preview, oembed, and openapi match npm"
+      }
+    ]
+  },
   "@molecule/api-database-sqlite": {
     "implementation": [
       "elixir/apps/molecule_core/lib/database.ex",
@@ -2192,6 +2225,17 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-document-text-pdfjs": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/media_doc_image_pdf.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "1-10. Document text, image (jimp/sharp), HLS, PDF (pdfkit/puppeteer), screenshots, templating (handlebars/mjml), and readability match npm"
+      }
+    ]
   },
   "@molecule/api-drug-database": {
     "status": "verified",
@@ -2561,6 +2605,17 @@
       }
     ]
   },
+  "@molecule/api-export-pptx": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/render_export_media_utils.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "11-16. Audio/canvas/video render, export-pptx, image-compositor, and wallet-pass match published npm"
+      }
+    ]
+  },
   "@molecule/api-external-auth": {
     "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"],
     "checks": [
@@ -2677,6 +2732,17 @@
       {
         "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
         "case": "published Amadeus flights, hotels and travel search/pricing parity"
+      }
+    ]
+  },
+  "@molecule/api-formula-engine": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/formula_git_net_openapi_utils.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "17-23. Database-remote, formula-engine, git-workspace, imap, link-preview, oembed, and openapi match npm"
       }
     ]
   },
@@ -2864,6 +2930,17 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-git-workspace": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/formula_git_net_openapi_utils.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "17-23. Database-remote, formula-engine, git-workspace, imap, link-preview, oembed, and openapi match npm"
+      }
+    ]
+  },
   "@molecule/api-hotels": {
     "status": "verified",
     "implementation": [
@@ -2980,6 +3057,28 @@
       }
     ]
   },
+  "@molecule/api-image-compositor": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/render_export_media_utils.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "11-16. Audio/canvas/video render, export-pptx, image-compositor, and wallet-pass match published npm"
+      }
+    ]
+  },
+  "@molecule/api-image-jimp": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/media_doc_image_pdf.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "1-10. Document text, image (jimp/sharp), HLS, PDF (pdfkit/puppeteer), screenshots, templating (handlebars/mjml), and readability match npm"
+      }
+    ]
+  },
   "@molecule/api-image-molecule": {
     "implementation": [
       "elixir/apps/molecule_core/lib/hosted_files.ex",
@@ -2994,6 +3093,28 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-image-sharp": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/media_doc_image_pdf.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "1-10. Document text, image (jimp/sharp), HLS, PDF (pdfkit/puppeteer), screenshots, templating (handlebars/mjml), and readability match npm"
+      }
+    ]
+  },
+  "@molecule/api-imap": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/formula_git_net_openapi_utils.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "17-23. Database-remote, formula-engine, git-workspace, imap, link-preview, oembed, and openapi match npm"
+      }
+    ]
   },
   "@molecule/api-import-export": {
     "status": "verified",
@@ -3152,6 +3273,17 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-link-preview": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/formula_git_net_openapi_utils.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "17-23. Database-remote, formula-engine, git-workspace, imap, link-preview, oembed, and openapi match npm"
+      }
+    ]
   },
   "@molecule/api-locales-ai": {
     "status": "verified",
@@ -3765,6 +3897,17 @@
         "mode": "contract",
         "case": "published media-streaming core dispatch, replacement, optional arguments and failures",
         "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-media-streaming-hls": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/media_doc_image_pdf.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "1-10. Document text, image (jimp/sharp), HLS, PDF (pdfkit/puppeteer), screenshots, templating (handlebars/mjml), and readability match npm"
       }
     ]
   },
@@ -4412,6 +4555,28 @@
       }
     ]
   },
+  "@molecule/api-oembed": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/formula_git_net_openapi_utils.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "17-23. Database-remote, formula-engine, git-workspace, imap, link-preview, oembed, and openapi match npm"
+      }
+    ]
+  },
+  "@molecule/api-openapi": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/formula_git_net_openapi_utils.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "17-23. Database-remote, formula-engine, git-workspace, imap, link-preview, oembed, and openapi match npm"
+      }
+    ]
+  },
   "@molecule/api-paracrine": {
     "status": "verified",
     "implementation": [
@@ -4589,6 +4754,28 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-pdf-pdfkit": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/media_doc_image_pdf.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "1-10. Document text, image (jimp/sharp), HLS, PDF (pdfkit/puppeteer), screenshots, templating (handlebars/mjml), and readability match npm"
+      }
+    ]
+  },
+  "@molecule/api-pdf-puppeteer": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/media_doc_image_pdf.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "1-10. Document text, image (jimp/sharp), HLS, PDF (pdfkit/puppeteer), screenshots, templating (handlebars/mjml), and readability match npm"
+      }
+    ]
   },
   "@molecule/api-permissions": {
     "status": "verified",
@@ -5466,6 +5653,17 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-screenshots-puppeteer": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/media_doc_image_pdf.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "1-10. Document text, image (jimp/sharp), HLS, PDF (pdfkit/puppeteer), screenshots, templating (handlebars/mjml), and readability match npm"
+      }
+    ]
+  },
   "@molecule/api-search": {
     "implementation": [
       "elixir/apps/molecule_core/lib/search.ex",
@@ -5879,6 +6077,28 @@
       }
     ]
   },
+  "@molecule/api-templating-handlebars": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/media_doc_image_pdf.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "1-10. Document text, image (jimp/sharp), HLS, PDF (pdfkit/puppeteer), screenshots, templating (handlebars/mjml), and readability match npm"
+      }
+    ]
+  },
+  "@molecule/api-templating-mjml": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/media_doc_image_pdf.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "1-10. Document text, image (jimp/sharp), HLS, PDF (pdfkit/puppeteer), screenshots, templating (handlebars/mjml), and readability match npm"
+      }
+    ]
+  },
   "@molecule/api-testing": {
     "status": "verified",
     "implementation": ["elixir/apps/molecule_core/lib/deploy_staging_testing.ex"],
@@ -6166,6 +6386,17 @@
       }
     ]
   },
+  "@molecule/api-video-render": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/render_export_media_utils.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "11-16. Audio/canvas/video render, export-pptx, image-compositor, and wallet-pass match published npm"
+      }
+    ]
+  },
   "@molecule/api-video-rooms": {
     "status": "verified",
     "implementation": [
@@ -6198,6 +6429,17 @@
       {
         "path": "elixir/apps/molecule_core/test/travel_shipping_video_wearable_misc_test.exs",
         "case": "published Zoom meetings, Daily.co rooms and LiveKit rooms/JWT tokens"
+      }
+    ]
+  },
+  "@molecule/api-wallet-pass": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/render_export_media_utils.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "11-16. Audio/canvas/video render, export-pptx, image-compositor, and wallet-pass match published npm"
       }
     ]
   },
@@ -6306,6 +6548,17 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-web-content-readability": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/media_doc_image_pdf.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/wave_e_media_utils_test.exs",
+        "case": "1-10. Document text, image (jimp/sharp), HLS, PDF (pdfkit/puppeteer), screenshots, templating (handlebars/mjml), and readability match npm"
+      }
+    ]
   },
   "@molecule/api-web-search": {
     "status": "verified",
