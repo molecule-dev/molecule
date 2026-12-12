@@ -645,5 +645,291 @@
         "case": "AnthropicTest#test_chat"
       }
     ]
+  },
+  "@molecule/api-calendar": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/calendar.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_calendar"
+      }
+    ]
+  },
+  "@molecule/api-compliance": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/compliance.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_compliance"
+      }
+    ]
+  },
+  "@molecule/api-crypto-prices": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/crypto_prices.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_crypto_prices"
+      }
+    ]
+  },
+  "@molecule/api-drug-database": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/drug_database.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_drug_database"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/equity_prices.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_equity_prices"
+      }
+    ]
+  },
+  "@molecule/api-feature-flags": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/feature_flags.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_feature_flags"
+      }
+    ]
+  },
+  "@molecule/api-flights": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/flights.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_flights"
+      }
+    ]
+  },
+  "@molecule/api-fx-rates": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/fx_rates.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_fx_rates"
+      }
+    ]
+  },
+  "@molecule/api-hotels": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/hotels.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_hotels"
+      }
+    ]
+  },
+  "@molecule/api-import-export": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/import_export.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_import_export"
+      }
+    ]
+  },
+  "@molecule/api-kyc": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/kyc.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_kyc"
+      }
+    ]
+  },
+  "@molecule/api-media-streaming": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/media_streaming.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_media_streaming"
+      }
+    ]
+  },
+  "@molecule/api-nutrition-database": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/nutrition_database.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_nutrition_database"
+      }
+    ]
+  },
+  "@molecule/api-oauth-client": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/oauth_client.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_oauth_client"
+      }
+    ]
+  },
+  "@molecule/api-permissions": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/permissions.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_permissions"
+      }
+    ]
+  },
+  "@molecule/api-screenshots": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/screenshots.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_screenshots"
+      }
+    ]
+  },
+  "@molecule/api-travel": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/travel.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_travel"
+      }
+    ]
+  },
+  "@molecule/api-weather": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/weather.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_weather"
+      }
+    ]
+  },
+  "@molecule/api-workflow": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/workflow.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_workflow"
+      }
+    ]
+  },
+  "@molecule/api-ai-xai": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/chat.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/chat_test.rb",
+        "case": "ChatTest#test_xai"
+      }
+    ]
+  },
+  "@molecule/api-ai-alibaba": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/chat.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/chat_test.rb",
+        "case": "ChatTest#test_alibaba"
+      }
+    ]
+  },
+  "@molecule/api-ai-deepseek": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/chat.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/chat_test.rb",
+        "case": "ChatTest#test_deepseek"
+      }
+    ]
+  },
+  "@molecule/api-ai-moonshot": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/chat.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/chat_test.rb",
+        "case": "ChatTest#test_moonshot"
+      }
+    ]
+  },
+  "@molecule/api-ai-openai": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/chat.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/chat_test.rb",
+        "case": "ChatTest#test_openai"
+      }
+    ]
+  },
+  "@molecule/api-ai-zhipu": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/chat.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/chat_test.rb",
+        "case": "ChatTest#test_zhipu"
+      }
+    ]
+  },
+  "@molecule/api-ai-minimax": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/chat.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/chat_test.rb",
+        "case": "ChatTest#test_minimax"
+      }
+    ]
   }
 }

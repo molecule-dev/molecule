@@ -3,6 +3,7 @@
 require_relative 'providers/cache'
 require_relative 'providers/memory_cache'
 require_relative 'providers/anthropic'
+require_relative 'providers/chat'
 require_relative 'providers/queue'
 require_relative 'providers/analytics'
 require_relative 'providers/secrets'
@@ -28,7 +29,7 @@ module Molecule
       'emails-mailgun' => [:email, -> { Mailgun.new }],
       'secrets-env' => [:secrets, -> { Environment.new }],
       'secrets-doppler' => [:secrets, -> { Doppler.new }]
-    }.freeze
+    }.merge(Chat::VENDORS.keys.to_h { |name| ["ai-#{name}", [:ai, -> { Chat.new(name) }]] }).freeze
 
     def self.install(packages)
       packages.each do |package|

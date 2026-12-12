@@ -1,0 +1,85 @@
+# frozen_string_literal: true
+
+require 'minitest/autorun'
+require 'open3'
+require_relative '../lib/molecule'
+
+class CoreTest < Minitest::Test
+  output, status = Open3.capture2('node', File.join(__dir__, 'reference/core.mjs'))
+  raise 'Cannot load published provider interfaces' unless status.success?
+
+  JSON.parse(output).each do |name, trace|
+    define_method("test_#{name.tr('-', '_')}") do
+      require_relative "../lib/molecule/core/#{name.tr('-', '_')}"
+      core = Molecule.const_get(name.split('-').map(&:capitalize).join)
+      check_missing(name, core, trace)
+      check_calls(name, core, trace)
+      check_replacement(name, core, trace)
+    ensure
+      Molecule::Bond.unexpect_bond(name)
+      Molecule::Bond.unbond(name)
+    end
+  end
+
+  private
+
+  def check_missing(name, core, trace)
+    assert_equal trace.fetch('before'), core.provider?
+    error = assert_raises(Molecule::Bond::ConfigurationError) { core.provider }
+    assert_equal trace.fetch('error'), error.message
+    assert_nil core.get_optional_provider if trace.key?('optional')
+    check_expectations(name, trace)
+  end
+
+  def check_expectations(name, trace)
+    if trace.fetch('required')
+      problem = assert_raises(Molecule::Bond::ConfigurationError) { Molecule::Bond.validate_bonds }
+      assert_includes problem.message, name
+    else
+      assert_nil Molecule::Bond.validate_bonds
+    end
+  end
+
+  def check_calls(name, core, trace)
+    calls = trace.fetch('calls')
+    refute_empty calls
+    instance = recorder(calls)
+    core.provider = instance
+    assert_equal trace.fetch('installed'), Molecule::Bond.get(name).equal?(instance) && core.provider.equal?(instance)
+    check_operations(core, calls)
+  end
+
+  def check_operations(core, calls)
+    calls.each do |call|
+      result = core.public_send(ruby_method(call.fetch('key')), *call.fetch('args'))
+      assert_equal call.fetch('result'), result
+    end
+  end
+
+  def recorder(calls)
+    instance = Object.new
+    calls.each do |call|
+      key = call.fetch('key')
+      instance.define_singleton_method(ruby_method(key, provider: true)) do |*args|
+        { 'operation' => key, 'received' => args }
+      end
+    end
+    instance
+  end
+
+  def ruby_method(key, provider: false)
+    return 'enabled?' if key == 'isEnabled'
+    return 'save_flag' if key == 'setFlag' && !provider
+    return 'all_flags' if key == 'getAllFlags' && !provider
+
+    key.gsub(/([a-z0-9])([A-Z])/, '\1_\2').downcase
+  end
+
+  def check_replacement(name, core, trace)
+    original = core.provider
+    Molecule::Bond.bond(name, Object.new)
+    assert_equal trace.fetch('replaced'), !original.equal?(core.provider)
+    core.provider = nil
+    assert_equal trace.fetch('reset'), core.provider?
+  end
+end
