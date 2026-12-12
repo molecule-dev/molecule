@@ -1,23 +1,17 @@
 # frozen_string_literal: true
 
-require 'bcrypt'
-require 'digest'
+require_relative '../providers/passwords'
+require_relative 'account_validation'
 
 module Molecule
-  # Hash a fixed-size digest so bcrypt never truncates the end of long passwords.
-  class Passwords
-    def hash_password(value)
-      BCrypt::Password.create(Digest::SHA256.hexdigest(value)).to_s
-    end
-
-    def matches?(digest, value)
-      digest ||= (@dummy ||= hash_password(SecureRandom.hex(32)))
-      BCrypt::Password.new(digest) == Digest::SHA256.hexdigest(value)
-    end
-  end
-
   # Account operations are restricted to the authenticated session owner.
   class UsersController < BaseController
+    include AccountValidation
+
+    rescue_from Passwords::TooLong do
+      fail_with('passwordTooLong')
+    end
+
     skip_before_action :authenticate, only: %i[create login]
     before_action :check_owner, only: %i[show update password destroy]
     before_action :limit_attempts, only: %i[create login password]
@@ -101,28 +95,6 @@ module Molecule
       return if identifier.empty?
 
       database.users.find_by(email: identifier.downcase) || database.users.find_by(username: identifier)
-    end
-
-    def validate_signup
-      return fail_with('usernameRequired') unless username
-
-      validate_identifiers
-      validate_password(params[:password], 'passwordRequired') unless performed?
-    end
-
-    def validate_identifiers
-      if params[:username].present? && !username.match?(/\A[A-Za-z0-9][A-Za-z0-9_.-]*\z/)
-        return fail_with('usernameInvalid')
-      end
-
-      fail_with('emailInvalid') if email && !email.match?(/\A[^\s@]+@[^\s@]+\.[^\s@]+\z/)
-    end
-
-    def validate_password(value, required)
-      return fail_with(required) unless value.is_a?(String) && !value.empty?
-      return fail_with('passwordTooShort') if value.length < 8
-
-      fail_with('passwordTooLong') if value.length > 1024
     end
 
     def change_password

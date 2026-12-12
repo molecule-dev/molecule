@@ -1399,5 +1399,53 @@
         "case": "ServiceInterfacesTest#test_activity"
       }
     ]
+  },
+  "@molecule/api-password": {
+    "status": "verified",
+    "implementation": ["lib/molecule/password.rb", "lib/molecule/providers/passwords.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/passwords_test.rb",
+        "case": "PasswordsTest#test_facade"
+      }
+    ]
+  },
+  "@molecule/api-password-bcrypt": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/passwords.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/passwords_test.rb",
+        "case": "PasswordsTest#test_facade"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/passwords_test.rb",
+        "case": "PasswordsTest#test_bcrypt"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/passwords_test.rb",
+        "case": "PasswordsTest#test_bcrypt_comparison"
+      }
+    ]
+  },
+  "@molecule/api-password-scrypt": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/passwords.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/passwords_test.rb",
+        "case": "PasswordsTest#test_facade"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/passwords_test.rb",
+        "case": "PasswordsTest#test_scrypt"
+      }
+    ]
   }
 }

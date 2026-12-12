@@ -54,6 +54,14 @@ class RailsTest < Minitest::Test
     @cookie = @cookie.split(';').first
   end
 
+  def test_bcrypt_utf8_limit
+    result = send_json('POST', '/users', email: 'user@example.test', password: 'é' * 37)
+    assert_equal 400, result.status
+    assert_equal 'user.error.passwordTooLong', JSON.parse(result.body).fetch('errorKey')
+    assert_nil result['set-cookie']
+    signup
+  end
+
   def test_cookie_and_logout
     signup
     result = send_json('GET', '/users/me')

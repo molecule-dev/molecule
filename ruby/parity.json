@@ -1937,7 +1937,7 @@
     "version": "1.1.3",
     "sha256": "7aae8c790999b32b60981e073a85648a634e8c2f3044e4839003d96577f5a55d",
     "dependencies": ["@molecule/api-analytics", "@molecule/api-password"],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-password-scrypt": {
     "group": "bonds",
@@ -1945,7 +1945,7 @@
     "version": "1.0.0",
     "sha256": "ab44ecd3d8cac5085f5f78b98d00ef54b619ae9a6b2ff8503b22c16ca6fb0970",
     "dependencies": ["@molecule/api-password"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-payments-apple": {
     "group": "bonds",
@@ -3234,7 +3234,7 @@
     "version": "1.0.5",
     "sha256": "0463a2adbacfe3831af4e21d96995794630f85bc38c298b5d8a05e0b3db693ed",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-payments": {
     "group": "core",
