@@ -446,7 +446,15 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedPromptsAndStreamingResponses",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/PipelineTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/AiPipelines.cs"]
     },
     "@molecule/api-ai-email-composer": {
       "group": "ai",
@@ -459,7 +467,15 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedPromptsAndStreamingResponses",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/PipelineTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/AiPipelines.cs"]
     },
     "@molecule/api-ai-embeddings": {
       "group": "core",
@@ -580,7 +596,15 @@
       "version": "1.0.3",
       "sourceSha256": "739f4acaf54a42fde44b9edf1556aef44010c01edc811b7d1ae99936e50afe00",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-image-generation"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedImageOutcomesAndPromptEnhancement",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ImagePipelineTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ImagePipeline.cs"]
     },
     "@molecule/api-ai-image-generation-stability": {
       "group": "bonds",
@@ -644,7 +668,18 @@
         "@molecule/api-logger",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedModerationPolicyAndAudit",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ModerationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/AiPipelines.cs",
+        "csharp/Molecule.Core/Moderation.cs"
+      ]
     },
     "@molecule/api-ai-moonshot": {
       "group": "bonds",
@@ -694,7 +729,15 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedPromptsAndStreamingResponses",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/PipelineTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/AiPipelines.cs"]
     },
     "@molecule/api-ai-rag": {
       "group": "core",
@@ -744,7 +787,15 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedChunkingAndLiveRetrieval",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/RagTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/AiPipelines.cs", "csharp/Molecule.Core/Rag.cs"]
     },
     "@molecule/api-ai-speech": {
       "group": "core",
@@ -1052,7 +1103,18 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedSafeConditionsAndSteps",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/WorkflowTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/WorkflowEngine.cs",
+        "csharp/Molecule.Core/WorkflowCondition.cs"
+      ]
     },
     "@molecule/api-ai-xai": {
       "group": "bonds",
@@ -2605,7 +2667,15 @@
       "version": "1.0.6",
       "sourceSha256": "f38e221f0c262086164d14dc324979c611362a58ba9c1db1799893284077efa9",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedClientRequestsAndFailures",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/HttpTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/HttpApi.cs"]
     },
     "@molecule/api-http-axios": {
       "group": "bonds",

@@ -42,7 +42,7 @@ public static class ValidationMiddleware
       throw new SchemaException(new ValidationIssue("id", "Invalid UUID", "invalid_format"));
     return new JsonObject { ["id"] = id.DeepClone() };
   }
-  private static double Number(JsonNode? value)
+  internal static double Number(JsonNode? value)
   {
     if (value == null) return 0;
     if (value is JsonArray array) return array.Count switch { 0 => 0, 1 => Kind(array[0]) == "boolean" ? double.NaN : Number(array[0]), _ => double.NaN };

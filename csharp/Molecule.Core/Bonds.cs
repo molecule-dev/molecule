@@ -50,7 +50,12 @@ public static class BondServices
     services.AddSingleton<Passwords>();
     services.AddSingleton<Config>();
     services.AddSingleton<ChatProviders>();
+    services.AddSingleton<AiPipelines>();
+    services.AddSingleton<ImagePipeline>();
     services.AddSingleton<HttpParsers>();
+    services.AddHttpClient("molecule-http").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false });
+    services.AddHttpClient("molecule-http-manual").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
+    services.AddSingleton<HttpApi>();
     services.AddSingleton(sp => new Bonds(sp.GetServices<Registration>()
         .Select(r => (r.Key, r.Provider))));
     return services;

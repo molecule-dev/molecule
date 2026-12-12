@@ -123,6 +123,28 @@
     "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"],
     "status": "partial"
   },
+  "@molecule/api-ai-document-extraction": {
+    "checks": [
+      {
+        "case": "PublishedPromptsAndStreamingResponses",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/PipelineTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/AiPipelines.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-email-composer": {
+    "checks": [
+      {
+        "case": "PublishedPromptsAndStreamingResponses",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/PipelineTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/AiPipelines.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-embeddings": {
     "checks": [
       {
@@ -145,6 +167,17 @@
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-image-generation-pipeline": {
+    "checks": [
+      {
+        "case": "PublishedImageOutcomesAndPromptEnhancement",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ImagePipelineTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ImagePipeline.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-minimax": {
     "checks": [
       {
@@ -155,6 +188,17 @@
     ],
     "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"],
     "status": "partial"
+  },
+  "@molecule/api-ai-moderation-pipeline": {
+    "checks": [
+      {
+        "case": "PublishedModerationPolicyAndAudit",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ModerationTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/AiPipelines.cs", "csharp/Molecule.Core/Moderation.cs"],
+    "status": "verified"
   },
   "@molecule/api-ai-moonshot": {
     "checks": [
@@ -178,6 +222,17 @@
     "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"],
     "status": "partial"
   },
+  "@molecule/api-ai-quiz-generation": {
+    "checks": [
+      {
+        "case": "PublishedPromptsAndStreamingResponses",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/PipelineTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/AiPipelines.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-rag": {
     "checks": [
       {
@@ -187,6 +242,17 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-rag-qa": {
+    "checks": [
+      {
+        "case": "PublishedChunkingAndLiveRetrieval",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/RagTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/AiPipelines.cs", "csharp/Molecule.Core/Rag.cs"],
     "status": "verified"
   },
   "@molecule/api-ai-speech": {
@@ -254,6 +320,20 @@
     ],
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
+  },
+  "@molecule/api-ai-workflow-engine": {
+    "checks": [
+      {
+        "case": "PublishedSafeConditionsAndSteps",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/WorkflowTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/WorkflowEngine.cs",
+      "csharp/Molecule.Core/WorkflowCondition.cs"
+    ],
+    "status": "partial"
   },
   "@molecule/api-ai-xai": {
     "checks": [
@@ -666,6 +746,17 @@
       "csharp/Molecule.Core/Delegates.g.cs",
       "csharp/Molecule.Core/ProviderFacade.cs"
     ],
+    "status": "verified"
+  },
+  "@molecule/api-http": {
+    "checks": [
+      {
+        "case": "PublishedClientRequestsAndFailures",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HttpTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/HttpApi.cs"],
     "status": "verified"
   },
   "@molecule/api-instance-leadership": {
