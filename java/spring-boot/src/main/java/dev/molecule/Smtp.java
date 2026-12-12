@@ -236,7 +236,8 @@ public final class Smtp {
       else part.setText(Objects.toString(input.text(), ""), "UTF-8", "plain");
     }
 
-    private MimeMessage compose(Message input) throws MessagingException, IOException {
+    static MimeMessage compose(Session session, Message input)
+        throws MessagingException, IOException {
       var m = new MimeMessage(session);
       m.setFrom(new InternetAddress(checked(input.from()), true));
       recipients(m, jakarta.mail.Message.RecipientType.TO, input.to());
@@ -289,7 +290,7 @@ public final class Smtp {
     public Result sendMail(Message message) throws Error {
       try (var t = open()) {
         try {
-          var m = compose(message);
+          var m = compose(session, message);
           var recipients = m.getAllRecipients();
           try {
             t.sendMessage(m, recipients);

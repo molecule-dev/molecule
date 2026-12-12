@@ -2795,7 +2795,18 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedForms",
+          "path": "java/spring-boot/src/test/java/dev/molecule/MailgunTest.java"
+        }
+      ],
+      "implementation": [
+        "java/spring-boot/src/main/java/dev/molecule/Mailgun.java",
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+      ]
     },
     "@molecule/api-emails-resend": {
       "group": "bonds",
@@ -2813,11 +2824,17 @@
           "mode": "contract",
           "case": "providerRequests",
           "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedDeliveries",
+          "path": "java/spring-boot/src/test/java/dev/molecule/EmailHttpTest.java"
         }
       ],
       "implementation": [
         "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
-        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+        "java/spring-boot/src/main/java/dev/molecule/EmailHttp.java"
       ]
     },
     "@molecule/api-emails-sendgrid": {
@@ -2836,11 +2853,17 @@
           "mode": "contract",
           "case": "providerRequests",
           "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedDeliveries",
+          "path": "java/spring-boot/src/test/java/dev/molecule/EmailHttpTest.java"
         }
       ],
       "implementation": [
         "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
-        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+        "java/spring-boot/src/main/java/dev/molecule/EmailHttp.java"
       ]
     },
     "@molecule/api-emails-sendmail": {
@@ -2848,7 +2871,19 @@
       "source": "packages/api/bonds/emails/sendmail",
       "version": "1.0.12",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-emails"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedQueue",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SendmailTest.java"
+        }
+      ],
+      "implementation": [
+        "java/spring-boot/src/main/java/dev/molecule/Sendmail.java",
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+        "java/spring-boot/src/main/java/dev/molecule/EmailMime.java"
+      ]
     },
     "@molecule/api-emails-ses": {
       "group": "bonds",
@@ -2861,7 +2896,19 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedEnvelopes",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SesEmailTest.java"
+        }
+      ],
+      "implementation": [
+        "java/spring-boot/src/main/java/dev/molecule/SesEmail.java",
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+        "java/spring-boot/src/main/java/dev/molecule/EmailMime.java"
+      ]
     },
     "@molecule/api-encryption": {
       "group": "core",

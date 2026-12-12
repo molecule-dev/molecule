@@ -52,7 +52,7 @@ Inject `BondRegistry` and call `registry.require("clock", Clock.class)` from Jav
 | `molecule.secrets`                       | `env` or `doppler`                                                                      |
 | `molecule.sms`                           | `capture`, `twilio` or `vonage`                                                         |
 | `molecule.feature-flags`                 | `database`                                                                              |
-| `molecule.emails`                        | `capture`, `sendgrid` or `resend`                                                       |
+| `molecule.emails`                        | `capture`, `sendgrid`, `resend`, `mailgun`, `sendmail` or `ses`                         |
 | `molecule.analytics`                     | `mixpanel` or `posthog`                                                                 |
 | `molecule.search`                        | `meilisearch` or `typesense`                                                            |
 | `molecule.ai`                            | `alibaba`, `anthropic`, `deepseek`, `minimax`, `moonshot`, `openai`, `xai` or `zhipu`   |
@@ -199,3 +199,13 @@ Select `molecule.channel` from `capture`, `discord`, `messenger`, `slack`, `tele
 | WhatsApp  | `CHANNEL_WHATSAPP_ACCESS_TOKEN`, `CHANNEL_WHATSAPP_PHONE_NUMBER_ID`, `CHANNEL_WHATSAPP_APP_SECRET` |
 
 The contract tests use synthetic messages, temporary keys and simulated HTTP responses. They do not deliver messages to real recipients.
+
+## Email delivery
+
+Choose the provider with `molecule.emails` and inject the `Emails` service. Applications may replace the configured transport with an `Emails.Transport` bean.
+
+- `sendgrid` reads `SENDGRID_API_KEY`. Set `SENDGRID_TEST_MODE=true` to request sandbox delivery.
+- `resend` reads `RESEND_API_KEY` and falls back to `RESEND_FROM` for the sender. Both JSON adapters accept in-memory attachments via `ByteArrayInputStream`.
+- `mailgun` reads `MAILGUN_DOMAIN` and `MAILGUN_API_KEY`. Sandbox domains and `MAILGUN_TEST_MODE=true` request test mode. This adapter reports a rejected sandbox request as an error even when the TypeScript adapter synthesizes a successful result.
+- `sendmail` invokes `SENDMAIL_PATH` or `/usr/sbin/sendmail` directly. Configure a trusted absolute path. The message includes blind recipients in its delivery envelope and omits the Bcc header.
+- `ses` uses the AWS SDK credential chain and `AWS_SES_REGION`, which defaults to `us-east-1`. The tests use temporary loopback endpoints and fixture credentials. They do not send mail through an AWS account.

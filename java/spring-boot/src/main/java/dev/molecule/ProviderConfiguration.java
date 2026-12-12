@@ -10,6 +10,13 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.emails", havingValue = "ses")
+  @ConditionalOnMissingBean(Emails.Transport.class)
+  SesEmail sesEmail(Environment env) {
+    return new SesEmail(env::getProperty);
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.link-preview", havingValue = "true")
   @ConditionalOnMissingBean(LinkPreview.class)
   LinkPreview linkPreview() {
@@ -665,7 +672,11 @@ public class ProviderConfiguration {
         provider =
             selection.equals("capture")
                 ? capture.email(null)
-                : RemoteBonds.emails(selection, env, http);
+                : selection.equals("mailgun")
+                    ? new Mailgun(env::getProperty)
+                    : selection.equals("sendmail")
+                        ? new Sendmail(env.getProperty("SENDMAIL_PATH"))
+                        : new EmailHttp(selection, env::getProperty, registry);
       if (provider != null) {
         registry.bond("email", provider);
         registry.bond("emails", provider);

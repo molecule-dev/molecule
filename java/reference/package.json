@@ -338,7 +338,12 @@
     "@molecule/api-channel-whatsapp": "1.0.6",
     "@molecule/api-text-provenance-overlap": "1.0.2",
     "@molecule/api-link-preview": "1.0.6",
-    "@molecule/api-oembed": "1.0.6"
+    "@molecule/api-oembed": "1.0.6",
+    "@molecule/api-emails-resend": "1.0.6",
+    "@molecule/api-emails-sendgrid": "1.0.9",
+    "@molecule/api-emails-sendmail": "1.0.12",
+    "@molecule/api-emails-mailgun": "1.0.12",
+    "@molecule/api-emails-ses": "1.0.12"
   },
   "devDependencies": {
     "typescript": "6.0.3"

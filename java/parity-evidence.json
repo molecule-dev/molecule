@@ -1546,17 +1546,37 @@
       }
     ]
   },
+  "@molecule/api-emails-mailgun": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/Mailgun.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedForms",
+        "path": "java/spring-boot/src/test/java/dev/molecule/MailgunTest.java"
+      }
+    ]
+  },
   "@molecule/api-emails-resend": {
     "status": "partial",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
-      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+      "java/spring-boot/src/main/java/dev/molecule/EmailHttp.java"
     ],
     "checks": [
       {
         "mode": "contract",
         "case": "providerRequests",
         "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedDeliveries",
+        "path": "java/spring-boot/src/test/java/dev/molecule/EmailHttpTest.java"
       }
     ]
   },
@@ -1564,13 +1584,49 @@
     "status": "partial",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
-      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+      "java/spring-boot/src/main/java/dev/molecule/EmailHttp.java"
     ],
     "checks": [
       {
         "mode": "contract",
         "case": "providerRequests",
         "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedDeliveries",
+        "path": "java/spring-boot/src/test/java/dev/molecule/EmailHttpTest.java"
+      }
+    ]
+  },
+  "@molecule/api-emails-sendmail": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/Sendmail.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+      "java/spring-boot/src/main/java/dev/molecule/EmailMime.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedQueue",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SendmailTest.java"
+      }
+    ]
+  },
+  "@molecule/api-emails-ses": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/SesEmail.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+      "java/spring-boot/src/main/java/dev/molecule/EmailMime.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedEnvelopes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SesEmailTest.java"
       }
     ]
   },
