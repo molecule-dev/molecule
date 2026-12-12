@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-deploy-rollout-sandbox",
+  "description": "Sandbox provider bond for the deploy-rollout core",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "guzzlehttp/guzzle": "^7.9 || ^8.0",
+    "molecule/api-code-sandbox": "^0.1",
+    "molecule/api-deploy-rollout": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

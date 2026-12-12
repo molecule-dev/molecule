@@ -25,6 +25,7 @@ use Molecule\Core\DataStore;
 use Molecule\Core\GitProvider;
 use Molecule\Core\Jwt;
 use Molecule\Core\Logger;
+use Molecule\Core\ModelHosting;
 use Molecule\Core\ProjectArchive;
 use Molecule\Core\StreamEncryption;
 use Molecule\Core\UploadStorage;
@@ -46,6 +47,8 @@ use Molecule\Middleware\NestCookies;
 use Molecule\Middleware\NestCors;
 use Molecule\Middleware\RequestAnalytics;
 use Molecule\Middleware\RequestLogging;
+use Molecule\Realtime\SocketIoProvider;
+use Molecule\Realtime\YjsProvider;
 use Molecule\Weather\OpenMeteo;
 use Molecule\Weather\OpenWeather;
 
@@ -93,6 +96,10 @@ final class ProviderServiceProvider extends ServiceProvider
                     'sqlite' => new SqliteArchive($resolve),
                     'postgresql' => new PostgresqlArchive($resolve),
                     'mysql' => new MysqlArchive($resolve),
+                    'd1' => new D1Archive($resolve),
+                    'duckdb' => new DuckdbArchive($resolve),
+                    'motherduck' => new MotherduckArchive($resolve),
+                    'pglite' => new PgliteArchive($resolve),
                     default => throw new \LogicException("Unknown external state provider $kind"),
                 };
                 $this->app->make(ProjectArchive::class)->setExternalStateProvider($archive);
@@ -210,6 +217,41 @@ final class ProviderServiceProvider extends ServiceProvider
 
                 continue;
             }
+            $modelHost = match ($package) {
+                '@molecule/api-model-hosting-cloud-run' => ['cloud-run', new CloudRunModelHosting],
+                '@molecule/api-model-hosting-docker' => ['docker', new DockerModelHosting],
+                '@molecule/api-model-hosting-koyeb' => ['koyeb', new KoyebModelHosting],
+                '@molecule/api-model-hosting-modal' => ['modal', new ModalModelHosting],
+                '@molecule/api-model-hosting-runpod' => ['runpod', new RunPodModelHosting],
+                default => null,
+            };
+            if ($modelHost !== null) {
+                [$mhName, $mhProvider] = $modelHost;
+                $this->app->make(ModelHosting::class)->setProvider($mhName, $mhProvider);
+                $this->app->instance('molecule.model-hosting.'.$mhName, $mhProvider);
+                $this->app->instance($mhProvider::class, $mhProvider);
+
+                continue;
+            }
+            if ($package === '@molecule/api-deploy-target-s3') {
+                $s3Target = new S3DeployTarget;
+                $bonds->bond('deploy-target', 's3', $s3Target);
+                $this->app->instance('molecule.deploy-target.s3', $s3Target);
+                $this->app->instance(S3DeployTarget::class, $s3Target);
+
+                continue;
+            }
+            if ($package === '@molecule/api-database-d1') {
+                $d1Cfg = $this->app->make('config')->get('database.d1');
+                if (is_array($d1Cfg) && isset($d1Cfg['database'])) {
+                    $d1 = new D1Store($d1Cfg);
+                    $bonds->bond('datastore', $d1);
+                    $this->app->instance('molecule.datastore', $d1);
+                    $this->app->instance(D1Store::class, $d1);
+                }
+
+                continue;
+            }
             if ($package === '@molecule/api-wearable-fitbit' || $package === '@molecule/api-wearable-oura') {
                 $wearableKey = $package === '@molecule/api-wearable-fitbit' ? 'fitbit' : 'oura';
                 $wearableCfg = $this->app->make('config')->get('wearable.'.$wearableKey);
@@ -225,6 +267,33 @@ final class ProviderServiceProvider extends ServiceProvider
                 continue;
             }
             $binding = match ($package) {
+                '@molecule/api-code-sandbox-docker' => ['code-sandbox', new DockerCodeSandbox([], null, $bonds)],
+                '@molecule/api-code-sandbox-e2b' => ['code-sandbox', new E2bCodeSandbox([], null, null, $bonds)],
+                '@molecule/api-code-sandbox-flyio' => ['code-sandbox', new FlyioCodeSandbox([], null, null, null, $bonds)],
+                '@molecule/api-code-sandbox-flyio-sprites' => ['code-sandbox', new FlyioSpritesCodeSandbox([], null, null, $bonds)],
+                '@molecule/api-cron-bullmq' => ['cron', new BullMQCron([], $bonds)],
+                '@molecule/api-cron-node-cron' => ['cron', new NodeCron([], $bonds)],
+                '@molecule/api-database-duckdb' => ['datastore', new DuckdbStore],
+                '@molecule/api-database-motherduck' => ['datastore', new MotherduckStore],
+                '@molecule/api-database-pglite' => ['datastore', new PgliteStore],
+                '@molecule/api-deploy-rollout-default' => ['deploy-rollout', new DefaultDeployRollout],
+                '@molecule/api-document-text-pdfjs' => ['document-text', new PdfjsDocumentText],
+                '@molecule/api-http-relay' => ['http-client', new RelayClient],
+                '@molecule/api-image-jimp' => ['image', new JimpImage],
+                '@molecule/api-image-sharp' => ['image', new SharpImage],
+                '@molecule/api-media-streaming-hls' => ['media-streaming', new HlsStreaming],
+                '@molecule/api-ocr-teleocr' => ['ocr', $this->app->make(TeleOcr::class)],
+                '@molecule/api-ocr-tesseract' => ['ocr', new TesseractOcr],
+                '@molecule/api-pdf-pdfkit' => ['pdf', new PdfKitProvider],
+                '@molecule/api-pdf-puppeteer' => ['pdf', new PuppeteerPdf],
+                '@molecule/api-project-archive-object-storage' => ['project-archive', new ObjectStorageProjectArchive([], $bonds)],
+                '@molecule/api-realtime-socketio' => ['realtime', new SocketIoProvider([], $bonds)],
+                '@molecule/api-realtime-yjs' => ['realtime', new YjsProvider],
+                '@molecule/api-screenshots-puppeteer' => ['screenshots', new PuppeteerScreenshots],
+                '@molecule/api-search-elasticsearch' => ['search', new Elasticsearch],
+                '@molecule/api-staging-docker-compose' => ['staging', new DockerComposeStaging],
+                '@molecule/api-templating-mjml' => ['templating', new MjmlTemplate],
+                '@molecule/api-web-content-readability' => ['web-content', new ReadabilityWebContent],
                 '@molecule/api-calendar-google' => ['calendar', new GoogleCalendar],
                 '@molecule/api-calendar-microsoft' => ['calendar', new MicrosoftCalendar],
                 '@molecule/api-channel-discord' => ['channel', new DiscordChannel],

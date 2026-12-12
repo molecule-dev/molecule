@@ -1,0 +1,14 @@
+{
+  "name": "molecule/api-mock-server",
+  "description": "Deterministic mock API server and fixture router for molecule.dev",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

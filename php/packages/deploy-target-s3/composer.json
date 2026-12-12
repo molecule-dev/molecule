@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-deploy-target-s3",
+  "description": "Static-site deploy target on any S3-compatible bucket",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "aws/aws-sdk-php": "^3.350",
+    "molecule/api-deploy-target": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

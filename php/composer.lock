@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e9e2da6fbd3cce14149c4cc6e38cc4fd",
+    "content-hash": "91bb3b31c2b405f2b50e0ce1875a791c",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -6143,6 +6143,114 @@
             }
         },
         {
+            "name": "molecule/api-code-sandbox-docker",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/code-sandbox-docker",
+                "reference": "1c2b9e63c08fc0d08816af7703496971d012dfce"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Docker code sandbox provider for Molecule PHP",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-code-sandbox-e2b",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/code-sandbox-e2b",
+                "reference": "662db8e45e5f43b837ee3dc35bc26cf84f03ff7c"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "E2B code sandbox provider for Molecule PHP",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-code-sandbox-flyio",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/code-sandbox-flyio",
+                "reference": "f62c5c7f4e5ac7c77d62c125d595d8e252b93295"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Fly.io Machines code sandbox provider for Molecule PHP",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-code-sandbox-flyio-sprites",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/code-sandbox-flyio-sprites",
+                "reference": "3372c0817f6f08351c0ac85c3a6370cc6c3037aa"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Fly Sprites code sandbox provider for Molecule PHP",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-compliance",
             "version": "0.1.0",
             "dist": {
@@ -6413,6 +6521,66 @@
             }
         },
         {
+            "name": "molecule/api-cron-bullmq",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/cron-bullmq",
+                "reference": "d8762692edcdcc90c8d2515bead4f43733c10ff8"
+            },
+            "require": {
+                "dragonmantank/cron-expression": "^3.6",
+                "ext-redis": "*",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-cron": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "BullMQ Redis-backed cron provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-cron-node-cron",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/cron-node-cron",
+                "reference": "371228d24d561e9a74d55837a47f452018df6dff"
+            },
+            "require": {
+                "dragonmantank/cron-expression": "^3.6",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-cron": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "In-process node-cron compatible cron provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-crypto-prices",
             "version": "0.1.0",
             "dist": {
@@ -6526,6 +6694,89 @@
             }
         },
         {
+            "name": "molecule/api-database-d1",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/database-d1",
+                "reference": "ad793b6a721de06e694fdf4e9314751848a58738"
+            },
+            "require": {
+                "molecule/api-database": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Cloudflare D1 database provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-database-duckdb",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/database-duckdb",
+                "reference": "af28937a2cdfbf6b42e091985280306d37ba6a5d"
+            },
+            "require": {
+                "molecule/api-database": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "DuckDB database provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-database-motherduck",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/database-motherduck",
+                "reference": "e8454941128c5408f33bde13ab2945b5e92483ef"
+            },
+            "require": {
+                "molecule/api-database": "^0.1",
+                "molecule/api-database-duckdb": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "MotherDuck database provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-database-mysql",
             "version": "0.1.0",
             "dist": {
@@ -6548,6 +6799,33 @@
                 "Apache-2.0"
             ],
             "description": "MySQL database provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-database-pglite",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/database-pglite",
+                "reference": "32da9a12a24aed98bfac8715078212a0d1a9ca6e"
+            },
+            "require": {
+                "molecule/api-database": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "PGlite database provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -6637,6 +6915,89 @@
             }
         },
         {
+            "name": "molecule/api-deploy-rollout-default",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/deploy-rollout-default",
+                "reference": "6148d26520751f69216eb332a8b36199b853f4f3"
+            },
+            "require": {
+                "molecule/api-deploy-rollout": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Default deploy-rollout provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-deploy-rollout-fly",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/deploy-rollout-fly",
+                "reference": "c16d905b0ed7116d5312502085fd516feb8c9126"
+            },
+            "require": {
+                "molecule/api-deploy-rollout": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Fly Machines provider bonds for the deploy-rollout core",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-deploy-rollout-sandbox",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/deploy-rollout-sandbox",
+                "reference": "f762a203765a1a799cbde050fe3a334e5a712c9a"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-code-sandbox": "^0.1",
+                "molecule/api-deploy-rollout": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Sandbox provider bond for the deploy-rollout core",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-deploy-target",
             "version": "0.1.0",
             "dist": {
@@ -6658,6 +7019,34 @@
                 "Apache-2.0"
             ],
             "description": "Deploy target interface for molecule.dev — publish a built app to static storage, a machine, or any host behind one contract",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-deploy-target-s3",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/deploy-target-s3",
+                "reference": "c676e6a9a67da974e934febdde6080d0b3643acb"
+            },
+            "require": {
+                "aws/aws-sdk-php": "^3.350",
+                "molecule/api-deploy-target": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Static-site deploy target on any S3-compatible bucket",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -6713,6 +7102,34 @@
                 "Apache-2.0"
             ],
             "description": "molecule.dev hosted document text — extract the text of a PDF document, billed to your molecule project, no vendor account",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-document-text-pdfjs",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/document-text-pdfjs",
+                "reference": "506059c449ee0b63ca4fa074460e23b652340692"
+            },
+            "require": {
+                "molecule/api-document-text": "^0.1",
+                "php": "^8.4",
+                "smalot/pdfparser": "^2.15"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "pdf.js document text provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -8173,6 +8590,34 @@
             }
         },
         {
+            "name": "molecule/api-http-relay",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/http-relay",
+                "reference": "7bd03b9312076f4c4abefa1c88ae4f0fe9cf7d17"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-http": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Egress relay HTTP client provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-i18n",
             "version": "0.1.0",
             "dist": {
@@ -8255,6 +8700,33 @@
             }
         },
         {
+            "name": "molecule/api-image-jimp",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/image-jimp",
+                "reference": "ff7ff7a800f6fbba331637e8d0347d4027cc84d9"
+            },
+            "require": {
+                "molecule/api-image": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Pure-PHP Jimp-compatible image provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-image-molecule",
             "version": "0.1.0",
             "dist": {
@@ -8277,6 +8749,33 @@
                 "Apache-2.0"
             ],
             "description": "molecule.dev hosted image transformation — resize/crop/rotate/optimize/convert billed to your molecule project",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-image-sharp",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/image-sharp",
+                "reference": "05c947fce1e651a27fbf93864333967bbdb3c28a"
+            },
+            "require": {
+                "molecule/api-image": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Sharp-compatible full-format image provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -9501,6 +10000,34 @@
             }
         },
         {
+            "name": "molecule/api-media-streaming-hls",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/media-streaming-hls",
+                "reference": "1126e1760ec6bc6babc3c35203c3a7a8964c2bf2"
+            },
+            "require": {
+                "molecule/api-media-streaming": "^0.1",
+                "php": "^8.4",
+                "symfony/process": "^7.0 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "HLS media streaming and M3U8 playlist provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-middleware-analytics",
             "version": "0.1.0",
             "dist": {
@@ -10009,6 +10536,32 @@
             }
         },
         {
+            "name": "molecule/api-mock-server",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/mock-server",
+                "reference": "03a4c3f3033dea84e41e04d2d6e305b1902d2494"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Deterministic mock API server and fixture router for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-model-hosting",
             "version": "0.1.0",
             "dist": {
@@ -10031,6 +10584,152 @@
                 "Apache-2.0"
             ],
             "description": "Model hosting core interface — run a container image serving a model on rented GPUs or CPUs, get back a URL and auth headers",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-model-hosting-cloud-run",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/model-hosting-cloud-run",
+                "reference": "a3d3e8d50a9d31439594467c0d38d0ed7338d9db"
+            },
+            "require": {
+                "ext-openssl": "*",
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-model-hosting": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Cloud Run model hosting provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-model-hosting-docker",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/model-hosting-docker",
+                "reference": "52e8a9bc45641a9c631602e7633f86ca4ef03b00"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-model-hosting": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Self-hosted Docker model hosting provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-model-hosting-koyeb",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/model-hosting-koyeb",
+                "reference": "5b1e944790e5d55f82d54fb9be183b85d59cc164"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-model-hosting": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Koyeb model hosting provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-model-hosting-modal",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/model-hosting-modal",
+                "reference": "843e0ff3ba5886287d9a37f353e0772e671e9237"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-model-hosting": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Modal model hosting provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-model-hosting-runpod",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/model-hosting-runpod",
+                "reference": "8ddcf6188734c2e3f61945b4a97e380291da8386"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-model-hosting": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "RunPod Serverless model hosting provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -10802,6 +11501,63 @@
             }
         },
         {
+            "name": "molecule/api-ocr-teleocr",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ocr-teleocr",
+                "reference": "e1e69e7f254c9883511721bccd03f30350a303c5"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-ocr": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "TeleOCR document-parsing OCR provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ocr-tesseract",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ocr-tesseract",
+                "reference": "1c32c32b3230fab55ee2b18da86695e7d327b37d"
+            },
+            "require": {
+                "molecule/api-ocr": "^0.1",
+                "php": "^8.4",
+                "symfony/process": "^7.0 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Self-hosted Tesseract OCR provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ocr-textract",
             "version": "0.1.0",
             "dist": {
@@ -11256,6 +12012,63 @@
             }
         },
         {
+            "name": "molecule/api-pdf-pdfkit",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/pdf-pdfkit",
+                "reference": "c144a5c2cee88583c517a0264675b2d315690d85"
+            },
+            "require": {
+                "molecule/api-pdf": "^0.1",
+                "php": "^8.4",
+                "smalot/pdfparser": "^2.15"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Programmatic PDF generation and manipulation provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-pdf-puppeteer",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/pdf-puppeteer",
+                "reference": "0fe7bc7c1d256f65ce773c714a2ef2080c1ce3f7"
+            },
+            "require": {
+                "molecule/api-pdf": "^0.1",
+                "php": "^8.4",
+                "smalot/pdfparser": "^2.15",
+                "symfony/process": "^7.0 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Headless browser PDF provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-permissions",
             "version": "0.1.0",
             "dist": {
@@ -11422,6 +12235,87 @@
             }
         },
         {
+            "name": "molecule/api-project-archive-external-state-d1",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/project-archive-external-state-d1",
+                "reference": "f400ad2fcf95cca3d8f6d5c75affbb9768e31274"
+            },
+            "require": {
+                "molecule/api-project-archive": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Cloudflare D1 external-state capture for project archives",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-project-archive-external-state-duckdb",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/project-archive-external-state-duckdb",
+                "reference": "0bc8942fdcb23952314324e4c583c433c5287c21"
+            },
+            "require": {
+                "molecule/api-project-archive": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "DuckDB external-state capture for project archives",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-project-archive-external-state-motherduck",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/project-archive-external-state-motherduck",
+                "reference": "1a4816a92fb87c6acf06be990deca6094492aeaa"
+            },
+            "require": {
+                "molecule/api-project-archive": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "MotherDuck external-state capture for project archives",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-project-archive-external-state-mysql",
             "version": "0.1.0",
             "dist": {
@@ -11443,6 +12337,34 @@
                 "Apache-2.0"
             ],
             "description": "MySQL external-state capture for project archives — mysqldump (routines, triggers, events) out, mysql client back in; refuses truncated dumps; env-only credentials.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-project-archive-external-state-pglite",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/project-archive-external-state-pglite",
+                "reference": "f11a0949ea6f75e7024f7a26d857b1488d8ed710"
+            },
+            "require": {
+                "ext-zlib": "*",
+                "molecule/api-project-archive": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "PGlite external-state capture for project archives",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -11497,6 +12419,37 @@
                 "Apache-2.0"
             ],
             "description": "SQLite external-state capture for project archives — sqlite3 .dump SQL snapshot into the archive (consistent on a live database), replayed on restore.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-project-archive-object-storage",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/project-archive-object-storage",
+                "reference": "6d39a32238dc7541f3a786ede57ac175e4df1c57"
+            },
+            "require": {
+                "ext-intl": "*",
+                "ext-zlib": "*",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-project-archive": "^0.1",
+                "molecule/api-uploads": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Object-storage implementation of ProjectArchiveProvider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -11958,6 +12911,35 @@
             }
         },
         {
+            "name": "molecule/api-realtime-socketio",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/realtime-socketio",
+                "reference": "75d0f99122d301e0893f72dcde4ebc307dc2b561"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "molecule/api-realtime": "^0.1",
+                "php": "^8.4",
+                "workerman/workerman": "^5.1"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Socket.IO realtime provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-realtime-sse",
             "version": "0.1.0",
             "dist": {
@@ -12010,6 +12992,33 @@
                 "Apache-2.0"
             ],
             "description": "Raw WebSocket (ws) realtime provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-realtime-yjs",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/realtime-yjs",
+                "reference": "98fe22381d9af1e8286eb73d0febfc6cac55f607"
+            },
+            "require": {
+                "molecule/api-realtime": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Yjs CRDT realtime provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -12728,6 +13737,34 @@
             }
         },
         {
+            "name": "molecule/api-screenshots-puppeteer",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/screenshots-puppeteer",
+                "reference": "81c8ad78aa5d682dda993ef71287bee584b9f213"
+            },
+            "require": {
+                "molecule/api-screenshots": "^0.1",
+                "php": "^8.4",
+                "symfony/process": "^7.0 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Headless browser screenshot provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-search",
             "version": "0.1.0",
             "dist": {
@@ -12750,6 +13787,34 @@
                 "Apache-2.0"
             ],
             "description": "Full-text search core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-search-elasticsearch",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/search-elasticsearch",
+                "reference": "61be59adca969b83242a4fb09306b45e8fb3b114"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-search": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Elasticsearch search provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -13496,6 +14561,34 @@
             }
         },
         {
+            "name": "molecule/api-staging-docker-compose",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/staging-docker-compose",
+                "reference": "418ed44b1cf6cec7976ca471bc0316b25b0bb8f8"
+            },
+            "require": {
+                "molecule/api-staging": "^0.1",
+                "php": "^8.4",
+                "symfony/process": "^7.0 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Docker Compose staging driver for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-staging-state",
             "version": "0.1.0",
             "dist": {
@@ -13572,6 +14665,67 @@
                 "Apache-2.0"
             ],
             "description": "Handlebars template provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-templating-mjml",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/templating-mjml",
+                "reference": "c46911ae6424a7fc198b85796d52cdb8193bb538"
+            },
+            "require": {
+                "molecule/api-templating": "^0.1",
+                "php": "^8.4",
+                "zordius/lightncandy": "^1.2.6"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "MJML responsive email template provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-testing",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/testing",
+                "reference": "d73613685facb41fd49585c96db83b329b501a21"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "molecule/api-cache": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-emails": "^0.1",
+                "molecule/api-logger": "^0.1",
+                "molecule/api-queue": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Testing utilities, mocks, and fixtures for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -14402,6 +15556,35 @@
                 "Apache-2.0"
             ],
             "description": "molecule.dev hosted web content — fetch a page or extract readable content, billed to your molecule project, no vendor account",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-web-content-readability",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/web-content-readability",
+                "reference": "55630ae2fff1f86bcca55b2baf9ef3203e9361a5"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-uptime": "^0.1",
+                "molecule/api-web-content": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Mozilla Readability web content provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true

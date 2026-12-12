@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-staging-docker-compose",
+  "description": "Docker Compose staging driver for molecule.dev",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-staging": "^0.1",
+    "symfony/process": "^7.0 || ^8.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

@@ -1558,6 +1558,60 @@
       }
     ]
   },
+  "@molecule/api-code-sandbox-docker": {
+    "implementation": [
+      "php/packages/code-sandbox-docker/src/Providers/DockerCodeSandbox.php",
+      "php/packages/code-sandbox-docker/src/Providers/DockerSandbox.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CodeSandboxProvidersTest.php",
+        "case": "test_code_sandbox_docker"
+      }
+    ]
+  },
+  "@molecule/api-code-sandbox-e2b": {
+    "implementation": [
+      "php/packages/code-sandbox-e2b/src/Providers/E2bCodeSandbox.php",
+      "php/packages/code-sandbox-e2b/src/Providers/E2bSandbox.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CodeSandboxProvidersTest.php",
+        "case": "test_code_sandbox_e2b"
+      }
+    ]
+  },
+  "@molecule/api-code-sandbox-flyio": {
+    "implementation": [
+      "php/packages/code-sandbox-flyio/src/Providers/FlyApiClient.php",
+      "php/packages/code-sandbox-flyio/src/Providers/FlyApiError.php",
+      "php/packages/code-sandbox-flyio/src/Providers/FlyioCodeSandbox.php",
+      "php/packages/code-sandbox-flyio/src/Providers/FlyioSandbox.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CodeSandboxProvidersTest.php",
+        "case": "test_code_sandbox_flyio"
+      }
+    ]
+  },
+  "@molecule/api-code-sandbox-flyio-sprites": {
+    "implementation": [
+      "php/packages/code-sandbox-flyio-sprites/src/Providers/FlyioSpriteSandbox.php",
+      "php/packages/code-sandbox-flyio-sprites/src/Providers/FlyioSpritesCodeSandbox.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CodeSandboxProvidersTest.php",
+        "case": "test_code_sandbox_flyio_sprites"
+      }
+    ]
+  },
   "@molecule/api-compliance": {
     "implementation": [
       "php/packages/compliance/src/Core/Compliance.php",
@@ -1680,6 +1734,30 @@
       }
     ]
   },
+  "@molecule/api-cron-bullmq": {
+    "implementation": [
+      "php/packages/cron-bullmq/src/Providers/BullMQCron.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CronRealtimeSearchProvidersTest.php",
+        "case": "test_cron_bullmq"
+      }
+    ]
+  },
+  "@molecule/api-cron-node-cron": {
+    "implementation": [
+      "php/packages/cron-node-cron/src/Providers/NodeCron.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CronRealtimeSearchProvidersTest.php",
+        "case": "test_cron_node_cron"
+      }
+    ]
+  },
   "@molecule/api-crypto-prices": {
     "implementation": [
       "php/packages/crypto-prices/src/Core/CryptoPrices.php",
@@ -1735,6 +1813,43 @@
       }
     ]
   },
+  "@molecule/api-database-d1": {
+    "implementation": [
+      "php/packages/database-d1/src/Providers/D1Store.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DatabaseAndArchiveProvidersTest.php",
+        "case": "test_database_d1"
+      }
+    ]
+  },
+  "@molecule/api-database-duckdb": {
+    "implementation": [
+      "php/packages/database-duckdb/src/Providers/DuckdbStore.php",
+      "php/packages/database-duckdb/src/Providers/UnsupportedSqlFeatureError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DatabaseAndArchiveProvidersTest.php",
+        "case": "test_database_duckdb"
+      }
+    ]
+  },
+  "@molecule/api-database-motherduck": {
+    "implementation": [
+      "php/packages/database-motherduck/src/Providers/MotherduckStore.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DatabaseAndArchiveProvidersTest.php",
+        "case": "test_database_motherduck"
+      }
+    ]
+  },
   "@molecule/api-database-mysql": {
     "implementation": [
       "php/packages/database-mysql/src/Providers/MysqlStore.php"
@@ -1744,6 +1859,18 @@
         "mode": "contract",
         "path": "php/tests/DatabaseTest.php",
         "case": "test_mysql"
+      }
+    ]
+  },
+  "@molecule/api-database-pglite": {
+    "implementation": [
+      "php/packages/database-pglite/src/Providers/PgliteStore.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DatabaseAndArchiveProvidersTest.php",
+        "case": "test_database_pglite"
       }
     ]
   },
@@ -1783,6 +1910,43 @@
       }
     ]
   },
+  "@molecule/api-deploy-rollout-default": {
+    "implementation": [
+      "php/packages/deploy-rollout-default/src/Providers/DefaultDeployRollout.php",
+      "php/packages/deploy-rollout-default/src/Providers/RolloutAbortedError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DeployProvidersTest.php",
+        "case": "test_deploy_rollout_default"
+      }
+    ]
+  },
+  "@molecule/api-deploy-rollout-fly": {
+    "implementation": [
+      "php/packages/deploy-rollout-fly/src/Providers/FlyDeployRollout.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DeployProvidersTest.php",
+        "case": "test_deploy_rollout_fly"
+      }
+    ]
+  },
+  "@molecule/api-deploy-rollout-sandbox": {
+    "implementation": [
+      "php/packages/deploy-rollout-sandbox/src/Providers/SandboxDeployRollout.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DeployProvidersTest.php",
+        "case": "test_deploy_rollout_sandbox"
+      }
+    ]
+  },
   "@molecule/api-deploy-target": {
     "implementation": [
       "php/packages/deploy-target/src/Core/DeployTarget.php"
@@ -1792,6 +1956,19 @@
         "mode": "contract",
         "path": "php/tests/RegistryTest.php",
         "case": "test_git_and_deploy"
+      }
+    ]
+  },
+  "@molecule/api-deploy-target-s3": {
+    "implementation": [
+      "php/packages/deploy-target-s3/src/Providers/S3DeployTarget.php",
+      "php/packages/deploy-target-s3/src/Providers/S3DeployTargetError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DeployProvidersTest.php",
+        "case": "test_deploy_target_s3"
       }
     ]
   },
@@ -1817,6 +1994,18 @@
         "mode": "contract",
         "path": "php/tests/HostedPagesTest.php",
         "case": "test_documenttext"
+      }
+    ]
+  },
+  "@molecule/api-document-text-pdfjs": {
+    "implementation": [
+      "php/packages/document-text-pdfjs/src/Providers/PdfjsDocumentText.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DocOcrTemplatingWebContentTest.php",
+        "case": "test_document_text_pdfjs"
       }
     ]
   },
@@ -2494,6 +2683,19 @@
       }
     ]
   },
+  "@molecule/api-http-relay": {
+    "implementation": [
+      "php/packages/http-relay/src/Providers/RelayClient.php",
+      "php/packages/http-relay/src/Providers/RelayError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/RelayStagingTestingTest.php",
+        "case": "test_http_relay"
+      }
+    ]
+  },
   "@molecule/api-i18n": {
     "implementation": [
       "php/packages/i18n/src/Catalogs/Locales.php",
@@ -2533,6 +2735,19 @@
       }
     ]
   },
+  "@molecule/api-image-jimp": {
+    "implementation": [
+      "php/packages/image-jimp/src/Providers/JimpCodec.php",
+      "php/packages/image-jimp/src/Providers/JimpImage.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ImageMediaPdfScreenshotsTest.php",
+        "case": "test_image_jimp"
+      }
+    ]
+  },
   "@molecule/api-image-molecule": {
     "implementation": [
       "php/packages/image-molecule/src/Providers/HostedImage.php"
@@ -2542,6 +2757,19 @@
         "mode": "contract",
         "path": "php/tests/BinaryServiceTest.php",
         "case": "test_image"
+      }
+    ]
+  },
+  "@molecule/api-image-sharp": {
+    "implementation": [
+      "php/packages/image-sharp/src/Providers/SharpCodec.php",
+      "php/packages/image-sharp/src/Providers/SharpImage.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ImageMediaPdfScreenshotsTest.php",
+        "case": "test_image_sharp"
       }
     ]
   },
@@ -3191,6 +3419,18 @@
       }
     ]
   },
+  "@molecule/api-media-streaming-hls": {
+    "implementation": [
+      "php/packages/media-streaming-hls/src/Providers/HlsStreaming.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ImageMediaPdfScreenshotsTest.php",
+        "case": "test_media_streaming_hls"
+      }
+    ]
+  },
   "@molecule/api-middleware-analytics": {
     "implementation": [
       "php/packages/middleware-analytics/src/Middleware/RequestAnalytics.php"
@@ -3351,6 +3591,23 @@
       }
     ]
   },
+  "@molecule/api-mock-server": {
+    "implementation": [
+      "php/packages/mock-server/src/Testing/FixtureRouter.php",
+      "php/packages/mock-server/src/Testing/MockServer.php",
+      "php/packages/mock-server/src/Testing/MockStates.php",
+      "php/packages/mock-server/src/Testing/SeededRandom.php",
+      "php/packages/mock-server/src/Testing/SemanticGenerator.php",
+      "php/packages/mock-server/src/Testing/ZodWalker.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/RelayStagingTestingTest.php",
+        "case": "test_mock_server"
+      }
+    ]
+  },
   "@molecule/api-model-hosting": {
     "implementation": [
       "php/packages/model-hosting/src/Core/ModelHosting.php"
@@ -3360,6 +3617,70 @@
         "mode": "contract",
         "path": "php/tests/ModelHostingContractTest.php",
         "case": "test_model_hosting_contract"
+      }
+    ]
+  },
+  "@molecule/api-model-hosting-cloud-run": {
+    "implementation": [
+      "php/packages/model-hosting-cloud-run/src/Providers/CloudRunApiError.php",
+      "php/packages/model-hosting-cloud-run/src/Providers/CloudRunModelHosting.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ModelHostingProvidersTest.php",
+        "case": "test_model_hosting_cloud_run"
+      }
+    ]
+  },
+  "@molecule/api-model-hosting-docker": {
+    "implementation": [
+      "php/packages/model-hosting-docker/src/Providers/DockerApiError.php",
+      "php/packages/model-hosting-docker/src/Providers/DockerModelHosting.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ModelHostingProvidersTest.php",
+        "case": "test_model_hosting_docker"
+      }
+    ]
+  },
+  "@molecule/api-model-hosting-koyeb": {
+    "implementation": [
+      "php/packages/model-hosting-koyeb/src/Providers/KoyebApiError.php",
+      "php/packages/model-hosting-koyeb/src/Providers/KoyebModelHosting.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ModelHostingProvidersTest.php",
+        "case": "test_model_hosting_koyeb"
+      }
+    ]
+  },
+  "@molecule/api-model-hosting-modal": {
+    "implementation": [
+      "php/packages/model-hosting-modal/src/Providers/ModalModelHosting.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ModelHostingProvidersTest.php",
+        "case": "test_model_hosting_modal"
+      }
+    ]
+  },
+  "@molecule/api-model-hosting-runpod": {
+    "implementation": [
+      "php/packages/model-hosting-runpod/src/Providers/RunPodApiError.php",
+      "php/packages/model-hosting-runpod/src/Providers/RunPodModelHosting.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ModelHostingProvidersTest.php",
+        "case": "test_model_hosting_runpod"
       }
     ]
   },
@@ -3733,6 +4054,31 @@
       }
     ]
   },
+  "@molecule/api-ocr-teleocr": {
+    "implementation": [
+      "php/packages/ocr-teleocr/src/Providers/TeleOcr.php",
+      "php/packages/ocr-teleocr/src/Providers/TeleOcrTruncatedError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DocOcrTemplatingWebContentTest.php",
+        "case": "test_ocr_teleocr"
+      }
+    ]
+  },
+  "@molecule/api-ocr-tesseract": {
+    "implementation": [
+      "php/packages/ocr-tesseract/src/Providers/TesseractOcr.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DocOcrTemplatingWebContentTest.php",
+        "case": "test_ocr_tesseract"
+      }
+    ]
+  },
   "@molecule/api-ocr-textract": {
     "implementation": [
       "php/packages/ocr-textract/src/Providers/TextractOcr.php"
@@ -3939,6 +4285,31 @@
       }
     ]
   },
+  "@molecule/api-pdf-pdfkit": {
+    "implementation": [
+      "php/packages/pdf-pdfkit/src/Providers/PdfKitCodec.php",
+      "php/packages/pdf-pdfkit/src/Providers/PdfKitProvider.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ImageMediaPdfScreenshotsTest.php",
+        "case": "test_pdf_pdfkit"
+      }
+    ]
+  },
+  "@molecule/api-pdf-puppeteer": {
+    "implementation": [
+      "php/packages/pdf-puppeteer/src/Providers/PuppeteerPdf.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ImageMediaPdfScreenshotsTest.php",
+        "case": "test_pdf_puppeteer"
+      }
+    ]
+  },
   "@molecule/api-permissions": {
     "implementation": [
       "php/packages/permissions/src/Core/Permissions.php",
@@ -4016,6 +4387,42 @@
       }
     ]
   },
+  "@molecule/api-project-archive-external-state-d1": {
+    "implementation": [
+      "php/packages/project-archive-external-state-d1/src/Providers/D1Archive.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DatabaseAndArchiveProvidersTest.php",
+        "case": "test_project_archive_external_state_d1"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-external-state-duckdb": {
+    "implementation": [
+      "php/packages/project-archive-external-state-duckdb/src/Providers/DuckdbArchive.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DatabaseAndArchiveProvidersTest.php",
+        "case": "test_project_archive_external_state_duckdb"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-external-state-motherduck": {
+    "implementation": [
+      "php/packages/project-archive-external-state-motherduck/src/Providers/MotherduckArchive.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DatabaseAndArchiveProvidersTest.php",
+        "case": "test_project_archive_external_state_motherduck"
+      }
+    ]
+  },
   "@molecule/api-project-archive-external-state-mysql": {
     "implementation": [
       "php/packages/project-archive-external-state-mysql/src/Providers/MysqlArchive.php"
@@ -4025,6 +4432,19 @@
         "mode": "contract",
         "path": "php/tests/ArchiveSqlTest.php",
         "case": "test_mysql"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-external-state-pglite": {
+    "implementation": [
+      "php/packages/project-archive-external-state-pglite/src/Providers/JoinedInstanceError.php",
+      "php/packages/project-archive-external-state-pglite/src/Providers/PgliteArchive.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DatabaseAndArchiveProvidersTest.php",
+        "case": "test_project_archive_external_state_pglite"
       }
     ]
   },
@@ -4049,6 +4469,18 @@
         "mode": "contract",
         "path": "php/tests/ArchiveSqlTest.php",
         "case": "test_sqlite"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-object-storage": {
+    "implementation": [
+      "php/packages/project-archive-object-storage/src/Providers/ObjectStorageProjectArchive.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DatabaseAndArchiveProvidersTest.php",
+        "case": "test_project_archive_object_storage"
       }
     ]
   },
@@ -4263,6 +4695,18 @@
       }
     ]
   },
+  "@molecule/api-realtime-socketio": {
+    "implementation": [
+      "php/packages/realtime-socketio/src/Realtime/SocketIoProvider.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CronRealtimeSearchProvidersTest.php",
+        "case": "test_realtime_socketio"
+      }
+    ]
+  },
   "@molecule/api-realtime-sse": {
     "implementation": [
       "php/packages/realtime-sse/src/Realtime/SseProvider.php",
@@ -4291,6 +4735,20 @@
         "mode": "contract",
         "path": "php/tests/RealtimeTest.php",
         "case": "test_live_presence_against_published_provider"
+      }
+    ]
+  },
+  "@molecule/api-realtime-yjs": {
+    "implementation": [
+      "php/packages/realtime-yjs/src/Realtime/YjsAwareness.php",
+      "php/packages/realtime-yjs/src/Realtime/YjsDocument.php",
+      "php/packages/realtime-yjs/src/Realtime/YjsProvider.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CronRealtimeSearchProvidersTest.php",
+        "case": "test_realtime_yjs"
       }
     ]
   },
@@ -4643,6 +5101,18 @@
       }
     ]
   },
+  "@molecule/api-screenshots-puppeteer": {
+    "implementation": [
+      "php/packages/screenshots-puppeteer/src/Providers/PuppeteerScreenshots.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ImageMediaPdfScreenshotsTest.php",
+        "case": "test_screenshots_puppeteer"
+      }
+    ]
+  },
   "@molecule/api-search": {
     "implementation": [
       "php/packages/search/src/Core/Search.php"
@@ -4652,6 +5122,18 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-search\""
+      }
+    ]
+  },
+  "@molecule/api-search-elasticsearch": {
+    "implementation": [
+      "php/packages/search-elasticsearch/src/Providers/Elasticsearch.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CronRealtimeSearchProvidersTest.php",
+        "case": "test_search_elasticsearch"
       }
     ]
   },
@@ -4961,6 +5443,18 @@
       }
     ]
   },
+  "@molecule/api-staging-docker-compose": {
+    "implementation": [
+      "php/packages/staging-docker-compose/src/Providers/DockerComposeStaging.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/RelayStagingTestingTest.php",
+        "case": "test_staging_docker_compose"
+      }
+    ]
+  },
   "@molecule/api-staging-state": {
     "implementation": [
       "php/packages/staging-state/src/Core/StagingState.php"
@@ -4994,6 +5488,39 @@
         "mode": "contract",
         "path": "php/tests/HandlebarsTest.php",
         "case": "test_handlebars"
+      }
+    ]
+  },
+  "@molecule/api-templating-mjml": {
+    "implementation": [
+      "php/packages/templating-mjml/src/Providers/MjmlTemplate.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DocOcrTemplatingWebContentTest.php",
+        "case": "test_templating_mjml"
+      }
+    ]
+  },
+  "@molecule/api-testing": {
+    "implementation": [
+      "php/packages/testing/src/Testing/MockCache.php",
+      "php/packages/testing/src/Testing/MockDatabase.php",
+      "php/packages/testing/src/Testing/MockDatabaseConnection.php",
+      "php/packages/testing/src/Testing/MockEmail.php",
+      "php/packages/testing/src/Testing/MockLogger.php",
+      "php/packages/testing/src/Testing/MockQueue.php",
+      "php/packages/testing/src/Testing/MockQueueInstance.php",
+      "php/packages/testing/src/Testing/Spy.php",
+      "php/packages/testing/src/Testing/TestFixtures.php",
+      "php/packages/testing/src/Testing/TestHelpers.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/RelayStagingTestingTest.php",
+        "case": "test_testing"
       }
     ]
   },
@@ -5373,6 +5900,18 @@
         "mode": "contract",
         "path": "php/tests/HostedPagesTest.php",
         "case": "test_webcontent"
+      }
+    ]
+  },
+  "@molecule/api-web-content-readability": {
+    "implementation": [
+      "php/packages/web-content-readability/src/Providers/ReadabilityWebContent.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DocOcrTemplatingWebContentTest.php",
+        "case": "test_web_content_readability"
       }
     ]
   },
