@@ -10491,6 +10491,14 @@
       ],
       "evidence": [
         {
+          "path": "packages/molecule_core/test/revision_test.dart",
+          "case": "Translation revisions track published fallback edits and deduplicate content registration"
+        },
+        {
+          "path": "packages/molecule_core/test/revision_test.dart",
+          "case": "Locale removal during loading prevents stale publication and plural defaults use English"
+        },
+        {
           "path": "packages/molecule_core/test/i18n_test.dart",
           "case": "nested dictionaries preserve literal dotted keys and merge branches without mutation"
         },

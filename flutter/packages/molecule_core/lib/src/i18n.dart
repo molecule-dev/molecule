@@ -76,7 +76,7 @@ class Translations extends ChangeNotifier {
   final _content = <String, Future<Dictionary> Function(String)>{};
   final _loaded = <String, Dictionary>{};
   void registerContent(String name, Future<Dictionary> Function(String) fetch) {
-    _content[name] = fetch;
+    _content.putIfAbsent(name, () => fetch);
   }
 
   Future<void> loadContent(String name) async {
@@ -95,7 +95,41 @@ class Translations extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Request ordering is independent of the observable translation revision.
   int _revision = 0;
+  int _published = 0;
+  int get revision => _published;
+  @override
+  void notifyListeners() {
+    _published++;
+    super.notifyListeners();
+  }
+
+  /// Materialize a namespace for third-party translation engines. The returned
+  /// snapshot never aliases the dictionaries held by this provider.
+  Dictionary resources(String language, {String? module}) {
+    if (!_catalog.containsKey(language)) return {};
+    final current = language == _locale;
+    final primary = language == primaryLocale;
+    final source = current
+        ? _packs
+        : primary
+        ? _primary
+        : const <String, Dictionary>{};
+    return {
+      if (module == null)
+        ...(current
+            ? _current
+            : primary
+            ? _fallback
+            : const <String, String>{})
+      else
+        ...?source[module],
+      if (current && module != null) ...?_loaded[module],
+      ...?_overrides[language],
+    };
+  }
+
   String _locale;
   String get locale => _locale;
   final _overrides = <String, Dictionary>{};
@@ -147,7 +181,7 @@ class Translations extends ChangeNotifier {
         (entry) async => MapEntry(entry.key, await entry.value(locale)),
       ),
     );
-    if (revision != _revision) return;
+    if (revision != _revision || !_catalog.containsKey(locale)) return;
     _loaded
       ..clear()
       ..addEntries(content);
@@ -177,19 +211,26 @@ class Translations extends ChangeNotifier {
     Dictionary entries, {
     String? namespace,
   }) {
+    final created = !_catalog.containsKey(language);
     _catalog.putIfAbsent(language, () => LocaleConfig(language));
     if (namespace != null)
       entries = {
         for (final entry in entries.entries)
           '$namespace.${entry.key}': entry.value,
       };
-    if (entries.entries.every((e) => _overrides[language]?[e.key] == e.value))
+    if (!created &&
+        entries.entries.every((e) => _overrides[language]?[e.key] == e.value))
       return;
     (_overrides[language] ??= {}).addAll(entries);
-    if (language == _locale) notifyListeners();
+    if (created ||
+        language == _locale ||
+        language == primaryLocale ||
+        language == "en")
+      notifyListeners();
   }
 
   String? _read(String key, String? module, String language) {
+    if (!_catalog.containsKey(language)) return null;
     final fallback = language != _locale;
     final override = _overrides[language]?[key];
     if (override != null) return override;
@@ -227,9 +268,7 @@ class Translations extends ChangeNotifier {
     final template =
         lookup(_locale) ??
         lookup(primaryLocale) ??
-        (count == null
-            ? null
-            : pluralDefaults[getPluralForm(count, primaryLocale)]) ??
+        (count == null ? null : pluralDefaults[getPluralForm(count, "en")]) ??
         defaultValue ??
         key;
     if (skipInterpolation || count == null && values.isEmpty) return template;
