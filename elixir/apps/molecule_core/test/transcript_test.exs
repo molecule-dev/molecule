@@ -21,7 +21,15 @@ defmodule Molecule.AgentTranscriptTest do
         AgentTranscript.MarkdownChat,
         AgentTranscript.MoleculeIDE,
         AgentTranscript.Cline,
-        AgentTranscript.Cursor
+        AgentTranscript.Cursor,
+        AgentTranscript.CopilotChat,
+        AgentTranscript.GeminiCLI,
+        AgentTranscript.OpenCode,
+        AgentTranscript.Pi,
+        AgentTranscript.Codex,
+        AgentTranscript.Aider,
+        AgentTranscript.ClaudeCode,
+        AgentTranscript.Autodetect
       ] do
     @reader module
     test "published #{module.format()} transcript detection, turns and rejected input", %{

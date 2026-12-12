@@ -132,7 +132,18 @@
       "source": "packages/api/bonds/agent-transcript/aider",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published aider transcript detection, turns and rejected input",
+          "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/transcript.ex",
+        "elixir/apps/molecule_core/lib/transcript_history.ex"
+      ]
     },
     "@molecule/api-agent-transcript-autodetect": {
       "group": "bonds",
@@ -152,14 +163,37 @@
         "@molecule/api-agent-transcript-opencode",
         "@molecule/api-agent-transcript-pi"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published autodetect transcript detection, turns and rejected input",
+          "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/transcript.ex",
+        "elixir/apps/molecule_core/lib/transcript_exports.ex",
+        "elixir/apps/molecule_core/lib/transcript_history.ex"
+      ]
     },
     "@molecule/api-agent-transcript-claude-code": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/claude-code",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published claude-code transcript detection, turns and rejected input",
+          "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/transcript.ex",
+        "elixir/apps/molecule_core/lib/transcript_history.ex"
+      ]
     },
     "@molecule/api-agent-transcript-cline": {
       "group": "bonds",
@@ -181,14 +215,36 @@
       "source": "packages/api/bonds/agent-transcript/codex",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published codex transcript detection, turns and rejected input",
+          "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/transcript.ex",
+        "elixir/apps/molecule_core/lib/transcript_exports.ex"
+      ]
     },
     "@molecule/api-agent-transcript-copilot-chat": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/copilot-chat",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published copilot-chat transcript detection, turns and rejected input",
+          "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/transcript.ex",
+        "elixir/apps/molecule_core/lib/transcript_exports.ex"
+      ]
     },
     "@molecule/api-agent-transcript-cursor": {
       "group": "bonds",
@@ -210,7 +266,18 @@
       "source": "packages/api/bonds/agent-transcript/gemini-cli",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published gemini-cli transcript detection, turns and rejected input",
+          "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/transcript.ex",
+        "elixir/apps/molecule_core/lib/transcript_exports.ex"
+      ]
     },
     "@molecule/api-agent-transcript-markdown-chat": {
       "group": "bonds",
@@ -247,14 +314,36 @@
       "source": "packages/api/bonds/agent-transcript/opencode",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published opencode transcript detection, turns and rejected input",
+          "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/transcript.ex",
+        "elixir/apps/molecule_core/lib/transcript_exports.ex"
+      ]
     },
     "@molecule/api-agent-transcript-pi": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/pi",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published pi transcript detection, turns and rejected input",
+          "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/transcript.ex",
+        "elixir/apps/molecule_core/lib/transcript_exports.ex"
+      ]
     },
     "@molecule/api-ai": {
       "group": "core",

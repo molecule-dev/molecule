@@ -3186,5 +3186,118 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-agent-transcript-codex": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex",
+      "elixir/apps/molecule_core/lib/transcript_exports.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published codex transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-copilot-chat": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex",
+      "elixir/apps/molecule_core/lib/transcript_exports.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published copilot-chat transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-gemini-cli": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex",
+      "elixir/apps/molecule_core/lib/transcript_exports.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published gemini-cli transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-opencode": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex",
+      "elixir/apps/molecule_core/lib/transcript_exports.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published opencode transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-pi": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex",
+      "elixir/apps/molecule_core/lib/transcript_exports.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published pi transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-aider": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex",
+      "elixir/apps/molecule_core/lib/transcript_history.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published aider transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-claude-code": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex",
+      "elixir/apps/molecule_core/lib/transcript_history.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published claude-code transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-autodetect": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex",
+      "elixir/apps/molecule_core/lib/transcript_exports.ex",
+      "elixir/apps/molecule_core/lib/transcript_history.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published autodetect transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }
