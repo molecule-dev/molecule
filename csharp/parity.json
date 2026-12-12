@@ -4969,7 +4969,15 @@
       "version": "1.1.1",
       "sourceSha256": "350bb16d8fd2849aece1a85a1cc4d2eedbad54a6ac82a07fcf01e6d977d927fa",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedMemoryRateLimit",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/RateTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/RateLimits.cs"]
     },
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
@@ -4977,7 +4985,15 @@
       "version": "1.1.1",
       "sourceSha256": "6d6a60f4033a6983d66d77ea7d8b36c4c7b5230b8bcf0468c22477321a5ee694",
       "dependencies": ["@molecule/api-rate-limit"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedMemoryRateLimit",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/RateTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/RateLimits.cs"]
     },
     "@molecule/api-rate-limit-redis": {
       "group": "bonds",
@@ -4985,7 +5001,18 @@
       "version": "1.1.0",
       "sourceSha256": "4838ebcc08c6acf624e5be146c527eb397ace5f7a8a6f0569745aa0e7ee4ec3f",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-rate-limit"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedRedisRateLimit",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/RateTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/RateLimits.cs",
+        "csharp/Molecule.Api/RedisRateLimit.cs"
+      ]
     },
     "@molecule/api-realtime": {
       "group": "core",
@@ -5776,6 +5803,11 @@
           "case": "PublishedAccountRecovery",
           "mode": "local-live",
           "path": "csharp/Molecule.Tests/RecoveryTests.cs"
+        },
+        {
+          "case": "PublishedPublicAccountLimit",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/RateTests.cs"
         }
       ],
       "implementation": [
@@ -5783,7 +5815,8 @@
         "csharp/Molecule.Api/Sessions.cs",
         "csharp/Molecule.Api/Users.cs",
         "csharp/Molecule.Api/Recovery.cs",
-        "csharp/Molecule.Api/Store.cs"
+        "csharp/Molecule.Api/Store.cs",
+        "csharp/Molecule.Api/AuthLimits.cs"
       ]
     },
     "@molecule/api-resource-version-history": {

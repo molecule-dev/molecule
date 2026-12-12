@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Threading.RateLimiting;
+using Molecule.Core;
 
 namespace Molecule.Api;
 
@@ -32,20 +32,16 @@ public static partial class Comments
     var policies = app.Services.GetRequiredService<CommentPolicies>();
     const string collection = "/api/{resourceType}/{resourceId}/comments";
     const string item = "/api/comments/{commentId:guid}";
-    var limiter = PartitionedRateLimiter.Create<Guid, Guid>(user => RateLimitPartition.GetFixedWindowLimiter(user, _ => new FixedWindowRateLimiterOptions
-    {
-      PermitLimit = 100,
-      Window = TimeSpan.FromMinutes(15),
-      QueueLimit = 0
-    }));
-    app.Lifetime.ApplicationStopped.Register(limiter.Dispose);
+    var bonds = app.Services.GetRequiredService<Bonds>();
+    var fallback = new MemoryRateLimit();
     app.MapPost(collection, async Task<IResult> (string resourceType, string resourceId, JsonElement payload, Store store, Sessions sessions, HttpContext http) =>
     {
       var session = await sessions.Resolve(http);
       if (session == null) return Unauthorized();
-      using var lease = limiter.AttemptAcquire(session.User.Id);
-      if (!lease.IsAcquired) return Results.StatusCode(429);
-      http.Response.Headers["RateLimit-Remaining"] = limiter.GetStatistics(session.User.Id)!.CurrentAvailablePermits.ToString();
+      var limiter = bonds.Get<IRateLimit>("rate-limit") ?? fallback;
+      var limit = await limiter.Consume($"comments:{session.User.Id}", 1, new(900000, 100));
+      limit.SetHeaders(http.Response);
+      if (!limit.Allowed) return Results.StatusCode(429);
       var input = Parse(payload, true, out var invalid);
       if (input == null) return invalid!;
       if (!await policies.Allows(new(resourceType, resourceId, "create", session.User.Id))) return Missing();

@@ -54,6 +54,7 @@ public static class BondServices
     services.AddSingleton<Cache>();
     services.AddSingleton<QueueApi>();
     services.AddSingleton<Passwords>();
+    services.AddSingleton<RateLimits>();
     services.AddSingleton<Config>();
     services.AddSingleton<ChatProviders>();
     services.AddSingleton<AiPipelines>();

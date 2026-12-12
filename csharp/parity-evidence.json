@@ -1844,6 +1844,42 @@
     "implementation": ["csharp/Molecule.Utilities/Ranking.cs"],
     "status": "verified"
   },
+  "@molecule/api-rate-limit": {
+    "checks": [
+      {
+        "case": "PublishedMemoryRateLimit",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/RateTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/RateLimits.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-rate-limit-memory": {
+    "checks": [
+      {
+        "case": "PublishedMemoryRateLimit",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/RateTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/RateLimits.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-rate-limit-redis": {
+    "checks": [
+      {
+        "case": "PublishedRedisRateLimit",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/RateTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/RateLimits.cs",
+      "csharp/Molecule.Api/RedisRateLimit.cs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-reporting": {
     "checks": [
       {
@@ -1944,6 +1980,11 @@
         "case": "PublishedAccountRecovery",
         "mode": "local-live",
         "path": "csharp/Molecule.Tests/RecoveryTests.cs"
+      },
+      {
+        "case": "PublishedPublicAccountLimit",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/RateTests.cs"
       }
     ],
     "implementation": [
@@ -1951,7 +1992,8 @@
       "csharp/Molecule.Api/Sessions.cs",
       "csharp/Molecule.Api/Users.cs",
       "csharp/Molecule.Api/Recovery.cs",
-      "csharp/Molecule.Api/Store.cs"
+      "csharp/Molecule.Api/Store.cs",
+      "csharp/Molecule.Api/AuthLimits.cs"
     ],
     "status": "partial"
   },

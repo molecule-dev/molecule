@@ -54,3 +54,11 @@ python3 scripts/parity.py --check --results TestResults/contracts.trx
 The xUnit suite runs Node reference programs against pinned published npm packages. Model responses and many vendor requests use local fixtures. To run read-only metadata checks with credentials supplied by the environment, use `MOLECULE_VENDOR_LIVE=1 dotnet test --filter FullyQualifiedName~VendorAccessTests`. Passing a metadata check alone does not establish parity for the vendor bond.
 
 After merging changes from main, review TypeScript source and package versions. Update the exact npm pins, the port and its tests together. Run the relevant sync commands without `--check` to regenerate assets. Shared catalog files live under `rust/crates` and are embedded into the .NET assembly. Record test evidence in `parity-evidence.json`, regenerate the inventory with `python3 scripts/parity.py`, then run all gates above. Leave incomplete ports marked partial.
+
+## Account and service configuration
+
+Inject `@molecule/api-rate-limit-memory` or `@molecule/api-rate-limit-redis` to throttle public authentication and password changes. A public account has 10 attempts per 15 minutes. The shared IP allowance is 60. The Redis implementation uses a sliding window, and the in-process implementation uses a fixed window. Set `REDIS_CONNECTION` for the shared Redis client. Without an injected limiter, the user routes follow the TypeScript package’s unthrottled fallback.
+
+Password recovery requires an email transport. Set `SITE_ORIGIN`, `APP_NAME`, and `EMAIL_FROM` for recovery messages. Only the SHA-256 digest of a one-hour token is stored. A successful reset consumes the token and invalidates every session for that account in one transaction.
+
+For vector search, select one of `@molecule/api-ai-vector-store-memory`, `@molecule/api-ai-vector-store-pgvector`, or `@molecule/api-ai-vector-store-chroma`. The PostgreSQL bond accepts `ConnectionStrings__Vectors`, then `ConnectionStrings__Database`, then `DATABASE_URL`. Its database must support pgvector. Cosine scores follow each provider’s published scale.

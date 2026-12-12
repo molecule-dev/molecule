@@ -38,10 +38,10 @@ public static partial class Users
       try { return await next(ctx); }
       catch (PasswordLengthException) { return Error("passwordTooLong", maximum: "72"); }
     });
-    users.MapPost("", Signup);
-    users.MapPost("/log-in", Login);
-    users.MapPost("/forgot-password", ForgotPassword);
-    users.MapPost("/reset-password", ResetPassword);
+    users.MapPost("", Signup).AddEndpointFilter(Throttle);
+    users.MapPost("/log-in", Login).AddEndpointFilter(Throttle);
+    users.MapPost("/forgot-password", ForgotPassword).AddEndpointFilter(Throttle);
+    users.MapPost("/reset-password", ResetPassword).AddEndpointFilter(Throttle);
     var secured = users.MapGroup("");
     secured.AddEndpointFilter(async (ctx, next) =>
     {
@@ -56,7 +56,7 @@ public static partial class Users
     secured.MapDelete("/{id:guid}", DeleteAccount);
     secured.MapGet("/{id:guid}", Profile);
     secured.MapPatch("/{id:guid}", Update);
-    secured.MapPatch("/{id:guid}/password", ChangePassword);
+    secured.MapPatch("/{id:guid}/password", ChangePassword).AddEndpointFilter(Throttle);
     secured.MapPost("/logout", (HttpContext http, Sessions sessions) => sessions.End(http, Current(http)));
   }
 

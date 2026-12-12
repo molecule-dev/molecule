@@ -11,6 +11,8 @@ public static class ProviderRegistration
     services.AddHttpClient(string.Empty).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
     var packages = config.GetSection("injected").Get<string[]>() ?? [];
     services.RegisterDataServices(config, packages);
+    if (packages.Contains("@molecule/api-cache-redis") || packages.Contains("@molecule/api-rate-limit-redis"))
+      services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(config["REDIS_CONNECTION"] ?? "localhost:6379"));
     services.AddSingleton(new InstalledBonds(packages));
     if (!packages.Contains("@molecule/api-password-scrypt"))
       services.AddBond<IPasswordProvider>("password", new BcryptPasswords());
@@ -93,8 +95,13 @@ public static class ProviderRegistration
         case "@molecule/api-cache-memcached":
           services.AddBond<ICache>("cache", new MemcachedCache(config["MEMCACHED_HOST"] ?? "localhost", config.GetValue("MEMCACHED_PORT", 11211)));
           break;
+        case "@molecule/api-rate-limit-memory":
+          services.AddBondFactory<IRateLimit>("rate-limit", sp => new MemoryRateLimit(sp.GetService<TimeProvider>()));
+          break;
+        case "@molecule/api-rate-limit-redis":
+          services.AddBondFactory<IRateLimit>("rate-limit", sp => new RedisRateLimit(sp.GetRequiredService<IConnectionMultiplexer>(), sp.GetService<TimeProvider>(), failOpen: config["REDIS_RATE_LIMIT_FAIL_MODE"] == "open", logger: sp.GetService<ILogger<RedisRateLimit>>()));
+          break;
         case "@molecule/api-cache-redis":
-          services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(config["REDIS_CONNECTION"] ?? "localhost:6379"));
           services.AddBondFactory<ICache>("cache", sp => new RedisCache(sp.GetRequiredService<IConnectionMultiplexer>()));
           break;
         case "@molecule/api-queue-memory":
