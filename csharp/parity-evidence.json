@@ -805,6 +805,61 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-middleware-analytics": {
+    "checks": [
+      {
+        "case": "PublishedRequestCompletion",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TelemetryTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/RequestTelemetry.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-middleware-body-parser": {
+    "checks": [
+      {
+        "case": "PublishedParserFactoriesAndOrigins",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/MiddlewareTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/HttpMiddleware.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-middleware-cookie-parser": {
+    "checks": [
+      {
+        "case": "PublishedParserFactoriesAndOrigins",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/MiddlewareTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/HttpMiddleware.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-middleware-cors": {
+    "checks": [
+      {
+        "case": "PublishedParserFactoriesAndOrigins",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/MiddlewareTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/HttpMiddleware.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-middleware-request-logging": {
+    "checks": [
+      {
+        "case": "PublishedRequestCompletion",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TelemetryTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/RequestTelemetry.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
   "@molecule/api-nutrition-database": {
     "checks": [
       {

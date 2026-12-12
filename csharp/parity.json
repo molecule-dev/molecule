@@ -3246,7 +3246,18 @@
       "version": "1.0.4",
       "sourceSha256": "39aeda962be813368b08668d2cfb28c663f80b9542f389f84229cb8d41a2512b",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedRequestCompletion",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TelemetryTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/RequestTelemetry.cs",
+        "csharp/Molecule.Core/Bonds.cs"
+      ]
     },
     "@molecule/api-middleware-body-parser": {
       "group": "middleware",
@@ -3254,7 +3265,15 @@
       "version": "1.2.0",
       "sourceSha256": "b11510b9e27adbdd3b7233a97fa52ef8ae43e3d9eb3923db22f5b07c19150a9b",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedParserFactoriesAndOrigins",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/MiddlewareTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/HttpMiddleware.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-middleware-body-parser-express": {
       "group": "bonds",
@@ -3283,7 +3302,15 @@
       "version": "1.0.3",
       "sourceSha256": "f2d01c596295ddc0634b7b7de8eee0e674d74cc38bd3db3e84ac13b4cbc053d1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedParserFactoriesAndOrigins",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/MiddlewareTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/HttpMiddleware.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-middleware-cookie-parser-express": {
       "group": "bonds",
@@ -3307,7 +3334,15 @@
       "version": "1.2.0",
       "sourceSha256": "943f7dccc430cc20e3ca3107edbb93bdeb5aa222fc9d4b996965bbdced9f008f",
       "dependencies": ["@molecule/api-bond", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedParserFactoriesAndOrigins",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/MiddlewareTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/HttpMiddleware.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-middleware-cors-express": {
       "group": "bonds",
@@ -3331,7 +3366,18 @@
       "version": "1.0.3",
       "sourceSha256": "a47b604fce8aaa1dcd41592e97e92fa0dd7be84c84e1db6f4c18305703330ba4",
       "dependencies": ["@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedRequestCompletion",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TelemetryTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/RequestTelemetry.cs",
+        "csharp/Molecule.Core/Bonds.cs"
+      ]
     },
     "@molecule/api-middleware-validation": {
       "group": "middleware",

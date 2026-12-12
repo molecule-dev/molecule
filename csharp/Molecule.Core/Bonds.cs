@@ -25,6 +25,7 @@ public static class BondServices
   public static IServiceCollection AddMolecule(this IServiceCollection services)
   {
     services.AddSingleton<ChatProviders>();
+    services.AddSingleton<HttpParsers>();
     services.AddSingleton(sp => new Bonds(sp.GetServices<Registration>()
         .Select(r => (r.Key, r.Provider))));
     return services;

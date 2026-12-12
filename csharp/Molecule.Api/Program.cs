@@ -9,12 +9,21 @@ builder.Services.AddMolecule().AddProviders(builder.Configuration).AddDatabase(b
 builder.Services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();
 builder.Services.AddScoped<Sessions>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<RequestTelemetry>();
+var corsConfig = new ConfigurationBuilder().AddConfiguration(builder.Configuration).AddInMemoryCollection(new Dictionary<string, string?> { ["NODE_ENV"] = builder.Environment.IsDevelopment() ? "development" : "production" }).Build();
+var cors = new CorsDefaults(corsConfig);
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy.SetIsOriginAllowed(cors.Allows).AllowCredentials().AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(cors.ExposedHeaders.Split(", "))));
 var app = builder.Build();
+app.UseCors();
 using (var scope = app.Services.CreateScope())
   await scope.ServiceProvider.GetRequiredService<Store>().Database.EnsureCreatedAsync();
 app.MapGet("/health", () => new { status = "ok" });
 app.MapUsers();
 var injected = builder.Configuration.GetSection("injected").Get<string[]>() ?? [];
+if (injected.Contains("@molecule/api-middleware-request-logging"))
+  app.Use(app.Services.GetRequiredService<RequestTelemetry>().CreateRequestLoggingMiddleware().Invoke);
+if (injected.Contains("@molecule/api-middleware-analytics"))
+  app.Use(app.Services.GetRequiredService<RequestTelemetry>().CreateAnalyticsMiddleware().Invoke);
 if (injected.Contains("@molecule/api-resource-comment")) app.MapComments();
 if (injected.Contains("@molecule/api-realtime-ws")) app.MapRooms();
 app.Run();
