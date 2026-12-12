@@ -678,13 +678,13 @@
     ]
   },
   "@molecule/api-secrets-doppler": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["lib/molecule/providers/secrets.rb"],
     "checks": [
       {
-        "mode": "contract",
-        "path": "test/providers_test.rb",
-        "case": "ProvidersTest#test_secrets"
+        "mode": "published-npm",
+        "path": "test/doppler_test.rb",
+        "case": "DopplerTest#test_reference"
       }
     ]
   },

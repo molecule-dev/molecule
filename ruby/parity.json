@@ -2423,7 +2423,7 @@
       "@molecule/api-i18n",
       "@molecule/api-secrets"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-secrets-env": {
     "group": "bonds",

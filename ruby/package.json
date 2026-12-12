@@ -265,6 +265,7 @@
     "@molecule/api-search-sqlite": "1.0.2",
     "@molecule/api-search-typesense": "1.0.6",
     "@molecule/api-secrets": "1.0.2",
+    "@molecule/api-secrets-doppler": "1.0.4",
     "@molecule/api-secrets-env": "1.0.4",
     "@molecule/api-secrets-molecule": "1.0.5",
     "@molecule/api-semantic-search": "1.0.3",
