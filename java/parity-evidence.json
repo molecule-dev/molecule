@@ -3600,12 +3600,17 @@
     ]
   },
   "@molecule/api-rate-limit-memory": {
-    "status": "verified",
+    "status": "partial",
     "implementation": ["java/core/src/main/java/dev/molecule/MemoryRateLimit.java"],
     "checks": [
       {
         "mode": "contract",
         "case": "publishedMemory",
+        "path": "java/spring-boot/src/test/java/dev/molecule/RateLimitTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "workspaceBucketsAndUuids",
         "path": "java/spring-boot/src/test/java/dev/molecule/RateLimitTest.java"
       }
     ]
@@ -3699,6 +3704,25 @@
         "mode": "local-live",
         "case": "publishedReputation",
         "path": "java/spring-boot/src/test/java/dev/molecule/ReputationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-address": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Addresses.java",
+      "java/spring-boot/src/main/java/dev/molecule/AddressRoutes.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sqliteRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "postgresRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
       }
     ]
   },
@@ -3806,6 +3830,25 @@
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
         "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
         "receipt": "java/evidence/chromium-48989397660.json"
+      }
+    ]
+  },
+  "@molecule/api-resource-task": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Tasks.java",
+      "java/spring-boot/src/main/java/dev/molecule/TaskRoutes.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sqliteRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "postgresRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
       }
     ]
   },
@@ -4361,13 +4404,18 @@
     ]
   },
   "@molecule/api-utilities-validation": {
-    "status": "verified",
+    "status": "partial",
     "implementation": ["java/core/src/main/java/dev/molecule/Validation.java"],
     "checks": [
       {
         "mode": "contract",
         "case": "publishedValidation",
         "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "workspaceBucketsAndUuids",
+        "path": "java/spring-boot/src/test/java/dev/molecule/RateLimitTest.java"
       }
     ]
   },

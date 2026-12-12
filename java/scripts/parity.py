@@ -230,6 +230,7 @@ def validate_browser_receipt(name: str, check: dict, source_path: str) -> None:
         or [case.get("database") for case in cases] != ["sqlite", "postgresql"]
     ):
         raise ValueError(f"Invalid browser receipt for {name}")
+    reported_personal = any("addressAndTask" in case for case in cases)
     reported_factor = any("twoFactor" in case for case in cases)
     reported_social = any("bookmarkAndReaction" in case for case in cases)
     reported_oauth = any("oauthFixture" in case for case in cases)
@@ -245,6 +246,8 @@ def validate_browser_receipt(name: str, check: dict, source_path: str) -> None:
             "authJourney": "passed",
             "realtimePresence": "passed",
         }
+        if reported_personal:
+            required["addressAndTask"] = "passed"
         if reported_factor:
             required["twoFactor"] = "passed"
         if reported_social:

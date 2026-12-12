@@ -150,7 +150,6 @@
   "@molecule/api-uploads",
   "@molecule/api-upstream-balancer",
   "@molecule/api-uptime",
-  "@molecule/api-utilities-validation",
   "@molecule/api-video-meetings",
   "@molecule/api-video-rooms",
   "@molecule/api-wearable",

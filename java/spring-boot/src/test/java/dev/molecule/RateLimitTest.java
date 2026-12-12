@@ -106,4 +106,44 @@ class RateLimitTest {
     }
     assertEquals(expected, mapper.readTree(mapper.writeValueAsBytes(rows)));
   }
+
+  @Test
+  void workspaceBucketsAndUuids() throws Exception {
+    var process =
+        new ProcessBuilder("node", "../reference/workspace-limits.mjs")
+            .redirectError(ProcessBuilder.Redirect.INHERIT)
+            .start();
+    var mapper = new ObjectMapper();
+    var expected = mapper.readTree(process.getInputStream());
+    assertEquals(0, process.waitFor());
+    assertEquals(260, expected.get("identifiers").size());
+    for (var item : expected.get("identifiers"))
+      assertEquals(item.get(1).booleanValue(), Validation.isUuid9562(item.get(0).textValue()));
+    var clock = new TestClock();
+    var limiter = MemoryRateLimit.perBucket(clock);
+    int i = 0;
+    for (var row : expected.get("rows")) {
+      clock.now = row.get("now").longValue();
+      String key = row.get("key").textValue();
+      var limits = row.has("limits") ? mapper.treeToValue(row.get("limits"), Limits.class) : null;
+      var first = limiter.consume(key, row.get("cost").longValue(), limits);
+      var second = limiter.check(key);
+      if (i++ % 4 == 0) limiter.refund(key, 1);
+      assertEquals(
+          row.get("calls"),
+          mapper.readTree(mapper.writeValueAsBytes(List.of(first, second, limiter.check(key)))));
+    }
+    assertEquals(320, i);
+    limiter.configure(new Options(100000, 2, "cap", false, false));
+    clock.now += 120067;
+    for (i = 0; i < 10000; i++)
+      assertTrue(
+          limiter.consume("c" + i, 1, new Limits(i == 9989 ? 1234L : 90000L, null)).allowed());
+    var results = new ArrayList<Result>();
+    results.add(limiter.check("fresh"));
+    results.add(limiter.consume("fresh", 1, null));
+    clock.now += 1234;
+    results.add(limiter.consume("fresh", 1, null));
+    assertEquals(expected.get("capacity"), mapper.readTree(mapper.writeValueAsBytes(results)));
+  }
 }

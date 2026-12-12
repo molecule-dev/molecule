@@ -327,7 +327,10 @@
     "@molecule/api-hotels-amadeus": "1.0.3",
     "@molecule/api-travel-amadeus": "1.0.3",
     "@molecule/api-search-sqlite": "1.0.2",
-    "@molecule/api-search-postgres": "1.0.5"
+    "@molecule/api-search-postgres": "1.0.5",
+    "@molecule/api-resource-address": "1.0.9",
+    "@molecule/api-resource-task": "1.1.1",
+    "@molecule/api-resource-journal-entry": "1.1.1"
   },
   "devDependencies": {
     "typescript": "6.0.3"

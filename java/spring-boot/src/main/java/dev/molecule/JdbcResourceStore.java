@@ -119,6 +119,8 @@ public final class JdbcResourceStore extends JdbcDatabase
       case "realtime_room_members" -> "molecule_realtime_room_members";
       case "streaks" -> "molecule_streaks";
       case "follows" -> "molecule_follows";
+      case "tasks" -> "molecule_tasks";
+      case "addresses" -> "molecule_addresses";
       case "bookmarks" -> "molecule_bookmarks";
       case "reactions" -> "molecule_reactions";
       case "comments" -> "molecule_thread_comments";
@@ -218,6 +220,31 @@ id VARCHAR(64) PRIMARY KEY, user_id VARCHAR(64) NOT NULL, activity_kind VARCHAR(
 current_streak INTEGER NOT NULL CHECK(current_streak>=0), longest_streak INTEGER NOT NULL CHECK(longest_streak>=current_streak),
 last_activity_date VARCHAR(32), freezes_used INTEGER NOT NULL CHECK(freezes_used>=0),
 "createdAt" VARCHAR(32) NOT NULL, "updatedAt" VARCHAR(32) NOT NULL, UNIQUE(user_id,activity_kind))
+"""
+            + (mysql ? " COLLATE=utf8mb4_bin" : ""));
+  }
+
+  void installTasks() {
+    db.execute(
+        """
+CREATE TABLE IF NOT EXISTS molecule_tasks (
+id VARCHAR(64) PRIMARY KEY,owner_id VARCHAR(64) NOT NULL,parent_id VARCHAR(64),
+title VARCHAR(1000) NOT NULL,description TEXT,priority SMALLINT NOT NULL DEFAULT 4 CHECK(priority BETWEEN 1 AND 4),
+due_date VARCHAR(64),due_time VARCHAR(8),recurrence_rule VARCHAR(255),"position" NUMERIC NOT NULL DEFAULT 0,
+is_completed BOOLEAN NOT NULL DEFAULT FALSE,completed_at VARCHAR(32),created_at VARCHAR(32) NOT NULL,updated_at VARCHAR(32) NOT NULL)
+"""
+            + (mysql ? " COLLATE=utf8mb4_bin" : ""));
+  }
+
+  void installAddresses() {
+    db.execute(
+        """
+CREATE TABLE IF NOT EXISTS molecule_addresses (
+id VARCHAR(64) PRIMARY KEY, "userId" VARCHAR(64) NOT NULL, label VARCHAR(100),
+"recipientName" VARCHAR(255) NOT NULL,line1 VARCHAR(255) NOT NULL,line2 VARCHAR(255),
+city VARCHAR(255) NOT NULL,region VARCHAR(255),"postalCode" VARCHAR(32) NOT NULL,
+"countryIso" CHAR(2) NOT NULL,phone VARCHAR(64),"isDefaultShipping" BOOLEAN NOT NULL DEFAULT FALSE,
+"isDefaultBilling" BOOLEAN NOT NULL DEFAULT FALSE,"createdAt" VARCHAR(32) NOT NULL,"updatedAt" VARCHAR(32) NOT NULL)
 """
             + (mysql ? " COLLATE=utf8mb4_bin" : ""));
   }

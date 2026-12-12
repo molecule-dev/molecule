@@ -12,6 +12,15 @@ public final class Validation {
       Pattern.compile(
           "^[0-9a-f]{8}-[0-9a-f]{4}-[0-5][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}$",
           Pattern.CASE_INSENSITIVE);
+  private static final Pattern UUID_9562 =
+      Pattern.compile(
+          "^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-8][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          Pattern.CASE_INSENSITIVE);
+
+  public static boolean isUuid9562(String value) {
+    return value != null && UUID_9562.matcher(value).matches();
+  }
+
   private static final Pattern EMAIL =
       Pattern.compile(
           "^[^\\s\\u00a0\\ufeff\\p{Z}\\u2028\\u2029@]+@[^\\s\\u00a0\\ufeff\\p{Z}\\u2028\\u2029@]+\\.[^\\s\\u00a0\\ufeff\\p{Z}\\u2028\\u2029@]+$");

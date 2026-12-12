@@ -556,7 +556,7 @@ public class ProviderConfiguration {
   @ConditionalOnMissingBean
   RateLimit.Limiter rateLimit(Environment env) {
     return switch (env.getProperty("molecule.rate-limit", "memory")) {
-      case "memory" -> new MemoryRateLimit();
+      case "memory" -> MemoryRateLimit.perBucket(java.time.Clock.systemUTC());
       case "redis" ->
           new RedisRateLimit(
               env.getProperty("REDIS_URL", "redis://localhost:6379"),

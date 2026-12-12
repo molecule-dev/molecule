@@ -53,6 +53,8 @@ class SocialTest {
             "--server.address=127.0.0.1",
             "--server.port=0",
             "--SQLITE_PATH=" + temp.resolve("test.db"),
+            "--molecule.tasks=true",
+            "--molecule.addresses=true",
             "--molecule.reactions=true",
             "--molecule.follows=true",
             "--molecule.bookmarks=true",
@@ -75,6 +77,7 @@ class SocialTest {
           new String(proc.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
       assertEquals(0, proc.waitFor());
       assertEquals("112", output.strip());
+      compareAddresses(ctx.getBean(Addresses.class), port);
       var follows = ctx.getBean(Follows.class);
       assertEquals(1, follows.getFollowerCount("post", "42"));
       assertEquals(1, follows.getFollowerCount("post", "43"));
@@ -108,5 +111,21 @@ class SocialTest {
       var saved = reactions.addReaction("other", "private", "me", "like");
       assertEquals(List.of(saved), reactions.getUserReactions("other", "private", "me"));
     }
+  }
+
+  private static void compareAddresses(Addresses addresses, int port) throws Exception {
+    var p =
+        new ProcessBuilder("node", "../reference/address.mjs", String.valueOf(port))
+            .redirectError(ProcessBuilder.Redirect.INHERIT)
+            .start();
+    var receipt = new com.fasterxml.jackson.databind.ObjectMapper().readTree(p.getInputStream());
+    assertEquals(0, p.waitFor());
+    assertEquals(50, receipt.required("tasks").intValue());
+    assertEquals(43, receipt.required("total").intValue());
+    var user = receipt.required("user").textValue();
+    assertEquals(2, addresses.countAddresses(user));
+    assertEquals(
+        "home", addresses.getDefaultAddress(user, Addresses.Kind.billing).orElseThrow().label());
+    assertTrue(addresses.getDefaultAddress(user, Addresses.Kind.shipping).isEmpty());
   }
 }
