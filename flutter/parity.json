@@ -3091,35 +3091,90 @@
       "source": "packages/app/features/chatbot-tester-angular",
       "sourceSha256": "d73cd3585a27831d8aaa21fbf235ebc6136a382ce69aca05012855c4ee6e781b",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/chatbot.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/chatbot_test.dart",
+          "case": "chatbot picks bots, blocks whitespace, supports multiline composition and trims Enter sends"
+        },
+        {
+          "path": "packages/molecule_ui/test/chatbot_test.dart",
+          "case": "chatbot transcript autoscrolls, shows errors, and disables the editor while loading"
+        }
+      ]
     },
     "@molecule/app-chatbot-tester-react": {
       "group": "features",
       "source": "packages/app/features/chatbot-tester-react",
       "sourceSha256": "e53d9164515244d7eb39005dd5f2055f407da88f134d18082bbe6ecabbba4289",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/chatbot.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/chatbot_test.dart",
+          "case": "chatbot picks bots, blocks whitespace, supports multiline composition and trims Enter sends"
+        },
+        {
+          "path": "packages/molecule_ui/test/chatbot_test.dart",
+          "case": "chatbot transcript autoscrolls, shows errors, and disables the editor while loading"
+        }
+      ]
     },
     "@molecule/app-chatbot-tester-solid": {
       "group": "features",
       "source": "packages/app/features/chatbot-tester-solid",
       "sourceSha256": "199c76e834098b487a951cfe46f4868af9518564c2fdb90c6584203fdc4eb858",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/chatbot.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/chatbot_test.dart",
+          "case": "chatbot picks bots, blocks whitespace, supports multiline composition and trims Enter sends"
+        },
+        {
+          "path": "packages/molecule_ui/test/chatbot_test.dart",
+          "case": "chatbot transcript autoscrolls, shows errors, and disables the editor while loading"
+        }
+      ]
     },
     "@molecule/app-chatbot-tester-svelte": {
       "group": "features",
       "source": "packages/app/features/chatbot-tester-svelte",
       "sourceSha256": "17714a9552e2ca57859fbc67e283df17c83b8aa5d77fa47137fc84c09ceb6280",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/chatbot.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/chatbot_test.dart",
+          "case": "chatbot picks bots, blocks whitespace, supports multiline composition and trims Enter sends"
+        },
+        {
+          "path": "packages/molecule_ui/test/chatbot_test.dart",
+          "case": "chatbot transcript autoscrolls, shows errors, and disables the editor while loading"
+        }
+      ]
     },
     "@molecule/app-chatbot-tester-vue": {
       "group": "features",
       "source": "packages/app/features/chatbot-tester-vue",
       "sourceSha256": "584deedff7b08dc74a0130aaab8afccf698c8d715ac79e39f0a9d2bd48f7aa7d",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/chatbot.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/chatbot_test.dart",
+          "case": "chatbot picks bots, blocks whitespace, supports multiline composition and trims Enter sends"
+        },
+        {
+          "path": "packages/molecule_ui/test/chatbot_test.dart",
+          "case": "chatbot transcript autoscrolls, shows errors, and disables the editor while loading"
+        }
+      ]
     },
     "@molecule/app-checklist-angular": {
       "group": "features",
@@ -14951,35 +15006,70 @@
       "source": "packages/app/features/node-editor-panel-angular",
       "sourceSha256": "c938fea8a3af6bcecbb6c1531fab0cbc20d77f817085ee6ab09424a9f1605a5a",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/node_panel.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/node_panel_test.dart",
+          "case": "node panel controls update a selected node, expose formatted slider values and close independently"
+        }
+      ]
     },
     "@molecule/app-node-editor-panel-react": {
       "group": "features",
       "source": "packages/app/features/node-editor-panel-react",
       "sourceSha256": "50d1ff5394fad0721f812f40af90ce15a1dfc9ae0fec9bb33c882b267ab52151",
       "version": "4.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/node_panel.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/node_panel_test.dart",
+          "case": "node panel controls update a selected node, expose formatted slider values and close independently"
+        }
+      ]
     },
     "@molecule/app-node-editor-panel-solid": {
       "group": "features",
       "source": "packages/app/features/node-editor-panel-solid",
       "sourceSha256": "d4a17e9153cb96feab7f8e4174971fd429acdad2ca11bb9131eb98b8a41722f3",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/node_panel.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/node_panel_test.dart",
+          "case": "node panel controls update a selected node, expose formatted slider values and close independently"
+        }
+      ]
     },
     "@molecule/app-node-editor-panel-svelte": {
       "group": "features",
       "source": "packages/app/features/node-editor-panel-svelte",
       "sourceSha256": "25c4c99c636110a761848cbbad2d8e135e371d06fde8e991906069d702ba19a8",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/node_panel.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/node_panel_test.dart",
+          "case": "node panel controls update a selected node, expose formatted slider values and close independently"
+        }
+      ]
     },
     "@molecule/app-node-editor-panel-vue": {
       "group": "features",
       "source": "packages/app/features/node-editor-panel-vue",
       "sourceSha256": "80d6ec809cdb3de0fce40c38cb2cb48bbb61335da0b4b20b06b32777687df547",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/node_panel.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/node_panel_test.dart",
+          "case": "node panel controls update a selected node, expose formatted slider values and close independently"
+        }
+      ]
     },
     "@molecule/app-note-card-angular": {
       "group": "features",

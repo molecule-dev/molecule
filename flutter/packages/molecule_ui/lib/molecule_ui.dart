@@ -59,3 +59,5 @@ export 'src/moderation.dart';
 export 'src/inspectors.dart';
 export 'src/rules.dart';
 export 'src/chrome.dart';
+export 'src/chatbot.dart';
+export 'src/node_panel.dart';

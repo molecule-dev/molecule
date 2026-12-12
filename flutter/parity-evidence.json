@@ -2388,6 +2388,81 @@
     ],
     "sourceSha256": "f76d42fc8912885a1701f34ce11f0a4d213b8d862fb8a5571e18caeb5b183ba7"
   },
+  "@molecule/app-chatbot-tester-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/chatbot.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/chatbot_test.dart",
+        "case": "chatbot picks bots, blocks whitespace, supports multiline composition and trims Enter sends"
+      },
+      {
+        "path": "packages/molecule_ui/test/chatbot_test.dart",
+        "case": "chatbot transcript autoscrolls, shows errors, and disables the editor while loading"
+      }
+    ],
+    "sourceSha256": "d73cd3585a27831d8aaa21fbf235ebc6136a382ce69aca05012855c4ee6e781b"
+  },
+  "@molecule/app-chatbot-tester-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/chatbot.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/chatbot_test.dart",
+        "case": "chatbot picks bots, blocks whitespace, supports multiline composition and trims Enter sends"
+      },
+      {
+        "path": "packages/molecule_ui/test/chatbot_test.dart",
+        "case": "chatbot transcript autoscrolls, shows errors, and disables the editor while loading"
+      }
+    ],
+    "sourceSha256": "e53d9164515244d7eb39005dd5f2055f407da88f134d18082bbe6ecabbba4289"
+  },
+  "@molecule/app-chatbot-tester-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/chatbot.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/chatbot_test.dart",
+        "case": "chatbot picks bots, blocks whitespace, supports multiline composition and trims Enter sends"
+      },
+      {
+        "path": "packages/molecule_ui/test/chatbot_test.dart",
+        "case": "chatbot transcript autoscrolls, shows errors, and disables the editor while loading"
+      }
+    ],
+    "sourceSha256": "199c76e834098b487a951cfe46f4868af9518564c2fdb90c6584203fdc4eb858"
+  },
+  "@molecule/app-chatbot-tester-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/chatbot.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/chatbot_test.dart",
+        "case": "chatbot picks bots, blocks whitespace, supports multiline composition and trims Enter sends"
+      },
+      {
+        "path": "packages/molecule_ui/test/chatbot_test.dart",
+        "case": "chatbot transcript autoscrolls, shows errors, and disables the editor while loading"
+      }
+    ],
+    "sourceSha256": "17714a9552e2ca57859fbc67e283df17c83b8aa5d77fa47137fc84c09ceb6280"
+  },
+  "@molecule/app-chatbot-tester-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/chatbot.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/chatbot_test.dart",
+        "case": "chatbot picks bots, blocks whitespace, supports multiline composition and trims Enter sends"
+      },
+      {
+        "path": "packages/molecule_ui/test/chatbot_test.dart",
+        "case": "chatbot transcript autoscrolls, shows errors, and disables the editor while loading"
+      }
+    ],
+    "sourceSha256": "584deedff7b08dc74a0130aaab8afccf698c8d715ac79e39f0a9d2bd48f7aa7d"
+  },
   "@molecule/app-checklist-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/editing.dart"],
@@ -11518,6 +11593,61 @@
       }
     ],
     "sourceSha256": "9307811b0c43325c37a8ce463cbf352ec4bd9e172f97cf18307288e14db950a5"
+  },
+  "@molecule/app-node-editor-panel-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/node_panel.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/node_panel_test.dart",
+        "case": "node panel controls update a selected node, expose formatted slider values and close independently"
+      }
+    ],
+    "sourceSha256": "c938fea8a3af6bcecbb6c1531fab0cbc20d77f817085ee6ab09424a9f1605a5a"
+  },
+  "@molecule/app-node-editor-panel-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/node_panel.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/node_panel_test.dart",
+        "case": "node panel controls update a selected node, expose formatted slider values and close independently"
+      }
+    ],
+    "sourceSha256": "50d1ff5394fad0721f812f40af90ce15a1dfc9ae0fec9bb33c882b267ab52151"
+  },
+  "@molecule/app-node-editor-panel-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/node_panel.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/node_panel_test.dart",
+        "case": "node panel controls update a selected node, expose formatted slider values and close independently"
+      }
+    ],
+    "sourceSha256": "d4a17e9153cb96feab7f8e4174971fd429acdad2ca11bb9131eb98b8a41722f3"
+  },
+  "@molecule/app-node-editor-panel-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/node_panel.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/node_panel_test.dart",
+        "case": "node panel controls update a selected node, expose formatted slider values and close independently"
+      }
+    ],
+    "sourceSha256": "25c4c99c636110a761848cbbad2d8e135e371d06fde8e991906069d702ba19a8"
+  },
+  "@molecule/app-node-editor-panel-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/node_panel.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/node_panel_test.dart",
+        "case": "node panel controls update a selected node, expose formatted slider values and close independently"
+      }
+    ],
+    "sourceSha256": "80d6ec809cdb3de0fce40c38cb2cb48bbb61335da0b4b20b06b32777687df547"
   },
   "@molecule/app-note-card-angular": {
     "status": "verified",
