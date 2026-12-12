@@ -1685,6 +1685,17 @@
       }
     ]
   },
+  "@molecule/api-compliance-gdpr": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/PlatformDataBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPlatformDataBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
   "@molecule/api-config": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Config.java"],
@@ -1773,6 +1784,32 @@
       }
     ]
   },
+  "@molecule/api-cron-bullmq": {
+    "status": "verified",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/AsyncRealtimeSchedulingBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAsyncRealtimeAndSchedulingBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-cron-node-cron": {
+    "status": "verified",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/AsyncRealtimeSchedulingBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAsyncRealtimeAndSchedulingBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
   "@molecule/api-crypto-prices": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/CryptoPrices.java"],
@@ -1833,6 +1870,39 @@
       }
     ]
   },
+  "@molecule/api-database-d1": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/DataAndArchiveBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDataAndArchiveBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-database-duckdb": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/DataAndArchiveBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDataAndArchiveBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-database-motherduck": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/DataAndArchiveBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDataAndArchiveBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
   "@molecule/api-database-mysql": {
     "status": "verified",
     "implementation": [
@@ -1851,6 +1921,17 @@
         "mode": "local-live",
         "case": "mysqlStore",
         "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
+      }
+    ]
+  },
+  "@molecule/api-database-pglite": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/DataAndArchiveBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDataAndArchiveBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
       }
     ]
   },
@@ -3646,6 +3727,17 @@
       }
     ]
   },
+  "@molecule/api-multi-tenancy-schema": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/PlatformDataBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPlatformDataBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
   "@molecule/api-notification-center": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/NotificationCenter.java"],
@@ -4087,6 +4179,17 @@
       }
     ]
   },
+  "@molecule/api-paracrine-file": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/PlatformDataBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPlatformDataBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
   "@molecule/api-password": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Passwords.java"],
@@ -4307,6 +4410,17 @@
       }
     ]
   },
+  "@molecule/api-permissions-casbin": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/PlatformDataBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPlatformDataBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
   "@molecule/api-permissions-custom": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/CustomPermissions.java"],
@@ -4351,6 +4465,94 @@
         "mode": "contract",
         "case": "publishedRegistries",
         "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-external-state-d1": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/DataAndArchiveBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDataAndArchiveBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-external-state-duckdb": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/DataAndArchiveBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDataAndArchiveBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-external-state-motherduck": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/DataAndArchiveBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDataAndArchiveBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-external-state-mysql": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/DataAndArchiveBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDataAndArchiveBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-external-state-pglite": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/DataAndArchiveBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDataAndArchiveBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-external-state-postgresql": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/DataAndArchiveBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDataAndArchiveBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-external-state-sqlite": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/DataAndArchiveBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDataAndArchiveBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-object-storage": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/DataAndArchiveBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDataAndArchiveBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
       }
     ]
   },
@@ -4460,6 +4662,19 @@
       }
     ]
   },
+  "@molecule/api-queue-redis": {
+    "status": "verified",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/AsyncRealtimeSchedulingBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAsyncRealtimeAndSchedulingBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
   "@molecule/api-queue-sqs": {
     "status": "verified",
     "implementation": ["java/spring-boot/src/main/java/dev/molecule/SqsQueues.java"],
@@ -4566,6 +4781,32 @@
       }
     ]
   },
+  "@molecule/api-realtime-socketio": {
+    "status": "verified",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/AsyncRealtimeSchedulingBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAsyncRealtimeAndSchedulingBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-realtime-sse": {
+    "status": "verified",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/AsyncRealtimeSchedulingBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAsyncRealtimeAndSchedulingBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
   "@molecule/api-realtime-ws": {
     "status": "verified",
     "implementation": ["java/spring-boot/src/main/java/dev/molecule/RealtimeConfiguration.java"],
@@ -4582,6 +4823,19 @@
         "mode": "contract",
         "case": "publishedProtocol",
         "path": "java/spring-boot/src/test/java/dev/molecule/RealtimeContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-realtime-yjs": {
+    "status": "verified",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/AsyncRealtimeSchedulingBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAsyncRealtimeAndSchedulingBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
       }
     ]
   },
@@ -4604,6 +4858,17 @@
         "mode": "contract",
         "case": "reporting",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-reporting-database": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/PlatformDataBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPlatformDataBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
       }
     ]
   },
@@ -5287,6 +5552,45 @@
       }
     ]
   },
+  "@molecule/api-scheduler-cloudflare": {
+    "status": "verified",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/AsyncRealtimeSchedulingBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAsyncRealtimeAndSchedulingBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-scheduler-default": {
+    "status": "verified",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/AsyncRealtimeSchedulingBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAsyncRealtimeAndSchedulingBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-scheduler-postgresql": {
+    "status": "verified",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/AsyncRealtimeSchedulingBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAsyncRealtimeAndSchedulingBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
   "@molecule/api-screenshots": {
     "status": "verified",
     "implementation": [
@@ -5323,6 +5627,17 @@
         "mode": "contract",
         "case": "searchContract",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-search-elasticsearch": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/PlatformDataBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPlatformDataBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
       }
     ]
   },
@@ -5785,6 +6100,17 @@
       }
     ]
   },
+  "@molecule/api-uploads-encrypted": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/PlatformDataBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPlatformDataBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "verified",
     "implementation": [
@@ -5796,6 +6122,17 @@
         "mode": "contract",
         "case": "filesystem",
         "path": "java/spring-boot/src/test/java/dev/molecule/UploadStoreTest.java"
+      }
+    ]
+  },
+  "@molecule/api-uploads-mirror": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/PlatformDataBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPlatformDataBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
       }
     ]
   },
@@ -6099,6 +6436,17 @@
         "mode": "contract",
         "case": "workflows",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-workflow-database": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/PlatformDataBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPlatformDataBonds",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step7DataBondsTest.java"
       }
     ]
   }
