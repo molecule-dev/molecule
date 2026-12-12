@@ -204,6 +204,7 @@
     "@molecule/api-travel": "1.0.4",
     "@molecule/api-two-factor": "1.0.2",
     "@molecule/api-two-factor-otplib": "1.0.6",
+    "@molecule/api-uploads": "1.4.1",
     "@molecule/api-uploads-s3": "1.3.3",
     "@molecule/api-upstream-balancer": "1.1.2",
     "@molecule/api-upstream-balancer-default": "1.1.1",

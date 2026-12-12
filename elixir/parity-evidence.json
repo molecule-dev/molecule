@@ -3026,5 +3026,24 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-uploads": {
+    "implementation": [
+      "elixir/apps/molecule_web/lib/uploads.ex",
+      "elixir/apps/molecule_web/lib/upload.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "path": "elixir/apps/molecule_web/test/uploads_test.exs",
+        "case": "published upload refusal and download headers protect active content",
+        "mode": "contract"
+      },
+      {
+        "path": "elixir/apps/molecule_web/test/uploads_test.exs",
+        "case": "published upload provider dispatch, lazy multipart storage and failed deletions",
+        "mode": "contract"
+      }
+    ]
   }
 }

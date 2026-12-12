@@ -6595,7 +6595,23 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "elixir/apps/molecule_web/test/uploads_test.exs",
+          "case": "published upload refusal and download headers protect active content",
+          "mode": "contract"
+        },
+        {
+          "path": "elixir/apps/molecule_web/test/uploads_test.exs",
+          "case": "published upload provider dispatch, lazy multipart storage and failed deletions",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_web/lib/uploads.ex",
+        "elixir/apps/molecule_web/lib/upload.ex"
+      ]
     },
     "@molecule/api-uploads-encrypted": {
       "group": "bonds",

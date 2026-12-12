@@ -69,9 +69,20 @@ defmodule MoleculeWeb.Upload do
       end)
     end
   catch
-    {:refusal, status, key, message} -> RequestBody.error(conn, status, key, message)
-    :malformed -> RequestBody.refuse(conn, 400)
-    :large -> RequestBody.refuse(conn, 413)
+    {:refusal, status, "uploads.error." <> _ = key, message} ->
+      conn
+      |> put_status(status)
+      |> Phoenix.Controller.json(%{error: message, errorKey: key})
+      |> halt()
+
+    {:refusal, status, key, message} ->
+      RequestBody.error(conn, status, key, message)
+
+    :malformed ->
+      RequestBody.refuse(conn, 400)
+
+    :large ->
+      RequestBody.refuse(conn, 413)
   end
 
   defp read_parts(conn, opts) do
@@ -218,12 +229,26 @@ defmodule MoleculeWeb.Upload.S3 do
   @behaviour MoleculeWeb.Upload
   alias Molecule.Uploads.S3
   @impl true
-  def store(opts, _field, stream, info) do
+  def store(opts, field, stream, info) do
+    case Molecule.Uploads.refusal(info.mime_type, info[:allow_active_types]) do
+      nil -> save(opts, field, stream, info)
+      e -> {:error, {e.status, e.errorKey, e.message}}
+    end
+  end
+
+  defp save(opts, field, stream, info) do
     key = Ecto.UUID.generate()
     body = Enum.to_list(stream) |> IO.iodata_to_binary()
 
     with {:ok, _} <- S3.put(opts, Keyword.fetch!(opts, :bucket), key, body) do
-      {:ok, Map.merge(info, %{id: key, size: byte_size(body)})}
+      {:ok,
+       Map.merge(info, %{
+         id: key,
+         size: byte_size(body),
+         fieldname: field,
+         uploaded: true,
+         mimetype: info.mime_type
+       })}
     end
   end
 
