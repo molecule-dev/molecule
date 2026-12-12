@@ -37,6 +37,8 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-activity-console' => ['activity-sink', new ConsoleActivity($this->app->make(Logger::class))],
                 '@molecule/api-activity-http' => ['activity-sink', new HttpActivity($http, $this->app->make(Logger::class))],
                 '@molecule/api-analytics-http' => ['analytics', new HttpAnalytics($http)],
+                '@molecule/api-config-env' => ['config', new EnvConfig(getenv())],
+                '@molecule/api-sitemap-xml' => ['sitemap', new XmlSitemap],
                 '@molecule/api-cache-memory' => ['cache', new MemoryCache],
                 '@molecule/api-cache-memcached' => ['cache', new Cache(Connections::memcached(...))],
                 '@molecule/api-cache-redis' => ['cache', new Cache(Connections::redis(...))],

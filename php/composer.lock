@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e80aa426ef9c779012356d38f2c76835",
+    "content-hash": "981135db5b41c107d90a7972fc19e8d2",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -2717,6 +2717,60 @@
             }
         },
         {
+            "name": "molecule/api-config",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/config",
+                "reference": "feff1dc810a28817ef86683fb0ec2e23a3704e0a"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Configuration provider interface",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-config-env",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/config-env",
+                "reference": "31da83bd06406753d4eec9deb8dd882569929cf2"
+            },
+            "require": {
+                "molecule/api-config": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Environment variables configuration provider",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-crypto-prices",
             "version": "0.1.0",
             "dist": {
@@ -4248,6 +4302,60 @@
                 "Apache-2.0"
             ],
             "description": "Carrier-agnostic shipping labels + tracking.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-sitemap",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/sitemap",
+                "reference": "40c9978ab159200ac6c810bdc473663cfce4ddfd"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Sitemap, RSS, and Atom feed generation core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-sitemap-xml",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/sitemap-xml",
+                "reference": "b41b64b272c7a1cfbcef7a80d3d691aa1bc947e2"
+            },
+            "require": {
+                "molecule/api-sitemap": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "XML sitemap, RSS, and Atom feed provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true

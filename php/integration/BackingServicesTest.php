@@ -135,13 +135,14 @@ final class BackingServicesTest extends TestCase
         $task = $client->post($path.'/documents', ['json' => [['id' => $this->id, 'title' => 'molecule']]]);
         $uid = json_decode((string) $task->getBody())->taskUid;
         try {
-            for ($i = 0; $i < 100; $i++) {
+            $deadline = hrtime(true) + 60_000_000_000;
+            do {
                 $status = json_decode((string) $client->get('/tasks/'.$uid)->getBody())->status;
                 if ($status === 'succeeded' || $status === 'failed') {
                     break;
                 }
                 usleep(100000);
-            }
+            } while (hrtime(true) < $deadline);
             self::assertSame('succeeded', $status);
             self::assertSame($this->id, json_decode((string) $client->get($path.'/search?q=molecule')->getBody())->hits[0]->id);
         } finally {

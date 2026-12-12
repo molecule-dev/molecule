@@ -1583,7 +1583,16 @@
       "version": "1.0.4",
       "digest": "9638ed3311837b487831ecdc733b3a6b2467cc651129d1279eec86e53f849ec3",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/config/src/Core/Config.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ConfigXmlTest.php",
+          "case": "test_config"
+        }
+      ],
+      "composer": "molecule/api-config"
     },
     "@molecule/api-config-env": {
       "group": "bonds",
@@ -1591,7 +1600,16 @@
       "version": "1.1.0",
       "digest": "852194f046160c93291f602fed3a50c089f62ce9174c922a60d5a7c110e8b034",
       "dependencies": ["@molecule/api-config", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/config-env/src/Providers/EnvConfig.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ConfigXmlTest.php",
+          "case": "test_config"
+        }
+      ],
+      "composer": "molecule/api-config-env"
     },
     "@molecule/api-content": {
       "group": "core",
@@ -5555,7 +5573,16 @@
       "version": "1.0.4",
       "digest": "7c9b8b56571303fc7175e85f73a90402f5eda6cf7ded919dd5700fca49d25e7c",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/sitemap/src/Core/Sitemap.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ConfigXmlTest.php",
+          "case": "test_xml"
+        }
+      ],
+      "composer": "molecule/api-sitemap"
     },
     "@molecule/api-sitemap-xml": {
       "group": "bonds",
@@ -5563,7 +5590,16 @@
       "version": "1.0.3",
       "digest": "f23fc59cd7b699e0c180877ad5fe08b91183538244e9be4bc0c0c40e0e5697c8",
       "dependencies": ["@molecule/api-sitemap"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/sitemap-xml/src/Providers/XmlSitemap.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ConfigXmlTest.php",
+          "case": "test_xml"
+        }
+      ],
+      "composer": "molecule/api-sitemap-xml"
     },
     "@molecule/api-slug": {
       "group": "utilities",

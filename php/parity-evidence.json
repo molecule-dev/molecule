@@ -267,6 +267,26 @@
       }
     ]
   },
+  "@molecule/api-config": {
+    "implementation": ["php/packages/config/src/Core/Config.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ConfigXmlTest.php",
+        "case": "test_config"
+      }
+    ]
+  },
+  "@molecule/api-config-env": {
+    "implementation": ["php/packages/config-env/src/Providers/EnvConfig.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ConfigXmlTest.php",
+        "case": "test_config"
+      }
+    ]
+  },
   "@molecule/api-crypto-prices": {
     "implementation": [
       "php/packages/crypto-prices/src/Core/CryptoPrices.php",
@@ -1095,6 +1115,26 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-shipping\""
+      }
+    ]
+  },
+  "@molecule/api-sitemap": {
+    "implementation": ["php/packages/sitemap/src/Core/Sitemap.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ConfigXmlTest.php",
+        "case": "test_xml"
+      }
+    ]
+  },
+  "@molecule/api-sitemap-xml": {
+    "implementation": ["php/packages/sitemap-xml/src/Providers/XmlSitemap.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ConfigXmlTest.php",
+        "case": "test_xml"
       }
     ]
   },
