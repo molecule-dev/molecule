@@ -77,4 +77,21 @@ class PaymentRegistrationTest {
       }
     }
   }
+
+  @Test
+  void paypalRegistration() {
+    try (var context = new AnnotationConfigApplicationContext()) {
+      context
+          .getEnvironment()
+          .getPropertySources()
+          .addFirst(new MapPropertySource("test", Map.of("molecule.payments", "paypal")));
+      context.register(BondConfiguration.class, ProviderConfiguration.class);
+      context.refresh();
+      var payments =
+          context.getBean(BondRegistry.class).require("payments", "paypal", Billing.Provider.class);
+      assertInstanceOf(PayPal.class, payments.receipts());
+      assertSame(payments.receipts(), payments.cancel());
+      assertSame(payments.checkout(), payments.receipts());
+    }
+  }
 }

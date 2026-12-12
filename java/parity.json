@@ -5301,7 +5301,30 @@
       "source": "packages/api/bonds/payments/paypal",
       "version": "1.0.11",
       "dependencies": ["@molecule/api-bond", "@molecule/api-payments", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedPayments",
+          "path": "java/core/src/test/java/dev/molecule/PayPalTest.java"
+        },
+        {
+          "mode": "contract",
+          "path": "java/core/src/test/java/dev/molecule/PayPalTest.java",
+          "case": "transportFailures"
+        },
+        {
+          "mode": "contract",
+          "path": "java/spring-boot/src/test/java/dev/molecule/PaymentRegistrationTest.java",
+          "case": "paypalRegistration"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/PayPal.java",
+        "java/core/src/main/java/dev/molecule/Payments.java",
+        "java/core/src/main/java/dev/molecule/PaymentEvents.java",
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+      ]
     },
     "@molecule/api-payments-revenuecat": {
       "group": "bonds",

@@ -10,6 +10,27 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.payments", havingValue = "paypal")
+  BondConfiguration.Registration payPal(Environment env) {
+    var settings = new java.util.LinkedHashMap<String, String>();
+    for (var k :
+        java.util.List.of(
+            "PAYPAL_CLIENT_ID",
+            "PAYPAL_CLIENT_SECRET",
+            "PAYPAL_BASE_URL",
+            "PAYPAL_WEBHOOK_ID",
+            "APP_ORIGIN",
+            "ORIGIN",
+            "PAYMENTS_PLAN_UPDATED_PATH",
+            "PAYMENTS_CHECKOUT_CANCEL_PATH"))
+      if (env.containsProperty(k)) settings.put(k, env.getProperty(k));
+    return registry -> {
+      var paypal = new PayPal(registry, settings, java.time.Clock.systemUTC());
+      registry.bond("payments", "paypal", new Billing.Provider(paypal, paypal, null, paypal));
+    };
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.payments", havingValue = "google")
   BondConfiguration.Registration googlePlay(Environment env) {
     var settings = new java.util.LinkedHashMap<String, String>();

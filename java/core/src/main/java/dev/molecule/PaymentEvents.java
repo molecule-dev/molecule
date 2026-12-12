@@ -26,7 +26,19 @@ public final class PaymentEvents {
       String expiresAt,
       boolean autoRenews,
       String status,
-      boolean isActive) {}
+      boolean isActive,
+      String transactionId) {
+    public Subscription(
+        String customerId,
+        String productId,
+        String priceId,
+        String expiresAt,
+        boolean autoRenews,
+        String status,
+        boolean isActive) {
+      this(customerId, productId, priceId, expiresAt, autoRenews, status, isActive, null);
+    }
+  }
 
   @JsonInclude(JsonInclude.Include.NON_NULL)
   public record Event(String type, Subscription subscription) {}

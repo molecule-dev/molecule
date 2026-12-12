@@ -3011,6 +3011,32 @@
       }
     ]
   },
+  "@molecule/api-payments-paypal": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/PayPal.java",
+      "java/core/src/main/java/dev/molecule/Payments.java",
+      "java/core/src/main/java/dev/molecule/PaymentEvents.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPayments",
+        "path": "java/core/src/test/java/dev/molecule/PayPalTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/core/src/test/java/dev/molecule/PayPalTest.java",
+        "case": "transportFailures"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/PaymentRegistrationTest.java",
+        "case": "paypalRegistration"
+      }
+    ]
+  },
   "@molecule/api-payments-revenuecat": {
     "status": "verified",
     "implementation": [

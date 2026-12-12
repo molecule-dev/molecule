@@ -41,6 +41,10 @@ public final class Payments {
     ParsedNotification parseNotification(com.fasterxml.jackson.databind.JsonNode body);
   }
 
+  public interface Records {
+    String subscriptionId(String userId, String provider);
+  }
+
   public interface Receipts {
     VerifiedReceipt verifyReceipt(String receipt, String productId);
   }
