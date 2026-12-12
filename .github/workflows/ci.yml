@@ -77,6 +77,7 @@ jobs:
     needs: changes
     if: ${{ github.event_name == 'schedule' || needs.changes.outputs.python == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       rabbitmq:
         image: rabbitmq:4.2-alpine
@@ -396,8 +397,11 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     outputs:
       filter: ${{ steps.test-scope.outputs.filter }}
+      shards: ${{ steps.test-scope.outputs.shards }}
+      shard_total: ${{ steps.test-scope.outputs.shard_total }}
     steps:
       # fetch-depth: 0 — the affected-projects test-scoping (below) diffs against
       # the push before-sha / PR merge-base, which a shallow clone would not
@@ -551,21 +555,25 @@ jobs:
       # this job before the build and tests. release.mjs runs check:changesets-consumed
       # before its push, and the Release workflow guards the commit it publishes.
       - run: npm run build
-      # Type-check test files. Package builds exclude src/**/__tests__ and
-      # Vitest strips types without checking them, so a mock that drifts from
-      # the contract it stands in for still passes. A package opts in with a
-      # `typecheck:tests` script, which reads the dist the build just wrote.
-      - run: npm run typecheck:tests --workspaces --if-present
       - name: Compute affected test scope
         id: test-scope
         shell: bash
         run: |
           FILTER="$(node scripts/affected-projects.mjs)"
           printf 'filter=%s\n' "$FILTER" >> "$GITHUB_OUTPUT"
+          FILTER="$FILTER" node scripts/ci-test-shards.mjs >> "$GITHUB_OUTPUT"
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
           GITHUB_BASE_REF: ${{ github.base_ref }}
+      # Type-check test files. Package builds exclude src/**/__tests__ and
+      # Vitest strips types without checking them, so a mock that drifts from
+      # the contract it stands in for still passes. Scoped to affected packages
+      # on push/PR; empty FILTER (scheduled/core changes) checks all workspaces.
+      - name: Type-check affected tests
+        run: node scripts/ci-typecheck-tests.mjs
+        env:
+          FILTER: ${{ steps.test-scope.outputs.filter }}
       # Native deployment is an actual target-platform consumer check, not a
       # string snapshot or an arm64 workstation standing in for amd64. Use the
       # existing build job and its affected-package decision; no deploy/publish.
@@ -609,14 +617,15 @@ jobs:
   tests:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       # Pushes fail promptly; the nightly backstop must finish every shard.
       fail-fast: ${{ github.event_name != 'schedule' }}
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: ${{ fromJson(needs.build.outputs.shards) }}
     env:
       FILTER: ${{ needs.build.outputs.filter }}
-      MOL_VITEST_SHARD: ${{ matrix.shard }}/8
+      MOL_VITEST_SHARD: ${{ matrix.shard }}/${{ needs.build.outputs.shard_total }}
       MOL_VITEST_FAIL_FAST: ${{ github.event_name == 'schedule' && '0' || '1' }}
     steps:
       - uses: actions/checkout@v7
@@ -675,6 +684,7 @@ jobs:
 
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       # fetch-depth: 0 so affected-projects.mjs can diff the base — same reason
       # as the build job.
@@ -696,9 +706,14 @@ jobs:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
           GITHUB_BASE_REF: ${{ github.base_ref }}
-      # format:check stays full — prettier is fast and scoping it risks missing
-      # format drift for near-zero time saved.
-      - run: npm run format:check
+      # Scope Prettier check to changed files on push/PR (~2s vs ~4.7m full);
+      # scheduled runs and config changes fail closed to full `npm run format:check`.
+      - name: Check formatting
+        run: node scripts/ci-format-check.mjs
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+          GITHUB_BASE_REF: ${{ github.base_ref }}
 
   # Security scanning (SEC3) — the core @molecule/* library publishes to npm, so
   # it must carry the same secure-by-default gates mlcl ships in its own CI and
@@ -760,6 +775,7 @@ jobs:
     needs: changes
     if: ${{ github.event_name == 'schedule' || needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_DEV_DEBUG: '0'
@@ -2213,6 +2229,7 @@ jobs:
     needs: changes
     if: ${{ github.event_name == 'schedule' || needs.changes.outputs.go == 'true' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     services:
       postgres:
         image: pgvector/pgvector:pg16

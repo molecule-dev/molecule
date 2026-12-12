@@ -58,7 +58,7 @@
     "@molecule/api-middleware-cors": "1.2.0",
     "@molecule/api-middleware-cors-nestjs": "1.0.0",
     "@molecule/api-realtime": "1.0.4",
-    "@molecule/api-resource": "1.6.0",
+    "@molecule/api-resource": "1.7.0",
     "@types/express": "5.0.6",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
