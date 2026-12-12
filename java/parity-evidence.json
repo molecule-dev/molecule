@@ -2169,6 +2169,17 @@
       }
     ]
   },
+  "@molecule/api-push-notifications": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/PushNotifications.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "dispatchByDevice",
+        "path": "java/core/src/test/java/dev/molecule/PushTest.java"
+      }
+    ]
+  },
   "@molecule/api-queue": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/QueueService.java"],

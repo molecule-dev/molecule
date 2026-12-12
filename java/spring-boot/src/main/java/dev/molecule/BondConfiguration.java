@@ -9,6 +9,12 @@ public class BondConfiguration {
   @Bean
   Registration domainProviders(org.springframework.beans.factory.ListableBeanFactory beans) {
     return registry -> {
+      var push = new PushNotifications(registry);
+      beans.getBeanProvider(PushNotifications.Provider.class).ifAvailable(push::setProvider);
+      beans
+          .getBeanProvider(PushNotifications.NativeProvider.class)
+          .orderedStream()
+          .forEach(provider -> push.setNativeProvider(provider.platform(), provider));
       beans
           .getBeanProvider(ModelHosting.Provider.class)
           .ifAvailable(provider -> registry.bond("model-hosting", provider));

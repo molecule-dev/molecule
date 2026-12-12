@@ -207,7 +207,8 @@
     "@molecule/api-monitoring-default": "1.0.3",
     "@molecule/api-model-hosting": "1.0.3",
     "@molecule/api-realtime": "1.0.4",
-    "@molecule/api-realtime-ws": "1.0.5"
+    "@molecule/api-realtime-ws": "1.0.5",
+    "@molecule/api-push-notifications": "1.3.0"
   },
   "devDependencies": {
     "typescript": "6.0.3"

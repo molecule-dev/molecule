@@ -112,6 +112,7 @@
   "@molecule/api-pdf",
   "@molecule/api-permissions",
   "@molecule/api-project-archive",
+  "@molecule/api-push-notifications",
   "@molecule/api-queue",
   "@molecule/api-rank-score",
   "@molecule/api-rate-limit",

@@ -4761,7 +4761,15 @@
       "source": "packages/api/core/push-notifications",
       "version": "1.3.0",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "dispatchByDevice",
+          "path": "java/core/src/test/java/dev/molecule/PushTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/PushNotifications.java"]
     },
     "@molecule/api-push-notifications-fcm": {
       "group": "bonds",
