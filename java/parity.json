@@ -526,7 +526,15 @@
       "source": "packages/api/bonds/ai-embeddings/openai",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-ai-embeddings", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedEmbeddings",
+          "path": "java/core/src/test/java/dev/molecule/EmbeddingsTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/OpenAiEmbeddings.java"]
     },
     "@molecule/api-ai-google": {
       "group": "bonds",

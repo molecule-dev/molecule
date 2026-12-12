@@ -10,6 +10,18 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.ai-embeddings", havingValue = "openai")
+  @ConditionalOnMissingBean
+  Embeddings openAiEmbeddings(Environment env) {
+    return new OpenAiEmbeddings(
+        env.getProperty("OPENAI_BASE_URL"),
+        env.getProperty("OPENAI_API_KEY"),
+        env.getProperty("molecule.ai-embeddings.model"),
+        env.getProperty("molecule.ai-embeddings.dimensions", Integer.class),
+        env.getProperty("molecule.ai-embeddings.batch", Integer.class, 2048));
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.ai-vector-store")
   @ConditionalOnMissingBean
   VectorStore vectorStore(Environment env, javax.sql.DataSource source) {

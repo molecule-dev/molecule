@@ -199,6 +199,17 @@
       }
     ]
   },
+  "@molecule/api-ai-embeddings-openai": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/OpenAiEmbeddings.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedEmbeddings",
+        "path": "java/core/src/test/java/dev/molecule/EmbeddingsTest.java"
+      }
+    ]
+  },
   "@molecule/api-ai-image-generation": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
