@@ -104,23 +104,55 @@ class EmptyState extends StatelessWidget {
   final IconData? icon;
   final Widget? action;
   @override
+  Widget build(BuildContext context) => EmptyContent(
+    title: Text(title, textAlign: TextAlign.center),
+    description: description == null
+        ? null
+        : Text(description!, textAlign: TextAlign.center),
+    action: action,
+    icon: icon == null ? null : Icon(icon!),
+  );
+}
+
+typedef EmptyContentView = ({Widget title, Widget? description, Widget action});
+
+class EmptyContent extends StatelessWidget {
+  const EmptyContent({
+    super.key,
+    required this.title,
+    this.description,
+    this.icon,
+    this.action,
+  });
+  factory EmptyContent.fromView(
+    EmptyContentView view, {
+    Key? key,
+    Widget? icon,
+  }) => EmptyContent(
+    key: key,
+    title: view.title,
+    description: view.description,
+    action: view.action,
+    icon: icon,
+  );
+  final Widget title;
+  final Widget? description, icon, action;
+  @override
   Widget build(BuildContext context) => Center(
     child: Column(
       mainAxisSize: MainAxisSize.min,
       spacing: MoleculeTheme.of(context).gap,
       children: [
-        if (icon != null) Icon(icon),
+        ?icon,
         Semantics(
           header: true,
-          child: Text(
-            title,
+          child: DefaultTextStyle.merge(
             style: Theme.of(context).textTheme.titleMedium,
-            textAlign: TextAlign.center,
+            child: title,
           ),
         ),
-        if (description != null)
-          Text(description!, textAlign: TextAlign.center),
-        if (action != null) action!,
+        ?description,
+        ?action,
       ],
     ),
   );

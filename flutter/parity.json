@@ -1104,12 +1104,32 @@
       "source": "packages/app/features/avatar-stack-angular",
       "sourceSha256": "14ad5c50d6f85d52c9f4947132123a28cc79dea848d1a316250b93560f409652",
       "version": "1.2.4",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "packages/molecule_ui/lib/src/badges.dart",
         "packages/molecule_ui/lib/src/feedback.dart"
       ],
       "evidence": [
+        {
+          "path": "packages/molecule_ui/test/content_test.dart",
+          "case": "user chip link customization isolates row taps and avatar sizes respect the theme"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
         {
           "path": "packages/molecule_ui/test/badges_test.dart",
           "case": "avatar stack overflow, alternatives, names and linked user chip"
@@ -1121,12 +1141,32 @@
       "source": "packages/app/features/avatar-stack-react",
       "sourceSha256": "5d8553154ae1efac211ce9c4595d2622c6d06ef44525c1d74c4ad9e0da350915",
       "version": "5.0.1",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "packages/molecule_ui/lib/src/badges.dart",
         "packages/molecule_ui/lib/src/feedback.dart"
       ],
       "evidence": [
+        {
+          "path": "packages/molecule_ui/test/content_test.dart",
+          "case": "user chip link customization isolates row taps and avatar sizes respect the theme"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
         {
           "path": "packages/molecule_ui/test/badges_test.dart",
           "case": "avatar stack overflow, alternatives, names and linked user chip"
@@ -1138,12 +1178,32 @@
       "source": "packages/app/features/avatar-stack-solid",
       "sourceSha256": "f8b04341e6e2edb18603ffee198cd0106bc74fd7dd088b26ad4944333a012aae",
       "version": "1.2.3",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "packages/molecule_ui/lib/src/badges.dart",
         "packages/molecule_ui/lib/src/feedback.dart"
       ],
       "evidence": [
+        {
+          "path": "packages/molecule_ui/test/content_test.dart",
+          "case": "user chip link customization isolates row taps and avatar sizes respect the theme"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
         {
           "path": "packages/molecule_ui/test/badges_test.dart",
           "case": "avatar stack overflow, alternatives, names and linked user chip"
@@ -1155,12 +1215,32 @@
       "source": "packages/app/features/avatar-stack-svelte",
       "sourceSha256": "a2898977628539c01e9fa57fe7da94925b834b7cc57f90c1a7fbe4417fc8ab68",
       "version": "1.2.4",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "packages/molecule_ui/lib/src/badges.dart",
         "packages/molecule_ui/lib/src/feedback.dart"
       ],
       "evidence": [
+        {
+          "path": "packages/molecule_ui/test/content_test.dart",
+          "case": "user chip link customization isolates row taps and avatar sizes respect the theme"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
         {
           "path": "packages/molecule_ui/test/badges_test.dart",
           "case": "avatar stack overflow, alternatives, names and linked user chip"
@@ -1172,12 +1252,32 @@
       "source": "packages/app/features/avatar-stack-vue",
       "sourceSha256": "81b0e42aae64c170db24507317210aac116716ac7601ea6d905ce6b13f3fb7db",
       "version": "1.2.3",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "packages/molecule_ui/lib/src/badges.dart",
         "packages/molecule_ui/lib/src/feedback.dart"
       ],
       "evidence": [
+        {
+          "path": "packages/molecule_ui/test/content_test.dart",
+          "case": "user chip link customization isolates row taps and avatar sizes respect the theme"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        },
         {
           "path": "packages/molecule_ui/test/badges_test.dart",
           "case": "avatar stack overflow, alternatives, names and linked user chip"
@@ -3206,12 +3306,32 @@
       "source": "packages/app/features/empty-state-angular",
       "sourceSha256": "916e041b3d1626dc711f64237af9becca491d2630d8da80fecc7faaa23273019",
       "version": "1.1.4",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "packages/molecule_ui/lib/src/summary.dart",
         "packages/molecule_ui/lib/src/feedback.dart"
       ],
       "evidence": [
+        {
+          "path": "packages/molecule_ui/test/content_test.dart",
+          "case": "empty views own recovery content and render custom media and rich headings"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
         {
           "path": "packages/molecule_ui/test/summary_test.dart",
           "case": "empty state and call to action support optional content, action and layout"
@@ -3223,12 +3343,32 @@
       "source": "packages/app/features/empty-state-react",
       "sourceSha256": "76d9999dab8163478bc5b8573cc6a206bd539a97e166e90c929587897c6cd81b",
       "version": "4.2.1",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "packages/molecule_ui/lib/src/summary.dart",
         "packages/molecule_ui/lib/src/feedback.dart"
       ],
       "evidence": [
+        {
+          "path": "packages/molecule_ui/test/content_test.dart",
+          "case": "empty views own recovery content and render custom media and rich headings"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
         {
           "path": "packages/molecule_ui/test/summary_test.dart",
           "case": "empty state and call to action support optional content, action and layout"
@@ -3240,12 +3380,32 @@
       "source": "packages/app/features/empty-state-solid",
       "sourceSha256": "8bb857fa9c86136987b1dcb2a035b2a30e25d1da788d83b13ff185e89207e193",
       "version": "1.1.2",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "packages/molecule_ui/lib/src/summary.dart",
         "packages/molecule_ui/lib/src/feedback.dart"
       ],
       "evidence": [
+        {
+          "path": "packages/molecule_ui/test/content_test.dart",
+          "case": "empty views own recovery content and render custom media and rich headings"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
         {
           "path": "packages/molecule_ui/test/summary_test.dart",
           "case": "empty state and call to action support optional content, action and layout"
@@ -3257,12 +3417,32 @@
       "source": "packages/app/features/empty-state-svelte",
       "sourceSha256": "7b1d542e3983508644649920b3f804965a6e72e87729cef7622aa6b5fcce847c",
       "version": "1.1.3",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "packages/molecule_ui/lib/src/summary.dart",
         "packages/molecule_ui/lib/src/feedback.dart"
       ],
       "evidence": [
+        {
+          "path": "packages/molecule_ui/test/content_test.dart",
+          "case": "empty views own recovery content and render custom media and rich headings"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
         {
           "path": "packages/molecule_ui/test/summary_test.dart",
           "case": "empty state and call to action support optional content, action and layout"
@@ -3274,12 +3454,32 @@
       "source": "packages/app/features/empty-state-vue",
       "sourceSha256": "e21a87333cd8d53fee51dd10a8da2281afe725a674f3814c55e89acf898314ba",
       "version": "1.1.2",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "packages/molecule_ui/lib/src/summary.dart",
         "packages/molecule_ui/lib/src/feedback.dart"
       ],
       "evidence": [
+        {
+          "path": "packages/molecule_ui/test/content_test.dart",
+          "case": "empty views own recovery content and render custom media and rich headings"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        },
         {
           "path": "packages/molecule_ui/test/summary_test.dart",
           "case": "empty state and call to action support optional content, action and layout"
@@ -5543,9 +5743,21 @@
       "source": "packages/app/core/kanban",
       "sourceSha256": "51c443b6d0949999d1733615c83204241f1b3016283572bd8292e5b8f500ccbc",
       "version": "1.0.4",
-      "status": "partial",
+      "status": "verified",
       "implementation": ["packages/molecule_features/lib/src/kanban.dart"],
       "evidence": [
+        {
+          "path": "packages/molecule_features/test/board_test.dart",
+          "case": "kanban exposes rich cards, rechecks limits on menu selection and supports keyboard moves"
+        },
+        {
+          "path": "packages/molecule_features/test/board_test.dart",
+          "case": "kanban drag moves to another column and clears active state"
+        },
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "board snapshots, insertion, event order, subscription and teardown"
+        },
         {
           "path": "packages/molecule_features/test/features_test.dart",
           "case": "board snapshots, insertion, event order, subscription and teardown"
@@ -5557,44 +5769,151 @@
       "source": "packages/app/features/kanban-board-angular",
       "sourceSha256": "2cf545dca6337e03a1482d10b199d67c15d6076128ee80e8dca19ce416cd3543",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/kanban.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/board_test.dart",
+          "case": "kanban exposes rich cards, rechecks limits on menu selection and supports keyboard moves"
+        },
+        {
+          "path": "packages/molecule_features/test/board_test.dart",
+          "case": "kanban drag moves to another column and clears active state"
+        },
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "board snapshots, insertion, event order, subscription and teardown"
+        },
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "board snapshots, insertion, event order, subscription and teardown"
+        }
+      ]
     },
     "@molecule/app-kanban-board-react": {
       "group": "features",
       "source": "packages/app/features/kanban-board-react",
       "sourceSha256": "792b628838f31f6fe9b3eb14edc68b71ca352677dd23373fef27e8e054be64e3",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/kanban.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/board_test.dart",
+          "case": "kanban exposes rich cards, rechecks limits on menu selection and supports keyboard moves"
+        },
+        {
+          "path": "packages/molecule_features/test/board_test.dart",
+          "case": "kanban drag moves to another column and clears active state"
+        },
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "board snapshots, insertion, event order, subscription and teardown"
+        },
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "board snapshots, insertion, event order, subscription and teardown"
+        }
+      ]
     },
     "@molecule/app-kanban-board-solid": {
       "group": "features",
       "source": "packages/app/features/kanban-board-solid",
       "sourceSha256": "30eeb63c86ac104504bfdd3385d5a9c3883a97f61e707c39e658e3e6a3fb8593",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/kanban.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/board_test.dart",
+          "case": "kanban exposes rich cards, rechecks limits on menu selection and supports keyboard moves"
+        },
+        {
+          "path": "packages/molecule_features/test/board_test.dart",
+          "case": "kanban drag moves to another column and clears active state"
+        },
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "board snapshots, insertion, event order, subscription and teardown"
+        },
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "board snapshots, insertion, event order, subscription and teardown"
+        }
+      ]
     },
     "@molecule/app-kanban-board-svelte": {
       "group": "features",
       "source": "packages/app/features/kanban-board-svelte",
       "sourceSha256": "25dbbb4004a88a3f34bee4c230ab61f7c5c5a1453ecaf21bceb96253a717ca6a",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/kanban.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/board_test.dart",
+          "case": "kanban exposes rich cards, rechecks limits on menu selection and supports keyboard moves"
+        },
+        {
+          "path": "packages/molecule_features/test/board_test.dart",
+          "case": "kanban drag moves to another column and clears active state"
+        },
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "board snapshots, insertion, event order, subscription and teardown"
+        },
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "board snapshots, insertion, event order, subscription and teardown"
+        }
+      ]
     },
     "@molecule/app-kanban-board-vue": {
       "group": "features",
       "source": "packages/app/features/kanban-board-vue",
       "sourceSha256": "ed4b28b1f2f8339980668ad80395b8082f11f54a65913815d6deadae3f44b2be",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/kanban.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/board_test.dart",
+          "case": "kanban exposes rich cards, rechecks limits on menu selection and supports keyboard moves"
+        },
+        {
+          "path": "packages/molecule_features/test/board_test.dart",
+          "case": "kanban drag moves to another column and clears active state"
+        },
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "board snapshots, insertion, event order, subscription and teardown"
+        },
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "board snapshots, insertion, event order, subscription and teardown"
+        }
+      ]
     },
     "@molecule/app-kanban-default": {
       "group": "bonds",
       "source": "packages/app/bonds/kanban/default",
       "sourceSha256": "e06bdfbab8c46c3caa3867d5facb0b9e1f498da1d1e7cdf1a63bcd7c7442e10f",
       "version": "1.0.4",
-      "status": "partial",
+      "status": "verified",
       "implementation": ["packages/molecule_features/lib/src/kanban.dart"],
       "evidence": [
+        {
+          "path": "packages/molecule_features/test/board_test.dart",
+          "case": "kanban exposes rich cards, rechecks limits on menu selection and supports keyboard moves"
+        },
+        {
+          "path": "packages/molecule_features/test/board_test.dart",
+          "case": "kanban drag moves to another column and clears active state"
+        },
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "board snapshots, insertion, event order, subscription and teardown"
+        },
         {
           "path": "packages/molecule_features/test/features_test.dart",
           "case": "board snapshots, insertion, event order, subscription and teardown"

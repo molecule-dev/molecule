@@ -254,6 +254,8 @@ class UserChip extends StatelessWidget {
     required this.person,
     this.href,
     this.onNavigate,
+    this.nameLinkBuilder,
+    this.onTap,
     this.subtitle,
     this.trailing,
     this.size = AvatarSize.small,
@@ -261,24 +263,39 @@ class UserChip extends StatelessWidget {
   final AvatarPerson person;
   final String? href;
   final ValueChanged<String>? onNavigate;
+  final Widget Function(BuildContext, String, Widget, VoidCallback)?
+  nameLinkBuilder;
+  final VoidCallback? onTap;
   final Widget? subtitle, trailing;
   final AvatarSize size;
   @override
   Widget build(BuildContext context) {
     final avatar = person.build(context, size);
     final target = href;
+    void navigate() {
+      if (target == null) return;
+      if (onNavigate != null) {
+        onNavigate!(target);
+      } else {
+        Navigator.of(context).pushNamed(target);
+      }
+    }
+
     return ListTile(
+      onTap: onTap,
       leading: target == null ? avatar : ExcludeSemantics(child: avatar),
       title: target == null
           ? Text(person.name)
           : Semantics(
               link: true,
-              child: TextButton(
-                onPressed: () => onNavigate == null
-                    ? Navigator.of(context).pushNamed(target)
-                    : onNavigate!(target),
-                child: Text(person.name),
-              ),
+              child:
+                  nameLinkBuilder?.call(
+                    context,
+                    target,
+                    Text(person.name),
+                    navigate,
+                  ) ??
+                  TextButton(onPressed: navigate, child: Text(person.name)),
             ),
       subtitle: subtitle,
       trailing: trailing,

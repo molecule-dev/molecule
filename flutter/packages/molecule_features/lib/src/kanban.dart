@@ -87,9 +87,10 @@ class KanbanBoard<T> extends ChangeNotifier {
       _handlers.remove(handler);
   void _emit() {
     if (_closed) return;
+    final snapshot = getState();
     notifyListeners();
     for (final handler in _handlers.toList()) {
-      handler(getState());
+      if (_handlers.contains(handler)) handler(snapshot);
     }
   }
 
@@ -203,74 +204,188 @@ class KanbanBoard<T> extends ChangeNotifier {
   }
 }
 
+class BoardColumnHeader extends StatelessWidget {
+  const BoardColumnHeader({
+    super.key,
+    required this.title,
+    this.count,
+    this.actions,
+    this.accent,
+  });
+  final Widget title;
+  final String? count;
+  final Widget? actions;
+  final Color? accent;
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: accent == null
+        ? null
+        : Icon(
+            Icons.circle,
+            color: accent,
+            size: MoleculeTheme.of(context).gap,
+          ),
+    title: Semantics(header: true, child: title),
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: MoleculeTheme.of(context).smallGap,
+      children: [if (count != null) Text(count!), ?actions],
+    ),
+  );
+}
+
+class BoardTile extends StatelessWidget {
+  const BoardTile({
+    super.key,
+    required this.title,
+    this.body,
+    this.footer,
+    this.actions,
+    this.onTap,
+  });
+  final Widget title;
+  final Widget? body, footer, actions;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => ListTile(
+    title: title,
+    subtitle: body == null && footer == null
+        ? null
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [?body, ?footer],
+          ),
+    trailing: actions,
+    onTap: onTap,
+  );
+}
+
+typedef _Transfer<T> = ({KanbanBoard<T> board, String id});
+
 /// Drag cards between columns or choose a destination with the keyboard.
 class BoardView<T> extends StatelessWidget {
-  const BoardView({super.key, required this.board, required this.label});
+  const BoardView({
+    super.key,
+    required this.board,
+    required this.label,
+    this.cardTitle,
+    this.columnTitle,
+    this.body,
+    this.cardFooter,
+    this.headerActions,
+    this.footer,
+    this.onCardClick,
+    this.onCardDragStart,
+    this.canMove = true,
+    this.accent,
+  });
   final KanbanBoard<T> board;
   final String Function(T) label;
+  final Widget Function(T)? body, cardFooter, cardTitle;
+  final Widget Function(Lane<T>)? headerActions, footer, columnTitle;
+  final Color? Function(Lane<T>)? accent;
+  final void Function(BoardCard<T>, Lane<T>)? onCardClick, onCardDragStart;
+  final bool canMove;
+  bool _available(Lane<T> lane) =>
+      lane.limit == null || lane.cards.length < lane.limit!;
+  void _move(String cardId, String laneId) {
+    final destination = board.getColumn(laneId);
+    final card = board.findCard(cardId);
+    if (!canMove ||
+        card == null ||
+        destination == null ||
+        card.columnId == laneId ||
+        !_available(destination))
+      return;
+    board.moveCard(cardId, laneId, destination.cards.length);
+  }
+
+  Widget _tile(BoardCard<T> card, Lane<T> lane, List<Lane<T>> lanes) {
+    final name = label(card.data);
+    final tile = BoardTile(
+      title: cardTitle?.call(card.data) ?? Text(name),
+      body: body?.call(card.data),
+      footer: cardFooter?.call(card.data),
+      onTap: onCardClick == null ? null : () => onCardClick!(card, lane),
+      actions: !canMove
+          ? null
+          : PopupMenuButton<String>(
+              tooltip: t(
+                'ui.dragDrop.moveItem',
+                values: {'item': name},
+                defaultValue: 'Move {{item}}',
+              ),
+              onSelected: (id) => _move(card.id, id),
+              itemBuilder: (_) => [
+                for (final dest in lanes)
+                  if (dest.id != lane.id)
+                    PopupMenuItem(
+                      value: dest.id,
+                      enabled: _available(dest),
+                      child: Text(
+                        t(
+                          'ui.dragDrop.moveItemTo',
+                          values: {'item': name, 'destination': dest.title},
+                          defaultValue: 'Move {{item}} to {{destination}}',
+                        ),
+                      ),
+                    ),
+              ],
+            ),
+    );
+    if (!canMove) return tile;
+    return LongPressDraggable<_Transfer<T>>(
+      data: (board: board, id: card.id),
+      onDragStarted: () {
+        board.setActiveCard(card.id);
+        onCardDragStart?.call(card, lane);
+      },
+      onDragEnd: (_) => board.setActiveCard(null),
+      feedback: Material(child: Text(name)),
+      child: tile,
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: board,
     builder: (context, _) {
       final lanes = board.getColumns();
-      bool available(Lane<T> lane) =>
-          lane.limit == null || lane.cards.length < lane.limit!;
       return ListView(
         scrollDirection: Axis.horizontal,
         children: [
           for (final lane in lanes)
             SizedBox(
+              key: ValueKey(lane.id),
               width: MoleculeTheme.of(context).formWidth,
-              child: DragTarget<String>(
+              child: DragTarget<_Transfer<T>>(
                 onWillAcceptWithDetails: (d) =>
-                    available(lane) &&
-                    board.findCard(d.data)?.columnId != lane.id,
-                onAcceptWithDetails: (d) =>
-                    board.moveCard(d.data, lane.id, lane.cards.length),
+                    canMove &&
+                    identical(d.data.board, board) &&
+                    _available(lane) &&
+                    board.findCard(d.data.id)?.columnId != lane.id,
+                onAcceptWithDetails: (d) => _move(d.data.id, lane.id),
                 builder: (context, candidates, _) => Card(
                   elevation: candidates.isEmpty
                       ? null
                       : MoleculeTheme.of(context).smallGap,
                   child: ListView(
                     children: [
-                      ListTile(
-                        title: Text(lane.title),
-                        trailing: Text(
-                          lane.limit == null
-                              ? '${lane.cards.length}'
-                              : '${lane.cards.length}/${lane.limit}',
-                        ),
+                      BoardColumnHeader(
+                        title: columnTitle?.call(lane) ?? Text(lane.title),
+                        count: lane.limit == null
+                            ? '${lane.cards.length}'
+                            : '${lane.cards.length}/${lane.limit}',
+                        actions: headerActions?.call(lane),
+                        accent: accent?.call(lane),
                       ),
                       for (final card in lane.cards)
-                        LongPressDraggable<String>(
-                          data: card.id,
-                          onDragStarted: () => board.setActiveCard(card.id),
-                          onDragEnd: (_) => board.setActiveCard(null),
-                          feedback: Material(child: Text(label(card.data))),
-                          child: ListTile(
-                            title: Text(label(card.data)),
-                            trailing: PopupMenuButton<String>(
-                              tooltip: t(
-                                'kanban.move',
-                                defaultValue: 'Move card',
-                              ),
-                              onSelected: (id) => board.moveCard(
-                                card.id,
-                                id,
-                                board.getColumn(id)!.cards.length,
-                              ),
-                              itemBuilder: (_) => [
-                                for (final dest in lanes)
-                                  if (dest.id != lane.id)
-                                    PopupMenuItem(
-                                      value: dest.id,
-                                      enabled: available(dest),
-                                      child: Text(dest.title),
-                                    ),
-                              ],
-                            ),
-                          ),
+                        KeyedSubtree(
+                          key: ValueKey(card.id),
+                          child: _tile(card, lane, lanes),
                         ),
+                      ?footer?.call(lane),
                     ],
                   ),
                 ),
