@@ -6015,6 +6015,11 @@
           "case": "PublishedPortal",
           "mode": "local-live",
           "path": "csharp/Molecule.Tests/PaymentTests.cs"
+        },
+        {
+          "case": "PublishedFactorRoutes",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/AccountFactorTests.cs"
         }
       ],
       "implementation": [
@@ -6024,7 +6029,8 @@
         "csharp/Molecule.Api/Recovery.cs",
         "csharp/Molecule.Api/Store.cs",
         "csharp/Molecule.Api/AuthLimits.cs",
-        "csharp/Molecule.Api/BillingPortal.cs"
+        "csharp/Molecule.Api/BillingPortal.cs",
+        "csharp/Molecule.Api/TwoFactor.cs"
       ]
     },
     "@molecule/api-resource-version-history": {
@@ -6718,7 +6724,15 @@
       "version": "1.0.6",
       "sourceSha256": "6ab6c20f95a5b2fdfb4c4f038546b115ebdb05bde0b1744dea227fb59fe4df09",
       "dependencies": ["@molecule/api-two-factor"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedTwoFactor",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TotpTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Totp.cs"]
     },
     "@molecule/api-uploads": {
       "group": "core",

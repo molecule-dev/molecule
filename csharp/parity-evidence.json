@@ -2261,6 +2261,11 @@
         "case": "PublishedPortal",
         "mode": "local-live",
         "path": "csharp/Molecule.Tests/PaymentTests.cs"
+      },
+      {
+        "case": "PublishedFactorRoutes",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/AccountFactorTests.cs"
       }
     ],
     "implementation": [
@@ -2270,7 +2275,8 @@
       "csharp/Molecule.Api/Recovery.cs",
       "csharp/Molecule.Api/Store.cs",
       "csharp/Molecule.Api/AuthLimits.cs",
-      "csharp/Molecule.Api/BillingPortal.cs"
+      "csharp/Molecule.Api/BillingPortal.cs",
+      "csharp/Molecule.Api/TwoFactor.cs"
     ],
     "status": "partial"
   },
@@ -2559,6 +2565,17 @@
       "csharp/Molecule.Core/Delegates.g.cs",
       "csharp/Molecule.Core/ProviderFacade.cs"
     ],
+    "status": "verified"
+  },
+  "@molecule/api-two-factor-otplib": {
+    "checks": [
+      {
+        "case": "PublishedTwoFactor",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TotpTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Totp.cs"],
     "status": "verified"
   },
   "@molecule/api-uploads-s3": {

@@ -62,3 +62,9 @@ Inject `@molecule/api-rate-limit-memory` or `@molecule/api-rate-limit-redis` to 
 Password recovery requires an email transport. Set `SITE_ORIGIN`, `APP_NAME`, and `EMAIL_FROM` for recovery messages. Only the SHA-256 digest of a one-hour token is stored. A successful reset consumes the token and invalidates every session for that account in one transaction.
 
 For vector search, select one of `@molecule/api-ai-vector-store-memory`, `@molecule/api-ai-vector-store-pgvector`, or `@molecule/api-ai-vector-store-chroma`. The PostgreSQL bond accepts `ConnectionStrings__Vectors`, then `ConnectionStrings__Database`, then `DATABASE_URL`. Its database must support pgvector. Cosine scores follow each provider’s published scale.
+
+### Two-factor authentication
+
+Inject `@molecule/api-two-factor-otplib` to mount `POST /api/users/{id}/verify-two-factor`. Send `action` as `setup` to enroll, then `enable` or `disable` with a six-digit `token`. When login returns HTTP 206, repeat the login with `twoFactorToken`. With rate limiting enabled the settings endpoint permits five attempts per account per 15 minutes.
+
+The native provider uses RFC 6238, QRCoder and ASP.NET Core Data Protection. Persist the Data Protection key ring separately from the account database, share it between replicas, protect it at rest and include it in recovery procedures. Losing those keys makes existing encrypted factors unreadable. Keep QR codes, enrollment URLs and secrets out of logs.

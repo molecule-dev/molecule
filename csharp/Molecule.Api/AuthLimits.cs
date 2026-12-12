@@ -7,13 +7,13 @@ public static partial class Users
   public static async Task<IResult?> LimitAuth(HttpContext http, RateLimits limits, string? username, string? email, string? id = null)
   {
     if (!limits.HasProvider()) return null;
-    var scope = id == null ? "auth" : "credential-change";
+    var scope = http.Request.Path.Value?.TrimEnd('/').EndsWith("/verify-two-factor", StringComparison.OrdinalIgnoreCase) == true ? "2fa" : id == null ? "auth" : "credential-change";
     var ip = http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
     var results = new List<LimitResult> { await limits.Consume($"auth:{scope}:ip:{ip}", 1, new(900000, 60)) };
     email = email?.Trim().ToLowerInvariant();
     string?[] identities = id != null ? [id] : [string.IsNullOrWhiteSpace(username) ? email : username.Trim(), email];
     foreach (var account in identities.Where(a => !string.IsNullOrEmpty(a)).Distinct())
-      results.Add(await limits.Consume($"auth:{scope}:acct:{account!.ToLowerInvariant()}", 1, new(900000, 10)));
+      results.Add(await limits.Consume($"auth:{scope}:acct:{account!.ToLowerInvariant()}", 1, new(900000, scope == "2fa" ? 5 : 10)));
     results.MinBy(r => r.Remaining)!.SetHeaders(http.Response);
     if (results.Where(r => !r.Allowed).MaxBy(r => r.RetryAfter) is not { } limited) return null;
     http.Response.Headers.RetryAfter = (limited.RetryAfter ?? 1).ToString();

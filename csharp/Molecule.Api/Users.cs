@@ -5,7 +5,7 @@ using Molecule.Core;
 
 namespace Molecule.Api;
 
-public sealed record Credentials(string? Username, string? Email, string? Name, string? Password);
+public sealed record Credentials(string? Username, string? Email, string? Name, string? Password, System.Text.Json.JsonElement? TwoFactorToken = null);
 public sealed record PasswordChange(string? CurrentPassword, string? NewPassword);
 public sealed record ProfileChange(string? Name);
 
@@ -52,6 +52,8 @@ public static partial class Users
       http.Items[typeof(Session)] = session;
       return await next(ctx);
     });
+    if (app.Services.GetRequiredService<Bonds>().IsBonded("two-factor"))
+      secured.MapPost("/{id:guid}/verify-two-factor", VerifyFactor).AddEndpointFilter(Throttle);
     secured.MapGet("/me", Profile);
     secured.MapDelete("/{id:guid}", DeleteAccount);
     secured.MapPost("/{id:guid}/billing-portal/{provider}", BillingPortal);
@@ -112,6 +114,7 @@ public static partial class Users
     }
     if (!await Verify(hasher, user, input.Password ?? ""))
       return Error("invalidCredentials", 403);
+    if (user.TwoFactorEnabled == true && await CheckSecondFactor(http, store, user.Id, input.TwoFactorToken) is IResult challenge) return challenge;
     return await sessions.Start(http, user, 200);
   }
 

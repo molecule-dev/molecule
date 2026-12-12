@@ -113,6 +113,8 @@ public static class ProviderRegistration
         case "@molecule/api-cache-memcached":
           services.AddBond<ICache>("cache", new MemcachedCache(config["MEMCACHED_HOST"] ?? "localhost", config.GetValue("MEMCACHED_PORT", 11211)));
           break;
+        case "@molecule/api-two-factor-otplib":
+          services.AddBondFactory<Molecule.Core.Delegates.ITwoFactorProvider>("two-factor", sp => new Totp(sp.GetService<TimeProvider>() ?? TimeProvider.System)); break;
         case "@molecule/api-ocr-molecule":
           services.AddBondFactory<IOcr>("ocr", sp => sp.GetRequiredService<Hosted>()); break;
         case "@molecule/api-document-text-molecule":

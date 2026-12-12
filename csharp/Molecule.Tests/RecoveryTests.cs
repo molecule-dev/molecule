@@ -20,11 +20,13 @@ public class RecoveryTests
 {
   [Fact]
   public async Task PublishedAccountRecovery()
+    => await WithAccountStores(Compare);
+  internal static async Task WithAccountStores(Func<string, string, Task> run)
   {
     var dir = Directory.CreateTempSubdirectory("mol-recovery-");
     try
     {
-      await Compare("sqlite", $"Data Source={dir.FullName}/test.db;Pooling=False");
+      await run("sqlite", $"Data Source={dir.FullName}/test.db;Pooling=False");
       if (Environment.GetEnvironmentVariable("MOLECULE_TEST_POSTGRES") is { } connection)
       {
         var schema = "recovery_" + Guid.NewGuid().ToString("N");
@@ -35,7 +37,7 @@ public class RecoveryTests
         try
         {
           var configured = new NpgsqlConnectionStringBuilder(connection) { Pooling = false, SearchPath = schema };
-          await Compare("postgresql", configured.ConnectionString);
+          await run("postgresql", configured.ConnectionString);
         }
         finally
         {

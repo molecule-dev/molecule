@@ -10,6 +10,7 @@ builder.Services.AddSingleton<SessionPolicy>();
 builder.Services.AddSingleton<CommentPolicies>();
 builder.Services.AddScoped<Sessions>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddDataProtection();
 builder.Services.AddSingleton<RequestTelemetry>();
 var corsConfig = new ConfigurationBuilder().AddConfiguration(builder.Configuration).AddInMemoryCollection(new Dictionary<string, string?> { ["NODE_ENV"] = builder.Environment.IsDevelopment() ? "development" : "production" }).Build();
 var cors = new CorsDefaults(corsConfig);

@@ -13,7 +13,8 @@ public sealed class Account
   public string PasswordHash { get; set; } = "";
   public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
   public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
-  public object Profile() => new { Id, Username, Email, Name, CreatedAt, UpdatedAt };
+  public bool? TwoFactorEnabled { get; set; }
+  public object Profile() => TwoFactorEnabled.HasValue ? new { Id, Username, Email, Name, CreatedAt, UpdatedAt, TwoFactorEnabled } : new { Id, Username, Email, Name, CreatedAt, UpdatedAt };
 }
 
 public sealed class Session
@@ -46,6 +47,7 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
     else if (await Database.EnsureCreatedAsync()) return;
     await EnsureLinks();
     await EnsureRecovery();
+    await EnsureFactors();
     if (!comments) return;
     // Projects scaffolded before numbering already have a Comments table.
     if (Database.IsSqlite())
@@ -65,7 +67,9 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
   }
   protected override void OnModelCreating(ModelBuilder builder)
   {
+    builder.Entity<AccountFactor>().HasOne<Account>().WithOne().HasForeignKey<AccountFactor>(f => f.AccountId).OnDelete(DeleteBehavior.Cascade);
     builder.Entity<Recovery>().HasOne<Account>().WithOne().HasForeignKey<Recovery>(r => r.AccountId).OnDelete(DeleteBehavior.Cascade);
+    builder.Entity<AccountFactor>().HasOne<Account>().WithOne().HasForeignKey<AccountFactor>(f => f.AccountId).OnDelete(DeleteBehavior.Cascade);
     builder.Entity<Recovery>().HasIndex(r => r.Digest).IsUnique();
     builder.Entity<Account>().HasIndex(a => a.Email).IsUnique();
     builder.Entity<Account>().HasIndex(a => a.Username).IsUnique();
