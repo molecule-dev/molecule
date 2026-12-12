@@ -4007,14 +4007,30 @@
       "source": "packages/api/core/monitoring",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedTransitions",
+          "path": "java/core/src/test/java/dev/molecule/MonitoringTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Monitoring.java"]
     },
     "@molecule/api-monitoring-default": {
       "group": "bonds",
       "source": "packages/api/bonds/monitoring/default",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-monitoring"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedTransitions",
+          "path": "java/core/src/test/java/dev/molecule/MonitoringTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/DefaultMonitoring.java"]
     },
     "@molecule/api-multi-tenancy": {
       "group": "core",

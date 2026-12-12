@@ -1916,6 +1916,28 @@
       }
     ]
   },
+  "@molecule/api-monitoring": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Monitoring.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTransitions",
+        "path": "java/core/src/test/java/dev/molecule/MonitoringTest.java"
+      }
+    ]
+  },
+  "@molecule/api-monitoring-default": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DefaultMonitoring.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTransitions",
+        "path": "java/core/src/test/java/dev/molecule/MonitoringTest.java"
+      }
+    ]
+  },
   "@molecule/api-multi-tenancy": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/MultiTenancy.java"],

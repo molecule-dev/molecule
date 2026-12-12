@@ -8,7 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-public final class JdbcResourceStore implements ResourceStore {
+public final class JdbcResourceStore implements ResourceStore, Monitoring.Database {
   private final JdbcTemplate db;
   private final TransactionTemplate tx;
 
@@ -21,6 +21,10 @@ public final class JdbcResourceStore implements ResourceStore {
         "CREATE TABLE IF NOT EXISTS molecule_sessions (session_id TEXT UNIQUE, digest TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES molecule_users(id), expires BIGINT NOT NULL)");
     db.execute(
         "CREATE TABLE IF NOT EXISTS molecule_comments (id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES molecule_users(id), kind TEXT NOT NULL, target TEXT NOT NULL, body TEXT NOT NULL)");
+  }
+
+  public void checkConnection() {
+    db.queryForObject("SELECT 1", Integer.class);
   }
 
   public void create(Account a) {

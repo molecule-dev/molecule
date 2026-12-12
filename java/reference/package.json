@@ -202,7 +202,9 @@
     "@molecule/api-content": "1.0.5",
     "@molecule/api-content-markdown": "1.0.3",
     "@molecule/api-deploy-rollout": "1.1.2",
-    "@molecule/api-deploy-rollout-default": "1.1.4"
+    "@molecule/api-deploy-rollout-default": "1.1.4",
+    "@molecule/api-monitoring": "1.0.3",
+    "@molecule/api-monitoring-default": "1.0.3"
   },
   "devDependencies": {
     "typescript": "6.0.3"

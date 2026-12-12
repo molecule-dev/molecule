@@ -10,6 +10,21 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  BondConfiguration.Registration monitoringRegistration(
+      ObjectProvider<Monitoring.Provider> provider, Environment env) {
+    return registry -> {
+      var value = provider.getIfAvailable();
+      if (value == null && "default".equals(env.getProperty("molecule.monitoring")))
+        value =
+            new DefaultMonitoring(
+                registry,
+                env.getProperty("molecule.monitoring.timeout", Long.class, 10000L),
+                java.time.Clock.systemUTC());
+      if (value != null) new Monitoring(registry).setProvider(value);
+    };
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.deploy-rollout", havingValue = "default")
   @ConditionalOnMissingBean(DeployRollout.Provider.class)
   DefaultRollout defaultRollout() {
