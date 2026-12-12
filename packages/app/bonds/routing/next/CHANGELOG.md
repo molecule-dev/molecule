@@ -1,5 +1,11 @@
 # @molecule/app-routing-next
 
+## 1.1.2
+
+### Patch Changes
+
+- Accept Next.js 15/16 `useParams()`, `usePathname()`, and `useSearchParams()` return types directly (including `undefined` optional catch-all params, `null` fallback renders, and `URLSearchParams` iterables).
+
 ## 1.1.1
 
 ### Patch Changes
