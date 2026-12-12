@@ -22,21 +22,48 @@ module Molecule
       def timeout? = response.nil?
     end
 
+    # Stop reading oversized responses without buffering the rest of the stream.
+    class ResponseLimit < StandardError
+      attr_reader :status, :headers
+
+      def initialize(response)
+        @status = response.code.to_i
+        @headers = response.each_header.to_h
+        super('Hosted response exceeded the size limit.')
+      end
+    end
+
     # Limit redirects, drop sensitive cross-origin headers, and apply one timeout to the chain.
     module Transport
       private
 
-      def send_request(uri, method, headers, body)
+      def send_request(uri, method, headers, body, limits)
         raise ArgumentError, 'Unsupported URL' unless uri.is_a?(URI::HTTP) && !uri.userinfo
 
         request = Net::HTTPGenericRequest.new(method, !body.nil?, method != 'HEAD', uri.request_uri, headers)
         request.body = body
-        Net::HTTP.start(uri.hostname, uri.port, @proxy, use_ssl: uri.scheme == 'https') { |http| http.request(request) }
+        Net::HTTP.start(uri.hostname, uri.port, @proxy, use_ssl: uri.scheme == 'https') do |http|
+          limits ? bounded_request(http, request, limits) : http.request(request)
+        end
       end
 
-      def exchange(uri, method, headers, body, redirect)
+      def bounded_request(http, request, limits)
+        http.request(request) do |response|
+          limit = limits.fetch(response.is_a?(Net::HTTPSuccess) ? :success : :error)
+          body = +''.b
+          response.read_body do |chunk|
+            raise ResponseLimit, response if body.bytesize + chunk.bytesize > limit
+
+            body << chunk
+          end
+          response.body = body
+        end
+      end
+
+      def exchange(uri, method, headers, body, options)
+        redirect = options[:redirect]
         21.times do
-          response = send_request(uri, method, headers, body)
+          response = send_request(uri, method, headers, body, options[:response_limits])
           return response if redirect == 'manual' || !redirect?(response)
 
           raise ArgumentError, 'fetch failed' if redirect == 'error'
@@ -124,7 +151,7 @@ module Molecule
         headers = options.fetch(:headers, {}).transform_keys { |key| key.to_s.downcase }
         body = serialize(options[:body], headers)
         with_signal(options) do
-          exchange(URI(full), options.fetch(:method, 'GET'), headers, body, options[:redirect])
+          exchange(URI(full), options.fetch(:method, 'GET'), headers, body, options)
         end
       end
 

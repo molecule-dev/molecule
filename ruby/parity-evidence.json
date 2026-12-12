@@ -4218,5 +4218,65 @@
         "case": "HostedMediaTest#test_image"
       }
     ]
+  },
+  "@molecule/api-ocr-molecule": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/bounded.rb",
+      "lib/molecule/providers/hosted/extraction.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hosted_text_test.rb",
+        "case": "HostedTextTest#test_ocr"
+      }
+    ]
+  },
+  "@molecule/api-document-text-molecule": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/bounded.rb",
+      "lib/molecule/providers/hosted/extraction.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hosted_text_test.rb",
+        "case": "HostedTextTest#test_document_text"
+      }
+    ]
+  },
+  "@molecule/api-ai-embeddings-molecule": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/bounded.rb",
+      "lib/molecule/providers/hosted/text.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hosted_text_test.rb",
+        "case": "HostedTextTest#test_embeddings"
+      }
+    ]
+  },
+  "@molecule/api-ai-summarization-molecule": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/bounded.rb",
+      "lib/molecule/providers/hosted/text.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hosted_text_test.rb",
+        "case": "HostedTextTest#test_summarization"
+      }
+    ]
   }
 }

@@ -65,6 +65,15 @@ class HttpTest < Minitest::Test
     Molecule::Bond.reset
   end
 
+  def test_bounded_streams
+    options = { response_limits: { success: 5, error: 2 }, responseType: 'text' }
+    [API::DEFAULT, Molecule::Providers::HttpFetch.new].each do |client|
+      assert_equal 'plain', client.get("#{@url}/message", **options)[:data]
+      assert_equal 200, assert_raises(API::ResponseLimit) { client.get(@url, **options) }.status
+      assert_equal 422, assert_raises(API::ResponseLimit) { client.get("#{@url}/fail", **options) }.status
+    end
+  end
+
   def test_abort
     output, status = Open3.capture2('node', File.join(__dir__, 'reference/http_abort.mjs'), @url)
     assert status.success?
