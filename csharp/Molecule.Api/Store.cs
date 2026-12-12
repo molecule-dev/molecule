@@ -88,14 +88,20 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
 
 public static class DatabaseBonds
 {
+  public static IServiceCollection AddSqlStore(this IServiceCollection services, SqlDialect dialect, string connection)
+  {
+    services.AddBondFactory<ISqlPool>("database", sp => new SqlPool(dialect, connection, sp.GetRequiredService<DatabaseApi>()));
+    services.AddBondFactory<IDataStore>("datastore", sp => new SqlStore(sp.GetRequiredService<DatabaseApi>().GetPool(), dialect));
+    return services;
+  }
+
   public static IServiceCollection AddDatabase(this IServiceCollection services, IConfiguration config)
   {
     var connection = config.GetConnectionString("Database");
-    services.AddBondFactory<Molecule.Core.IDatabaseProbe>("database", sp => new StoreProbe(sp.GetRequiredService<IServiceScopeFactory>()));
     return config["DatabaseProvider"] switch
     {
-      "postgresql" => services.AddDbContext<Store>(o => o.UseNpgsql(connection ?? throw new InvalidOperationException("Set ConnectionStrings__Database."))),
-      "sqlite" or null => services.AddDbContext<Store>(o => o.UseSqlite(connection ?? "Data Source=molecule.db")),
+      "postgresql" => services.AddSqlStore(SqlDialect.PostgreSql, connection ?? throw new InvalidOperationException("Set ConnectionStrings__Database.")).AddDbContext<Store>(o => o.UseNpgsql(connection)),
+      "sqlite" or null => services.AddSqlStore(SqlDialect.Sqlite, connection ?? "Data Source=molecule.db").AddDbContext<Store>(o => o.UseSqlite(connection ?? "Data Source=molecule.db")),
       _ => throw new InvalidOperationException("Unknown database provider.")
     };
   }

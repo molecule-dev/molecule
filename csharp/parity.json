@@ -2073,7 +2073,19 @@
       "version": "1.4.0",
       "sourceSha256": "17f980e687a19e0206da1c5a3c9aaa373ad187668337df9532b08622a88006f3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedGuardsDelegationAndTransactions",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DatabaseTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Database.cs",
+        "csharp/Molecule.Core/QueryGuards.cs",
+        "csharp/Molecule.Core/ProviderAccess.cs"
+      ]
     },
     "@molecule/api-database-d1": {
       "group": "bonds",
@@ -2124,7 +2136,21 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedMysql",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/StoreContracts.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Database.cs",
+        "csharp/Molecule.Core/QueryGuards.cs",
+        "csharp/Molecule.Api/SqlPool.cs",
+        "csharp/Molecule.Api/SqlStore.cs",
+        "csharp/Molecule.Api/Store.cs"
+      ]
     },
     "@molecule/api-database-pglite": {
       "group": "bonds",
@@ -2150,7 +2176,21 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedPostgresql",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/StoreContracts.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Database.cs",
+        "csharp/Molecule.Core/QueryGuards.cs",
+        "csharp/Molecule.Api/SqlPool.cs",
+        "csharp/Molecule.Api/SqlStore.cs",
+        "csharp/Molecule.Api/Store.cs"
+      ]
     },
     "@molecule/api-database-remote": {
       "group": "utilities",
@@ -2171,7 +2211,21 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedSqlite",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/StoreContracts.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Database.cs",
+        "csharp/Molecule.Core/QueryGuards.cs",
+        "csharp/Molecule.Api/SqlPool.cs",
+        "csharp/Molecule.Api/SqlStore.cs",
+        "csharp/Molecule.Api/Store.cs"
+      ]
     },
     "@molecule/api-deploy-rollout": {
       "group": "core",

@@ -837,6 +837,72 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-database": {
+    "checks": [
+      {
+        "case": "PublishedGuardsDelegationAndTransactions",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DatabaseTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Database.cs",
+      "csharp/Molecule.Core/QueryGuards.cs",
+      "csharp/Molecule.Core/ProviderAccess.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-database-mysql": {
+    "checks": [
+      {
+        "case": "PublishedMysql",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/StoreContracts.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Database.cs",
+      "csharp/Molecule.Core/QueryGuards.cs",
+      "csharp/Molecule.Api/SqlPool.cs",
+      "csharp/Molecule.Api/SqlStore.cs",
+      "csharp/Molecule.Api/Store.cs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-database-postgresql": {
+    "checks": [
+      {
+        "case": "PublishedPostgresql",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/StoreContracts.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Database.cs",
+      "csharp/Molecule.Core/QueryGuards.cs",
+      "csharp/Molecule.Api/SqlPool.cs",
+      "csharp/Molecule.Api/SqlStore.cs",
+      "csharp/Molecule.Api/Store.cs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-database-sqlite": {
+    "checks": [
+      {
+        "case": "PublishedSqlite",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/StoreContracts.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Database.cs",
+      "csharp/Molecule.Core/QueryGuards.cs",
+      "csharp/Molecule.Api/SqlPool.cs",
+      "csharp/Molecule.Api/SqlStore.cs",
+      "csharp/Molecule.Api/Store.cs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-deploy-rollout": {
     "checks": [
       {

@@ -7,16 +7,6 @@ using System.Text.Json.Nodes;
 
 namespace Molecule.Api;
 
-public sealed class StoreProbe(IServiceScopeFactory scopes) : IDatabaseProbe
-{
-  public async Task Query(string sql)
-  {
-    if (sql != "SELECT 1") throw new ArgumentException("Only a database connectivity check is supported.");
-    await using var scope = scopes.CreateAsyncScope();
-    var db = scope.ServiceProvider.GetRequiredService<Store>();
-    if (await db.Database.SqlQueryRaw<int>("""SELECT 1 AS "Value" """).SingleAsync() != 1) throw new InvalidOperationException("Database probe returned an unexpected value.");
-  }
-}
 public sealed class NotificationDatabase(IServiceScopeFactory scopes, TimeProvider clock, string tableName = "notifications", string preferencesTableName = "notification_preferences") : INotificationCenterProvider
 {
   private static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
