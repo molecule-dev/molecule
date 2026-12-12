@@ -6,6 +6,7 @@ import 'controls.dart';
 import 'oauth.dart';
 
 part 'auth_modal.dart';
+part 'security.dart';
 
 typedef ErrorLabel = String Function(Object error);
 typedef LoginAction = Future<bool> Function(
@@ -379,11 +380,17 @@ class SettingsPanel extends StatelessWidget {
   const SettingsPanel({
     super.key,
     required this.name,
+    this.email,
+    this.onProfile,
+    this.sections = const [],
     required this.onSave,
     required this.onChangePassword,
     this.errorLabel = _failure,
   });
   final String name;
+  final String? email;
+  final Future<void> Function(String name, String email)? onProfile;
+  final List<Widget> sections;
   final Future<void> Function(String name) onSave;
   final PasswordAction onChangePassword;
   final ErrorLabel errorLabel;
@@ -396,10 +403,17 @@ class SettingsPanel extends StatelessWidget {
       Card(
         title: t('settings.account', defaultValue: 'Account'),
         child: _AccountForm(
-          initial: {_Field.name: name},
-          fields: const [_Field.name],
+          initial: {
+            _Field.name: name,
+            if (onProfile != null) _Field.email: email ?? "",
+          },
+          fields: [_Field.name, if (onProfile != null) _Field.email],
           action: (read) async {
-            await onSave(read(_Field.name));
+            if (onProfile != null) {
+              await onProfile!(read(_Field.name), read(_Field.email));
+            } else {
+              await onSave(read(_Field.name));
+            }
             return true;
           },
           submit: t('common.saveChanges', defaultValue: 'Save changes'),
@@ -429,6 +443,7 @@ class SettingsPanel extends StatelessWidget {
           errorLabel: errorLabel,
         ),
       ),
+      ...sections,
     ],
   );
 }

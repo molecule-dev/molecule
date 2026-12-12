@@ -19855,35 +19855,185 @@
       "source": "packages/app/features/settings-panel-angular",
       "sourceSha256": "f52c1f14753c49baea5994ffa561281c9a8ffb094075edff44d90983ac81393f",
       "version": "4.0.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/security.dart",
+        "packages/molecule_ui/lib/src/account.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings validates email, saves profile and keeps the password operation independent"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings requires verification to change two-factor and does not repeat setup when disabling"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings protects current device, cancels and then revokes remote access with refresh"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings displays device status and rolls back denied notifications"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings separates sign out from password-confirmed account deletion"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings closes the containing route before navigating to upgrade"
+        }
+      ]
     },
     "@molecule/app-settings-panel-react": {
       "group": "features",
       "source": "packages/app/features/settings-panel-react",
       "sourceSha256": "1594fabcc37547b5300070ea310ee7829d7f6e38424ebc342d85d9954a05dd9b",
       "version": "6.0.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/security.dart",
+        "packages/molecule_ui/lib/src/account.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings validates email, saves profile and keeps the password operation independent"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings requires verification to change two-factor and does not repeat setup when disabling"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings protects current device, cancels and then revokes remote access with refresh"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings displays device status and rolls back denied notifications"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings separates sign out from password-confirmed account deletion"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings closes the containing route before navigating to upgrade"
+        }
+      ]
     },
     "@molecule/app-settings-panel-solid": {
       "group": "features",
       "source": "packages/app/features/settings-panel-solid",
       "sourceSha256": "5681b80cefb66a8daea333d749827db9dc19ebeb658cad42c7c5c8a603623178",
       "version": "3.0.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/security.dart",
+        "packages/molecule_ui/lib/src/account.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings validates email, saves profile and keeps the password operation independent"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings requires verification to change two-factor and does not repeat setup when disabling"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings protects current device, cancels and then revokes remote access with refresh"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings displays device status and rolls back denied notifications"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings separates sign out from password-confirmed account deletion"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings closes the containing route before navigating to upgrade"
+        }
+      ]
     },
     "@molecule/app-settings-panel-svelte": {
       "group": "features",
       "source": "packages/app/features/settings-panel-svelte",
       "sourceSha256": "61c464e1977c48467e00fe88538b3655062f120a3031f5c8e850ca73764fba8e",
       "version": "3.0.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/security.dart",
+        "packages/molecule_ui/lib/src/account.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings validates email, saves profile and keeps the password operation independent"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings requires verification to change two-factor and does not repeat setup when disabling"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings protects current device, cancels and then revokes remote access with refresh"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings displays device status and rolls back denied notifications"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings separates sign out from password-confirmed account deletion"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings closes the containing route before navigating to upgrade"
+        }
+      ]
     },
     "@molecule/app-settings-panel-vue": {
       "group": "features",
       "source": "packages/app/features/settings-panel-vue",
       "sourceSha256": "7ef459cc7066aca35904a86d3eaf4543cb2ff1e731b96dd8d73b07ad9114974b",
       "version": "3.0.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/security.dart",
+        "packages/molecule_ui/lib/src/account.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings validates email, saves profile and keeps the password operation independent"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings requires verification to change two-factor and does not repeat setup when disabling"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings protects current device, cancels and then revokes remote access with refresh"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings displays device status and rolls back denied notifications"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings separates sign out from password-confirmed account deletion"
+        },
+        {
+          "path": "packages/molecule_ui/test/security_test.dart",
+          "case": "settings closes the containing route before navigating to upgrade"
+        }
+      ]
     },
     "@molecule/app-share": {
       "group": "native",
