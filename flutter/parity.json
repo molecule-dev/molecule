@@ -2572,35 +2572,70 @@
       "source": "packages/app/features/checklist-angular",
       "sourceSha256": "256ab0269f9cd9863e411364ded219ca9866aa830f003efe0d6e5404188d10c0",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/editing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "checklist counts disabled rows, labels percentages and delegates toggles"
+        }
+      ]
     },
     "@molecule/app-checklist-react": {
       "group": "features",
       "source": "packages/app/features/checklist-react",
       "sourceSha256": "07c394524c18c19793b52255142eea2e6ec2d547f14201a02b6f39d3b7d0d322",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/editing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "checklist counts disabled rows, labels percentages and delegates toggles"
+        }
+      ]
     },
     "@molecule/app-checklist-solid": {
       "group": "features",
       "source": "packages/app/features/checklist-solid",
       "sourceSha256": "9553023d5ea0af88985ed949fd92e60ae5dd0a6ded44b5712d31beec0e8d5109",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/editing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "checklist counts disabled rows, labels percentages and delegates toggles"
+        }
+      ]
     },
     "@molecule/app-checklist-svelte": {
       "group": "features",
       "source": "packages/app/features/checklist-svelte",
       "sourceSha256": "1dde1ca78f75189ba51f24cd614f30a1d909146a25d07ea44fa84535ed838251",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/editing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "checklist counts disabled rows, labels percentages and delegates toggles"
+        }
+      ]
     },
     "@molecule/app-checklist-vue": {
       "group": "features",
       "source": "packages/app/features/checklist-vue",
       "sourceSha256": "45258432e0e0dbf9bdba9f6639caf56d85fb4f2304617cca1d3db1afadceaeba",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/editing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "checklist counts disabled rows, labels percentages and delegates toggles"
+        }
+      ]
     },
     "@molecule/app-class-schedule-angular": {
       "group": "features",
@@ -7342,35 +7377,90 @@
       "source": "packages/app/features/inline-edit-angular",
       "sourceSha256": "190e2f966f89aabdb2670a46085152ccf4633121736ef67664d9000d446be558",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/editing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "inline edit prevents duplicate commits, retains failure draft and cancels"
+        },
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "inline edit multiline submits with control enter and renders custom read mode"
+        }
+      ]
     },
     "@molecule/app-inline-edit-react": {
       "group": "features",
       "source": "packages/app/features/inline-edit-react",
       "sourceSha256": "952181244cf4a364fd33f551958d1c6e2a6c5030f5ef591ef6d7f455d26db63c",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/editing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "inline edit prevents duplicate commits, retains failure draft and cancels"
+        },
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "inline edit multiline submits with control enter and renders custom read mode"
+        }
+      ]
     },
     "@molecule/app-inline-edit-solid": {
       "group": "features",
       "source": "packages/app/features/inline-edit-solid",
       "sourceSha256": "4922626016ca08781d1c0dd6bb92745d88d57f802a3729ec7f4d9cac50eeb36e",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/editing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "inline edit prevents duplicate commits, retains failure draft and cancels"
+        },
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "inline edit multiline submits with control enter and renders custom read mode"
+        }
+      ]
     },
     "@molecule/app-inline-edit-svelte": {
       "group": "features",
       "source": "packages/app/features/inline-edit-svelte",
       "sourceSha256": "a2f1f5ba92490dc381346d7a8bb53f5dfdef453060fcffc124b66dfaf4b7c6c0",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/editing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "inline edit prevents duplicate commits, retains failure draft and cancels"
+        },
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "inline edit multiline submits with control enter and renders custom read mode"
+        }
+      ]
     },
     "@molecule/app-inline-edit-vue": {
       "group": "features",
       "source": "packages/app/features/inline-edit-vue",
       "sourceSha256": "1d3241335f039dfc5b6948eca955b6133494b174f6cc8ec18ceff3d7420eac1a",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/editing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "inline edit prevents duplicate commits, retains failure draft and cancels"
+        },
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "inline edit multiline submits with control enter and renders custom read mode"
+        }
+      ]
     },
     "@molecule/app-inline-style-dom": {
       "group": "utilities",
@@ -16214,35 +16304,90 @@
       "source": "packages/app/features/tag-input-angular",
       "sourceSha256": "d9dfa125ba382896422c4858a852bab7cad0f9d04a424d6c62014abcb3c88cd6",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/editing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "tag input supports keyboard delimiters, deduplication, limits, blur and removal"
+        },
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "tag list uses custom chips and controller normalization can reject input"
+        }
+      ]
     },
     "@molecule/app-tag-input-react": {
       "group": "features",
       "source": "packages/app/features/tag-input-react",
       "sourceSha256": "ac9ab9da28eb9c0d6da2bcf70d1416fdff76035e7005802e211d44063d774653",
       "version": "5.0.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/editing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "tag input supports keyboard delimiters, deduplication, limits, blur and removal"
+        },
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "tag list uses custom chips and controller normalization can reject input"
+        }
+      ]
     },
     "@molecule/app-tag-input-solid": {
       "group": "features",
       "source": "packages/app/features/tag-input-solid",
       "sourceSha256": "71d13afc2a42938580d81bbe88c8c7d6039e06b91168737586e18b3188a6102e",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/editing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "tag input supports keyboard delimiters, deduplication, limits, blur and removal"
+        },
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "tag list uses custom chips and controller normalization can reject input"
+        }
+      ]
     },
     "@molecule/app-tag-input-svelte": {
       "group": "features",
       "source": "packages/app/features/tag-input-svelte",
       "sourceSha256": "48464eb2770ecab96543e911db56da0b22826e8920c381bb868ca050dfd9406c",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/editing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "tag input supports keyboard delimiters, deduplication, limits, blur and removal"
+        },
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "tag list uses custom chips and controller normalization can reject input"
+        }
+      ]
     },
     "@molecule/app-tag-input-vue": {
       "group": "features",
       "source": "packages/app/features/tag-input-vue",
       "sourceSha256": "298a20c5dc491ae091272231b4d1d01a73a3163c95d6a72f8ed6f235d7f65e02",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/editing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "tag input supports keyboard delimiters, deduplication, limits, blur and removal"
+        },
+        {
+          "path": "packages/molecule_ui/test/editing_test.dart",
+          "case": "tag list uses custom chips and controller normalization can reject input"
+        }
+      ]
     },
     "@molecule/app-theme": {
       "group": "core",

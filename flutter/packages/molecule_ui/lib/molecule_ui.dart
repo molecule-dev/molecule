@@ -40,3 +40,4 @@ export 'src/contacts.dart';
 export 'src/relative_time.dart';
 export 'src/ranking.dart';
 export 'src/achievement.dart';
+export 'src/editing.dart';
