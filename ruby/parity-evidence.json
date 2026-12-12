@@ -2166,5 +2166,26 @@
         "case": "CaptureTest#test_setup"
       }
     ]
+  },
+  "@molecule/api-push-notifications": {
+    "status": "verified",
+    "implementation": ["lib/molecule/push_notifications.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/push_test.rb",
+        "case": "PushTest#test_devices"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/push_test.rb",
+        "case": "PushTest#test_web"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/push_test.rb",
+        "case": "PushTest#test_keys"
+      }
+    ]
   }
 }

@@ -3282,7 +3282,7 @@
     "version": "1.3.0",
     "sha256": "1b751c17359bfe36ae9c18b502745778866e8cbbbd6ca0bbbb0031f5d7f438e5",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-queue": {
     "group": "core",
