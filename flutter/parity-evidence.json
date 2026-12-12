@@ -329,6 +329,96 @@
     ],
     "sourceSha256": "1214bcad34eb2c0482c46c6b96813371f533d6c7154e17411fc97867194d293e"
   },
+  "@molecule/app-admin-table-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/admin.dart",
+      "packages/molecule_ui/lib/src/transient.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/admin_test.dart",
+        "case": "admin table counts skeleton cells, renders footer and separates row and checkbox activation"
+      },
+      {
+        "path": "packages/molecule_ui/test/admin_test.dart",
+        "case": "admin table controlled selection waits for parent and action links bypass row handlers"
+      }
+    ],
+    "sourceSha256": "c6778bd7123aae32691db529de29d4d02a8eccce10e75fdf300d4c479ed10c47"
+  },
+  "@molecule/app-admin-table-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/admin.dart",
+      "packages/molecule_ui/lib/src/transient.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/admin_test.dart",
+        "case": "admin table counts skeleton cells, renders footer and separates row and checkbox activation"
+      },
+      {
+        "path": "packages/molecule_ui/test/admin_test.dart",
+        "case": "admin table controlled selection waits for parent and action links bypass row handlers"
+      }
+    ],
+    "sourceSha256": "e83be6b4a9115b786159998e183a076b1f21044f543d44f0c0243318ca9b7b4e"
+  },
+  "@molecule/app-admin-table-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/admin.dart",
+      "packages/molecule_ui/lib/src/transient.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/admin_test.dart",
+        "case": "admin table counts skeleton cells, renders footer and separates row and checkbox activation"
+      },
+      {
+        "path": "packages/molecule_ui/test/admin_test.dart",
+        "case": "admin table controlled selection waits for parent and action links bypass row handlers"
+      }
+    ],
+    "sourceSha256": "1baa7b9b60bd7184dcb1656ea65c122c76b8a86bc0cda605c3f868403b8400f1"
+  },
+  "@molecule/app-admin-table-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/admin.dart",
+      "packages/molecule_ui/lib/src/transient.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/admin_test.dart",
+        "case": "admin table counts skeleton cells, renders footer and separates row and checkbox activation"
+      },
+      {
+        "path": "packages/molecule_ui/test/admin_test.dart",
+        "case": "admin table controlled selection waits for parent and action links bypass row handlers"
+      }
+    ],
+    "sourceSha256": "78f2da9ab29b86c7ee370b266e2e8ad483b4e3d17a0029bc91f2628af90d9bd8"
+  },
+  "@molecule/app-admin-table-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/admin.dart",
+      "packages/molecule_ui/lib/src/transient.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/admin_test.dart",
+        "case": "admin table counts skeleton cells, renders footer and separates row and checkbox activation"
+      },
+      {
+        "path": "packages/molecule_ui/test/admin_test.dart",
+        "case": "admin table controlled selection waits for parent and action links bypass row handlers"
+      }
+    ],
+    "sourceSha256": "121260e85d1521ce6b77cc3c9c552c5737a137bb069ccafed2a135be2cd4db43"
+  },
   "@molecule/app-amount-input-angular": {
     "status": "verified",
     "implementation": [
@@ -10161,6 +10251,61 @@
       }
     ]
   },
+  "@molecule/app-log-viewer-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/diagnostics.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "logs reveal pretty JSON and raw strings independently, preserving IDs through reorder"
+      }
+    ],
+    "sourceSha256": "9f341de61a002a32e2ed70592bbe612f158c47dadee72aee95ae889e3268cd39"
+  },
+  "@molecule/app-log-viewer-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/diagnostics.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "logs reveal pretty JSON and raw strings independently, preserving IDs through reorder"
+      }
+    ],
+    "sourceSha256": "0104700165926774560ecce98fd52c1f4178de35cb02f4acba4a5c552cce70d9"
+  },
+  "@molecule/app-log-viewer-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/diagnostics.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "logs reveal pretty JSON and raw strings independently, preserving IDs through reorder"
+      }
+    ],
+    "sourceSha256": "d85d7dbfaa8655db471b1e872296a79e40f0e0a8d90295e6106689b717e9cf01"
+  },
+  "@molecule/app-log-viewer-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/diagnostics.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "logs reveal pretty JSON and raw strings independently, preserving IDs through reorder"
+      }
+    ],
+    "sourceSha256": "a45ddf368544478a974aca1320b3edd14eefe946887e07c2c9ab041ac3fff8a0"
+  },
+  "@molecule/app-log-viewer-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/diagnostics.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "logs reveal pretty JSON and raw strings independently, preserving IDs through reorder"
+      }
+    ],
+    "sourceSha256": "e21256817746a763b3d2ffe341bf26887bd946ad275891a4e5d817668ded4aa8"
+  },
   "@molecule/app-logger": {
     "status": "verified",
     "implementation": [
@@ -10697,6 +10842,81 @@
       }
     ],
     "sourceSha256": "0684c863b88a34c59e2653b30e9b5631a055650f76538f0b41c08665f3a56c0f"
+  },
+  "@molecule/app-moderation-queue-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/moderation.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/moderation_test.dart",
+        "case": "moderation filters stale IDs and clears bulk state after each action"
+      },
+      {
+        "path": "packages/molecule_ui/test/moderation_test.dart",
+        "case": "moderation loading and empty states, optional permissions and individual callbacks"
+      }
+    ],
+    "sourceSha256": "06ee507f74ab5ab5adf653d9fcdda6b9e9199abdb054c39f765dccbc4a4eeab5"
+  },
+  "@molecule/app-moderation-queue-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/moderation.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/moderation_test.dart",
+        "case": "moderation filters stale IDs and clears bulk state after each action"
+      },
+      {
+        "path": "packages/molecule_ui/test/moderation_test.dart",
+        "case": "moderation loading and empty states, optional permissions and individual callbacks"
+      }
+    ],
+    "sourceSha256": "e2664b6140e22f4054c4849f6a89669e3d30ac07f956ecd884a3f3f9fde5505b"
+  },
+  "@molecule/app-moderation-queue-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/moderation.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/moderation_test.dart",
+        "case": "moderation filters stale IDs and clears bulk state after each action"
+      },
+      {
+        "path": "packages/molecule_ui/test/moderation_test.dart",
+        "case": "moderation loading and empty states, optional permissions and individual callbacks"
+      }
+    ],
+    "sourceSha256": "e3eeb110e2ff1b81afd30d2685100ac4cfffce3235d6f83f86c93398730eb31e"
+  },
+  "@molecule/app-moderation-queue-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/moderation.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/moderation_test.dart",
+        "case": "moderation filters stale IDs and clears bulk state after each action"
+      },
+      {
+        "path": "packages/molecule_ui/test/moderation_test.dart",
+        "case": "moderation loading and empty states, optional permissions and individual callbacks"
+      }
+    ],
+    "sourceSha256": "fcc45bf91b5f556db3ff9a71972e20d728476d7e3a511d0863be2b1ff99a14d1"
+  },
+  "@molecule/app-moderation-queue-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/moderation.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/moderation_test.dart",
+        "case": "moderation filters stale IDs and clears bulk state after each action"
+      },
+      {
+        "path": "packages/molecule_ui/test/moderation_test.dart",
+        "case": "moderation loading and empty states, optional permissions and individual callbacks"
+      }
+    ],
+    "sourceSha256": "fd37b1ea7254ed001994d96d01d7aa4829727af5d7b06283f72b130c710c79c4"
   },
   "@molecule/app-motion": {
     "status": "partial",
@@ -15495,6 +15715,101 @@
       }
     ],
     "sourceSha256": "5b8c83ebc8f86785516178f0bd07bac9b4c6bd9af516f105ecb6801acf7a598c"
+  },
+  "@molecule/app-trace-waterfall-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/diagnostics.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "trace orders stable siblings, normalizes bounds and restricts subtrees"
+      },
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "trace durations adapt to locale, magnitude and invalid values"
+      },
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "trace waterfall reports selection and exposes service, time and empty state"
+      }
+    ],
+    "sourceSha256": "ffa3fdba93fa770e35ddbbcd8685df17c660878a0e608e0213edc713b8a24c51"
+  },
+  "@molecule/app-trace-waterfall-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/diagnostics.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "trace orders stable siblings, normalizes bounds and restricts subtrees"
+      },
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "trace durations adapt to locale, magnitude and invalid values"
+      },
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "trace waterfall reports selection and exposes service, time and empty state"
+      }
+    ],
+    "sourceSha256": "f861b9ca654dd6608fc0bc39074f0ff6900104d86bea6ac2bd8214db03aac922"
+  },
+  "@molecule/app-trace-waterfall-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/diagnostics.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "trace orders stable siblings, normalizes bounds and restricts subtrees"
+      },
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "trace durations adapt to locale, magnitude and invalid values"
+      },
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "trace waterfall reports selection and exposes service, time and empty state"
+      }
+    ],
+    "sourceSha256": "0abc3203f388727f46d7a37e7c5eb28a539bf07791de299cf8aa75767d7145f1"
+  },
+  "@molecule/app-trace-waterfall-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/diagnostics.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "trace orders stable siblings, normalizes bounds and restricts subtrees"
+      },
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "trace durations adapt to locale, magnitude and invalid values"
+      },
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "trace waterfall reports selection and exposes service, time and empty state"
+      }
+    ],
+    "sourceSha256": "a21943e44479cea258f0c3f484fb7afdf797a787bc90761b5053b57e07c84be7"
+  },
+  "@molecule/app-trace-waterfall-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/diagnostics.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "trace orders stable siblings, normalizes bounds and restricts subtrees"
+      },
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "trace durations adapt to locale, magnitude and invalid values"
+      },
+      {
+        "path": "packages/molecule_ui/test/diagnostics_test.dart",
+        "case": "trace waterfall reports selection and exposes service, time and empty state"
+      }
+    ],
+    "sourceSha256": "978b926c2a020d4bd80361a6025cdafa50e6dd7848050cc23e0038de71eb308c"
   },
   "@molecule/app-transactions-table-angular": {
     "status": "verified",

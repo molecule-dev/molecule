@@ -53,3 +53,6 @@ export 'src/onboarding.dart';
 export 'src/transactions.dart';
 export 'src/pricing.dart';
 export 'src/exif.dart';
+export 'src/diagnostics.dart';
+export 'src/admin.dart';
+export 'src/moderation.dart';
