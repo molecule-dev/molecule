@@ -28,6 +28,7 @@
     "@molecule/api-ai-xai": "1.1.0",
     "@molecule/api-ai-zhipu": "1.3.4",
     "@molecule/api-analytics": "1.1.2",
+    "@molecule/api-analytics-http": "1.0.6",
     "@molecule/api-analytics-mixpanel": "1.0.5",
     "@molecule/api-analytics-posthog": "1.0.4",
     "@molecule/api-audit": "1.0.5",

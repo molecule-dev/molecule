@@ -74,13 +74,59 @@ defmodule Molecule.Secrets.Doppler do
   end
 end
 
-defmodule Molecule.Analytics do
-  @callback track(keyword(), map()) :: :ok | {:error, term()}
-  def track(event), do: Molecule.Services.call("analytics", :track, [event])
-end
-
 defmodule Molecule.Analytics.Mixpanel do
   @behaviour Molecule.Analytics
+  @impl true
+  def identify(opts, user) do
+    set =
+      Map.merge(%{"$email" => user[:email], "$name" => user[:name]}, user[:traits] || %{})
+      |> Map.reject(fn {_, v} -> is_nil(v) end)
+
+    update(opts, "engage", %{"$distinct_id" => user.userId, "$set" => set})
+  end
+
+  @impl true
+  def page(opts, view) do
+    fields =
+      for key <- [:name, :category, :url, :path, :referrer],
+          v = view[key],
+          into: %{},
+          do: {"page_" <> to_string(key), v}
+
+    track(
+      opts,
+      Map.merge(view, %{
+        name: "Page View",
+        properties: Map.merge(fields, view[:properties] || %{})
+      })
+    )
+  end
+
+  @impl true
+  def group(opts, id, traits) do
+    update(opts, "groups", %{
+      "$group_key" => opts[:group_type] || System.get_env("MIXPANEL_GROUP_TYPE", "company"),
+      "$group_id" => id,
+      "$set" => traits || %{}
+    })
+  end
+
+  defp update(opts, path, fields) do
+    with {:ok, token} <- Molecule.Services.credential(opts, "MIXPANEL_TOKEN") do
+      case Molecule.Services.request(opts,
+             method: :post,
+             url: "https://api.mixpanel.com/" <> path,
+             json: [Map.put(fields, "$token", token)]
+           ) do
+        {:ok, result} when result in [1, "1"] -> :ok
+        {:ok, _} -> {:error, :rejected}
+        error -> error
+      end
+    else
+      {:error, :unconfigured} -> :ok
+    end
+  end
+
   @impl true
   def track(opts, %{name: name} = event) do
     with {:ok, token} <- Molecule.Services.credential(opts, "MIXPANEL_TOKEN") do
@@ -89,6 +135,11 @@ defmodule Molecule.Analytics.Mixpanel do
           token: token,
           distinct_id: event[:userId] || event[:anonymousId]
         })
+
+      props =
+        if event[:timestamp],
+          do: Map.put(props, :time, DateTime.to_unix(event.timestamp)),
+          else: props
 
       case Molecule.Services.request(opts,
              method: :post,
@@ -108,16 +159,57 @@ end
 defmodule Molecule.Analytics.PostHog do
   @behaviour Molecule.Analytics
   @impl true
+  def identify(opts, user) do
+    set = Map.merge(Map.take(user, [:email, :name]), user[:traits] || %{})
+    track(opts, %{name: "$identify", userId: user.userId, properties: %{"$set" => set}})
+  end
+
+  @impl true
+  def page(opts, view) do
+    fields =
+      for {key, target} <- [
+            url: "$current_url",
+            path: "$pathname",
+            referrer: "$referrer",
+            name: "page_name",
+            category: "page_category"
+          ],
+          v = view[key],
+          into: %{},
+          do: {target, v}
+
+    track(
+      opts,
+      Map.merge(view, %{
+        name: "$pageview",
+        properties: Map.merge(fields, view[:properties] || %{})
+      })
+    )
+  end
+
+  @impl true
+  def group(opts, id, traits) do
+    kind = opts[:group_type] || System.get_env("POSTHOG_GROUP_TYPE", "company")
+
+    track(opts, %{
+      name: "$groupidentify",
+      userId: "$" <> kind <> "_" <> id,
+      properties: %{"$group_type" => kind, "$group_key" => id, "$group_set" => traits || %{}}
+    })
+  end
+
+  @impl true
   def track(opts, %{name: name} = event) do
     with {:ok, token} <- Molecule.Services.credential(opts, "POSTHOG_API_KEY") do
       body = %{
         api_key: token,
         event: name,
-        distinct_id: event[:userId] || event[:anonymousId],
+        distinct_id: event[:userId] || event[:anonymousId] || "anonymous",
         properties: Map.get(event, :properties, %{})
       }
 
-      host = System.get_env("POSTHOG_HOST", "https://us.i.posthog.com")
+      body = if event[:timestamp], do: Map.put(body, :timestamp, event.timestamp), else: body
+      host = opts[:host] || System.get_env("POSTHOG_HOST", "https://us.i.posthog.com")
 
       case Molecule.Services.request(opts,
              method: :post,

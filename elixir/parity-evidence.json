@@ -309,13 +309,21 @@
     ]
   },
   "@molecule/api-analytics": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/services.ex",
+      "elixir/apps/molecule_core/lib/analytics.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
         "case": "analytics sends event identity and properties to the selected transport",
         "path": "elixir/apps/molecule_core/test/services_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published analytics operations and throttled failure reports",
+        "path": "elixir/apps/molecule_core/test/analytics_test.exs"
       }
     ]
   },
@@ -2560,6 +2568,17 @@
         "mode": "stub-server",
         "case": "published slack notification body, headers and delivery status",
         "path": "elixir/apps/molecule_core/test/notification_transports_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-analytics-http": {
+    "implementation": ["elixir/apps/molecule_core/lib/analytics.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published HTTP analytics requests and error callbacks",
+        "path": "elixir/apps/molecule_core/test/analytics_test.exs"
       }
     ],
     "status": "verified"

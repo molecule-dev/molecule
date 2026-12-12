@@ -40,6 +40,8 @@ defmodule MoleculeCore.Application do
         [
           registry,
           {Molecule.Secrets, packages: Application.get_env(:molecule_core, :packages, [])},
+          {Task.Supervisor, name: Molecule.Analytics.Tasks},
+          Molecule.Analytics,
           Molecule.Logger.Loglevel,
           Molecule.Lifecycle
         ],

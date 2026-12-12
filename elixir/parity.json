@@ -1057,15 +1057,23 @@
       "source": "packages/api/core/analytics",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "case": "analytics sends event identity and properties to the selected transport",
           "path": "elixir/apps/molecule_core/test/services_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "published analytics operations and throttled failure reports",
+          "path": "elixir/apps/molecule_core/test/analytics_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/services.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/services.ex",
+        "elixir/apps/molecule_core/lib/analytics.ex"
+      ]
     },
     "@molecule/api-analytics-axiom": {
       "group": "bonds",
@@ -1079,7 +1087,15 @@
       "source": "packages/api/bonds/analytics/http",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-analytics"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published HTTP analytics requests and error callbacks",
+          "path": "elixir/apps/molecule_core/test/analytics_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/analytics.ex"]
     },
     "@molecule/api-analytics-mixpanel": {
       "group": "bonds",
