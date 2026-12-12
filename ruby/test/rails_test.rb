@@ -136,3 +136,19 @@ class RailsTest < Minitest::Test
     assert_equal 404, send_json('GET', path).status
   end
 end
+
+class RailsCorsTest < Minitest::Test
+  def preflight(origin)
+    Rack::MockRequest.new(ContractApplication).options('/api/users', 'HTTP_HOST' => 'example.org',
+                                                                     'HTTP_ORIGIN' => origin)
+  end
+
+  def test_preflight
+    response = preflight('capacitor://localhost')
+    assert_equal 204, response.status
+    assert_equal 'capacitor://localhost', response['access-control-allow-origin']
+    assert_nil response['content-length']
+    denied = preflight('https://other.invalid')
+    assert_nil denied['access-control-allow-origin']
+  end
+end

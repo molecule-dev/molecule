@@ -2578,5 +2578,48 @@
         "case": "HttpMiddlewareTest#test_schema"
       }
     ]
+  },
+  "@molecule/api-middleware-cors": {
+    "status": "verified",
+    "implementation": ["lib/molecule/middleware/cors.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/cors_test.rb",
+        "case": "CorsTest#test_missing"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/cors_test.rb",
+        "case": "CorsTest#test_express"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/cors_test.rb",
+        "case": "CorsTest#test_hono"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors-express": {
+    "status": "verified",
+    "implementation": ["lib/molecule/middleware/cors.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/cors_test.rb",
+        "case": "CorsTest#test_express"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors-hono": {
+    "status": "verified",
+    "implementation": ["lib/molecule/middleware/cors.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/cors_test.rb",
+        "case": "CorsTest#test_hono"
+      }
+    ]
   }
 }

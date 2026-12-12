@@ -1590,7 +1590,7 @@
     "version": "1.0.6",
     "sha256": "049db550817c12603e4d1ee435ed62dbe9e9798f6fae930d24e5ac9cfcdc331c",
     "dependencies": ["@molecule/api-middleware-cors"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-middleware-cors-hono": {
     "group": "bonds",
@@ -1598,7 +1598,7 @@
     "version": "1.0.0",
     "sha256": "fbbc4d85c867f063c3724cecfe716d38a61b419c0576cc6a966b0b8758c8628a",
     "dependencies": ["@molecule/api-middleware-cors"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-model-hosting-cloud-run": {
     "group": "bonds",
@@ -4037,7 +4037,7 @@
     "version": "1.2.0",
     "sha256": "7e32f1f18a3a3000424d28f2d7c67f8845492ca134721e6cf6b9c1bf42ebf215",
     "dependencies": ["@molecule/api-bond", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-middleware-request-logging": {
     "group": "middleware",
