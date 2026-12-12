@@ -1571,24 +1571,39 @@
     ]
   },
   "@molecule/api-queue": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["elixir/apps/molecule_core/lib/queue.ex"],
     "checks": [
       {
         "mode": "contract",
         "case": "memory queue leases and requeues unacknowledged messages",
         "path": "elixir/apps/molecule_core/test/queue_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published memory batch delivery, receipts, subscriptions and administration",
+        "path": "elixir/apps/molecule_core/test/queue_contract_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published rabbitmq batch delivery, receipts, subscriptions and administration",
+        "path": "elixir/apps/molecule_core/test/queue_contract_test.exs"
       }
     ]
   },
   "@molecule/api-queue-memory": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["elixir/apps/molecule_core/lib/queue.ex"],
     "checks": [
       {
         "mode": "contract",
         "case": "memory queue leases and requeues unacknowledged messages",
         "path": "elixir/apps/molecule_core/test/queue_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published memory batch delivery, receipts, subscriptions and administration",
+        "path": "elixir/apps/molecule_core/test/queue_contract_test.exs"
       }
     ]
   },
@@ -1600,6 +1615,11 @@
         "mode": "local-live",
         "case": "RabbitMQ requeues negatively acknowledged JSON deliveries",
         "path": "elixir/apps/molecule_core/test/queue_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published rabbitmq batch delivery, receipts, subscriptions and administration",
+        "path": "elixir/apps/molecule_core/test/queue_contract_test.exs"
       }
     ]
   },
