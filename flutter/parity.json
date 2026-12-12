@@ -6827,35 +6827,90 @@
       "source": "packages/app/features/feature-thread-tree-angular",
       "sourceSha256": "a74076f23e03a93d92829c3da9a6c9f25a661a5c6cb111de51c85739d06eeb74",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/thread.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/thread_test.dart",
+          "case": "thread counts all hidden descendants and preserves nested disclosure state by ID"
+        },
+        {
+          "path": "packages/molecule_ui/test/thread_test.dart",
+          "case": "thread exposes rich bodies, reply targets, next vote state and independent leaf collapse"
+        }
+      ]
     },
     "@molecule/app-feature-thread-tree-react": {
       "group": "features",
       "source": "packages/app/features/thread-tree-react",
       "sourceSha256": "fe3cfc52e6d02223f7773e5846a982038e78c80d18ac2106b7e80b5628eaca9c",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/thread.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/thread_test.dart",
+          "case": "thread counts all hidden descendants and preserves nested disclosure state by ID"
+        },
+        {
+          "path": "packages/molecule_ui/test/thread_test.dart",
+          "case": "thread exposes rich bodies, reply targets, next vote state and independent leaf collapse"
+        }
+      ]
     },
     "@molecule/app-feature-thread-tree-solid": {
       "group": "features",
       "source": "packages/app/features/feature-thread-tree-solid",
       "sourceSha256": "8ab831317b633cd10ec31d1855080c5f42619331fea2301869e7d5ed614db6dd",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/thread.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/thread_test.dart",
+          "case": "thread counts all hidden descendants and preserves nested disclosure state by ID"
+        },
+        {
+          "path": "packages/molecule_ui/test/thread_test.dart",
+          "case": "thread exposes rich bodies, reply targets, next vote state and independent leaf collapse"
+        }
+      ]
     },
     "@molecule/app-feature-thread-tree-svelte": {
       "group": "features",
       "source": "packages/app/features/feature-thread-tree-svelte",
       "sourceSha256": "6a1e831039d2d0a02f6f8048bc9f06f170e8fc36219566d7c90f93e88952e7bd",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/thread.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/thread_test.dart",
+          "case": "thread counts all hidden descendants and preserves nested disclosure state by ID"
+        },
+        {
+          "path": "packages/molecule_ui/test/thread_test.dart",
+          "case": "thread exposes rich bodies, reply targets, next vote state and independent leaf collapse"
+        }
+      ]
     },
     "@molecule/app-feature-thread-tree-vue": {
       "group": "features",
       "source": "packages/app/features/feature-thread-tree-vue",
       "sourceSha256": "df86dc65d398b2788c9ec0fd18b880a36d53034e35ad4d27dee7f0de500afe4d",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/thread.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/thread_test.dart",
+          "case": "thread counts all hidden descendants and preserves nested disclosure state by ID"
+        },
+        {
+          "path": "packages/molecule_ui/test/thread_test.dart",
+          "case": "thread exposes rich bodies, reply targets, next vote state and independent leaf collapse"
+        }
+      ]
     },
     "@molecule/app-feature-track-lane-angular": {
       "group": "features",

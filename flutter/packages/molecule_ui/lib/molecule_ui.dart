@@ -61,3 +61,4 @@ export 'src/rules.dart';
 export 'src/chrome.dart';
 export 'src/chatbot.dart';
 export 'src/node_panel.dart';
+export 'src/thread.dart';
