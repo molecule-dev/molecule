@@ -740,6 +740,28 @@
       }
     ]
   },
+  "@molecule/api-content": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Content.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedContent",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ContentTest.java"
+      }
+    ]
+  },
+  "@molecule/api-content-markdown": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/MarkdownContent.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedContent",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ContentTest.java"
+      }
+    ]
+  },
   "@molecule/api-content-moderation": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/ContentModeration.java"],

@@ -1800,14 +1800,30 @@
       "source": "packages/api/core/content",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedContent",
+          "path": "java/spring-boot/src/test/java/dev/molecule/ContentTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Content.java"]
     },
     "@molecule/api-content-markdown": {
       "group": "bonds",
       "source": "packages/api/bonds/content/markdown",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-content"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedContent",
+          "path": "java/spring-boot/src/test/java/dev/molecule/ContentTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/MarkdownContent.java"]
     },
     "@molecule/api-content-moderation": {
       "group": "core",

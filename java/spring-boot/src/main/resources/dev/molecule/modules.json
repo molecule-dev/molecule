@@ -27,6 +27,7 @@
   "@molecule/api-code-sandbox",
   "@molecule/api-compliance",
   "@molecule/api-config",
+  "@molecule/api-content",
   "@molecule/api-content-moderation",
   "@molecule/api-cron",
   "@molecule/api-crypto-prices",

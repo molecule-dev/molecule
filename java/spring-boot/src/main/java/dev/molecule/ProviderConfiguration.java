@@ -10,6 +10,18 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.content", havingValue = "markdown")
+  @ConditionalOnMissingBean(Content.Provider.class)
+  MarkdownContent markdown() {
+    return new MarkdownContent();
+  }
+
+  @Bean
+  BondConfiguration.Registration contentRegistration(ObjectProvider<Content.Provider> provider) {
+    return registry -> provider.ifAvailable(value -> new Content(registry).setProvider(value));
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.upstream-balancer", havingValue = "default")
   @ConditionalOnMissingBean(UpstreamBalancer.Provider.class)
   DefaultBalancer defaultBalancer() {

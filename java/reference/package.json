@@ -198,7 +198,9 @@
     "@molecule/api-upstream-balancer-default": "1.1.1",
     "@molecule/api-search": "1.0.5",
     "@molecule/api-search-typesense": "1.0.6",
-    "@molecule/api-search-meilisearch": "1.0.5"
+    "@molecule/api-search-meilisearch": "1.0.5",
+    "@molecule/api-content": "1.0.5",
+    "@molecule/api-content-markdown": "1.0.3"
   },
   "devDependencies": {
     "typescript": "6.0.3"
