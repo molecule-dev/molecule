@@ -11,6 +11,13 @@ public static class ProviderRegistration
     services.AddHttpClient();
     foreach (var package in config.GetSection("injected").Get<string[]>() ?? [])
     {
+      const string prefix = "@molecule/api-ai-";
+      if (package.StartsWith(prefix, StringComparison.Ordinal) && ChatCompletions.Defaults.ContainsKey(package[prefix.Length..]))
+      {
+        var name = package[prefix.Length..];
+        services.AddBondFactory<IChatProvider>("ai", sp => ActivatorUtilities.CreateInstance<ChatCompletions>(sp, name), name);
+        continue;
+      }
       switch (package)
       {
         case "@molecule/api-ai-anthropic":

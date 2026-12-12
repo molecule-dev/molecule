@@ -35,6 +35,28 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-ai": {
+    "checks": [
+      {
+        "case": "PublishedAiRegistry",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/AiTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Chat.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-alibaba": {
+    "checks": [
+      {
+        "case": "PublishedChatCompletions",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/ChatTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"],
+    "status": "partial"
+  },
   "@molecule/api-ai-anthropic": {
     "checks": [
       {
@@ -44,6 +66,17 @@
       }
     ],
     "implementation": ["csharp/Molecule.Api/Anthropic.cs", "csharp/Molecule.Core/Chat.cs"],
+    "status": "partial"
+  },
+  "@molecule/api-ai-deepseek": {
+    "checks": [
+      {
+        "case": "PublishedChatCompletions",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/ChatTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"],
     "status": "partial"
   },
   "@molecule/api-ai-embeddings": {
@@ -67,6 +100,39 @@
     ],
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
+  },
+  "@molecule/api-ai-minimax": {
+    "checks": [
+      {
+        "case": "PublishedChatCompletions",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/ChatTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"],
+    "status": "partial"
+  },
+  "@molecule/api-ai-moonshot": {
+    "checks": [
+      {
+        "case": "PublishedChatCompletions",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/ChatTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"],
+    "status": "partial"
+  },
+  "@molecule/api-ai-openai": {
+    "checks": [
+      {
+        "case": "PublishedChatCompletions",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/ChatTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"],
+    "status": "partial"
   },
   "@molecule/api-ai-speech": {
     "checks": [
@@ -111,6 +177,28 @@
     ],
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
+  },
+  "@molecule/api-ai-xai": {
+    "checks": [
+      {
+        "case": "PublishedChatCompletions",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/ChatTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"],
+    "status": "partial"
+  },
+  "@molecule/api-ai-zhipu": {
+    "checks": [
+      {
+        "case": "PublishedChatCompletions",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/ChatTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"],
+    "status": "partial"
   },
   "@molecule/api-audit": {
     "checks": [
@@ -845,6 +933,17 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-slug": {
+    "checks": [
+      {
+        "case": "PublishedSlugCandidates",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/UtilityContracts.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Utilities/Slugs.cs"],
+    "status": "verified"
+  },
   "@molecule/api-spaced-repetition": {
     "checks": [
       {
@@ -854,6 +953,17 @@
       }
     ],
     "implementation": ["csharp/Molecule.Utilities/SpacedRepetition.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-staging-state": {
+    "checks": [
+      {
+        "case": "PublishedStateLifecycle",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/UtilityContracts.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Utilities/StagingState.cs"],
     "status": "verified"
   },
   "@molecule/api-text-provenance": {
@@ -882,6 +992,17 @@
       "csharp/Molecule.Core/Delegates.g.cs",
       "csharp/Molecule.Core/ProviderFacade.cs"
     ],
+    "status": "verified"
+  },
+  "@molecule/api-utilities-validation": {
+    "checks": [
+      {
+        "case": "PublishedValidation",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/UtilityContracts.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Utilities/Validation.cs"],
     "status": "verified"
   },
   "@molecule/api-weather": {

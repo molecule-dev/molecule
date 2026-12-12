@@ -842,7 +842,7 @@ jobs:
             -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
             bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c
           trap 'docker stop csharp-minio' EXIT
-          curl -fsS --retry 30 --retry-connrefused --retry-delay 1 "$MOLECULE_TEST_MINIO/minio/health/ready"
+          curl -fsS --retry 30 --retry-all-errors --max-time 5 --retry-delay 1 "$MOLECULE_TEST_MINIO/minio/health/ready"
           dotnet test --no-build --logger "trx;LogFileName=contracts.trx" --results-directory TestResults
           python3 scripts/parity.py --check --results TestResults/contracts.trx
 

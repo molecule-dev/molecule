@@ -226,7 +226,15 @@
       "version": "1.6.3",
       "sourceSha256": "e88d0cb5d3ae2da9bd9545b1e54a994d05416c3efbf4b945ce46bcc87f01f4ad",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedAiRegistry",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/AiTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Chat.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-ai-agents": {
       "group": "core",
@@ -255,7 +263,15 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedChatCompletions",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ChatTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"]
     },
     "@molecule/api-ai-anthropic": {
       "group": "bonds",
@@ -377,7 +393,15 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedChatCompletions",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ChatTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"]
     },
     "@molecule/api-ai-document-extraction": {
       "group": "ai",
@@ -566,7 +590,15 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedChatCompletions",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ChatTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"]
     },
     "@molecule/api-ai-moderation-pipeline": {
       "group": "ai",
@@ -593,7 +625,15 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedChatCompletions",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ChatTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"]
     },
     "@molecule/api-ai-openai": {
       "group": "bonds",
@@ -601,7 +641,15 @@
       "version": "1.5.5",
       "sourceSha256": "dc604b0ab5640e090b8edd0d91752b28d6b2b15fb1b5f74749482e08ac8f0c39",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedChatCompletions",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ChatTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"]
     },
     "@molecule/api-ai-quiz-generation": {
       "group": "ai",
@@ -956,7 +1004,15 @@
       "version": "1.1.0",
       "sourceSha256": "61d147f7038834ca8efb30aea7ca47d4d911143c1bd953501f1ee01ec9d2f931",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedChatCompletions",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ChatTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"]
     },
     "@molecule/api-ai-zhipu": {
       "group": "bonds",
@@ -969,7 +1025,15 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedChatCompletions",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ChatTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"]
     },
     "@molecule/api-analytics": {
       "group": "core",
@@ -5204,7 +5268,15 @@
       "version": "1.0.4",
       "sourceSha256": "a8ef6541dadc140e5d92c4d9d74680a0a03d56cc44659117943a23b0f3702c41",
       "dependencies": ["@molecule/api-database"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedSlugCandidates",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/UtilityContracts.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/Slugs.cs"]
     },
     "@molecule/api-sms": {
       "group": "core",
@@ -5292,7 +5364,15 @@
       "version": "1.0.3",
       "sourceSha256": "64b4cd348c61d9a3bf17c439cd88dd72858db79547039368fe768abeecc35dd9",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedStateLifecycle",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/UtilityContracts.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/StagingState.cs"]
     },
     "@molecule/api-streak": {
       "group": "resources",
@@ -5534,7 +5614,15 @@
       "version": "1.0.4",
       "sourceSha256": "b8acced0b9e50d0d0254b1bacbbb94c5f364065eb91def2dc3dc4e3d1f7426d0",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedValidation",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/UtilityContracts.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/Validation.cs"]
     },
     "@molecule/api-video-meetings": {
       "group": "core",
