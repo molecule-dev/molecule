@@ -72,10 +72,10 @@ defmodule MoleculeCore.Application do
         name: MoleculeCore.Supervisor
       )
 
-    with {:ok, _} <- result,
-         {module, server} <- Molecule.Bond.get("cache"),
-         true <-
-           Code.ensure_loaded?(module) and function_exported?(module, :register_lifecycle, 1) do
+    for type <- ["cache", "uploads"],
+        match?({:ok, _}, result),
+        {module, server} <- [Molecule.Bond.get(type)],
+        Code.ensure_loaded?(module) and function_exported?(module, :register_lifecycle, 1) do
       module.register_lifecycle(server)
     end
 

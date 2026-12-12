@@ -4,6 +4,9 @@ defmodule MoleculeWeb.Upload do
   alias MoleculeWeb.{RequestBody, BodyParser}
   @callback store(term(), String.t(), Enumerable.t(), map()) :: {:ok, map()} | {:error, term()}
   @callback delete(term(), map()) :: term()
+  @callback get_file(term(), String.t()) :: Enumerable.t() | nil
+  @callback ping(term()) :: term()
+  @optional_callbacks get_file: 2, ping: 1
 
   def format_limit(bytes) when bytes >= 1_048_576, do: units(bytes, 1_048_576) <> " MB"
   def format_limit(bytes) when bytes >= 1024, do: units(bytes, 1024) <> " KB"

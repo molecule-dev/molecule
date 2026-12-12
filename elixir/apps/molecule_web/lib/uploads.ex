@@ -24,6 +24,12 @@ defmodule Molecule.Uploads do
         raise(ArgumentError, "Upload provider not configured. Call setProvider() first.")
 
   def has_provider?, do: Bond.bonded?("uploads")
+
+  def get_file(id) do
+    {mod, config} = get_provider()
+    mod.get_file(config, id)
+  end
+
   def blocked_types, do: @blocked
   def inline_types, do: @inline
 

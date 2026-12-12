@@ -7481,21 +7481,62 @@
         "@molecule/api-encryption",
         "@molecule/api-uploads"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published encrypted file IDs and bidirectional AES streams, unavailable keys and context refusal",
+          "path": "elixir/apps/molecule_web/test/upload_encrypted_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_web/lib/upload_encrypted.ex",
+        "elixir/apps/molecule_web/lib/uploads.ex",
+        "elixir/apps/molecule_web/lib/upload.ex"
+      ]
     },
     "@molecule/api-uploads-filesystem": {
       "group": "bonds",
       "source": "packages/api/bonds/uploads/filesystem",
       "version": "1.2.2",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-uploads"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published filesystem multipart bytes, metadata, refusal, invalid IDs, symlinks, deletion and abort",
+          "path": "elixir/apps/molecule_web/test/filesystem_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "file replacement between lookup and enumeration fails closed",
+          "path": "elixir/apps/molecule_web/test/filesystem_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_web/lib/filesystem.ex",
+        "elixir/apps/molecule_web/lib/uploads.ex",
+        "elixir/apps/molecule_web/lib/upload.ex"
+      ]
     },
     "@molecule/api-uploads-mirror": {
       "group": "bonds",
       "source": "packages/api/bonds/uploads/mirror",
       "version": "1.1.8",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-uploads"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published mirror IDs, required rollback, optional failures, fallback reads and cleanup",
+          "path": "elixir/apps/molecule_web/test/upload_mirror_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_web/lib/upload_mirror.ex",
+        "elixir/apps/molecule_web/lib/uploads.ex",
+        "elixir/apps/molecule_web/lib/upload.ex"
+      ]
     },
     "@molecule/api-uploads-s3": {
       "group": "bonds",
