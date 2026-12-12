@@ -128,6 +128,19 @@ public static class ProviderRegistration
         case "@molecule/api-notifications-webhook":
           services.AddBondFactory<INotificationsProvider>("notifications", sp => new WebhookNotifications(sp.GetRequiredService<HttpClient>(), config["NOTIFICATIONS_WEBHOOK_URL"], config["NOTIFICATIONS_WEBHOOK_SECRET"]), "webhook");
           break;
+        case "@molecule/api-templating-handlebars":
+          services.AddBond<Molecule.Core.Delegates.ITemplatingProvider>("templating", new HandlebarsTemplates()); break;
+        case "@molecule/api-cron-node-cron":
+          services.AddBondFactory<Molecule.Core.Delegates.ICronProvider>("cron", sp => new CronJobs(time: sp.GetService<TimeProvider>(), log: sp.GetRequiredService<Bonds>().GetLogger())); break;
+        case "@molecule/api-scheduler-default":
+        case "@molecule/api-scheduler-cloudflare":
+          services.AddBondFactory<Molecule.Core.Delegates.ISchedulerProvider>("scheduler", sp => new ScheduledJobs(package.EndsWith("-cloudflare", StringComparison.Ordinal), clock: sp.GetService<TimeProvider>(), logger: sp.GetRequiredService<Bonds>().GetLogger())); break;
+        case "@molecule/api-logger-pino":
+          services.AddBond<ILogSink>("logger", new StructuredLogger(true)); break;
+        case "@molecule/api-logger-winston":
+          services.AddBond<ILogSink>("logger", new StructuredLogger(false)); break;
+        case "@molecule/api-error-tracking-sentry":
+          services.AddBondFactory<IErrorTrackingProvider>("error-tracking", sp => new SentryErrors(k => config[k], sp.GetRequiredService<Bonds>().GetLogger())); break;
         case "@molecule/api-logger-loglevel":
           services.AddBond<ILogSink>("logger", new LevelLogger());
           break;

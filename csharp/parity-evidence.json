@@ -1250,6 +1250,17 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-cron-node-cron": {
+    "checks": [
+      {
+        "case": "PublishedLifecycle",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CronTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/CronJobs.cs"],
+    "status": "partial"
+  },
   "@molecule/api-crypto-prices": {
     "checks": [
       {
@@ -1594,6 +1605,20 @@
     ],
     "implementation": ["csharp/Molecule.Core/ErrorTracking.cs"],
     "status": "verified"
+  },
+  "@molecule/api-error-tracking-sentry": {
+    "checks": [
+      {
+        "case": "PublishedContexts",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/SentryTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/SentryErrors.cs",
+      "csharp/Molecule.Core/ErrorTracking.cs"
+    ],
+    "status": "partial"
   },
   "@molecule/api-esign": {
     "checks": [
@@ -2451,6 +2476,34 @@
     ],
     "implementation": ["csharp/Molecule.Core/ErrorTracking.cs"],
     "status": "verified"
+  },
+  "@molecule/api-logger-pino": {
+    "checks": [
+      {
+        "case": "PublishedDestinations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/StructuredLoggingTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/StructuredLogging.cs",
+      "csharp/Molecule.Core/Logging.cs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-logger-winston": {
+    "checks": [
+      {
+        "case": "PublishedDestinations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/StructuredLoggingTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/StructuredLogging.cs",
+      "csharp/Molecule.Core/Logging.cs"
+    ],
+    "status": "partial"
   },
   "@molecule/api-media-streaming": {
     "checks": [
@@ -3681,6 +3734,28 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-scheduler-cloudflare": {
+    "checks": [
+      {
+        "case": "PublishedSchedules",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/SchedulingTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Scheduling.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-scheduler-default": {
+    "checks": [
+      {
+        "case": "PublishedSchedules",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/SchedulingTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Scheduling.cs"],
+    "status": "verified"
+  },
   "@molecule/api-screenshots": {
     "checks": [
       {
@@ -3944,6 +4019,17 @@
       "csharp/Molecule.Core/ProviderTypes.cs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-templating-handlebars": {
+    "checks": [
+      {
+        "case": "PublishedTemplates",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HandlebarsTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/HandlebarsTemplates.cs"],
+    "status": "partial"
   },
   "@molecule/api-text-provenance": {
     "checks": [

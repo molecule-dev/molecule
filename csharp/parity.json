@@ -2422,7 +2422,15 @@
       "version": "1.0.5",
       "sourceSha256": "2c533fcf94147b76cfa6ee4baf16c3ce7db0c49b067b99982b5fa07c55dcb1fc",
       "dependencies": ["@molecule/api-cron", "@molecule/api-logger"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedLifecycle",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CronTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CronJobs.cs"]
     },
     "@molecule/api-crypto-prices": {
       "group": "core",
@@ -3129,7 +3137,18 @@
         "@molecule/api-error-tracking",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedContexts",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/SentryTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/SentryErrors.cs",
+        "csharp/Molecule.Core/ErrorTracking.cs"
+      ]
     },
     "@molecule/api-esign": {
       "group": "core",
@@ -4535,7 +4554,18 @@
       "version": "1.0.5",
       "sourceSha256": "a787b978481c9d9c41b3d0997da44323598f2366b9e0274a86188a177f694cd8",
       "dependencies": ["@molecule/api-logger"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedDestinations",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/StructuredLoggingTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/StructuredLogging.cs",
+        "csharp/Molecule.Core/Logging.cs"
+      ]
     },
     "@molecule/api-logger-winston": {
       "group": "bonds",
@@ -4543,7 +4573,18 @@
       "version": "1.0.5",
       "sourceSha256": "16735f4dd57046e689cf5e6c04243e5e8dbce02fdbcd824d3781113b8a7ca7bd",
       "dependencies": ["@molecule/api-logger"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedDestinations",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/StructuredLoggingTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/StructuredLogging.cs",
+        "csharp/Molecule.Core/Logging.cs"
+      ]
     },
     "@molecule/api-media-streaming": {
       "group": "core",
@@ -7328,7 +7369,15 @@
       "version": "1.0.6",
       "sourceSha256": "17652a756aa8bb4c38920dfe40b5d9c167efe74a14561f8ec981eb82dcb72c40",
       "dependencies": ["@molecule/api-bond", "@molecule/api-scheduler"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedSchedules",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/SchedulingTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Scheduling.cs"]
     },
     "@molecule/api-scheduler-default": {
       "group": "bonds",
@@ -7336,7 +7385,15 @@
       "version": "1.0.4",
       "sourceSha256": "83e025ae57cea9667943e46f61b4d11c97b5c88b28b562ebae52d85107f2ae1e",
       "dependencies": ["@molecule/api-bond", "@molecule/api-scheduler"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedSchedules",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/SchedulingTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Scheduling.cs"]
     },
     "@molecule/api-scheduler-postgresql": {
       "group": "bonds",
@@ -7890,7 +7947,15 @@
       "version": "1.0.5",
       "sourceSha256": "8c4b65245294848a28e4f5d26d32e9e3f378c19206aa5bc5604b99296c835ea8",
       "dependencies": ["@molecule/api-templating"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedTemplates",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/HandlebarsTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/HandlebarsTemplates.cs"]
     },
     "@molecule/api-templating-mjml": {
       "group": "bonds",
