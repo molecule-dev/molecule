@@ -22,14 +22,21 @@ module HttpFixture
 
   def respond(socket, request)
     method, path = request.split
+    headers = read_headers(socket)
+    return socket.wait_readable(2) if path == '/slow'
+
+    body = socket.read(headers['content-length'].to_i)
+    echo = JSON.generate([method, path, headers['content-type'], headers['x-test'], body])
+    write_response(socket, path, echo)
+  end
+
+  def read_headers(socket)
     headers = {}
     while (line = socket.gets) != "\r\n"
       key, value = line.strip.split(': ', 2)
       headers[key.downcase] = value
     end
-    body = socket.read(headers['content-length'].to_i)
-    echo = JSON.generate([method, path, headers['content-type'], headers['x-test'], body])
-    write_response(socket, path, echo)
+    headers
   end
 
   def write_response(socket, path, echo)
@@ -56,6 +63,46 @@ class HttpTest < Minitest::Test
     @server.close
     @thread.join
     Molecule::Bond.reset
+  end
+
+  def test_abort
+    output, status = Open3.capture2('node', File.join(__dir__, 'reference/http_abort.mjs'), @url)
+    assert status.success?
+    actual = [API::DEFAULT, Molecule::Providers::HttpFetch.new].flat_map do |client|
+      %i[timeout abort both].map { |mode| cancel(client, mode) }
+    end
+    assert_equal JSON.parse(output), JSON.parse(JSON.generate(actual))
+  end
+
+  def cancel(client, mode)
+    options = cancellation_options(mode)
+    timer = schedule_abort(options[:signal]) if options[:signal]
+    execute_cancel(client, options)
+  ensure
+    timer&.join
+  end
+
+  def cancellation_options(mode)
+    signal = API::Signal.new
+    options = {}
+    options[:timeout] = 60 unless mode == :abort
+    options[:signal] = signal unless mode == :timeout
+    options
+  end
+
+  def schedule_abort(signal)
+    Thread.new do
+      sleep 0.02
+      signal.abort
+    end
+  end
+
+  def execute_cancel(client, options)
+    client.get("#{@url}/slow", **options)
+  rescue API::AbortError => e
+    ['AbortError', e.message, false, nil]
+  rescue API::Error => e
+    ['Error', e.message, e.timeout?, e.request]
   end
 
   def test_transport

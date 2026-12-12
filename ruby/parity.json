@@ -1417,7 +1417,7 @@
     "version": "1.0.4",
     "sha256": "97c0b82a831d8f740c26bd72d252702d3732bc42cc355f263e3c2df5b8ccb3de",
     "dependencies": ["@molecule/api-http"],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-http-relay": {
     "group": "bonds",
@@ -3103,7 +3103,7 @@
     "version": "1.0.6",
     "sha256": "f9081541eefe226e71779fb7bb4693e9a45fe083ab5409873b5113e8f99f7b3b",
     "dependencies": ["@molecule/api-bond"],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-i18n": {
     "group": "core",

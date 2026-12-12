@@ -4,6 +4,7 @@ require 'net/http'
 require 'json'
 require 'timeout'
 require_relative 'bond'
+require_relative 'http_signal'
 
 module Molecule
   # The unbonded default client and fetch bond share the same wire transport.
@@ -61,8 +62,8 @@ module Molecule
       end
 
       def redirected_body(code, method, body, headers)
-        return [method, body] unless (code == '303' && method != 'HEAD') || (%w[301
-                                                                                302].include?(code) && method == 'POST')
+        post = %w[301 302].include?(code) && method == 'POST'
+        return [method, body] unless post || (code == '303' && method != 'HEAD')
 
         headers.delete_if { |key, _| key.downcase.start_with?('content-') }
         ['GET', nil]
@@ -81,8 +82,10 @@ module Molecule
         return result if response.is_a?(Net::HTTPSuccess)
 
         raise Error.new("HTTP #{response.code}: #{response.message}", request: metadata, response: result)
-      rescue Timeout::Error
-        raise Error.new("Request timed out after #{options[:timeout]}ms", request: metadata)
+      rescue Timeout::Error, AbortError => e
+        raise if e.is_a?(AbortError) && !options[:timeout]
+
+        timeout_error(options, metadata)
       end
 
       %i[get delete].each do |verb|
@@ -94,6 +97,10 @@ module Molecule
       end
 
       private
+
+      def timeout_error(options, metadata)
+        raise Error.new("Request timed out after #{options[:timeout]}ms", request: metadata)
+      end
 
       def request_info(full, _options) = { url: full }
 
@@ -112,11 +119,18 @@ module Molecule
       def perform(full, options)
         headers = options.fetch(:headers, {}).transform_keys { |key| key.to_s.downcase }
         body = serialize(options[:body], headers)
-        duration = options[:timeout].to_f / 1000
-        Timeout.timeout(duration.positive? ? duration : nil) do
+        with_signal(options) do
           exchange(URI(full), options.fetch(:method, 'GET'), headers, body, options[:redirect])
         end
       end
+
+      def with_signal(options, &block)
+        signal = options[:signal]
+        duration = duration_for(options)
+        Timeout.timeout(duration.positive? ? duration : nil) { signal ? signal.run(&block) : block.call }
+      end
+
+      def duration_for(options) = options[:timeout].to_f / 1000
 
       def serialize(body, headers)
         if body.is_a?(String)

@@ -8,6 +8,12 @@ module Molecule
     class HttpFetch < Molecule::HTTP::Client
       private
 
+      def duration_for(options) = options[:signal] ? 0 : super
+
+      def timeout_error(_options, _metadata)
+        raise Molecule::HTTP::AbortError
+      end
+
       def request_info(full, options) = { url: full, **options }
 
       def query(params) = URI.encode_www_form(params)

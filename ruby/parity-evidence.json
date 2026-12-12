@@ -3081,24 +3081,38 @@
     ]
   },
   "@molecule/api-http": {
-    "status": "partial",
-    "implementation": ["lib/molecule/http.rb"],
+    "status": "verified",
+    "implementation": ["lib/molecule/http.rb", "lib/molecule/http_signal.rb"],
     "checks": [
       {
         "mode": "published-npm",
         "path": "test/http_test.rb",
         "case": "HttpTest#test_transport"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/http_test.rb",
+        "case": "HttpTest#test_abort"
       }
     ]
   },
   "@molecule/api-http-fetch": {
-    "status": "partial",
-    "implementation": ["lib/molecule/http.rb", "lib/molecule/providers/http_fetch.rb"],
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/http.rb",
+      "lib/molecule/http_signal.rb",
+      "lib/molecule/providers/http_fetch.rb"
+    ],
     "checks": [
       {
         "mode": "published-npm",
         "path": "test/http_test.rb",
         "case": "HttpTest#test_transport"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/http_test.rb",
+        "case": "HttpTest#test_abort"
       }
     ]
   }
