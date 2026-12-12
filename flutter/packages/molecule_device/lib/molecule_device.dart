@@ -21,3 +21,4 @@ export 'src/geolocation.dart';
 export 'src/camera.dart';
 export 'src/device_profile.dart';
 export 'src/capacitor.dart';
+export 'src/capacitor_lifecycle.dart';

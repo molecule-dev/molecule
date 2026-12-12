@@ -38,7 +38,7 @@ browser_reports="$(mktemp -d)"
   flutter build web --no-pub --no-web-resources-cdn --no-wasm-dry-run --target test/live_preview_chrome.dart
   flutter test --no-pub --file-reporter="json:$browser_reports/preview.jsonl" test/live_preview_chromium.dart
 )
-(cd packages/molecule_device && flutter test --no-pub --file-reporter="json:$browser_reports/device.jsonl" --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart test/capacitor_chrome.dart)
+(cd packages/molecule_device && flutter test --no-pub --file-reporter="json:$browser_reports/device.jsonl" --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart test/capacitor_chrome.dart test/lifecycle_chrome.dart)
 (
   cd packages/molecule_features
   version=$(node -p "require('../../../packages/app/bonds/video/hls/package.json').dependencies['hls.js']")

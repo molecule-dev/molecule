@@ -10293,6 +10293,29 @@
     ],
     "sourceSha256": "e74cb01308dc11e69ef7819848d20f5b67a28150dbe6c2d105338f276040b3ea"
   },
+  "@molecule/app-lifecycle-capacitor": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_device/lib/src/capacitor_lifecycle.dart",
+      "packages/molecule_device/lib/src/lifecycle.dart",
+      "packages/molecule_device/lib/src/power.dart",
+      "packages/molecule_device/lib/web_lifecycle.dart",
+      "packages/molecule_device/lib/web_capacitor.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/capacitor_lifecycle_test.dart",
+        "case": "Capacitor lifecycle deduplicates state changes, reports cellular cost and releases listeners"
+      }
+    ],
+    "sourceSha256": "387cf9b317e397eaaca5018813f9023f3b4f69b6bdd77c8b3e04c059fb38c0e6",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_device/test/lifecycle_chrome.dart",
+        "case": "Browser lifecycle reads launch URL and online status, releases pagehide events on close"
+      }
+    ]
+  },
   "@molecule/app-list-item-row-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/rows.dart"],

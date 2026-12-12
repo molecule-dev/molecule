@@ -3110,5 +3110,5 @@ jobs:
         run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/ui.jsonl" --platform chrome test/margin_chrome.dart
       - name: Verify rich clipboard item encoding in Chrome
         working-directory: flutter/packages/molecule_device
-        run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/device.jsonl" --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart test/capacitor_chrome.dart
+        run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/device.jsonl" --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart test/capacitor_chrome.dart test/lifecycle_chrome.dart
       - run: python3 scripts/parity.py --check --browser-reports "$RUNNER_TEMP/browser-reports"
