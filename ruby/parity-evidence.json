@@ -2373,13 +2373,19 @@
       "lib/molecule/providers/sql/store.rb",
       "lib/molecule/providers/sql/statement.rb",
       "lib/molecule/providers/sql/drivers.rb",
-      "lib/molecule/providers/sql/pool.rb"
+      "lib/molecule/providers/sql/pool.rb",
+      "lib/molecule/providers/sql/migrator.rb"
     ],
     "checks": [
       {
         "mode": "published-npm",
         "path": "test/live/sql_test.rb",
         "case": "SqlTest#test_postgresql"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/live/migrations_test.rb",
+        "case": "MigrationsTest#test_postgresql"
       }
     ]
   },
@@ -2391,13 +2397,19 @@
       "lib/molecule/providers/sql/store.rb",
       "lib/molecule/providers/sql/statement.rb",
       "lib/molecule/providers/sql/drivers.rb",
-      "lib/molecule/providers/sql/pool.rb"
+      "lib/molecule/providers/sql/pool.rb",
+      "lib/molecule/providers/sql/migrator.rb"
     ],
     "checks": [
       {
         "mode": "published-npm",
         "path": "test/live/sql_test.rb",
         "case": "SqlTest#test_mysql"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/live/migrations_test.rb",
+        "case": "MigrationsTest#test_mysql"
       }
     ]
   },
@@ -2409,13 +2421,19 @@
       "lib/molecule/providers/sql/store.rb",
       "lib/molecule/providers/sql/statement.rb",
       "lib/molecule/providers/sql/drivers.rb",
-      "lib/molecule/providers/sql/pool.rb"
+      "lib/molecule/providers/sql/pool.rb",
+      "lib/molecule/providers/sql/migrator.rb"
     ],
     "checks": [
       {
         "mode": "published-npm",
         "path": "test/live/sql_test.rb",
         "case": "SqlTest#test_sqlite"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/live/migrations_test.rb",
+        "case": "MigrationsTest#test_sqlite"
       }
     ]
   }

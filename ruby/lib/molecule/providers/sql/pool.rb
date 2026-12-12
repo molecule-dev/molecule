@@ -69,6 +69,7 @@ module Molecule
 
         def initialize(dialect, url, size: 5)
           @dialect = dialect
+          @url = url
           driver = DRIVERS.fetch(dialect)
           size = 1 if dialect == :sqlite && url == ':memory:'
           @pool = ConnectionPool.new(size:) { driver.new(url) }
@@ -85,6 +86,16 @@ module Molecule
           return active.query(text, values) if active
 
           @pool.with { |driver| driver.query(text, values || []) }
+        end
+
+        def migration_session(&)
+          raise 'Run migrations outside an open transaction.' if current
+          return @pool.with(&) unless dialect == :mysql
+
+          driver = Mysql.new(@url, migration: true)
+          yield driver
+        ensure
+          driver&.close
         end
 
         def transaction = connect.start

@@ -21,17 +21,21 @@ module Molecule
           { rows: response.to_a, rowCount: response.cmd_tuples, fields: }
         end
 
+        def script(sql) = @client.exec(sql)
         def close = @client.close
       end
 
       # Native prepared statements keep values out of the query string.
       class Mysql
-        def initialize(url)
+        def initialize(url, migration: false)
           require 'mysql2'
           uri = URI(url)
+          flags = Mysql2::Client::FOUND_ROWS
+          flags |= Mysql2::Client::MULTI_STATEMENTS if migration
           @client = Mysql2::Client.new(host: uri.host, port: uri.port || 3306, username: decode(uri.user),
                                        password: decode(uri.password), database: decode(uri.path.delete_prefix('/')),
-                                       flags: Mysql2::Client::FOUND_ROWS)
+                                       flags:)
+          @client.query("SET SESSION sql_mode=CONCAT(@@sql_mode, ',ANSI_QUOTES')") if migration
         end
 
         def query(text, values)
@@ -46,6 +50,11 @@ module Molecule
           { rows:, rowCount: result ? rows.size : statement.affected_rows }
         ensure
           statement&.close
+        end
+
+        def script(sql)
+          @client.query(sql)
+          @client.store_result while @client.next_result
         end
 
         def close = @client.close
@@ -78,6 +87,7 @@ module Molecule
           statement&.close
         end
 
+        def script(sql) = @client.execute_batch(sql)
         def close = @client.close
 
         private
