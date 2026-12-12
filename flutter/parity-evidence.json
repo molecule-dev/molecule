@@ -4264,6 +4264,81 @@
     ],
     "sourceSha256": "f5554efaecf8f952c3769d28dec782efa68c46bd717bb0364bfb630e4780dc51"
   },
+  "@molecule/app-feature-track-lane-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/video_timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "track lane uses safe scales, clamps negative values and retains tiny clips"
+      },
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "track lane separates click, move and resize with lane identity and lower bounds"
+      }
+    ],
+    "sourceSha256": "444c1414ece5edf1fdea01f04cf5e3d770849a962c1426b4c592ab58180dcc67"
+  },
+  "@molecule/app-feature-track-lane-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/video_timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "track lane uses safe scales, clamps negative values and retains tiny clips"
+      },
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "track lane separates click, move and resize with lane identity and lower bounds"
+      }
+    ],
+    "sourceSha256": "a82dc965cd9ae7055788c8261c6689b38fd7ce0dc15ed7953f1bb880253a0677"
+  },
+  "@molecule/app-feature-track-lane-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/video_timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "track lane uses safe scales, clamps negative values and retains tiny clips"
+      },
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "track lane separates click, move and resize with lane identity and lower bounds"
+      }
+    ],
+    "sourceSha256": "27255f964540f932477d93d0ec0ba1518406af8628ab4bd22ce4b0932554828f"
+  },
+  "@molecule/app-feature-track-lane-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/video_timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "track lane uses safe scales, clamps negative values and retains tiny clips"
+      },
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "track lane separates click, move and resize with lane identity and lower bounds"
+      }
+    ],
+    "sourceSha256": "91ee6b3ef55f3fbd6218c5a00c70e5a6bfba25f95afee531f91bb70fdbce7879"
+  },
+  "@molecule/app-feature-track-lane-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/video_timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "track lane uses safe scales, clamps negative values and retains tiny clips"
+      },
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "track lane separates click, move and resize with lane identity and lower bounds"
+      }
+    ],
+    "sourceSha256": "e6ab163385eb77e1c4e590575b8a320ef2dc6a049705bc05e6891f7610667c6d"
+  },
   "@molecule/app-feature-transport-bar-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/transport.dart"],
@@ -4393,6 +4468,81 @@
       }
     ],
     "sourceSha256": "c495441bcbff6db12ff85121b6a6d81f8e28b5b7bc8d264f9938b3187a7caa5e"
+  },
+  "@molecule/app-feature-video-timeline-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/video_timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "video timeline ruler caps long durations and ripple edits preserve spacing"
+      },
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "video timeline seeks from the ruler, zooms and dispatches ripple and insert drag edits"
+      }
+    ],
+    "sourceSha256": "ffee709f5362dd0fdbb8d687032da944d61b8485d7140ce7590a7819ad3dc292"
+  },
+  "@molecule/app-feature-video-timeline-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/video_timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "video timeline ruler caps long durations and ripple edits preserve spacing"
+      },
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "video timeline seeks from the ruler, zooms and dispatches ripple and insert drag edits"
+      }
+    ],
+    "sourceSha256": "8cd6f3d2a6d792cc12bd42c8e86ead952046d561a9d2049905c4cc0a4028a5fa"
+  },
+  "@molecule/app-feature-video-timeline-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/video_timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "video timeline ruler caps long durations and ripple edits preserve spacing"
+      },
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "video timeline seeks from the ruler, zooms and dispatches ripple and insert drag edits"
+      }
+    ],
+    "sourceSha256": "eae31244a028db2a5bdab2796cade2d08772a39d038d48b1f5c002c83555cf13"
+  },
+  "@molecule/app-feature-video-timeline-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/video_timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "video timeline ruler caps long durations and ripple edits preserve spacing"
+      },
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "video timeline seeks from the ruler, zooms and dispatches ripple and insert drag edits"
+      }
+    ],
+    "sourceSha256": "7889140d385ed9c6d9a9a6c8f1cba6680687a757f9078ed41b3828b848ece284"
+  },
+  "@molecule/app-feature-video-timeline-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/video_timeline.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "video timeline ruler caps long durations and ripple edits preserve spacing"
+      },
+      {
+        "path": "packages/molecule_features/test/video_timeline_test.dart",
+        "case": "video timeline seeks from the ruler, zooms and dispatches ripple and insert drag edits"
+      }
+    ],
+    "sourceSha256": "c2abe3f69ef3594969ddeb224f1fa38888d4758638d536bb00aa93de1df05f34"
   },
   "@molecule/app-file-dropzone-angular": {
     "status": "verified",
