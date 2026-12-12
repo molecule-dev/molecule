@@ -46,6 +46,9 @@ public static class ProviderRegistration
         case "@molecule/api-emails-sendgrid":
           services.AddBondFactory<IEmailTransport>("email", sp => ActivatorUtilities.CreateInstance<SendGrid>(sp));
           break;
+        case "@molecule/api-cache-memory":
+          services.AddBondFactory<ICache>("cache", sp => new MemoryCache(sp.GetService<TimeProvider>() ?? TimeProvider.System));
+          break;
         case "@molecule/api-cache-memcached":
           services.AddBond<ICache>("cache", new MemcachedCache(config["MEMCACHED_HOST"] ?? "localhost", config.GetValue("MEMCACHED_PORT", 11211)));
           break;

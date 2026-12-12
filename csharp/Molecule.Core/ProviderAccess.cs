@@ -8,13 +8,13 @@ public sealed class ProviderAccess<T> where T : class
   private readonly string missing;
   private readonly bool named;
 
-  public ProviderAccess(Bonds bonds, string category, string missing, bool named = false)
+  public ProviderAccess(Bonds bonds, string category, string missing, bool named = false, bool required = true)
   {
     this.bonds = bonds;
     Category = category;
     this.missing = missing;
     this.named = named;
-    bonds.ExpectBond(category);
+    if (required) bonds.ExpectBond(category);
   }
 
   private string? Name(string? name) => named ? name : null;

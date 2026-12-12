@@ -68,6 +68,17 @@
     "implementation": ["csharp/Molecule.Api/Anthropic.cs", "csharp/Molecule.Core/Chat.cs"],
     "status": "partial"
   },
+  "@molecule/api-ai-classification": {
+    "checks": [
+      {
+        "case": "PublishedRegistryBehavior",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/NamedProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-deepseek": {
     "checks": [
       {
@@ -134,6 +145,17 @@
     "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"],
     "status": "partial"
   },
+  "@molecule/api-ai-rag": {
+    "checks": [
+      {
+        "case": "PublishedRegistryBehavior",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/NamedProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-speech": {
     "checks": [
       {
@@ -143,6 +165,17 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-summarization": {
+    "checks": [
+      {
+        "case": "PublishedRegistryBehavior",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/NamedProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
   "@molecule/api-ai-translation": {
@@ -236,6 +269,42 @@
     "implementation": ["csharp/Molecule.Core/Cache.cs"],
     "status": "verified"
   },
+  "@molecule/api-cache-memory": {
+    "checks": [
+      {
+        "case": "PublishedMemoryCache",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/MemoryCacheTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/MemoryCache.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-calendar": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-channel": {
+    "checks": [
+      {
+        "case": "PublishedRegistryBehavior",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/NamedProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
   "@molecule/api-code-sandbox": {
     "checks": [
       {
@@ -286,6 +355,17 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-deploy-target": {
+    "checks": [
+      {
+        "case": "PublishedRegistryBehavior",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/NamedProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
   "@molecule/api-document-text": {
     "checks": [
       {
@@ -315,6 +395,34 @@
     "status": "verified"
   },
   "@molecule/api-equity-prices": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-esign": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-external-auth": {
     "checks": [
       {
         "case": "EveryDelegatedExportMatchesPublishedCalls",
@@ -370,6 +478,17 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-git-provider": {
+    "checks": [
+      {
+        "case": "PublishedRegistryBehavior",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/NamedProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
   "@molecule/api-hotels": {
     "checks": [
       {
@@ -405,6 +524,20 @@
     ],
     "implementation": ["csharp/Molecule.Api/RsaSessionTokens.cs"],
     "status": "partial"
+  },
+  "@molecule/api-kyc": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
   },
   "@molecule/api-locales-ai": {
     "checks": [
@@ -921,6 +1054,17 @@
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-paracrine": {
+    "checks": [
+      {
+        "case": "PublishedRegistryBehavior",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/NamedProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
   "@molecule/api-password": {
     "checks": [
       {
@@ -1057,6 +1201,20 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-shipping": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-slug": {
     "checks": [
       {
@@ -1068,6 +1226,20 @@
     "implementation": ["csharp/Molecule.Utilities/Slugs.cs"],
     "status": "verified"
   },
+  "@molecule/api-sms": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-spaced-repetition": {
     "checks": [
       {
@@ -1077,6 +1249,17 @@
       }
     ],
     "implementation": ["csharp/Molecule.Utilities/SpacedRepetition.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-staging": {
+    "checks": [
+      {
+        "case": "PublishedRegistryBehavior",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/NamedProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
   "@molecule/api-staging-state": {
@@ -1127,6 +1310,45 @@
       }
     ],
     "implementation": ["csharp/Molecule.Utilities/Validation.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-video-meetings": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-video-rooms": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-wearable": {
+    "checks": [
+      {
+        "case": "PublishedRegistryBehavior",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/NamedProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
   "@molecule/api-weather": {

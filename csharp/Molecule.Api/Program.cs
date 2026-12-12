@@ -5,7 +5,6 @@ var builder = WebApplication.CreateBuilder(args);
 var address = builder.Configuration["MOLECULE_LISTEN_ADDR"] ?? "127.0.0.1:4000";
 if (builder.Configuration["urls"] is null) builder.WebHost.UseUrls($"http://{address}");
 builder.Services.AddMolecule().AddProviders(builder.Configuration).AddDatabase(builder.Configuration);
-builder.Services.AddSingleton<Passwords>();
 builder.Services.AddBondFactory<ISessionTokens>("jwt", sp => ActivatorUtilities.CreateInstance<RsaSessionTokens>(sp));
 builder.Services.AddSingleton<SessionPolicy>();
 builder.Services.AddScoped<Sessions>();

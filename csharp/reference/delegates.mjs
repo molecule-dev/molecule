@@ -1,14 +1,21 @@
 import assert from 'node:assert/strict'
 import { text } from 'node:stream/consumers'
-import { get, unbond, validateBonds } from '@molecule/api-bond'
+import { get, unbond, unexpectBond, validateBonds } from '@molecule/api-bond'
 const packages = JSON.parse(await text(process.stdin))
 const results = {}
 for (const [name, methods] of Object.entries(packages)) {
   const api = await import(name)
   const category = name.slice('@molecule/api-'.length)
+  const optional = ['calendar', 'kyc'].includes(category)
   assert.deepEqual(
     Object.keys(api).sort(),
-    ['getProvider', 'setProvider', 'hasProvider', ...new Set(methods.map((m) => m.name))].sort(),
+    [
+      'getProvider',
+      'setProvider',
+      'hasProvider',
+      ...(optional ? ['getOptionalProvider'] : []),
+      ...new Set(methods.map((m) => m.name)),
+    ].sort(),
   )
   assert.equal(api.hasProvider(), false)
   let missing
@@ -18,7 +25,10 @@ for (const [name, methods] of Object.entries(packages)) {
     missing = e.message
   }
   assert.ok(missing)
-  assert.throws(validateBonds)
+  if (optional) {
+    assert.equal(api.getOptionalProvider(), null)
+    validateBonds()
+  } else assert.throws(validateBonds)
   const calls = []
   for (const { name: method, args, result } of methods) {
     let recorded
@@ -37,6 +47,7 @@ for (const [name, methods] of Object.entries(packages)) {
     assert.equal(get(category), provider)
     assert.equal(api.hasProvider(), true)
     assert.equal(api.getProvider(), provider)
+    if (optional) assert.equal(api.getOptionalProvider(), provider)
     const value = await api[method](...args)
     calls.push([...recorded, value])
     const failure = new Error(method)
@@ -57,6 +68,14 @@ for (const [name, methods] of Object.entries(packages)) {
     unbond(category)
     assert.equal(api.hasProvider(), false)
   }
-  results[name] = { missing, calls }
+  unexpectBond(category)
+  let guard = null
+  if (category === 'external-auth') {
+    await assert.rejects(api.verifyUserToken('example'), (e) => {
+      guard = e.message
+      return true
+    })
+  }
+  results[name] = { missing, calls, guard }
 }
 console.log(JSON.stringify(results))

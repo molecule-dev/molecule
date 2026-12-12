@@ -2,7 +2,7 @@ using Molecule.Core.Delegates;
 
 namespace Molecule.Core;
 
-public sealed record CacheOptions(int Ttl = 0, IReadOnlyList<string>? Tags = null);
+public sealed record CacheOptions(int? Ttl = null, IReadOnlyList<string>? Tags = null);
 public interface IAtomicCache : ICache
 {
   Task<T> GetOrSetAsync<T>(string key, Func<Task<T>> factory, CacheOptions? options);

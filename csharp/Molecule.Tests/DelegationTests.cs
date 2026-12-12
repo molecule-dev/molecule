@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
 using Molecule.Core;
 using Molecule.Core.Delegates;
 
@@ -56,12 +57,22 @@ public sealed class DelegationTests
   {
     var requests = new Dictionary<string, List<object>>();
     var actual = new Dictionary<string, object>();
-    var registry = new Bonds([]);
+    using var services = new ServiceCollection().AddMolecule().BuildServiceProvider();
+    var registry = services.GetRequiredService<Bonds>();
     foreach (var type in typeof(Bonds).Assembly.GetTypes())
     {
       var package = type.GetCustomAttribute<PublishedPackageAttribute>()?.Name;
       if (package is null) continue;
-      var instance = Activator.CreateInstance(type, registry)!;
+      var instance = services.GetRequiredService(type);
+      var optional = type.GetMethod("GetOptionalProvider");
+      var category = package["@molecule/api-".Length..];
+      if (category is "calendar" or "kyc")
+      {
+        Assert.NotNull(optional);
+        Assert.Null(optional.Invoke(instance, null));
+        registry.ValidateBonds();
+      }
+      else Assert.Throws<InvalidOperationException>(registry.ValidateBonds);
       var get = type.GetMethod("GetProvider")!;
       var set = type.GetMethod("SetProvider")!;
       var has = type.GetMethod("HasProvider")!;
@@ -81,6 +92,7 @@ public sealed class DelegationTests
           provider.Result = Example(method.ReturnType, 99);
           set.Invoke(instance, [provider]);
           Assert.Same(provider, get.Invoke(instance, null));
+          if (optional != null) Assert.Same(provider, optional.Invoke(instance, null));
           Assert.Equal(true, has.Invoke(instance, null));
           var returned = await Call(method, instance, args);
           var target = provider.Called!;
@@ -94,9 +106,12 @@ public sealed class DelegationTests
           Assert.Equal(false, has.Invoke(instance, null));
         }
       }
-      actual[package] = new { missing, calls };
+      registry.UnexpectBond(category);
+      string? guard = null;
+      if (instance is ExternalAuthApi external) guard = Assert.Throws<InvalidOperationException>(() => { _ = external.VerifyUserToken("example"); }).Message;
+      actual[package] = new { missing, calls, guard };
     }
-    Assert.Equal(23, requests.Count);
+    Assert.Equal(31, requests.Count);
     var expected = JsonNode.Parse(await Published.Run("delegates.mjs", JsonSerializer.Serialize(requests)))!;
     foreach (var (name, observed) in actual)
       Assert.True(JsonNode.DeepEquals(expected[name], JsonSerializer.SerializeToNode(observed)), name);

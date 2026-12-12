@@ -12,9 +12,10 @@ public sealed class PublishedExportAttribute(string name) : Attribute
   public string Name { get; } = name;
 }
 
-public abstract class ProviderFacade<T>(Bonds registry, string category, string error) where T : class
+public abstract class ProviderFacade<T>(Bonds registry, string category, string error, bool required = true) where T : class
 {
-  private readonly ProviderAccess<T> access = new(registry, category, error);
+  private readonly ProviderAccess<T> access = new(registry, category, error, required: required);
+  protected T? OptionalProvider() => access.GetProvider();
   public void SetProvider(T provider) => access.SetProvider(provider);
   public T GetProvider() => access.RequireProvider();
   public bool HasProvider() => access.HasProvider();

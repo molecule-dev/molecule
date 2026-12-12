@@ -24,6 +24,22 @@ public static class BondServices
 
   public static IServiceCollection AddMolecule(this IServiceCollection services)
   {
+    Delegates.FacadeRegistration.AddFacades(services);
+    services.AddLogging();
+    services.AddSingleton<GitProviders>();
+    services.AddSingleton(typeof(ClassificationProviders<>));
+    services.AddSingleton(typeof(SummarizationProviders<>));
+    services.AddSingleton(typeof(RagProviders<>));
+    services.AddSingleton(typeof(ChannelProviders<>));
+    services.AddSingleton(typeof(DeployTargets<>));
+    services.AddSingleton(typeof(Wearables<>));
+    services.AddSingleton(typeof(Staging<>));
+    services.AddSingleton(typeof(Paracrine<>));
+    services.AddSingleton<Activity>();
+    services.AddSingleton<Cache>();
+    services.AddSingleton<QueueApi>();
+    services.AddSingleton<Passwords>();
+    services.AddSingleton<Config>();
     services.AddSingleton<ChatProviders>();
     services.AddSingleton<HttpParsers>();
     services.AddSingleton(sp => new Bonds(sp.GetServices<Registration>()
@@ -79,6 +95,11 @@ public sealed class Bonds
       if (named.Count > 0) errors.Add($"Bond types expected as singletons but bonded ONLY as named providers: {string.Join(", ", named)}. These ARE wired — the bug is the expectBond() call in the core package for each type, which no setupBonds() wiring can satisfy. Either drop that expectBond() (if the category is named and/or optional) or have its setProvider promote a provider to the singleton.");
       if (errors.Count > 0) throw new InvalidOperationException(string.Join(" ", errors));
     }
+  }
+
+  internal void PromoteIfMissing(string category, object provider)
+  {
+    lock (gate) providers.TryAdd(new BondKey(category), provider);
   }
 
   public void Bond(string category, object? provider, string? name = null)
