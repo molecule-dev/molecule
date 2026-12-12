@@ -2637,5 +2637,63 @@
         "case": "RequestValidationTest#test_requests"
       }
     ]
+  },
+  "@molecule/api-middleware-body-parser": {
+    "status": "verified",
+    "implementation": ["lib/molecule/middleware/body.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/body_test.rb",
+        "case": "BodyTest#test_missing"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/body_test.rb",
+        "case": "BodyTest#test_upload_factory"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/body_test.rb",
+        "case": "BodyTest#test_express"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/body_test.rb",
+        "case": "BodyTest#test_hono"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser-express": {
+    "status": "partial",
+    "implementation": ["lib/molecule/middleware/body.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/body_test.rb",
+        "case": "BodyTest#test_express"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/body_test.rb",
+        "case": "BodyTest#test_bounded"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser-hono": {
+    "status": "verified",
+    "implementation": ["lib/molecule/middleware/body.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/body_test.rb",
+        "case": "BodyTest#test_hono"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/body_test.rb",
+        "case": "BodyTest#test_bounded"
+      }
+    ]
   }
 }

@@ -1558,7 +1558,7 @@
       "@molecule/api-i18n",
       "@molecule/api-middleware-body-parser"
     ],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-middleware-body-parser-hono": {
     "group": "bonds",
@@ -1566,7 +1566,7 @@
     "version": "1.0.0",
     "sha256": "f1863bbd49f3c039cd17b2d3b71f7748a9b41cbbfa1010ffaa98cf444a9b1cd5",
     "dependencies": ["@molecule/api-i18n", "@molecule/api-middleware-body-parser"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-middleware-cookie-parser-express": {
     "group": "bonds",
@@ -4021,7 +4021,7 @@
     "version": "1.2.0",
     "sha256": "d0d486e475c81aecf081f3b83ba972993f481429334b155794f8797390ad1175",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-middleware-cookie-parser": {
     "group": "middleware",
