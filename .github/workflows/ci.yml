@@ -45,6 +45,69 @@ jobs:
   java-parity:
     runs-on: ubuntu-latest
     services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211/tcp
+      mailpit:
+        image: axllent/mailpit:v1.24.0
+        ports:
+          - 1025/tcp
+          - 8025/tcp
+      rabbitmq:
+        image: rabbitmq:3-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: java_ci
+          RABBITMQ_DEFAULT_PASS: java-conformance
+        ports:
+          - 5672/tcp
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: java-conformance
+          MYSQL_USER: java_ci
+          MYSQL_PASSWORD: java-conformance
+          MYSQL_DATABASE: java-conformance
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+      meilisearch:
+        image: getmeili/meilisearch:v1.13
+        env:
+          MEILI_MASTER_KEY: java-conformance
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700/tcp
+      typesense:
+        image: typesense/typesense:28.0
+        env:
+          TYPESENSE_API_KEY: java-conformance
+          TYPESENSE_DATA_DIR: /tmp
+        ports:
+          - 8108/tcp
+      chroma:
+        image: chromadb/chroma:1.0.20
+        ports:
+          - 8000/tcp
+      minio:
+        image: bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c
+        env:
+          MINIO_ROOT_USER: java_ci
+          MINIO_ROOT_PASSWORD: java-conformance
+        ports:
+          - 9000/tcp
       postgres:
         image: pgvector/pgvector:pg16
         env:
@@ -78,6 +141,23 @@ jobs:
         working-directory: java
         env:
           MOLECULE_JAVA_POSTGRES: 'true'
+          MOLECULE_JAVA_SERVICES: 'true'
+          REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
+          MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
+          RABBITMQ_URL: amqp://java_ci:java-conformance@127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}/
+          MYSQL_URL: mysql://java_ci:java-conformance@127.0.0.1:${{ job.services.mysql.ports[3306] }}/java-conformance
+          MEILISEARCH_URL: http://127.0.0.1:${{ job.services.meilisearch.ports[7700] }}
+          MEILISEARCH_API_KEY: java-conformance
+          TYPESENSE_PROTOCOL: http
+          TYPESENSE_HOST: 127.0.0.1
+          TYPESENSE_PORT: ${{ job.services.typesense.ports[8108] }}
+          TYPESENSE_API_KEY: java-conformance
+          CHROMA_URL: http://127.0.0.1:${{ job.services.chroma.ports[8000] }}
+          MAILPIT_SMTP_PORT: ${{ job.services.mailpit.ports[1025] }}
+          MAILPIT_HTTP_PORT: ${{ job.services.mailpit.ports[8025] }}
+          DEPLOY_TARGET_S3_ENDPOINT: http://127.0.0.1:${{ job.services.minio.ports[9000] }}
+          DEPLOY_TARGET_S3_ACCESS_KEY_ID: java_ci
+          DEPLOY_TARGET_S3_SECRET_ACCESS_KEY: java-conformance
           DATABASE_URL: postgresql://postgres:molecule_ci@127.0.0.1:${{ job.services.postgres.ports[5432] }}/postgres
         run: ./mvnw -B clean verify
       - name: Require passing JUnit evidence for every verified package

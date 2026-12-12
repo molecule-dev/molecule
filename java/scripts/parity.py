@@ -122,7 +122,7 @@ def evidence_path(name: str, relative: str) -> Path:
 
 def validate_java_test(name: str, path: Path, case: str) -> None:
     """Require Java evidence to name a real test rather than a helper or description."""
-    annotated_test = rf"@Test\s+(?:public\s+)?void\s+{re.escape(case)}\s*\("
+    annotated_test = rf"@Test\s+(?:@\w+\([^)]*\)\s+)*(?:public\s+)?void\s+{re.escape(case)}\s*\("
     if not re.search(annotated_test, path.read_text(encoding="utf-8"), re.MULTILINE):
         raise ValueError(f"Missing Java test {case} in {path.relative_to(ROOT)} for {name}")
 

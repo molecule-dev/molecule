@@ -47,7 +47,15 @@ public class RealtimeConfiguration implements WebSocketConfigurer {
     private void publish(String room, Set<WebSocketSession> clients) throws IOException {
       var presence = clients.stream().map(c -> Map.of("id", c.getId())).toList();
       var update = frame("presence", Map.of("room", room, "presence", presence));
-      for (var client : clients) if (client.isOpen()) client.sendMessage(update);
+      for (var client : clients) {
+        if (!client.isOpen()) continue;
+        try {
+          client.sendMessage(update);
+        } catch (IllegalStateException | IOException closed) {
+          // The peer can finish closing between isOpen() and sendMessage().
+          if (client.isOpen()) throw closed;
+        }
+      }
     }
 
     @Override

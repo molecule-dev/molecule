@@ -1,0 +1,99 @@
+package dev.molecule;
+
+import java.io.IOException;
+import java.net.URI;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.*;
+import org.springframework.context.annotation.*;
+import org.springframework.core.env.Environment;
+
+@Configuration(proxyBeanMethods = false)
+public class ProviderConfiguration {
+  @Bean
+  @ConditionalOnProperty(name = "molecule.cache")
+  @ConditionalOnMissingBean
+  Cache cache(Environment env) throws IOException {
+    var prefix = env.getProperty("CACHE_KEY_PREFIX", "");
+    return switch (env.getRequiredProperty("molecule.cache")) {
+      case "redis" -> Caches.redis(URI.create(env.getRequiredProperty("REDIS_URL")), prefix);
+      case "memcached" -> Caches.memcached(env.getRequiredProperty("MEMCACHED_SERVERS"), prefix);
+      default -> throw new IllegalArgumentException("Unknown cache bond");
+    };
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.queue")
+  @ConditionalOnMissingBean
+  MessageQueue queue(Environment env) throws Exception {
+    return switch (env.getRequiredProperty("molecule.queue")) {
+      case "memory" -> Queues.memory();
+      case "rabbitmq" -> Queues.rabbit(URI.create(env.getRequiredProperty("RABBITMQ_URL")));
+      default -> throw new IllegalArgumentException("Unknown queue bond");
+    };
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  RemoteBonds.Transport transport() {
+    return RemoteBonds.http();
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  RemoteBonds.Secrets secrets(Environment env, RemoteBonds.Transport transport) {
+    return RemoteBonds.secrets(env.getProperty("molecule.secrets", "env"), env, transport);
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.analytics")
+  @ConditionalOnMissingBean
+  RemoteBonds.Analytics analytics(Environment env, RemoteBonds.Transport transport) {
+    return RemoteBonds.analytics(env.getRequiredProperty("molecule.analytics"), env, transport);
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.emails")
+  @ConditionalOnMissingBean
+  RemoteBonds.Emails emails(Environment env, RemoteBonds.Transport transport) {
+    return RemoteBonds.emails(env.getRequiredProperty("molecule.emails"), env, transport);
+  }
+
+  @Bean
+  BondConfiguration.Registration providers(
+      ObjectProvider<Cache> cache,
+      ObjectProvider<MessageQueue> queue,
+      ObjectProvider<RemoteBonds.Analytics> analytics,
+      ObjectProvider<RemoteBonds.Emails> emails,
+      RemoteBonds.Secrets secrets) {
+    return registry -> {
+      cache.ifAvailable(value -> registry.bond("cache", value));
+      queue.ifAvailable(value -> registry.bond("queue", value));
+      analytics.ifAvailable(value -> registry.bond("analytics", value));
+      emails.ifAvailable(value -> registry.bond("emails", value));
+      registry.bond("secrets", secrets);
+    };
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.search")
+  @ConditionalOnMissingBean
+  Search search(Environment env) {
+    return switch (env.getRequiredProperty("molecule.search")) {
+      case "meilisearch" ->
+          SearchBonds.meili(
+              URI.create(env.getRequiredProperty("MEILISEARCH_URL")),
+              env.getRequiredProperty("MEILISEARCH_API_KEY"));
+      case "typesense" ->
+          SearchBonds.typesense(
+              URI.create(env.getRequiredProperty("TYPESENSE_URL")),
+              env.getRequiredProperty("TYPESENSE_API_KEY"));
+      default -> throw new IllegalArgumentException("Unknown search bond");
+    };
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.search")
+  BondConfiguration.Registration searchBond(Search search) {
+    return registry -> registry.bond("search", search);
+  }
+}

@@ -30,6 +30,12 @@ class ResourceStoreTest {
             new MapPropertySource(
                 "test", java.util.Map.of("molecule.database", bond, "SQLITE_PATH", path)));
     var source = new ResourceConfiguration().database(env);
+    if (bond.equals("postgresql")) {
+      var db = new org.springframework.jdbc.core.JdbcTemplate(source);
+      db.execute("CREATE EXTENSION IF NOT EXISTS vector");
+      assertEquals(
+          5.0, db.queryForObject("SELECT '[0,0]'::vector <-> '[3,4]'::vector", Double.class));
+    }
     var store = new JdbcResourceStore(source);
     var id = UUID.randomUUID().toString();
     var p = new Profile(id, id + "@example.test", id, "N");

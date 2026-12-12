@@ -1,4 +1,46 @@
 {
+  "@molecule/api-ai-vector-store-chroma": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/Chroma.java",
+      "java/spring-boot/src/main/java/dev/molecule/JsonService.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "vectorSearch",
+        "path": "java/spring-boot/src/test/java/dev/molecule/BackingServicesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-analytics-mixpanel": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "providerRequests",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-analytics-posthog": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "providerRequests",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
   "@molecule/api-bond": {
     "status": "partial",
     "implementation": [
@@ -10,6 +52,90 @@
         "mode": "contract",
         "case": "publishedRegistryContract",
         "path": "java/core/src/test/java/dev/molecule/BondRegistryTest.java"
+      }
+    ]
+  },
+  "@molecule/api-cache-memcached": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/Caches.java",
+      "java/spring-boot/src/main/java/dev/molecule/Cache.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "liveCaches",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-cache-redis": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/Caches.java",
+      "java/spring-boot/src/main/java/dev/molecule/Cache.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "liveCaches",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-database-postgresql": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java",
+      "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "postgresTransactions",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ResourceStoreTest.java"
+      }
+    ]
+  },
+  "@molecule/api-database-sqlite": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java",
+      "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "sqliteTransactions",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ResourceStoreTest.java"
+      }
+    ]
+  },
+  "@molecule/api-emails-resend": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "providerRequests",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-emails-sendgrid": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "providerRequests",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
       }
     ]
   },
@@ -528,6 +654,76 @@
         "mode": "contract",
         "case": "allPublishedDictionaries",
         "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-queue-memory": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/Queues.java",
+      "java/spring-boot/src/main/java/dev/molecule/MessageQueue.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "localQueue",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-queue-rabbitmq": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/Queues.java",
+      "java/spring-boot/src/main/java/dev/molecule/MessageQueue.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "rabbitRedelivery",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-search-meilisearch": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/SearchBonds.java",
+      "java/spring-boot/src/main/java/dev/molecule/Search.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "meili",
+        "path": "java/spring-boot/src/test/java/dev/molecule/BackingServicesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-search-typesense": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/SearchBonds.java",
+      "java/spring-boot/src/main/java/dev/molecule/Search.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "typesense",
+        "path": "java/spring-boot/src/test/java/dev/molecule/BackingServicesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-secrets-doppler": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "providerRequests",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
       }
     ]
   }
