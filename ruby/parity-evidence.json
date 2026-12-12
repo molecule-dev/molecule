@@ -2263,5 +2263,46 @@
         "case": "RateLimitTest#test_failure"
       }
     ]
+  },
+  "@molecule/api-ai-vector-store-memory": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/vector/memory.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/vector_test.rb",
+        "case": "VectorTest#test_memory"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store-chroma": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/vector/chroma.rb",
+      "lib/molecule/providers/vector/distance.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/vector_test.rb",
+        "case": "VectorTest#test_chroma"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store-pgvector": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/vector/pgvector.rb",
+      "lib/molecule/providers/vector/distance.rb",
+      "lib/molecule/providers/vector/pg_schema.rb",
+      "lib/molecule/providers/vector/pg_query.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/vector_test.rb",
+        "case": "VectorTest#test_pgvector"
+      }
+    ]
   }
 }

@@ -6,6 +6,9 @@ require_relative 'providers/redis_rate_limit'
 require_relative 'providers/memory_cache'
 require_relative 'providers/anthropic'
 require_relative 'providers/chat'
+require_relative 'providers/vector/memory'
+require_relative 'providers/vector/pgvector'
+require_relative 'providers/vector/chroma'
 require_relative 'providers/queue'
 require_relative 'providers/analytics'
 require_relative 'providers/secrets'
@@ -20,6 +23,9 @@ module Molecule
   module Providers
     # A lazy factory keeps inactive adapters from binding clients or reading credentials.
     FACTORIES = {
+      'ai-vector-store-memory' => [:'ai-vector-store', -> { Vector::Memory.new }],
+      'ai-vector-store-pgvector' => [:'ai-vector-store', -> { Vector::Pgvector.new }],
+      'ai-vector-store-chroma' => [:'ai-vector-store', -> { Vector::Chroma.new }],
       'ai-anthropic' => [:ai, -> { Anthropic.new }],
       'encryption-aes' => [:encryption, -> { encryption_provider(:Aes) }],
       'encryption-webcrypto' => [:encryption, -> { encryption_provider(:WebCrypto) }],

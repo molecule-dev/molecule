@@ -563,7 +563,7 @@
     "version": "1.0.3",
     "sha256": "c37adb15f2c0e44e1cc11b2aa98aeb699f80fcabe60c8a4196093f33c959027e",
     "dependencies": ["@molecule/api-ai-vector-store"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-vector-store-memory": {
     "group": "bonds",
@@ -571,7 +571,7 @@
     "version": "1.0.4",
     "sha256": "21f36461790a8442267c47ac557deaf5f53833a2de6ed6b05f3a00e1c095b6f2",
     "dependencies": ["@molecule/api-ai-vector-store"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-vector-store-pgvector": {
     "group": "bonds",
@@ -579,7 +579,7 @@
     "version": "1.0.5",
     "sha256": "2b5b29bd0c86b6381c5776eeb62d5d9a377798e22b9adc8858306fa80dce4cd8",
     "dependencies": ["@molecule/api-ai-vector-store"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-vector-store-pinecone": {
     "group": "bonds",
