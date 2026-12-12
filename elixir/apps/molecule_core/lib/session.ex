@@ -20,31 +20,14 @@ defmodule Molecule.Session do
   def lifetime, do: Application.get_env(:molecule_core, :lifetime, 604_800)
 
   def issue(user_id, device_id, keys \\ Molecule.Bond.fetch!("jwt")) do
-    {algorithm, private, _} = keys
-    now = System.system_time(:second)
-
-    claims = %{
-      "id" => device_id,
-      "userId" => user_id,
-      "deviceId" => device_id,
-      "iat" => now,
-      "exp" => now + lifetime()
-    }
-
-    {_, token} =
-      JOSE.JWT.sign(private, %{"alg" => algorithm, "typ" => "JWT"}, claims) |> JOSE.JWS.compact()
-
-    token
+    Molecule.JWT.sign(%{"id" => device_id, "userId" => user_id, "deviceId" => device_id}, keys)
   end
 
-  def verify(token, keys \\ Molecule.Bond.fetch!("jwt")) do
-    {algorithm, _, public} = keys
+  def verify(token, keys \\ Molecule.JWT.provider!()) do
     now = System.system_time(:second)
 
-    with true <- is_binary(token) and byte_size(token) <= 8192,
-         {true,
-          %JOSE.JWT{fields: %{"userId" => uid, "deviceId" => did, "exp" => exp, "iat" => iat}},
-          _} <- JOSE.JWT.verify_strict(public, [algorithm], token),
+    with {:ok, %{"userId" => uid, "deviceId" => did, "exp" => exp, "iat" => iat}} <-
+           Molecule.JWT.verify(token, keys),
          true <-
            is_binary(uid) and is_binary(did) and is_integer(exp) and is_integer(iat) and
              iat <= now and exp > now do
@@ -52,36 +35,5 @@ defmodule Molecule.Session do
     else
       _ -> :error
     end
-  rescue
-    _ -> :error
   end
-end
-
-defmodule Molecule.Password do
-  @callback hash(String.t()) :: String.t()
-  @callback compare(String.t(), String.t()) :: boolean()
-  def hash(password), do: Molecule.Bond.fetch!("password").hash(password)
-  def compare(password, hash), do: Molecule.Bond.fetch!("password").compare(password, hash)
-end
-
-defmodule Molecule.Password.Bcrypt do
-  @behaviour Molecule.Password
-  @impl true
-  def hash(password) when byte_size(password) <= 72 do
-    cost =
-      case Integer.parse(System.get_env("SALT_ROUNDS", "12")) do
-        {n, ""} when n != 0 -> n |> max(10) |> min(16)
-        _ -> 12
-      end
-
-    Bcrypt.hash_pwd_salt(password, log_rounds: cost)
-  end
-
-  def hash(_), do: raise(ArgumentError, "bcrypt passwords must be at most 72 UTF-8 bytes.")
-
-  @impl true
-  def compare(password, hash) when is_binary(password) and byte_size(password) <= 72,
-    do: Bcrypt.verify_pass(password, hash)
-
-  def compare(_, _), do: false
 end

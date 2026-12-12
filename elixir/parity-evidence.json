@@ -595,12 +595,17 @@
   },
   "@molecule/api-password-bcrypt": {
     "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/session.ex"],
+    "implementation": ["elixir/apps/molecule_core/lib/password.ex"],
     "checks": [
       {
         "mode": "contract",
         "case": "bcrypt hashes interchange with the published provider",
         "path": "elixir/apps/molecule_core/test/session_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "cost bounds, password dispatch, scrypt and bcrypt migration match npm",
+        "path": "elixir/apps/molecule_core/test/password_test.exs"
       }
     ]
   },
@@ -759,12 +764,20 @@
   },
   "@molecule/api-jwt": {
     "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/session.ex"],
+    "implementation": [
+      "elixir/apps/molecule_core/lib/jwt.ex",
+      "elixir/apps/molecule_core/lib/session.ex"
+    ],
     "checks": [
       {
         "mode": "contract",
         "case": "RS256 and HS256 require the configured algorithm, signature and expiration",
         "path": "elixir/apps/molecule_core/test/session_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "RS256 and HS256 sessions interchange with npm and reject invalid claims",
+        "path": "elixir/apps/molecule_core/test/tokens_test.exs"
       }
     ]
   },
@@ -1540,6 +1553,56 @@
         "case": "a rejected Phoenix upload deletes its signed MinIO object",
         "path": "elixir/apps/molecule_web/test/parsers_test.exs"
       }
+    ]
+  },
+  "@molecule/api-password": {
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "cost bounds, password dispatch, scrypt and bcrypt migration match npm",
+        "path": "elixir/apps/molecule_core/test/password_test.exs"
+      }
+    ],
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/password.ex"]
+  },
+  "@molecule/api-password-scrypt": {
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "cost bounds, password dispatch, scrypt and bcrypt migration match npm",
+        "path": "elixir/apps/molecule_core/test/password_test.exs"
+      }
+    ],
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/password.ex"]
+  },
+  "@molecule/api-jwt-jsonwebtoken": {
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "RS256 and HS256 sessions interchange with npm and reject invalid claims",
+        "path": "elixir/apps/molecule_core/test/tokens_test.exs"
+      }
+    ],
+    "status": "partial",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/jwt.ex",
+      "elixir/apps/molecule_core/lib/session.ex"
+    ]
+  },
+  "@molecule/api-jwt-webcrypto": {
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "RS256 and HS256 sessions interchange with npm and reject invalid claims",
+        "path": "elixir/apps/molecule_core/test/tokens_test.exs"
+      }
+    ],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/jwt.ex",
+      "elixir/apps/molecule_core/lib/session.ex"
     ]
   }
 }

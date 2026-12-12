@@ -2353,23 +2353,53 @@
           "mode": "contract",
           "case": "RS256 and HS256 require the configured algorithm, signature and expiration",
           "path": "elixir/apps/molecule_core/test/session_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "RS256 and HS256 sessions interchange with npm and reject invalid claims",
+          "path": "elixir/apps/molecule_core/test/tokens_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/session.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/jwt.ex",
+        "elixir/apps/molecule_core/lib/session.ex"
+      ]
     },
     "@molecule/api-jwt-jsonwebtoken": {
       "group": "bonds",
       "source": "packages/api/bonds/jwt/jsonwebtoken",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-jwt", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "RS256 and HS256 sessions interchange with npm and reject invalid claims",
+          "path": "elixir/apps/molecule_core/test/tokens_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/jwt.ex",
+        "elixir/apps/molecule_core/lib/session.ex"
+      ]
     },
     "@molecule/api-jwt-webcrypto": {
       "group": "bonds",
       "source": "packages/api/bonds/jwt/webcrypto",
       "version": "1.0.0",
       "dependencies": ["@molecule/api-jwt"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "RS256 and HS256 sessions interchange with npm and reject invalid claims",
+          "path": "elixir/apps/molecule_core/test/tokens_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/jwt.ex",
+        "elixir/apps/molecule_core/lib/session.ex"
+      ]
     },
     "@molecule/api-kyc": {
       "group": "core",
@@ -3737,7 +3767,15 @@
       "source": "packages/api/core/password",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "cost bounds, password dispatch, scrypt and bcrypt migration match npm",
+          "path": "elixir/apps/molecule_core/test/password_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/password.ex"]
     },
     "@molecule/api-password-bcrypt": {
       "group": "bonds",
@@ -3750,16 +3788,29 @@
           "mode": "contract",
           "case": "bcrypt hashes interchange with the published provider",
           "path": "elixir/apps/molecule_core/test/session_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "cost bounds, password dispatch, scrypt and bcrypt migration match npm",
+          "path": "elixir/apps/molecule_core/test/password_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/session.ex"]
+      "implementation": ["elixir/apps/molecule_core/lib/password.ex"]
     },
     "@molecule/api-password-scrypt": {
       "group": "bonds",
       "source": "packages/api/bonds/password/scrypt",
       "version": "1.0.0",
       "dependencies": ["@molecule/api-password"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "cost bounds, password dispatch, scrypt and bcrypt migration match npm",
+          "path": "elixir/apps/molecule_core/test/password_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/password.ex"]
     },
     "@molecule/api-payments": {
       "group": "core",
