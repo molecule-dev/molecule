@@ -3638,5 +3638,53 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-resource-bookmark": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/bookmarks.ex",
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_web/lib/bookmark_controller.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published bookmark routes isolate owners and preserve idempotency, folders and filters",
+        "path": "elixir/apps/molecule_web/test/bookmark_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-resource-follow": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/follows.ex",
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_web/lib/follow_controller.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published follow routes, public lists, actor isolation and batched counts",
+        "path": "elixir/apps/molecule_web/test/bookmark_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-resource-address": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/addresses.ex",
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_web/lib/address_controller.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published address routes, country validation, private defaults and owner isolation",
+        "path": "elixir/apps/molecule_web/test/address_test.exs"
+      }
+    ]
   }
 }

@@ -23,6 +23,21 @@ defmodule MoleculeWeb.Router do
 
   scope "/api", MoleculeWeb do
     pipe_through([:api, :authenticated])
+    post("/follow/:targetType/:targetId", FollowController, :create)
+    delete("/follow/:targetType/:targetId", FollowController, :del)
+    get("/follow/check/:targetType/:targetId", FollowController, :check)
+    get("/following", FollowController, :following)
+    post("/addresses", AddressController, :create)
+    get("/addresses", AddressController, :list)
+    get("/addresses/:id", AddressController, :read)
+    patch("/addresses/:id", AddressController, :update)
+    post("/addresses/:id/default", AddressController, :default)
+    delete("/addresses/:id", AddressController, :del)
+    post("/bookmarks", BookmarkController, :create)
+    get("/bookmarks", BookmarkController, :list)
+    get("/bookmarks/folders", BookmarkController, :folders)
+    get("/bookmarks/check/:resourceType/:resourceId", BookmarkController, :check)
+    delete("/bookmarks/:resourceType/:resourceId", BookmarkController, :del)
     get("/realtime", RealtimeController, :open)
     post("/project/:target/comments", CommentController, :create)
     get("/project/:target/comments/count", CommentController, :count)
@@ -37,6 +52,11 @@ defmodule MoleculeWeb.Router do
     patch("/users/:id", AccountController, :update)
     post("/users/:id/verify-two-factor", AccountController, :factor)
     patch("/users/:id/password", AccountController, :password)
+  end
+
+  scope "/api", MoleculeWeb do
+    pipe_through(:api)
+    get("/:targetType/:targetId/followers", FollowController, :list)
   end
 
   scope "/" do

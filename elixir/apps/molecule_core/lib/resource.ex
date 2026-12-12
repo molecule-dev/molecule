@@ -386,9 +386,17 @@ defmodule Molecule.Resource.Schema do
     {map, issues} =
       Enum.reduce(fields, {%{}, []}, fn {key, type}, {map, issues} ->
         case check(type, Map.get(data, key, :undefined)) do
-          {:ok, :undefined} -> {map, issues}
-          {:ok, v} -> {Map.put(map, key, v), issues}
-          {:error, message} -> {map, [%{path: [key], message: message} | issues]}
+          {:ok, :undefined} ->
+            {map, issues}
+
+          {:ok, v} ->
+            {Map.put(map, key, v), issues}
+
+          {:error, messages} ->
+            {map,
+             Enum.reduce(List.wrap(messages), issues, fn m, acc ->
+               [%{path: [key], message: m} | acc]
+             end)}
         end
       end)
 
@@ -405,7 +413,7 @@ defmodule Molecule.Resource.Schema do
   defp check(:string, v) when is_binary(v), do: {:ok, v}
 
   defp check({:string, min, max}, v) when is_binary(v) do
-    length = div(byte_size(:unicode.characters_to_binary(v, :utf8, :utf16)), 2)
+    length = length(String.to_charlist(v))
 
     cond do
       length < min -> {:error, "Too small: expected string to have >=#{min} characters"}
@@ -461,6 +469,30 @@ defmodule Molecule.Resource.Schema do
     end
   end
 
+  defp check({:enum, values}, v) do
+    if v in values,
+      do: {:ok, v},
+      else: {:error, "Invalid option: expected one of " <> Enum.map_join(values, "|", &inspect/1)}
+  end
+
+  defp check({:pattern, size, pattern}, v) when is_binary(v) do
+    count = length(String.to_charlist(v))
+
+    errors =
+      cond do
+        count < size -> ["Too small: expected string to have exactly #{size} characters"]
+        count > size -> ["Too big: expected string to have exactly #{size} characters"]
+        true -> []
+      end
+
+    errors =
+      if Regex.match?(pattern, v),
+        do: errors,
+        else: errors ++ ["Invalid string: must match pattern /#{Regex.source(pattern)}/"]
+
+    if errors == [], do: {:ok, v}, else: {:error, errors}
+  end
+
   defp check(type, v),
     do: {:error, invalid(if(type in [:number, :boolean], do: to_string(type), else: "string"), v)}
 
@@ -477,5 +509,41 @@ defmodule Molecule.Resource.Schema do
       end
 
     "Invalid input: expected #{name}, received #{type}"
+  end
+end
+
+defmodule Molecule.Resource.Page do
+  @moduledoc "Offset pagination shared by social resource handlers."
+  alias Molecule.Database, as: DB
+
+  def options(q) do
+    Map.merge(q, %{
+      "limit" => min(500, max(1, integer(q["limit"], 20))),
+      "offset" => integer(q["offset"], 0)
+    })
+  end
+
+  defp integer(v, fallback) when is_binary(v) do
+    case Integer.parse(String.trim_leading(v)) do
+      {n, _} when n != 0 -> n
+      _ -> fallback
+    end
+  end
+
+  defp integer(_, fallback), do: fallback
+
+  def fetch(table, where, opts) do
+    limit = opts["limit"] || 20
+    offset = opts["offset"] || 0
+
+    data =
+      DB.find_many(table, %{
+        "where" => where,
+        "orderBy" => [%{"field" => "createdAt", "direction" => "desc"}],
+        "limit" => limit,
+        "offset" => offset
+      })
+
+    %{data: data, total: DB.count(table, where), limit: limit, offset: offset}
   end
 end
