@@ -10,3 +10,4 @@ export 'src/audio.dart';
 export 'src/recording.dart';
 export 'src/video.dart';
 export 'src/calendar.dart';
+export 'src/schedule.dart';

@@ -1797,6 +1797,81 @@
     ],
     "sourceSha256": "45258432e0e0dbf9bdba9f6639caf56d85fb4f2304617cca1d3db1afadceaeba"
   },
+  "@molecule/app-class-schedule-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/schedule.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/schedule_test.dart",
+        "case": "class schedule partitions connected intervals, reuses lanes and preserves input order"
+      },
+      {
+        "path": "packages/molecule_features/test/schedule_test.dart",
+        "case": "class schedule clips to the hour range, handles overlap and exposes empty slot actions"
+      }
+    ],
+    "sourceSha256": "ac3e02536de0def15f028921e5c4fa4c946513aaaad33be8f38a7d7ae5411dd8"
+  },
+  "@molecule/app-class-schedule-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/schedule.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/schedule_test.dart",
+        "case": "class schedule partitions connected intervals, reuses lanes and preserves input order"
+      },
+      {
+        "path": "packages/molecule_features/test/schedule_test.dart",
+        "case": "class schedule clips to the hour range, handles overlap and exposes empty slot actions"
+      }
+    ],
+    "sourceSha256": "8d3bba0b7077759c51a90b57c54c10571b987757dc7d6dfab872a5d4f7dc18eb"
+  },
+  "@molecule/app-class-schedule-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/schedule.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/schedule_test.dart",
+        "case": "class schedule partitions connected intervals, reuses lanes and preserves input order"
+      },
+      {
+        "path": "packages/molecule_features/test/schedule_test.dart",
+        "case": "class schedule clips to the hour range, handles overlap and exposes empty slot actions"
+      }
+    ],
+    "sourceSha256": "19850c89fcb89ea93a37795758af2d0648af2437a74a5d465194eb38fca9ec66"
+  },
+  "@molecule/app-class-schedule-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/schedule.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/schedule_test.dart",
+        "case": "class schedule partitions connected intervals, reuses lanes and preserves input order"
+      },
+      {
+        "path": "packages/molecule_features/test/schedule_test.dart",
+        "case": "class schedule clips to the hour range, handles overlap and exposes empty slot actions"
+      }
+    ],
+    "sourceSha256": "f2d9ddd9accb4dd11ab18ed9894935d903a39ed8538d6e5c2e6366a5597b37de"
+  },
+  "@molecule/app-class-schedule-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/schedule.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/schedule_test.dart",
+        "case": "class schedule partitions connected intervals, reuses lanes and preserves input order"
+      },
+      {
+        "path": "packages/molecule_features/test/schedule_test.dart",
+        "case": "class schedule clips to the hour range, handles overlap and exposes empty slot actions"
+      }
+    ],
+    "sourceSha256": "8bfe7c76c3f63bddfbc0996c2ebfe2ec5647b362eb84a7ac0f7f17d5a02844ff"
+  },
   "@molecule/app-client-search": {
     "status": "verified",
     "implementation": [
@@ -2540,6 +2615,61 @@
       }
     ],
     "sourceSha256": "52f6e85a82f3b7f231230b23698dd22c0ea809066e841ad6a1ee649258088dce"
+  },
+  "@molecule/app-day-timeline-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/schedule.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/schedule_test.dart",
+        "case": "day timeline positions fractional times, labels short intervals and respects hidden ticks"
+      }
+    ],
+    "sourceSha256": "c3f93983c9aa9b646359a01a408e83ea455ad254e0b506af2a21658d59c633d6"
+  },
+  "@molecule/app-day-timeline-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/schedule.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/schedule_test.dart",
+        "case": "day timeline positions fractional times, labels short intervals and respects hidden ticks"
+      }
+    ],
+    "sourceSha256": "7258fdfba2bcab7489ddc0e1d6b0656b8f4648a6e755ac649b1126e0c02589cb"
+  },
+  "@molecule/app-day-timeline-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/schedule.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/schedule_test.dart",
+        "case": "day timeline positions fractional times, labels short intervals and respects hidden ticks"
+      }
+    ],
+    "sourceSha256": "2453dd2483573f5f88b0e069a4e0bfb7125e48051a45d71ec5e230ad31702087"
+  },
+  "@molecule/app-day-timeline-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/schedule.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/schedule_test.dart",
+        "case": "day timeline positions fractional times, labels short intervals and respects hidden ticks"
+      }
+    ],
+    "sourceSha256": "df7c8fae2cc4464105261b4ce85b0fa8d9d9ffa13b26caaeae9b1f14974390e6"
+  },
+  "@molecule/app-day-timeline-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/schedule.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/schedule_test.dart",
+        "case": "day timeline positions fractional times, labels short intervals and respects hidden ticks"
+      }
+    ],
+    "sourceSha256": "71e289893f6ff204ae2762b2b429ee2c963defefa8fe66017e8ec68210f29534"
   },
   "@molecule/app-detail-header-angular": {
     "status": "verified",
