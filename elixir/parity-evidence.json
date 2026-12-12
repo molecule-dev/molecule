@@ -4492,5 +4492,30 @@
         "case": "published Hono body parser JSON types, strict limits, raw body, BOM, forms and field counts"
       }
     ]
+  },
+  "@molecule/api-emails-resend": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/resend.ex",
+      "elixir/apps/molecule_core/lib/secrets.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published Resend addresses, attachments, credentials, response ids, delivery errors and header validation",
+        "path": "elixir/apps/molecule_core/test/resend_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-emails-sendmail": {
+    "implementation": ["elixir/apps/molecule_core/lib/sendmail.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published Sendmail envelopes, MIME attachments, invalid recipients, disabled file access and local MTA failures",
+        "path": "elixir/apps/molecule_core/test/sendmail_test.exs"
+      }
+    ],
+    "status": "partial"
   }
 }

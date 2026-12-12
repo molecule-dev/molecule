@@ -2688,7 +2688,18 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published Resend addresses, attachments, credentials, response ids, delivery errors and header validation",
+          "path": "elixir/apps/molecule_core/test/resend_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/resend.ex",
+        "elixir/apps/molecule_core/lib/secrets.ex"
+      ]
     },
     "@molecule/api-emails-sendgrid": {
       "group": "bonds",
@@ -2715,7 +2726,15 @@
       "source": "packages/api/bonds/emails/sendmail",
       "version": "1.0.12",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-emails"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published Sendmail envelopes, MIME attachments, invalid recipients, disabled file access and local MTA failures",
+          "path": "elixir/apps/molecule_core/test/sendmail_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/sendmail.ex"]
     },
     "@molecule/api-emails-ses": {
       "group": "bonds",

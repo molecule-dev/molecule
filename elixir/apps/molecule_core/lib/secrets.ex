@@ -211,7 +211,10 @@ defmodule Molecule.Secrets do
   end
 
   def not_configured(key, capability \\ nil) do
-    d = definition(key)
+    not_configured(key, capability, definition(key))
+  end
+
+  def not_configured(key, capability, d) do
     suffix = if capability in [nil, ""], do: "", else: " — #{capability} is disabled"
 
     parts = [
