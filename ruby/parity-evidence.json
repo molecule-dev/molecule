@@ -4771,5 +4771,20 @@
         "case": "RailsTest#test_preferences"
       }
     ]
+  },
+  "@molecule/api-reputation": {
+    "status": "partial",
+    "implementation": [
+      "lib/molecule/rails/reputation.rb",
+      "lib/molecule/rails/reputation_controller.rb",
+      "lib/molecule/rails.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/reputation_test.rb",
+        "case": "RailsTest#test_reputation"
+      }
+    ]
   }
 }

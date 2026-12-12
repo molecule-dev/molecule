@@ -9,11 +9,13 @@ module Molecule
 
     def initialize(packages)
       @preferences = packages.include?('@molecule/api-notifications-preferences')
+      @reputation = packages.include?('@molecule/api-reputation')
       @resources = packages.filter_map { |name| name.delete_prefix(PREFIX) if name.start_with?(PREFIX) }.to_set.freeze
     end
 
     def allow?(controller)
       return @preferences if controller == 'notification_preferences'
+      return @reputation if controller == 'reputation'
 
       name = USER_CONTROLLERS.include?(controller) ? 'user' : controller.singularize.tr('_', '-')
       @resources.include?(name)

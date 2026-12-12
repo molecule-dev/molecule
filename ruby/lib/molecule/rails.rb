@@ -21,6 +21,7 @@ require_relative 'rails/tasks_controller'
 require_relative 'rails/addresses_controller'
 require_relative 'rails/wiki_pages_controller'
 require_relative 'rails/notification_preferences_controller'
+require_relative 'rails/reputation_controller'
 require_relative 'rails/reactions_controller'
 
 Molecule::Engine.routes.append do
@@ -124,4 +125,9 @@ end
 Molecule::Engine.routes.append do
   get '/me/notification-preferences', to: 'molecule/notification_preferences#show'
   put '/me/notification-preferences', to: 'molecule/notification_preferences#update'
+end
+
+Molecule::Engine.routes.append do
+  get '/users/:id/reputation', to: 'molecule/reputation#score'
+  get '/users/:id/badges', to: 'molecule/reputation#badges'
 end

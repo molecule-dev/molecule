@@ -69,7 +69,8 @@ module Molecule
     private
 
     def resource_models
-      [Follow, Bookmark, Reaction, Article, Tag, TagLink, Task, Address, WikiSpace, WikiPage, NotificationPreference]
+      [Follow, Bookmark, Reaction, Article, Tag, TagLink, Task, Address, WikiSpace, WikiPage, NotificationPreference,
+       Reputation, ReputationEvent, Badge]
     end
 
     def prepare_factors(db)
@@ -140,3 +141,4 @@ require_relative 'task'
 require_relative 'address'
 require_relative 'wiki_page'
 require_relative 'notification_preference'
+require_relative 'reputation'
