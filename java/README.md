@@ -221,3 +221,9 @@ Select `molecule.webhook=http` for concurrent POST delivery with a stable delive
 Use `molecule.notification-center=database` to store per-user notifications and channel preferences in `notifications` and `notification_preferences`. The separate notification preferences resource keeps its own schema. Bulk sends share a transaction on Spring JDBC.
 
 Select `molecule.web-search=brave` with `BRAVE_SEARCH_API_KEY` for web search. Set `molecule.content-classifier=openai` with `OPENAI_API_KEY` or `molecule.content-classifier=molecule` with `MOLECULE_API_KEY` to classify text or images. Use `ContentClassifier.require(registry)` to retrieve the configured classifier. Contract tests use synthetic responses and never send user content to these services.
+
+For `molecule.emails-inbound=agentmail`, configure `AGENTMAIL_WEBHOOK_SECRET` and `AGENTMAIL_API_KEY`. Set `AGENTMAIL_INBOX_ID` to scope incoming messages and allow replies across application restarts. Downloads require public HTTPS, do not follow redirects and are limited to 32 MiB per file.
+
+For `molecule.emails-inbound=ses`, pin `AWS_SES_INBOUND_TOPIC_ARN` or `AWS_SES_INBOUND_ACCOUNT_ID`. Either matching pin is sufficient if both are set. Verification rejects missing pins. The SNS certificate must use HTTPS on port 443 and pass its validity check. Subscription confirmations are returned to the application without visiting the confirmation URL.
+
+Always verify the signature against the original bytes before parsing the message, downloading attachments or sending replies.

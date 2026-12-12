@@ -1579,6 +1579,17 @@
       }
     ]
   },
+  "@molecule/api-emails-inbound-agentmail": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/AgentMailInbound.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAgentMail",
+        "path": "java/core/src/test/java/dev/molecule/AgentMailTest.java"
+      }
+    ]
+  },
   "@molecule/api-emails-inbound-mailgun": {
     "status": "partial",
     "implementation": ["java/core/src/main/java/dev/molecule/MailgunInbound.java"],
@@ -1587,6 +1598,17 @@
         "mode": "contract",
         "case": "publishedMessages",
         "path": "java/core/src/test/java/dev/molecule/MailgunInboundTest.java"
+      }
+    ]
+  },
+  "@molecule/api-emails-inbound-ses": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/SesInbound.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "signedSns",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SesInboundTest.java"
       }
     ]
   },

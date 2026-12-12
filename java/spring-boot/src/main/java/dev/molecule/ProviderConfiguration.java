@@ -720,6 +720,24 @@ public class ProviderConfiguration {
               default -> throw new IllegalArgumentException("Unknown activity bond");
             });
       var capture = new Capture(registry);
+      if ("ses".equals(env.getProperty("molecule.emails-inbound")))
+        new EmailsInbound(registry)
+            .setProvider(
+                new SesInbound(
+                    registry,
+                    env.getProperty("AWS_SES_INBOUND_TOPIC_ARN"),
+                    env.getProperty("AWS_SES_INBOUND_ACCOUNT_ID")));
+      if ("agentmail".equals(env.getProperty("molecule.emails-inbound")))
+        new EmailsInbound(registry)
+            .setProvider(
+                new AgentMailInbound(
+                    new Http(registry),
+                    java.time.Clock.systemUTC(),
+                    env.getProperty("AGENTMAIL_API_KEY"),
+                    env.getProperty("AGENTMAIL_WEBHOOK_SECRET"),
+                    env.getProperty("AGENTMAIL_BASE_URL"),
+                    env.getProperty("AGENTMAIL_INBOX_ID"),
+                    env.getProperty("AGENTMAIL_INBOUND_REPLAY_WINDOW_SECONDS", Long.class, 300L)));
       if ("mailgun".equals(env.getProperty("molecule.emails-inbound"))) {
         var signingKey = env.getProperty("MAILGUN_WEBHOOK_SIGNING_KEY");
         if (signingKey == null || signingKey.isBlank())

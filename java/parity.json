@@ -2785,7 +2785,15 @@
       "source": "packages/api/bonds/emails-inbound/agentmail",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-emails-inbound", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedAgentMail",
+          "path": "java/core/src/test/java/dev/molecule/AgentMailTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/AgentMailInbound.java"]
     },
     "@molecule/api-emails-inbound-mailgun": {
       "group": "bonds",
@@ -2815,7 +2823,15 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "signedSns",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SesInboundTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SesInbound.java"]
     },
     "@molecule/api-emails-mailgun": {
       "group": "bonds",
