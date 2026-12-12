@@ -55,9 +55,7 @@ module Molecule
         prepare_recovery(db)
         prepare_factors(db)
         prepare_devices(db)
-        [Follow, Bookmark, Reaction, Article, Tag, TagLink, Task, Address, WikiSpace, WikiPage].each do |model|
-          model.prepare(db)
-        end
+        resource_models.each { |model| model.prepare(db) }
         create_comments(db) unless db.table_exists?(Comment.table_name)
       end
     end
@@ -69,6 +67,10 @@ module Molecule
     def comments = Comment
 
     private
+
+    def resource_models
+      [Follow, Bookmark, Reaction, Article, Tag, TagLink, Task, Address, WikiSpace, WikiPage, NotificationPreference]
+    end
 
     def prepare_factors(db)
       table = User.table_name
@@ -137,3 +139,4 @@ require_relative 'tag'
 require_relative 'task'
 require_relative 'address'
 require_relative 'wiki_page'
+require_relative 'notification_preference'

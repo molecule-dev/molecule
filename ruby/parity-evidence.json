@@ -4756,5 +4756,20 @@
         "case": "PayrollTest#test_years"
       }
     ]
+  },
+  "@molecule/api-notifications-preferences": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/rails/notification_preference.rb",
+      "lib/molecule/rails/notification_preferences_controller.rb",
+      "lib/molecule/rails.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/preferences_test.rb",
+        "case": "RailsTest#test_preferences"
+      }
+    ]
   }
 }

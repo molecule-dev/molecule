@@ -20,6 +20,7 @@ require_relative 'rails/tags_controller'
 require_relative 'rails/tasks_controller'
 require_relative 'rails/addresses_controller'
 require_relative 'rails/wiki_pages_controller'
+require_relative 'rails/notification_preferences_controller'
 require_relative 'rails/reactions_controller'
 
 Molecule::Engine.routes.append do
@@ -118,4 +119,9 @@ Molecule::Engine.routes.append do
   post '/pages', to: 'molecule/wiki_pages#create'
   put '/pages/:id', to: 'molecule/wiki_pages#update'
   delete '/pages/:id', to: 'molecule/wiki_pages#destroy'
+end
+
+Molecule::Engine.routes.append do
+  get '/me/notification-preferences', to: 'molecule/notification_preferences#show'
+  put '/me/notification-preferences', to: 'molecule/notification_preferences#update'
 end
