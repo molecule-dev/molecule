@@ -154,15 +154,35 @@ const entryKeyOf = (entry: unknown, fallback: string): string => {
 }
 
 /**
- * Builds the search string from Next's `useSearchParams()` value (`?a=1`, or `''`),
- * keeping repeated keys in their order (`?tag=x&tag=y` for `{ tag: ['x', 'y'] }`).
+ * Type guard for `URLSearchParams` / Next.js `ReadonlyURLSearchParams` instances.
  *
- * @param params - The search params object, or `undefined` (no query).
+ * @param params - The search params input.
+ * @returns `true` when `params` exposes an `entries()` method.
+ */
+const isSearchParamsIterable = (
+  params: NextSearchParams | { entries(): Iterable<[string, string]> },
+): params is { entries(): Iterable<[string, string]> } =>
+  typeof (params as { entries?: unknown }).entries === 'function'
+
+/**
+ * Builds the search string from Next's `useSearchParams()` value (`?a=1`, or `''`),
+ * keeping repeated keys in their order (`?tag=x&tag=y` for `{ tag: ['x', 'y'] }` or a
+ * `URLSearchParams` / `ReadonlyURLSearchParams` instance).
+ *
+ * @param params - The search params object, `URLSearchParams`, or `null`/`undefined` (no query).
  * @returns The search string with a leading `?`, or `''`.
  */
-const searchStringOf = (params: NextSearchParams | undefined): string => {
+const searchStringOf = (
+  params: NextSearchParams | { entries(): Iterable<[string, string]> } | null | undefined,
+): string => {
   if (!params) return ''
   const entries: string[] = []
+  if (isSearchParamsIterable(params)) {
+    for (const [key, value] of params.entries()) {
+      entries.push(`${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+    }
+    return entries.length ? `?${entries.join('&')}` : ''
+  }
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined) continue
     if (Array.isArray(value)) {
@@ -177,14 +197,16 @@ const searchStringOf = (params: NextSearchParams | undefined): string => {
 
 /**
  * Normalizes Next's `useParams()` value to molecule route params: Next's catch-all
- * params are arrays, and a route path segment is one slash-joined string.
+ * params are arrays, optional catch-all segments may be `undefined`, and a route path
+ * segment is one slash-joined string.
  *
- * @param params - The Next params object, or `undefined`.
+ * @param params - The Next params object, or `null`/`undefined`.
  * @returns The route params.
  */
-const routeParamsOf = (params: NextParams | undefined): RouteParams => {
+const routeParamsOf = (params: NextParams | null | undefined): RouteParams => {
   const result: RouteParams = {}
   for (const [key, value] of Object.entries(params ?? {})) {
+    if (value === undefined) continue
     result[key] = Array.isArray(value) ? value.join('/') : value
   }
   return result
@@ -226,7 +248,7 @@ const basePathOf = (config: NextRouterConfig): string => config.basePath ?? comp
  * @returns The pathname.
  */
 const pathnameOf = (config: NextRouterConfig): string => {
-  if (config.pathname !== undefined) return config.pathname
+  if (config.pathname != null) return config.pathname
   if (typeof window === 'undefined') return '/'
   // `usePathname()` leaves the basePath out; so does the document's pathname read here.
   const { pathname } = window.location

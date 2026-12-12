@@ -2014,6 +2014,42 @@
         ]
       }
     },
+    "@molecule/api-bonds-default-nestjs": {
+      "path": "packages/api/infrastructure/bonds-default-nestjs",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond",
+          "@molecule/api-config",
+          "@molecule/api-config-env",
+          "@molecule/api-database",
+          "@molecule/api-emails",
+          "@molecule/api-emails-capture",
+          "@molecule/api-jwt-webcrypto",
+          "@molecule/api-jwt/session.js",
+          "@molecule/api-middleware-body-parser",
+          "@molecule/api-middleware-body-parser-nestjs",
+          "@molecule/api-middleware-cookie-parser",
+          "@molecule/api-middleware-cookie-parser-nestjs",
+          "@molecule/api-middleware-cors",
+          "@molecule/api-middleware-cors-nestjs",
+          "@molecule/api-password",
+          "@molecule/api-password-scrypt",
+          "@molecule/api-rate-limit",
+          "@molecule/api-rate-limit-memory",
+          "@molecule/api-resource",
+          "@molecule/api-resource-device",
+          "@molecule/api-resource-device/mount.js",
+          "@molecule/api-resource-user",
+          "@molecule/api-resource-user/mount.js"
+        ]
+      }
+    },
     "@molecule/api-breach-check": {
       "path": "packages/api/utilities/breach-check",
       "runtimes": {
@@ -4962,6 +4998,36 @@
         ]
       }
     },
+    "@molecule/api-middleware-body-parser-nestjs": {
+      "path": "packages/api/bonds/middleware/body-parser-nestjs",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "stream"
+        ],
+        "nodeTypes": [
+          "http",
+          "stream"
+        ],
+        "globals": [
+          "Buffer"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-i18n",
+          "@molecule/api-middleware-body-parser"
+        ],
+        "externalImports": [
+          "busboy"
+        ]
+      }
+    },
     "@molecule/api-middleware-cookie-parser": {
       "path": "packages/api/middleware/cookie-parser",
       "runtimes": {
@@ -5022,6 +5088,26 @@
         "deno": "needs-validation"
       },
       "evidence": {
+        "externalImports": [
+          "cookie"
+        ]
+      }
+    },
+    "@molecule/api-middleware-cookie-parser-nestjs": {
+      "path": "packages/api/bonds/middleware/cookie-parser-nestjs",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer"
+        ],
         "externalImports": [
           "cookie"
         ]
@@ -5091,6 +5177,26 @@
         "deno": "needs-validation"
       },
       "evidence": {
+        "moleculeImports": [
+          "@molecule/api-middleware-cors"
+        ],
+        "externalImports": [
+          "cors"
+        ]
+      }
+    },
+    "@molecule/api-middleware-cors-nestjs": {
+      "path": "packages/api/bonds/middleware/cors-nestjs",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
         "moleculeImports": [
           "@molecule/api-middleware-cors"
         ],
@@ -8437,6 +8543,54 @@
         ],
         "externalImports": [
           "hono"
+        ]
+      }
+    },
+    "@molecule/api-server-default-nestjs": {
+      "path": "packages/api/infrastructure/server-default-nestjs",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "unsupported",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeTypes": [
+          "http",
+          "https",
+          "stream"
+        ],
+        "expressImports": [
+          "express"
+        ],
+        "expressTypes": [
+          "express"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-bond",
+          "@molecule/api-error-tracking",
+          "@molecule/api-logger",
+          "@molecule/api-middleware-body-parser",
+          "@molecule/api-middleware-cookie-parser",
+          "@molecule/api-middleware-cookie-parser-nestjs",
+          "@molecule/api-middleware-cors",
+          "@molecule/api-process-lifecycle"
+        ],
+        "externalImports": [
+          "@nestjs/common",
+          "@nestjs/core",
+          "reflect-metadata"
+        ],
+        "dynamicImports": [
+          "packages/api/infrastructure/server-default-nestjs/src/server.ts"
+        ],
+        "otherDeclaredDependencies": [
+          "@nestjs/platform-express",
+          "rxjs"
         ]
       }
     },

@@ -73,6 +73,7 @@ describe('CI npm installs do not download onnxruntime CUDA binaries', () => {
       'ci.yml',
       'fastify-runtime.yml',
       'hono-runtime.yml',
+      'nestjs-runtime.yml',
       'release.yml',
     ])
   })

@@ -6207,6 +6207,40 @@
         "go/app/portable.go"
       ]
     },
+    "@molecule/api-bonds-default-nestjs": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/bonds-default-nestjs",
+      "sourceSha256": "3870e83eb1a05e1207d47ae9ef3cbf878a7437ff7f86bf540cff197800f76338",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-config",
+        "@molecule/api-config-env",
+        "@molecule/api-database",
+        "@molecule/api-emails",
+        "@molecule/api-emails-capture",
+        "@molecule/api-i18n",
+        "@molecule/api-jwt",
+        "@molecule/api-jwt-webcrypto",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-body-parser-nestjs",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-nestjs",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-middleware-cors-nestjs",
+        "@molecule/api-password",
+        "@molecule/api-password-scrypt",
+        "@molecule/api-rate-limit",
+        "@molecule/api-rate-limit-memory",
+        "@molecule/api-resource",
+        "@molecule/api-resource-device",
+        "@molecule/api-resource-user",
+        "@molecule/api-server-default-nestjs"
+      ],
+      "status": "unported",
+      "evidence": [],
+      "implementation": []
+    },
     "@molecule/api-breach-check": {
       "group": "utilities",
       "source": "packages/api/utilities/breach-check",
@@ -17108,6 +17142,21 @@
         "go/middleware/httpmiddleware/body_hono.go"
       ]
     },
+    "@molecule/api-middleware-body-parser-nestjs": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/body-parser-nestjs",
+      "sourceSha256": "be5afaa19bd9cfd48799dd4751456101c91404099bd4bd546153c350aaa41bd2",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-i18n",
+        "@molecule/api-middleware-body-parser"
+      ],
+      "status": "unported",
+      "evidence": [],
+      "implementation": []
+    },
     "@molecule/api-middleware-cookie-parser": {
       "group": "middleware",
       "source": "packages/api/middleware/cookie-parser",
@@ -18175,6 +18224,18 @@
         "go/middleware/httpmiddleware/cookies_hono.go"
       ]
     },
+    "@molecule/api-middleware-cookie-parser-nestjs": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cookie-parser-nestjs",
+      "sourceSha256": "0b0bf2fa11a6ef2923f8b3d7c037ae16a8f301cf387a1396a2e94245e78ffb45",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-middleware-cookie-parser"
+      ],
+      "status": "unported",
+      "evidence": [],
+      "implementation": []
+    },
     "@molecule/api-middleware-cors": {
       "group": "middleware",
       "source": "packages/api/middleware/cors",
@@ -18315,6 +18376,18 @@
         "go/middleware/httpmiddleware/cors_hono.go",
         "go/middleware/httpmiddleware/cors.go"
       ]
+    },
+    "@molecule/api-middleware-cors-nestjs": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cors-nestjs",
+      "sourceSha256": "7313ae27cfda2f8a60d3852e97677bf9fd60ab18c9d9ad36072178b3ddf9e6fb",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-middleware-cors"
+      ],
+      "status": "unported",
+      "evidence": [],
+      "implementation": []
     },
     "@molecule/api-middleware-request-logging": {
       "group": "middleware",
@@ -32852,6 +32925,26 @@
       "implementation": [
         "go/infrastructure/defaulthttp/server.go"
       ]
+    },
+    "@molecule/api-server-default-nestjs": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/server-default-nestjs",
+      "sourceSha256": "8213058de694e4266ce3d12d9a29113a7451ca6151398ba444dd0faf76b25b86",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-error-tracking",
+        "@molecule/api-logger",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-nestjs",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-process-lifecycle",
+        "@molecule/api-resource"
+      ],
+      "status": "unported",
+      "evidence": [],
+      "implementation": []
     },
     "@molecule/api-shipping": {
       "group": "core",

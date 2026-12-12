@@ -13,6 +13,7 @@ const onUnmountedCallbacks: Array<() => void> = []
 vi.mock('vue', () => ({
   inject: vi.fn(() => mockInjectReturnValue),
   ref: vi.fn((v: unknown) => ({ value: v })),
+  shallowRef: vi.fn((v: unknown) => ({ value: v })),
   computed: vi.fn((fn: () => unknown) => ({ value: fn() })),
   onMounted: vi.fn((cb: () => void) => {
     onMountedCallbacks.push(cb)
