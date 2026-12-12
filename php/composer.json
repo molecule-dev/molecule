@@ -185,6 +185,7 @@
     "molecule/api-text-provenance": "^0.1",
     "molecule/api-travel": "^0.1",
     "molecule/api-two-factor": "^0.1",
+    "molecule/api-two-factor-otplib": "^0.1",
     "molecule/api-uploads": "^0.1",
     "molecule/api-uploads-encrypted": "^0.1",
     "molecule/api-uploads-filesystem": "^0.1",

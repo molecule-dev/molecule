@@ -39,6 +39,11 @@ final readonly class RequestGuard
             $response->headers->set('RateLimit-Remaining', (string) max(0, $limit - $count));
             $response->headers->set('RateLimit-Reset', (string) (time() + $retry));
         }
+        if ($auth = $request->attributes->get('authLimit')) {
+            $response->headers->set('RateLimit-Limit', (string) $auth['total']);
+            $response->headers->set('RateLimit-Remaining', (string) $auth['remaining']);
+            $response->headers->set('RateLimit-Reset', (string) ceil($auth['resetAt'] / 1000));
+        }
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Cache-Control', 'no-store');
 

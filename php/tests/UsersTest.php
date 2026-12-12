@@ -15,6 +15,8 @@ use Molecule\Core\Jwt;
 use Molecule\Devices;
 use Molecule\DeviceService;
 use Molecule\Providers\JsonWebToken;
+use Molecule\Providers\MemoryRateLimit;
+use Molecule\Providers\Totp;
 use Molecule\Providers\WebCryptoJwt;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
@@ -319,5 +321,53 @@ final class UsersTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Author name is required for guest comments');
         $service->createComment('article', 'public', null, ['body' => 'anonymous']);
+    }
+
+    public function test_two_factor_account_lifecycle(): void
+    {
+        $now = 1800000015;
+        $totp = new Totp(static function () use (&$now): int {
+            return $now;
+        });
+        app(Bonds::class)->bond('two-factor', $totp);
+        $input = ['email' => 'account@example.test', 'password' => bin2hex(random_bytes(15))];
+        $signup = $this->send('POST', '', $input)->assertCreated();
+        $cookies = ['token' => $signup->json('accessToken')];
+        $path = '/'.$signup->json('user.id').'/verify-two-factor';
+        $this->send('POST', $path, ['action' => 'setup'])->assertUnauthorized();
+        $this->send('POST', $path, ['action' => 'enable', 'token' => '123456'], $cookies)->assertStatus(400)->assertJsonPath('errorKey', 'user.error.noPendingTwoFactorSetup');
+        $setup = $this->send('POST', $path, ['action' => 'setup'], $cookies)->assertOk();
+        $this->send('GET', '/me', [], $cookies)->assertJsonPath('hasPendingTwoFactor', true)->assertJsonMissingPath('props.pendingTwoFactorSecret');
+        $node = new Process(['node', '--input-type=module', '-e', <<<'JS'
+import {generateSync} from 'otplib'
+import {readFileSync} from 'node:fs'
+const secret=readFileSync(0,'utf8')
+console.log(JSON.stringify([1800000015,1800000045,1800000075].map(epoch=>generateSync({secret,epoch}))))
+JS], __DIR__.'/published');
+        [$first,$second,$third] = json_decode($node->setInput($setup->json('secret'))->mustRun()->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        $this->send('POST', $path, ['action' => 'enable', 'token' => $first], $cookies)->assertOk()->assertExactJson(['twoFactorEnabled' => true]);
+        $this->send('GET', '/me', [], $cookies)->assertJsonPath('twoFactorEnabled', true)->assertJsonPath('hasPendingTwoFactor', false)->assertJsonMissingPath('props.twoFactorSecret');
+        $this->send('POST', '/log-in', $input)->assertStatus(206)->assertExactJson(['twoFactorRequired' => true])->assertCookieMissing('token');
+        $this->send('POST', '/log-in', $input + ['twoFactorToken' => $first])->assertForbidden()->assertJsonPath('errorKey', 'user.error.invalidTwoFactorToken');
+        $now += 30;
+        $this->send('POST', '/log-in', $input + ['twoFactorToken' => $second])->assertOk()->assertCookie('token', null, false);
+        $this->send('POST', $path, ['action' => 'disable', 'token' => $second], $cookies)->assertForbidden();
+        $now += 30;
+        $this->send('POST', $path, ['action' => 'disable', 'token' => $third], $cookies)->assertOk()->assertExactJson(['twoFactorEnabled' => false]);
+        $this->send('POST', '/log-in', $input)->assertOk();
+    }
+
+    public function test_account_rate_limits(): void
+    {
+        $registry = app(Bonds::class);
+        $registry->bond('two-factor', new Totp);
+        $registry->bond('rate-limit', new MemoryRateLimit);
+        $signup = $this->send('POST', '', ['email' => 'limited@example.test', 'password' => bin2hex(random_bytes(10))])->assertCreated();
+        $path = '/'.$signup->json('user.id').'/verify-two-factor';
+        $cookies = ['token' => $signup->json('accessToken')];
+        for ($i = 0; $i < 5; $i++) {
+            $this->send('POST', $path, ['action' => 'enable'], $cookies)->assertStatus(400)->assertHeader('RateLimit-Limit', '5')->assertHeader('RateLimit-Remaining', (string) (4 - $i));
+        }
+        $this->send('POST', $path, ['action' => 'enable'], $cookies)->assertStatus(429)->assertHeader('Retry-After')->assertJsonPath('errorKey', 'user.error.tooManyRequests');
     }
 }

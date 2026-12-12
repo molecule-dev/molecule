@@ -17,6 +17,13 @@ if (! Schema::hasTable('users')) {
         $table->string('updatedAt');
     });
 }
+if (! Schema::hasColumn('users', 'twoFactorSecret')) {
+    Schema::table('users', static function (Blueprint $table): void {
+        $table->string('twoFactorSecret')->nullable();
+        $table->string('pendingTwoFactorSecret')->nullable();
+        $table->bigInteger('lastTwoFactorTimeStep')->nullable();
+    });
+}
 if (! Schema::hasTable('devices')) {
     Schema::create('devices', static function (Blueprint $table): void {
         $table->uuid('id')->primary();

@@ -2116,6 +2116,16 @@
       }
     ]
   },
+  "@molecule/api-two-factor-otplib": {
+    "implementation": ["php/packages/two-factor-otplib/src/Providers/Totp.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TotpTest.php",
+        "case": "test_totp"
+      }
+    ]
+  },
   "@molecule/api-uploads": {
     "implementation": [
       "php/packages/uploads/src/Core/UploadRefusedError.php",

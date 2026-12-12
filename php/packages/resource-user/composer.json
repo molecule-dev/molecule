@@ -12,7 +12,8 @@
     "molecule/api-password": "^0.1",
     "molecule/api-jwt": "^0.1",
     "molecule/api-resource-device": "^0.1",
-    "molecule/api-locales-user": "^0.1"
+    "molecule/api-locales-user": "^0.1",
+    "molecule/api-two-factor": "^0.1"
   },
   "autoload": {
     "psr-4": {

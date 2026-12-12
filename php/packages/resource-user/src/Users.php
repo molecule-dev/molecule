@@ -11,10 +11,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Molecule\Catalogs\Locales;
 use Molecule\Core\Password;
+use Molecule\Core\TwoFactor;
 
 final readonly class Users
 {
-    public function __construct(private Session $session, private Password $passwords, private DeviceService $devices) {}
+    public function __construct(private Session $session, private Password $passwords, private DeviceService $devices, private TwoFactor $twoFactor) {}
 
     private function error(string $name, int $status = 400, int $max = 1024): JsonResponse
     {
@@ -94,13 +95,96 @@ final readonly class Users
             return $this->error('invalidCredentials', 403);
         }
 
+        if ($user->twoFactorSecret !== null) {
+            $token = $request->input('twoFactorToken');
+            if ($token === null || $token === '') {
+                return response()->json(['twoFactorRequired' => true], 206);
+            }
+            try {
+                if (! is_string($token) || ! $this->consume($user, $token, 'login')) {
+                    return $this->error('invalidTwoFactorToken', 403);
+                }
+            } catch (\Throwable) {
+                return $this->error('twoFactorVerificationUnavailable', 500);
+            }
+        }
+
         return $this->session->issue($this->read($user->id), 200);
+    }
+
+    /** @return array{twoFactorEnabled:bool,hasPendingTwoFactor:bool} */
+    private function factorState(string $id): array
+    {
+        $row = DB::table('users')->where('id', $id)->first(['twoFactorSecret', 'pendingTwoFactorSecret']);
+
+        return ['twoFactorEnabled' => isset($row->twoFactorSecret), 'hasPendingTwoFactor' => isset($row->pendingTwoFactorSecret)];
+    }
+
+    private function consume(\stdClass $user, string $token, string $action): bool
+    {
+        $secret = $action === 'enable' ? 'pendingTwoFactorSecret' : 'twoFactorSecret';
+        $result = $this->twoFactor->verify(['secret' => $user->$secret, 'token' => $token, 'afterTimeStep' => $user->lastTwoFactorTimeStep]);
+        if (! $result['valid']) {
+            return false;
+        }
+        $query = DB::table('users')->where('id', $user->id)->where($secret, $user->$secret);
+        $changes = [];
+        if (isset($result['timeStep'])) {
+            $step = $result['timeStep'];
+            $query->where(static fn ($q) => $q->whereNull('lastTwoFactorTimeStep')->orWhere('lastTwoFactorTimeStep', '<', $step));
+            $changes['lastTwoFactorTimeStep'] = $step;
+        }
+        if ($action !== 'login') {
+            $changes += ['pendingTwoFactorSecret' => null, 'twoFactorSecret' => $action === 'enable' ? $user->$secret : null, 'updatedAt' => now()->toISOString()];
+        }
+
+        return ! $changes || $query->update($changes) === 1;
+    }
+
+    public function verifyTwoFactor(Request $request, string $id): JsonResponse
+    {
+        $id = $this->authSelf($request, $id);
+        abort_unless($this->twoFactor->hasProvider(), 404);
+        $action = $request->input('action');
+        $user = DB::table('users')->where('id', $id)->first();
+        if (! $user) {
+            return $this->error('notFound', 404);
+        }
+        try {
+            if ($action === 'setup') {
+                $secret = $this->twoFactor->generateSecret();
+                $urls = $this->twoFactor->getUrls(['secret' => $secret, 'username' => $user->username ?: $id, 'service' => env('APP_NAME', 'App')]);
+                DB::table('users')->where('id', $id)->update(['pendingTwoFactorSecret' => $secret]);
+
+                return response()->json($urls + ['secret' => $secret]);
+            }
+            if (! in_array($action, ['enable', 'disable'], true)) {
+                return $this->error('invalidAction');
+            }
+            $token = $request->input('token');
+            if (! is_string($token) || $token === '') {
+                return $this->error('tokenRequired');
+            }
+            if ($action === 'enable' && ! $user->pendingTwoFactorSecret) {
+                return $this->error('noPendingTwoFactorSetup');
+            }
+            if ($action === 'disable' && ! $user->twoFactorSecret) {
+                return $this->error('twoFactorNotEnabled');
+            }
+            if (! $this->consume($user, $token, $action)) {
+                return $this->error('invalidToken', 403);
+            }
+
+            return response()->json(['twoFactorEnabled' => $action === 'enable']);
+        } catch (\Throwable) {
+            return $this->error('twoFactorOperationFailed', 500);
+        }
     }
 
     public function me(Request $request): JsonResponse
     {
         $user = $this->read($request->attributes->get('userId'));
-        $body = ['props' => $user, 'user' => $user, 'twoFactorEnabled' => false, 'hasPendingTwoFactor' => false];
+        $body = ['props' => $user, 'user' => $user] + $this->factorState($user['id']);
         if ($token = $request->bearerToken()) {
             $body['accessToken'] = $token;
         }
@@ -118,7 +202,9 @@ final readonly class Users
 
     public function show(Request $request, string $id): JsonResponse
     {
-        return response()->json(['props' => $this->read($this->authSelf($request, $id)), 'twoFactorEnabled' => false, 'hasPendingTwoFactor' => false]);
+        $uid = $this->authSelf($request, $id);
+
+        return response()->json(['props' => $this->read($uid)] + $this->factorState($uid));
     }
 
     public function delete(Request $request, string $id): JsonResponse

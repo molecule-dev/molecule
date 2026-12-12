@@ -186,6 +186,7 @@
     "@molecule/api-text-provenance": "1.0.3",
     "@molecule/api-travel": "1.0.4",
     "@molecule/api-two-factor": "1.0.2",
+    "@molecule/api-two-factor-otplib": "1.0.6",
     "@molecule/api-uploads": "1.4.1",
     "@molecule/api-uploads-encrypted": "1.1.4",
     "@molecule/api-uploads-filesystem": "1.2.2",
@@ -204,6 +205,9 @@
     "@molecule/api-webhook": "1.0.4",
     "@molecule/api-webhook-capture": "1.0.4",
     "@molecule/api-workflow": "1.0.4",
+    "jsqr": "1.4.0",
+    "otplib": "13.5.0",
+    "pngjs": "7.0.0",
     "prettier": "3.9.10"
   }
 }

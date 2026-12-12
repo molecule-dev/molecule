@@ -1563,6 +1563,38 @@
       ],
       "status": "unported"
     },
+    "@molecule/api-bonds-default-nestjs": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/bonds-default-nestjs",
+      "version": "1.0.0",
+      "digest": "2414e1660467514f3b10c0c458ed5436206035e9625b7779761a4f3fee3a661d",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-config",
+        "@molecule/api-config-env",
+        "@molecule/api-database",
+        "@molecule/api-emails",
+        "@molecule/api-emails-capture",
+        "@molecule/api-i18n",
+        "@molecule/api-jwt",
+        "@molecule/api-jwt-webcrypto",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-body-parser-nestjs",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-nestjs",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-middleware-cors-nestjs",
+        "@molecule/api-password",
+        "@molecule/api-password-scrypt",
+        "@molecule/api-rate-limit",
+        "@molecule/api-rate-limit-memory",
+        "@molecule/api-resource",
+        "@molecule/api-resource-device",
+        "@molecule/api-resource-user",
+        "@molecule/api-server-default-nestjs"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-breach-check": {
       "group": "utilities",
       "source": "packages/api/utilities/breach-check",
@@ -4005,6 +4037,19 @@
       "dependencies": ["@molecule/api-i18n", "@molecule/api-middleware-body-parser"],
       "status": "unported"
     },
+    "@molecule/api-middleware-body-parser-nestjs": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/body-parser-nestjs",
+      "version": "1.0.0",
+      "digest": "ae34a0278f6376deb4686bc995a71e04a53c34e2d910e9d47372041901878bdf",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-i18n",
+        "@molecule/api-middleware-body-parser"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-middleware-cookie-parser": {
       "group": "middleware",
       "source": "packages/api/middleware/cookie-parser",
@@ -4029,6 +4074,14 @@
       "dependencies": ["@molecule/api-middleware-cookie-parser"],
       "status": "unported"
     },
+    "@molecule/api-middleware-cookie-parser-nestjs": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cookie-parser-nestjs",
+      "version": "1.0.0",
+      "digest": "0db313a6441ed46d284f0506a1013b47fabb1c55c72652d9371ac0ed2845c60f",
+      "dependencies": ["@molecule/api-middleware-cookie-parser"],
+      "status": "unported"
+    },
     "@molecule/api-middleware-cors": {
       "group": "middleware",
       "source": "packages/api/middleware/cors",
@@ -4050,6 +4103,14 @@
       "source": "packages/api/bonds/middleware/cors-hono",
       "version": "1.0.0",
       "digest": "f9b2471b57d5e60421a63ebaa2e8372aa202619db365a8809f9e8f1bd3c92639",
+      "dependencies": ["@molecule/api-middleware-cors"],
+      "status": "unported"
+    },
+    "@molecule/api-middleware-cors-nestjs": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cors-nestjs",
+      "version": "1.0.0",
+      "digest": "f9ae0c37955195671f1884dd698d7a4ed80eb8797888c49af51b8702fa21e327",
       "dependencies": ["@molecule/api-middleware-cors"],
       "status": "unported"
     },
@@ -6343,6 +6404,24 @@
       ],
       "status": "unported"
     },
+    "@molecule/api-server-default-nestjs": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/server-default-nestjs",
+      "version": "1.0.0",
+      "digest": "606e8e4c9a970266c60195b72373834a21bdaeacbc35692717c5500c7c7d8054",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-error-tracking",
+        "@molecule/api-logger",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-nestjs",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-process-lifecycle",
+        "@molecule/api-resource"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-shipping": {
       "group": "core",
       "source": "packages/api/core/shipping",
@@ -6707,7 +6786,16 @@
       "version": "1.0.6",
       "digest": "197e47bd2eadb833483de75210888e74f218bdaf3169c185a641430e658053fa",
       "dependencies": ["@molecule/api-two-factor"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/two-factor-otplib/src/Providers/Totp.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TotpTest.php",
+          "case": "test_totp"
+        }
+      ],
+      "composer": "molecule/api-two-factor-otplib"
     },
     "@molecule/api-uploads": {
       "group": "core",

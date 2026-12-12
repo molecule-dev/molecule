@@ -177,6 +177,7 @@
   "@molecule/api-text-provenance",
   "@molecule/api-travel",
   "@molecule/api-two-factor",
+  "@molecule/api-two-factor-otplib",
   "@molecule/api-uploads",
   "@molecule/api-uploads-encrypted",
   "@molecule/api-uploads-filesystem",
