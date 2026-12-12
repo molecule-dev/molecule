@@ -34,3 +34,4 @@ export 'src/qr_code.dart';
 export 'src/barcode_scanner.dart';
 export 'src/survey.dart';
 export 'src/legal.dart';
+export 'src/sheet.dart';

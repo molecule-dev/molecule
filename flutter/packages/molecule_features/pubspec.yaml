@@ -33,6 +33,7 @@ dependencies:
   record: ^7.2.0
   qr: ^4.0.1
   mobile_scanner: ^7.5.1
+  two_dimensional_scrollables: ^0.5.8
 dev_dependencies:
   flutter_test:
     sdk: flutter

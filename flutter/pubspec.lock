@@ -1682,6 +1682,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.2"
+  two_dimensional_scrollables:
+    dependency: transitive
+    description:
+      name: two_dimensional_scrollables
+      sha256: "2406f88705667b48d46bf422bd5d1f37b177de75dfb4f16ed5a22c18dfb5d43c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.5.8"
   typed_data:
     dependency: transitive
     description:

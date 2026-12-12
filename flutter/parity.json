@@ -19731,35 +19731,110 @@
       "source": "packages/app/features/spreadsheet-grid-angular",
       "sourceSha256": "64326b8bdb7a6612b20d062c16baca23964925b4dff9d9fdf6c3ac5553abe013",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/sheet.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/sheet_test.dart",
+          "case": "sheet addresses, reverse selection, typed cell decoding and clipped TSV paste"
+        },
+        {
+          "path": "packages/molecule_features/test/sheet_test.dart",
+          "case": "sheet virtualizes both dimensions and keeps frozen cells visible"
+        },
+        {
+          "path": "packages/molecule_features/test/sheet_test.dart",
+          "case": "sheet commits through Enter, cancels through Escape, and round trips a clipboard range"
+        }
+      ]
     },
     "@molecule/app-spreadsheet-grid-react": {
       "group": "features",
       "source": "packages/app/features/spreadsheet-grid-react",
       "sourceSha256": "546bacc1a999cd90a3db182d50704e8408caf5bc8cdf1d9ead73b83178110646",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/sheet.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/sheet_test.dart",
+          "case": "sheet addresses, reverse selection, typed cell decoding and clipped TSV paste"
+        },
+        {
+          "path": "packages/molecule_features/test/sheet_test.dart",
+          "case": "sheet virtualizes both dimensions and keeps frozen cells visible"
+        },
+        {
+          "path": "packages/molecule_features/test/sheet_test.dart",
+          "case": "sheet commits through Enter, cancels through Escape, and round trips a clipboard range"
+        }
+      ]
     },
     "@molecule/app-spreadsheet-grid-solid": {
       "group": "features",
       "source": "packages/app/features/spreadsheet-grid-solid",
       "sourceSha256": "b79c33f918cede0b1c8ddd0c11953cd127c89ab11d7a17d83fd8b42941bcce6c",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/sheet.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/sheet_test.dart",
+          "case": "sheet addresses, reverse selection, typed cell decoding and clipped TSV paste"
+        },
+        {
+          "path": "packages/molecule_features/test/sheet_test.dart",
+          "case": "sheet virtualizes both dimensions and keeps frozen cells visible"
+        },
+        {
+          "path": "packages/molecule_features/test/sheet_test.dart",
+          "case": "sheet commits through Enter, cancels through Escape, and round trips a clipboard range"
+        }
+      ]
     },
     "@molecule/app-spreadsheet-grid-svelte": {
       "group": "features",
       "source": "packages/app/features/spreadsheet-grid-svelte",
       "sourceSha256": "67d121d0529420f8bbc8c771df291c0e23c808ebb268f4d53bed2d8ed98a9ab2",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/sheet.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/sheet_test.dart",
+          "case": "sheet addresses, reverse selection, typed cell decoding and clipped TSV paste"
+        },
+        {
+          "path": "packages/molecule_features/test/sheet_test.dart",
+          "case": "sheet virtualizes both dimensions and keeps frozen cells visible"
+        },
+        {
+          "path": "packages/molecule_features/test/sheet_test.dart",
+          "case": "sheet commits through Enter, cancels through Escape, and round trips a clipboard range"
+        }
+      ]
     },
     "@molecule/app-spreadsheet-grid-vue": {
       "group": "features",
       "source": "packages/app/features/spreadsheet-grid-vue",
       "sourceSha256": "a387e2bbcf57bc19a57cd7cc3cb0e9f81613bbb416bd5db47ad2edf4975d80e6",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/sheet.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/sheet_test.dart",
+          "case": "sheet addresses, reverse selection, typed cell decoding and clipped TSV paste"
+        },
+        {
+          "path": "packages/molecule_features/test/sheet_test.dart",
+          "case": "sheet virtualizes both dimensions and keeps frozen cells visible"
+        },
+        {
+          "path": "packages/molecule_features/test/sheet_test.dart",
+          "case": "sheet commits through Enter, cancels through Escape, and round trips a clipboard range"
+        }
+      ]
     },
     "@molecule/app-stage-timeline-angular": {
       "group": "features",

@@ -15361,6 +15361,101 @@
     ],
     "sourceSha256": "3968cfe92210ee9ee925b48baac014eb93e2ddc01ab11483fdc00117068c23f4"
   },
+  "@molecule/app-spreadsheet-grid-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/sheet.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/sheet_test.dart",
+        "case": "sheet addresses, reverse selection, typed cell decoding and clipped TSV paste"
+      },
+      {
+        "path": "packages/molecule_features/test/sheet_test.dart",
+        "case": "sheet virtualizes both dimensions and keeps frozen cells visible"
+      },
+      {
+        "path": "packages/molecule_features/test/sheet_test.dart",
+        "case": "sheet commits through Enter, cancels through Escape, and round trips a clipboard range"
+      }
+    ],
+    "sourceSha256": "64326b8bdb7a6612b20d062c16baca23964925b4dff9d9fdf6c3ac5553abe013"
+  },
+  "@molecule/app-spreadsheet-grid-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/sheet.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/sheet_test.dart",
+        "case": "sheet addresses, reverse selection, typed cell decoding and clipped TSV paste"
+      },
+      {
+        "path": "packages/molecule_features/test/sheet_test.dart",
+        "case": "sheet virtualizes both dimensions and keeps frozen cells visible"
+      },
+      {
+        "path": "packages/molecule_features/test/sheet_test.dart",
+        "case": "sheet commits through Enter, cancels through Escape, and round trips a clipboard range"
+      }
+    ],
+    "sourceSha256": "546bacc1a999cd90a3db182d50704e8408caf5bc8cdf1d9ead73b83178110646"
+  },
+  "@molecule/app-spreadsheet-grid-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/sheet.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/sheet_test.dart",
+        "case": "sheet addresses, reverse selection, typed cell decoding and clipped TSV paste"
+      },
+      {
+        "path": "packages/molecule_features/test/sheet_test.dart",
+        "case": "sheet virtualizes both dimensions and keeps frozen cells visible"
+      },
+      {
+        "path": "packages/molecule_features/test/sheet_test.dart",
+        "case": "sheet commits through Enter, cancels through Escape, and round trips a clipboard range"
+      }
+    ],
+    "sourceSha256": "b79c33f918cede0b1c8ddd0c11953cd127c89ab11d7a17d83fd8b42941bcce6c"
+  },
+  "@molecule/app-spreadsheet-grid-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/sheet.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/sheet_test.dart",
+        "case": "sheet addresses, reverse selection, typed cell decoding and clipped TSV paste"
+      },
+      {
+        "path": "packages/molecule_features/test/sheet_test.dart",
+        "case": "sheet virtualizes both dimensions and keeps frozen cells visible"
+      },
+      {
+        "path": "packages/molecule_features/test/sheet_test.dart",
+        "case": "sheet commits through Enter, cancels through Escape, and round trips a clipboard range"
+      }
+    ],
+    "sourceSha256": "67d121d0529420f8bbc8c771df291c0e23c808ebb268f4d53bed2d8ed98a9ab2"
+  },
+  "@molecule/app-spreadsheet-grid-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/sheet.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/sheet_test.dart",
+        "case": "sheet addresses, reverse selection, typed cell decoding and clipped TSV paste"
+      },
+      {
+        "path": "packages/molecule_features/test/sheet_test.dart",
+        "case": "sheet virtualizes both dimensions and keeps frozen cells visible"
+      },
+      {
+        "path": "packages/molecule_features/test/sheet_test.dart",
+        "case": "sheet commits through Enter, cancels through Escape, and round trips a clipboard range"
+      }
+    ],
+    "sourceSha256": "a387e2bbcf57bc19a57cd7cc3cb0e9f81613bbb416bd5db47ad2edf4975d80e6"
+  },
   "@molecule/app-stage-timeline-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
