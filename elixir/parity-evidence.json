@@ -4196,5 +4196,33 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-fx-rates-ecb": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/fx.ex",
+      "elixir/apps/molecule_core/lib/cache.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published ecb exchange rates, minor units, historical snapshots and shared cache operations",
+        "path": "elixir/apps/molecule_core/test/fx_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-fx-rates-openexchange": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/fx.ex",
+      "elixir/apps/molecule_core/lib/cache.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published openexchange exchange rates, minor units, historical snapshots and shared cache operations",
+        "path": "elixir/apps/molecule_core/test/fx_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

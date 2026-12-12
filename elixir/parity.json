@@ -3008,14 +3008,36 @@
       "source": "packages/api/bonds/fx-rates/ecb",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-fx-rates"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published ecb exchange rates, minor units, historical snapshots and shared cache operations",
+          "path": "elixir/apps/molecule_core/test/fx_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/fx.ex",
+        "elixir/apps/molecule_core/lib/cache.ex"
+      ]
     },
     "@molecule/api-fx-rates-openexchange": {
       "group": "bonds",
       "source": "packages/api/bonds/fx-rates/openexchange",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-fx-rates", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published openexchange exchange rates, minor units, historical snapshots and shared cache operations",
+          "path": "elixir/apps/molecule_core/test/fx_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/fx.ex",
+        "elixir/apps/molecule_core/lib/cache.ex"
+      ]
     },
     "@molecule/api-geolocation": {
       "group": "core",

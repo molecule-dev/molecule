@@ -110,6 +110,8 @@
     "@molecule/api-feature-flags-database": "1.0.3",
     "@molecule/api-flights": "1.0.5",
     "@molecule/api-fx-rates": "1.0.4",
+    "@molecule/api-fx-rates-ecb": "1.0.5",
+    "@molecule/api-fx-rates-openexchange": "1.0.4",
     "@molecule/api-geolocation": "1.0.4",
     "@molecule/api-geolocation-molecule": "1.1.2",
     "@molecule/api-git-provider": "1.0.7",

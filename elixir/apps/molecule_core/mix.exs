@@ -28,6 +28,7 @@ defmodule MoleculeCore.MixProject do
   defp deps do
     [
       {:elixir_make, "~> 0.10.1", runtime: false},
+      {:saxy, "~> 1.6"},
       {:amqp, "~> 4.1"},
       {:decimal, "~> 3.2"},
       {:eqrcode, "~> 0.3.0"},
