@@ -1,0 +1,13 @@
+{
+  "@molecule/api-bond": {
+    "status": "partial",
+    "implementation": ["csharp/Molecule.Core/Bonds.cs"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/BondTests.cs",
+        "case": "NamedAndSingletonLifecycleMatchesPublishedPackage"
+      }
+    ]
+  }
+}

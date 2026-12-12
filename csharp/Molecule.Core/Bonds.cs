@@ -1,0 +1,89 @@
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Molecule.Core;
+
+public readonly record struct BondKey(string Category, string? Name = null);
+
+public static class BondServices
+{
+  public static IServiceCollection AddBond<T>(this IServiceCollection services,
+      string category, T provider, string? name = null) where T : class
+  {
+    services.AddKeyedSingleton(new BondKey(category, name), provider);
+    services.AddSingleton(new Registration(new(category, name), provider));
+    return services;
+  }
+
+  public static IServiceCollection AddMolecule(this IServiceCollection services)
+  {
+    services.AddSingleton(sp => new Bonds(sp.GetServices<Registration>()
+        .Select(r => (r.Key, r.Provider))));
+    return services;
+  }
+
+  private sealed record Registration(BondKey Key, object Provider);
+}
+
+public sealed class Bonds
+{
+  private readonly Dictionary<BondKey, object> providers = [];
+  private readonly Lock gate = new();
+
+  public Bonds(IEnumerable<(BondKey Key, object Provider)> registrations)
+  {
+    foreach (var (key, provider) in registrations)
+      providers[key] = provider;
+  }
+
+  public bool Strict { get; set; }
+
+  public void Bond(string category, object? provider, string? name = null)
+  {
+    BondKey key = new(category, name);
+    lock (gate)
+    {
+      if (provider is null)
+      {
+        providers.Remove(key);
+        return;
+      }
+      if (Strict && providers.ContainsKey(key))
+      {
+        var id = name is null ? category : $"{category}:{name}";
+        throw new InvalidOperationException($"Provider '{id}' is already bonded. Unbond first or disable strict mode.");
+      }
+      providers[key] = provider;
+    }
+  }
+
+  public T? Get<T>(string category, string? name = null) where T : class
+  {
+    lock (gate)
+      return (T?)providers.GetValueOrDefault(new(category, name));
+  }
+
+  public T Require<T>(string category, string? name = null) where T : class =>
+      Get<T>(category, name) ?? throw new InvalidOperationException(name is null
+          ? $"No '{category}' provider bonded. Bond one first using bond('{category}', provider)."
+          : $"No '{category}:{name}' provider bonded. Bond one first using bond('{category}', '{name}', provider).");
+
+  public IReadOnlyDictionary<string, T> GetAll<T>(string category) where T : class
+  {
+    lock (gate)
+      return providers.Where(p => p.Key.Category == category && p.Key.Name != null)
+          .ToDictionary(p => p.Key.Name!, p => (T)p.Value);
+  }
+
+  public bool Unbond(string category, string? name = null)
+  {
+    lock (gate)
+      return providers.Remove(new(category, name));
+  }
+
+  public void UnbondAll(string category)
+  {
+    lock (gate)
+      foreach (var key in providers.Keys.Where(k => k.Category == category).ToArray())
+        providers.Remove(key);
+  }
+}
