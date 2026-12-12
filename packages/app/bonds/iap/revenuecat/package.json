@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-iap-revenuecat",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "RevenueCat in-app purchase provider for @molecule/app-iap (App Store StoreKit 2 and Google Play Billing via Capacitor)",
   "homepage": "https://www.molecule.dev/packages/app-iap-revenuecat",
   "type": "module",

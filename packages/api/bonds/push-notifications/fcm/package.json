@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-push-notifications-fcm",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Firebase Cloud Messaging (FCM HTTP v1) native push notification provider for molecule.dev",
   "type": "module",
   "main": "dist/index.js",

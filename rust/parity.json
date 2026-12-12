@@ -5374,7 +5374,7 @@
     "@molecule/api-ci-github-actions": {
       "group": "ci",
       "source": "packages/api/ci/github-actions",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [],
       "status": "verified",
       "evidence": [
@@ -16396,7 +16396,7 @@
     "@molecule/api-push-notifications-fcm": {
       "group": "bonds",
       "source": "packages/api/bonds/push-notifications/fcm",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
