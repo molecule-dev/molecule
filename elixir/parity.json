@@ -2990,14 +2990,33 @@
       "source": "packages/api/utilities/feed-podcast",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published podcast channels, namespaces, episodes, transcripts, dates, duration and handler responses",
+          "path": "elixir/apps/molecule_core/test/podcast_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/podcast.ex"]
     },
     "@molecule/api-feed-rss": {
       "group": "utilities",
       "source": "packages/api/utilities/feed-rss",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published RSS, Atom and JSON feeds, validation, escaping, conditional requests and format cache",
+          "path": "elixir/apps/molecule_core/test/feed_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/feed.ex",
+        "elixir/apps/molecule_core/lib/podcast.ex"
+      ]
     },
     "@molecule/api-feed-rss-parser": {
       "group": "utilities",

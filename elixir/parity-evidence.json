@@ -4312,5 +4312,30 @@
         "path": "elixir/apps/molecule_web/test/upload_mirror_test.exs"
       }
     ]
+  },
+  "@molecule/api-feed-rss": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/feed.ex",
+      "elixir/apps/molecule_core/lib/podcast.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published RSS, Atom and JSON feeds, validation, escaping, conditional requests and format cache",
+        "path": "elixir/apps/molecule_core/test/feed_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-feed-podcast": {
+    "implementation": ["elixir/apps/molecule_core/lib/podcast.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published podcast channels, namespaces, episodes, transcripts, dates, duration and handler responses",
+        "path": "elixir/apps/molecule_core/test/podcast_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }
