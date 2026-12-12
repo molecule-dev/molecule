@@ -4183,7 +4183,15 @@
       "source": "packages/api/core/oauth",
       "version": "1.1.2",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published OAuth type boundary permits verification without a URL builder",
+          "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
     },
     "@molecule/api-oauth-apple": {
       "group": "bonds",
@@ -4235,7 +4243,15 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published discord authorization, grant exchange and profile contracts",
+          "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
     },
     "@molecule/api-oauth-facebook": {
       "group": "bonds",
@@ -4248,7 +4264,15 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published facebook authorization, grant exchange and profile contracts",
+          "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
     },
     "@molecule/api-oauth-github": {
       "group": "bonds",
@@ -4261,7 +4285,15 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published github authorization, grant exchange and profile contracts",
+          "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
     },
     "@molecule/api-oauth-gitlab": {
       "group": "bonds",
@@ -4274,7 +4306,15 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published gitlab authorization, grant exchange and profile contracts",
+          "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
     },
     "@molecule/api-oauth-google": {
       "group": "bonds",
@@ -4287,7 +4327,15 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published google authorization, grant exchange and profile contracts",
+          "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
     },
     "@molecule/api-oauth-linkedin": {
       "group": "bonds",
@@ -4300,7 +4348,15 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published linkedin authorization, grant exchange and profile contracts",
+          "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
     },
     "@molecule/api-oauth-microsoft": {
       "group": "bonds",
@@ -4326,7 +4382,15 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published slack authorization, grant exchange and profile contracts",
+          "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
     },
     "@molecule/api-oauth-twitter": {
       "group": "bonds",
@@ -4339,7 +4403,15 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published twitter authorization, grant exchange and profile contracts",
+          "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"]
     },
     "@molecule/api-ocr": {
       "group": "core",
