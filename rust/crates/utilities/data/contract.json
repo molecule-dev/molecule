@@ -1251,12 +1251,16 @@
       "question": {
         "kind": "multi-choice",
         "payload": {
-          "correctIndices": [1],
+          "correctIndices": [
+            1
+          ],
           "optionCount": 4
         },
         "points": 10
       },
-      "answer": [1],
+      "answer": [
+        1
+      ],
       "options": {},
       "expected": {
         "is_correct": true,
@@ -1268,14 +1272,24 @@
       "question": {
         "kind": "multi-choice",
         "payload": {
-          "correctIndices": [1, 3],
+          "correctIndices": [
+            1,
+            3
+          ],
           "optionCount": 6,
           "allowPartial": true
         },
         "points": 6,
         "timeLimitMs": 2000
       },
-      "answer": [1, 2, 2, -1, 1.5, 100],
+      "answer": [
+        1,
+        2,
+        2,
+        -1,
+        1.5,
+        100
+      ],
       "options": {
         "elapsedMs": 1000
       },
@@ -1307,7 +1321,9 @@
       "question": {
         "kind": "type-answer",
         "payload": {
-          "acceptedAnswers": ["Café   au lait"]
+          "acceptedAnswers": [
+            "Café   au lait"
+          ]
         }
       },
       "answer": "  CAFE AU LAIT ",
@@ -1322,7 +1338,9 @@
       "question": {
         "kind": "type-answer",
         "payload": {
-          "acceptedAnswers": ["colour"],
+          "acceptedAnswers": [
+            "colour"
+          ],
           "match": {
             "maxEditDistance": 1
           }
@@ -1340,7 +1358,9 @@
       "question": {
         "kind": "type-answer",
         "payload": {
-          "acceptedAnswers": ["a"],
+          "acceptedAnswers": [
+            "a"
+          ],
           "match": {
             "maxEditDistance": 1
           }
@@ -1360,16 +1380,22 @@
         "payload": {
           "blanks": [
             {
-              "acceptedAnswers": ["Estonia"]
+              "acceptedAnswers": [
+                "Estonia"
+              ]
             },
             {
-              "acceptedAnswers": ["Tallinn"]
+              "acceptedAnswers": [
+                "Tallinn"
+              ]
             }
           ]
         },
         "points": 4
       },
-      "answer": [" estonia "],
+      "answer": [
+        " estonia "
+      ],
       "options": {},
       "expected": {
         "is_correct": false,
@@ -1383,16 +1409,23 @@
         "payload": {
           "blanks": [
             {
-              "acceptedAnswers": ["Estonia"]
+              "acceptedAnswers": [
+                "Estonia"
+              ]
             },
             {
-              "acceptedAnswers": ["Tallinn"]
+              "acceptedAnswers": [
+                "Tallinn"
+              ]
             }
           ],
           "allowPartial": false
         }
       },
-      "answer": ["estonia", "another"],
+      "answer": [
+        "estonia",
+        "another"
+      ],
       "options": {},
       "expected": {
         "is_correct": false,
@@ -1517,7 +1550,11 @@
         "frequency": "WEEKLY",
         "startDate": "2026-01-07T09:00:00Z",
         "interval": 2,
-        "byDay": ["FR", "MO", "WE"],
+        "byDay": [
+          "FR",
+          "MO",
+          "WE"
+        ],
         "count": 6
       },
       "window": {
@@ -1574,8 +1611,14 @@
       "rule": {
         "frequency": "MONTHLY",
         "startDate": "2026-01-01T11:45:00Z",
-        "byMonthDay": [-1, 1],
-        "byDay": ["MO", "FR"]
+        "byMonthDay": [
+          -1,
+          1
+        ],
+        "byDay": [
+          "MO",
+          "FR"
+        ]
       },
       "window": {
         "start": "2026-03-01T00:00:00Z",
@@ -1613,8 +1656,14 @@
       "rule": {
         "frequency": "YEARLY",
         "startDate": "2026-01-01T11:45:00Z",
-        "byMonth": [4, 2],
-        "byMonthDay": [1, -1],
+        "byMonth": [
+          4,
+          2
+        ],
+        "byMonthDay": [
+          1,
+          -1
+        ],
         "count": 5
       },
       "window": {
@@ -2419,14 +2468,38 @@
     {
       "track": [],
       "samples": [
-        [-1, null],
-        [0, null],
-        [0.25, null],
-        [0.5, null],
-        [0.75, null],
-        [1, null],
-        [1.5, null],
-        [2, null]
+        [
+          -1,
+          null
+        ],
+        [
+          0,
+          null
+        ],
+        [
+          0.25,
+          null
+        ],
+        [
+          0.5,
+          null
+        ],
+        [
+          0.75,
+          null
+        ],
+        [
+          1,
+          null
+        ],
+        [
+          1.5,
+          null
+        ],
+        [
+          2,
+          null
+        ]
       ]
     },
     {
@@ -2437,14 +2510,38 @@
         }
       ],
       "samples": [
-        [-1, "blue"],
-        [0, "blue"],
-        [0.25, "blue"],
-        [0.5, "blue"],
-        [0.75, "blue"],
-        [1, "blue"],
-        [1.5, "blue"],
-        [2, "blue"]
+        [
+          -1,
+          "blue"
+        ],
+        [
+          0,
+          "blue"
+        ],
+        [
+          0.25,
+          "blue"
+        ],
+        [
+          0.5,
+          "blue"
+        ],
+        [
+          0.75,
+          "blue"
+        ],
+        [
+          1,
+          "blue"
+        ],
+        [
+          1.5,
+          "blue"
+        ],
+        [
+          2,
+          "blue"
+        ]
       ]
     },
     {
@@ -2460,14 +2557,38 @@
         }
       ],
       "samples": [
-        [-1, 0],
-        [0, 0],
-        [0.25, 2],
-        [0.5, 4],
-        [0.75, 6],
-        [1, 8],
-        [1.5, 8],
-        [2, 8]
+        [
+          -1,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0.25,
+          2
+        ],
+        [
+          0.5,
+          4
+        ],
+        [
+          0.75,
+          6
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          1.5,
+          8
+        ],
+        [
+          2,
+          8
+        ]
       ]
     },
     {
@@ -2483,14 +2604,38 @@
         }
       ],
       "samples": [
-        [-1, 0],
-        [0, 0],
-        [0.25, 0],
-        [0.5, 0],
-        [0.75, 0],
-        [1, 8],
-        [1.5, 8],
-        [2, 8]
+        [
+          -1,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0.25,
+          0
+        ],
+        [
+          0.5,
+          0
+        ],
+        [
+          0.75,
+          0
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          1.5,
+          8
+        ],
+        [
+          2,
+          8
+        ]
       ]
     },
     {
@@ -2506,14 +2651,38 @@
         }
       ],
       "samples": [
-        [-1, 0],
-        [0, 0],
-        [0.25, 0.5],
-        [0.5, 2],
-        [0.75, 4.5],
-        [1, 8],
-        [1.5, 8],
-        [2, 8]
+        [
+          -1,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0.25,
+          0.5
+        ],
+        [
+          0.5,
+          2
+        ],
+        [
+          0.75,
+          4.5
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          1.5,
+          8
+        ],
+        [
+          2,
+          8
+        ]
       ]
     },
     {
@@ -2529,14 +2698,38 @@
         }
       ],
       "samples": [
-        [-1, 0],
-        [0, 0],
-        [0.25, 3.5],
-        [0.5, 6],
-        [0.75, 7.5],
-        [1, 8],
-        [1.5, 8],
-        [2, 8]
+        [
+          -1,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0.25,
+          3.5
+        ],
+        [
+          0.5,
+          6
+        ],
+        [
+          0.75,
+          7.5
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          1.5,
+          8
+        ],
+        [
+          2,
+          8
+        ]
       ]
     },
     {
@@ -2552,14 +2745,38 @@
         }
       ],
       "samples": [
-        [-1, 0],
-        [0, 0],
-        [0.25, 1],
-        [0.5, 4],
-        [0.75, 7],
-        [1, 8],
-        [1.5, 8],
-        [2, 8]
+        [
+          -1,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0.25,
+          1
+        ],
+        [
+          0.5,
+          4
+        ],
+        [
+          0.75,
+          7
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          1.5,
+          8
+        ],
+        [
+          2,
+          8
+        ]
       ]
     },
     {
@@ -2574,14 +2791,38 @@
         }
       ],
       "samples": [
-        [-1, "#f00"],
-        [0, "#f00"],
-        [0.25, "#bf0040bf"],
-        [0.5, "#80008080"],
-        [0.75, "#4000bf40"],
-        [1, "#0000ff00"],
-        [1.5, "#0000ff00"],
-        [2, "#0000ff00"]
+        [
+          -1,
+          "#f00"
+        ],
+        [
+          0,
+          "#f00"
+        ],
+        [
+          0.25,
+          "#bf0040bf"
+        ],
+        [
+          0.5,
+          "#80008080"
+        ],
+        [
+          0.75,
+          "#4000bf40"
+        ],
+        [
+          1,
+          "#0000ff00"
+        ],
+        [
+          1.5,
+          "#0000ff00"
+        ],
+        [
+          2,
+          "#0000ff00"
+        ]
       ]
     },
     {
@@ -2596,14 +2837,38 @@
         }
       ],
       "samples": [
-        [-1, "red"],
-        [0, "red"],
-        [0.25, "red"],
-        [0.5, "blue"],
-        [0.75, "blue"],
-        [1, "blue"],
-        [1.5, "blue"],
-        [2, "blue"]
+        [
+          -1,
+          "red"
+        ],
+        [
+          0,
+          "red"
+        ],
+        [
+          0.25,
+          "red"
+        ],
+        [
+          0.5,
+          "blue"
+        ],
+        [
+          0.75,
+          "blue"
+        ],
+        [
+          1,
+          "blue"
+        ],
+        [
+          1.5,
+          "blue"
+        ],
+        [
+          2,
+          "blue"
+        ]
       ]
     },
     {
@@ -2626,14 +2891,38 @@
         }
       ],
       "samples": [
-        [-1, 2],
-        [0, 2],
-        [0.25, 2],
-        [0.5, 2],
-        [0.75, 2],
-        [1, "auto"],
-        [1.5, 6],
-        [2, 8]
+        [
+          -1,
+          2
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          0.25,
+          2
+        ],
+        [
+          0.5,
+          2
+        ],
+        [
+          0.75,
+          2
+        ],
+        [
+          1,
+          "auto"
+        ],
+        [
+          1.5,
+          6
+        ],
+        [
+          2,
+          8
+        ]
       ]
     }
   ]
