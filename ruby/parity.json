@@ -1560,6 +1560,19 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-middleware-body-parser-fastify": {
+    "group": "bonds",
+    "source": "packages/api/bonds/middleware/body-parser-fastify",
+    "version": "1.0.0",
+    "sha256": "10fa0ce759ad3d82150aa3615e76edc4585d5fdfe64660a52e96d6eef2c8c657",
+    "dependencies": [
+      "@molecule/api-analytics",
+      "@molecule/api-bond",
+      "@molecule/api-i18n",
+      "@molecule/api-middleware-body-parser"
+    ],
+    "status": "unported"
+  },
   "@molecule/api-middleware-body-parser-hono": {
     "group": "bonds",
     "source": "packages/api/bonds/middleware/body-parser-hono",
@@ -1589,6 +1602,14 @@
     "dependencies": ["@molecule/api-middleware-cookie-parser"],
     "status": "verified"
   },
+  "@molecule/api-middleware-cookie-parser-fastify": {
+    "group": "bonds",
+    "source": "packages/api/bonds/middleware/cookie-parser-fastify",
+    "version": "1.0.0",
+    "sha256": "87fe5d51aba24c590dbc36367a8b1a753448f693a277636e55a372c07da2c34a",
+    "dependencies": ["@molecule/api-middleware-cookie-parser"],
+    "status": "unported"
+  },
   "@molecule/api-middleware-cookie-parser-hono": {
     "group": "bonds",
     "source": "packages/api/bonds/middleware/cookie-parser-hono",
@@ -1612,6 +1633,14 @@
     "sha256": "049db550817c12603e4d1ee435ed62dbe9e9798f6fae930d24e5ac9cfcdc331c",
     "dependencies": ["@molecule/api-middleware-cors"],
     "status": "verified"
+  },
+  "@molecule/api-middleware-cors-fastify": {
+    "group": "bonds",
+    "source": "packages/api/bonds/middleware/cors-fastify",
+    "version": "1.0.0",
+    "sha256": "a82a433eb744ea593f682e317452c4de055285da27e0c9efb34319399a917362",
+    "dependencies": ["@molecule/api-middleware-cors"],
+    "status": "unported"
   },
   "@molecule/api-middleware-cors-hono": {
     "group": "bonds",
@@ -3648,6 +3677,38 @@
     ],
     "status": "unported"
   },
+  "@molecule/api-bonds-default-fastify": {
+    "group": "infrastructure",
+    "source": "packages/api/infrastructure/bonds-default-fastify",
+    "version": "1.0.0",
+    "sha256": "b989834af3d31f6bd4e87d113870f26d053f25b278760b89575ae3ca49b2a961",
+    "dependencies": [
+      "@molecule/api-bond",
+      "@molecule/api-config",
+      "@molecule/api-config-env",
+      "@molecule/api-database",
+      "@molecule/api-emails",
+      "@molecule/api-emails-capture",
+      "@molecule/api-i18n",
+      "@molecule/api-jwt",
+      "@molecule/api-jwt-webcrypto",
+      "@molecule/api-middleware-body-parser",
+      "@molecule/api-middleware-body-parser-fastify",
+      "@molecule/api-middleware-cookie-parser",
+      "@molecule/api-middleware-cookie-parser-fastify",
+      "@molecule/api-middleware-cors",
+      "@molecule/api-middleware-cors-fastify",
+      "@molecule/api-password",
+      "@molecule/api-password-scrypt",
+      "@molecule/api-rate-limit",
+      "@molecule/api-rate-limit-memory",
+      "@molecule/api-resource",
+      "@molecule/api-resource-device",
+      "@molecule/api-resource-user",
+      "@molecule/api-server-default-fastify"
+    ],
+    "status": "unported"
+  },
   "@molecule/api-bonds-default-hono": {
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-hono",
@@ -3740,6 +3801,24 @@
       "@molecule/api-process-lifecycle",
       "@molecule/api-process-lifecycle-express",
       "@molecule/api-secrets"
+    ],
+    "status": "unported"
+  },
+  "@molecule/api-server-default-fastify": {
+    "group": "infrastructure",
+    "source": "packages/api/infrastructure/server-default-fastify",
+    "version": "1.0.0",
+    "sha256": "c66cf420fc9ca78d46c1dbb26afac2f47efbaeec2dba3b059e74d4848aeab578",
+    "dependencies": [
+      "@molecule/api-bond",
+      "@molecule/api-error-tracking",
+      "@molecule/api-logger",
+      "@molecule/api-middleware-body-parser",
+      "@molecule/api-middleware-cookie-parser",
+      "@molecule/api-middleware-cookie-parser-fastify",
+      "@molecule/api-middleware-cors",
+      "@molecule/api-process-lifecycle",
+      "@molecule/api-resource"
     ],
     "status": "unported"
   },
