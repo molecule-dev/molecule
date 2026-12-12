@@ -36,4 +36,5 @@ try {
 } finally {
   server.close()
 }
+calls.push((await import('@molecule/api-secrets')).getSecretDefinition('MOLECULE_ACTIVITY_URL'))
 console.log(JSON.stringify(calls))

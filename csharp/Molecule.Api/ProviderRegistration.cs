@@ -11,6 +11,7 @@ public static class ProviderRegistration
     services.AddHttpClient(string.Empty).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
     var packages = config.GetSection("injected").Get<string[]>() ?? [];
     services.RegisterDataServices(config, packages);
+    services.AddSingleton(new InstalledBonds(packages));
     if (!packages.Contains("@molecule/api-password-scrypt"))
       services.AddBond<IPasswordProvider>("password", new BcryptPasswords());
     else

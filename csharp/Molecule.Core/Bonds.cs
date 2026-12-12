@@ -43,6 +43,7 @@ public static class BondServices
     services.AddSingleton<Activity>();
     services.AddSingleton<MoleculeLogger>();
     services.AddSingleton<AnalyticsApi>();
+    services.AddSingleton<Secrets>();
     services.AddSingleton<Emails>();
     services.AddSingleton<Cache>();
     services.AddSingleton<QueueApi>();

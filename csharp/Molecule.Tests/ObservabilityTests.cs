@@ -145,6 +145,10 @@ public class ObservabilityTests
     await sink.RecordAsync(item);
     url = "http://127.0.0.1";
     await sink.RecordAsync(item);
+    var secrets = new Secrets(registry, new InstalledBonds(["@molecule/api-activity-http"]));
+    var definition = secrets.GetSecretDefinition("MOLECULE_ACTIVITY_URL")!;
+    Assert.Null(secrets.GetSecretDefinition("DOPPLER_TOKEN"));
+    calls.Add(new { key = definition.Key, description = definition.Description, required = definition.Required });
     var expected = JsonNode.Parse(await Published.Run("activity-http.mjs"));
     var observed = JsonSerializer.SerializeToNode(calls);
     Assert.True(JsonNode.DeepEquals(expected, observed), $"expected {expected}, got {observed}");

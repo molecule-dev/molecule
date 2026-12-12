@@ -66,7 +66,7 @@
           "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
         }
       ],
-      "implementation": ["csharp/Molecule.Core/Activity.cs"]
+      "implementation": ["csharp/Molecule.Core/Activity.cs", "csharp/Molecule.Core/Secrets.cs"]
     },
     "@molecule/api-agent-run": {
       "group": "core",
@@ -2755,6 +2755,11 @@
           "case": "PublishedRsaSessionInteroperability",
           "mode": "contract",
           "path": "csharp/Molecule.Tests/JwtTests.cs"
+        },
+        {
+          "case": "PersistedDevelopmentKeysSurviveConcurrentRestarts",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/JwtTests.cs"
         }
       ],
       "implementation": ["csharp/Molecule.Api/RsaSessionTokens.cs"]
@@ -2769,6 +2774,11 @@
       "evidence": [
         {
           "case": "PublishedRsaSessionInteroperability",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/JwtTests.cs"
+        },
+        {
+          "case": "PersistedDevelopmentKeysSurviveConcurrentRestarts",
           "mode": "contract",
           "path": "csharp/Molecule.Tests/JwtTests.cs"
         }
@@ -5555,7 +5565,15 @@
       "version": "1.0.2",
       "sourceSha256": "225cd03b4859ea1e241ff852acb1fea4b52c1827b57154598fd251e403b963b2",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedRegistryValidationAndLayers",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/SecretTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Secrets.cs", "csharp/Molecule.Core/Providers.cs"]
     },
     "@molecule/api-secrets-doppler": {
       "group": "bonds",
@@ -5568,7 +5586,15 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedDopplerCacheInvalidationAndDenials",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/DopplerTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/Doppler.cs"]
     },
     "@molecule/api-secrets-env": {
       "group": "bonds",
@@ -5576,7 +5602,18 @@
       "version": "1.0.4",
       "sourceSha256": "659c509883b546ed74286e728bae24297e4cb65043e519fa6c2590be311c954d",
       "dependencies": ["@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedRegistryValidationAndLayers",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/SecretTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Api/EnvironmentSecrets.cs",
+        "csharp/Molecule.Core/Providers.cs"
+      ]
     },
     "@molecule/api-secrets-molecule": {
       "group": "bonds",

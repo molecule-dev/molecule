@@ -13,6 +13,39 @@ public sealed class RsaSessionTokens : ISessionTokens, IDisposable
   private readonly SigningCredentials credentials;
   private readonly TokenValidationParameters validation;
 
+  private static void Publish(string target, string pem)
+  {
+    var temporary = target + "." + Guid.NewGuid() + ".tmp";
+    var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+    if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+    using (var file = new FileStream(temporary, options))
+    {
+      try { file.Write(System.Text.Encoding.UTF8.GetBytes(pem)); file.Flush(true); }
+      catch { file.Dispose(); File.Delete(temporary); throw; }
+    }
+    try { File.Move(temporary, target); }
+    catch (IOException) when (File.Exists(target)) { /* Another process published the key first. */ }
+    finally { File.Delete(temporary); }
+  }
+
+  private static void EnsureDevelopmentKeys(string folder, string privateFile, string publicFile)
+  {
+    if (OperatingSystem.IsWindows()) Directory.CreateDirectory(folder);
+    else Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    using var rsa = RSA.Create(2048);
+    if (!File.Exists(privateFile))
+    {
+      if (File.Exists(publicFile)) throw new InvalidOperationException("The private signing key is missing for the installed public key.");
+      Publish(privateFile, rsa.ExportPkcs8PrivateKeyPem());
+    }
+    // Always derive the public part from the winner of the atomic private-key creation.
+    if (!File.Exists(publicFile))
+    {
+      rsa.ImportFromPem(File.ReadAllText(privateFile));
+      Publish(publicFile, rsa.ExportSubjectPublicKeyInfoPem());
+    }
+  }
+
   public RsaSessionTokens(IConfiguration config, IWebHostEnvironment environment, TimeProvider clock)
   {
     var algorithm = config["JWT_ALGORITHM"] ?? "RS256";
@@ -25,27 +58,29 @@ public sealed class RsaSessionTokens : ISessionTokens, IDisposable
     var publicPem = config["JWT_PUBLIC_KEY"];
     if (string.IsNullOrWhiteSpace(privatePem))
     {
+      if ((environment.IsDevelopment() || environment.IsEnvironment("Test")) && (!File.Exists(privateFile) || !File.Exists(publicFile)))
+        EnsureDevelopmentKeys(folder, privateFile, publicFile);
       if (File.Exists(privateFile))
       {
         privatePem = File.ReadAllText(privateFile);
         if (File.Exists(publicFile)) publicPem ??= File.ReadAllText(publicFile);
       }
-      else if (!environment.IsDevelopment() && !environment.IsEnvironment("Test"))
+      else
         throw new InvalidOperationException("Set JWT_PRIVATE_KEY or mount the JWT signing key in JWT_KEYS_DIR.");
     }
     if (!string.IsNullOrWhiteSpace(privatePem)) signer.ImportFromPem(privatePem.Replace("\\n", "\n"));
-    else signer.KeySize = 2048;
+    else throw new InvalidOperationException("The JWT signing key is empty.");
     if (signer.KeySize < 2048) throw new InvalidOperationException("JWT signing keys must be at least 2048 bits.");
     if (string.IsNullOrWhiteSpace(publicPem)) verifier.ImportParameters(signer.ExportParameters(false));
     else verifier.ImportFromPem(publicPem.Replace("\\n", "\n"));
     if (!signer.ExportSubjectPublicKeyInfo().SequenceEqual(verifier.ExportSubjectPublicKeyInfo()))
       throw new InvalidOperationException("The JWT signing and verification keys do not match.");
-    credentials = new SigningCredentials(new RsaSecurityKey(signer), algorithm);
+    credentials = new SigningCredentials(new RsaSecurityKey(signer) { CryptoProviderFactory = new CryptoProviderFactory { CacheSignatureProviders = false } }, algorithm);
     validation = new TokenValidationParameters
     {
       RequireSignedTokens = true,
       ValidateIssuerSigningKey = true,
-      IssuerSigningKey = new RsaSecurityKey(verifier),
+      IssuerSigningKey = new RsaSecurityKey(verifier) { CryptoProviderFactory = new CryptoProviderFactory { CacheSignatureProviders = false } },
       ValidAlgorithms = [algorithm],
       RequireExpirationTime = true,
       ValidateLifetime = true,

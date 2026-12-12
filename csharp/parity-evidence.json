@@ -29,7 +29,7 @@
         "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
       }
     ],
-    "implementation": ["csharp/Molecule.Core/Activity.cs"],
+    "implementation": ["csharp/Molecule.Core/Activity.cs", "csharp/Molecule.Core/Secrets.cs"],
     "status": "partial"
   },
   "@molecule/api-agent-run": {
@@ -688,6 +688,11 @@
         "case": "PublishedRsaSessionInteroperability",
         "mode": "contract",
         "path": "csharp/Molecule.Tests/JwtTests.cs"
+      },
+      {
+        "case": "PersistedDevelopmentKeysSurviveConcurrentRestarts",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/JwtTests.cs"
       }
     ],
     "implementation": ["csharp/Molecule.Api/RsaSessionTokens.cs"],
@@ -697,6 +702,11 @@
     "checks": [
       {
         "case": "PublishedRsaSessionInteroperability",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/JwtTests.cs"
+      },
+      {
+        "case": "PersistedDevelopmentKeysSurviveConcurrentRestarts",
         "mode": "contract",
         "path": "csharp/Molecule.Tests/JwtTests.cs"
       }
@@ -1465,6 +1475,42 @@
     ],
     "implementation": ["csharp/Molecule.Api/Search.cs"],
     "status": "partial"
+  },
+  "@molecule/api-secrets": {
+    "checks": [
+      {
+        "case": "PublishedRegistryValidationAndLayers",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/SecretTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Secrets.cs", "csharp/Molecule.Core/Providers.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-secrets-doppler": {
+    "checks": [
+      {
+        "case": "PublishedDopplerCacheInvalidationAndDenials",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/DopplerTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/Doppler.cs"],
+    "status": "partial"
+  },
+  "@molecule/api-secrets-env": {
+    "checks": [
+      {
+        "case": "PublishedRegistryValidationAndLayers",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/SecretTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Api/EnvironmentSecrets.cs",
+      "csharp/Molecule.Core/Providers.cs"
+    ],
+    "status": "verified"
   },
   "@molecule/api-shipping": {
     "checks": [

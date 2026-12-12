@@ -42,6 +42,17 @@ public interface IAnalytics : IAnalyticsEvents
 }
 public interface ISecrets
 {
+  async Task<Dictionary<string, string?>> GetManyAsync(string[] keys, CancellationToken cancel = default)
+  {
+    Dictionary<string, string?> result = [];
+    foreach (var key in keys) result[key] = await GetAsync(key, cancel);
+    return result;
+  }
+  async Task SyncToEnv(string[] keys, CancellationToken cancel = default)
+  {
+    foreach (var (key, value) in await GetManyAsync(keys, cancel))
+      if (value != null) Environment.SetEnvironmentVariable(key, value);
+  }
   Task<string?> GetAsync(string name, CancellationToken cancel = default);
 }
 

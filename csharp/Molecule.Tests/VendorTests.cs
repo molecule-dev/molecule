@@ -43,6 +43,7 @@ public sealed class VendorTests
       ["SENDGRID_TEST_MODE"] = "true",
       ["POSTHOG_API_KEY"] = "fixture",
       ["MIXPANEL_TOKEN"] = "fixture",
+      ["DOPPLER_CACHE_TTL_MS"] = "0", // Force each denial probe to reach the fake handler.
       ["DOPPLER_TOKEN"] = "fixture"
     }).Build();
     using var capture = new Capture();

@@ -25,6 +25,33 @@ public sealed class JwtTests
     public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
   }
   [Fact]
+  public async Task PersistedDevelopmentKeysSurviveConcurrentRestarts()
+  {
+    var root = Directory.CreateTempSubdirectory("mol-keys-");
+    try
+    {
+      var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["JWT_KEYS_DIR"] = root.FullName }).Build();
+      Assert.Throws<InvalidOperationException>(() => new RsaSessionTokens(config, new Host(), TimeProvider.System));
+      Assert.Empty(root.EnumerateFileSystemInfos());
+      var host = new Host { EnvironmentName = "Development" };
+      var claims = new SessionClaims(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+      var now = DateTimeOffset.UtcNow;
+      var tokens = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
+      {
+        using var instance = new RsaSessionTokens(config, host, TimeProvider.System);
+        return instance.Sign(claims, now, now.AddDays(7));
+      })));
+      var folder = Path.Combine(root.FullName, "development");
+      Assert.Equal(2, Directory.GetFiles(folder).Length);
+      if (!OperatingSystem.IsWindows()) Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(folder, "jwt_private_key.pem")));
+      var signed = await Published.Run("jwt-disk.mjs", JsonSerializer.Serialize(new { root = root.FullName, tokens, claims }, JsonSerializerOptions.Web));
+      using var restarted = new RsaSessionTokens(config, host, TimeProvider.System);
+      foreach (var token in tokens.Append(signed)) Assert.Equal(claims, await restarted.VerifyAsync(token));
+    }
+    finally { root.Delete(true); }
+  }
+
+  [Fact]
   public async Task PublishedRsaSessionInteroperability()
   {
     using var rsa = RSA.Create(2048);
