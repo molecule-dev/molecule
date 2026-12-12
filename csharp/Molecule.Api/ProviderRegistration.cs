@@ -9,6 +9,7 @@ public static class ProviderRegistration
   public static IServiceCollection AddProviders(this IServiceCollection services, IConfiguration config)
   {
     services.AddHttpClient(string.Empty).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+    AxiomIngester Axiom(IServiceProvider sp) => new(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["AXIOM_TOKEN"] ?? "", config["AXIOM_DATASET"] ?? "", config["AXIOM_EDGE_URL"], config["AXIOM_ORG_ID"], Env: config["NODE_ENV"]), sp.GetService<TimeProvider>());
     var packages = config.GetSection("injected").Get<string[]>() ?? [];
     services.RegisterDataServices(config, packages);
     services.AddSingleton(sp => new Courses(sp.GetRequiredService<DatabaseApi>(), e => e is Npgsql.PostgresException { SqlState: "23505" } or Microsoft.Data.Sqlite.SqliteException { SqliteExtendedErrorCode: 2067 } or MySqlConnector.MySqlException { Number: 1062 }));
@@ -136,6 +137,10 @@ public static class ProviderRegistration
         case "@molecule/api-content-markdown":
           services.AddBond<IContentProvider>("content", new MarkdownContent());
           break;
+        case "@molecule/api-logger-axiom":
+          services.AddBondFactory<ILogSink>("logger", sp => new AxiomLogger(Axiom(sp), new ConsoleLogger())); break;
+        case "@molecule/api-analytics-axiom":
+          services.AddBondFactory<IAnalytics>("analytics", sp => new AxiomAnalytics(Axiom(sp))); break;
         case "@molecule/api-logger-console":
           services.AddBond<ILogSink>("logger", new ConsoleLogger());
           break;
@@ -206,6 +211,10 @@ public static class ProviderRegistration
           services.AddBondFactory<IOcr>("ocr", sp => new Tesseract(new(config["Tesseract:Language"] ?? "eng", config["Tesseract:LangPath"], config.GetValue<bool>("Tesseract:Gzip")))); break;
         case "@molecule/api-ocr-llm":
           services.AddBondFactory<IOcr>("ocr", sp => new LanguageMedia(sp.GetRequiredService<ChatProviders>())); break;
+        case "@molecule/api-ai-speech-openai":
+          services.AddBondFactory<ISpeech>("ai-speech", sp => new OpenAiSpeech(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["OPENAI_API_KEY"] ?? "", config["OPENAI_BASE_URL"]))); break;
+        case "@molecule/api-ai-speech-elevenlabs":
+          services.AddBondFactory<ISpeech>("ai-speech", sp => new ElevenLabsSpeech(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["ELEVENLABS_API_KEY"] ?? "", config["ELEVENLABS_BASE_URL"]))); break;
         case "@molecule/api-ai-speech-llm":
           services.AddBondFactory<ISpeech>("ai-speech", sp => new LanguageMedia(sp.GetRequiredService<ChatProviders>())); break;
         case "@molecule/api-ocr-molecule":

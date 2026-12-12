@@ -20,7 +20,7 @@ public interface IWebSearch
 public interface ISpeech
 {
   Task<(byte[] Audio, string ContentType)> Synthesize(JsonObject input, CancellationToken cancel = default) => throw new NotSupportedException("The selected speech provider does not support synthesis.");
-  Task<JsonObject> Transcribe(byte[] audio, JsonObject? options = null, CancellationToken cancel = default);
+  Task<JsonObject> Transcribe(byte[] audio, JsonObject? options = null, CancellationToken cancel = default) => throw new NotSupportedException("The selected speech provider does not support transcription.");
 }
 public sealed partial class Hosted(HttpClient http, IConfiguration config, int? timeoutMs = null) : IDecisions, IGeolocationProvider, IWebSearch, ISpeech, IImageService
 {
