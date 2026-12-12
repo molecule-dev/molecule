@@ -9360,7 +9360,22 @@
       "source": "packages/app/native/health",
       "sourceSha256": "e71f2b23cb8648c801991f023f86f1167bc471989ea3516bf41638843d8177d8",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/native_health.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/health_test.dart",
+          "case": "health combines overlapping permissions, queries in date order and converts store volumes both ways"
+        },
+        {
+          "path": "packages/molecule_device/test/health_test.dart",
+          "case": "health range boundaries and unit conversions preserve calendar days, values and statistical units"
+        },
+        {
+          "path": "packages/molecule_device/test/health_test.dart",
+          "case": "health sleep sessions merge overlapping intervals, exclude awake time and separate nights"
+        }
+      ]
     },
     "@molecule/app-heatmap-angular": {
       "group": "features",

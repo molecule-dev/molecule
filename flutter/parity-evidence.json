@@ -7562,6 +7562,25 @@
     ],
     "sourceSha256": "1cbb39198fc7d9146cdbf0f014e30c6a281ab8abd58e6f7462f730cb47b6740c"
   },
+  "@molecule/app-health": {
+    "status": "partial",
+    "implementation": ["packages/molecule_device/lib/native_health.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/health_test.dart",
+        "case": "health combines overlapping permissions, queries in date order and converts store volumes both ways"
+      },
+      {
+        "path": "packages/molecule_device/test/health_test.dart",
+        "case": "health range boundaries and unit conversions preserve calendar days, values and statistical units"
+      },
+      {
+        "path": "packages/molecule_device/test/health_test.dart",
+        "case": "health sleep sessions merge overlapping intervals, exclude awake time and separate nights"
+      }
+    ],
+    "sourceSha256": "e71f2b23cb8648c801991f023f86f1167bc471989ea3516bf41638843d8177d8"
+  },
   "@molecule/app-heatmap-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/heatmap.dart"],

@@ -31,6 +31,7 @@ dependencies:
   flutter_nfc_kit: ^3.7.0
   ndef: ^0.4.0
   flutter_contacts: ^2.6.4
+  health: ^14.0.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
