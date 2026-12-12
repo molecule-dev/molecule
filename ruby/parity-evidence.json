@@ -4398,5 +4398,72 @@
         "case": "ProcessLifecycleTest#test_registrations"
       }
     ]
+  },
+  "@molecule/api-feed-podcast": {
+    "status": "verified",
+    "implementation": ["lib/molecule/feeds/xml.rb", "lib/molecule/feeds/podcast.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/podcast_test.rb",
+        "case": "PodcastTest#test_handler"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/podcast_test.rb",
+        "case": "PodcastTest#test_utilities"
+      }
+    ]
+  },
+  "@molecule/api-feed-rss": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/feeds/xml.rb",
+      "lib/molecule/feeds/rss.rb",
+      "lib/molecule/feeds/rss/utilities.rb",
+      "lib/molecule/feeds/rss/channel.rb",
+      "lib/molecule/feeds/rss/atom.rb",
+      "lib/molecule/feeds/rss/json_feed.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/rss_test.rb",
+        "case": "RssTest#test_serializers"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/rss_test.rb",
+        "case": "RssTest#test_utilities"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/rss_test.rb",
+        "case": "RssTest#test_handlers"
+      }
+    ]
+  },
+  "@molecule/api-feed-rss-parser": {
+    "status": "partial",
+    "implementation": [
+      "lib/molecule/feeds/parser.rb",
+      "lib/molecule/feeds/parser/reader.rb",
+      "lib/molecule/feeds/parser/atom_entries.rb",
+      "lib/molecule/feeds/parser/xml_reader.rb",
+      "lib/molecule/feeds/parser/json_reader.rb",
+      "lib/molecule/feeds/rss/utilities.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/feed_parser_test.rb",
+        "case": "FeedParserTest#test_parse"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/feed_parser_test.rb",
+        "case": "FeedParserTest#test_sanitize"
+      }
+    ]
   }
 }

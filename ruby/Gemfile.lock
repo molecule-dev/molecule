@@ -4,6 +4,7 @@ PATH
     molecule-api (0.1.0)
       fiddle (~> 1.1)
       msgpack (~> 1.8)
+      nokogiri (~> 1.19)
       rack (~> 3.1)
 
 GEM

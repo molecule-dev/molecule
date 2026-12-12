@@ -75,7 +75,7 @@ module Molecule
       def expiry_ms(value)
         return unless value
 
-        time = value.respond_to?(:to_time) ? value.to_time : Time.parse(value.to_s)
+        time = value.is_a?(Time) || value.is_a?(Date) ? value.to_time : Time.parse(value.to_s)
         (time.to_r * 1000).floor
       rescue ArgumentError
         nil

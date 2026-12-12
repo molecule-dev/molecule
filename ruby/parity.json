@@ -5019,7 +5019,7 @@
     "version": "1.0.4",
     "sha256": "57008c32589be301141cf6ee81b97d45bae63cfda332d0b88e3435e23700159a",
     "dependencies": [],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-feed-rss-parser": {
     "group": "utilities",
@@ -5027,7 +5027,7 @@
     "version": "1.0.6",
     "sha256": "68982ce59de4c5436a7a75ef17584ec86f2ed7620843655100cfc193cd901ab8",
     "dependencies": [],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-feed-rss": {
     "group": "utilities",
@@ -5035,7 +5035,7 @@
     "version": "1.0.4",
     "sha256": "2955dbdbe9a0976afe5f890f355425e36937b01854a94518639af6a81f418c45",
     "dependencies": [],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-formula-engine": {
     "group": "utilities",

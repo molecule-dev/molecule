@@ -12,6 +12,7 @@ Gem::Specification.new do |spec|
   spec.require_paths = ['lib']
   spec.add_dependency 'fiddle', '~> 1.1'
   spec.add_dependency 'msgpack', '~> 1.8'
+  spec.add_dependency 'nokogiri', '~> 1.19'
   spec.add_dependency 'rack', '~> 3.1'
   spec.metadata['rubygems_mfa_required'] = 'true'
 end
