@@ -1,0 +1,140 @@
+package dev.molecule;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Optional;
+import javax.sql.DataSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+public final class JdbcResourceStore implements ResourceStore {
+  private final JdbcTemplate db;
+  private final TransactionTemplate tx;
+
+  public JdbcResourceStore(DataSource source) {
+    db = new JdbcTemplate(source);
+    tx = new TransactionTemplate(new DataSourceTransactionManager(source));
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS molecule_users (id TEXT PRIMARY KEY, email TEXT UNIQUE, username TEXT UNIQUE, name TEXT, password_hash TEXT NOT NULL)");
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS molecule_sessions (session_id TEXT UNIQUE, digest TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES molecule_users(id), expires BIGINT NOT NULL)");
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS molecule_comments (id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES molecule_users(id), kind TEXT NOT NULL, target TEXT NOT NULL, body TEXT NOT NULL)");
+  }
+
+  public void create(Account a) {
+    var p = a.profile();
+    db.update(
+        "INSERT INTO molecule_users(id,email,username,name,password_hash) VALUES(?,?,?,?,?)",
+        p.id(),
+        p.email(),
+        p.username(),
+        p.name(),
+        a.hash());
+  }
+
+  private static Account account(ResultSet r, int row) throws SQLException {
+    return new Account(
+        new Profile(
+            r.getString("id"), r.getString("email"), r.getString("username"), r.getString("name")),
+        r.getString("password_hash"));
+  }
+
+  public Optional<Account> login(String identity) {
+    return db
+        .query(
+            "SELECT * FROM molecule_users WHERE email=lower(?) OR username=?",
+            JdbcResourceStore::account,
+            identity,
+            identity)
+        .stream()
+        .findFirst();
+  }
+
+  public Optional<Account> session(String digest, long now) {
+    return db
+        .query(
+            "SELECT u.* FROM molecule_users u JOIN molecule_sessions s ON s.user_id=u.id WHERE s.digest=? AND s.expires>?",
+            JdbcResourceStore::account,
+            digest,
+            now)
+        .stream()
+        .findFirst();
+  }
+
+  public void issue(String sessionId, String digest, String user, long expires) {
+    db.update(
+        "INSERT INTO molecule_sessions(session_id,digest,user_id,expires) VALUES(?,?,?,?)",
+        sessionId,
+        digest,
+        user,
+        expires);
+  }
+
+  public void revoke(String digest) {
+    db.update("DELETE FROM molecule_sessions WHERE digest=?", digest);
+  }
+
+  public void updateName(String user, String name) {
+    db.update("UPDATE molecule_users SET name=? WHERE id=?", name, user);
+  }
+
+  public boolean changePassword(String user, String previous, String next, String keep) {
+    return Boolean.TRUE.equals(
+        tx.execute(
+            status -> {
+              if (db.update(
+                      "UPDATE molecule_users SET password_hash=? WHERE id=? AND password_hash=?",
+                      next,
+                      user,
+                      previous)
+                  != 1) return false;
+              db.update("DELETE FROM molecule_sessions WHERE user_id=? AND digest<>?", user, keep);
+              return true;
+            }));
+  }
+
+  public void insert(Comment c) {
+    db.update(
+        "INSERT INTO molecule_comments(id,owner,kind,target,body) VALUES(?,?,?,?,?)",
+        c.id(),
+        c.owner(),
+        c.kind(),
+        c.target(),
+        c.body());
+  }
+
+  public Optional<Comment> comment(String id) {
+    return db
+        .query(
+            "SELECT * FROM molecule_comments WHERE id=?",
+            (r, n) ->
+                new Comment(
+                    id,
+                    r.getString("owner"),
+                    r.getString("kind"),
+                    r.getString("target"),
+                    r.getString("body")),
+            id)
+        .stream()
+        .findFirst();
+  }
+
+  public long count(String kind, String target) {
+    return db.queryForObject(
+        "SELECT count(*) FROM molecule_comments WHERE kind=? AND target=?",
+        Long.class,
+        kind,
+        target);
+  }
+
+  public boolean edit(String id, String user, String body) {
+    return db.update("UPDATE molecule_comments SET body=? WHERE id=? AND owner=?", body, id, user)
+        == 1;
+  }
+
+  public boolean delete(String id, String user) {
+    return db.update("DELETE FROM molecule_comments WHERE id=? AND owner=?", id, user) == 1;
+  }
+}

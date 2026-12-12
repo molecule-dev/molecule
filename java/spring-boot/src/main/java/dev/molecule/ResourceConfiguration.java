@@ -1,0 +1,71 @@
+package dev.molecule;
+
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import javax.sql.DataSource;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.annotation.*;
+import org.springframework.core.env.Environment;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.security.crypto.password.*;
+
+@Configuration(proxyBeanMethods = false)
+@Import({
+  BondConfiguration.class,
+  UserRoutes.class,
+  CommentRoutes.class,
+  RealtimeConfiguration.class
+})
+public class ResourceConfiguration {
+  @Bean
+  @ConditionalOnMissingBean
+  DataSource database(Environment env) {
+    var source = new DriverManagerDataSource();
+    switch (env.getProperty("molecule.database", "sqlite")) {
+      case "sqlite" ->
+          source.setUrl("jdbc:sqlite:" + env.getProperty("SQLITE_PATH", "molecule.db"));
+      case "postgresql" -> {
+        var uri = URI.create(env.getRequiredProperty("DATABASE_URL"));
+        if (!java.util.Set.of("postgresql", "postgres").contains(uri.getScheme())
+            || uri.getHost() == null)
+          throw new IllegalArgumentException("Invalid PostgreSQL connection");
+        source.setUrl(
+            "jdbc:postgresql://"
+                + uri.getHost()
+                + ":"
+                + (uri.getPort() < 0 ? 5432 : uri.getPort())
+                + uri.getRawPath()
+                + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery()));
+        if (uri.getRawUserInfo() != null) {
+          var values = uri.getRawUserInfo().split(":", 2);
+          source.setUsername(URLDecoder.decode(values[0], StandardCharsets.UTF_8));
+          if (values.length > 1)
+            source.setPassword(URLDecoder.decode(values[1], StandardCharsets.UTF_8));
+        }
+      }
+      default -> throw new IllegalArgumentException("Unknown database bond");
+    }
+    return source;
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  ResourceStore resourceStore(DataSource source) {
+    return new JdbcResourceStore(source);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  PasswordEncoder passwordEncoder() {
+    return Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
+  }
+
+  @Bean
+  BondConfiguration.Registration resources(ResourceStore store, PasswordEncoder passwords) {
+    return registry -> {
+      registry.bond("database", store);
+      registry.bond("password", passwords);
+    };
+  }
+}
