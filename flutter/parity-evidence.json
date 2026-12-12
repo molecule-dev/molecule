@@ -4162,6 +4162,36 @@
     ],
     "sourceSha256": "dc459ad6ea12076365a844894cc09912130a813f6254e776ae1b19cefb92bf7b"
   },
+  "@molecule/app-tree-view": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/tree.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/tree_test.dart",
+        "case": "tree cloning, disabled nodes, selection, checking and structural moves preserve invariants"
+      },
+      {
+        "path": "packages/molecule_features/test/tree_test.dart",
+        "case": "tree widget exposes visible rows, expansion and single selection"
+      }
+    ],
+    "sourceSha256": "22a34eb5029344b62e7faaa1842f944329667c523f24e8bb3920f6eb8115903b"
+  },
+  "@molecule/app-tree-view-default": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/tree.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/tree_test.dart",
+        "case": "tree cloning, disabled nodes, selection, checking and structural moves preserve invariants"
+      },
+      {
+        "path": "packages/molecule_features/test/tree_test.dart",
+        "case": "tree widget exposes visible rows, expansion and single selection"
+      }
+    ],
+    "sourceSha256": "41e988e85f0433d8694760dd56ba4da6323f9355fece737273bdc8b77c4c8b38"
+  },
   "@molecule/app-ui": {
     "status": "partial",
     "implementation": [
@@ -4226,5 +4256,35 @@
       }
     ],
     "sourceSha256": "8f0b5767408cd1fbf45066c3f886fc9920e845261289aecf9b7378bd670b4bf5"
+  },
+  "@molecule/app-virtual-scroll": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/virtual.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/virtual_test.dart",
+        "case": "virtual lanes place uneven items, honor padding, resize and reset measurements"
+      },
+      {
+        "path": "packages/molecule_features/test/virtual_test.dart",
+        "case": "virtual list renders bounded overscan, scrolls and measures real elements"
+      }
+    ],
+    "sourceSha256": "6dcfd908993f24529002542a921751127b3a5e649744f640172be4c0e49a872f"
+  },
+  "@molecule/app-virtual-scroll-tanstack": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/virtual.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/virtual_test.dart",
+        "case": "virtual lanes place uneven items, honor padding, resize and reset measurements"
+      },
+      {
+        "path": "packages/molecule_features/test/virtual_test.dart",
+        "case": "virtual list renders bounded overscan, scrolls and measures real elements"
+      }
+    ],
+    "sourceSha256": "944d88922de74900593f6ec98ce1741ee2b37de4f33134971d8568e07a76acdd"
   }
 }

@@ -12400,14 +12400,36 @@
       "source": "packages/app/core/tree-view",
       "sourceSha256": "22a34eb5029344b62e7faaa1842f944329667c523f24e8bb3920f6eb8115903b",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/tree.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/tree_test.dart",
+          "case": "tree cloning, disabled nodes, selection, checking and structural moves preserve invariants"
+        },
+        {
+          "path": "packages/molecule_features/test/tree_test.dart",
+          "case": "tree widget exposes visible rows, expansion and single selection"
+        }
+      ]
     },
     "@molecule/app-tree-view-default": {
       "group": "bonds",
       "source": "packages/app/bonds/tree-view/default",
       "sourceSha256": "41e988e85f0433d8694760dd56ba4da6323f9355fece737273bdc8b77c4c8b38",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/tree.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/tree_test.dart",
+          "case": "tree cloning, disabled nodes, selection, checking and structural moves preserve invariants"
+        },
+        {
+          "path": "packages/molecule_features/test/tree_test.dart",
+          "case": "tree widget exposes visible rows, expansion and single selection"
+        }
+      ]
     },
     "@molecule/app-trend-chip-angular": {
       "group": "features",
@@ -12762,14 +12784,36 @@
       "source": "packages/app/core/virtual-scroll",
       "sourceSha256": "6dcfd908993f24529002542a921751127b3a5e649744f640172be4c0e49a872f",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/virtual.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/virtual_test.dart",
+          "case": "virtual lanes place uneven items, honor padding, resize and reset measurements"
+        },
+        {
+          "path": "packages/molecule_features/test/virtual_test.dart",
+          "case": "virtual list renders bounded overscan, scrolls and measures real elements"
+        }
+      ]
     },
     "@molecule/app-virtual-scroll-tanstack": {
       "group": "bonds",
       "source": "packages/app/bonds/virtual-scroll/tanstack",
       "sourceSha256": "944d88922de74900593f6ec98ce1741ee2b37de4f33134971d8568e07a76acdd",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/virtual.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/virtual_test.dart",
+          "case": "virtual lanes place uneven items, honor padding, resize and reset measurements"
+        },
+        {
+          "path": "packages/molecule_features/test/virtual_test.dart",
+          "case": "virtual list renders bounded overscan, scrolls and measures real elements"
+        }
+      ]
     },
     "@molecule/app-vite-config-default": {
       "group": "features",
