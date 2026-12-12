@@ -109,10 +109,34 @@ public final class JdbcResourceStore extends JdbcDatabase
   protected String physicalTable(String table) {
     return switch (table) {
       case "users" -> "molecule_users";
+      case "bookmarks" -> "molecule_bookmarks";
+      case "reactions" -> "molecule_reactions";
       case "comments" -> "molecule_thread_comments";
       case "comment_numbers" -> "molecule_comment_numbers";
       default -> table;
     };
+  }
+
+  void installBookmarks() {
+    db.execute(
+        """
+CREATE TABLE IF NOT EXISTS molecule_bookmarks (
+id VARCHAR(64) PRIMARY KEY, "userId" VARCHAR(64) NOT NULL, "resourceType" VARCHAR(255) NOT NULL,
+"resourceId" VARCHAR(255) NOT NULL, folder VARCHAR(255), "createdAt" VARCHAR(32) NOT NULL, "updatedAt" VARCHAR(32) NOT NULL,
+UNIQUE("userId","resourceType","resourceId"))
+"""
+            + (mysql ? " COLLATE=utf8mb4_bin" : ""));
+  }
+
+  void installReactions() {
+    db.execute(
+        """
+CREATE TABLE IF NOT EXISTS molecule_reactions (
+id VARCHAR(64) PRIMARY KEY, "resourceType" VARCHAR(255) NOT NULL, "resourceId" VARCHAR(255) NOT NULL,
+"userId" VARCHAR(64) NOT NULL, "type" VARCHAR(50) NOT NULL, "createdAt" VARCHAR(32) NOT NULL, "updatedAt" VARCHAR(32) NOT NULL,
+UNIQUE("resourceType","resourceId","userId","type"))
+"""
+            + (mysql ? " COLLATE=utf8mb4_bin" : ""));
   }
 
   void installComments() {

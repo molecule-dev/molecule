@@ -1,0 +1,98 @@
+package dev.molecule;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.web.context.WebServerApplicationContext;
+
+class SocialTest {
+  @TempDir java.nio.file.Path temp;
+
+  @Test
+  void sqliteRoutes() throws Exception {
+    verify("sqlite", null);
+  }
+
+  @Test
+  @EnabledIfEnvironmentVariable(named = "MOLECULE_JAVA_POSTGRES", matches = "true")
+  void postgresRoutes() throws Exception {
+    var env = new org.springframework.core.env.StandardEnvironment();
+    env.getPropertySources()
+        .addFirst(
+            new org.springframework.core.env.MapPropertySource(
+                "test", Map.of("molecule.database", "postgresql")));
+    var db =
+        new org.springframework.jdbc.core.JdbcTemplate(new ResourceConfiguration().database(env));
+    var schema = "social_" + UUID.randomUUID().toString().replace("-", "");
+    db.execute("CREATE SCHEMA " + schema);
+    try {
+      var base = env.getRequiredProperty("DATABASE_URL");
+      verify("postgresql", base + (base.contains("?") ? "&" : "?") + "currentSchema=" + schema);
+    } finally {
+      db.execute("DROP SCHEMA " + schema + " CASCADE");
+    }
+  }
+
+  private void verify(String type, String url) throws Exception {
+    var app = new SpringApplication(BootTest.App.class);
+    if (url != null)
+      app.addInitializers(
+          context ->
+              context
+                  .getEnvironment()
+                  .getPropertySources()
+                  .addFirst(
+                      new org.springframework.core.env.MapPropertySource(
+                          "isolated", Map.of("DATABASE_URL", url))));
+    try (var ctx =
+        app.run(
+            "--server.address=127.0.0.1",
+            "--server.port=0",
+            "--SQLITE_PATH=" + temp.resolve("test.db"),
+            "--molecule.reactions=true",
+            "--molecule.bookmarks=true",
+            "--molecule.database=" + type)) {
+      var reactions = ctx.getBean(Reactions.class);
+      var db = new Database(ctx.getBean(BondRegistry.class));
+      reactions.registerReactionResourceAccessPolicy(
+          "post",
+          access -> {
+            if (access.action().equals("create") && db.getActiveTransaction().isEmpty())
+              throw new IllegalStateException("missing reaction transaction");
+            return !access.resourceId().equals("private");
+          });
+      var port = ((WebServerApplicationContext) ctx).getWebServer().getPort();
+      var proc =
+          new ProcessBuilder("node", "../reference/social.mjs", String.valueOf(port))
+              .redirectError(ProcessBuilder.Redirect.INHERIT)
+              .start();
+      var output =
+          new String(proc.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+      assertEquals(0, proc.waitFor());
+      assertEquals("77", output.strip());
+      assertEquals(Map.of("like", 1, "star", 1), reactions.getReactionCounts("post", "42"));
+      var denial =
+          assertThrows(
+              Reactions.Denied.class,
+              () -> reactions.addReaction("other", "private", "me", "like"));
+      assertEquals(404, denial.statusCode());
+      assertEquals("resource.error.notFound", denial.errorKey());
+      assertEquals("Resource not accessible for reactions: other/private", denial.getMessage());
+      assertEquals("private", denial.resourceId());
+      assertEquals("other", denial.resourceType());
+      reactions.registerReactionResourceAccessPolicy("*", access -> access.viewerId() != null);
+      assertTrue(reactions.canAccessReactionResource("other", "private", "read", "me"));
+      assertFalse(reactions.canAccessReactionResource("other", "private", "read", null));
+      reactions.unregisterReactionResourceAccessPolicy("*");
+      assertFalse(reactions.canAccessReactionResource("other", "private", "read", "me"));
+      reactions.clearReactionResourceAccessPolicies();
+      assertTrue(reactions.canAccessReactionResource("other", "private", "read", null));
+      var saved = reactions.addReaction("other", "private", "me", "like");
+      assertEquals(List.of(saved), reactions.getUserReactions("other", "private", "me"));
+    }
+  }
+}

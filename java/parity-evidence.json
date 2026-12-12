@@ -1138,7 +1138,7 @@
     ],
     "checks": [
       {
-        "mode": "contract",
+        "mode": "local-live",
         "case": "mysqlStore",
         "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
       }
@@ -3103,6 +3103,27 @@
       }
     ]
   },
+  "@molecule/api-resource-bookmark": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Bookmarks.java",
+      "java/core/src/main/java/dev/molecule/ResourceFields.java",
+      "java/spring-boot/src/main/java/dev/molecule/BookmarkRoutes.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sqliteRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "postgresRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      }
+    ]
+  },
   "@molecule/api-resource-comment": {
     "status": "partial",
     "implementation": [
@@ -3128,6 +3149,27 @@
         "mode": "local-live",
         "case": "postgresCommentRouter",
         "path": "java/spring-boot/src/test/java/dev/molecule/CommentContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-reaction": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Reactions.java",
+      "java/core/src/main/java/dev/molecule/ResourceFields.java",
+      "java/spring-boot/src/main/java/dev/molecule/ReactionRoutes.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sqliteRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "postgresRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
       }
     ]
   },

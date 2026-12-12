@@ -286,7 +286,9 @@
     "@molecule/api-crypto-prices-coinmarketcap": "1.0.4",
     "@molecule/api-equity-prices-alpha-vantage": "1.0.4",
     "@molecule/api-equity-prices-iex": "1.0.3",
-    "@molecule/api-equity-prices-polygon": "1.0.5"
+    "@molecule/api-equity-prices-polygon": "1.0.5",
+    "@molecule/api-resource-bookmark": "1.0.8",
+    "@molecule/api-resource-reaction": "1.1.2"
   },
   "devDependencies": {
     "typescript": "6.0.3"

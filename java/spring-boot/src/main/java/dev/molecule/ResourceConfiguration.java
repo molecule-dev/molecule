@@ -22,6 +22,8 @@ import org.springframework.security.crypto.password.*;
   TwoFactorRoutes.class,
   OAuthRoutes.class,
   CommentRoutes.class,
+  ReactionRoutes.class,
+  BookmarkRoutes.class,
   RealtimeConfiguration.class
 })
 public class ResourceConfiguration {

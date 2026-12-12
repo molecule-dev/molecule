@@ -10,40 +10,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class Comments {
   public record Input(String body, String parentId, String authorName) {}
 
-  private static String trim(String s) {
-    return s.replaceAll("^[\\p{Z}\\t-\\r\\uFEFF]+|[\\p{Z}\\t-\\r\\uFEFF]+$", "");
-  }
-
   private static String field(Map<?, ?> body, String name, int max, List<String> issues) {
-    Object value = body.get(name);
-    if (!(value instanceof String text)) {
-      issues.add(
-          name
-              + ": Invalid input: expected string, received "
-              + (body.containsKey(name) ? ValidationMiddleware.type(value) : "undefined"));
-      if (max > 0 && value instanceof List<?> list) {
-        if (list.isEmpty()) issues.add(name + ": Too small: expected array to have >=1 items");
-        if (list.size() > max)
-          issues.add(name + ": Too big: expected array to have <=" + max + " items");
-      }
-      if (max > 0
-          && value instanceof Map<?, ?> object
-          && object.get("length") instanceof Number size) {
-        if (size.doubleValue() < 1) issues.add(name + ": Too small: expected unknown to be >=1");
-        if (size.doubleValue() > max)
-          issues.add(name + ": Too big: expected unknown to be <=" + max);
-      }
-      return null;
-    }
-    if (max == 0) {
-      if (!ValidationMiddleware.UUID.matcher(text).matches()) issues.add(name + ": Invalid UUID");
-      return text;
-    }
-    var s = trim(text);
-    if (s.isEmpty()) issues.add(name + ": Too small: expected string to have >=1 characters");
-    if (s.length() > max)
-      issues.add(name + ": Too big: expected string to have <=" + max + " characters");
-    return s;
+    return ResourceFields.string(body, name, max, issues, true);
   }
 
   public static Input validate(Object input, boolean create) {

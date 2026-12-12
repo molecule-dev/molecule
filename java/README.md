@@ -133,3 +133,7 @@ The MySQL 8.4 adapter uses a `mysql://` connection URL and enables ANSI identifi
 Select `molecule.fx-rates=ecb` or `openexchange` (requires `OPENEXCHANGE_APP_ID`). Each adapter maintains a local cache and can use the configured cache bond. ECB historical requests use the latest published day on or before the requested day in the 90-day feed.
 
 Select `molecule.weather=open-meteo` or `openweather`. The latter requires `OPENWEATHER_API_KEY`. For offset-free timestamps set the JVM and Node default timezones consistently. Conformance tests exercise deterministic fixtures, including real loopback requests for exchange rates. These tests do not check vendor account access.
+
+## Bookmarks and reactions
+
+Enable `molecule.bookmarks=true` for the authenticated collection at `/api/bookmarks`. Bookmarks are private to each session owner. Adding the same resource twice returns the original bookmark. Enable `molecule.reactions=true` for `/api/{resourceType}/{resourceId}/reactions`. Summary reads are public by default. For private resources register a `Reactions.Policy` with `registerReactionResourceAccessPolicy` before serving requests. Once a policy exists, unregistered resource types are denied unless a wildcard policy authorizes them. Writes require authentication. The JDBC adapter keeps these records in `molecule_bookmarks` and `molecule_reactions`.

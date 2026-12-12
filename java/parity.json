@@ -2250,7 +2250,7 @@
       "status": "partial",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "case": "mysqlStore",
           "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
         }
@@ -5851,7 +5851,25 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "sqliteRoutes",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+        },
+        {
+          "mode": "local-live",
+          "case": "postgresRoutes",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Bookmarks.java",
+        "java/core/src/main/java/dev/molecule/ResourceFields.java",
+        "java/spring-boot/src/main/java/dev/molecule/BookmarkRoutes.java",
+        "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+      ]
     },
     "@molecule/api-resource-cart": {
       "group": "resources",
@@ -6189,7 +6207,25 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "sqliteRoutes",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+        },
+        {
+          "mode": "local-live",
+          "case": "postgresRoutes",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Reactions.java",
+        "java/core/src/main/java/dev/molecule/ResourceFields.java",
+        "java/spring-boot/src/main/java/dev/molecule/ReactionRoutes.java",
+        "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+      ]
     },
     "@molecule/api-resource-readings": {
       "group": "resources",
