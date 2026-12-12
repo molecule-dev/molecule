@@ -30,7 +30,7 @@ python3 scripts/parity.py --check --reports "$reports"
 (cd packages/molecule_auth && flutter test --no-pub --platform chrome)
 (
   cd packages/molecule_providers
-  flutter test --no-pub --platform chrome test/blob_portable_test.dart test/web_push_chrome.dart test/version_chrome.dart test/local_storage_chrome.dart test/voice_chrome.dart
+  flutter test --no-pub --platform chrome test/blob_portable_test.dart test/web_push_chrome.dart test/version_chrome.dart test/local_storage_chrome.dart test/voice_chrome.dart test/style_chrome.dart test/overlay_chrome.dart test/pointer_chrome.dart
   flutter test --no-pub test/service_worker_chromium.dart
   flutter build web --no-pub --no-web-resources-cdn --no-wasm-dry-run --target test/live_preview_chrome.dart
   flutter test --no-pub test/live_preview_chromium.dart

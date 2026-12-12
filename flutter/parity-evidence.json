@@ -9022,6 +9022,24 @@
     ],
     "sourceSha256": "02a8e1274db8e5379be421bad0dbbc266c4505ff5594f84bad4609c09b6c5850"
   },
+  "@molecule/app-inline-style-dom": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/inline_style.dart",
+      "packages/molecule_providers/lib/web_style.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/inline_style_test.dart",
+        "case": "Inline styles preserve custom properties, unitless numbers, spacing and escaped image URLs"
+      },
+      {
+        "path": "packages/molecule_providers/test/inline_style_test.dart",
+        "case": "Inline styles release owned declarations and preserve external edits and invalid writes"
+      }
+    ],
+    "sourceSha256": "f3f9465f4fdea1c365e2d7621ab85575166257abf7d72edbd1480dff7a787bd4"
+  },
   "@molecule/app-integration-card-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
@@ -14178,6 +14196,20 @@
     ],
     "sourceSha256": "4710289d24adda01b3e911b52e748ade19593fefd52ccd948c7f228f6e1f046a"
   },
+  "@molecule/app-overlay-dom": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_providers/lib/src/overlay_geometry.dart",
+      "packages/molecule_providers/lib/web_overlay.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/overlay_geometry_test.dart",
+        "case": "Overlay flips on the main axis, clamps oversized surfaces and adds scroll after collision resolution"
+      }
+    ],
+    "sourceSha256": "6bb37d71ea9ce989e7aaf24cc93cef483242a0c1a9a412d02910d41576ca09a0"
+  },
   "@molecule/app-page-chrome-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
@@ -14604,6 +14636,24 @@
       }
     ],
     "sourceSha256": "ff51dcc2f3caaffcf8af9c003efb693032b6b0c24f74fa9e084340ebe0e49095"
+  },
+  "@molecule/app-pointer-events-dom": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_providers/lib/src/pointer_samples.dart",
+      "packages/molecule_providers/lib/web_pointer.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/pointer_samples_test.dart",
+        "case": "Pointer hover ignores touch compatibility events and wheel samples reject invalid units and coordinates"
+      },
+      {
+        "path": "packages/molecule_providers/test/pointer_samples_test.dart",
+        "case": "Pointer pinch rebases when a third contact replaces a finger and hands off exactly once"
+      }
+    ],
+    "sourceSha256": "18521448481876b8bfd5ee8e7d920bda6fb7b10e3be08bd011e69a179395a22e"
   },
   "@molecule/app-presence-indicator-angular": {
     "status": "verified",
