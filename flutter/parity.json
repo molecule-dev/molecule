@@ -6720,35 +6720,110 @@
       "source": "packages/app/features/feature-graph-view-angular",
       "sourceSha256": "f7cd024e0489157f20afc36ddddcfb2ad1a359dc89740abea8a548819d7df109",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/graph.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/graph_test.dart",
+          "case": "graph seeded forces reproduce the upstream weighted layout and skip invalid springs"
+        },
+        {
+          "path": "packages/molecule_features/test/graph_test.dart",
+          "case": "graph circular and grid layouts center coordinates and handle empty bounds"
+        },
+        {
+          "path": "packages/molecule_features/test/graph_test.dart",
+          "case": "graph renders custom nodes and valid edges, supports click and keyboard and labels selection"
+        }
+      ]
     },
     "@molecule/app-feature-graph-view-react": {
       "group": "features",
       "source": "packages/app/features/graph-view-react",
       "sourceSha256": "ef1344d5e77eaabaf5c5316d56bf546e9af97172258cc1082542046751f7519d",
       "version": "5.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/graph.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/graph_test.dart",
+          "case": "graph seeded forces reproduce the upstream weighted layout and skip invalid springs"
+        },
+        {
+          "path": "packages/molecule_features/test/graph_test.dart",
+          "case": "graph circular and grid layouts center coordinates and handle empty bounds"
+        },
+        {
+          "path": "packages/molecule_features/test/graph_test.dart",
+          "case": "graph renders custom nodes and valid edges, supports click and keyboard and labels selection"
+        }
+      ]
     },
     "@molecule/app-feature-graph-view-solid": {
       "group": "features",
       "source": "packages/app/features/feature-graph-view-solid",
       "sourceSha256": "80bdee1b16461a6bfc6a5db78fdbf1b143f104c308e1ee5134f916f5fc2a80f0",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/graph.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/graph_test.dart",
+          "case": "graph seeded forces reproduce the upstream weighted layout and skip invalid springs"
+        },
+        {
+          "path": "packages/molecule_features/test/graph_test.dart",
+          "case": "graph circular and grid layouts center coordinates and handle empty bounds"
+        },
+        {
+          "path": "packages/molecule_features/test/graph_test.dart",
+          "case": "graph renders custom nodes and valid edges, supports click and keyboard and labels selection"
+        }
+      ]
     },
     "@molecule/app-feature-graph-view-svelte": {
       "group": "features",
       "source": "packages/app/features/feature-graph-view-svelte",
       "sourceSha256": "b49ff9173958a4dc7ea6aaff74a5d1b6d227947454da4e19bb579431697529f9",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/graph.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/graph_test.dart",
+          "case": "graph seeded forces reproduce the upstream weighted layout and skip invalid springs"
+        },
+        {
+          "path": "packages/molecule_features/test/graph_test.dart",
+          "case": "graph circular and grid layouts center coordinates and handle empty bounds"
+        },
+        {
+          "path": "packages/molecule_features/test/graph_test.dart",
+          "case": "graph renders custom nodes and valid edges, supports click and keyboard and labels selection"
+        }
+      ]
     },
     "@molecule/app-feature-graph-view-vue": {
       "group": "features",
       "source": "packages/app/features/feature-graph-view-vue",
       "sourceSha256": "bc6f6b9fe33326283cdeab20cc514e80ce49d89501007ce425a058a5a56eb379",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/graph.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/graph_test.dart",
+          "case": "graph seeded forces reproduce the upstream weighted layout and skip invalid springs"
+        },
+        {
+          "path": "packages/molecule_features/test/graph_test.dart",
+          "case": "graph circular and grid layouts center coordinates and handle empty bounds"
+        },
+        {
+          "path": "packages/molecule_features/test/graph_test.dart",
+          "case": "graph renders custom nodes and valid edges, supports click and keyboard and labels selection"
+        }
+      ]
     },
     "@molecule/app-feature-image-canvas-angular": {
       "group": "features",
@@ -9540,7 +9615,22 @@
       "source": "packages/app/core/image-crop",
       "sourceSha256": "4f929380ea7d92a25e049c4ec1e3c15ab231044ea3ceb5a2712ddf2b68348092",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/crop.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/crop_test.dart",
+          "case": "crop exports source pixels, circular alpha, dimensions and background fill"
+        },
+        {
+          "path": "packages/molecule_features/test/crop_test.dart",
+          "case": "crop transforms flipped output, clamps aspect and size, resets and rejects invalid ratios"
+        },
+        {
+          "path": "packages/molecule_features/test/crop_test.dart",
+          "case": "crop surface maps a drag into source coordinates and preserves bounds"
+        }
+      ]
     },
     "@molecule/app-image-crop-cropperjs": {
       "group": "bonds",
@@ -9568,35 +9658,110 @@
       "source": "packages/app/features/image-gallery-editor-angular",
       "sourceSha256": "f0f9330f7388fbcc5e3c686d19827d4243d712c851a41f86ae3808c79219f6a7",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/gallery_editor.dart",
+        "packages/molecule_features/lib/src/dropzone.dart",
+        "packages/molecule_features/lib/src/upload.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/gallery_editor_test.dart",
+          "case": "gallery editor fills the requested slot, confirms deletion and limits multi-image imports"
+        },
+        {
+          "path": "packages/molecule_features/test/gallery_editor_test.dart",
+          "case": "gallery editor protects parent changes during asynchronous uploads and reports upload failures"
+        }
+      ]
     },
     "@molecule/app-image-gallery-editor-react": {
       "group": "features",
       "source": "packages/app/features/image-gallery-editor-react",
       "sourceSha256": "82a4f260d2b395e9d5c6af0416f0b36d3d0e0dc6356647bf9873a09f7aa7d14f",
       "version": "5.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/gallery_editor.dart",
+        "packages/molecule_features/lib/src/dropzone.dart",
+        "packages/molecule_features/lib/src/upload.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/gallery_editor_test.dart",
+          "case": "gallery editor fills the requested slot, confirms deletion and limits multi-image imports"
+        },
+        {
+          "path": "packages/molecule_features/test/gallery_editor_test.dart",
+          "case": "gallery editor protects parent changes during asynchronous uploads and reports upload failures"
+        }
+      ]
     },
     "@molecule/app-image-gallery-editor-solid": {
       "group": "features",
       "source": "packages/app/features/image-gallery-editor-solid",
       "sourceSha256": "4a020be3491ead1fdb4ec89e120828719eda2613aab7a6f5be438694a278ef0f",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/gallery_editor.dart",
+        "packages/molecule_features/lib/src/dropzone.dart",
+        "packages/molecule_features/lib/src/upload.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/gallery_editor_test.dart",
+          "case": "gallery editor fills the requested slot, confirms deletion and limits multi-image imports"
+        },
+        {
+          "path": "packages/molecule_features/test/gallery_editor_test.dart",
+          "case": "gallery editor protects parent changes during asynchronous uploads and reports upload failures"
+        }
+      ]
     },
     "@molecule/app-image-gallery-editor-svelte": {
       "group": "features",
       "source": "packages/app/features/image-gallery-editor-svelte",
       "sourceSha256": "395ae6547c50bb333609b544f83ca9641a790d7adde22cae7ab346bb28f23564",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/gallery_editor.dart",
+        "packages/molecule_features/lib/src/dropzone.dart",
+        "packages/molecule_features/lib/src/upload.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/gallery_editor_test.dart",
+          "case": "gallery editor fills the requested slot, confirms deletion and limits multi-image imports"
+        },
+        {
+          "path": "packages/molecule_features/test/gallery_editor_test.dart",
+          "case": "gallery editor protects parent changes during asynchronous uploads and reports upload failures"
+        }
+      ]
     },
     "@molecule/app-image-gallery-editor-vue": {
       "group": "features",
       "source": "packages/app/features/image-gallery-editor-vue",
       "sourceSha256": "699f9a643d91e5a0dcac047538cff0e1cc10c95a0ecb4670323fc303c687ef9d",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/gallery_editor.dart",
+        "packages/molecule_features/lib/src/dropzone.dart",
+        "packages/molecule_features/lib/src/upload.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/gallery_editor_test.dart",
+          "case": "gallery editor fills the requested slot, confirms deletion and limits multi-image imports"
+        },
+        {
+          "path": "packages/molecule_features/test/gallery_editor_test.dart",
+          "case": "gallery editor protects parent changes during asynchronous uploads and reports upload failures"
+        }
+      ]
     },
     "@molecule/app-image-gallery-react": {
       "group": "features",

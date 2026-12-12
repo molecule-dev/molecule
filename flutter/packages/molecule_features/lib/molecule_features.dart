@@ -38,3 +38,6 @@ export 'src/sheet.dart';
 export 'src/animation_canvas.dart';
 export 'src/viewport.dart';
 export 'src/whiteboard.dart';
+export 'src/graph.dart';
+export 'src/gallery_editor.dart';
+export 'src/crop.dart';
