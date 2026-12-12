@@ -84,3 +84,76 @@ class SystemClipboard extends ClipboardProvider {
     if (await Clipboard.hasStrings()) 'text/plain',
   };
 }
+
+typedef ClipboardChange = ({bool hasContent, Set<String> types});
+
+/// Text-only system fallback for hosts without native change events. Clipboard
+/// access is sensitive, so polling requires opt-in and stops on unsubscribe.
+class MobileClipboard extends SystemClipboard {
+  MobileClipboard({
+    this.pollForChanges = false,
+    this.pollInterval = const Duration(seconds: 1),
+    this.images,
+  }) {
+    if (pollInterval <= Duration.zero)
+      throw ArgumentError.value(pollInterval, 'pollInterval');
+  }
+  final bool pollForChanges;
+  final Duration pollInterval;
+  final ClipboardProvider? images;
+  @override
+  ClipboardCapabilities get capabilities => ClipboardCapabilities(
+    canRead: true,
+    canWrite: true,
+    canReadImage: images?.capabilities.canReadImage ?? false,
+    canWriteImage: images?.capabilities.canWriteImage ?? false,
+  );
+  @override
+  Future<void> write(ClipboardContent content) {
+    if (content.text != null || content.html != null)
+      return super.write(ClipboardContent(text: content.text ?? content.html));
+    if (content.image != null && capabilities.canWriteImage)
+      return images!.writeImage(content.image!, type: content.imageType);
+    return super.write(content);
+  }
+
+  @override
+  Future<void> writeHtml(String html, {String? fallbackText}) =>
+      writeText(html);
+  @override
+  Future<ClipboardContent> read({Set<String>? preferredTypes}) {
+    if (preferredTypes != null &&
+        !preferredTypes.contains('text/plain') &&
+        preferredTypes.any((t) => t.startsWith('image/')) &&
+        capabilities.canReadImage)
+      return images!.read(preferredTypes: preferredTypes);
+    return super.read(preferredTypes: preferredTypes);
+  }
+
+  @override
+  Future<Set<String>> getAvailableTypes() async => {
+    ...await super.getAvailableTypes(),
+    if (capabilities.canReadImage)
+      ...(await images!.getAvailableTypes()).where(
+        (t) => t.startsWith('image/'),
+      ),
+  };
+
+  Stream<ClipboardChange> get changes {
+    if (!pollForChanges) return const Stream.empty();
+    String last = '';
+    return Stream.periodic(pollInterval, (tick) => tick)
+        .asyncMap((_) => readText())
+        .where((text) {
+          if (text == last) return false;
+          last = text;
+          return true;
+        })
+        .map(
+          (text) => (
+            hasContent: text.isNotEmpty,
+            types: <String>{if (text.isNotEmpty) 'text/plain'},
+          ),
+        );
+  }
+}

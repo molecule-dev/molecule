@@ -276,3 +276,89 @@ class SplashController {
     }
   }
 }
+
+/// Holds the native launch screen until the application is ready. Construct
+/// before runApp. Once released, use FlutterSplash for later overlays.
+class LaunchSplash extends ChangeNotifier implements SplashScreenProvider {
+  LaunchSplash({bool preventAutoHide = true})
+    : _binding = WidgetsFlutterBinding.ensureInitialized() {
+    if (preventAutoHide) {
+      _hold();
+    } else {
+      _binding.addPostFrameCallback((_) {
+        if (!_held && !_closed && _visible) {
+          _visible = false;
+          notifyListeners();
+        }
+      });
+    }
+  }
+  final WidgetsBinding _binding;
+  bool _held = false, _closed = false, _visible = true, _animating = false;
+  @override
+  bool get visible => _visible;
+  @override
+  bool get showing => _visible && !_animating;
+  @override
+  bool get animating => _animating;
+  @override
+  SplashCapabilities get capabilities => (
+    supported: true,
+    spinnerSupported: false,
+    configurable: false,
+    dynamicBackground: false,
+  );
+  @override
+  SplashConfig get config => SplashConfig(autoHide: !_held);
+  @override
+  Duration get transition => Duration.zero;
+  @override
+  void configure(SplashConfig config) => throw UnsupportedError(
+    'Configure the launch screen in platform resources',
+  );
+  void _hold() {
+    if (_held) return;
+    _binding.deferFirstFrame();
+    _held = true;
+  }
+
+  void _release() {
+    if (!_held) return;
+    _binding.allowFirstFrame();
+    _held = false;
+  }
+
+  @override
+  Future<void> show({
+    bool? autoHide,
+    Duration? duration,
+    Duration? fadeIn,
+    Duration? fadeOut,
+  }) async {
+    if (!_visible || _closed || _animating)
+      throw StateError('Launch screen has already been released');
+    _hold();
+  }
+
+  @override
+  Future<void> hide({Duration? fadeOut}) async {
+    if (!_visible || _animating || _closed) return;
+    _animating = true;
+    notifyListeners();
+    try {
+      _release();
+      _visible = false;
+    } finally {
+      _animating = false;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _release();
+    _closed = true;
+    _visible = false;
+    super.dispose();
+  }
+}

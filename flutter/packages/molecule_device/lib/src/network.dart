@@ -10,6 +10,7 @@ import 'transitions.dart';
 class NetworkStatus {
   const NetworkStatus(
     this.type, {
+    bool? connected,
     this.isMetered,
     this.saveData,
     this.cellularGeneration,
@@ -17,13 +18,14 @@ class NetworkStatus {
     this.downlinkSpeed,
     this.uplinkSpeed,
     this.rtt,
-  });
+  }) : _connected = connected;
+  final bool? _connected;
   final ConnectionType type;
   final bool? isMetered, saveData, airplaneMode;
   final String? cellularGeneration;
   final double? downlinkSpeed, uplinkSpeed;
   final Duration? rtt;
-  bool get connected => type != ConnectionType.none;
+  bool get connected => _connected ?? type != ConnectionType.none;
   bool get suitableForLargeDownload =>
       connected &&
       isMetered != true &&
@@ -263,5 +265,79 @@ class NetworkQueue {
     _closed = true;
     _fail(StateError('Queue closed'));
     await _subscription.cancel();
+  }
+}
+
+typedef NetInfoSnapshot = Map<Object?, Object?>;
+
+/// Adapter for hybrid hosts exposing NetInfo snapshots and a broadcast event
+/// stream. Connectivity can change independently of the active transport.
+class NetInfoNetwork implements NetworkProvider {
+  NetInfoNetwork({
+    required this.fetch,
+    required Stream<NetInfoSnapshot> updates,
+    Uri? probe,
+    this.timeout = const Duration(seconds: 5),
+  }) : probe = probe ?? Uri.https('clients3.google.com', '/generate_204'),
+       changes = updates.map(decode) {
+    if (!updates.isBroadcast)
+      throw ArgumentError('NetInfo updates must be a broadcast stream');
+  }
+  final Future<NetInfoSnapshot> Function() fetch;
+  final Uri probe;
+  final Duration timeout;
+  @override
+  final Stream<NetworkStatus> changes;
+  Future<NetworkStatus>? _pending;
+  @override
+  Future<NetworkStatus> getStatus() =>
+      _pending ??= Future.sync(fetch).then(decode).whenComplete(() {
+        _pending = null;
+      });
+
+  static NetworkStatus decode(NetInfoSnapshot raw) {
+    final type =
+        ConnectionType.values.where((t) => t.name == raw['type']).firstOrNull ??
+        ConnectionType.unknown;
+    final details = raw['details'];
+    final data = details is NetInfoSnapshot
+        ? details
+        : const <Object?, Object?>{};
+    final generation = data['cellularGeneration'];
+    final expense = data['isConnectionExpensive'];
+    return NetworkStatus(
+      type,
+      connected: raw['isConnected'] == true,
+      isMetered: expense is bool ? expense : null,
+      cellularGeneration:
+          type != ConnectionType.cellular ||
+              generation == null ||
+              generation == ''
+          ? null
+          : const {'2g', '3g', '4g', '5g'}.contains(generation)
+          ? generation as String
+          : 'unknown',
+    );
+  }
+
+  @override
+  Future<NetworkCapabilities> getCapabilities() async => (
+    supported: true,
+    canDetectConnectionType: true,
+    canDetectCellularGeneration: true,
+    canDetectMetered: true,
+    canEstimateSpeed: false,
+  );
+  @override
+  Future<bool> checkConnectivity([Uri? url]) async {
+    final client = http.Client();
+    try {
+      final response = await client.head(url ?? probe).timeout(timeout);
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } on Exception {
+      return false;
+    } finally {
+      client.close();
+    }
   }
 }

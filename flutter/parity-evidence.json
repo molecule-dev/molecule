@@ -3926,6 +3926,17 @@
     ],
     "sourceSha256": "a586d6febe6c277886acd15141409179c6fa3bf9fb7bbc3cccf9a6ac03158e05"
   },
+  "@molecule/app-clipboard-react-native": {
+    "status": "partial",
+    "implementation": ["packages/molecule_device/lib/src/clipboard.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/mobile_clipboard_test.dart",
+        "case": "mobile clipboard polls only on request, suppresses duplicates and stops on cancellation"
+      }
+    ],
+    "sourceSha256": "1ec9559da20358c73d6ae892d0d3ccc47c1759a860260d1d11247d265c9c0904"
+  },
   "@molecule/app-clipboard-web": {
     "status": "partial",
     "implementation": [
@@ -15017,6 +15028,29 @@
     ],
     "sourceSha256": "51960721e379825ea19c9500b9617cfa27b637bcc6e70b1d51eec62fe8f9b255"
   },
+  "@molecule/app-network-react-native": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_device/lib/src/network.dart",
+      "packages/molecule_device/lib/src/transitions.dart",
+      "packages/molecule_device/lib/src/lifecycle.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/net_info_test.dart",
+        "case": "NetInfo preserves metering, unknown connection and cellular generation independently"
+      },
+      {
+        "path": "packages/molecule_device/test/net_info_test.dart",
+        "case": "NetInfo shares concurrent reads, buffers events during fetch and unsubscribes on last cancel"
+      },
+      {
+        "path": "packages/molecule_device/test/net_info_test.dart",
+        "case": "NetInfo probes with HEAD, rejects server errors and times out"
+      }
+    ],
+    "sourceSha256": "bfe0b04076dad7bfa7c1b5c3381203c6cea18052167c444946611d5c67fde639"
+  },
   "@molecule/app-newsletter-signup-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/outreach.dart"],
@@ -20571,6 +20605,21 @@
         "case": "Capacitor bridge resolves a host plugin, awaits JavaScript promises and decodes returned objects"
       }
     ]
+  },
+  "@molecule/app-splash-screen-react-native": {
+    "status": "partial",
+    "implementation": ["packages/molecule_device/lib/src/splash.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/launch_test.dart",
+        "case": "launch screen holds the first frame and releases only its own deferral"
+      },
+      {
+        "path": "packages/molecule_device/test/launch_test.dart",
+        "case": "launch screen auto hide follows first frame and disposal never strands rendering"
+      }
+    ],
+    "sourceSha256": "dbfc3635ba26038681eda1a6fd3030ddc03df37e33e860d3a5b6d2e733770cd1"
   },
   "@molecule/app-spreadsheet-grid-angular": {
     "status": "verified",
