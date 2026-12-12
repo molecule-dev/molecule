@@ -58,8 +58,9 @@ public class ResourceConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  PasswordEncoder passwordEncoder() {
-    return Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
+  PasswordEncoder passwordEncoder(Environment env) {
+    return new PasswordBonds(
+        env.getProperty("molecule.password", "bcrypt"), env.getProperty("SALT_ROUNDS"));
   }
 
   @Bean

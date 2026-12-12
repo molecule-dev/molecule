@@ -35,6 +35,7 @@ Inject `BondRegistry` and call `registry.require("clock", Clock.class)` from Jav
 | Spring property                          | Supported values                                                                      |
 | ---------------------------------------- | ------------------------------------------------------------------------------------- |
 | `molecule.database`                      | `sqlite` (default, `SQLITE_PATH`) or `postgresql` (`DATABASE_URL`)                    |
+| `molecule.password`                      | `bcrypt` (default, `SALT_ROUNDS`) or `scrypt` with bcrypt verification                |
 | `molecule.cache`                         | `memcached` or `redis`                                                                |
 | `molecule.queue`                         | `memory` or `rabbitmq`                                                                |
 | `molecule.secrets`                       | `env` or `doppler`                                                                    |

@@ -345,6 +345,31 @@
       }
     ]
   },
+  "@molecule/api-deploy-target": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DeployTargets.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelegation",
+        "path": "java/core/src/test/java/dev/molecule/AccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-emails": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Emails.java",
+      "java/core/src/main/java/dev/molecule/RequiredBond.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelegation",
+        "path": "java/core/src/test/java/dev/molecule/AccessTest.java"
+      }
+    ]
+  },
   "@molecule/api-emails-resend": {
     "status": "partial",
     "implementation": [
@@ -376,6 +401,20 @@
         "case": "sendGridScopes",
         "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
         "receipt": "java/evidence/vendor/sendGridScopes.json"
+      }
+    ]
+  },
+  "@molecule/api-external-auth": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/ExternalAuth.java",
+      "java/core/src/main/java/dev/molecule/RequiredBond.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelegation",
+        "path": "java/core/src/test/java/dev/molecule/AccessTest.java"
       }
     ]
   },
@@ -919,6 +958,45 @@
       }
     ]
   },
+  "@molecule/api-password": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Passwords.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHashes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/PasswordTest.java"
+      }
+    ]
+  },
+  "@molecule/api-password-bcrypt": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Passwords.java",
+      "java/spring-boot/src/main/java/dev/molecule/PasswordBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHashes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/PasswordTest.java"
+      }
+    ]
+  },
+  "@molecule/api-password-scrypt": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Passwords.java",
+      "java/spring-boot/src/main/java/dev/molecule/PasswordBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHashes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/PasswordTest.java"
+      }
+    ]
+  },
   "@molecule/api-queue-memory": {
     "status": "partial",
     "implementation": [
@@ -1019,6 +1097,20 @@
         "mode": "contract",
         "case": "reviewSchedules",
         "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-two-factor": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/TwoFactor.java",
+      "java/core/src/main/java/dev/molecule/RequiredBond.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelegation",
+        "path": "java/core/src/test/java/dev/molecule/AccessTest.java"
       }
     ]
   },

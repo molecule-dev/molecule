@@ -24,8 +24,24 @@ public final class RemoteBonds {
   public record Email(String from, String to, String subject, String text) {}
 
   @FunctionalInterface
-  public interface Emails {
+  public interface Emails extends dev.molecule.Emails.Transport {
     String sendMail(Email email) throws IOException;
+
+    @Override
+    default dev.molecule.Emails.Result sendMail(dev.molecule.Emails.Message message)
+        throws IOException {
+      if (message.to().size() != 1
+          || !message.cc().isEmpty()
+          || !message.bcc().isEmpty()
+          || message.replyTo() != null
+          || message.html() != null
+          || !message.attachments().isEmpty()
+          || message.text() == null)
+        throw new IOException("This transport requires a single plain-text recipient");
+      var to = message.to().getFirst().address();
+      var id = sendMail(new Email(message.from().address(), to, message.subject(), message.text()));
+      return new dev.molecule.Emails.Result(List.of(to), List.of(), id, null);
+    }
   }
 
   @FunctionalInterface

@@ -133,7 +133,9 @@ public class UserRoutes {
   private String validate(String password) {
     if (password.isEmpty()) return "passwordRequired";
     if (password.length() < 8) return "passwordTooShort";
-    if (password.length() > 1024) return "passwordTooLong";
+    if (password.length() > 1024
+        || (passwords instanceof Passwords.Provider bond && !bond.acceptsLength(password)))
+      return "passwordTooLong";
     return null;
   }
 
