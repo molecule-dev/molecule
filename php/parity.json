@@ -3117,7 +3117,16 @@
       "version": "1.0.3",
       "digest": "503e62314cfae0bf0c90358441d0a1aff7ca9b0e8316ed27bbbd6f37c56cb4d7",
       "dependencies": ["@molecule/api-geolocation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/geolocation-google/src/Providers/GoogleMaps.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MapsTest.php",
+          "case": "test_google"
+        }
+      ],
+      "composer": "molecule/api-geolocation-google"
     },
     "@molecule/api-geolocation-mapbox": {
       "group": "bonds",
@@ -3142,7 +3151,16 @@
       "version": "1.1.2",
       "digest": "afdac4c440e413fb75d2e1093d48a5e13febaa357a23b1f20f83eb6ce1016e12",
       "dependencies": ["@molecule/api-geolocation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/geolocation-molecule/src/Providers/HostedGeolocation.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MapsTest.php",
+          "case": "test_hosted"
+        }
+      ],
+      "composer": "molecule/api-geolocation-molecule"
     },
     "@molecule/api-geolocation-nominatim": {
       "group": "bonds",
@@ -5499,7 +5517,16 @@
       "version": "1.0.5",
       "digest": "5d899e6eb092f33266964817f69224fc463298e4661b5e6f89463b7239452708",
       "dependencies": ["@molecule/api-permissions"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/permissions-casbin/src/Providers/CasbinPermissions.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/RolesTest.php",
+          "case": "test_casbin"
+        }
+      ],
+      "composer": "molecule/api-permissions-casbin"
     },
     "@molecule/api-permissions-custom": {
       "group": "bonds",
@@ -5507,7 +5534,16 @@
       "version": "1.0.5",
       "digest": "897a00a854646aa74a169fcbf123c0bbdf8dad785d47e755e5ea6a1712f39503",
       "dependencies": ["@molecule/api-permissions"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/permissions-custom/src/Providers/CustomPermissions.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/RolesTest.php",
+          "case": "test_custom"
+        }
+      ],
+      "composer": "molecule/api-permissions-custom"
     },
     "@molecule/api-process-lifecycle": {
       "group": "core",
@@ -7346,7 +7382,16 @@
       "version": "1.0.2",
       "digest": "1fa3b450f49661038d4c1f223f48a7707b688d82a271c178d24fba7006d09d4a",
       "dependencies": ["@molecule/api-agent-transcript", "@molecule/api-text-provenance"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/text-provenance-overlap/src/Providers/Overlap.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/OverlapTest.php",
+          "case": "test_overlap"
+        }
+      ],
+      "composer": "molecule/api-text-provenance-overlap"
     },
     "@molecule/api-trash": {
       "group": "resources",

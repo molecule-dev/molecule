@@ -1184,6 +1184,16 @@
       }
     ]
   },
+  "@molecule/api-geolocation-google": {
+    "implementation": ["php/packages/geolocation-google/src/Providers/GoogleMaps.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MapsTest.php",
+        "case": "test_google"
+      }
+    ]
+  },
   "@molecule/api-geolocation-mapbox": {
     "implementation": ["php/packages/geolocation-mapbox/src/Providers/Mapbox.php"],
     "checks": [
@@ -1191,6 +1201,16 @@
         "mode": "contract",
         "path": "php/tests/PublicDataTest.php",
         "case": "test_mapbox"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-molecule": {
+    "implementation": ["php/packages/geolocation-molecule/src/Providers/HostedGeolocation.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MapsTest.php",
+        "case": "test_hosted"
       }
     ]
   },
@@ -2292,6 +2312,26 @@
       }
     ]
   },
+  "@molecule/api-permissions-casbin": {
+    "implementation": ["php/packages/permissions-casbin/src/Providers/CasbinPermissions.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/RolesTest.php",
+        "case": "test_casbin"
+      }
+    ]
+  },
+  "@molecule/api-permissions-custom": {
+    "implementation": ["php/packages/permissions-custom/src/Providers/CustomPermissions.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/RolesTest.php",
+        "case": "test_custom"
+      }
+    ]
+  },
   "@molecule/api-project-archive": {
     "implementation": ["php/packages/project-archive/src/Core/ProjectArchive.php"],
     "checks": [
@@ -2766,6 +2806,16 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-text-provenance\""
+      }
+    ]
+  },
+  "@molecule/api-text-provenance-overlap": {
+    "implementation": ["php/packages/text-provenance-overlap/src/Providers/Overlap.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/OverlapTest.php",
+        "case": "test_overlap"
       }
     ]
   },

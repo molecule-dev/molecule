@@ -10,6 +10,8 @@ use RuntimeException;
 
 abstract readonly class OsmClient
 {
+    protected const ?string SERVICE = null;
+
     /** @param array<string,mixed> $config */
     public function __construct(protected array $config = [], private ClientInterface $http = new Client) {}
 
@@ -22,7 +24,7 @@ abstract readonly class OsmClient
         $response = $this->http->request('GET', $base.'/'.$path.'?'.$query, ['headers' => $headers + ['Accept' => 'application/json'], 'timeout' => ($this->config['timeout'] ?? 10000) / 1000, 'http_errors' => false]);
         $status = $response->getStatusCode();
         if ($status < 200 || $status >= 300) {
-            throw new RuntimeException((new \ReflectionClass($this))->getShortName()." API request failed with status $status");
+            throw new RuntimeException((static::SERVICE ?? (new \ReflectionClass($this))->getShortName())." API request failed with status $status");
         }
 
         return json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);

@@ -156,6 +156,11 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-jwt-webcrypto' => ['jwt', new WebCryptoJwt(env('JWT_SECRET', ''), Jwt::expiresTime())],
 
                 '@molecule/api-external-auth-supabase' => ['external-auth', new Supabase(environment: static fn (string $key) => env($key))],
+                '@molecule/api-text-provenance-overlap' => ['text-provenance', new Overlap],
+                '@molecule/api-geolocation-google' => ['geolocation', new GoogleMaps(['apiKey' => env('GOOGLE_MAPS_API_KEY'), 'baseUrl' => env('GOOGLE_MAPS_BASE_URL')])],
+                '@molecule/api-geolocation-molecule' => ['geolocation', new HostedGeolocation(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-permissions-custom' => ['permissions', new CustomPermissions],
+                '@molecule/api-permissions-casbin' => ['permissions', new CasbinPermissions],
                 '@molecule/api-geolocation-photon' => ['geolocation', new Photon(['baseUrl' => env('PHOTON_BASE_URL'), 'language' => env('PHOTON_LANG')])],
                 '@molecule/api-geolocation-nominatim' => ['geolocation', new Nominatim(['baseUrl' => env('NOMINATIM_BASE_URL'), 'email' => env('NOMINATIM_EMAIL'), 'userAgent' => env('NOMINATIM_USER_AGENT', 'molecule-app')])],
                 '@molecule/api-geolocation-mapbox' => ['geolocation', new Mapbox(new Client, env('MAPBOX_ACCESS_TOKEN', ''))],
