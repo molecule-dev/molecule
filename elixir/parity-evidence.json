@@ -1,11 +1,16 @@
 {
   "@molecule/api-bond": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["elixir/apps/molecule_core/lib/bond.ex"],
     "checks": [
       {
         "mode": "contract",
         "case": "singleton and named operations match published api-bond",
+        "path": "elixir/apps/molecule_core/test/molecule_core_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "expected providers, configuration and late-bound facades match npm",
         "path": "elixir/apps/molecule_core/test/molecule_core_test.exs"
       }
     ]
@@ -837,13 +842,18 @@
     ]
   },
   "@molecule/api-slug": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["elixir/apps/molecule_core/lib/slug.ex"],
     "checks": [
       {
         "mode": "contract",
         "case": "folding, boundaries and collision resolution match npm",
         "path": "elixir/apps/molecule_core/test/ranking_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "table collisions, excluded IDs, boundaries and retry limits match npm",
+        "path": "elixir/apps/molecule_core/test/slug_test.exs"
       }
     ]
   },

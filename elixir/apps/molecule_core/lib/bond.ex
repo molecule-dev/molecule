@@ -19,10 +19,70 @@ defmodule Molecule.Bond do
       true = :ets.insert_new(__MODULE__, {{type, nil}, {module, Keyword.fetch!(config, :name)}})
     end
 
-    {:ok, Keyword.get(opts, :strict, false)}
+    {:ok, %{strict: Keyword.get(opts, :strict, false), verbose: false, expected: []}}
   end
 
-  def configure(opts), do: GenServer.call(__MODULE__, {:strict, Keyword.fetch!(opts, :strict)})
+  def configure(opts) do
+    opts = Map.take(Map.new(opts), [:strict, :verbose])
+
+    unless Enum.all?(Map.values(opts), &is_boolean/1),
+      do: raise(ArgumentError, "expected boolean flags")
+
+    GenServer.call(__MODULE__, {:configure, opts})
+  end
+
+  def config, do: GenServer.call(__MODULE__, :config)
+  def expect(type) when is_binary(type), do: GenServer.call(__MODULE__, {:expect, type})
+  def unexpect(type) when is_binary(type), do: GenServer.call(__MODULE__, {:unexpect, type})
+
+  def validate! do
+    case GenServer.call(__MODULE__, :validate) do
+      [] -> :ok
+      problems -> raise ArgumentError, Enum.join(problems, " ")
+    end
+  end
+
+  def get_analytics do
+    Map.new([:identify, :track, :page], fn op ->
+      {op, fn event -> dispatch("analytics", op, [event], fn -> :ok end) end}
+    end)
+  end
+
+  @priorities ~w(trace debug info warn error silent)
+  def get_logger do
+    Map.new([:trace, :debug, :info, :warn, :error], fn level ->
+      {level,
+       fn args ->
+         dispatch("logger", level, List.wrap(args), fn -> console(level, List.wrap(args)) end)
+       end}
+    end)
+  end
+
+  defp dispatch(type, op, args, fallback) do
+    case get(type) do
+      nil -> fallback.()
+      {mod, opts} -> apply(mod, op, [opts | args])
+      mod when is_atom(mod) -> apply(mod, op, args)
+      callbacks -> apply(Map.fetch!(callbacks, op), args)
+    end
+  end
+
+  defp console(level, args) do
+    minimum = System.get_env("LOG_LEVEL", "info") |> String.downcase()
+    threshold = Enum.find_index(@priorities, &(&1 == minimum)) || 2
+
+    if Enum.find_index(@priorities, &(&1 == Atom.to_string(level))) >= threshold do
+      device = if level in [:warn, :error, :trace], do: :stderr, else: :stdio
+
+      IO.puts(
+        device,
+        Enum.map_join(args, " ", fn x -> if is_binary(x), do: x, else: inspect(x) end)
+      )
+    end
+
+    :ok
+  end
+
   def bond(type, provider), do: bond(type, nil, provider)
 
   def bond(type, name, provider) when is_binary(type) and (is_binary(name) or is_nil(name)) do
@@ -50,11 +110,11 @@ defmodule Molecule.Bond do
 
   def fetch!(type, name \\ nil) do
     case get(type, name) do
-      nil when is_nil(name) ->
+      v when v in [nil, false, 0, 0.0, ""] and is_nil(name) ->
         raise ArgumentError,
               "No '#{type}' provider bonded. Bond one first using bond('#{type}', provider)."
 
-      nil ->
+      v when v in [nil, false, 0, 0.0, ""] ->
         raise ArgumentError,
               "No '#{type}:#{name}' provider bonded. Bond one first using bond('#{type}', '#{name}', provider)."
 
@@ -68,32 +128,61 @@ defmodule Molecule.Bond do
   def reset, do: GenServer.call(__MODULE__, :reset)
 
   @impl true
-  def handle_call({:strict, value}, _, _) when is_boolean(value), do: {:reply, :ok, value}
+  def handle_call({:configure, opts}, _, state), do: {:reply, :ok, Map.merge(state, opts)}
+  def handle_call(:config, _, state), do: {:reply, Map.delete(state, :expected), state}
 
-  def handle_call({:put, {_, nil} = key, nil}, _, strict) do
-    :ets.delete(__MODULE__, key)
-    {:reply, :ok, strict}
+  def handle_call({:expect, type}, _, state),
+    do: {:reply, :ok, %{state | expected: Enum.uniq(state.expected ++ [type])}}
+
+  def handle_call({:unexpect, type}, _, state),
+    do: {:reply, :ok, %{state | expected: List.delete(state.expected, type)}}
+
+  def handle_call(:validate, _, state) do
+    {missing, named} =
+      state.expected |> Enum.reject(&bonded?/1) |> Enum.split_with(&(map_size(get_all(&1)) == 0))
+
+    problems = [
+      if(missing != [],
+        do:
+          "Missing required bond providers: #{Enum.join(missing, ", ")}. Wire them in setupBonds() before starting the server."
+      ),
+      if(named != [],
+        do:
+          "Bond types expected as singletons but bonded ONLY as named providers: " <>
+            "#{Enum.join(named, ", ")}. These ARE wired — the bug is the expectBond() " <>
+            "call in the core package for each type, which no setupBonds() wiring can " <>
+            "satisfy. Either drop that expectBond() (if the category is named and/or " <>
+            "optional) or have its setProvider promote a provider to the singleton."
+      )
+    ]
+
+    {:reply, Enum.reject(problems, &is_nil/1), state}
   end
 
-  def handle_call({:put, key, provider}, _, strict) do
+  def handle_call({:put, {_, nil} = key, nil}, _, state) do
+    :ets.delete(__MODULE__, key)
+    {:reply, :ok, state}
+  end
+
+  def handle_call({:put, key, provider}, _, state) do
     inserted =
-      if strict,
+      if state.strict,
         do: :ets.insert_new(__MODULE__, {key, provider}),
         else: :ets.insert(__MODULE__, {key, provider})
 
-    {:reply, if(inserted, do: :ok, else: :duplicate), strict}
+    {:reply, if(inserted, do: :ok, else: :duplicate), state}
   end
 
-  def handle_call({:delete, key}, _, strict),
-    do: {:reply, :ets.take(__MODULE__, key) != [], strict}
+  def handle_call({:delete, key}, _, state),
+    do: {:reply, :ets.take(__MODULE__, key) != [], state}
 
-  def handle_call({:clear, type}, _, strict) do
+  def handle_call({:clear, type}, _, state) do
     :ets.match_delete(__MODULE__, {{type, :_}, :_})
-    {:reply, :ok, strict}
+    {:reply, :ok, state}
   end
 
-  def handle_call(:reset, _, strict) do
+  def handle_call(:reset, _, state) do
     :ets.delete_all_objects(__MODULE__)
-    {:reply, :ok, strict}
+    {:reply, :ok, state}
   end
 end

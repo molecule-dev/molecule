@@ -12,8 +12,8 @@ defmodule Molecule.Slug do
     "ı" => "i"
   }
   def slugify(text, opts \\ %{}) do
-    separator = Map.get(opts, "separator", "-")
-    limit = Map.get(opts, "maxLength", 80)
+    separator = opts["separator"] || "-"
+    limit = opts["maxLength"] || 80
 
     slug =
       text
@@ -25,19 +25,28 @@ defmodule Molecule.Slug do
       |> Enum.join(separator)
 
     cut =
-      if units(slug) > limit do
-        prefix = truncate(slug, limit)
+      cond do
+        separator == "" ->
+          ""
 
-        case List.last(:binary.matches(prefix, separator)) do
-          nil ->
-            prefix
+        units(slug) > limit ->
+          prefix =
+            truncate(
+              slug,
+              if(trunc(limit) < 0, do: max(0, units(slug) + trunc(limit)), else: trunc(limit))
+            )
 
-          {index, _} ->
-            whole = binary_part(prefix, 0, index)
-            if units(whole) >= limit / 2, do: whole, else: prefix
-        end
-      else
-        slug
+          case List.last(:binary.matches(prefix, separator)) do
+            nil ->
+              if limit <= -2, do: truncate(prefix, units(prefix) - 1), else: prefix
+
+            {index, _} ->
+              whole = binary_part(prefix, 0, index)
+              if units(whole) >= limit / 2, do: whole, else: prefix
+          end
+
+        true ->
+          slug
       end
 
     String.replace_suffix(cut, separator, "")
@@ -58,11 +67,11 @@ defmodule Molecule.Slug do
   end
 
   def unique(text, taken, opts \\ %{}) do
-    separator = Map.get(opts, "separator", "-")
+    separator = opts["separator"] || "-"
 
     base =
       case slugify(text, opts) do
-        "" -> Map.get(opts, "fallback", "item")
+        "" -> if(opts["fallback"] in [nil, ""], do: "item", else: opts["fallback"])
         value -> value
       end
 
@@ -72,7 +81,7 @@ defmodule Molecule.Slug do
       else
         Stream.concat(
           [base],
-          Stream.map(2..Map.get(opts, "maxNumbered", 20)//1, fn n ->
+          Stream.map(2..trunc(opts["maxNumbered"] || 20)//1, fn n ->
             base <> separator <> Integer.to_string(n)
           end)
         )
@@ -82,6 +91,29 @@ defmodule Molecule.Slug do
 
     Enum.find(Stream.concat(candidates, random), &(not taken.(&1))) ||
       raise ArgumentError, ~s(No free slug for "#{base}": every candidate was reported taken)
+  end
+
+  def unique_in_table(table, column, text, opts \\ %{}) do
+    import Ecto.Query
+    repo = Molecule.Database.repo()
+
+    unique(
+      text,
+      fn slug ->
+        query =
+          from(row in table,
+            where: fragment("? = ?", identifier(^column), ^slug),
+            select: row.id,
+            limit: 1
+          )
+
+        case repo.one(query) do
+          nil -> false
+          id -> id != opts["excludeId"]
+        end
+      end,
+      opts
+    )
   end
 
   defp suffix,
