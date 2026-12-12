@@ -4842,5 +4842,21 @@
         "case": "published notification inbox authorization, pagination, read status, preferences and deletion"
       }
     ]
+  },
+  "@molecule/api-resource-device": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/devices.ex",
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_web/lib/device_controller.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published device inventory, named reuse, subscription validation, push keys and revocation",
+        "path": "elixir/apps/molecule_web/test/device_test.exs"
+      }
+    ]
   }
 }

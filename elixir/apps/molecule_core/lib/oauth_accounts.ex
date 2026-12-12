@@ -60,6 +60,8 @@ defmodule Molecule.Accounts.OAuth do
 
       existing = email && repo().get_by(User, email: email)
 
+      claimed = is_nil(user) and not is_nil(existing) and verified and !existing.email_verified
+
       user =
         cond do
           user && (user.oauth_id != p.oauthId or user.oauth_server != p.oauthServer) ->
@@ -150,8 +152,13 @@ defmodule Molecule.Accounts.OAuth do
             end
         end
 
-      Molecule.Accounts.open(user)
+      {Molecule.Accounts.open(user), claimed}
     end)
+    |> case do
+      {:ok, {session, true}} -> Molecule.Devices.notify_after_commit({:ok, session})
+      {:ok, {session, false}} -> {:ok, session}
+      error -> error
+    end
   end
 
   defp nonempty(v) when is_binary(v) and v != "", do: v

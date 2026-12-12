@@ -318,6 +318,7 @@ defmodule MoleculeWeb.RealtimeController do
     attrs = %{
       auth: conn.query_params,
       headers: Map.new(conn.req_headers),
+      deviceId: conn.assigns.device.id,
       userId: conn.assigns.user.id
     }
 
@@ -337,7 +338,11 @@ end
 defmodule MoleculeWeb.Realtime do
   @behaviour WebSock
   @impl true
-  def init({mod, server, attrs, meta}), do: {:ok, {mod, server, attrs, mod.connect(server, meta)}}
+  def init({mod, server, attrs, meta}) do
+    if attrs[:deviceId], do: Molecule.Devices.watch(attrs.deviceId)
+    {:ok, {mod, server, attrs, mod.connect(server, meta)}}
+  end
+
   @impl true
   def handle_in({data, _}, {mod, server, attrs, id} = state) do
     case Jason.decode(data) do
@@ -351,6 +356,10 @@ defmodule MoleculeWeb.Realtime do
   @impl true
   def handle_info({:frame, event, data}, state),
     do: {:push, {:text, Jason.encode!(%{event: event, data: data})}, state}
+
+  def handle_info({:recheck_device, device}, state) do
+    if Molecule.Devices.exists?(device), do: {:ok, state}, else: {:stop, :normal, state}
+  end
 
   def handle_info(:close, state), do: {:stop, :normal, state}
   @impl true

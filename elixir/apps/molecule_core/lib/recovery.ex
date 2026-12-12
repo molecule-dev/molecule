@@ -131,5 +131,6 @@ defmodule Molecule.Accounts.Recovery do
           repo().rollback({401, "invalidToken"})
       end
     end)
+    |> Molecule.Devices.notify_after_commit()
   end
 end

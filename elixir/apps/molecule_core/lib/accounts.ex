@@ -27,6 +27,12 @@ defmodule Molecule.Accounts.Device do
   use Ecto.Schema
   @primary_key {:id, :string, autogenerate: false}
   schema "molecule_devices" do
+    field(:name, :string)
+    field(:created_at, :string)
+    field(:updated_at, :string)
+    field(:push_platform, :string)
+    field(:push_subscription, :map)
+    field(:has_push_subscription, :boolean)
     field(:user_id, :string)
   end
 end
@@ -83,7 +89,7 @@ defmodule Molecule.Accounts do
 
       repo().transaction(fn ->
         case repo().insert(changeset) do
-          {:ok, user} -> open(user)
+          {:ok, user} -> open(user, attrs["deviceName"])
           {:error, _} -> repo().rollback({403, "emailAlreadyRegistered"})
         end
       end)
@@ -124,7 +130,7 @@ defmodule Molecule.Accounts do
 
       Password.compare(attrs["password"], user.password_hash) ->
         with :ok <- Molecule.Accounts.Factors.authenticate(user, attrs["twoFactorToken"]),
-             do: password_session(user)
+             do: password_session(user, attrs["deviceName"])
 
       true ->
         {:error, {403, "invalidCredentials"}}
@@ -133,13 +139,13 @@ defmodule Molecule.Accounts do
 
   # Credential checks can race an OAuth claim or password reset. Recheck under
   # the user row lock so revocation cannot leave a newly issued stale session.
-  defp password_session(user) do
+  defp password_session(user, name) do
     repo().transaction(fn ->
       current = repo().get(locked_users(), user.id)
 
       if current && current.password_hash == user.password_hash &&
            current.active_factor == user.active_factor,
-         do: open(current),
+         do: open(current, name),
          else: repo().rollback({403, "invalidCredentials"})
     end)
   end
@@ -152,9 +158,15 @@ defmodule Molecule.Accounts do
   end
 
   @doc false
-  def open(user) do
-    device = repo().insert!(%Device{id: Ecto.UUID.generate(), user_id: user.id})
-    {public(user), Session.issue(user.id, device.id)}
+  def open(user, name \\ nil) do
+    # Anonymous browsers must not share revocation state simply because both omitted a name.
+    id =
+      if is_binary(name) and name != "",
+        do: Molecule.Devices.create_or_update(user.id, name),
+        else: Molecule.Devices.register(user.id, "Unknown")
+
+    unless id, do: repo().rollback({400, "badRequest"})
+    {public(user), Session.issue(user.id, id)}
   end
 
   def authenticate(token) do
@@ -180,6 +192,7 @@ defmodule Molecule.Accounts do
         {:error, {404, "notFound"}}
 
       {1, _} ->
+        Molecule.Devices.revoked(nil)
         track_deletion(id)
         {:ok, %{id: id}}
     end
@@ -191,7 +204,11 @@ defmodule Molecule.Accounts do
     _ -> :ok
   end
 
-  def logout(device), do: repo().delete_all(from(d in Device, where: d.id == ^device.id))
+  def logout(device) do
+    result = repo().delete_all(from(d in Device, where: d.id == ^device.id))
+    Molecule.Devices.revoked(device.id)
+    result
+  end
 
   def update(user, %{"name" => name}) when is_binary(name) do
     user
@@ -229,6 +246,7 @@ defmodule Molecule.Accounts do
                 repo().rollback({403, "currentPasswordIncorrect"})
             end
           end)
+          |> Molecule.Devices.notify_after_commit()
       end
     end
   end

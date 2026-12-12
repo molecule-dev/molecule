@@ -6616,7 +6616,20 @@
         "@molecule/api-locales-device",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published device inventory, named reuse, subscription validation, push keys and revocation",
+          "path": "elixir/apps/molecule_web/test/device_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/devices.ex",
+        "elixir/apps/molecule_core/lib/resource.ex",
+        "elixir/apps/molecule_web/lib/device_controller.ex",
+        "elixir/apps/molecule_web/lib/router.ex"
+      ]
     },
     "@molecule/api-resource-device-auth-token": {
       "group": "resources",

@@ -28,6 +28,7 @@ defmodule MoleculeWeb.Router do
 
   scope "/api", MoleculeWeb do
     pipe_through(:api)
+    get("/devices/push/public-key", DeviceController, :public_key)
     post("/users", AccountController, :register)
     post("/users/forgot-password", AccountController, :forgot)
     post("/users/reset-password", AccountController, :reset)
@@ -52,6 +53,10 @@ defmodule MoleculeWeb.Router do
     delete("/:resourceType/:resourceId/reactions", ReactionController, :del)
     get("/me/notification-preferences", PreferencesController, :get)
     put("/me/notification-preferences", PreferencesController, :update)
+    get("/devices", DeviceController, :list)
+    get("/devices/:id", DeviceController, :read)
+    patch("/devices/:id", DeviceController, :update)
+    delete("/devices/:id", DeviceController, :delete)
     post("/tags", TagController, :create)
     patch("/tags/:id", TagController, :update)
     delete("/tags/:id", TagController, :del)

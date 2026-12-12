@@ -43,11 +43,11 @@ defmodule MoleculeCore.Application do
     result =
       Supervisor.start_link(
         Molecule.Database.children() ++
+          [{Finch, name: Molecule.ProxyAgent.Pools}, Molecule.ProxyAgent] ++
           children ++
           [
             registry,
-            {Finch, name: Molecule.ProxyAgent.Pools},
-            Molecule.ProxyAgent,
+            {Registry, keys: :duplicate, name: Molecule.Devices.Sockets},
             Supervisor.child_spec(
               {Molecule.I18n.Simple, [name: Molecule.I18n.Default, core: true]},
               id: Molecule.I18n.Default
@@ -57,6 +57,7 @@ defmodule MoleculeCore.Application do
             {Task.Supervisor, name: Molecule.Uptime.Tasks},
             {Task.Supervisor, name: Molecule.Webhook.Tasks},
             {Task.Supervisor, name: Molecule.Push.Tasks},
+            Molecule.Devices,
             Molecule.Realtime,
             Molecule.EmailTemplates,
             Molecule.Entitlements,
