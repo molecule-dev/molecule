@@ -2,6 +2,7 @@ PATH
   remote: .
   specs:
     molecule-api (0.1.0)
+      msgpack (~> 1.8)
       rack (~> 3.1)
 
 GEM
@@ -153,6 +154,7 @@ GEM
     marcel (1.2.1)
     mini_mime (1.1.5)
     minitest (5.27.0)
+    msgpack (1.8.7)
     mysql2 (0.5.7)
       bigdecimal
     net-imap (0.6.9)

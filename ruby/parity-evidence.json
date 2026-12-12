@@ -646,12 +646,32 @@
   },
   "@molecule/api-queue-redis": {
     "status": "partial",
-    "implementation": ["lib/molecule/providers/queue.rb"],
+    "implementation": [
+      "lib/molecule/providers/queue/redis.rb",
+      "lib/molecule/providers/queue/bull_mq.rb",
+      "lib/molecule/providers/queue/redis_worker.rb",
+      "lib/molecule/providers/queue/delivery.rb"
+    ],
     "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/redis_queue_test.rb",
+        "case": "RedisQueueTest#test_exchange"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/live/redis_queue_test.rb",
+        "case": "RedisQueueTest#test_node_worker"
+      },
       {
         "mode": "local-live",
         "path": "test/live/queue_test.rb",
         "case": "QueueTest#test_fifo"
+      },
+      {
+        "mode": "local-live",
+        "path": "test/live/redis_queue_test.rb",
+        "case": "RedisQueueTest#test_worker"
       }
     ]
   },

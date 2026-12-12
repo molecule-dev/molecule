@@ -25,7 +25,7 @@ module Molecule
 
       def initialize
         super
-        @messages = Queue.new
+        @messages = Thread::Queue.new
       end
 
       def deliver(from, to, subject, text)
