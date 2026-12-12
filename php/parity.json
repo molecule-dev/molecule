@@ -325,7 +325,8 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "unported",
+      "composer": "molecule/api-ai-anthropic"
     },
     "@molecule/api-ai-classification": {
       "group": "core",
@@ -1142,7 +1143,16 @@
       "version": "1.0.5",
       "digest": "63cb30f3b72d104ce2cf6e89b340f8981661feae62a5d2e231bf20cef413c0a4",
       "dependencies": ["@molecule/api-analytics"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/analytics-axiom/src/Providers/Axiom.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/AxiomTest.php",
+          "case": "test_ingest"
+        }
+      ],
+      "composer": "molecule/api-analytics-axiom"
     },
     "@molecule/api-analytics-http": {
       "group": "bonds",
@@ -1151,14 +1161,15 @@
       "digest": "2874af5d7d68ac6786f030be4b2ffa15792e01dcbbfc6c43cb537582de3bdf6b",
       "dependencies": ["@molecule/api-analytics"],
       "status": "verified",
-      "implementation": ["php/src/Providers/HttpAnalytics.php"],
+      "implementation": ["php/packages/analytics-http/src/Providers/HttpAnalytics.php"],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/TelemetryTest.php",
           "case": "test_published_logging_activity_and_http_events"
         }
-      ]
+      ],
+      "composer": "molecule/api-analytics-http"
     },
     "@molecule/api-analytics-mixpanel": {
       "group": "bonds",
@@ -1166,7 +1177,16 @@
       "version": "1.0.5",
       "digest": "bf6ae5a29ef98dca066e688c8c4b2ac9f438db549a0b00ed766ac6aa34683f7a",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/analytics-mixpanel/src/Providers/Mixpanel.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MixpanelTest.php",
+          "case": "test_events"
+        }
+      ],
+      "composer": "molecule/api-analytics-mixpanel"
     },
     "@molecule/api-analytics-posthog": {
       "group": "bonds",
@@ -2199,7 +2219,8 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "unported",
+      "composer": "molecule/api-emails-mailgun"
     },
     "@molecule/api-emails-resend": {
       "group": "bonds",
@@ -2225,7 +2246,8 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "unported",
+      "composer": "molecule/api-emails-sendgrid"
     },
     "@molecule/api-emails-sendmail": {
       "group": "bonds",
@@ -6723,14 +6745,18 @@
       "digest": "69eadc255f49fde57f9ebde5d200bd66d6932070810beec31b5dd77d80e41ab0",
       "dependencies": ["@molecule/api-weather"],
       "status": "verified",
-      "implementation": ["php/src/Weather/Forecast.php", "php/src/Weather/OpenMeteo.php"],
+      "implementation": [
+        "php/packages/weather/src/Weather/Forecast.php",
+        "php/packages/weather-open-meteo/src/Weather/OpenMeteo.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/WeatherTest.php",
           "case": "test_weather_forecasts with data set \"open-meteo\""
         }
-      ]
+      ],
+      "composer": "molecule/api-weather-open-meteo"
     },
     "@molecule/api-weather-openweather": {
       "group": "bonds",
@@ -6738,7 +6764,8 @@
       "version": "1.0.3",
       "digest": "c56c659b1a946cd733d41843eca39c79112042a81c9c0b2eaef07df9c8b0d750",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-weather"],
-      "status": "unported"
+      "status": "unported",
+      "composer": "molecule/api-weather-openweather"
     },
     "@molecule/api-web-content": {
       "group": "core",

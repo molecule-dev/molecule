@@ -261,13 +261,33 @@
       }
     ]
   },
+  "@molecule/api-analytics-axiom": {
+    "implementation": ["php/packages/analytics-axiom/src/Providers/Axiom.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AxiomTest.php",
+        "case": "test_ingest"
+      }
+    ]
+  },
   "@molecule/api-analytics-http": {
-    "implementation": ["php/src/Providers/HttpAnalytics.php"],
+    "implementation": ["php/packages/analytics-http/src/Providers/HttpAnalytics.php"],
     "checks": [
       {
         "mode": "contract",
         "path": "php/tests/TelemetryTest.php",
         "case": "test_published_logging_activity_and_http_events"
+      }
+    ]
+  },
+  "@molecule/api-analytics-mixpanel": {
+    "implementation": ["php/packages/analytics-mixpanel/src/Providers/Mixpanel.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MixpanelTest.php",
+        "case": "test_events"
       }
     ]
   },
@@ -1916,7 +1936,10 @@
     ]
   },
   "@molecule/api-weather-open-meteo": {
-    "implementation": ["php/src/Weather/Forecast.php", "php/src/Weather/OpenMeteo.php"],
+    "implementation": [
+      "php/packages/weather/src/Weather/Forecast.php",
+      "php/packages/weather-open-meteo/src/Weather/OpenMeteo.php"
+    ],
     "checks": [
       {
         "mode": "contract",

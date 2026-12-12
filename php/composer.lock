@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9dc9f7c17aede1e90560dcba6ffd86ca",
+    "content-hash": "b227bc6b7cebfc4be2ef8142f5748ae3",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -2449,6 +2449,37 @@
             }
         },
         {
+            "name": "molecule/api-ai-anthropic",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-anthropic",
+                "reference": "b0017fc8d2d718ab019b296e18a3562da4192e49"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/support": "^13.0",
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4",
+                "psr/http-message": "^2.0",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Anthropic Claude AI provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-classification",
             "version": "0.1.0",
             "dist": {
@@ -2824,6 +2855,93 @@
                 "Apache-2.0"
             ],
             "description": "Molecule analytics service",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-analytics-axiom",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/analytics-axiom",
+                "reference": "661d17f1a65226a18a5a79004c444915a2983754"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/http": "^13.0",
+                "molecule/api-analytics": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Axiom analytics provider for molecule.dev — batches tracked events into an Axiom dataset over the ingest API, never blocking the caller.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-analytics-http",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/analytics-http",
+                "reference": "cd057b9546dfe431e6e478fe2e3316454f4152d1"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/http": "^13.0",
+                "molecule/api-analytics": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Generic HTTP analytics provider — POSTs track/identify/page events to a configured first-party endpoint (built for mlcl/molecule-mcp telemetry).",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-analytics-mixpanel",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/analytics-mixpanel",
+                "reference": "785ecdbc26d018e2eb7edc7f69dfdd936747ecb4"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/http": "^13.0",
+                "molecule/api-analytics": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Mixpanel analytics provider for molecule.dev.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -3268,9 +3386,11 @@
             "dist": {
                 "type": "path",
                 "url": "packages/emails",
-                "reference": "723d695a82cbc92c045067e93c46df650a4da6df"
+                "reference": "0053f2eca2f21866b2b98cf9fe9c79419d812bc7"
             },
             "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/http": "^13.0",
                 "molecule/api-bond": "^0.1",
                 "php": "^8.4"
             },
@@ -3312,6 +3432,66 @@
                 "Apache-2.0"
             ],
             "description": "Email capture provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-emails-mailgun",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/emails-mailgun",
+                "reference": "91dbec94a37acbcebcf5bbb3d77eb9e636f8edf8"
+            },
+            "require": {
+                "egulias/email-validator": "^4.0",
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/http": "^13.0",
+                "molecule/api-emails": "^0.1",
+                "php": "^8.4",
+                "symfony/mime": "^7.4 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Mailgun email provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-emails-sendgrid",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/emails-sendgrid",
+                "reference": "8f9ae6d20339f7b4876f7c7985f0317e75cef2a6"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/http": "^13.0",
+                "molecule/api-emails": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "SendGrid email provider for molecule.dev.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -6151,9 +6331,10 @@
             "dist": {
                 "type": "path",
                 "url": "packages/weather",
-                "reference": "25323e8154ff76ad0f291e92174b707ee9af4362"
+                "reference": "59a08c9ec61e5ba785405f7804f0f20a07402cf6"
             },
             "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
                 "molecule/api-bond": "^0.1",
                 "php": "^8.4"
             },
@@ -6167,6 +6348,60 @@
                 "Apache-2.0"
             ],
             "description": "Provider-agnostic weather data interface (current observations, daily and hourly forecasts) with WMO 4677 codes and metric units.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-weather-open-meteo",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/weather-open-meteo",
+                "reference": "50e9ac651d1f1e902b2b733067bf597eb3ff3729"
+            },
+            "require": {
+                "molecule/api-weather": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Open-Meteo weather provider — keyless, free for non-commercial use, emits WMO 4677 codes natively.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-weather-openweather",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/weather-openweather",
+                "reference": "4c38bf910951ce4c1c535304e98e8df409f5de93"
+            },
+            "require": {
+                "molecule/api-weather": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "OpenWeather (One Call API 3.0) weather provider — paid-tier alternative to Open-Meteo with SLA. Maps OpenWeather condition codes onto WMO 4677 for cross-provider compatibility.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

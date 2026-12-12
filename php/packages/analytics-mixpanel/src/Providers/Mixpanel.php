@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Molecule\Providers;
 
+use Composer\InstalledVersions;
 use Illuminate\Http\Client\Factory;
 
 final readonly class Mixpanel implements Analytics
 {
-    public function __construct(private Factory $http, private ?string $token = null) {}
+    public function __construct(private Factory $http, #[\SensitiveParameter] private ?string $token = null, private ?string $groupType = null, private string $host = 'api.mixpanel.com', private string $protocol = 'https') {}
 
     /** @param array<string,mixed> $payload */
     private function send(string $path, array $payload): void
@@ -19,10 +20,12 @@ final readonly class Mixpanel implements Analytics
         }
         if ($path === 'track') {
             $payload['properties']['token'] = $token;
+            $payload['properties']['mp_lib'] = 'php';
+            $payload['properties']['$lib_version'] = InstalledVersions::getPrettyVersion('molecule/api-analytics-mixpanel');
         } else {
             $payload['$token'] = $token;
         }
-        $this->http->withoutRedirecting()->timeout(10)->post('https://api.mixpanel.com/'.$path, [$payload])->throw();
+        $this->http->withoutRedirecting()->timeout(10)->post($this->protocol.'://'.$this->host.'/'.$path, [$payload])->throw();
     }
 
     public function identify(array $user): void
@@ -53,7 +56,7 @@ final readonly class Mixpanel implements Analytics
 
     public function group(string $groupId, array $traits = []): void
     {
-        $this->send('groups', ['$group_key' => env('MIXPANEL_GROUP_TYPE', 'company'), '$group_id' => $groupId, '$set' => (object) $traits]);
+        $this->send('groups', ['$group_key' => $this->groupType ?? env('MIXPANEL_GROUP_TYPE', 'company'), '$group_id' => $groupId, '$set' => (object) $traits]);
     }
 
     public function flush(): void

@@ -173,7 +173,7 @@ final class ProviderTest extends TestCase
         $axiom->track($event);
         $http->assertNothingSent();
         $axiom->flush();
-        $http->assertSent(static fn (Request $request) => $request->url() === 'https://api.axiom.co/v1/datasets/test/ingest' && json_decode($request->body(), true, flags: JSON_THROW_ON_ERROR)[0]['event'] === 'order' && json_decode($request->body(), true, flags: JSON_THROW_ON_ERROR)[0]['_time'] === '2026-01-01T00:00:00.000Z');
+        $http->assertSent(static fn (Request $request) => $request->url() === 'https://api.axiom.co/v1/datasets/test/ingest' && $request->hasHeader('Content-Type', 'application/x-ndjson') && json_decode($request->body(), true, flags: JSON_THROW_ON_ERROR)['event'] === 'order' && json_decode($request->body(), true, flags: JSON_THROW_ON_ERROR)['_time'] === '2026-01-01T00:00:00.000Z');
         $mixpanel = new Mixpanel($http, 'example');
         $mixpanel->track($event);
         $http->assertSent(static fn (Request $request) => $request->url() === 'https://api.mixpanel.com/track' && json_decode($request->body(), true, flags: JSON_THROW_ON_ERROR)[0]['properties']['distinct_id'] === 'customer' && json_decode($request->body(), true, flags: JSON_THROW_ON_ERROR)[0]['properties']['items'] === 3);
