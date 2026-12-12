@@ -146,7 +146,15 @@
       "version": "1.0.2",
       "sourceSha256": "2fa93d193e70a9e43542bd5d8a3ff21cdb6a396b58be2312dda8b9a5c2321e44",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedReaders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Transcripts.cs", "csharp/Molecule.Core/Aider.cs"]
     },
     "@molecule/api-agent-transcript-autodetect": {
       "group": "bonds",
@@ -167,7 +175,22 @@
         "@molecule/api-agent-transcript-opencode",
         "@molecule/api-agent-transcript-pi"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedReaders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Transcripts.cs",
+        "csharp/Molecule.Core/Aider.cs",
+        "csharp/Molecule.Core/CodexReader.cs",
+        "csharp/Molecule.Core/EditorReaders.cs",
+        "csharp/Molecule.Core/SessionReaders.cs",
+        "csharp/Molecule.Core/CodeExportReader.cs"
+      ]
     },
     "@molecule/api-agent-transcript-claude-code": {
       "group": "bonds",
@@ -175,7 +198,18 @@
       "version": "1.0.2",
       "sourceSha256": "9ef8c1657794a2989f20e02ab70ca7bdc7963130a12d128f68a0faa0baa277cd",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedReaders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Transcripts.cs",
+        "csharp/Molecule.Core/CodeExportReader.cs"
+      ]
     },
     "@molecule/api-agent-transcript-cline": {
       "group": "bonds",
@@ -183,7 +217,19 @@
       "version": "1.0.3",
       "sourceSha256": "2f7e75f896d759c8c8ab5f6832b68f1cb264851fe6e1716c39ac67fc40e93245",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedReaders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Transcripts.cs",
+        "csharp/Molecule.Core/CodexReader.cs",
+        "csharp/Molecule.Core/EditorReaders.cs"
+      ]
     },
     "@molecule/api-agent-transcript-codex": {
       "group": "bonds",
@@ -191,7 +237,18 @@
       "version": "1.0.2",
       "sourceSha256": "09f9c6f702d75d4281a0327a9e1c03fea978e23e7b7344ec6238ff631eabba06",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedReaders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Transcripts.cs",
+        "csharp/Molecule.Core/CodexReader.cs"
+      ]
     },
     "@molecule/api-agent-transcript-copilot-chat": {
       "group": "bonds",
@@ -199,7 +256,18 @@
       "version": "1.0.2",
       "sourceSha256": "a39b082de109e14c59933ff4632fa8e442565ed33c832bc1343eeed01da96810",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedReaders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Transcripts.cs",
+        "csharp/Molecule.Core/EditorReaders.cs"
+      ]
     },
     "@molecule/api-agent-transcript-cursor": {
       "group": "bonds",
@@ -207,7 +275,15 @@
       "version": "1.0.2",
       "sourceSha256": "2973368e36f8420c405587c73d8e13f0adc2aa7ef2f50e9478af40fc5c4e8282",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedReaders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Transcripts.cs"]
     },
     "@molecule/api-agent-transcript-gemini-cli": {
       "group": "bonds",
@@ -215,7 +291,19 @@
       "version": "1.0.3",
       "sourceSha256": "dc5ebc83009bf2152b3a3cbe05959d8ef4cc75d51e0bfdf34ca89b6b6cbb0d8c",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedReaders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Transcripts.cs",
+        "csharp/Molecule.Core/EditorReaders.cs",
+        "csharp/Molecule.Core/SessionReaders.cs"
+      ]
     },
     "@molecule/api-agent-transcript-markdown-chat": {
       "group": "bonds",
@@ -223,7 +311,15 @@
       "version": "1.0.2",
       "sourceSha256": "620c7881b2469776e015dc3ee35288ec500ffc61e74837a1d6a04a57e9ba2885",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedReaders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Transcripts.cs"]
     },
     "@molecule/api-agent-transcript-molecule-ide": {
       "group": "bonds",
@@ -231,7 +327,15 @@
       "version": "1.0.2",
       "sourceSha256": "dca1f53a529ee7bbb409482574ea1cad5be2b41124d035ff7b3698622682a0d1",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedReaders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Transcripts.cs"]
     },
     "@molecule/api-agent-transcript-opencode": {
       "group": "bonds",
@@ -239,7 +343,19 @@
       "version": "1.0.2",
       "sourceSha256": "52bafa54707d7ee82ce9984879416834ba453bceba1b18341cf66244d6ba4a13",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedReaders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Transcripts.cs",
+        "csharp/Molecule.Core/CodexReader.cs",
+        "csharp/Molecule.Core/EditorReaders.cs"
+      ]
     },
     "@molecule/api-agent-transcript-pi": {
       "group": "bonds",
@@ -247,7 +363,19 @@
       "version": "1.0.2",
       "sourceSha256": "27e927ba8529af0924f1ce1f931dada2b757270b6907771291ed7338e1f3257b",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedReaders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Transcripts.cs",
+        "csharp/Molecule.Core/EditorReaders.cs",
+        "csharp/Molecule.Core/SessionReaders.cs"
+      ]
     },
     "@molecule/api-ai": {
       "group": "core",

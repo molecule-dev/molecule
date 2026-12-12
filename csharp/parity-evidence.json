@@ -73,6 +73,170 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-agent-transcript-aider": {
+    "checks": [
+      {
+        "case": "PublishedReaders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Transcripts.cs", "csharp/Molecule.Core/Aider.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-autodetect": {
+    "checks": [
+      {
+        "case": "PublishedReaders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Transcripts.cs",
+      "csharp/Molecule.Core/Aider.cs",
+      "csharp/Molecule.Core/CodexReader.cs",
+      "csharp/Molecule.Core/EditorReaders.cs",
+      "csharp/Molecule.Core/SessionReaders.cs",
+      "csharp/Molecule.Core/CodeExportReader.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-claude-code": {
+    "checks": [
+      {
+        "case": "PublishedReaders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Transcripts.cs",
+      "csharp/Molecule.Core/CodeExportReader.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-cline": {
+    "checks": [
+      {
+        "case": "PublishedReaders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Transcripts.cs",
+      "csharp/Molecule.Core/CodexReader.cs",
+      "csharp/Molecule.Core/EditorReaders.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-codex": {
+    "checks": [
+      {
+        "case": "PublishedReaders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Transcripts.cs",
+      "csharp/Molecule.Core/CodexReader.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-copilot-chat": {
+    "checks": [
+      {
+        "case": "PublishedReaders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Transcripts.cs",
+      "csharp/Molecule.Core/EditorReaders.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-cursor": {
+    "checks": [
+      {
+        "case": "PublishedReaders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Transcripts.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-gemini-cli": {
+    "checks": [
+      {
+        "case": "PublishedReaders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Transcripts.cs",
+      "csharp/Molecule.Core/EditorReaders.cs",
+      "csharp/Molecule.Core/SessionReaders.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-markdown-chat": {
+    "checks": [
+      {
+        "case": "PublishedReaders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Transcripts.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-molecule-ide": {
+    "checks": [
+      {
+        "case": "PublishedReaders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Transcripts.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-opencode": {
+    "checks": [
+      {
+        "case": "PublishedReaders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Transcripts.cs",
+      "csharp/Molecule.Core/CodexReader.cs",
+      "csharp/Molecule.Core/EditorReaders.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-pi": {
+    "checks": [
+      {
+        "case": "PublishedReaders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TranscriptTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Transcripts.cs",
+      "csharp/Molecule.Core/EditorReaders.cs",
+      "csharp/Molecule.Core/SessionReaders.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-ai": {
     "checks": [
       {

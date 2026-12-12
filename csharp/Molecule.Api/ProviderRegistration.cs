@@ -26,6 +26,12 @@ public static class ProviderRegistration
     });
     foreach (var package in packages)
     {
+      const string readerPrefix = "@molecule/api-agent-transcript-";
+      if (package.StartsWith(readerPrefix, StringComparison.Ordinal))
+      {
+        services.AddBond<Molecule.Core.Delegates.IAgentTranscriptProvider>("agent-transcript", new TranscriptReader(package[readerPrefix.Length..]));
+        continue;
+      }
       const string oauthPrefix = "@molecule/api-oauth-";
       if (package.StartsWith(oauthPrefix, StringComparison.Ordinal) && OAuthAuthorization.Supports(package[oauthPrefix.Length..]))
       {
