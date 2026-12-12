@@ -13,6 +13,15 @@ for (const [name, methods] of Object.entries(packages)) {
       'getProvider',
       'setProvider',
       'hasProvider',
+      ...(category === 'encryption'
+        ? [
+            'ENCRYPTED_STREAM_FORMAT',
+            'ENCRYPTION_STREAM_ERROR_NAME',
+            'EncryptionStreamError',
+            'isEncryptionStreamError',
+            'hasStreamEncryption',
+          ]
+        : []),
       ...(optional ? ['getOptionalProvider'] : []),
       ...new Set(methods.map((m) => m.name)),
     ].sort(),
@@ -38,6 +47,7 @@ for (const [name, methods] of Object.entries(packages)) {
         get:
           (_, key) =>
           (...actual) => {
+            if (key === 'registerHelper') actual[1] = actual[1]('one', 'two')
             recorded = [key, actual]
             return result
           },
@@ -48,6 +58,7 @@ for (const [name, methods] of Object.entries(packages)) {
     assert.equal(api.hasProvider(), true)
     assert.equal(api.getProvider(), provider)
     if (optional) assert.equal(api.getOptionalProvider(), provider)
+    if (method === 'registerHelper') args[1] = (...values) => values.join('-')
     const value = await api[method](...args)
     calls.push([...recorded, value])
     const failure = new Error(method)

@@ -6,6 +6,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = """
+templating encryption geolocation pdf
 agent-transcript audit compliance crypto-prices document-text drug-database
 equity-prices feature-flags flights fx-rates hotels media-streaming nutrition-database
 oauth-client permissions reporting screenshots search text-provenance travel weather
@@ -26,7 +27,7 @@ def mapped(value):
     if value.endswith(" | null"):
         return mapped(value[:-7]) + "?"
     return {"void":"void","boolean":"bool","string":"string","Buffer":"byte[]",
-            "ScheduledTask":"ScheduledTask","number":"double","CoinId":"string","CurrencyCode":"string",
+            "ScheduledTask":"ScheduledTask","TemplateHelper":"TemplateHelper","CompiledTemplate":"CompiledTemplate","number":"double","CoinId":"string","CurrencyCode":"string",
             "VsCurrency":"string","OfferId":"string","Date":"DateTimeOffset"}.get(value,"JsonElement")
 
 
@@ -54,6 +55,12 @@ def render(package):
     receiver = f"({guard})" if guard else "GetProvider()"
     if package == "two-factor":
         source = re.sub(r"=>\s*getProvider\(\)\.(\w+\([^)]*\))", r"=> { return getProvider().\1 }", source)
+    unsupported = {}
+    def capability(match):
+        method, error = match.groups()
+        unsupported[method] = error
+        return f"return getProvider().{method}("
+    source = re.sub(r"const provider = getProvider\(\)\s*if \(!provider\.(\w+)\) \{\s*throw new Error\(\s*t\('[^']+', undefined, \{\s*defaultValue: '([^']+)',\s*\}\),\s*\)\s*\}\s*return provider\.\1\(",capability,source)
     calls = re.findall(r"export const (\w+) = (?:async )?\(([^)]*)\): ([^\n]+?) => \{\s*(?:return )?getProvider\(\)\.(\w+)\(([^)]*)\)\s*\}",source)
     if not calls or len(calls)+3+int(optional) != len(re.findall(r"^export (?!type |interface )",source,re.M)):
         raise ValueError(f"{package} has a new export or non-delegating behavior")
@@ -64,12 +71,15 @@ def render(package):
             m = re.search(r"(?:^|,)\s*"+re.escape(arg)+r"(\??):\s*(.+?)(?=,\s*\w+\??:|,?\s*$)",params,re.S)
             default_object=m[2].strip().endswith(" = {}")
             typ = mapped(m[2].strip().removesuffix(" = {}"))
+            if package == "templating" and typ == "JsonElement" and arg == "options":
+                typ = "TemplateOptions"
             if default_object:
                 arguments[arguments.index(arg)] += " ?? JsonSerializer.SerializeToElement(new { })"
             parameters.append(f"{typ}? @{arg} = null" if m[1] or default_object else f"{typ} @{arg}")
         signature = ", ".join(parameters)
         passed = ", ".join("@"+arg for arg in arguments)
-        methods.append(f"  {mapped(result)} {pascal(target)}({signature});")
+        fallback = f" => throw new NotSupportedException({json.dumps(unsupported[target])})" if target in unsupported else ""
+        methods.append(f"  {mapped(result)} {pascal(target)}({signature}){fallback};")
         facade.extend([f'  [PublishedExport("{method}")]',f'  public {mapped(result)} {pascal(method)}({signature}) => {receiver}.{pascal(target)}({passed});'])
     flag = "" if required else ", false"
     return "\n".join([

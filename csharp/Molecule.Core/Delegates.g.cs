@@ -5,6 +5,112 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Molecule.Core.Delegates;
 
+public interface ITemplatingProvider
+{
+  Task<string> Render(string @template, JsonElement @data, TemplateOptions? @options = null);
+  Task<CompiledTemplate> Compile(string @template);
+  Task<string> RenderCompiled(CompiledTemplate @compiled, JsonElement @data);
+  void RegisterHelper(string @name, TemplateHelper @fn);
+  void RegisterPartial(string @name, string @template);
+}
+
+[PublishedPackage("@molecule/api-templating")]
+public sealed class TemplatingApi(Bonds registry) : ProviderFacade<ITemplatingProvider>(
+    registry, "templating", "Template provider not configured. Call setProvider() first.")
+{
+  [PublishedExport("render")]
+  public Task<string> Render(string @template, JsonElement @data, TemplateOptions? @options = null) => GetProvider().Render(@template, @data, @options);
+  [PublishedExport("compile")]
+  public Task<CompiledTemplate> Compile(string @template) => GetProvider().Compile(@template);
+  [PublishedExport("renderCompiled")]
+  public Task<string> RenderCompiled(CompiledTemplate @compiled, JsonElement @data) => GetProvider().RenderCompiled(@compiled, @data);
+  [PublishedExport("registerHelper")]
+  public void RegisterHelper(string @name, TemplateHelper @fn) => GetProvider().RegisterHelper(@name, @fn);
+  [PublishedExport("registerPartial")]
+  public void RegisterPartial(string @name, string @template) => GetProvider().RegisterPartial(@name, @template);
+}
+
+public interface IEncryptionProvider
+{
+  Task<string> Encrypt(string @plaintext, string? @context = null);
+  Task<string> Decrypt(string @ciphertext, string? @context = null);
+  Task<string> Hash(string @data);
+  Task<bool> Verify(string @data, string @hashed);
+  Task RotateKey(string @oldKey, string @newKey);
+}
+
+[PublishedPackage("@molecule/api-encryption")]
+public sealed class EncryptionApi(Bonds registry) : ProviderFacade<IEncryptionProvider>(
+    registry, "encryption", "Encryption provider not configured. Bond one first using bond('encryption', provider).")
+{
+  [PublishedExport("encrypt")]
+  public Task<string> Encrypt(string @plaintext, string? @context = null) => GetProvider().Encrypt(@plaintext, @context);
+  [PublishedExport("decrypt")]
+  public Task<string> Decrypt(string @ciphertext, string? @context = null) => GetProvider().Decrypt(@ciphertext, @context);
+  [PublishedExport("hash")]
+  public Task<string> Hash(string @data) => GetProvider().Hash(@data);
+  [PublishedExport("verify")]
+  public Task<bool> Verify(string @data, string @hashed) => GetProvider().Verify(@data, @hashed);
+  [PublishedExport("rotateKey")]
+  public Task RotateKey(string @oldKey, string @newKey) => GetProvider().RotateKey(@oldKey, @newKey);
+}
+
+public interface IGeolocationProvider
+{
+  Task<JsonElement[]> Geocode(string @address);
+  Task<JsonElement[]> ReverseGeocode(double @lat, double @lng);
+  double Distance(JsonElement @from, JsonElement @to, JsonElement? @unit = null);
+  Task<JsonElement[]> Autocomplete(string @query, JsonElement? @options = null) => throw new NotSupportedException("The bonded geolocation provider does not support autocomplete.");
+  Task<JsonElement> GetTimezone(double @lat, double @lng) => throw new NotSupportedException("The bonded geolocation provider does not support timezone lookups.");
+}
+
+[PublishedPackage("@molecule/api-geolocation")]
+public sealed class GeolocationApi(Bonds registry) : ProviderFacade<IGeolocationProvider>(
+    registry, "geolocation", "Geolocation provider not configured. Bond one first using bond('geolocation', provider).")
+{
+  [PublishedExport("geocode")]
+  public Task<JsonElement[]> Geocode(string @address) => GetProvider().Geocode(@address);
+  [PublishedExport("reverseGeocode")]
+  public Task<JsonElement[]> ReverseGeocode(double @lat, double @lng) => GetProvider().ReverseGeocode(@lat, @lng);
+  [PublishedExport("distance")]
+  public double Distance(JsonElement @from, JsonElement @to, JsonElement? @unit = null) => GetProvider().Distance(@from, @to, @unit);
+  [PublishedExport("autocomplete")]
+  public Task<JsonElement[]> Autocomplete(string @query, JsonElement? @options = null) => GetProvider().Autocomplete(@query, @options);
+  [PublishedExport("getTimezone")]
+  public Task<JsonElement> GetTimezone(double @lat, double @lng) => GetProvider().GetTimezone(@lat, @lng);
+}
+
+public interface IPdfProvider
+{
+  Task<byte[]> FromHTML(string @html, JsonElement? @options = null);
+  Task<byte[]> FromTemplate(string @template, JsonElement @data, JsonElement? @options = null);
+  Task<byte[]> Merge(byte[][] @pdfs);
+  Task<byte[]> AddWatermark(byte[] @pdf, string @text, JsonElement? @options = null);
+  Task<double> GetPageCount(byte[] @pdf);
+  Task<JsonElement> GetMetadata(byte[] @pdf) => throw new NotSupportedException("The bonded PDF provider does not support metadata extraction.");
+  Task<byte[][]> ToImages(byte[] @pdf, JsonElement? @options = null) => throw new NotSupportedException("The bonded PDF provider does not support rendering to images.");
+}
+
+[PublishedPackage("@molecule/api-pdf")]
+public sealed class PdfApi(Bonds registry) : ProviderFacade<IPdfProvider>(
+    registry, "pdf", "PDF provider not configured. Call setProvider() first.")
+{
+  [PublishedExport("fromHTML")]
+  public Task<byte[]> FromHTML(string @html, JsonElement? @options = null) => GetProvider().FromHTML(@html, @options);
+  [PublishedExport("fromTemplate")]
+  public Task<byte[]> FromTemplate(string @template, JsonElement @data, JsonElement? @options = null) => GetProvider().FromTemplate(@template, @data, @options);
+  [PublishedExport("merge")]
+  public Task<byte[]> Merge(byte[][] @pdfs) => GetProvider().Merge(@pdfs);
+  [PublishedExport("addWatermark")]
+  public Task<byte[]> AddWatermark(byte[] @pdf, string @text, JsonElement? @options = null) => GetProvider().AddWatermark(@pdf, @text, @options);
+  [PublishedExport("getPageCount")]
+  public Task<double> GetPageCount(byte[] @pdf) => GetProvider().GetPageCount(@pdf);
+  [PublishedExport("getMetadata")]
+  public Task<JsonElement> GetMetadata(byte[] @pdf) => GetProvider().GetMetadata(@pdf);
+  [PublishedExport("toImages")]
+  public Task<byte[][]> ToImages(byte[] @pdf, JsonElement? @options = null) => GetProvider().ToImages(@pdf, @options);
+}
+
 public interface IAgentTranscriptProvider
 {
   bool Detect(JsonElement @input);
@@ -809,6 +915,10 @@ internal static class FacadeRegistration
 {
   internal static void AddFacades(IServiceCollection services)
   {
+    services.AddSingleton<TemplatingApi>();
+    services.AddSingleton<EncryptionApi>();
+    services.AddSingleton<GeolocationApi>();
+    services.AddSingleton<PdfApi>();
     services.AddSingleton<AgentTranscriptApi>();
     services.AddSingleton<AuditApi>();
     services.AddSingleton<ComplianceApi>();

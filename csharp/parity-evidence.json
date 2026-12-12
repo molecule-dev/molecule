@@ -423,6 +423,17 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-breach-check": {
+    "checks": [
+      {
+        "case": "PublishedRangeProtocol",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/BreachTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/BreachCheck.cs"],
+    "status": "verified"
+  },
   "@molecule/api-cache": {
     "checks": [
       {
@@ -639,6 +650,26 @@
     "implementation": ["csharp/Molecule.Api/MailProviders.cs", "csharp/Molecule.Core/Emails.cs"],
     "status": "partial"
   },
+  "@molecule/api-encryption": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      },
+      {
+        "case": "PublishedOptionalCapabilities",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CapabilityTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs",
+      "csharp/Molecule.Core/ProviderTypes.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-equity-prices": {
     "checks": [
       {
@@ -720,6 +751,26 @@
     "implementation": [
       "csharp/Molecule.Core/Delegates.g.cs",
       "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-geolocation": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      },
+      {
+        "case": "PublishedOptionalCapabilities",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CapabilityTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs",
+      "csharp/Molecule.Core/ProviderTypes.cs"
     ],
     "status": "verified"
   },
@@ -1312,6 +1363,11 @@
         "case": "PublishedRequestCompletion",
         "mode": "contract",
         "path": "csharp/Molecule.Tests/TelemetryTests.cs"
+      },
+      {
+        "case": "ConsoleBondReceivesCompletedRequests",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TelemetryTests.cs"
       }
     ],
     "implementation": ["csharp/Molecule.Core/RequestTelemetry.cs", "csharp/Molecule.Core/Bonds.cs"],
@@ -1423,6 +1479,26 @@
       }
     ],
     "implementation": ["csharp/Molecule.Api/PasswordProviders.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-pdf": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      },
+      {
+        "case": "PublishedOptionalCapabilities",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CapabilityTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs",
+      "csharp/Molecule.Core/ProviderTypes.cs"
+    ],
     "status": "verified"
   },
   "@molecule/api-permissions": {
@@ -1634,6 +1710,17 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-semantic-search": {
+    "checks": [
+      {
+        "case": "PublishedChromaSearch",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/SemanticTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/SemanticSearch.cs", "csharp/Molecule.Core/Rag.cs"],
+    "status": "verified"
+  },
   "@molecule/api-shipping": {
     "checks": [
       {
@@ -1718,6 +1805,21 @@
       }
     ],
     "implementation": ["csharp/Molecule.Utilities/StagingState.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-templating": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs",
+      "csharp/Molecule.Core/ProviderTypes.cs"
+    ],
     "status": "verified"
   },
   "@molecule/api-text-provenance": {

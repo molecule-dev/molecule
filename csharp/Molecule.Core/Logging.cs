@@ -9,11 +9,18 @@ public interface ILogSink
 }
 public sealed class ConsoleLogger(Action<Severity, object?[]>? output = null) : ILogSink
 {
+  private sealed class ErrorConverter : System.Text.Json.Serialization.JsonConverter<Exception>
+  {
+    public override bool CanConvert(Type type) => typeof(Exception).IsAssignableFrom(type);
+    public override Exception Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) => throw new NotSupportedException();
+    public override void Write(Utf8JsonWriter writer, Exception error, JsonSerializerOptions options) => writer.WriteStringValue(error.Message);
+  }
+  private static readonly JsonSerializerOptions Settings = new(JsonSerializerDefaults.Web) { Converters = { new ErrorConverter() } };
   public void Write(Severity level, params object?[] args)
   {
     if (output != null) { output(level, args); return; }
     var writer = level is Severity.Warn or Severity.Error or Severity.Trace ? Console.Error : Console.Out;
-    writer.WriteLine(string.Join(" ", args.Select(a => a is string text ? text : JsonSerializer.Serialize(a, JsonSerializerOptions.Web))));
+    writer.WriteLine(string.Join(" ", args.Select(a => a is string text ? text : JsonSerializer.Serialize(a, Settings))));
     if (level == Severity.Trace) writer.WriteLine(Environment.StackTrace);
   }
 }

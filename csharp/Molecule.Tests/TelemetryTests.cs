@@ -18,11 +18,14 @@ public sealed class TelemetryTests
     public List<Func<Task>> Finished { get; } = [];
     public override void OnCompleted(Func<object, Task> callback, object state) => Finished.Add(() => callback(state));
   }
-  private sealed class Capture : IRequestLog, IAnalytics
+  private sealed class Capture : ILogSink, IAnalytics
   {
     public List<object[]> Trace { get; } = [];
-    public void Write(string level, string message, IReadOnlyDictionary<string, object> fields)
+    public void Write(Severity severity, params object?[] args)
     {
+      var level = severity.ToString().ToLowerInvariant();
+      var message = Assert.IsType<string>(args[0]);
+      var fields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object>>(args[1]);
       var record = new Dictionary<string, object>(fields);
       if (record.TryGetValue("error", out var error)) record["error"] = ((Exception)error).Message;
       Trace.Add([level, message, record]);
@@ -33,6 +36,28 @@ public sealed class TelemetryTests
       Trace.Add(["track", new { name, properties }]);
       return Task.CompletedTask;
     }
+  }
+
+  [Fact]
+  public async Task ConsoleBondReceivesCompletedRequests()
+  {
+    var registry = new Bonds([]);
+    var telemetry = new RequestTelemetry(registry, new Clock());
+    List<(Severity Level, object?[] Arguments)> calls = [];
+    registry.Bond("logger", new ConsoleLogger((level, args) => calls.Add((level, args))));
+    var context = new DefaultHttpContext();
+    var response = new Response();
+    context.Features.Set<IHttpResponseFeature>(response);
+    context.Request.Path = "/profile";
+    context.Request.Method = "GET";
+    await telemetry.CreateRequestLoggingMiddleware()(context, _ => Task.CompletedTask);
+    Assert.Empty(calls);
+    context.Response.StatusCode = 401;
+    await Assert.Single(response.Finished)();
+    var entry = Assert.Single(calls);
+    Assert.Equal(Severity.Warn, entry.Level);
+    Assert.Equal("http.request", entry.Arguments[0]);
+    Assert.Equal(401, Assert.IsAssignableFrom<IReadOnlyDictionary<string, object>>(entry.Arguments[1])["status"]);
   }
 
   [Fact]

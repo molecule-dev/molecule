@@ -32,6 +32,10 @@ public sealed class DelegationTests
   {
     type = Nullable.GetUnderlyingType(type) ?? type;
     if (type == typeof(Task) || type == typeof(void)) return null;
+    if (type == typeof(byte[][])) return new byte[][] { [1, 2], [4, 5] };
+    if (type == typeof(TemplateHelper)) return new TemplateHelper(values => string.Join("-", values));
+    if (type == typeof(TemplateOptions)) return new TemplateOptions(true);
+    if (type == typeof(CompiledTemplate)) return new CompiledTemplate("id", "original", index);
     if (type == typeof(ScheduledTask)) return new ScheduledTask("task", 500, () => Task.CompletedTask);
     if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>)) return Example(type.GenericTypeArguments[0], index);
     if (type == typeof(bool)) return true;
@@ -97,11 +101,18 @@ public sealed class DelegationTests
           Assert.Equal(true, has.Invoke(instance, null));
           var returned = await Call(method, instance, args);
           var target = provider.Called!;
+          var invocation = args.ToArray();
           if (args.FirstOrDefault() is ScheduledTask scheduled) Assert.Same(scheduled, provider.Arguments![0]);
+          if (args.LastOrDefault() is TemplateHelper helper)
+          {
+            Assert.Same(helper, provider.Arguments![1]);
+            provider.Arguments[1] = helper("one", "two");
+            args[1] = helper("one", "two");
+          }
           calls.Add(new object?[] { char.ToLowerInvariant(target[0]) + target[1..], provider.Arguments, returned });
           cases.Add(new { name, args = omit ? args.TakeWhile(a => a != null).ToArray() : args, result = provider.Result });
           provider.Failure = new InvalidOperationException(name);
-          var failure = await Assert.ThrowsAsync<TargetInvocationException>(() => Call(method, instance, args));
+          var failure = await Assert.ThrowsAsync<TargetInvocationException>(() => Call(method, instance, invocation));
           Assert.Same(provider.Failure, failure.InnerException);
           provider.Failure = null;
           Assert.True(registry.Unbond(package["@molecule/api-".Length..]));
@@ -113,7 +124,7 @@ public sealed class DelegationTests
       if (instance is ExternalAuthApi external) guard = Assert.Throws<InvalidOperationException>(() => { _ = external.VerifyUserToken("example"); }).Message;
       actual[package] = new { missing, calls, guard };
     }
-    Assert.Equal(35, requests.Count);
+    Assert.Equal(39, requests.Count);
     var expected = JsonNode.Parse(await Published.Run("delegates.mjs", JsonSerializer.Serialize(requests)))!;
     foreach (var (name, observed) in actual)
       Assert.True(JsonNode.DeepEquals(expected[name], JsonSerializer.SerializeToNode(observed)), name);

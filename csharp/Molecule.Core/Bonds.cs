@@ -51,6 +51,8 @@ public static class BondServices
     services.AddSingleton<Config>();
     services.AddSingleton<ChatProviders>();
     services.AddSingleton<AiPipelines>();
+    services.AddSingleton<SemanticSearch>();
+    services.AddHttpClient<BreachCheck>().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
     services.AddSingleton<ImagePipeline>();
     services.AddSingleton<HttpParsers>();
     services.AddHttpClient("molecule-http").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false });
