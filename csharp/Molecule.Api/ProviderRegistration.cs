@@ -22,6 +22,7 @@ public static class ProviderRegistration
     if (packages.Contains("@molecule/api-cache-redis") || packages.Contains("@molecule/api-rate-limit-redis"))
       services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(config["REDIS_CONNECTION"] ?? "localhost:6379"));
     services.AddSingleton(new InstalledBonds(packages));
+    services.AddSingleton<LanguageTasks>();
     if (!packages.Contains("@molecule/api-password-scrypt"))
       services.AddBond<IPasswordProvider>("password", new BcryptPasswords());
     else
@@ -203,6 +204,10 @@ public static class ProviderRegistration
           services.AddBondFactory<IEmbeddingProvider>("ai-embeddings", sp => new GeminiEmbeddings(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(string.IsNullOrEmpty(config["GOOGLE_AI_API_KEY"]) ? config["GEMINI_API_KEY"] ?? "" : config["GOOGLE_AI_API_KEY"]!, config["GOOGLE_AI_BASE_URL"]), sp.GetRequiredService<Secrets>())); break;
         case "@molecule/api-ai-embeddings-molecule":
           services.AddBondFactory<IEmbeddingProvider>("ai-embeddings", sp => sp.GetRequiredService<Hosted>()); break;
+        case "@molecule/api-ai-translation-llm":
+          services.AddBondFactory<ILanguageTranslation>("ai-translation", sp => new LanguageTranslation(sp.GetRequiredService<ChatProviders>())); break;
+        case "@molecule/api-ai-summarization-llm":
+          services.AddBondFactory<ISummarizer>("ai-summarization", sp => sp.GetRequiredService<LanguageTasks>()); break;
         case "@molecule/api-ai-summarization-molecule":
           services.AddBondFactory<ISummarizer>("ai-summarization", sp => sp.GetRequiredService<Hosted>()); break;
         case "@molecule/api-web-content-molecule":
@@ -223,6 +228,12 @@ public static class ProviderRegistration
         case "@molecule/api-ai-image-generation-molecule":
           services.AddBondFactory<IImageGenerator>("ai-image-generation", sp => sp.GetRequiredService<Hosted>());
           break;
+        case "@molecule/api-ai-rag-llm":
+          services.AddBondFactory<ILanguageRetrieval>("ai-rag", sp => sp.GetRequiredService<LanguageTasks>()); break;
+        case "@molecule/api-ai-classification-llm":
+          services.AddBondFactory<ILanguageClassifier>("ai-classification", sp => sp.GetRequiredService<LanguageTasks>()); break;
+        case "@molecule/api-ai-decisions-llm":
+          services.AddBondFactory<IDecisions>("ai-decisions", sp => sp.GetRequiredService<LanguageTasks>()); break;
         case "@molecule/api-ai-decisions-molecule":
           services.AddBondFactory<IDecisions>("ai-decisions", sp => sp.GetRequiredService<Hosted>());
           break;

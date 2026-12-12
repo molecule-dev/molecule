@@ -481,7 +481,15 @@
       "version": "1.0.5",
       "sourceSha256": "df059c6134afe057e56bc964a7fe0835f490901298eb2a6b9349c0537b839baa",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-classification", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedLanguageProviders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/LanguageTaskTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/LanguageTasks.cs"]
     },
     "@molecule/api-ai-decisions": {
       "group": "core",
@@ -601,7 +609,18 @@
       "version": "1.2.3",
       "sourceSha256": "5e5cb6a4d70085bbe6675597824a4d9a95936f089f5f117361a263e7ee5604c2",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-decisions"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedLanguageProviders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/LanguageTaskTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/LanguageTasks.cs",
+        "csharp/Molecule.Core/LanguageDecisions.cs"
+      ]
     },
     "@molecule/api-ai-decisions-molecule": {
       "group": "bonds",
@@ -1009,7 +1028,15 @@
         "@molecule/api-i18n",
         "@molecule/api-semantic-search"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedLanguageProviders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/LanguageTaskTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/LanguageTasks.cs"]
     },
     "@molecule/api-ai-rag-qa": {
       "group": "ai",
@@ -1144,7 +1171,19 @@
       "version": "1.1.4",
       "sourceSha256": "b52195a3f78eccd47bc7a1432010e2f3b522627e2652e14acd8b763965d4d1b3",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-summarization", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedSummaryCache",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/SummaryTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/LanguageTasks.cs",
+        "csharp/Molecule.Core/LanguageSummary.cs",
+        "csharp/Molecule.Core/SummaryCache.cs"
+      ]
     },
     "@molecule/api-ai-summarization-molecule": {
       "group": "bonds",
@@ -1230,7 +1269,15 @@
       "version": "1.1.3",
       "sourceSha256": "e5087b23cd6464cf237dde57d6f2859dc7b89666c23b72631c5fc0530cf85a29",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-translation"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedTokenProtection",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/LanguageTranslationTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/LanguageTranslation.cs"]
     },
     "@molecule/api-ai-translation-madlad": {
       "group": "bonds",

@@ -292,6 +292,17 @@
     "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-classification-llm": {
+    "checks": [
+      {
+        "case": "PublishedLanguageProviders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LanguageTaskTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/LanguageTasks.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-decisions": {
     "checks": [
       {
@@ -367,6 +378,20 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/Decisions.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-llm": {
+    "checks": [
+      {
+        "case": "PublishedLanguageProviders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LanguageTaskTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/LanguageTasks.cs",
+      "csharp/Molecule.Core/LanguageDecisions.cs"
+    ],
     "status": "verified"
   },
   "@molecule/api-ai-decisions-molecule": {
@@ -556,6 +581,17 @@
     "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-rag-llm": {
+    "checks": [
+      {
+        "case": "PublishedLanguageProviders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LanguageTaskTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/LanguageTasks.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-rag-qa": {
     "checks": [
       {
@@ -600,6 +636,21 @@
     "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-summarization-llm": {
+    "checks": [
+      {
+        "case": "PublishedSummaryCache",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/SummaryTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/LanguageTasks.cs",
+      "csharp/Molecule.Core/LanguageSummary.cs",
+      "csharp/Molecule.Core/SummaryCache.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-ai-summarization-molecule": {
     "checks": [
       {
@@ -620,6 +671,17 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-translation-llm": {
+    "checks": [
+      {
+        "case": "PublishedTokenProtection",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LanguageTranslationTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/LanguageTranslation.cs"],
     "status": "verified"
   },
   "@molecule/api-ai-vector-store": {
