@@ -7,7 +7,7 @@ use serde_json::Value;
 
 pub use molecule_api::middleware::validation::{Schema, ValidationIssue};
 
-/// Determine whether the text matches Molecule's UUID validation rule.
+/// Determine whether the text matches Molecule's RFC 4122 / RFC 9562 UUID validation rule.
 pub fn is_uuid(value: &str) -> bool {
     if value.eq_ignore_ascii_case("ffffffff-ffff-ffff-ffff-ffffffffffff") {
         return true;
