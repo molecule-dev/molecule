@@ -2170,6 +2170,28 @@
     "evidence": [],
     "sourceSha256": "1bd2f51f214a9bc72123485e516ba18a5dd7aa8c720605a4ed7ca1a6730bf21b"
   },
+  "@molecule/app-canvas-logic": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_features/lib/src/whiteboard.dart",
+      "packages/molecule_features/lib/src/viewport.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "viewport converts coordinates, clamps at the cursor and fits content with padding"
+      },
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "board erasers remove only prior intersecting strokes including endpoint and collinear contact"
+      },
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "board converts zoomed drawing input, commits cancellation once, ignores degenerate shapes and blocks read-only edits"
+      }
+    ],
+    "sourceSha256": "c8f389a8f63ae7d892b69bde85f484f1808223c48f3e509a5fc98b60ccb2b527"
+  },
   "@molecule/app-card-grid-angular": {
     "status": "verified",
     "implementation": [
@@ -17759,6 +17781,116 @@
       }
     ],
     "sourceSha256": "7922132ee53d0dae2d404a0a7af55572f97e4e8b85ae9ba167a71a41360fd9f1"
+  },
+  "@molecule/app-whiteboard-canvas-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/whiteboard.dart",
+      "packages/molecule_features/lib/src/viewport.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "viewport converts coordinates, clamps at the cursor and fits content with padding"
+      },
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "board erasers remove only prior intersecting strokes including endpoint and collinear contact"
+      },
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "board converts zoomed drawing input, commits cancellation once, ignores degenerate shapes and blocks read-only edits"
+      }
+    ],
+    "sourceSha256": "b6f355a1153620240fbee5d002d2a4d5998de7c67e7d09fe2fe5d1695fa0f994"
+  },
+  "@molecule/app-whiteboard-canvas-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/whiteboard.dart",
+      "packages/molecule_features/lib/src/viewport.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "viewport converts coordinates, clamps at the cursor and fits content with padding"
+      },
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "board erasers remove only prior intersecting strokes including endpoint and collinear contact"
+      },
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "board converts zoomed drawing input, commits cancellation once, ignores degenerate shapes and blocks read-only edits"
+      }
+    ],
+    "sourceSha256": "a6a6c057fdfd7c0fde5dc91a388de84216ea441b4ecaa3c660846e26ca27ab03"
+  },
+  "@molecule/app-whiteboard-canvas-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/whiteboard.dart",
+      "packages/molecule_features/lib/src/viewport.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "viewport converts coordinates, clamps at the cursor and fits content with padding"
+      },
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "board erasers remove only prior intersecting strokes including endpoint and collinear contact"
+      },
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "board converts zoomed drawing input, commits cancellation once, ignores degenerate shapes and blocks read-only edits"
+      }
+    ],
+    "sourceSha256": "d5c86c24ffc8b5cb1e766cbbd4ed009eb58c327385e492d4161e88859bfa1074"
+  },
+  "@molecule/app-whiteboard-canvas-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/whiteboard.dart",
+      "packages/molecule_features/lib/src/viewport.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "viewport converts coordinates, clamps at the cursor and fits content with padding"
+      },
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "board erasers remove only prior intersecting strokes including endpoint and collinear contact"
+      },
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "board converts zoomed drawing input, commits cancellation once, ignores degenerate shapes and blocks read-only edits"
+      }
+    ],
+    "sourceSha256": "98e62eb8e5a74537003a2bdf6e4784a94ec975672ef7498303a5bf4d66d84c55"
+  },
+  "@molecule/app-whiteboard-canvas-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/whiteboard.dart",
+      "packages/molecule_features/lib/src/viewport.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "viewport converts coordinates, clamps at the cursor and fits content with padding"
+      },
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "board erasers remove only prior intersecting strokes including endpoint and collinear contact"
+      },
+      {
+        "path": "packages/molecule_features/test/whiteboard_test.dart",
+        "case": "board converts zoomed drawing input, commits cancellation once, ignores degenerate shapes and blocks read-only edits"
+      }
+    ],
+    "sourceSha256": "a05c92839b6b3d4445c3945be572bd5b01ca641cef2d7c41a1c76c12c6d1af4d"
   },
   "@molecule/app-wiki-page-header-angular": {
     "status": "verified",

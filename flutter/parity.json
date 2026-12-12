@@ -2811,7 +2811,25 @@
       "source": "packages/app/features/canvas-logic",
       "sourceSha256": "c8f389a8f63ae7d892b69bde85f484f1808223c48f3e509a5fc98b60ccb2b527",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_features/lib/src/whiteboard.dart",
+        "packages/molecule_features/lib/src/viewport.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "viewport converts coordinates, clamps at the cursor and fits content with padding"
+        },
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "board erasers remove only prior intersecting strokes including endpoint and collinear contact"
+        },
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "board converts zoomed drawing input, commits cancellation once, ignores degenerate shapes and blocks read-only edits"
+        }
+      ]
     },
     "@molecule/app-card-grid-angular": {
       "group": "features",
@@ -22764,35 +22782,125 @@
       "source": "packages/app/features/whiteboard-canvas-angular",
       "sourceSha256": "b6f355a1153620240fbee5d002d2a4d5998de7c67e7d09fe2fe5d1695fa0f994",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/whiteboard.dart",
+        "packages/molecule_features/lib/src/viewport.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "viewport converts coordinates, clamps at the cursor and fits content with padding"
+        },
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "board erasers remove only prior intersecting strokes including endpoint and collinear contact"
+        },
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "board converts zoomed drawing input, commits cancellation once, ignores degenerate shapes and blocks read-only edits"
+        }
+      ]
     },
     "@molecule/app-whiteboard-canvas-react": {
       "group": "features",
       "source": "packages/app/features/whiteboard-canvas-react",
       "sourceSha256": "a6a6c057fdfd7c0fde5dc91a388de84216ea441b4ecaa3c660846e26ca27ab03",
       "version": "4.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/whiteboard.dart",
+        "packages/molecule_features/lib/src/viewport.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "viewport converts coordinates, clamps at the cursor and fits content with padding"
+        },
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "board erasers remove only prior intersecting strokes including endpoint and collinear contact"
+        },
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "board converts zoomed drawing input, commits cancellation once, ignores degenerate shapes and blocks read-only edits"
+        }
+      ]
     },
     "@molecule/app-whiteboard-canvas-solid": {
       "group": "features",
       "source": "packages/app/features/whiteboard-canvas-solid",
       "sourceSha256": "d5c86c24ffc8b5cb1e766cbbd4ed009eb58c327385e492d4161e88859bfa1074",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/whiteboard.dart",
+        "packages/molecule_features/lib/src/viewport.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "viewport converts coordinates, clamps at the cursor and fits content with padding"
+        },
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "board erasers remove only prior intersecting strokes including endpoint and collinear contact"
+        },
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "board converts zoomed drawing input, commits cancellation once, ignores degenerate shapes and blocks read-only edits"
+        }
+      ]
     },
     "@molecule/app-whiteboard-canvas-svelte": {
       "group": "features",
       "source": "packages/app/features/whiteboard-canvas-svelte",
       "sourceSha256": "98e62eb8e5a74537003a2bdf6e4784a94ec975672ef7498303a5bf4d66d84c55",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/whiteboard.dart",
+        "packages/molecule_features/lib/src/viewport.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "viewport converts coordinates, clamps at the cursor and fits content with padding"
+        },
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "board erasers remove only prior intersecting strokes including endpoint and collinear contact"
+        },
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "board converts zoomed drawing input, commits cancellation once, ignores degenerate shapes and blocks read-only edits"
+        }
+      ]
     },
     "@molecule/app-whiteboard-canvas-vue": {
       "group": "features",
       "source": "packages/app/features/whiteboard-canvas-vue",
       "sourceSha256": "a05c92839b6b3d4445c3945be572bd5b01ca641cef2d7c41a1c76c12c6d1af4d",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/whiteboard.dart",
+        "packages/molecule_features/lib/src/viewport.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "viewport converts coordinates, clamps at the cursor and fits content with padding"
+        },
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "board erasers remove only prior intersecting strokes including endpoint and collinear contact"
+        },
+        {
+          "path": "packages/molecule_features/test/whiteboard_test.dart",
+          "case": "board converts zoomed drawing input, commits cancellation once, ignores degenerate shapes and blocks read-only edits"
+        }
+      ]
     },
     "@molecule/app-wiki-page-header-angular": {
       "group": "features",

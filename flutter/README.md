@@ -138,3 +138,35 @@ the style to draw vector overlays without network requests. Mount
 `MoleculeMap` before projecting coordinates or capturing a PNG. Dispose
 controllers when their owner goes away. The map and chart providers have
 partial upstream coverage. Check the manifest before choosing an integration.
+
+## Editing and inspection
+
+Keep the document in application state when using `SpreadsheetGrid`,
+`RuleBuilder` or `WhiteboardCanvas`. Pass the current selection and document
+back after each callback. Give each editor a bounded viewport. The spreadsheet
+uses zero-based indices for ranges and A1 addresses for cell changes. Enter or
+F2 opens the selected cell. Escape cancels the draft. Copy and paste use TSV.
+
+Whiteboard coordinates are in world units. `CanvasViewport.toWorld` converts
+a local pointer position and `zoomAt` keeps the indicated point under the
+cursor. Use the select tool to pan. A read-only whiteboard allows navigation
+while suppressing edits. To compact the stroke history, pass its strokes to
+`applyEraserStrokes` after saving an undo snapshot.
+
+`LogViewer`, `TraceWaterfall`, `HttpInspector` and `WebhookInspector` render
+caller-supplied data. Filter sensitive fields before displaying payloads.
+The HTTP inspector delegates sending to the app through `onSend`. Set
+`sending` until the request finishes. Webhook retry is a separate action on
+failed deliveries.
+
+## Application shell
+
+Use `ShellHeader` as a scaffold app bar or set `asSliver` in a custom scroll
+view. `HomePage` listens to the bonded auth session. Place `RootErrorBoundary`
+inside a Material app around the route tree. Descendant build errors go to
+the bonded logger and Flutter's existing reporting pipeline.
+
+`AppFooter` and `LegalContentPage` use the same legal modules. Supply an
+application-specific loader and confirm the wording before release. The
+footer delegates internal paths and external URLs to the host's navigation
+callback. Set `legalRoutes` to open pages instead of dialogs.
