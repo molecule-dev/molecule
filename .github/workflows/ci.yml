@@ -47,6 +47,71 @@ jobs:
     defaults:
       run:
         working-directory: ruby
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211/tcp
+      mailpit:
+        image: axllent/mailpit:v1.24.0
+        ports:
+          - 1025/tcp
+          - 8025/tcp
+      rabbitmq:
+        image: rabbitmq:4.2-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: ruby
+          RABBITMQ_DEFAULT_PASS: ruby-conformance
+        ports:
+          - 5672/tcp
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: ruby-conformance
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+      meilisearch:
+        image: getmeili/meilisearch:v1.13
+        env:
+          MEILI_MASTER_KEY: ruby-conformance
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700/tcp
+      typesense:
+        image: typesense/typesense:28.0
+        env:
+          TYPESENSE_API_KEY: ruby-conformance
+          TYPESENSE_DATA_DIR: /tmp
+        ports:
+          - 8108/tcp
+      chroma:
+        image: chromadb/chroma:1.0.20
+        ports:
+          - 8000/tcp
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: ruby-conformance
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -60,7 +125,40 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: for script in scripts/*.mjs; do node "$script" --check; done
       - run: bundle exec rubocop
-      - run: bundle exec ruby test/run.rb
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.24.8'
+          cache: false
+      - name: Build the pinned MinIO server and run it inside Docker
+        run: |
+          go install github.com/minio/minio@RELEASE.2025-09-07T16-13-09Z
+          export MINIO_ROOT_USER="ruby-test-$(openssl rand -hex 6)"
+          export MINIO_ROOT_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$MINIO_ROOT_PASSWORD"
+          echo "DEPLOY_TARGET_S3_ACCESS_KEY_ID=$MINIO_ROOT_USER" >> "$GITHUB_ENV"
+          echo "DEPLOY_TARGET_S3_SECRET_ACCESS_KEY=$MINIO_ROOT_PASSWORD" >> "$GITHUB_ENV"
+          docker run -d --name ruby-minio -p 127.0.0.1:9000:9000 \
+            -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
+            -v "$(go env GOPATH)/bin/minio:/bin/minio:ro" \
+            --entrypoint /bin/minio debian:trixie-slim server /data
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:9000/minio/health/live
+      - name: Run Minitest contracts against npm and Docker
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/ruby-conformance
+          MOLECULE_TEST_MYSQL_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/ruby-conformance
+          REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
+          MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
+          SMTP_PORT: ${{ job.services.mailpit.ports[1025] }}
+          MAILPIT_PORT: ${{ job.services.mailpit.ports[8025] }}
+          RABBITMQ_URL: amqp://ruby:ruby-conformance@127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}/%2F
+          MEILISEARCH_URL: http://127.0.0.1:${{ job.services.meilisearch.ports[7700] }}
+          MEILISEARCH_API_KEY: ruby-conformance
+          TYPESENSE_HOST: 127.0.0.1
+          TYPESENSE_PORT: ${{ job.services.typesense.ports[8108] }}
+          TYPESENSE_API_KEY: ruby-conformance
+          CHROMA_URL: http://127.0.0.1:${{ job.services.chroma.ports[8000] }}
+          DEPLOY_TARGET_S3_ENDPOINT: http://127.0.0.1:9000
+        run: bundle exec ruby test/run.rb
 
   changes:
     runs-on: ubuntu-latest

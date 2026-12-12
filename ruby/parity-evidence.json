@@ -448,5 +448,27 @@
         "case": "RailsTest#test_comments"
       }
     ]
+  },
+  "@molecule/api-cache-redis": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/cache.rb"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "test/live/cache_test.rb",
+        "case": "CacheTest#test_redis"
+      }
+    ]
+  },
+  "@molecule/api-cache-memcached": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/cache.rb"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "test/live/cache_test.rb",
+        "case": "CacheTest#test_memcached"
+      }
+    ]
   }
 }
