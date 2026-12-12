@@ -7365,6 +7365,81 @@
     ],
     "sourceSha256": "d752defbfa0fd29ad6f1e90ad79528f0a41a864ee8060f93ca38bbc90c995655"
   },
+  "@molecule/app-layer-panel-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layers.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "layer panel clamps moves and opacity without mutating input"
+      },
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "layer panel supports selection, isolated controls, locks, order and rename commit or cancellation"
+      }
+    ],
+    "sourceSha256": "8074f0360b19db76a4b0f5cb641f4d9f9cad947bb04c72e1ca60eaa5f05a3c05"
+  },
+  "@molecule/app-layer-panel-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layers.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "layer panel clamps moves and opacity without mutating input"
+      },
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "layer panel supports selection, isolated controls, locks, order and rename commit or cancellation"
+      }
+    ],
+    "sourceSha256": "232f0523c1597ac3bdb87f27b4e43ebfca4231ddb115583e8243af2ab27b96db"
+  },
+  "@molecule/app-layer-panel-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layers.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "layer panel clamps moves and opacity without mutating input"
+      },
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "layer panel supports selection, isolated controls, locks, order and rename commit or cancellation"
+      }
+    ],
+    "sourceSha256": "af46d08cbd30118f83bbafd1b3e2dfdea94ef9e23854a51835898db47a540b16"
+  },
+  "@molecule/app-layer-panel-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layers.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "layer panel clamps moves and opacity without mutating input"
+      },
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "layer panel supports selection, isolated controls, locks, order and rename commit or cancellation"
+      }
+    ],
+    "sourceSha256": "c77abd1e91a0b0a43b0964aece3bffa231f6c41fc397d4210b252b78792d83ab"
+  },
+  "@molecule/app-layer-panel-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layers.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "layer panel clamps moves and opacity without mutating input"
+      },
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "layer panel supports selection, isolated controls, locks, order and rename commit or cancellation"
+      }
+    ],
+    "sourceSha256": "0dd615aff560b817efb8faa62b56ffd26e56cd51cf9fa76eb5170f351e2ccf98"
+  },
   "@molecule/app-leaderboard-list-angular": {
     "status": "verified",
     "implementation": [
@@ -11172,6 +11247,61 @@
     ],
     "sourceSha256": "a24ff0d51e62f51dd87c4f03ac9d1c3e60cb3268c3d9e36ab81684dd51433de9"
   },
+  "@molecule/app-onboarding-modal-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/onboarding.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "onboarding modal handles skip, back, empty state and completion order"
+      }
+    ],
+    "sourceSha256": "6db85aca41c8a160ca4e787b8690048606f8f7c7deac2af65ee942b5d9ccbd02"
+  },
+  "@molecule/app-onboarding-modal-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/onboarding.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "onboarding modal handles skip, back, empty state and completion order"
+      }
+    ],
+    "sourceSha256": "bca982654fce8f0a4326bb495f299f62d80bdbbd1b902ff888c953ec8fa9e3f3"
+  },
+  "@molecule/app-onboarding-modal-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/onboarding.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "onboarding modal handles skip, back, empty state and completion order"
+      }
+    ],
+    "sourceSha256": "7f9b7bab348fc9d13c3cd8a6e7bc098ff7659e96fc5832dd1e8b4fd2ccb140a6"
+  },
+  "@molecule/app-onboarding-modal-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/onboarding.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "onboarding modal handles skip, back, empty state and completion order"
+      }
+    ],
+    "sourceSha256": "55d873d2dc97ee14e929375514931f603b25e4fcd478c0207372775dd78fd4fd"
+  },
+  "@molecule/app-onboarding-modal-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/onboarding.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "onboarding modal handles skip, back, empty state and completion order"
+      }
+    ],
+    "sourceSha256": "b9ac8e6ee82869fae60c7b9676b8ca232c2bb6e369d1114fdef51c8a70e6b595"
+  },
   "@molecule/app-order-timeline-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
@@ -12588,6 +12718,81 @@
     ],
     "sourceSha256": "6dfbae7591f908d8300d7f065b519df309d16fe043c1a99a266ef5634b1ed285"
   },
+  "@molecule/app-reorderable-list-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layers.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "reorderable list updates immutable rows, restores focus at edges and honors Alt shortcuts"
+      },
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "reorderable list drag uses custom handle and reports the final target index"
+      }
+    ],
+    "sourceSha256": "2e745ccecfc4f6e40af313a1389e05df29035d2764ff7b232a9d19794b89bed8"
+  },
+  "@molecule/app-reorderable-list-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layers.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "reorderable list updates immutable rows, restores focus at edges and honors Alt shortcuts"
+      },
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "reorderable list drag uses custom handle and reports the final target index"
+      }
+    ],
+    "sourceSha256": "c00485d761188493cea7f8104e2f7dec030b8c924e6191f47cd46bf15c1e6be0"
+  },
+  "@molecule/app-reorderable-list-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layers.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "reorderable list updates immutable rows, restores focus at edges and honors Alt shortcuts"
+      },
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "reorderable list drag uses custom handle and reports the final target index"
+      }
+    ],
+    "sourceSha256": "503f5dc87b14607df4bef969c9eaafc73b7cd0666afa586c2b38ff231539e7ef"
+  },
+  "@molecule/app-reorderable-list-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layers.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "reorderable list updates immutable rows, restores focus at edges and honors Alt shortcuts"
+      },
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "reorderable list drag uses custom handle and reports the final target index"
+      }
+    ],
+    "sourceSha256": "73baa754153fc0729008b7da444749f685ae4008290bcf837c35ab89f7254678"
+  },
+  "@molecule/app-reorderable-list-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/layers.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "reorderable list updates immutable rows, restores focus at edges and honors Alt shortcuts"
+      },
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "reorderable list drag uses custom handle and reports the final target index"
+      }
+    ],
+    "sourceSha256": "fff5c30d00ab5e4310c61aaff31a61a662b432293b2df7829be6e6ebc0b69e8e"
+  },
   "@molecule/app-reputation-badge-angular": {
     "status": "verified",
     "implementation": [
@@ -13395,6 +13600,61 @@
       }
     ],
     "sourceSha256": "0bee6e570ba864b2ca76e2b0f00715fba10cafe028a9b763d2123b1c8a7268ae"
+  },
+  "@molecule/app-slide-thumbnail-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/onboarding.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "slide thumbnail retains preview, aspect, selection and accessible activation"
+      }
+    ],
+    "sourceSha256": "595ceb985159c2a7c9ac88228f4c0f7856b3b5d8e40b9b9fd519d7169f82d4f5"
+  },
+  "@molecule/app-slide-thumbnail-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/onboarding.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "slide thumbnail retains preview, aspect, selection and accessible activation"
+      }
+    ],
+    "sourceSha256": "32bdbca114b9ca3b7f52bb5bc5ccc16a45a397e65e65120505a3f2afe3dd5614"
+  },
+  "@molecule/app-slide-thumbnail-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/onboarding.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "slide thumbnail retains preview, aspect, selection and accessible activation"
+      }
+    ],
+    "sourceSha256": "e5bc35cd72fea86a731030ec3ddf337335f75b9d868efd2dc4ed1b1abd09cef6"
+  },
+  "@molecule/app-slide-thumbnail-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/onboarding.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "slide thumbnail retains preview, aspect, selection and accessible activation"
+      }
+    ],
+    "sourceSha256": "77f21acdc385c65711c73e3420b479b3aaa90b981247a11a9cd70697c90f37e8"
+  },
+  "@molecule/app-slide-thumbnail-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/onboarding.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/layers_test.dart",
+        "case": "slide thumbnail retains preview, aspect, selection and accessible activation"
+      }
+    ],
+    "sourceSha256": "7a599915d4113a9dcd06c65153e5f37f03ea81f04895898a6174c4d4a3b75798"
   },
   "@molecule/app-social-share-buttons-angular": {
     "status": "verified",
