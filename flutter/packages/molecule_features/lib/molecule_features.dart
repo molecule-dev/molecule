@@ -6,3 +6,5 @@ export 'src/dropzone.dart';
 export 'src/tree.dart';
 export 'src/virtual.dart';
 export 'src/drag.dart';
+export 'src/audio.dart';
+export 'src/recording.dart';

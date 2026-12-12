@@ -394,6 +394,241 @@
     ],
     "sourceSha256": "a42b34430b3d11b9be121839ee05d31026f57068f0408f7d0eef51458228c50a"
   },
+  "@molecule/app-audio": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/audio.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/audio_test.dart",
+        "case": "audio player retries alternative sources, clamps controls and releases subscriptions"
+      }
+    ],
+    "sourceSha256": "d97e40a70b10f897a3b350b2c6fc1c41becc690389f80bf1bdf7ab08783a7cca"
+  },
+  "@molecule/app-audio-player-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/audio.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/audio_test.dart",
+        "case": "audio player retries alternative sources, clamps controls and releases subscriptions"
+      },
+      {
+        "path": "packages/molecule_features/test/audio_test.dart",
+        "case": "audio controls follow native events, WebVTT cues, mute and seek actions"
+      }
+    ],
+    "sourceSha256": "553cf79c2856c27529defafa528a3ddd2515d1a8ffcb10d560966e7b796183d0"
+  },
+  "@molecule/app-audio-player-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/audio.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/audio_test.dart",
+        "case": "audio player retries alternative sources, clamps controls and releases subscriptions"
+      },
+      {
+        "path": "packages/molecule_features/test/audio_test.dart",
+        "case": "audio controls follow native events, WebVTT cues, mute and seek actions"
+      }
+    ],
+    "sourceSha256": "9ba906f7780f90bf8f6787d23be576b7cb20d11510590a2935428f72a102201b"
+  },
+  "@molecule/app-audio-player-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/audio.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/audio_test.dart",
+        "case": "audio player retries alternative sources, clamps controls and releases subscriptions"
+      },
+      {
+        "path": "packages/molecule_features/test/audio_test.dart",
+        "case": "audio controls follow native events, WebVTT cues, mute and seek actions"
+      }
+    ],
+    "sourceSha256": "ea27e061fe1c69316a9e62858001fff6ea1cece11332d96bcdc292c0f62470de"
+  },
+  "@molecule/app-audio-player-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/audio.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/audio_test.dart",
+        "case": "audio player retries alternative sources, clamps controls and releases subscriptions"
+      },
+      {
+        "path": "packages/molecule_features/test/audio_test.dart",
+        "case": "audio controls follow native events, WebVTT cues, mute and seek actions"
+      }
+    ],
+    "sourceSha256": "4098c49a89e53ea560975ddb55639bc0e41f72ba14df98131189ba1c0b4bf51f"
+  },
+  "@molecule/app-audio-player-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/audio.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/audio_test.dart",
+        "case": "audio player retries alternative sources, clamps controls and releases subscriptions"
+      },
+      {
+        "path": "packages/molecule_features/test/audio_test.dart",
+        "case": "audio controls follow native events, WebVTT cues, mute and seek actions"
+      }
+    ],
+    "sourceSha256": "fea0add683437a553494691cd0de2f6d1d2ef2a4c23b1c2da37734b6bff15590"
+  },
+  "@molecule/app-audio-recorder-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/recording.dart",
+      "packages/molecule_features/lib/src/audio.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording acquisition rejects unsupported types, denied access and cancelled permission prompts"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording wraps captured mono samples in a playable WAV header and releases once"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording stream failures, empty sessions and signal cancellation never publish audio"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "audio recorder controls deliver one recording after pause and resume and discard on unmount"
+      }
+    ],
+    "sourceSha256": "7326c8a4535dd6f87c0f907e8aad5c30a99f37ed630d94d48593b732251d31c7"
+  },
+  "@molecule/app-audio-recorder-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/recording.dart",
+      "packages/molecule_features/lib/src/audio.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording acquisition rejects unsupported types, denied access and cancelled permission prompts"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording wraps captured mono samples in a playable WAV header and releases once"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording stream failures, empty sessions and signal cancellation never publish audio"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "audio recorder controls deliver one recording after pause and resume and discard on unmount"
+      }
+    ],
+    "sourceSha256": "e79e15d03be85c08ece587d28330652f3c5557e8e1d1cb3bb6f4d395d9a6b367"
+  },
+  "@molecule/app-audio-recorder-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/recording.dart",
+      "packages/molecule_features/lib/src/audio.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording acquisition rejects unsupported types, denied access and cancelled permission prompts"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording wraps captured mono samples in a playable WAV header and releases once"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording stream failures, empty sessions and signal cancellation never publish audio"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "audio recorder controls deliver one recording after pause and resume and discard on unmount"
+      }
+    ],
+    "sourceSha256": "b4c2d116e097844770d61fcc32a47b1a2cf24c371009209eba5e8b706930d440"
+  },
+  "@molecule/app-audio-recorder-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/recording.dart",
+      "packages/molecule_features/lib/src/audio.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording acquisition rejects unsupported types, denied access and cancelled permission prompts"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording wraps captured mono samples in a playable WAV header and releases once"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording stream failures, empty sessions and signal cancellation never publish audio"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "audio recorder controls deliver one recording after pause and resume and discard on unmount"
+      }
+    ],
+    "sourceSha256": "3a4cf1d4adec8996fde3b8c24af4edc519b6557dd836172cd9b1681ade1048f5"
+  },
+  "@molecule/app-audio-recorder-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/recording.dart",
+      "packages/molecule_features/lib/src/audio.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording acquisition rejects unsupported types, denied access and cancelled permission prompts"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording wraps captured mono samples in a playable WAV header and releases once"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording stream failures, empty sessions and signal cancellation never publish audio"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "audio recorder controls deliver one recording after pause and resume and discard on unmount"
+      }
+    ],
+    "sourceSha256": "fc8d2c5c55f511ede2da20a21b4294351e3994e62d7160fbe45bdedff7d170c3"
+  },
+  "@molecule/app-audio-recording": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/recording.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording acquisition rejects unsupported types, denied access and cancelled permission prompts"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording wraps captured mono samples in a playable WAV header and releases once"
+      },
+      {
+        "path": "packages/molecule_features/test/recording_test.dart",
+        "case": "recording stream failures, empty sessions and signal cancellation never publish audio"
+      }
+    ],
+    "sourceSha256": "45d050e1414aaf5d58e8cf256df667cf3ce6c821967ee9938060ab99235a06e3"
+  },
   "@molecule/app-auth": {
     "status": "partial",
     "implementation": [
@@ -6429,6 +6664,61 @@
         "case": "notification center recovers from fetch failure, merges pages and realtime, acknowledges reads"
       }
     ]
+  },
+  "@molecule/app-now-playing-bar-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/audio.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/audio_test.dart",
+        "case": "now playing shows track details, seeks, changes volume and routes transport actions"
+      }
+    ],
+    "sourceSha256": "4f1468a0323a60a7019b3715c90f30ee00e96b1f266fb29b966e0d7182f0ebab"
+  },
+  "@molecule/app-now-playing-bar-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/audio.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/audio_test.dart",
+        "case": "now playing shows track details, seeks, changes volume and routes transport actions"
+      }
+    ],
+    "sourceSha256": "497f9c87702db4ba5f3afb1fd4943abb8a798a332214cda6eba5213de1f8f5f3"
+  },
+  "@molecule/app-now-playing-bar-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/audio.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/audio_test.dart",
+        "case": "now playing shows track details, seeks, changes volume and routes transport actions"
+      }
+    ],
+    "sourceSha256": "5b5f869ec27d6c5e5f9781b8e33c146adaf660e0a7e0590f0a2d7e1d9a62e0dd"
+  },
+  "@molecule/app-now-playing-bar-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/audio.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/audio_test.dart",
+        "case": "now playing shows track details, seeks, changes volume and routes transport actions"
+      }
+    ],
+    "sourceSha256": "8c8f2e606e8930d8926a3820bf4cff3a02bb85b4f8c336e6f149c8e406a4219b"
+  },
+  "@molecule/app-now-playing-bar-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/audio.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/audio_test.dart",
+        "case": "now playing shows track details, seeks, changes volume and routes transport actions"
+      }
+    ],
+    "sourceSha256": "b8cd8ce2db7b95b2a558008aa0068874944b16ba4f6844460f70bb72adfdac06"
   },
   "@molecule/app-nps-distribution-angular": {
     "status": "verified",
