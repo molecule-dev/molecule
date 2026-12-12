@@ -3007,6 +3007,35 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-resource-device": {
+    "checks": [
+      {
+        "case": "PublishedDeviceLifecycle",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/DeviceTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Api/Devices.cs",
+      "csharp/Molecule.Api/Sessions.cs",
+      "csharp/Molecule.Api/Store.cs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-resource-device-auth-token": {
+    "checks": [
+      {
+        "case": "PublishedTokenLifecycle",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/DeviceTokenTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Database.cs",
+      "csharp/Molecule.Core/DeviceAuthTokens.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-resource-follow": {
     "checks": [
       {

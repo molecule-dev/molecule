@@ -30,6 +30,7 @@ using (var scope = app.Services.CreateScope())
   await scope.ServiceProvider.GetRequiredService<Store>().InitializeAsync(injected.Contains("@molecule/api-resource-comment"));
 app.MapGet("/health", () => new { status = "ok" });
 app.MapUsers();
+if (injected.Contains("@molecule/api-resource-device")) app.MapDevices();
 if (injected.Contains("@molecule/api-middleware-request-logging"))
   app.Use(app.Services.GetRequiredService<RequestTelemetry>().CreateRequestLoggingMiddleware().Invoke);
 if (injected.Contains("@molecule/api-middleware-analytics"))

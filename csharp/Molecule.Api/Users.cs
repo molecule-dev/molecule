@@ -5,7 +5,7 @@ using Molecule.Core;
 
 namespace Molecule.Api;
 
-public sealed record Credentials(string? Username, string? Email, string? Name, string? Password, System.Text.Json.JsonElement? TwoFactorToken = null);
+public sealed record Credentials(string? Username, string? Email, string? Name, string? Password, System.Text.Json.JsonElement? TwoFactorToken = null, string? DeviceName = null);
 public sealed record PasswordChange(string? CurrentPassword, string? NewPassword);
 public sealed record ProfileChange(string? Name);
 
@@ -94,7 +94,7 @@ public static partial class Users
     var user = new Account { Username = username, Email = email, Name = Limited(input.Name) };
     user.PasswordHash = await hasher.HashAsync(input.Password!);
     store.Accounts.Add(user);
-    try { return await sessions.Start(http, user, 201); }
+    try { return await sessions.Start(http, user, 201, deviceName: input.DeviceName); }
     catch (DbUpdateException) when (username != null || email != null)
     {
       if (username != null && await store.Accounts.AnyAsync(a => a.Username == username)) return Error("usernameUnavailable", 403);
@@ -131,7 +131,7 @@ public static partial class Users
     if (!await Verify(hasher, user, input.Password ?? ""))
       return Error("invalidCredentials", 403);
     if (user.TwoFactorEnabled == true && await CheckSecondFactor(http, store, user.Id, input.TwoFactorToken) is IResult challenge) return challenge;
-    return await sessions.Start(http, user, 200);
+    return await sessions.Start(http, user, 200, deviceName: input.DeviceName);
   }
 
   private static async Task<IResult> Update(ProfileChange input, Store store, HttpContext http)

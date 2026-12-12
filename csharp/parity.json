@@ -6224,7 +6224,19 @@
         "@molecule/api-locales-device",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedDeviceLifecycle",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/DeviceTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Api/Devices.cs",
+        "csharp/Molecule.Api/Sessions.cs",
+        "csharp/Molecule.Api/Store.cs"
+      ]
     },
     "@molecule/api-resource-device-auth-token": {
       "group": "resources",
@@ -6232,7 +6244,18 @@
       "version": "1.0.5",
       "sourceSha256": "c4847c184bfcb680e724e67e9bb4faa5be2bf3f98b9b05477ae6cf2319afbe41",
       "dependencies": ["@molecule/api-database", "@molecule/api-resource"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedTokenLifecycle",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/DeviceTokenTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Database.cs",
+        "csharp/Molecule.Core/DeviceAuthTokens.cs"
+      ]
     },
     "@molecule/api-resource-event-type": {
       "group": "resources",

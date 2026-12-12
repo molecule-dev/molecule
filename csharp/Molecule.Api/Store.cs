@@ -58,6 +58,7 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
       }
     }
     else if (await Database.EnsureCreatedAsync()) return;
+    await EnsureDevices();
     await EnsurePlans();
     await EnsureLinks();
     await EnsureRecovery();
@@ -82,6 +83,8 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
   }
   protected override void OnModelCreating(ModelBuilder builder)
   {
+    builder.Entity<AccountDevice>().HasOne<Session>().WithOne().HasForeignKey<AccountDevice>(device => device.Id).OnDelete(DeleteBehavior.Cascade);
+    builder.Entity<AccountDevice>().HasIndex(device => device.UserId);
     builder.Entity<AccountPlan>().HasKey(p => p.AccountId);
     builder.Entity<Account>().HasOne(a => a.Plan).WithOne().HasForeignKey<AccountPlan>(p => p.AccountId).OnDelete(DeleteBehavior.Cascade);
     builder.Entity<Account>().Navigation(a => a.Plan).AutoInclude();
