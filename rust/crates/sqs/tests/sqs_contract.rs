@@ -1052,10 +1052,12 @@ async fn sqs_queue_client_lifecycle_and_configurable_subscribe_defaults() {
                             }
                             if guard.fail_next_receive {
                                 guard.fail_next_receive = false;
+                                // Return a non-retryable 400 so aws-sdk-sqs surfaces the error
+                                // immediately to subscribe_with_config, exercising error_backoff.
                                 return (
-                                    StatusCode::INTERNAL_SERVER_ERROR,
+                                    StatusCode::BAD_REQUEST,
                                     Json(json!({
-                                        "__type": "InternalError",
+                                        "__type": "InvalidRequest",
                                         "message": "transient receive fault"
                                     })),
                                 );
