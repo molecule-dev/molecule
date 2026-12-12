@@ -43,7 +43,12 @@ final readonly class Users
     /** @return array<string,mixed> */
     private function read(string $id): array
     {
-        $user = (array) DB::table('users')->select(['id', 'name', 'email', 'username', 'avatar', 'bio', 'createdAt', 'updatedAt', 'planKey', 'planExpiresAt', 'planAutoRenews'])->where('id', $id)->firstOrFail();
+        $user = (array) DB::table('users')->select(['id', 'name', 'email', 'username', 'avatar', 'bio', 'createdAt', 'updatedAt', 'planKey', 'planExpiresAt', 'planAutoRenews', 'oauthServer', 'emailVerified'])->where('id', $id)->firstOrFail();
+        if (isset($user['oauthServer'])) {
+            $user['emailVerified'] = (bool) $user['emailVerified'];
+        } else {
+            unset($user['oauthServer'],$user['emailVerified']);
+        }
         if ($user['planKey'] === null) {
             unset($user['planKey'],$user['planAutoRenews'],$user['planExpiresAt']);
         } elseif (isset($user['planAutoRenews'])) {
@@ -297,11 +302,37 @@ final readonly class Users
         }
     }
 
+    /** @param array<string,mixed> $user
+     * @return array<string,mixed> */
+    private function plan(array $user): array
+    {
+        $plans = $this->bonds->get('plans');
+        if (! $plans) {
+            return [];
+        }
+        $plan = $plans->findPlan($user['planKey'] ?? '');
+        if (! $plan) {
+            $fallback = is_object($plans) && is_callable([$plans, 'getDefaultPlan']) ? $plans->getDefaultPlan() : null;
+
+            return $fallback ? ['plan' => $fallback] : [];
+        }
+        $expiry = $user['planExpiresAt'] ?? null;
+        $plan['isExpired'] = $expiry && strtotime($expiry) !== false && strtotime($expiry) < time();
+        if (array_key_exists('planExpiresAt', $user)) {
+            $plan['expiresAt'] = $expiry;
+        }
+        if (array_key_exists('planAutoRenews', $user)) {
+            $plan['autoRenews'] = $user['planAutoRenews'];
+        }
+
+        return ['plan' => $plan];
+    }
+
     public function me(Request $request): JsonResponse
     {
         $user = $this->read($request->attributes->get('userId'));
-        $body = ['props' => $user, 'user' => $user] + $this->factorState($user['id']);
-        if ($token = $request->bearerToken()) {
+        $body = ['props' => $user, 'user' => $user] + $this->plan($user) + $this->factorState($user['id']);
+        if ($token = $request->attributes->get('authToken')) {
             $body['accessToken'] = $token;
         }
 
@@ -320,7 +351,9 @@ final readonly class Users
     {
         $uid = $this->authSelf($request, $id);
 
-        return response()->json(['props' => $this->read($uid)] + $this->factorState($uid));
+        $props = $this->read($uid);
+
+        return response()->json(compact('props') + $this->plan($props) + $this->factorState($uid));
     }
 
     public function delete(Request $request, string $id): JsonResponse
@@ -451,14 +484,22 @@ final readonly class Users
             return $failure;
         }
         $old = $request->input('currentPassword');
-        if (! is_string($old) || $old === '') {
-            return $this->error('currentPasswordRequired');
-        }
 
         return DB::transaction(function () use ($id, $old, $new, $request): JsonResponse {
             $users = DB::table('users')->where('id', $id);
-            if (! $this->passwords->compare($old, $users->lockForUpdate()->value('passwordHash'))) {
-                return $this->error('currentPasswordIncorrect', 403);
+            $record = $users->lockForUpdate()->first(['passwordHash', 'oauthId']);
+            if (! $record) {
+                return $this->error('notFound', 404);
+            }
+            if ($record->passwordHash !== '') {
+                if (! is_string($old) || $old === '') {
+                    return $this->error('currentPasswordRequired');
+                }
+                if (! $this->passwords->compare($old, $record->passwordHash)) {
+                    return $this->error('currentPasswordIncorrect', 403);
+                }
+            } elseif (! $record->oauthId) {
+                return $this->error('currentPasswordRequired');
             }
             try {
                 $users->update(['passwordHash' => $this->passwords->hash($new), 'passwordResetToken' => null, 'passwordResetTokenAt' => null]);

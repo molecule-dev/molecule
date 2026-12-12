@@ -87,6 +87,70 @@ final class UsersTest extends TestCase
         }
     }
 
+    public function test_session_sources_against_published_middleware(): void
+    {
+        $account = ['email' => 'schemes@example.test', 'password' => bin2hex(random_bytes(16))];
+        $signup = $this->send('POST', '', $account)->assertCreated();
+        $token = $signup->json('accessToken');
+        $secret = env('JWT_SECRET');
+        $node = new Process(['node', __DIR__.'/published/auth-schemes.mjs'], null, ['LOG_LEVEL' => 'silent']);
+        $node->setInput(json_encode(compact('token', 'secret'), JSON_THROW_ON_ERROR))->mustRun();
+        $cases = json_decode($node->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertCount(24, $cases);
+        foreach ($cases as $case) {
+            $_ENV['AUTH_SCHEME'] = $_SERVER['AUTH_SCHEME'] = $case['scheme'];
+            $label = $case['label'];
+            $header = match ($label) {
+                'malformed' => 'Bearer invalid','cookie' => '',default => $label.'   '.$token
+            };
+            $request = Request::create('/api/users/me', 'GET', [], ['token' => $token], [], ['HTTP_AUTHORIZATION' => $header, 'HTTP_ACCEPT' => 'application/json']);
+            $response = TestResponse::fromBaseResponse($this->kernel->handle($request), $request);
+            $response->assertStatus($case['active'] ? 200 : 401);
+            if ($case['echo']) {
+                $response->assertJsonPath('accessToken', $token);
+            } else {
+                $response->assertJsonMissingPath('accessToken');
+            }
+        }
+        $_ENV['AUTH_SCHEME'] = $_SERVER['AUTH_SCHEME'] = 'Token';
+        $result = $this->send('POST', '/log-in', $account)->assertOk()->assertCookieMissing('token')->assertCookieMissing('sessionId')->assertCookieMissing('mol_auth');
+        $result->assertHeader('Authorization', 'Token '.$result->json('accessToken'));
+        $_ENV['AUTH_SCHEME'] = $_SERVER['AUTH_SCHEME'] = 'Bearer';
+        $request = Request::create('/api/users/logout', 'POST', [], ['token' => $token], [], ['HTTP_SEC_FETCH_SITE' => 'cross-site', 'HTTP_ACCEPT' => 'application/json']);
+        TestResponse::fromBaseResponse($this->kernel->handle($request), $request)->assertUnauthorized();
+        $this->send('GET', '/me', [], ['token' => $token])->assertOk()->assertJsonMissingPath('accessToken');
+    }
+
+    public function test_session_sources_refresh_only_active_devices(): void
+    {
+        $signup = $this->send('POST', '', ['email' => 'refresh@example.test', 'password' => bin2hex(random_bytes(16))])->assertCreated();
+        $jwt = app(Jwt::class);
+        $claims = $jwt->verify($signup->json('accessToken'), [], env('JWT_SECRET'));
+        $this->send('GET', '/me', [], ['token' => $signup->json('accessToken')])->assertOk()->assertHeaderMissing('Authorization')->assertCookieMissing('token');
+        $claims['iat'] = time() - 1900;
+        $claims['nbf'] = time() - 1200;
+        unset($claims['exp']);
+        $old = $jwt->sign($claims, [], env('JWT_SECRET'));
+        $response = $this->send('GET', '/me', [], ['token' => $old])->assertOk()->assertJsonMissingPath('accessToken');
+        $new = $response->getCookie('token', false);
+        self::assertNotNull($new);
+        self::assertTrue($new->isHttpOnly());
+        $refreshed = $new->getValue();
+        self::assertIsString($refreshed);
+        $response->assertHeader('Authorization', 'Bearer '.$refreshed);
+        $after = $jwt->verify($refreshed, [], env('JWT_SECRET'));
+        foreach (['id', 'deviceId', 'userId'] as $field) {
+            self::assertSame($claims[$field], $after[$field]);
+        }
+        self::assertArrayNotHasKey('nbf', $after);
+        self::assertGreaterThan($claims['iat'], $after['iat']);
+        self::assertSame(1, DB::table('devices')->count());
+        $this->send('POST', '/logout', [], ['token' => $old])->assertOk()->assertHeaderMissing('Authorization')->assertCookieExpired('token');
+        foreach ([$old, $refreshed] as $credential) {
+            $this->send('GET', '/me', [], ['token' => $credential])->assertUnauthorized()->assertHeaderMissing('Authorization')->assertCookieMissing('token');
+        }
+    }
+
     public function test_session_and_revocation(): void
     {
         $input = ['email' => 'sam@example.test', 'password' => bin2hex(random_bytes(10))];
@@ -548,6 +612,13 @@ JS], __DIR__.'/published');
         DB::table('users')->where('id', $id)->delete();
         $created = $login()->assertOk()->assertJsonPath('props.username', 'user')->assertJsonMissingPath('props.passwordHash');
         self::assertNotSame($id, $created->json('props.id'));
+        $fresh = $created->json('props.id');
+        $cookies = ['token' => $created->getCookie('token', false)?->getValue() ?? ''];
+        $this->send('GET', '/me', [], $cookies)->assertOk()->assertJsonPath('props.oauthServer', 'fixture')->assertJsonPath('props.emailVerified', true)->assertJsonMissingPath('props.oauthId');
+        $password = bin2hex(random_bytes(16));
+        $this->send('PATCH', '/'.$fresh.'/password', ['newPassword' => $password], $cookies)->assertOk()->assertExactJson(['success' => true]);
+        $this->send('PATCH', '/'.$fresh.'/password', ['newPassword' => bin2hex(random_bytes(16))], $cookies)->assertStatus(400)->assertJsonPath('errorKey', 'user.error.currentPasswordRequired');
+        $this->send('POST', '/log-in', ['email' => $created->json('props.email'), 'password' => $password])->assertOk()->assertJsonPath('user.id', $fresh);
     }
 
     public function test_billing_routes_against_published_handlers(): void
@@ -694,7 +765,9 @@ JS], __DIR__.'/published');
             $this->send('POST', '/payment-notification/pay', ['type' => 'updated', 'subscription' => ['status' => $status] + $subscription], signed: true)->assertOk()->assertContent('OK');
             self::assertSame($expected, $user->value('planKey'));
         }
-        $this->send('GET', '/'.$id, [], $cookies)->assertOk()->assertJsonPath('props.planKey', 'pro')->assertJsonPath('props.planAutoRenews', true);
+        $this->send('GET', '/'.$id, [], $cookies)->assertOk()->assertJsonPath('props.planKey', 'pro')->assertJsonPath('props.planAutoRenews', true)->assertJsonPath('plan.planKey', 'pro')->assertJsonPath('plan.isExpired', false)->assertJsonPath('plan.autoRenews', true);
+        DB::table('users')->where('id', $id)->update(['planExpiresAt' => '2020-01-01T00:00:00.000Z']);
+        $this->send('GET', '/me', [], $cookies)->assertOk()->assertJsonPath('plan.isExpired', true)->assertJsonPath('plan.expiresAt', '2020-01-01T00:00:00.000Z');
         $registry->unbond('paymentRecords');
         $this->send('POST', '/'.$id.'/verify-payment/store', ['receipt' => 'valid', 'planKey' => 'app'], $cookies)->assertStatus(503)->assertJsonPath('errorKey', 'user.payment.verificationNotConfigured');
     }
