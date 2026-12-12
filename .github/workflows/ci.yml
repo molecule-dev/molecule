@@ -830,6 +830,17 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+      - name: Install the pinned SQLite archive CLI
+        run: |
+          fixture="$RUNNER_TEMP/csharp-sqlite-archive"
+          mkdir -p "$fixture"
+          curl --fail --silent --show-error --location --retry 4 --retry-all-errors --max-time 60 \
+            --output "$fixture/sqlite.zip" https://sqlite.org/2025/sqlite-tools-linux-x64-3500400.zip
+          printf '%s  %s\n' 2c61fe3f6bfcf4ab0cad6c4edf1fa1cae93bbb816b744bef52a4bdde5bf7bf38 \
+            "$fixture/sqlite.zip" | sha256sum --check --status
+          unzip -q "$fixture/sqlite.zip" sqlite3 -d "$fixture"
+          chmod +x "$fixture/sqlite3"
+          echo "$fixture" >> "$GITHUB_PATH"
       - name: Install native Tesseract and the English OCR model
         run: |
           if ! command -v tesseract >/dev/null || ! test -r /usr/share/tesseract-ocr/5/tessdata/eng.traineddata; then

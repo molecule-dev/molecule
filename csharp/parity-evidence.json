@@ -1290,6 +1290,19 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-database-d1": {
+    "checks": [
+      { "case": "PublishedPool", "mode": "contract", "path": "csharp/Molecule.Tests/D1Tests.cs" },
+      { "case": "PublishedStore", "mode": "local-live", "path": "csharp/Molecule.Tests/D1Tests.cs" }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Database.cs",
+      "csharp/Molecule.Core/D1.cs",
+      "csharp/Molecule.Api/SqlStore.cs",
+      "csharp/Molecule.Api/Store.cs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-database-mysql": {
     "checks": [
       {
@@ -3277,6 +3290,28 @@
       "csharp/Molecule.Core/Operations.cs",
       "csharp/Molecule.Core/ProviderAccess.cs"
     ],
+    "status": "verified"
+  },
+  "@molecule/api-project-archive-external-state-duckdb": {
+    "checks": [
+      {
+        "case": "PublishedArchiveRoundTrips",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/FileArchiveTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/FileArchive.cs", "csharp/Molecule.Core/Operations.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-project-archive-external-state-sqlite": {
+    "checks": [
+      {
+        "case": "PublishedArchiveRoundTrips",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/FileArchiveTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/FileArchive.cs", "csharp/Molecule.Core/Operations.cs"],
     "status": "verified"
   },
   "@molecule/api-push-capture": {

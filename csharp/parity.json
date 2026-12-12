@@ -2497,7 +2497,25 @@
         "@molecule/api-database",
         "@molecule/api-database-sqlite"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedPool",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/D1Tests.cs"
+        },
+        {
+          "case": "PublishedStore",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/D1Tests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Database.cs",
+        "csharp/Molecule.Core/D1.cs",
+        "csharp/Molecule.Api/SqlStore.cs",
+        "csharp/Molecule.Api/Store.cs"
+      ]
     },
     "@molecule/api-database-duckdb": {
       "group": "bonds",
@@ -6023,7 +6041,18 @@
       "version": "1.1.0",
       "sourceSha256": "723665c058ada0c63cde8b55943dc834ca21d65805be08467e3b2e91815f8d6b",
       "dependencies": ["@molecule/api-project-archive"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedArchiveRoundTrips",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/FileArchiveTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/FileArchive.cs",
+        "csharp/Molecule.Core/Operations.cs"
+      ]
     },
     "@molecule/api-project-archive-external-state-motherduck": {
       "group": "bonds",
@@ -6063,7 +6092,18 @@
       "version": "1.0.4",
       "sourceSha256": "4c0877f3b6d9b85610c273b977cd01280c4e7e82e62f0cdc33af3f92747dcf08",
       "dependencies": ["@molecule/api-project-archive"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedArchiveRoundTrips",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/FileArchiveTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/FileArchive.cs",
+        "csharp/Molecule.Core/Operations.cs"
+      ]
     },
     "@molecule/api-project-archive-object-storage": {
       "group": "bonds",

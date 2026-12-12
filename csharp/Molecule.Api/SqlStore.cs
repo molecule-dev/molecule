@@ -31,7 +31,7 @@ public sealed partial class SqlStore(ISqlPool pool, SqlDialect dialect) : IDataS
     public string Add(object? value)
     {
       parameters.Add(value);
-      return (dialect == SqlDialect.PostgreSql ? "$" : "@p") + parameters.Count;
+      return (dialect == SqlDialect.PostgreSql || pool is D1Pool ? "$" : "@p") + parameters.Count;
     }
     public Task<SqlResult> Run(string sql) => pool.Query(sql, parameters.ToArray());
   }

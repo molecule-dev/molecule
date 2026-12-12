@@ -1,6 +1,7 @@
 {
   "private": true,
   "dependencies": {
+    "@duckdb/node-api": "2.0.0-r.1",
     "@molecule/api-activity": "1.0.2",
     "@molecule/api-activity-capture": "1.1.2",
     "@molecule/api-activity-console": "1.0.3",
@@ -107,6 +108,7 @@
     "@molecule/api-cron-node-cron": "1.0.5",
     "@molecule/api-crypto-prices": "1.0.5",
     "@molecule/api-database": "1.4.0",
+    "@molecule/api-database-d1": "1.1.7",
     "@molecule/api-database-mysql": "1.6.0",
     "@molecule/api-database-postgresql": "1.4.6",
     "@molecule/api-database-sqlite": "1.5.0",
@@ -261,6 +263,8 @@
     "@molecule/api-process-lifecycle": "1.2.1",
     "@molecule/api-process-lifecycle-express": "1.3.5",
     "@molecule/api-project-archive": "1.0.3",
+    "@molecule/api-project-archive-external-state-duckdb": "1.1.0",
+    "@molecule/api-project-archive-external-state-sqlite": "1.0.4",
     "@molecule/api-push-capture": "1.2.1",
     "@molecule/api-push-notifications": "1.3.0",
     "@molecule/api-queue": "1.1.2",

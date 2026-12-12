@@ -115,6 +115,12 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
 
 public static class DatabaseBonds
 {
+  public static IServiceCollection AddD1Store(this IServiceCollection services, D1Binding binding)
+  {
+    services.AddBondFactory<ISqlPool>("database", sp => new D1Pool(binding));
+    services.AddBondFactory<IDataStore>("datastore", sp => new SqlStore(sp.GetRequiredService<DatabaseApi>().GetPool(), SqlDialect.Sqlite));
+    return services;
+  }
   public static IServiceCollection AddSqlStore(this IServiceCollection services, SqlDialect dialect, string connection)
   {
     services.AddBondFactory<ISqlPool>("database", sp => new SqlPool(dialect, connection, sp.GetRequiredService<DatabaseApi>()));

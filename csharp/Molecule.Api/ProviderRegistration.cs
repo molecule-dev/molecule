@@ -130,6 +130,15 @@ public static class ProviderRegistration
           break;
         case "@molecule/api-templating-handlebars":
           services.AddBond<Molecule.Core.Delegates.ITemplatingProvider>("templating", new HandlebarsTemplates()); break;
+        case "@molecule/api-project-archive-external-state-duckdb":
+        case "@molecule/api-project-archive-external-state-sqlite":
+          var engine = package.Split('-')[^1];
+          services.AddBondFactory<IDatabaseArchive>("project-archive-external-state", sp => new FileDatabaseArchive(engine, project =>
+          {
+            var resolver = sp.GetKeyedService<Func<string, Task<string[]>>>("archive-" + engine);
+            if (resolver == null) throw new InvalidOperationException("No project database path resolver was registered for " + engine);
+            return resolver(project);
+          }, config["SQLITE_ARCHIVE_BIN"] ?? "sqlite3"), engine); break;
         case "@molecule/api-cron-node-cron":
           services.AddBondFactory<Molecule.Core.Delegates.ICronProvider>("cron", sp => new CronJobs(time: sp.GetService<TimeProvider>(), log: sp.GetRequiredService<Bonds>().GetLogger())); break;
         case "@molecule/api-scheduler-default":

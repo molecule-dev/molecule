@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto'
 import { Pool } from 'pg'
 const { driver, config } = JSON.parse(readFileSync(0, 'utf8'))
 const base = import.meta.resolve('@molecule/api-database-' + driver)
-const { createStore } = await import(new URL('./store.js', base))
+const d1 = driver === 'd1'
+const { createStore } = d1 ? await import(base) : await import(new URL('./store.js', base))
 function sqlite() {
   const connection = new DatabaseSync(':memory:')
   return {
@@ -20,7 +21,7 @@ function sqlite() {
   }
 }
 const pool =
-  driver === 'sqlite'
+  driver === 'sqlite' || d1
     ? sqlite()
     : driver === 'mysql'
       ? (await import(new URL('./provider.js', base))).createPool({
@@ -28,7 +29,24 @@ const pool =
           connectionString: '',
         })
       : new Pool(config)
-const store = createStore(pool)
+const store = d1
+  ? (await import(base)).createProvider({
+      database: {
+        prepare(sql) {
+          return {
+            bind(...params) {
+              return {
+                async all() {
+                  const { rows, rowCount } = await pool.query(sql, params)
+                  return { results: rows, meta: { changes: rowCount } }
+                },
+              }
+            },
+          }
+        },
+      },
+    })
+  : createStore(pool)
 const table = 'demo-' + randomUUID()
 const q = driver === 'mysql' ? '`' : '"'
 const quoted = q + table + q
