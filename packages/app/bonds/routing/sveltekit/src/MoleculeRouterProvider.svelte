@@ -45,8 +45,9 @@
   if (joined) {
     if (initial.routes) router.registerRoutes(initial.routes)
   } else {
-    // Bonded first, so `onRouterReady` and the page below see a router `getRouter()` returns.
-    setRouter(router)
+    // Bond the global singleton only in the browser: during SSR concurrent requests
+    // share module state, so each request reads its router from Svelte context below.
+    if (typeof window !== 'undefined') setRouter(router)
     provideMoleculeRouter({ router, navigation: initial.navigation })
     setRouterContext(router, {})
   }

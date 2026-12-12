@@ -259,7 +259,10 @@ export const createSvelteKitRouter = (
   const router = createHistoryRouter(history, { routes: options.routes })
   const { signInPath = DEFAULT_SIGN_IN_PATH } = options
   const page: object = kit.page
-  if (signInPath !== false && !signInWatched.has(page)) {
+  // Client-only: during SSR `kit.page` is SvelteKit's shared `$app/state` proxy and
+  // `kit.goto` is unavailable, so attaching a global HTTP 401 listener would leak the
+  // request-scoped router onto the server's singleton HTTP client.
+  if (typeof window !== 'undefined' && signInPath !== false && !signInWatched.has(page)) {
     signInWatched.add(page)
     const stop = redirectSignedOutRejections(router, {
       signInPath,
