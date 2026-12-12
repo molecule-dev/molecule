@@ -1745,6 +1745,17 @@
       }
     ]
   },
+  "@molecule/api-flights-amadeus": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/AmadeusFlights.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedFlights",
+        "path": "java/core/src/test/java/dev/molecule/AmadeusTest.java"
+      }
+    ]
+  },
   "@molecule/api-fx-rates": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/FxRates.java"],
@@ -1895,6 +1906,20 @@
         "mode": "contract",
         "case": "hotels",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-hotels-amadeus": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/AmadeusHotels.java",
+      "java/core/src/main/java/dev/molecule/AmadeusClient.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHotels",
+        "path": "java/core/src/test/java/dev/molecule/AmadeusTest.java"
       }
     ]
   },
@@ -4166,6 +4191,20 @@
         "mode": "contract",
         "case": "travel",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-travel-amadeus": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/AmadeusTravel.java",
+      "java/core/src/main/java/dev/molecule/AmadeusClient.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTrips",
+        "path": "java/core/src/test/java/dev/molecule/AmadeusTest.java"
       }
     ]
   },

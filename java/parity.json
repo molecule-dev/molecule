@@ -3163,7 +3163,15 @@
       "source": "packages/api/bonds/flights/amadeus",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-flights", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedFlights",
+          "path": "java/core/src/test/java/dev/molecule/AmadeusTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/AmadeusFlights.java"]
     },
     "@molecule/api-formula-engine": {
       "group": "utilities",
@@ -3409,7 +3417,18 @@
       "source": "packages/api/bonds/hotels/amadeus",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-hotels", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHotels",
+          "path": "java/core/src/test/java/dev/molecule/AmadeusTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/AmadeusHotels.java",
+        "java/core/src/main/java/dev/molecule/AmadeusClient.java"
+      ]
     },
     "@molecule/api-http": {
       "group": "core",
@@ -7682,7 +7701,18 @@
       "source": "packages/api/bonds/travel/amadeus",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-travel"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedTrips",
+          "path": "java/core/src/test/java/dev/molecule/AmadeusTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/AmadeusTravel.java",
+        "java/core/src/main/java/dev/molecule/AmadeusClient.java"
+      ]
     },
     "@molecule/api-two-factor": {
       "group": "core",

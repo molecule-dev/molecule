@@ -277,6 +277,31 @@ public class BondConfiguration {
       beans
           .getBeanProvider(EquityPrices.Provider.class)
           .ifAvailable(provider -> registry.bond("equity-prices", provider));
+      var amadeus =
+          new AmadeusClient.Config(
+              env.getProperty("AMADEUS_CLIENT_ID"),
+              env.getProperty("AMADEUS_CLIENT_SECRET"),
+              env.getProperty("AMADEUS_BASE_URL"),
+              env.getProperty("AMADEUS_USE_PRODUCTION", Boolean.class, false),
+              env.getProperty("molecule.amadeus.timeout", Integer.class),
+              env.getProperty("molecule.amadeus.token-skew-seconds", Integer.class));
+      if ("amadeus".equals(env.getProperty("molecule.flights")))
+        registry.bond(
+            "flights",
+            new AmadeusFlights(
+                registry,
+                new AmadeusFlights.Config(
+                    amadeus.clientId(),
+                    amadeus.clientSecret(),
+                    amadeus.baseUrl(),
+                    amadeus.useProduction(),
+                    amadeus.timeout(),
+                    env.getProperty("molecule.amadeus.offer-cache-size", Integer.class)),
+                java.time.Clock.systemUTC()));
+      if ("amadeus".equals(env.getProperty("molecule.hotels")))
+        registry.bond("hotels", new AmadeusHotels(registry, amadeus, java.time.Clock.systemUTC()));
+      if ("amadeus".equals(env.getProperty("molecule.travel")))
+        registry.bond("travel", new AmadeusTravel(registry, amadeus, java.time.Clock.systemUTC()));
       beans
           .getBeanProvider(Flights.Provider.class)
           .ifAvailable(provider -> registry.bond("flights", provider));

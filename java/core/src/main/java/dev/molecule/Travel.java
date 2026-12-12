@@ -6,11 +6,24 @@ import java.util.*;
 public final class Travel extends RequiredBond<Travel.Provider> {
   public record Dates(String start, String end) {}
 
-  public record GeoLocation(Double lat, Double lon, Double radius) {}
+  public record GeoLocation(
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class) Double lat,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class) Double lon,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double radius) {}
 
-  public record TravelerCounts(Double adults, Double children, Double infants) {}
+  public record TravelerCounts(
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double adults,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double children,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double infants) {}
 
-  public record MoneyAmount(Double total, String currency) {}
+  public record MoneyAmount(
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double total,
+      String currency) {}
 
   public record FlightSegment(
       FlightSegmentEndpoint departure,
@@ -31,7 +44,8 @@ public final class Travel extends RequiredBond<Travel.Provider> {
       MoneyAmount price,
       String checkInDate,
       String checkOutDate,
-      Double rating,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double rating,
       String roomDescription,
       Boolean refundable) {}
 
@@ -65,7 +79,8 @@ public final class Travel extends RequiredBond<Travel.Provider> {
       Boolean includeHotels,
       Boolean includeCars,
       Boolean includeActivities,
-      Double maxResultsPerCategory) {}
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double maxResultsPerCategory) {}
 
   public record TripSearchResult(
       List<FlightOffer> flights,
@@ -73,14 +88,19 @@ public final class Travel extends RequiredBond<Travel.Provider> {
       List<CarOffer> cars,
       List<ActivityOffer> activities) {}
 
-  public record SearchActivitiesOptions(Object destination, Dates dates, Double maxResults) {}
+  public record SearchActivitiesOptions(
+      Object destination,
+      Dates dates,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double maxResults) {}
 
   public record SearchCarsOptions(
       String pickupLocation,
       String pickupDate,
       String returnDate,
       String dropoffLocation,
-      Double maxResults) {}
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double maxResults) {}
 
   public interface Provider {
     TripSearchResult searchTripOptions(SearchTripOptions options);

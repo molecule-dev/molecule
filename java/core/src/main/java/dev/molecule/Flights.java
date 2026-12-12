@@ -15,22 +15,33 @@ public final class Flights extends RequiredBond<Flights.Provider> {
   public record SegmentEndpoint(String airport, String at, String terminal) {}
 
   public record FlightOffer(
-      String id, Double price, String currency, List<Segment> segments, String duration) {}
+      String id,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double price,
+      String currency,
+      List<Segment> segments,
+      String duration) {}
 
   public record FlightOfferDetail(
       String id,
-      Double price,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double price,
       String currency,
       List<Segment> segments,
       String duration,
       List<TravelerPricing> travelerPricings) {}
 
   public record TravelerPricing(
-      String travelerId, String travelerType, Double price, String cabin) {}
+      String travelerId,
+      String travelerType,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double price,
+      String cabin) {}
 
   public record PricingResult(
       String offerId,
-      Double price,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double price,
       String currency,
       List<TravelerPricing> travelerPricings,
       java.time.Instant pricedAt) {}
@@ -40,11 +51,15 @@ public final class Flights extends RequiredBond<Flights.Provider> {
       String destination,
       String departureDate,
       String returnDate,
-      Double adults,
-      Double children,
-      Double infants,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double adults,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double children,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double infants,
       String cabin,
-      Double maxResults) {}
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double maxResults) {}
 
   public interface Provider {
     List<FlightOffer> searchFlights(SearchFlightsOptions options);

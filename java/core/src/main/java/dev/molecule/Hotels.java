@@ -4,18 +4,28 @@ import java.util.*;
 
 /** Application-scoped facade for @molecule/api-hotels. */
 public final class Hotels extends RequiredBond<Hotels.Provider> {
-  public record GeoLocation(Double lat, Double lon, Double radius) {}
+  public record GeoLocation(
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class) Double lat,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class) Double lon,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double radius) {}
 
   public record HotelSearchCriteria(
       String cityCode,
       GeoLocation location,
       String checkInDate,
       String checkOutDate,
-      Double adults,
-      Double rooms,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double adults,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double rooms,
       List<Double> ratings) {}
 
-  public record HotelOffersCriteria(String checkInDate, String checkOutDate, Double adults) {}
+  public record HotelOffersCriteria(
+      String checkInDate,
+      String checkOutDate,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double adults) {}
 
   public record HotelAddress(String countryCode, String cityName, String line, String postalCode) {}
 
@@ -23,14 +33,21 @@ public final class Hotels extends RequiredBond<Hotels.Provider> {
       String hotelId,
       String name,
       String cityCode,
-      Double rating,
-      Double latitude,
-      Double longitude,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double rating,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double latitude,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double longitude,
       HotelAddress address,
-      Double distance,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double distance,
       HotelPrice fromPrice) {}
 
-  public record HotelPrice(Double total, String currency) {}
+  public record HotelPrice(
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double total,
+      String currency) {}
 
   public record HotelOffer(
       String offerId,
@@ -39,7 +56,8 @@ public final class Hotels extends RequiredBond<Hotels.Provider> {
       String checkOutDate,
       HotelPrice price,
       String roomDescription,
-      Double adults,
+      @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = JsonNumber.class)
+          Double adults,
       Boolean refundable,
       String rateCode) {}
 

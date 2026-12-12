@@ -322,7 +322,10 @@
     "@molecule/api-ai-translation-molecule": "1.1.3",
     "@molecule/api-analytics-http": "1.0.6",
     "@molecule/api-analytics-axiom": "1.0.5",
-    "@molecule/api-logger-axiom": "1.0.6"
+    "@molecule/api-logger-axiom": "1.0.6",
+    "@molecule/api-flights-amadeus": "1.0.3",
+    "@molecule/api-hotels-amadeus": "1.0.3",
+    "@molecule/api-travel-amadeus": "1.0.3"
   },
   "devDependencies": {
     "typescript": "6.0.3"
