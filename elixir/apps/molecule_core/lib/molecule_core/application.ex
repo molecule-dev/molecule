@@ -46,6 +46,10 @@ defmodule MoleculeCore.Application do
           children ++
           [
             registry,
+            Supervisor.child_spec(
+              {Molecule.I18n.Simple, [name: Molecule.I18n.Default, core: true]},
+              id: Molecule.I18n.Default
+            ),
             {DynamicSupervisor, strategy: :one_for_one, name: Molecule.Cache.Defaults},
             {Task.Supervisor, name: Molecule.Database.Connections},
             Molecule.Realtime,

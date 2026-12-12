@@ -3,7 +3,7 @@
 The Mix umbrella contains a supervised provider registry and API catalogs in
 `molecule_core` and a Phoenix endpoint with Bandit in `molecule_web`.
 
-Use OTP 27, Elixir 1.18 and Node 24.22.3. For the parity checks, start the services defined by the [elixir-parity job](../.github/workflows/ci.yml). The suite uses PostgreSQL with pgvector, MySQL, Redis, Memcached, RabbitMQ, Mailpit, Meilisearch, Typesense, Chroma and MinIO. From this directory run
+Use OTP 27, Elixir 1.18 and Node 24.22.3. Internationalization uses ICU 67+ on BEAM dirty CPU schedulers. Install a C++17 compiler, Make, pkg-config and ICU development headers (on Debian and Ubuntu, `apt-get install build-essential pkg-config libicu-dev`). Date formatting uses UTC. For the parity checks, start the services defined by the [elixir-parity job](../.github/workflows/ci.yml). The suite uses PostgreSQL with pgvector, MySQL, Redis, Memcached, RabbitMQ, Mailpit, Meilisearch, Typesense, Chroma and MinIO. From this directory run
 
 ```sh
 npm ci --prefix reference --ignore-scripts

@@ -3739,5 +3739,33 @@
         "path": "elixir/apps/molecule_web/test/reaction_test.exs"
       }
     ]
+  },
+  "@molecule/api-i18n": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/i18n.ex",
+      "elixir/apps/molecule_core/lib/icu.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published core locale registry, fallback interpolation and international formats",
+        "path": "elixir/apps/molecule_core/test/i18n_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-i18n-simple": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/i18n.ex",
+      "elixir/apps/molecule_core/lib/icu.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published simple i18n provider, plural categories, list and relative date formats",
+        "path": "elixir/apps/molecule_core/test/i18n_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

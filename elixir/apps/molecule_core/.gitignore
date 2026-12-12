@@ -21,3 +21,4 @@ molecule_core-*.tar
 
 # Temporary files, for example, from tests.
 /tmp/
+/priv/molecule_icu.so

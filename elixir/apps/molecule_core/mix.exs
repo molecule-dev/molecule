@@ -10,6 +10,7 @@ defmodule MoleculeCore.MixProject do
       deps_path: "../../deps",
       lockfile: "../../mix.lock",
       elixir: "~> 1.17",
+      compilers: [:elixir_make] ++ Mix.compilers(),
       start_permanent: Mix.env() == :prod,
       deps: deps()
     ]
@@ -26,6 +27,7 @@ defmodule MoleculeCore.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
+      {:elixir_make, "~> 0.10.1", runtime: false},
       {:amqp, "~> 4.1"},
       {:decimal, "~> 3.2"},
       {:eqrcode, "~> 0.3.0"},

@@ -3117,14 +3117,36 @@
       "source": "packages/api/core/i18n",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published core locale registry, fallback interpolation and international formats",
+          "path": "elixir/apps/molecule_core/test/i18n_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/i18n.ex",
+        "elixir/apps/molecule_core/lib/icu.ex"
+      ]
     },
     "@molecule/api-i18n-simple": {
       "group": "bonds",
       "source": "packages/api/bonds/i18n/simple",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published simple i18n provider, plural categories, list and relative date formats",
+          "path": "elixir/apps/molecule_core/test/i18n_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/i18n.ex",
+        "elixir/apps/molecule_core/lib/icu.ex"
+      ]
     },
     "@molecule/api-image": {
       "group": "core",
