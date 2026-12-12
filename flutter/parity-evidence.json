@@ -509,6 +509,24 @@
     ],
     "sourceSha256": "2cd1af650b817b921789c2a6d28a5cd6146ba354e76e40ea57b64aba4a221701"
   },
+  "@molecule/app-ai-models": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/models.dart",
+      "packages/molecule_providers/lib/src/model_colors.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/models_test.dart",
+        "case": "catalog filters retired and disabled models, preserving defaults, price metadata and project scope"
+      },
+      {
+        "path": "packages/molecule_providers/test/models_test.dart",
+        "case": "catalog maps legacy effort levels, nearest ranks, off policy and empty options"
+      }
+    ],
+    "sourceSha256": "8d32d64d81aff3a95c4cde9fa45d1bc1b747637105d84bec1666d26355821faa"
+  },
   "@molecule/app-amount-input-angular": {
     "status": "verified",
     "implementation": [
