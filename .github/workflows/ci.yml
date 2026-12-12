@@ -400,8 +400,8 @@ jobs:
     timeout-minutes: 45
     outputs:
       filter: ${{ steps.test-scope.outputs.filter }}
-      shards: ${{ steps.test-scope.outputs.shards }}
-      shard_total: ${{ steps.test-scope.outputs.shard_total }}
+      shards: ${{ steps.test-shards.outputs.shards }}
+      shard_total: ${{ steps.test-shards.outputs.shard_total }}
     steps:
       # fetch-depth: 0 — the affected-projects test-scoping (below) diffs against
       # the push before-sha / PR merge-base, which a shallow clone would not
@@ -561,11 +561,16 @@ jobs:
         run: |
           FILTER="$(node scripts/affected-projects.mjs)"
           printf 'filter=%s\n' "$FILTER" >> "$GITHUB_OUTPUT"
-          FILTER="$FILTER" node scripts/ci-test-shards.mjs >> "$GITHUB_OUTPUT"
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
           GITHUB_BASE_REF: ${{ github.base_ref }}
+      - name: Compute test shard matrix
+        id: test-shards
+        shell: bash
+        run: node scripts/ci-test-shards.mjs >> "$GITHUB_OUTPUT"
+        env:
+          FILTER: ${{ steps.test-scope.outputs.filter }}
       # Type-check test files. Package builds exclude src/**/__tests__ and
       # Vitest strips types without checking them, so a mock that drifts from
       # the contract it stands in for still passes. Scoped to affected packages

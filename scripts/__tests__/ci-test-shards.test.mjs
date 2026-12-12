@@ -38,8 +38,8 @@ describe('CI test sharding', () => {
       "${{ github.event_name == 'schedule' && '0' || '1' }}",
     )
     expect(build.outputs.filter).toBe('${{ steps.test-scope.outputs.filter }}')
-    expect(build.outputs.shards).toBe('${{ steps.test-scope.outputs.shards }}')
-    expect(build.outputs.shard_total).toBe('${{ steps.test-scope.outputs.shard_total }}')
+    expect(build.outputs.shards).toBe('${{ steps.test-shards.outputs.shards }}')
+    expect(build.outputs.shard_total).toBe('${{ steps.test-shards.outputs.shard_total }}')
     expect(tests['timeout-minutes']).toBeGreaterThan(0)
     expect(workflow.jobs['rust-contract']['timeout-minutes']).toBeGreaterThan(0)
     expect(workflow.jobs['go-contract']['timeout-minutes']).toBeGreaterThan(0)
