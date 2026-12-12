@@ -27,15 +27,29 @@ database =
 
 config :molecule_core, database: database
 
-algorithm = System.get_env("JWT_ALGORITHM", "RS256")
+defaults = Molecule.JWT.defaults()
+algorithm = defaults.algorithm
+private = System.get_env("JWT_PRIVATE_KEY")
+public = System.get_env("JWT_PUBLIC_KEY")
 
-private =
-  if config_env() == :prod,
-    do: System.fetch_env!("JWT_PRIVATE_KEY"),
-    else: System.get_env("JWT_PRIVATE_KEY")
+jwt =
+  cond do
+    algorithm == "RS256" and (config_env() != :test or System.get_env("JWT_KEYS_DIR") != nil) ->
+      env =
+        if config_env() == :prod,
+          do: Map.put(System.get_env(), "NODE_ENV", "production"),
+          else: System.get_env()
 
-config :molecule_core,
-  jwt: [algorithm, private, System.get_env("JWT_PUBLIC_KEY")],
-  lifetime: String.to_integer(System.get_env("JWT_EXPIRES_TIME", "604800"))
+      pair = Molecule.JWT.Keys.load(env)
+      [algorithm, pair.privateKey, pair.publicKey]
+
+    config_env() == :prod ->
+      [algorithm, System.fetch_env!("JWT_PRIVATE_KEY"), public]
+
+    true ->
+      [algorithm, private, public]
+  end
+
+config :molecule_core, jwt: jwt, lifetime: defaults.expiresIn
 
 config :molecule_web, secure_cookies: config_env() == :prod

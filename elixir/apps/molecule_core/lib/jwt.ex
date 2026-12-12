@@ -4,6 +4,61 @@ defmodule Molecule.JWT do
   @callback verify(term(), String.t()) :: {:ok, map()} | :error
   @callback decode(String.t()) :: map() | nil
 
+  @callback sign!(map(), map(), JOSE.JWK.t()) :: String.t()
+  @callback verify!(String.t(), map(), JOSE.JWK.t()) :: map()
+  @callback decode(String.t(), map()) :: term()
+  @optional_callbacks sign!: 3, verify!: 3, decode: 2
+  alias Molecule.JWT.JsonWebToken
+  def expect, do: Molecule.Bond.expect("jwt")
+
+  def defaults(env \\ System.get_env()) do
+    algorithm = env["JWT_ALGORITHM"]
+    alg = if algorithm in JsonWebToken.algorithms(), do: algorithm, else: "RS256"
+
+    %{
+      algorithm: alg,
+      expiresIn: seconds(env["JWT_EXPIRES_TIME"], 604_800),
+      refreshTime: seconds(env["JWT_REFRESH_TIME"], 3600)
+    }
+  end
+
+  defp seconds(v, default) do
+    case Float.parse(String.trim(v || "")) do
+      {x, ""} when x != 0 -> if x == trunc(x), do: trunc(x), else: x
+      _ -> default
+    end
+  end
+
+  defp conventional do
+    case provider!() do
+      {mod, {alg, private, public}} -> {mod, alg, private, public}
+      {alg, private, public} -> {JsonWebToken, alg, private, public}
+      _ -> raise ArgumentError, "The selected JWT provider does not support signing options."
+    end
+  end
+
+  def sign!(payload, options \\ %{}, private_key \\ nil) do
+    {mod, alg, private, _} = conventional()
+    opts = Map.new(options, fn {k, v} -> {to_string(k), v} end)
+
+    mod.sign!(
+      payload,
+      Map.merge(%{"algorithm" => alg, "expiresIn" => Molecule.Session.lifetime()}, opts),
+      private_key || private
+    )
+  end
+
+  def verify!(token, options \\ %{}, public_key \\ nil) do
+    {mod, alg, _, public} = conventional()
+    opts = Map.new(options, fn {k, v} -> {to_string(k), v} end)
+    mod.verify!(token, Map.put_new(opts, "algorithms", [alg]), public_key || public)
+  end
+
+  def decode(token, options) do
+    {mod, _, _, _} = conventional()
+    mod.decode(token, options)
+  end
+
   def set_provider(module, opts), do: Molecule.Bond.bond("jwt", {module, opts})
   def provider!, do: Molecule.Bond.fetch!("jwt")
   def has_provider?, do: Molecule.Bond.bonded?("jwt")

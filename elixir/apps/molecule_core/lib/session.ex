@@ -10,11 +10,31 @@ defmodule Molecule.Session do
     {"RS256", private, JOSE.JWK.to_public(private)}
   end
 
+  def keys("RS256", private, nil) when is_binary(private) do
+    signing = JOSE.JWK.from_pem(String.replace(private, "\\n", "\n"))
+    {"RS256", signing, JOSE.JWK.to_public(signing)}
+  end
+
   def keys("RS256", private, public) when is_binary(private) and is_binary(public) do
     signing = JOSE.JWK.from_pem(String.replace(private, "\\n", "\n"))
     checking = JOSE.JWK.from_pem(String.replace(public, "\\n", "\n"))
     true = JOSE.JWK.to_public(signing) == checking
     {"RS256", signing, checking}
+  end
+
+  def keys("HS" <> bits = algorithm, secret, _)
+      when bits in ["384", "512"] and is_binary(secret) and byte_size(secret) >= 32 do
+    key = JOSE.JWK.from_oct(secret)
+    {Molecule.JWT.JsonWebToken, {algorithm, key, key}}
+  end
+
+  def keys(<<prefix::binary-size(2), _::binary>> = algorithm, private, public)
+      when prefix in ["RS", "PS", "ES"] and is_binary(private) do
+    unless algorithm in Molecule.JWT.JsonWebToken.algorithms(),
+      do: raise(ArgumentError, "Unsupported JWT algorithm")
+
+    {_, signing, checking} = keys("RS256", private, public)
+    {Molecule.JWT.JsonWebToken, {algorithm, signing, checking}}
   end
 
   def lifetime, do: Application.get_env(:molecule_core, :lifetime, 604_800)

@@ -2830,7 +2830,7 @@
       "source": "packages/api/core/jwt",
       "version": "1.1.0",
       "dependencies": ["@molecule/api-bond"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -2841,11 +2841,18 @@
           "mode": "contract",
           "case": "RS256 and HS256 sessions interchange with npm and reject invalid claims",
           "path": "elixir/apps/molecule_core/test/tokens_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "published JWT keys persist across runtimes and production refuses ephemeral signing",
+          "path": "elixir/apps/molecule_core/test/keys_test.exs"
         }
       ],
       "implementation": [
         "elixir/apps/molecule_core/lib/jwt.ex",
-        "elixir/apps/molecule_core/lib/session.ex"
+        "elixir/apps/molecule_core/lib/session.ex",
+        "elixir/apps/molecule_core/lib/jwt_keys.ex",
+        "elixir/apps/molecule_core/lib/jsonwebtoken.ex"
       ]
     },
     "@molecule/api-jwt-jsonwebtoken": {
@@ -2853,17 +2860,23 @@
       "source": "packages/api/bonds/jwt/jsonwebtoken",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-jwt", "@molecule/api-secrets"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "case": "RS256 and HS256 sessions interchange with npm and reject invalid claims",
           "path": "elixir/apps/molecule_core/test/tokens_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "published jsonwebtoken exchanges twelve algorithms and enforces claim and key options",
+          "path": "elixir/apps/molecule_core/test/jsonwebtoken_test.exs"
         }
       ],
       "implementation": [
         "elixir/apps/molecule_core/lib/jwt.ex",
-        "elixir/apps/molecule_core/lib/session.ex"
+        "elixir/apps/molecule_core/lib/session.ex",
+        "elixir/apps/molecule_core/lib/jsonwebtoken.ex"
       ]
     },
     "@molecule/api-jwt-webcrypto": {
