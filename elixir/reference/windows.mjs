@@ -1,20 +1,7 @@
-import { registerHooks } from 'node:module'
 import { bond } from '@molecule/api-bond'
-const base = new URL('../../packages/api/', import.meta.url)
-const hooks = registerHooks({
-  resolve(id, context, next) {
-    if (context.parentURL?.startsWith(base.href)) {
-      if (id.startsWith('./')) return next(id.replace(/\.js$/, '.ts'), context)
-      if (!id.startsWith('node:')) return next(id, { ...context, parentURL: import.meta.url })
-    }
-    return next(id, context)
-  },
-})
-const { rateLimitResourceRoute } = await import(
-  new URL('infrastructure/resource/src/route-rate-limit.ts', base)
-)
-const { provider } = await import(new URL('bonds/rate-limit/memory/src/provider.ts', base))
-hooks.deregister()
+import { provider } from '@molecule/api-rate-limit-memory'
+import { rateLimitResourceRoute } from '@molecule/api-resource'
+
 bond('rate-limit', provider)
 const key = 'resource:notes:actor:ada'
 const rows = []
