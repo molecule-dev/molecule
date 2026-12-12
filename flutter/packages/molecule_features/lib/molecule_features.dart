@@ -41,3 +41,4 @@ export 'src/whiteboard.dart';
 export 'src/graph.dart';
 export 'src/gallery_editor.dart';
 export 'src/crop.dart';
+export 'src/image_canvas.dart';

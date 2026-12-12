@@ -5373,6 +5373,81 @@
     ],
     "sourceSha256": "bc6f6b9fe33326283cdeab20cc514e80ce49d89501007ce425a058a5a56eb379"
   },
+  "@molecule/app-feature-image-canvas-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/image_canvas.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/image_canvas_test.dart",
+        "case": "image coordinates invert zoom and pan with finite bounds"
+      },
+      {
+        "path": "packages/molecule_features/test/image_canvas_test.dart",
+        "case": "canvas exports the painted filters and framing as PNG JPEG and WebP"
+      }
+    ],
+    "sourceSha256": "753619ebb0f437db03dddca346864c43d13ff2574fbc0fd5e4e1ecb1fee82605"
+  },
+  "@molecule/app-feature-image-canvas-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/image_canvas.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/image_canvas_test.dart",
+        "case": "image coordinates invert zoom and pan with finite bounds"
+      },
+      {
+        "path": "packages/molecule_features/test/image_canvas_test.dart",
+        "case": "canvas exports the painted filters and framing as PNG JPEG and WebP"
+      }
+    ],
+    "sourceSha256": "67f5543f7d0a27c2c3355f99adbe0057f3ceae5a6b2f1a648153896b833ce2bd"
+  },
+  "@molecule/app-feature-image-canvas-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/image_canvas.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/image_canvas_test.dart",
+        "case": "image coordinates invert zoom and pan with finite bounds"
+      },
+      {
+        "path": "packages/molecule_features/test/image_canvas_test.dart",
+        "case": "canvas exports the painted filters and framing as PNG JPEG and WebP"
+      }
+    ],
+    "sourceSha256": "f7c6e71fe6056795f8197ad9d30c0d39936e3ac00e4f94d025a90159beaf3048"
+  },
+  "@molecule/app-feature-image-canvas-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/image_canvas.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/image_canvas_test.dart",
+        "case": "image coordinates invert zoom and pan with finite bounds"
+      },
+      {
+        "path": "packages/molecule_features/test/image_canvas_test.dart",
+        "case": "canvas exports the painted filters and framing as PNG JPEG and WebP"
+      }
+    ],
+    "sourceSha256": "00716acd8acd29745783bae2fee4d5e9e8b2d10c01fd2782d7ba2a60421c127f"
+  },
+  "@molecule/app-feature-image-canvas-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/image_canvas.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/image_canvas_test.dart",
+        "case": "image coordinates invert zoom and pan with finite bounds"
+      },
+      {
+        "path": "packages/molecule_features/test/image_canvas_test.dart",
+        "case": "canvas exports the painted filters and framing as PNG JPEG and WebP"
+      }
+    ],
+    "sourceSha256": "841b1204721e92f1661d6285053530667ade7b3eb191427216aa89a4c166cb8e"
+  },
   "@molecule/app-feature-piano-roll-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/piano.dart"],

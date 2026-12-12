@@ -34,6 +34,7 @@ dependencies:
   qr: ^4.0.1
   mobile_scanner: ^7.5.1
   two_dimensional_scrollables: ^0.5.8
+  image: ^4.13.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
