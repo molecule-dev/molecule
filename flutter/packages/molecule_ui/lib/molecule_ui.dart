@@ -22,3 +22,6 @@ export 'src/activity.dart';
 export 'src/table_card.dart';
 export 'src/disclosure.dart';
 export 'src/symbols.dart';
+export 'src/brand.dart';
+export 'src/strength.dart';
+export 'src/auth_shell.dart';

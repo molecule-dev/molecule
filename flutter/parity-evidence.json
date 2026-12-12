@@ -345,6 +345,191 @@
     ],
     "sourceSha256": "1df0060c3ba0d075544b25c61bd195038503d708bdcb32a1183bf9ca12eec8f7"
   },
+  "@molecule/app-auth-brand-header-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/brand.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/brand_test.dart",
+        "case": "auth brand renders themed chip, translated wordmark, tagline and replacement slot"
+      }
+    ],
+    "sourceSha256": "22f2d1ab86788aae9898e707f8f5ac2105e7a00864ed32fc722276517a592a51"
+  },
+  "@molecule/app-auth-brand-header-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/brand.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/brand_test.dart",
+        "case": "auth brand renders themed chip, translated wordmark, tagline and replacement slot"
+      }
+    ],
+    "sourceSha256": "52464e19d4b7da34cdec9678188d258c965995811ecd7a579172e9b99bd7e7f6"
+  },
+  "@molecule/app-auth-brand-header-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/brand.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/brand_test.dart",
+        "case": "auth brand renders themed chip, translated wordmark, tagline and replacement slot"
+      }
+    ],
+    "sourceSha256": "16765f8c346aa3246f27d5ea6ba01e6fa513cad1da87de750c30cb5b4d97095f"
+  },
+  "@molecule/app-auth-brand-header-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/brand.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/brand_test.dart",
+        "case": "auth brand renders themed chip, translated wordmark, tagline and replacement slot"
+      }
+    ],
+    "sourceSha256": "fbb20c52e2903565545a1aa3d8942aab9ba42144ca36c900e47000e68a333172"
+  },
+  "@molecule/app-auth-brand-header-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/brand.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/brand_test.dart",
+        "case": "auth brand renders themed chip, translated wordmark, tagline and replacement slot"
+      }
+    ],
+    "sourceSha256": "f4c2d993f44ddb15a5840244710e3318ae2b9a50dec164aade04f860c2ee655e"
+  },
+  "@molecule/app-auth-shell-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/auth_shell.dart",
+      "packages/molecule_ui/lib/src/account.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "auth draft hydration preserves early edits and recovers after storage errors"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "clearing before hydration discards stale state and still deletes after unmount"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "auth shell shares only email between views and clears the draft after success"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "auth shell switches from stacked to split panels without losing draft"
+      }
+    ],
+    "sourceSha256": "121ae8b78b7a8d857c503981368f3a6c8500088e3d34a824f5d5f97030cd64b2"
+  },
+  "@molecule/app-auth-shell-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/auth_shell.dart",
+      "packages/molecule_ui/lib/src/account.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "auth draft hydration preserves early edits and recovers after storage errors"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "clearing before hydration discards stale state and still deletes after unmount"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "auth shell shares only email between views and clears the draft after success"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "auth shell switches from stacked to split panels without losing draft"
+      }
+    ],
+    "sourceSha256": "ed95d75f18f03e3aa60b58a554f666272c6d845bf8263e97f4d7125464b33c80"
+  },
+  "@molecule/app-auth-shell-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/auth_shell.dart",
+      "packages/molecule_ui/lib/src/account.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "auth draft hydration preserves early edits and recovers after storage errors"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "clearing before hydration discards stale state and still deletes after unmount"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "auth shell shares only email between views and clears the draft after success"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "auth shell switches from stacked to split panels without losing draft"
+      }
+    ],
+    "sourceSha256": "cc22d36728eeb6846916437a4c92707e613e354177fd9658a496ee9e9d140116"
+  },
+  "@molecule/app-auth-shell-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/auth_shell.dart",
+      "packages/molecule_ui/lib/src/account.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "auth draft hydration preserves early edits and recovers after storage errors"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "clearing before hydration discards stale state and still deletes after unmount"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "auth shell shares only email between views and clears the draft after success"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "auth shell switches from stacked to split panels without losing draft"
+      }
+    ],
+    "sourceSha256": "731a06e4912cf9d0ff704796335a7bc58ff05f932460b4abc7add49819864fc2"
+  },
+  "@molecule/app-auth-shell-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/auth_shell.dart",
+      "packages/molecule_ui/lib/src/account.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "auth draft hydration preserves early edits and recovers after storage errors"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "clearing before hydration discards stale state and still deletes after unmount"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "auth shell shares only email between views and clears the draft after success"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_shell_test.dart",
+        "case": "auth shell switches from stacked to split panels without losing draft"
+      }
+    ],
+    "sourceSha256": "a0e22a02c5789d6ec741a17373bac91d52630a0396690d8a49dab1047bc5a0f8"
+  },
   "@molecule/app-avatar-stack-angular": {
     "status": "verified",
     "implementation": [
@@ -4750,6 +4935,81 @@
       }
     ],
     "sourceSha256": "ff6e369c911a52ea208b02ea4a41e4c1da6c918642ff1ea20c686657bb96c0f5"
+  },
+  "@molecule/app-password-strength-meter-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/strength.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/brand_test.dart",
+        "case": "password strength matches upstream entropy thresholds, Unicode lengths and common windows"
+      },
+      {
+        "path": "packages/molecule_ui/test/brand_test.dart",
+        "case": "password strength notifies on changes and exposes validation, label and checklist"
+      }
+    ],
+    "sourceSha256": "3a0911f260bc8e45cbf62ccfefc88ea154d5d90357a2e02124e2deb779b431d1"
+  },
+  "@molecule/app-password-strength-meter-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/strength.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/brand_test.dart",
+        "case": "password strength matches upstream entropy thresholds, Unicode lengths and common windows"
+      },
+      {
+        "path": "packages/molecule_ui/test/brand_test.dart",
+        "case": "password strength notifies on changes and exposes validation, label and checklist"
+      }
+    ],
+    "sourceSha256": "deb408a2d55cefc0fb65e8c1a2bc32e9fe4a079a1e211315a66b11883740dfa0"
+  },
+  "@molecule/app-password-strength-meter-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/strength.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/brand_test.dart",
+        "case": "password strength matches upstream entropy thresholds, Unicode lengths and common windows"
+      },
+      {
+        "path": "packages/molecule_ui/test/brand_test.dart",
+        "case": "password strength notifies on changes and exposes validation, label and checklist"
+      }
+    ],
+    "sourceSha256": "b922742511710cadef8a454d2f7cc06fe5903d1e51dd166f3bc04081513b6a8a"
+  },
+  "@molecule/app-password-strength-meter-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/strength.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/brand_test.dart",
+        "case": "password strength matches upstream entropy thresholds, Unicode lengths and common windows"
+      },
+      {
+        "path": "packages/molecule_ui/test/brand_test.dart",
+        "case": "password strength notifies on changes and exposes validation, label and checklist"
+      }
+    ],
+    "sourceSha256": "7aaf66f3ed03af5a81cd9822751fa7e94f00cc986b8cb326722eda0915b212bc"
+  },
+  "@molecule/app-password-strength-meter-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/strength.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/brand_test.dart",
+        "case": "password strength matches upstream entropy thresholds, Unicode lengths and common windows"
+      },
+      {
+        "path": "packages/molecule_ui/test/brand_test.dart",
+        "case": "password strength notifies on changes and exposes validation, label and checklist"
+      }
+    ],
+    "sourceSha256": "0893dbdf4f5229c7e99f97583f36d3e449137009612f417b95dfd1a6b6fb6a7c"
   },
   "@molecule/app-platform": {
     "status": "verified",

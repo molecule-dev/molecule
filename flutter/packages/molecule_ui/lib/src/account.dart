@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart' hide Card;
 import 'package:molecule_core/molecule_core.dart';
 
+import 'auth_shell.dart';
 import 'controls.dart';
 
 typedef ErrorLabel = String Function(Object error);
@@ -117,6 +118,26 @@ class _AccountFormState extends State<_AccountForm> {
   Object? _error;
   bool _success = false;
   bool _showValidation = false;
+  AuthFormState? _draft;
+  bool _emailEdited = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!widget.fields.contains(_Field.email)) return;
+    final draft = AuthFormScope.maybeOf(context);
+    if (_draft != draft) _emailEdited = false;
+    _draft = draft;
+    if (draft == null ||
+        _emailEdited ||
+        widget.initial.containsKey(_Field.email))
+      return;
+    final saved = draft.fields['email'] ?? '';
+    final controller = _controllers.putIfAbsent(
+      _Field.email,
+      () => TextEditingController(),
+    );
+    if (controller.text != saved) controller.text = saved;
+  }
 
   @override
   void dispose() {
@@ -145,7 +166,9 @@ class _AccountFormState extends State<_AccountForm> {
       _success = false;
     });
     try {
+      final draft = _draft;
       final accepted = await widget.action(_read);
+      if (accepted) draft?.clear();
       if (!mounted) return;
       if (!accepted) {
         _challenge = true;
@@ -199,7 +222,11 @@ class _AccountFormState extends State<_AccountForm> {
                       : field.hint,
                 ],
                 onSubmitted: field == fields.last ? (_) => _submit() : null,
-                onChanged: (_) {
+                onChanged: (value) {
+                  if (field == _Field.email) {
+                    _emailEdited = true;
+                    _draft?.setField("email", value);
+                  }
                   if (_success || _error != null)
                     setState(() {
                       _success = false;
