@@ -1465,7 +1465,7 @@
     "version": "1.0.5",
     "sha256": "b7e3ac666249e7f1a71b778f5e654b8d7edf34ae026ad9a96209d4853fa5107d",
     "dependencies": ["@molecule/api-database", "@molecule/api-import-export"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-instance-leadership-postgresql": {
     "group": "bonds",

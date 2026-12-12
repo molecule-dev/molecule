@@ -5,6 +5,7 @@ require_relative 'providers/http_fetch'
 require_relative 'providers/config_env'
 require_relative 'providers/text_overlap'
 require_relative 'providers/xml_sitemap'
+require_relative 'providers/csv/provider'
 require_relative 'providers/http_axios'
 require_relative 'providers/payments_capture'
 require_relative 'providers/git'
@@ -43,6 +44,7 @@ module Molecule
       'config-env' => [:config, -> { ConfigEnv.new }],
       'text-provenance-overlap' => [:'text-provenance', -> { TextOverlap.new }],
       'sitemap-xml' => [:sitemap, -> { XmlSitemap.new }],
+      'import-export-csv' => [:'import-export', -> { Csv::Provider.new }],
       'http-axios' => [:'http-client', -> { HttpAxios.new }],
       'git-provider-github' => [:'git-provider', -> { Git::GitHub.new }],
       'git-provider-gitea' => [:'git-provider', -> { Git::Gitea.new }],

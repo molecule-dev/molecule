@@ -3222,5 +3222,29 @@
         "case": "XmlSitemapTest#test_xml"
       }
     ]
+  },
+  "@molecule/api-import-export-csv": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/csv/codec.rb",
+      "lib/molecule/providers/csv/provider.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/csv_test.rb",
+        "case": "CsvTest#test_formats"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/csv_test.rb",
+        "case": "CsvTest#test_bounds"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/csv_test.rb",
+        "case": "CsvTest#test_round_trip"
+      }
+    ]
   }
 }
