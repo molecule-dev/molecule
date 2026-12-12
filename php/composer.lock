@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "cbc835f4359bf38373548f3c8dc98928",
+    "content-hash": "6785146952ed265febcda905ce41a5c9",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -3317,6 +3317,35 @@
             }
         },
         {
+            "name": "molecule/api-geolocation-mapbox",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/geolocation-mapbox",
+                "reference": "281ae2acaa540f39c6f7ec9df2b5f1da994e396f"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-geolocation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Mapbox geolocation provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-git-provider",
             "version": "0.1.0",
             "dist": {
@@ -5422,6 +5451,35 @@
                 "Apache-2.0"
             ],
             "description": "Abstract web search interface — bond a vendor API or molecule.dev's hosted service",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-web-search-brave",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/web-search-brave",
+                "reference": "161320375bf993434b11c0692db1abed652c5992"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-web-search": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Brave Search web search provider for molecule.dev — independent index, free monthly credits, per-1k pricing beyond them",
             "transport-options": {
                 "symlink": true,
                 "relative": true

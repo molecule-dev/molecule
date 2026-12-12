@@ -31,6 +31,8 @@ final class ProviderServiceProvider extends ServiceProvider
                 continue;
             }
             $binding = match ($package) {
+                '@molecule/api-geolocation-mapbox' => ['geolocation', new Mapbox(new Client, env('MAPBOX_ACCESS_TOKEN', ''))],
+                '@molecule/api-web-search-brave' => ['web-search', new BraveWebSearch(new Client, env('BRAVE_SEARCH_API_KEY', ''))],
                 '@molecule/api-emails-capture' => ['email', new EmailCapture($bonds)],
                 '@molecule/api-sms-capture' => ['sms', new SmsCapture($bonds)],
                 '@molecule/api-channel-capture' => ['channel', new ChannelCapture($bonds)],

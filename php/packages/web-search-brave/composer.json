@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-web-search-brave",
+  "description": "Brave Search web search provider for molecule.dev \u2014 independent index, free monthly credits, per-1k pricing beyond them",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-web-search": "^0.1",
+    "guzzlehttp/guzzle": "^7.9 || ^8.0",
+    "ext-mbstring": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

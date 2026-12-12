@@ -2505,7 +2505,16 @@
       "version": "1.0.3",
       "digest": "3c7a470e4185a67365df4e33e11ac7acdff41021be09a51399e17d0064e664fa",
       "dependencies": ["@molecule/api-geolocation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/geolocation-mapbox/src/Providers/Mapbox.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/PublicDataTest.php",
+          "case": "test_mapbox"
+        }
+      ],
+      "composer": "molecule/api-geolocation-mapbox"
     },
     "@molecule/api-geolocation-molecule": {
       "group": "bonds",
@@ -6481,7 +6490,19 @@
       "version": "1.1.2",
       "digest": "03d1cb324cc20f616641d6668b10c6cc8da3d03189ff4825c4657531904cb45a",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-web-search"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/web-search-brave/src/Providers/BraveWebSearch.php",
+        "php/packages/web-search-brave/src/Providers/BraveWebSearchError.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/PublicDataTest.php",
+          "case": "test_brave"
+        }
+      ],
+      "composer": "molecule/api-web-search-brave"
     },
     "@molecule/api-web-search-molecule": {
       "group": "bonds",

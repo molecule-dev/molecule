@@ -51,6 +51,7 @@
   "@molecule/api-flights",
   "@molecule/api-fx-rates",
   "@molecule/api-geolocation",
+  "@molecule/api-geolocation-mapbox",
   "@molecule/api-git-provider",
   "@molecule/api-hotels",
   "@molecule/api-image",
@@ -143,6 +144,7 @@
   "@molecule/api-weather-openweather",
   "@molecule/api-web-content",
   "@molecule/api-web-search",
+  "@molecule/api-web-search-brave",
   "@molecule/api-webhook",
   "@molecule/api-webhook-capture",
   "@molecule/api-workflow"
