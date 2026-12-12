@@ -1516,6 +1516,35 @@
       }
     ]
   },
+  "@molecule/api-uploads": {
+    "implementation": [
+      "php/packages/uploads/src/Core/UploadRefusedError.php",
+      "php/packages/uploads/src/Core/UploadStorage.php",
+      "php/packages/uploads/src/Core/Uploads.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UploadsTest.php",
+        "case": "test_uploads"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/UploadsTest.php",
+        "case": "test_multipart_limits_and_cleanup"
+      }
+    ]
+  },
+  "@molecule/api-uploads-filesystem": {
+    "implementation": ["php/packages/uploads-filesystem/src/Providers/FilesystemUploads.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UploadsTest.php",
+        "case": "test_filesystem"
+      }
+    ]
+  },
   "@molecule/api-utilities-validation": {
     "implementation": ["php/src/Utilities/Validation.php"],
     "checks": [

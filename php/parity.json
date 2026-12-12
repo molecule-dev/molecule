@@ -6160,7 +6160,25 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/uploads/src/Core/UploadRefusedError.php",
+        "php/packages/uploads/src/Core/UploadStorage.php",
+        "php/packages/uploads/src/Core/Uploads.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UploadsTest.php",
+          "case": "test_uploads"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/UploadsTest.php",
+          "case": "test_multipart_limits_and_cleanup"
+        }
+      ],
+      "composer": "molecule/api-uploads"
     },
     "@molecule/api-uploads-encrypted": {
       "group": "bonds",
@@ -6180,7 +6198,16 @@
       "version": "1.2.2",
       "digest": "260ad69134785b2f90223cf363265f4c92e0da9a7c5343fdd76b47a9d847d58a",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-uploads"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/uploads-filesystem/src/Providers/FilesystemUploads.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UploadsTest.php",
+          "case": "test_filesystem"
+        }
+      ],
+      "composer": "molecule/api-uploads-filesystem"
     },
     "@molecule/api-uploads-mirror": {
       "group": "bonds",

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6785146952ed265febcda905ce41a5c9",
+    "content-hash": "59335beb7602788443a58c8d9cf77318",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -5289,6 +5289,62 @@
                 "Apache-2.0"
             ],
             "description": "Two-factor authentication interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-uploads",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/uploads",
+                "reference": "6b9c95943f0e8e296796910c59fc168a440e799c"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "illuminate/http": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "File uploads and storage",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-uploads-filesystem",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/uploads-filesystem",
+                "reference": "9b592368e684bf59f47bb75a62c267397748bae6"
+            },
+            "require": {
+                "molecule/api-uploads": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "File system upload provider for molecule.dev.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

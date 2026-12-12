@@ -142,6 +142,8 @@
     "@molecule/api-text-provenance": "1.0.3",
     "@molecule/api-travel": "1.0.4",
     "@molecule/api-two-factor": "1.0.2",
+    "@molecule/api-uploads": "1.4.1",
+    "@molecule/api-uploads-filesystem": "1.2.2",
     "@molecule/api-utilities-validation": "1.0.4",
     "@molecule/api-video-meetings": "1.0.4",
     "@molecule/api-video-rooms": "1.0.4",
