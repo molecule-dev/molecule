@@ -2870,35 +2870,90 @@
       "source": "packages/app/features/danger-zone-angular",
       "sourceSha256": "11b16a427fc262a61f5d9f0eea12cabd164eb1c2a8dccc06e5caebc9b5d7c77d",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "danger section supports additional content and blocks disabled and pending actions"
+        },
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "danger confirmation remains under caller control and locks both buttons while busy"
+        }
+      ]
     },
     "@molecule/app-danger-zone-react": {
       "group": "features",
       "source": "packages/app/features/danger-zone-react",
       "sourceSha256": "c1eaafb3fb7cf3dceccd4cf78339863a4abed2f6b4249e8eb6369ad6ba55ad84",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "danger section supports additional content and blocks disabled and pending actions"
+        },
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "danger confirmation remains under caller control and locks both buttons while busy"
+        }
+      ]
     },
     "@molecule/app-danger-zone-solid": {
       "group": "features",
       "source": "packages/app/features/danger-zone-solid",
       "sourceSha256": "1a3eca0fb86bf58c4ae114a3ba6b759f316dee2e70f372a519186072990a61e8",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "danger section supports additional content and blocks disabled and pending actions"
+        },
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "danger confirmation remains under caller control and locks both buttons while busy"
+        }
+      ]
     },
     "@molecule/app-danger-zone-svelte": {
       "group": "features",
       "source": "packages/app/features/danger-zone-svelte",
       "sourceSha256": "53999c399b394aefe81f7b2ec4d734fead90b22fd9e6da7f8cb39faba4e47eb0",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "danger section supports additional content and blocks disabled and pending actions"
+        },
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "danger confirmation remains under caller control and locks both buttons while busy"
+        }
+      ]
     },
     "@molecule/app-danger-zone-vue": {
       "group": "features",
       "source": "packages/app/features/danger-zone-vue",
       "sourceSha256": "1c5a2987d108cce189b3bfc8fbfa3bcbe76e492887d485c3d990ee80f759d6f3",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "danger section supports additional content and blocks disabled and pending actions"
+        },
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "danger confirmation remains under caller control and locks both buttons while busy"
+        }
+      ]
     },
     "@molecule/app-data-table": {
       "group": "core",
@@ -4132,35 +4187,70 @@
       "source": "packages/app/features/feature-flag-row-angular",
       "sourceSha256": "88b1ba79216e211533bece6d5c170ac2d6f22a3c33ccc3b11903aa087a240fec",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "feature flag controls identify each environment and show percentage only for rollout flags"
+        }
+      ]
     },
     "@molecule/app-feature-flag-row-react": {
       "group": "features",
       "source": "packages/app/features/feature-flag-row-react",
       "sourceSha256": "f3ae81afff5f4697e35f0133757abe72891229ca884004e67b35cb4e4f144bbf",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "feature flag controls identify each environment and show percentage only for rollout flags"
+        }
+      ]
     },
     "@molecule/app-feature-flag-row-solid": {
       "group": "features",
       "source": "packages/app/features/feature-flag-row-solid",
       "sourceSha256": "b1fa3a91abb9c7ac7595966431d699010f6a5d63a4ba559c4798bba342d6e8e8",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "feature flag controls identify each environment and show percentage only for rollout flags"
+        }
+      ]
     },
     "@molecule/app-feature-flag-row-svelte": {
       "group": "features",
       "source": "packages/app/features/feature-flag-row-svelte",
       "sourceSha256": "b0800d427d06c8852c2cd912a5f55a499769decb82bb2bbb6b809f959d47479f",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "feature flag controls identify each environment and show percentage only for rollout flags"
+        }
+      ]
     },
     "@molecule/app-feature-flag-row-vue": {
       "group": "features",
       "source": "packages/app/features/feature-flag-row-vue",
       "sourceSha256": "f5554efaecf8f952c3769d28dec782efa68c46bd717bb0364bfb630e4780dc51",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "feature flag controls identify each environment and show percentage only for rollout flags"
+        }
+      ]
     },
     "@molecule/app-feature-graph-view-angular": {
       "group": "features",
@@ -11789,7 +11879,7 @@
     "@molecule/app-routing-next": {
       "group": "bonds",
       "source": "packages/app/bonds/routing/next",
-      "sourceSha256": "989f2923f22c79f71f7d2cead33b918abdcf20a007a82b2a85679766242c311f",
+      "sourceSha256": "d70bc1ad5e382c85896f4b2f91236ab76bbacd01991f438f8a9297e731382024",
       "version": "1.1.1",
       "status": "unported"
     },
@@ -12072,70 +12162,140 @@
       "source": "packages/app/features/settings-actions-bar-angular",
       "sourceSha256": "82bce65312f67f4edb9e791755a37195a5b586402c4d10003d33a9af39c9c8dc",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "settings actions keep save visible, format status and gate callbacks independently"
+        }
+      ]
     },
     "@molecule/app-settings-actions-bar-react": {
       "group": "features",
       "source": "packages/app/features/settings-actions-bar-react",
       "sourceSha256": "3eec67aa1d5869c8324c45d8d232f54d19e87299db8fed4fff55e8fc74d587ac",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "settings actions keep save visible, format status and gate callbacks independently"
+        }
+      ]
     },
     "@molecule/app-settings-actions-bar-solid": {
       "group": "features",
       "source": "packages/app/features/settings-actions-bar-solid",
       "sourceSha256": "6801b45b690ac5bdd4ec536114a8ba31e4ab53d839e37270c4b7f35ec89e1426",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "settings actions keep save visible, format status and gate callbacks independently"
+        }
+      ]
     },
     "@molecule/app-settings-actions-bar-svelte": {
       "group": "features",
       "source": "packages/app/features/settings-actions-bar-svelte",
       "sourceSha256": "7aecdb0f2ae152e78cf7a76148ff817de7679a9caed9c158440c9cef36e5b83e",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "settings actions keep save visible, format status and gate callbacks independently"
+        }
+      ]
     },
     "@molecule/app-settings-actions-bar-vue": {
       "group": "features",
       "source": "packages/app/features/settings-actions-bar-vue",
       "sourceSha256": "a5a734886e39104491146c026871b87df4ab673155774aaf2191801ca904794a",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "settings actions keep save visible, format status and gate callbacks independently"
+        }
+      ]
     },
     "@molecule/app-settings-container-angular": {
       "group": "features",
       "source": "packages/app/features/settings-container-angular",
       "sourceSha256": "872b153702e45d17a33cf44aa4d215ec511bd0ef393eb9ef8648fb9f6d1dd5e2",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "settings layout navigates controlled sections across responsive widths"
+        }
+      ]
     },
     "@molecule/app-settings-container-react": {
       "group": "features",
       "source": "packages/app/features/settings-container-react",
       "sourceSha256": "6ab322c0eca028cf144249b0f0eb801d947c59b0b8dab03505c54c9ac4b0ca5c",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "settings layout navigates controlled sections across responsive widths"
+        }
+      ]
     },
     "@molecule/app-settings-container-solid": {
       "group": "features",
       "source": "packages/app/features/settings-container-solid",
       "sourceSha256": "6fe7d9045d09a7dab979388f5120ef6927142c7b67777543ef50e0733c8fba8e",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "settings layout navigates controlled sections across responsive widths"
+        }
+      ]
     },
     "@molecule/app-settings-container-svelte": {
       "group": "features",
       "source": "packages/app/features/settings-container-svelte",
       "sourceSha256": "224100ffd8bea137398321f9cdef30eefa69d412ea072ff7cc07c28468a1d70e",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "settings layout navigates controlled sections across responsive widths"
+        }
+      ]
     },
     "@molecule/app-settings-container-vue": {
       "group": "features",
       "source": "packages/app/features/settings-container-vue",
       "sourceSha256": "83699a26ae6faf6f3dc43c719e0829c15eaa59b76b6a0375573fb7515e377bfc",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/settings_test.dart",
+          "case": "settings layout navigates controlled sections across responsive widths"
+        }
+      ]
     },
     "@molecule/app-settings-panel-angular": {
       "group": "features",
