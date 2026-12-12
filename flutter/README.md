@@ -15,6 +15,7 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze --fatal-infos --no-pub
 node scripts/sync-theme.mjs --check
 node scripts/sync-icons.mjs --check
+node scripts/sync-fonts.mjs --check
 node scripts/sync-locales.mjs --check
 node scripts/sync-formats.mjs --check
 reports="$(mktemp -d)"
@@ -51,3 +52,37 @@ video controllers, map tile sources and a bounded multipart upload client.
 Configure the relevant platform permissions before using the camera or
 location provider. Platform channel tests cover the Dart boundary. They do
 not establish camera or GPS behavior on a physical device.
+
+## Bundling fonts
+
+From this directory, copy the selected native faces and their license files into
+the consuming app. For example, run
+`node scripts/sync-fonts.mjs --bundle /path/to/app/assets/fonts inter material-symbols`.
+Include `assets/fonts/` in the app's Flutter assets. After Flutter initialization,
+load and register each selected family.
+
+```dart
+final inter = fontCatalog['inter']!;
+await inter.load();
+setFont(inter);
+final title = getFontConfig().sans.apply(Theme.of(context).textTheme.titleLarge!);
+```
+
+The catalog stores metadata and file digests. The app chooses which fonts to
+ship. The system provider needs no files. The icon providers expose named
+codepoints through `codepoint(name)`. Use `filled: true` with `apply` for the
+filled Material Symbols face.
+
+Ionicons ships upstream as WOFF2. To regenerate its native copy after a source
+change, install FontTools with Brotli support and run the following from this
+directory. Review the license and source digest in the sync script, then
+regenerate the catalog and run the font tests.
+
+```python
+from fontTools.ttLib import TTFont
+
+font = TTFont("../packages/app/bonds/fonts/ionicons/fonts/ionicons.woff2",
+              recalcTimestamp=False)
+font.flavor = None
+font.save("fonts/ionicons/ionicons.ttf")
+```

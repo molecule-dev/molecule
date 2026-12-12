@@ -2713,6 +2713,424 @@
     ],
     "sourceSha256": "b84864926f1f1debcf7f99c4f89ebc3cbdf7965f64330671b29635ea36b4b03a"
   },
+  "@molecule/app-fonts": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "font configuration falls back by role and handles absolute and bundled paths"
+      },
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "symbol fonts resolve named outlines, filled faces and Ionicons codepoints"
+      }
+    ],
+    "sourceSha256": "e21b289a3467a8912285cd44ab149799c887de1d35dde39882b319f51128f182"
+  },
+  "@molecule/app-fonts-arimo": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font arimo binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "861b100317dc756b36c6c91e7d4e180c276672f70330ea441624861606c88a03"
+  },
+  "@molecule/app-fonts-caveat": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font caveat binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "4668047a3fb97eb34aaefb9d60c4be8ea18f10a24dd10b93cc41617a8ac53b31"
+  },
+  "@molecule/app-fonts-dm-mono": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font dm-mono binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "d6bfd0380088cb5927d819f60df91ea4aed0f72604a599e0e1de154ebad4431d"
+  },
+  "@molecule/app-fonts-dm-sans": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font dm-sans binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "ee7e69e6a5ab43d7768838b2c6937fb32abe29a826380f732314d9bee6d3275a"
+  },
+  "@molecule/app-fonts-dm-serif-display": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font dm-serif-display binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "db670401b2273b9bdd05ffe9db894049e0c42064fc3de9e318f1c6e96fc47cc1"
+  },
+  "@molecule/app-fonts-eb-garamond": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font eb-garamond binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "17e74810faa88262d81ab6c09f1a703abf838734d23a2513be23542203036ef2"
+  },
+  "@molecule/app-fonts-ibm-plex-mono": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font ibm-plex-mono binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "6de17571425f47ea6bc2c077266ea2f72a357ebacbf498ae4b77ca39e1de33f6"
+  },
+  "@molecule/app-fonts-ibm-plex-sans": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font ibm-plex-sans binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "057db6186f24ddc2242f9159fd133fb7b9345e05306f15feac3b4c34ac414a50"
+  },
+  "@molecule/app-fonts-inter": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font inter binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "995af53be847f0211bf53f1d7a44fcab39d910f76855ed62126a7695121c4135"
+  },
+  "@molecule/app-fonts-inter-tight": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font inter-tight binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "294564f6c5e82611e2d56af91a369d9d7ded260a5d6e1473c0f68c0ca5c06f35"
+  },
+  "@molecule/app-fonts-ionicons": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "symbol fonts resolve named outlines, filled faces and Ionicons codepoints"
+      },
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font ionicons binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "62aa3a8946f8eeca51b499ac337850677609055ec35300e9c759922706a1bf04"
+  },
+  "@molecule/app-fonts-jetbrains-mono": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font jetbrains-mono binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "d562eb2e9c748acc910d34456fe8f3fb990f78161b6c3df138d3e29a1f6f3652"
+  },
+  "@molecule/app-fonts-lato": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font lato binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "da70f8f866f4a4293634496163adb62ade9e8c7dda7b4f713fffe6f7011ab8dc"
+  },
+  "@molecule/app-fonts-lora": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font lora binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "04b988ab6a685296ffbee2c5f105339c52183c828f389cc39d966541baaad7e6"
+  },
+  "@molecule/app-fonts-manrope": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font manrope binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "71c897e55cdb29c8dc42b75cc07f3a59aca3431d3b6d57462af52f43f7791f3a"
+  },
+  "@molecule/app-fonts-material-symbols": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "symbol fonts resolve named outlines, filled faces and Ionicons codepoints"
+      },
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font material-symbols binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "d369af1821c9d8cf5ed6deeffe79d0711d6ed5b35c758355c746958705052c34"
+  },
+  "@molecule/app-fonts-merriweather": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font merriweather binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "adc573e33edaac638c71a7384905455a0c8084585e3f471d862733528f2cca8b"
+  },
+  "@molecule/app-fonts-newsreader": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font newsreader binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "58625cacd09fb80c11e0c880016a54573a456f9841e784fc2fd32345685c5a17"
+  },
+  "@molecule/app-fonts-noto-serif": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font noto-serif binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "4787942073cc92101a934d323892c5507b2e942afee3f846aa3cb8f623262027"
+  },
+  "@molecule/app-fonts-playfair-display": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font playfair-display binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "3319ab930885de6f354f890f37a620218a6b48082061bace833a6346e09923ff"
+  },
+  "@molecule/app-fonts-plus-jakarta-sans": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font plus-jakarta-sans binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "956f453079ff345ed7768dbff7358dfec1d09fb4512b9853db0c51e8321d092a"
+  },
+  "@molecule/app-fonts-public-sans": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font public-sans binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "70b1e078778fb442dfbb3565fb0ccead832e2faf2f918aa8563b497d303e8b27"
+  },
+  "@molecule/app-fonts-sora": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font sora binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "829ac013c2a88177eb6c8dc3b061914e8efdd716222414fa19ed2ec879d18b35"
+  },
+  "@molecule/app-fonts-source-sans-3": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font source-sans-3 binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "6ded56d7ea474ab70373a9b5e2db98892a183908569bcb2045ca35309acabe28"
+  },
+  "@molecule/app-fonts-source-serif-4": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font source-serif-4 binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "612fd90f0db65e2a262edfb2a58a1c95f98c9814041687dd84ad90de58c98143"
+  },
+  "@molecule/app-fonts-space-grotesk": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font space-grotesk binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "6650dccfe453d4625fd20b5b41cdf872448688d5e9aeae26104888dd6506af9d"
+  },
+  "@molecule/app-fonts-space-mono": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font space-mono binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "beca4d6a418af5a0376f39244f8c02cca382db1625cfe2ea632cefbaa66940d7"
+  },
+  "@molecule/app-fonts-system": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/fonts.dart",
+      "packages/molecule_core/lib/src/font_catalog.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/fonts_test.dart",
+        "case": "native font system binds its role and loads all declared faces"
+      }
+    ],
+    "sourceSha256": "a0a1d964ec2caecfb60c669fd349176bbcbdc84965a79985debef5a94ae0d775"
+  },
   "@molecule/app-forms": {
     "status": "verified",
     "implementation": ["packages/molecule_providers/lib/src/forms.dart"],

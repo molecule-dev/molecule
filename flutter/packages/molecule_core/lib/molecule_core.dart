@@ -6,3 +6,4 @@ export 'src/rich.dart';
 export 'src/request_failure.dart';
 export 'src/flags.dart';
 export 'src/icons.dart';
+export 'src/fonts.dart';

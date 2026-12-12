@@ -3044,6 +3044,7 @@ jobs:
       - run: flutter analyze --fatal-infos --no-pub
       - run: node scripts/sync-theme.mjs --check
       - run: node scripts/sync-icons.mjs --check
+      - run: node scripts/sync-fonts.mjs --check
       - run: node scripts/sync-locales.mjs --check
       - run: node scripts/sync-formats.mjs --check
       - name: Test every package and match evidence to passing cases
