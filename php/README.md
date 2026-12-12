@@ -136,3 +136,9 @@ Compile only trusted Handlebars templates. LightnCandy compiles them to PHP. Pas
 Run the default and PostgreSQL schedulers in a long-lived worker. Call `schedule` with a name, intervalMs and handler on `Molecule\Core\Scheduler`, then call `start`. Keep the Revolt event loop alive for the worker lifetime. The Cloudflare provider exposes `runDueTasks()` for an external cron trigger after startup. Synchronous handlers block other work on that loop.
 
 Set `DATABASE_URL` for the PostgreSQL scheduler and instance leadership providers. Both require a session-affine PostgreSQL connection for advisory locks. Use a direct connection or session pooling. Release leadership and stop timers during shutdown. The contract suite uses two independent connections to a disposable PostgreSQL database to test contention and handoff.
+
+## Project and catalog resources
+
+The project, product, property and address bonds enable `/api/projects`, `/api/products`, `/api/properties` and `/api/addresses`. Projects and addresses belong to the authenticated user. The catalog exposes public product reads. Mutations require a verified administrator claim or permission to manage products. Property owners can publish listings and manage units, photos and amenities. Public reads require active listings. Run migrations after adding a resource.
+
+The SQLite contract suite starts Express with the published route handlers and compares 143 requests against Laravel. It checks tenant isolation, product permissions, price and inventory bounds, Unicode validation, property visibility, slug collisions and address defaults.

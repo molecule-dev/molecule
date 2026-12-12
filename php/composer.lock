@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f63db9806283f039870b7bf8f1d0931f",
+    "content-hash": "e29a07cc2b68e94510c15248b7bb7fb6",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -9248,6 +9248,36 @@
             }
         },
         {
+            "name": "molecule/api-resource-address",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-address",
+                "reference": "2d7e3beb980be4ece3b298c5752bb24d6a02baf4"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-middleware-validation": "^0.1",
+                "molecule/api-resource-user": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "User-owned shipping/billing addresses with default flag.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-resource-ai-models",
             "version": "0.1.0",
             "dist": {
@@ -9452,6 +9482,98 @@
                 "Apache-2.0"
             ],
             "description": "Notification resource handlers for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-product",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-product",
+                "reference": "c7a5a7c805c6067846c465cd5116e9f9bc5a13c3"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-permissions": "^0.1",
+                "molecule/api-resource-user": "^0.1",
+                "molecule/api-slug": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Product catalog resource handlers with CRUD, soft-delete, and variant sub-resources",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-project",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-project",
+                "reference": "12a939275c73a4796392734d54e81d76fd6089f9"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-resource-user": "^0.1",
+                "molecule/api-slug": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "User project management with sandbox assignment",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-property",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-property",
+                "reference": "9c3c71c28f1666234a9ab9ccae9806f7a6d00f83"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-resource-user": "^0.1",
+                "molecule/api-slug": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Property resource (units, photos, amenities)",
             "transport-options": {
                 "symlink": true,
                 "relative": true

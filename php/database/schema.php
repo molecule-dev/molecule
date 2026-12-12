@@ -253,3 +253,121 @@ if (! Schema::hasTable('feature_flag_targeting_rules')) {
         $table->text('description')->nullable();
     });
 }
+
+if (! Schema::hasTable('projects')) {
+    Schema::create('projects', static function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->foreignUuid('userId')->constrained('users')->cascadeOnDelete();
+        $table->text('name');
+        $table->string('slug')->unique();
+        $table->string('projectType');
+        foreach (['framework', 'packages', 'templateSlug', 'brandingSpec', 'envVars', 'sandboxId', 'sandboxStatus', 'lastActiveAt', 'settings'] as $field) {
+            $table->text($field)->nullable();
+        }
+        $table->timestamp('createdAt')->useCurrent();
+        $table->timestamp('updatedAt', 3)->useCurrent();
+        $table->string('productionRegion')->nullable();
+        $table->index(['userId', 'updatedAt']);
+    });
+}
+if (! Schema::hasTable('products')) {
+    Schema::create('products', static function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->string('name');
+        $table->string('slug')->unique();
+        $table->text('description')->nullable();
+        $table->bigInteger('price');
+        $table->string('currency', 3);
+        $table->string('status', 20);
+        $table->text('imageUrl')->nullable();
+        $table->string('sku', 100)->nullable();
+        $table->integer('inventory')->nullable();
+        $table->timestamp('createdAt')->useCurrent();
+        $table->timestamp('updatedAt', 3)->useCurrent();
+        $table->timestamp('deletedAt', 3)->nullable();
+    });
+}
+if (! Schema::hasTable('product_variants')) {
+    Schema::create('product_variants', static function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->foreignUuid('productId')->constrained('products')->cascadeOnDelete();
+        $table->string('name');
+        $table->string('sku', 100)->nullable();
+        $table->bigInteger('price')->nullable();
+        $table->integer('inventory')->nullable();
+        $table->timestamp('createdAt')->useCurrent();
+        $table->timestamp('updatedAt', 3)->useCurrent();
+    });
+}
+if (! Schema::hasTable('properties')) {
+    Schema::create('properties', static function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->uuid('ownerId')->nullable()->index();
+        $table->string('name');
+        $table->string('slug')->unique();
+        $table->text('description')->nullable();
+        $table->string('type')->default('apartment');
+        $table->string('status')->default('draft');
+        $table->string('addressLine1');
+        $table->string('addressLine2')->nullable();
+        $table->string('city');
+        $table->string('region')->nullable();
+        $table->string('postalCode')->nullable();
+        $table->string('countryCode', 2);
+        $table->double('latitude')->nullable();
+        $table->double('longitude')->nullable();
+        $table->integer('unitCount')->default(0);
+        $table->text('coverImageUrl')->nullable();
+        $table->timestamp('createdAt')->useCurrent();
+        $table->timestamp('updatedAt', 3)->useCurrent();
+        $table->timestamp('deletedAt', 3)->nullable();
+    });
+}
+foreach (['units', 'amenities', 'photos'] as $part) {
+    if (! Schema::hasTable('property_'.$part)) {
+        Schema::create('property_'.$part, static function (Blueprint $table) use ($part): void {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('propertyId')->constrained('properties')->cascadeOnDelete();
+            if ($part === 'units') {
+                $table->string('name');
+                $table->text('description')->nullable();
+                foreach (['floor', 'bedrooms', 'bathrooms', 'maxOccupancy'] as $field) {
+                    $table->integer($field)->nullable();
+                }
+                $table->double('areaSquareMetres')->nullable();
+                $table->boolean('isAvailable')->default(true);
+            } elseif ($part === 'amenities') {
+                $table->string('code', 64);
+                $table->string('label', 160);
+                $table->unique(['propertyId', 'code']);
+            } else {
+                $table->text('url');
+                $table->text('caption')->nullable();
+                $table->integer('position')->default(0);
+            }
+            $table->timestamp('createdAt')->useCurrent();
+            if ($part === 'units') {
+                $table->timestamp('updatedAt', 3)->useCurrent();
+            }
+        });
+    }
+}
+if (! Schema::hasTable('addresses')) {
+    Schema::create('addresses', static function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->foreignUuid('userId')->constrained('users')->cascadeOnDelete();
+        $table->string('label', 100)->nullable();
+        $table->string('recipientName');
+        $table->string('line1');
+        $table->string('line2')->nullable();
+        $table->string('city');
+        $table->string('region')->nullable();
+        $table->string('postalCode', 32);
+        $table->char('countryIso', 2);
+        $table->string('phone', 64)->nullable();
+        $table->boolean('isDefaultShipping')->default(false);
+        $table->boolean('isDefaultBilling')->default(false);
+        $table->timestamp('createdAt')->useCurrent();
+        $table->timestamp('updatedAt')->useCurrent();
+    });
+}

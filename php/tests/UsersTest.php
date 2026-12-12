@@ -568,6 +568,92 @@ final class UsersTest extends TestCase
         }
     }
 
+    private function comparePublishedRoutes(string $resource, int $count): void
+    {
+        if (! is_dir(__DIR__.'/../integration/published/node_modules')) {
+            self::markTestSkipped('Requires published SQLite contracts');
+        }
+        $node = new Process(['node', __DIR__.'/../integration/published/'.$resource.'.mjs'], null, ['LOG_LEVEL' => 'silent']);
+        $cases = json_decode($node->mustRun()->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertCount($count, $cases);
+        $map = $cookies = $times = [];
+        foreach (['11111111-1234-4234-8234-111111111111', '22222222-1234-4234-8234-222222222222'] as $who) {
+            $account = $this->send('POST', '', ['email' => $who.'@example.test', 'password' => bin2hex(random_bytes(16))])->assertCreated();
+            if ($resource === 'products' && str_starts_with($who, '111')) {
+                $claims = app(Jwt::class)->verify($account->json('accessToken'), [], env('JWT_SECRET'));
+                $claims['role'] = 'admin';
+                $cookies[$who] = ['token' => \Firebase\JWT\JWT::encode($claims, env('JWT_SECRET'), 'HS256')];
+            } else {
+                $cookies[$who] = ['token' => $account->json('accessToken')];
+            }$map[$who] = $account->json('user.id');
+        }
+        foreach ($cases as $i => $case) {
+            $url = '/api/'.$resource.strtr($case['path'], $map);
+            $request = Request::create($url, $case['method'], [], $cookies[$case['user']] ?? [], [], ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => 'http://localhost'], json_encode((object) ($case['body'] ?? []), JSON_THROW_ON_ERROR));
+            $res = TestResponse::fromBaseResponse($this->kernel->handle($request), $request);
+            $res->assertStatus($case['status']);
+            if ($case['status'] === 204) {
+                $res->assertNoContent();
+
+                continue;
+            }
+            $actual = $res->json();
+            $expected = $case['result'];
+            if ($case['status'] === 201) {
+                self::assertTrue(Str::isUuid($actual['id']));
+                self::assertNotContains($actual['id'], $map);
+                $map[$expected['id']] = $actual['id'];
+            }
+            if (in_array($case['status'], [200, 201], true)) {
+                if (isset($expected['data'])) {
+                    if (isset($expected['perPage'])) {
+                        self::assertSame($expected['page'], $actual['page']);
+                        self::assertSame($expected['perPage'], $actual['perPage']);
+                    }
+                    self::assertSame(array_keys($expected), array_keys($actual));
+                    $actual = $actual['data'];
+                    $expected = $expected['data'];
+                }
+                $list = array_is_list($expected);
+                $rows = $list ? $expected : [$expected];
+                foreach ($rows as $idx => $row) {
+                    $item = $list ? $actual[$idx] : $actual;
+                    foreach (array_key_exists('updatedAt', $row) ? ['createdAt', 'updatedAt'] : ['createdAt'] as $key) {
+                        self::assertEqualsWithDelta(strtotime($row[$key]), strtotime($item[$key]), 30);
+                        if ($case['status'] === 201 || ($resource !== 'addresses' && $case['method'] === 'PATCH' && $key === 'updatedAt')) {
+                            self::assertSame(strlen($row[$key]), strlen($item[$key]));
+                            $times[$row['id']][$key] = $item[$key];
+                        }
+                        self::assertArrayHasKey($key, $times[$row['id']]);
+                        $rows[$idx][$key] = $times[$row['id']][$key] ?? throw new \LogicException('Missing timestamp');
+                    }
+                }
+                $expected = $list ? $rows : $rows[0];
+            }
+            self::assertSame(json_decode(strtr(json_encode($expected, JSON_THROW_ON_ERROR), $map), true, flags: JSON_THROW_ON_ERROR), $actual, "$resource $i");
+        }
+    }
+
+    public function test_project_routes(): void
+    {
+        $this->comparePublishedRoutes('projects', 21);
+    }
+
+    public function test_product_routes(): void
+    {
+        $this->comparePublishedRoutes('products', 36);
+    }
+
+    public function test_property_routes(): void
+    {
+        $this->comparePublishedRoutes('properties', 54);
+    }
+
+    public function test_address_routes(): void
+    {
+        $this->comparePublishedRoutes('addresses', 32);
+    }
+
     public function test_tasks(): void
     {
         if (! is_dir(__DIR__.'/../integration/published/node_modules')) {

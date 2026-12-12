@@ -6535,7 +6535,16 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/resource-address/src/Addresses.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_address_routes"
+        }
+      ],
+      "composer": "molecule/api-resource-address"
     },
     "@molecule/api-resource-ai-conversation": {
       "group": "resources",
@@ -6998,7 +7007,16 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/resource-product/src/Products.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_product_routes"
+        }
+      ],
+      "composer": "molecule/api-resource-product"
     },
     "@molecule/api-resource-project": {
       "group": "resources",
@@ -7014,7 +7032,16 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/resource-project/src/Projects.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_project_routes"
+        }
+      ],
+      "composer": "molecule/api-resource-project"
     },
     "@molecule/api-resource-property": {
       "group": "resources",
@@ -7029,7 +7056,16 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/resource-property/src/Properties.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_property_routes"
+        }
+      ],
+      "composer": "molecule/api-resource-property"
     },
     "@molecule/api-resource-reaction": {
       "group": "resources",

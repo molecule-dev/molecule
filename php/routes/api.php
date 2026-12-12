@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Molecule\Addresses;
 use Molecule\AuthLimit;
 use Molecule\Billing;
 use Molecule\Bonds;
@@ -14,6 +15,9 @@ use Molecule\FlagResource;
 use Molecule\Follows;
 use Molecule\Notifications;
 use Molecule\OAuthLogin;
+use Molecule\Products;
+use Molecule\Projects;
+use Molecule\Properties;
 use Molecule\Reactions;
 use Molecule\Session;
 use Molecule\Tasks;
@@ -116,4 +120,28 @@ if (in_array('@molecule/api-resource-feature-flag', config('bonds'), true)) {
     Route::match(['GET', 'PUT', 'DELETE'], 'flags/{id}', $handler);
     Route::match(['GET', 'POST'], 'flags/{id}/rules', $handler);
     Route::delete('flags/{id}/rules/{ruleId}', $handler);
+}
+
+if (in_array('@molecule/api-resource-project', config('bonds'), true)) {
+    $handler = [Projects::class, 'handle'];
+    Route::match(['GET', 'POST'], 'projects', $handler);
+    Route::match(['GET', 'PATCH', 'DELETE'], 'projects/{id}', $handler);
+}
+if (in_array('@molecule/api-resource-product', config('bonds'), true)) {
+    $handler = [Products::class, 'handle'];
+    Route::match(['GET', 'POST'], 'products', $handler);
+    Route::match(['GET', 'PATCH', 'DELETE'], 'products/{id}', $handler);
+    Route::match(['GET', 'POST'], 'products/{id}/variants', $handler);
+}
+if (in_array('@molecule/api-resource-property', config('bonds'), true)) {
+    $handler = [Properties::class, 'handle'];
+    Route::match(['GET', 'POST'], 'properties', $handler);
+    Route::match(['GET', 'PATCH', 'DELETE'], 'properties/{id}', $handler);
+    Route::match(['GET', 'POST'], 'properties/{id}/{part}', $handler)->whereIn('part', ['units', 'photos', 'amenities']);
+}
+if (in_array('@molecule/api-resource-address', config('bonds'), true)) {
+    $handler = [Addresses::class, 'handle'];
+    Route::match(['GET', 'POST'], 'addresses', $handler);
+    Route::match(['GET', 'PATCH', 'DELETE'], 'addresses/{id}', $handler);
+    Route::post('addresses/{id}/default', $handler);
 }

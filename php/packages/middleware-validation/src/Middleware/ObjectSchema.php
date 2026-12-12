@@ -61,7 +61,7 @@ final class ObjectSchema
             } elseif ($type !== 'any' && $type !== $received) {
                 $issue('invalid_type', "Invalid input: expected $type, received $received");
             } elseif ($type === 'string' && is_string($value)) {
-                $length = intdiv(strlen(mb_convert_encoding($value, 'UTF-16LE', 'UTF-8')), 2);
+                $length = ($rule['codepoints'] ?? false) ? mb_strlen($value, 'UTF-8') : intdiv(strlen(mb_convert_encoding($value, 'UTF-16LE', 'UTF-8')), 2);
                 if (isset($rule[1]) && $length < $rule[1]) {
                     $issue('too_small', "Too small: expected string to have >={$rule[1]} characters");
                 }

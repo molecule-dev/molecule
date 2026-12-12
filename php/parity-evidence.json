@@ -2937,6 +2937,16 @@
       }
     ]
   },
+  "@molecule/api-resource-address": {
+    "implementation": ["php/packages/resource-address/src/Addresses.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_address_routes"
+      }
+    ]
+  },
   "@molecule/api-resource-ai-models": {
     "implementation": [
       "php/packages/resource-ai-models/src/Catalogs/Models.php",
@@ -3030,6 +3040,36 @@
         "mode": "contract",
         "path": "php/tests/UsersTest.php",
         "case": "test_notification_http"
+      }
+    ]
+  },
+  "@molecule/api-resource-product": {
+    "implementation": ["php/packages/resource-product/src/Products.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_product_routes"
+      }
+    ]
+  },
+  "@molecule/api-resource-project": {
+    "implementation": ["php/packages/resource-project/src/Projects.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_project_routes"
+      }
+    ]
+  },
+  "@molecule/api-resource-property": {
+    "implementation": ["php/packages/resource-property/src/Properties.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_property_routes"
       }
     ]
   },
