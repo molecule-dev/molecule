@@ -23,7 +23,23 @@ public struct Price: Sendable {
     guard value.isFinite else { return "" }
     let style = FloatingPointFormatStyle<Double>.Currency(code: currency, locale: locale)
     if compact {
-      return value.formatted(style.notation(.compactName).precision(.fractionLength(0...1)))
+      if #available(macOS 15, iOS 18, *) {
+        return value.formatted(style.notation(.compactName).precision(.fractionLength(0...1)))
+      }
+      // Currency notation arrived later than compact decimal notation. Preserve
+      // the locale's sign, decimal separator and currency placement on older SDKs.
+      let compactAmount = value.formatted(
+        .number.locale(locale).notation(.compactName).precision(.fractionLength(0...1)))
+      let formatter = NumberFormatter()
+      formatter.locale = locale
+      formatter.numberStyle = .currency
+      formatter.currencyCode = currency
+      if let symbol = formatter.currencySymbol,
+        let sample = formatter.string(from: 1), sample.hasSuffix(symbol)
+      {
+        return compactAmount + "\u{00a0}" + symbol
+      }
+      return (formatter.currencySymbol ?? currency) + compactAmount
     }
     return value.formatted(style)
   }
