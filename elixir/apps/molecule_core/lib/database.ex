@@ -189,7 +189,8 @@ defmodule Molecule.Database do
                  {2_026_121_214, Molecule.Database.ReactionMigration},
                  {2_026_121_215, Molecule.Database.ReviewMigration},
                  {2_026_121_216, Molecule.Database.TagMigration},
-                 {2_026_121_217, Molecule.Database.ModerationMigration}
+                 {2_026_121_217, Molecule.Database.ModerationMigration},
+                 {2_026_121_218, Molecule.Database.PreferencesMigration}
                ],
                d,
                o

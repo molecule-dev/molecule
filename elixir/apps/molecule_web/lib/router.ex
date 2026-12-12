@@ -11,6 +11,21 @@ defmodule MoleculeWeb.Router do
     plug(:auth)
   end
 
+  pipeline :notification do
+    plug(:auth, notification: true)
+  end
+
+  scope "/api", MoleculeWeb do
+    pipe_through([:api, :notification])
+    get("/notifications", NotificationController, :list)
+    get("/notifications/unread-count", NotificationController, :unread)
+    get("/notifications/preferences", NotificationController, :preferences)
+    put("/notifications/preferences", NotificationController, :update)
+    post("/notifications/:id/read", NotificationController, :read)
+    post("/notifications/read-all", NotificationController, :all)
+    delete("/notifications/:id", NotificationController, :delete)
+  end
+
   scope "/api", MoleculeWeb do
     pipe_through(:api)
     post("/users", AccountController, :register)
@@ -35,6 +50,8 @@ defmodule MoleculeWeb.Router do
     delete("/addresses/:id", AddressController, :del)
     post("/:resourceType/:resourceId/reactions", ReactionController, :create)
     delete("/:resourceType/:resourceId/reactions", ReactionController, :del)
+    get("/me/notification-preferences", PreferencesController, :get)
+    put("/me/notification-preferences", PreferencesController, :update)
     post("/tags", TagController, :create)
     patch("/tags/:id", TagController, :update)
     delete("/tags/:id", TagController, :del)

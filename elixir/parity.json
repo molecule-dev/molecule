@@ -5177,7 +5177,19 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_web/test/preferences_test.exs",
+          "case": "published notification preferences defaults, validation, merging, isolation and channel lookups"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/preferences.ex",
+        "elixir/apps/molecule_web/lib/router.ex",
+        "elixir/apps/molecule_web/lib/preferences_controller.ex"
+      ]
     },
     "@molecule/api-notifications-slack": {
       "group": "bonds",
@@ -6784,7 +6796,19 @@
       "source": "packages/api/resources/notification",
       "version": "1.0.10",
       "dependencies": ["@molecule/api-notification-center"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_web/test/notification_test.exs",
+          "case": "published notification inbox authorization, pagination, read status, preferences and deletion"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/notification_center.ex",
+        "elixir/apps/molecule_web/lib/router.ex",
+        "elixir/apps/molecule_web/lib/notification_controller.ex"
+      ]
     },
     "@molecule/api-resource-order": {
       "group": "resources",

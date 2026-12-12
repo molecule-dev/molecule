@@ -90,7 +90,7 @@ defmodule MoleculeWeb.Security do
     end
   end
 
-  def auth(conn, _) do
+  def auth(conn, opts) do
     conn = fetch_cookies(conn)
     header = header_token(conn)
 
@@ -120,7 +120,11 @@ defmodule MoleculeWeb.Security do
         end
 
       :error ->
-        deny(conn, 401)
+        if opts[:notification] do
+          conn |> put_status(401) |> json(%{error: "Unauthorized"}) |> halt()
+        else
+          deny(conn, 401)
+        end
     end
   end
 

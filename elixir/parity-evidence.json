@@ -4812,5 +4812,35 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-notifications-preferences": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/preferences.ex",
+      "elixir/apps/molecule_web/lib/router.ex",
+      "elixir/apps/molecule_web/lib/preferences_controller.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_web/test/preferences_test.exs",
+        "case": "published notification preferences defaults, validation, merging, isolation and channel lookups"
+      }
+    ]
+  },
+  "@molecule/api-resource-notification": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/notification_center.ex",
+      "elixir/apps/molecule_web/lib/router.ex",
+      "elixir/apps/molecule_web/lib/notification_controller.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_web/test/notification_test.exs",
+        "case": "published notification inbox authorization, pagination, read status, preferences and deletion"
+      }
+    ]
   }
 }
