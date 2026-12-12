@@ -118,6 +118,9 @@ public class ResourceConfiguration {
     if (java.util.Arrays.stream(env.getProperty("molecule.modules", "").split(","))
         .map(String::strip)
         .anyMatch("@molecule/api-leaderboard"::equals)) store.installLeaderboard();
+    if (java.util.Arrays.stream(env.getProperty("molecule.modules", "").split(","))
+        .map(String::strip)
+        .anyMatch("@molecule/api-realtime-rooms"::equals)) store.installMembership();
     return store;
   }
 

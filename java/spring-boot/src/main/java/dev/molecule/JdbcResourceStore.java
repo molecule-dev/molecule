@@ -115,6 +115,8 @@ public final class JdbcResourceStore extends JdbcDatabase
       case "reputation_scores" -> "molecule_reputation_scores";
       case "reputation_events" -> "molecule_reputation_events";
       case "badges" -> "molecule_badges";
+      case "realtime_rooms" -> "molecule_realtime_rooms";
+      case "realtime_room_members" -> "molecule_realtime_room_members";
       case "streaks" -> "molecule_streaks";
       case "follows" -> "molecule_follows";
       case "bookmarks" -> "molecule_bookmarks";
@@ -187,6 +189,25 @@ id VARCHAR(64) PRIMARY KEY, "userId" VARCHAR(64) NOT NULL, kind VARCHAR(64) NOT 
 "awardedAt" VARCHAR(32) NOT NULL, UNIQUE("userId",kind))
 """
             + options);
+  }
+
+  void installMembership() {
+    String suffix = mysql ? " COLLATE=utf8mb4_bin" : "";
+    db.execute(
+        """
+CREATE TABLE IF NOT EXISTS molecule_realtime_rooms (
+id VARCHAR(64) PRIMARY KEY, kind VARCHAR(64) NOT NULL, owner_id VARCHAR(64) NOT NULL,
+capacity INTEGER, join_code VARCHAR(64), is_public BOOLEAN NOT NULL DEFAULT TRUE, created_at VARCHAR(32) NOT NULL)
+"""
+            + suffix);
+    db.execute(
+        """
+CREATE TABLE IF NOT EXISTS molecule_realtime_room_members (
+room_id VARCHAR(64) NOT NULL,user_id VARCHAR(64) NOT NULL,role VARCHAR(16) NOT NULL CHECK(role IN ('host','guest')),
+joined_at VARCHAR(32) NOT NULL, PRIMARY KEY(room_id,user_id),
+FOREIGN KEY(room_id) REFERENCES molecule_realtime_rooms(id) ON DELETE CASCADE)
+"""
+            + suffix);
   }
 
   void installStreaks() {

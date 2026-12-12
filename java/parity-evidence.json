@@ -3202,6 +3202,20 @@
       }
     ]
   },
+  "@molecule/api-realtime-rooms": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/RoomMembership.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRooms",
+        "path": "java/spring-boot/src/test/java/dev/molecule/RoomMembershipTest.java"
+      }
+    ]
+  },
   "@molecule/api-realtime-ws": {
     "status": "partial",
     "implementation": ["java/spring-boot/src/main/java/dev/molecule/RealtimeConfiguration.java"],

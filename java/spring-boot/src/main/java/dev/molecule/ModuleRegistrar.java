@@ -216,6 +216,7 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
       case "semantic-search" -> bound(SemanticSearch.class);
       case "staging-state" ->
           BeanDefinitionBuilder.genericBeanDefinition(StagingState.class, StagingState::new);
+      case "realtime-rooms" -> bound(RoomMembership.class);
       case "slug" ->
           BeanDefinitionBuilder.genericBeanDefinition(Slugifier.class, () -> Slugs::slugify);
       case "spaced-repetition" ->

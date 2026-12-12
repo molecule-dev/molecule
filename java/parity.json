@@ -5757,7 +5757,18 @@
       "source": "packages/api/utilities/realtime-rooms",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-database", "@molecule/api-realtime"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedRooms",
+          "path": "java/spring-boot/src/test/java/dev/molecule/RoomMembershipTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/RoomMembership.java",
+        "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+      ]
     },
     "@molecule/api-realtime-socketio": {
       "group": "bonds",
