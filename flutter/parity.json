@@ -10386,13 +10386,21 @@
       "source": "packages/app/core/local-blob-store",
       "sourceSha256": "66f4245c07b0139a0df6fd06fa6b969cc03fbe2fac9123c27598d6477379678a",
       "version": "1.0.0",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "packages/molecule_providers/lib/src/local.dart",
         "packages/molecule_providers/lib/src/local_io.dart",
         "packages/molecule_providers/lib/src/local_web.dart"
       ],
       "evidence": [
+        {
+          "path": "packages/molecule_providers/test/blob_portable_test.dart",
+          "case": "blob wire errors preserve quota and closed codes without serializing causes"
+        },
+        {
+          "path": "packages/molecule_providers/test/blob_portable_test.dart",
+          "case": "blob bond reopens streamed bytes, isolates stores, and destroys durable records"
+        },
         {
           "path": "packages/molecule_providers/test/blob_test.dart",
           "case": "native blob provider verifies streamed bytes, isolates accounts, reports and releases persistence"
@@ -10408,7 +10416,21 @@
       "source": "packages/app/bonds/local-blob-store/web",
       "sourceSha256": "91e2087849122cfffacb140864b15ab7cccda49ceea6afff519774532c7b59f3",
       "version": "1.0.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/local.dart",
+        "packages/molecule_providers/lib/src/local_web.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/blob_portable_test.dart",
+          "case": "blob wire errors preserve quota and closed codes without serializing causes"
+        },
+        {
+          "path": "packages/molecule_providers/test/blob_portable_test.dart",
+          "case": "blob bond reopens streamed bytes, isolates stores, and destroys durable records"
+        }
+      ]
     },
     "@molecule/app-local-database": {
       "group": "core",

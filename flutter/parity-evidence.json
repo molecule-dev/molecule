@@ -7650,14 +7650,21 @@
     "sourceSha256": "25a40195989983a02a1f7eb2e2661d808d9be34f96b861629a28590881df4461"
   },
   "@molecule/app-local-blob-store": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "packages/molecule_providers/lib/src/local.dart",
       "packages/molecule_providers/lib/src/local_io.dart",
       "packages/molecule_providers/lib/src/local_web.dart"
     ],
-    "sourceSha256": "66f4245c07b0139a0df6fd06fa6b969cc03fbe2fac9123c27598d6477379678a",
     "evidence": [
+      {
+        "path": "packages/molecule_providers/test/blob_portable_test.dart",
+        "case": "blob wire errors preserve quota and closed codes without serializing causes"
+      },
+      {
+        "path": "packages/molecule_providers/test/blob_portable_test.dart",
+        "case": "blob bond reopens streamed bytes, isolates stores, and destroys durable records"
+      },
       {
         "path": "packages/molecule_providers/test/blob_test.dart",
         "case": "native blob provider verifies streamed bytes, isolates accounts, reports and releases persistence"
@@ -7666,7 +7673,26 @@
         "path": "packages/molecule_providers/test/services_test.dart",
         "case": "blob writes copy bytes, persist across reopen, enforce keys and report usage"
       }
-    ]
+    ],
+    "sourceSha256": "66f4245c07b0139a0df6fd06fa6b969cc03fbe2fac9123c27598d6477379678a"
+  },
+  "@molecule/app-local-blob-store-web": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_providers/lib/src/local.dart",
+      "packages/molecule_providers/lib/src/local_web.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/blob_portable_test.dart",
+        "case": "blob wire errors preserve quota and closed codes without serializing causes"
+      },
+      {
+        "path": "packages/molecule_providers/test/blob_portable_test.dart",
+        "case": "blob bond reopens streamed bytes, isolates stores, and destroys durable records"
+      }
+    ],
+    "sourceSha256": "91e2087849122cfffacb140864b15ab7cccda49ceea6afff519774532c7b59f3"
   },
   "@molecule/app-local-database": {
     "status": "partial",

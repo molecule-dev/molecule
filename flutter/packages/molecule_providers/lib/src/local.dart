@@ -93,6 +93,7 @@ class DocumentBlobStoreProvider implements LocalBlobStoreProvider {
         milliseconds: watch.elapsedMilliseconds,
       ));
     } catch (error) {
+      if (isBlobQuotaError(error)) throw toLocalBlobError(error);
       throw LocalBlobError(
         'unavailable',
         'Cannot open blob storage',
@@ -136,12 +137,16 @@ class LocalBlobStore {
   Future<int> put(String key, Uint8List bytes) async {
     final record = _record(key);
     final data = Blob.fromList(bytes);
-    return _db.transaction((tx) async {
-      await record.put(tx, data);
-      if (await record.get(tx) != data)
-        throw StateError('Blob verification failed');
-      return data.length;
-    });
+    try {
+      return await _db.transaction((tx) async {
+        await record.put(tx, data);
+        if (await record.get(tx) != data)
+          throw StateError('Blob verification failed');
+        return data.length;
+      });
+    } catch (error) {
+      throw toLocalBlobError(error);
+    }
   }
 
   Future<int> putStream(String key, Stream<List<int>> chunks) async {
@@ -186,3 +191,42 @@ class LocalBlobStore {
     await _owner.destroy(name);
   }
 }
+
+bool isBlobQuotaError(Object error) {
+  if (error is LocalBlobError) return error.code == 'quota-exceeded';
+  return RegExp(
+    r'QuotaExceededError|NS_ERROR_DOM_QUOTA_REACHED|No space left on device|Disk quota exceeded',
+    caseSensitive: false,
+  ).hasMatch(error.toString());
+}
+
+LocalBlobError toLocalBlobError(Object error) {
+  if (error is LocalBlobError) return error;
+  return LocalBlobError(
+    isBlobQuotaError(error)
+        ? 'quota-exceeded'
+        : error is ArgumentError
+        ? 'invalid'
+        : 'unknown',
+    error.toString(),
+    cause: error,
+  );
+}
+
+Map<String, String> toBlobWire(Object error) =>
+    toLocalBlobError(error).toJson();
+LocalBlobError fromBlobWire(Map<String, String> wire) =>
+    LocalBlobError.fromJson(wire);
+String describeBlobError(Object error) =>
+    error is LocalBlobError ? error.message : error.toString();
+
+LocalBlobStoreProvider getBlobProvider() =>
+    get(localBlobStoreBond) ??
+    (throw const LocalBlobError(
+      'unavailable',
+      'Local blob store provider not configured',
+    ));
+Future<LocalBlobStore> openLocalBlobStore(String name) async =>
+    getBlobProvider().open(name);
+Future<void> destroyLocalBlobStore(String name) async =>
+    getBlobProvider().destroy(name);

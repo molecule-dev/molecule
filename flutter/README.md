@@ -28,6 +28,7 @@ for package in packages/*; do
 done
 python3 scripts/parity.py --check --reports "$reports"
 (cd packages/molecule_auth && flutter test --no-pub --platform chrome)
+(cd packages/molecule_providers && flutter test --no-pub --platform chrome test/blob_portable_test.dart)
 ```
 
 ## Updating the inventory
