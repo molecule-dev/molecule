@@ -1116,7 +1116,18 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedRuns",
+          "path": "java/core/src/test/java/dev/molecule/WorkflowEngineTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/WorkflowEngine.java",
+        "java/core/src/main/java/dev/molecule/WorkflowCondition.java"
+      ]
     },
     "@molecule/api-ai-xai": {
       "group": "bonds",
@@ -2667,7 +2678,15 @@
       "source": "packages/api/core/http",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedWireContract",
+          "path": "java/core/src/test/java/dev/molecule/HttpTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Http.java"]
     },
     "@molecule/api-http-axios": {
       "group": "bonds",

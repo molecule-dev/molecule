@@ -442,6 +442,20 @@
       }
     ]
   },
+  "@molecule/api-ai-workflow-engine": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/WorkflowEngine.java",
+      "java/core/src/main/java/dev/molecule/WorkflowCondition.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRuns",
+        "path": "java/core/src/test/java/dev/molecule/WorkflowEngineTest.java"
+      }
+    ]
+  },
   "@molecule/api-ai-xai": {
     "status": "partial",
     "implementation": [
@@ -1013,6 +1027,17 @@
         "mode": "contract",
         "case": "hotels",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-http": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Http.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedWireContract",
+        "path": "java/core/src/test/java/dev/molecule/HttpTest.java"
       }
     ]
   },

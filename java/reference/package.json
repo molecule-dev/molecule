@@ -167,7 +167,8 @@
     "@molecule/api-ai-vector-store-pgvector": "1.0.5",
     "@molecule/api-ai-embeddings-openai": "1.0.7",
     "@molecule/api-ai-image-generation-pipeline": "1.0.3",
-    "@molecule/api-ai-workflow-engine": "1.0.4"
+    "@molecule/api-ai-workflow-engine": "1.0.4",
+    "@molecule/api-http": "1.0.6"
   },
   "devDependencies": {
     "typescript": "6.0.3"
