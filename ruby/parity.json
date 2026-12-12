@@ -1489,7 +1489,7 @@
     "version": "1.0.0",
     "sha256": "4ccb6284ac14f3677e5d2dce913457dc585b179af698d95b58e61b675e199f38",
     "dependencies": ["@molecule/api-jwt"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-kyc-stripe-identity": {
     "group": "bonds",

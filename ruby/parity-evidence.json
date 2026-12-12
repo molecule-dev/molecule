@@ -1848,8 +1848,23 @@
   },
   "@molecule/api-jwt": {
     "status": "partial",
-    "implementation": ["lib/molecule/rails/tokens.rb"],
+    "implementation": ["lib/molecule/jwt.rb", "lib/molecule/providers/jwt/options.rb"],
     "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/jwt_test.rb",
+        "case": "JwtTest#test_algorithms"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/jwt_test.rb",
+        "case": "JwtTest#test_defaults"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/jwt_test.rb",
+        "case": "JwtTest#test_web"
+      },
       {
         "mode": "published-npm",
         "path": "test/session_interop_test.rb",
@@ -1859,12 +1874,41 @@
   },
   "@molecule/api-jwt-jsonwebtoken": {
     "status": "partial",
-    "implementation": ["lib/molecule/rails/tokens.rb"],
+    "implementation": [
+      "lib/molecule/providers/jwt/json_web_token.rb",
+      "lib/molecule/providers/jwt/options.rb"
+    ],
     "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/jwt_test.rb",
+        "case": "JwtTest#test_algorithms"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/jwt_test.rb",
+        "case": "JwtTest#test_invalid_options"
+      },
       {
         "mode": "published-npm",
         "path": "test/session_interop_test.rb",
         "case": "SessionInteropTest#test_npm"
+      }
+    ]
+  },
+  "@molecule/api-jwt-webcrypto": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/jwt/web_crypto.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/jwt_test.rb",
+        "case": "JwtTest#test_web"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/jwt_test.rb",
+        "case": "JwtTest#test_invalid_options"
       }
     ]
   }
