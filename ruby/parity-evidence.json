@@ -4924,5 +4924,49 @@
         "case": "ImageProvidersTest#test_omni"
       }
     ]
+  },
+  "@molecule/api-ai-translation-deepl": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/translations/service.rb",
+      "lib/molecule/providers/translations/mask.rb",
+      "lib/molecule/providers/translations/deepl.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/translations_test.rb",
+        "case": "TranslationsTest#test_deepl"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-google": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/translations/service.rb",
+      "lib/molecule/providers/translations/mask.rb",
+      "lib/molecule/providers/translations/google.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/translations_test.rb",
+        "case": "TranslationsTest#test_google"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-amazon": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/translations/amazon.rb",
+      "lib/molecule/providers/translations/numbered_mask.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/amazon_translate_test.rb",
+        "case": "AmazonTranslateTest#test_amazon"
+      }
+    ]
   }
 }

@@ -5,6 +5,7 @@ gemspec
 
 gem 'aws-sdk-s3', '~> 1.200'
 gem 'aws-sdk-sesv2', '~> 1.127', require: false
+gem 'aws-sdk-translate', '~> 1.0', require: false
 gem 'bcrypt', '~> 3.1'
 gem 'bunny', '~> 2.24'
 gem 'casbin-ruby', '~> 1.1', require: false

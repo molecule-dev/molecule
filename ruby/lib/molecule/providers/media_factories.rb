@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require_relative 'translations/deepl'
+require_relative 'translations/amazon'
+require_relative 'translations/google'
 require_relative 'images/openai'
 require_relative 'images/minimax'
 require_relative 'images/omni'
@@ -13,6 +16,9 @@ module Molecule
   # Register media adapters lazily alongside the managed service adapters.
   module Providers
     MEDIA_FACTORIES = {
+      'ai-translation-amazon' => [:'ai-translation', -> { Translations::Amazon.new }],
+      'ai-translation-google' => [:'ai-translation', -> { Translations::Google.new }],
+      'ai-translation-deepl' => [:'ai-translation', -> { Translations::DeepL.new }],
       'ai-image-generation-vllm-omni' => [:'ai-image-generation', -> { Images::Omni.new }],
       'ai-image-generation-minimax' => [:'ai-image-generation', -> { Images::MiniMax.new }],
       'ai-image-generation-stability' => [:'ai-image-generation', -> { Images::Stability.new }],

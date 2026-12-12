@@ -507,7 +507,7 @@
       "@molecule/api-proxy-agent",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-translation-bergamot": {
     "group": "bonds",
@@ -523,7 +523,7 @@
     "version": "1.1.2",
     "sha256": "91d297a8c80aaba12d526587b942964ccf9cf3188bb979ebd42db35193ac2940",
     "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-translation-google": {
     "group": "bonds",
@@ -531,7 +531,7 @@
     "version": "1.0.3",
     "sha256": "06aebf8f55584036380e8a162e3d19fd9622409d16045958f49914aef86a295b",
     "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-translation-llm": {
     "group": "bonds",
