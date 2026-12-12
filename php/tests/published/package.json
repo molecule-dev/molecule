@@ -80,6 +80,8 @@
     "@molecule/api-travel": "1.0.4",
     "@molecule/api-utilities-validation": "1.0.4",
     "@molecule/api-weather": "1.0.5",
+    "@molecule/api-weather-open-meteo": "1.0.3",
+    "@molecule/api-weather-openweather": "1.0.3",
     "@molecule/api-workflow": "1.0.4",
     "prettier": "3.9.10"
   }

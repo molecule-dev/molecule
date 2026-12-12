@@ -4997,7 +4997,20 @@
       "version": "1.0.4",
       "digest": "8c67a4afe1175ec7647f994dac3c5a79bc6317bc492d7613822f74b610f3e76a",
       "dependencies": ["@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Providers/Environment.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/EnvironmentTest.php",
+          "case": "test_layered_env_file_matches_npm"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/ProviderTest.php",
+          "case": "test_env_read_contract"
+        }
+      ]
     },
     "@molecule/api-secrets-molecule": {
       "group": "bonds",
@@ -5545,7 +5558,15 @@
       "version": "1.0.3",
       "digest": "69eadc255f49fde57f9ebde5d200bd66d6932070810beec31b5dd77d80e41ab0",
       "dependencies": ["@molecule/api-weather"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Weather/Forecast.php", "php/src/Weather/OpenMeteo.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/WeatherTest.php",
+          "case": "test_weather_forecasts with data set \"open-meteo\""
+        }
+      ]
     },
     "@molecule/api-weather-openweather": {
       "group": "bonds",

@@ -26,5 +26,8 @@
   "@molecule/api-resource-user",
   "@molecule/api-secrets",
   "@molecule/api-secrets-doppler",
-  "@molecule/api-secrets-env"
+  "@molecule/api-secrets-env",
+  "@molecule/api-weather",
+  "@molecule/api-weather-open-meteo",
+  "@molecule/api-weather-openweather"
 ]
