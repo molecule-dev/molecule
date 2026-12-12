@@ -20,6 +20,18 @@ public static class ProviderRegistration
       services.AddBond<IPasswordProvider>("password", new ScryptPasswords());
     foreach (var package in packages)
     {
+      const string decisionPrefix = "@molecule/api-ai-decisions-";
+      if (package.StartsWith(decisionPrefix, StringComparison.Ordinal) && Decisions.Defaults.ContainsKey(package[decisionPrefix.Length..]))
+      {
+        var name = package[decisionPrefix.Length..];
+        services.AddBondFactory<IDecisions>("ai-decisions", sp =>
+        {
+          var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual");
+          http.Timeout = Timeout.InfiniteTimeSpan;
+          return new Decisions(http, name, config);
+        });
+        continue;
+      }
       const string prefix = "@molecule/api-ai-";
       if (package.StartsWith(prefix, StringComparison.Ordinal) && ChatCompletions.Defaults.ContainsKey(package[prefix.Length..]))
       {

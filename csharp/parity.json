@@ -369,7 +369,15 @@
       "version": "1.1.3",
       "sourceSha256": "12b9fe3a78c02b01ddcd1bfec5a6c53ba26388de26808e7b88229e77270441b5",
       "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedSystemOneContracts",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DecisionTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Decisions.cs"]
     },
     "@molecule/api-ai-decisions-jeff": {
       "group": "bonds",
@@ -377,7 +385,15 @@
       "version": "1.1.3",
       "sourceSha256": "2140549e9418896ad565ecf32130b86051fbca48939a5cbcbb44a0ad327b81a0",
       "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedSystemOneContracts",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DecisionTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Decisions.cs"]
     },
     "@molecule/api-ai-decisions-jev": {
       "group": "bonds",
@@ -385,7 +401,15 @@
       "version": "1.1.4",
       "sourceSha256": "df2cb847d6e73c648f35c9695117613d78ac6463693c0b93ef41667a36c8ef23",
       "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedSystemOneContracts",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DecisionTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Decisions.cs"]
     },
     "@molecule/api-ai-decisions-kev": {
       "group": "bonds",
@@ -393,7 +417,15 @@
       "version": "1.0.3",
       "sourceSha256": "52949b6e2280fcb68bd383948e4ba054edd4f00b82d2e03bda71f0b031a09950",
       "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedSystemOneContracts",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DecisionTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Decisions.cs"]
     },
     "@molecule/api-ai-decisions-laya": {
       "group": "bonds",
@@ -401,7 +433,15 @@
       "version": "1.1.5",
       "sourceSha256": "f3b6624423eda01d07c61185be340e8132644af8e70bed253d192665b711c780",
       "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedSystemOneContracts",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DecisionTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Decisions.cs"]
     },
     "@molecule/api-ai-decisions-liquid-d1": {
       "group": "bonds",
@@ -409,7 +449,15 @@
       "version": "1.1.5",
       "sourceSha256": "f28e6f1840d4cd4c2231f2f7ad7bf11ad0ffd4129b0d78923823c99893bb19fc",
       "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedSystemOneContracts",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DecisionTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Decisions.cs"]
     },
     "@molecule/api-ai-decisions-llm": {
       "group": "bonds",

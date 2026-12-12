@@ -128,6 +128,72 @@
     "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-decisions-intern-decision": {
+    "checks": [
+      {
+        "case": "PublishedSystemOneContracts",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DecisionTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Decisions.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-jeff": {
+    "checks": [
+      {
+        "case": "PublishedSystemOneContracts",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DecisionTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Decisions.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-jev": {
+    "checks": [
+      {
+        "case": "PublishedSystemOneContracts",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DecisionTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Decisions.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-kev": {
+    "checks": [
+      {
+        "case": "PublishedSystemOneContracts",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DecisionTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Decisions.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-laya": {
+    "checks": [
+      {
+        "case": "PublishedSystemOneContracts",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DecisionTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Decisions.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-liquid-d1": {
+    "checks": [
+      {
+        "case": "PublishedSystemOneContracts",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DecisionTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Decisions.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-deepseek": {
     "checks": [
       {
