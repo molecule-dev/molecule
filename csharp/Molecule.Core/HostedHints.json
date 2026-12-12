@@ -1,0 +1,38 @@
+{
+  "ai-decisions": {
+    "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:ai-decisions\" scope, and not revoked.",
+    "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another AI decisions provider.",
+    "413": "The state, questions or images exceed the service limits (100k chars of text / 10 questions / 3 images of 2 MB).",
+    "429": "Too many requests for this project right now. Slow down and retry.",
+    "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+  },
+  "ai-image-generation": {
+    "400": "The prompt or an option was refused by content moderation — reword it and retry.",
+    "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:image-generation\" scope, and not revoked.",
+    "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another image provider.",
+    "413": "Prompts are limited to 2000 characters.",
+    "429": "Too many requests for this project right now. Slow down and retry.",
+    "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+  },
+  "ai-speech": {
+    "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:speech\" scope, and not revoked.",
+    "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another speech provider.",
+    "413": "Split the input: text into chunks of at most 4096 characters, audio into clips of at most 12 MB.",
+    "429": "Too many requests for this project right now. Slow down and retry.",
+    "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+  },
+  "geolocation": {
+    "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:maps\" scope, and not revoked.",
+    "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another geocoding provider.",
+    "413": "Addresses are limited to 300 characters.",
+    "429": "Too many requests for this project right now. Slow down and retry.",
+    "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+  },
+  "web-search": {
+    "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:web-search\" scope, and not revoked.",
+    "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another search provider.",
+    "413": "Queries are limited to 400 characters.",
+    "429": "Too many requests for this project right now. Slow down and retry.",
+    "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+  }
+}

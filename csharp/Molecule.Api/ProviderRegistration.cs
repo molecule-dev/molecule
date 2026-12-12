@@ -18,6 +18,12 @@ public static class ProviderRegistration
       services.AddBond<IPasswordProvider>("password", new BcryptPasswords());
     else
       services.AddBond<IPasswordProvider>("password", new ScryptPasswords());
+    services.AddSingleton(sp =>
+    {
+      var client = sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual");
+      client.Timeout = Timeout.InfiniteTimeSpan;
+      return new Hosted(client, config);
+    });
     foreach (var package in packages)
     {
       const string decisionPrefix = "@molecule/api-ai-decisions-";
@@ -106,6 +112,21 @@ public static class ProviderRegistration
           break;
         case "@molecule/api-cache-memcached":
           services.AddBond<ICache>("cache", new MemcachedCache(config["MEMCACHED_HOST"] ?? "localhost", config.GetValue("MEMCACHED_PORT", 11211)));
+          break;
+        case "@molecule/api-geolocation-molecule":
+          services.AddBondFactory<Molecule.Core.Delegates.IGeolocationProvider>("geolocation", sp => sp.GetRequiredService<Hosted>());
+          break;
+        case "@molecule/api-web-search-molecule":
+          services.AddBondFactory<IWebSearch>("web-search", sp => sp.GetRequiredService<Hosted>());
+          break;
+        case "@molecule/api-ai-speech-molecule":
+          services.AddBondFactory<ISpeech>("ai-speech", sp => sp.GetRequiredService<Hosted>());
+          break;
+        case "@molecule/api-ai-image-generation-molecule":
+          services.AddBondFactory<IImageGenerator>("ai-image-generation", sp => sp.GetRequiredService<Hosted>());
+          break;
+        case "@molecule/api-ai-decisions-molecule":
+          services.AddBondFactory<IDecisions>("ai-decisions", sp => sp.GetRequiredService<Hosted>());
           break;
         case "@molecule/api-channel-capture":
           services.AddBondFactory<IChannelProvider>("channel", sp => new ChannelCapture(sp.GetRequiredService<Activity>())); break;

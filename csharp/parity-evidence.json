@@ -194,6 +194,17 @@
     "implementation": ["csharp/Molecule.Core/Decisions.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-decisions-molecule": {
+    "checks": [
+      {
+        "case": "PublishedHostedOperations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostedTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Hosted.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-deepseek": {
     "checks": [
       {
@@ -247,6 +258,17 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-image-generation-molecule": {
+    "checks": [
+      {
+        "case": "PublishedHostedOperations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostedTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Hosted.cs"],
     "status": "verified"
   },
   "@molecule/api-ai-image-generation-pipeline": {
@@ -346,6 +368,17 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-speech-molecule": {
+    "checks": [
+      {
+        "case": "PublishedHostedOperations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostedTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Hosted.cs"],
     "status": "verified"
   },
   "@molecule/api-ai-summarization": {
@@ -978,6 +1011,17 @@
       "csharp/Molecule.Core/ProviderFacade.cs",
       "csharp/Molecule.Core/ProviderTypes.cs"
     ],
+    "status": "verified"
+  },
+  "@molecule/api-geolocation-molecule": {
+    "checks": [
+      {
+        "case": "PublishedHostedOperations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostedTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Hosted.cs"],
     "status": "verified"
   },
   "@molecule/api-git-provider": {
@@ -2560,6 +2604,17 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-web-search-molecule": {
+    "checks": [
+      {
+        "case": "PublishedHostedOperations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostedTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Hosted.cs"],
     "status": "verified"
   },
   "@molecule/api-webhook": {

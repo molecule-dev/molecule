@@ -39,3 +39,28 @@ if (process.argv.includes('--check')) {
     throw new Error('Run node scripts/sync-ai-prompts.mjs to update .NET prompt templates')
 } else writeFileSync(target, result)
 console.log('Checked ' + Object.keys(prompts).length + ' AI prompt and guidance tables.')
+
+const hints = {}
+for (const service of [
+  'ai-decisions',
+  'ai-image-generation',
+  'ai-speech',
+  'geolocation',
+  'web-search',
+]) {
+  const path = new URL(
+    '../../packages/api/bonds/' + service + '/molecule/src/provider.ts',
+    import.meta.url,
+  )
+  const content = readFileSync(path, 'utf8')
+  const table = /const HINTS: Record<number, string> = (\{[\s\S]*?\n\})/.exec(content)
+  if (!table) throw new Error('Missing hosted error hints for ' + service)
+  hints[service] = JSON5.parse(table[1].replace(/^  ([0-9]+):/gm, '  "$1":'))
+}
+const hosted = new URL('../Molecule.Core/HostedHints.json', import.meta.url)
+const rendered = await prettier.format(JSON.stringify(hints), { parser: 'json', printWidth: 100 })
+if (process.argv.includes('--check')) {
+  if (readFileSync(hosted, 'utf8') !== rendered)
+    throw new Error('Run node scripts/sync-ai-prompts.mjs to update hosted error hints')
+} else writeFileSync(hosted, rendered)
+console.log('Checked hosted error messages for ' + Object.keys(hints).length + ' providers.')

@@ -473,7 +473,15 @@
       "version": "1.1.1",
       "sourceSha256": "d929e23ce7cf72f9c01921fbbcf403d3b01c1869065c52105f6e4667b4103ab1",
       "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedHostedOperations",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/HostedTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Hosted.cs"]
     },
     "@molecule/api-ai-deepseek": {
       "group": "bonds",
@@ -641,7 +649,15 @@
       "version": "1.1.2",
       "sourceSha256": "251c3f65b25d19df8df26aeb59e98e69ad20f1de5992ca3d4f6724ce85da370f",
       "dependencies": ["@molecule/api-ai-image-generation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedHostedOperations",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/HostedTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Hosted.cs"]
     },
     "@molecule/api-ai-image-generation-openai": {
       "group": "bonds",
@@ -912,7 +928,15 @@
       "version": "1.1.3",
       "sourceSha256": "2b46c48d5fa4557dd7f188d8b6c5beb56906a138c37a6182e0afaf44a21dc51f",
       "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedHostedOperations",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/HostedTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Hosted.cs"]
     },
     "@molecule/api-ai-speech-nemo-speech": {
       "group": "bonds",
@@ -2754,7 +2778,15 @@
       "version": "1.1.2",
       "sourceSha256": "1fc162036f611f193b8f1c528fb4ca84637a126545a2c2980f6d5aefcbeed7b7",
       "dependencies": ["@molecule/api-geolocation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedHostedOperations",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/HostedTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Hosted.cs"]
     },
     "@molecule/api-geolocation-nominatim": {
       "group": "bonds",
@@ -6987,7 +7019,15 @@
       "version": "1.1.3",
       "sourceSha256": "716932f20c975dfb55858a6794b06c14ff39e2966d3ff9738955d2cf0158fc8d",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-web-search"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedHostedOperations",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/HostedTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Hosted.cs"]
     },
     "@molecule/api-webhook": {
       "group": "core",
