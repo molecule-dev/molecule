@@ -36,6 +36,8 @@ Inject `BondRegistry` and call `registry.require("clock", Clock.class)` from Jav
 | ---------------------------------------- | ------------------------------------------------------------------------------------- |
 | `molecule.database`                      | `sqlite` (default, `SQLITE_PATH`) or `postgresql` (`DATABASE_URL`)                    |
 | `molecule.password`                      | `bcrypt` (default, `SALT_ROUNDS`) or `scrypt` with bcrypt verification                |
+| `molecule.rate-limit`                    | `memory` (default) or `redis` (`REDIS_URL`)                                           |
+| `molecule.leadership`                    | `postgresql` (`DATABASE_URL`)                                                         |
 | `molecule.cache`                         | `memcached` or `redis`                                                                |
 | `molecule.queue`                         | `memory` or `rabbitmq`                                                                |
 | `molecule.secrets`                       | `env` or `doppler`                                                                    |

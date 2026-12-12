@@ -52,6 +52,23 @@ class ProviderAccessTest {
       values.add(api.requireProvider().id());
       registry.unbond(category.key());
       values.add(api.hasProvider());
+      if (category == Provider.Category.PARACRINE) {
+        values.add(Paracrine.PARACRINE_BOND_TYPE);
+        values.add(Paracrine.PARACRINE_BROADCAST);
+        values.add(Paracrine.PARACRINE_AGENT_ID.pattern());
+        for (var input :
+            Arrays.asList(
+                "",
+                "*",
+                "X",
+                "abc@de.f_1:foo-2",
+                "-x",
+                "é",
+                "a".repeat(128),
+                "b".repeat(129),
+                123,
+                null)) values.add(Paracrine.isParacrineAgentId(input));
+      }
       var pkg = category.name().toLowerCase(Locale.ROOT).replace('_', '-');
       assertEquals(reference.required(pkg), json.valueToTree(values), pkg);
     }

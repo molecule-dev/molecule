@@ -50,6 +50,33 @@ public class ResourceConfiguration {
     return source;
   }
 
+  @Bean(destroyMethod = "release")
+  @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+      name = "molecule.leadership",
+      havingValue = "postgresql")
+  @ConditionalOnMissingBean(InstanceLeadership.Leader.class)
+  PostgresLeadership postgresLeadership(Environment env) {
+    var configuration = new org.springframework.core.env.StandardEnvironment();
+    configuration
+        .getPropertySources()
+        .addFirst(
+            new org.springframework.core.env.MapPropertySource(
+                "leadership",
+                java.util.Map.of(
+                    "molecule.database",
+                    "postgresql",
+                    "DATABASE_URL",
+                    env.getRequiredProperty("DATABASE_URL"))));
+    return new PostgresLeadership(database(configuration));
+  }
+
+  @Bean
+  BondConfiguration.Registration leadershipRegistration(
+      org.springframework.beans.factory.ObjectProvider<InstanceLeadership.Leader> leader) {
+    return registry ->
+        leader.ifAvailable(provider -> new InstanceLeadership(registry).setProvider(provider));
+  }
+
   @Bean
   @ConditionalOnMissingBean
   ResourceStore resourceStore(DataSource source) {

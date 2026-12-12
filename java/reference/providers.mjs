@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert'
 import * as registry from '@molecule/api-bond'
 const result = {}
 function error(action) {
@@ -22,6 +23,16 @@ for (const pkg of [
   'web-search',
 ]) {
   const api = await import('@molecule/api-' + pkg)
+  deepStrictEqual(Object.keys(api), [
+    ...(pkg === 'paracrine'
+      ? ['PARACRINE_AGENT_ID', 'PARACRINE_BOND_TYPE', 'PARACRINE_BROADCAST']
+      : []),
+    'getProvider',
+    'hasProvider',
+    ...(pkg === 'paracrine' ? ['isParacrineAgentId'] : []),
+    'requireProvider',
+    'setProvider',
+  ])
   const key = pkg === 'agent-run' ? 'agent-runtime' : pkg
   const values = [
     api.hasProvider(),
@@ -45,6 +56,22 @@ for (const pkg of [
   values.push(api.hasProvider())
   registry.unexpectBond(key)
   registry.reset()
+  if (pkg === 'paracrine') {
+    values.push(api.PARACRINE_BOND_TYPE, api.PARACRINE_BROADCAST, api.PARACRINE_AGENT_ID.source)
+    for (const input of [
+      '',
+      '*',
+      'X',
+      'abc@de.f_1:foo-2',
+      '-x',
+      'é',
+      'a'.repeat(128),
+      'b'.repeat(129),
+      123,
+      null,
+    ])
+      values.push(api.isParacrineAgentId(input))
+  }
   result[pkg] = values
 }
 console.log(JSON.stringify(result))

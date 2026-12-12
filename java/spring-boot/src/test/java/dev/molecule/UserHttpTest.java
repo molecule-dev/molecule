@@ -169,7 +169,7 @@ class UserHttpTest {
                       c.required("preview").asBoolean() ? "1" : "0")));
       var response =
           new UserRoutes(registry, env)
-              .signup(
+              .createAccount(
                   Map.of(
                       "username",
                       UUID.randomUUID().toString(),
@@ -193,6 +193,51 @@ class UserHttpTest {
                 .toLowerCase(Locale.ROOT)
                 .contains("samesite=" + options.required("sameSite").asText()));
         assertTrue(cookie.contains("; Path=" + options.required("path").asText()));
+      }
+    }
+  }
+
+  @Test
+  void publishedAuthThrottle(@TempDir Path temp) throws Exception {
+    try (var context =
+            (ServletWebServerApplicationContext)
+                SpringApplication.run(
+                    BootTest.App.class,
+                    "--server.address=127.0.0.1",
+                    "--server.port=0",
+                    "--SQLITE_PATH=" + temp.resolve("limits.db"));
+        var http = HttpClient.newHttpClient()) {
+      var base = URI.create("http://127.0.0.1:" + context.getWebServer().getPort());
+      var clock =
+          java.time.Clock.fixed(
+              java.time.Instant.ofEpochMilli(reference.required("now").asLong()),
+              java.time.ZoneOffset.UTC);
+      new RateLimit(context.getBean(BondRegistry.class)).setProvider(new MemoryRateLimit(clock));
+      var attempts = reference.required("attempts");
+      assertEquals(11, attempts.size());
+      int i = 0;
+      for (var row : attempts) {
+        var response =
+            http.send(
+                request(base, i++ % 2 == 0 ? "/api/users" : "/api/users/log-in")
+                    .POST(HttpRequest.BodyPublishers.ofString(row.required("body").toString()))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString());
+        row.required("headers")
+            .properties()
+            .forEach(
+                entry ->
+                    assertEquals(
+                        entry.getValue().asText(),
+                        response.headers().firstValue(entry.getKey()).orElseThrow()));
+        if (row.required("next").asBoolean()) {
+          assertEquals(i % 2 == 1 ? 400 : 403, response.statusCode());
+          assertTrue(response.headers().allValues("Retry-After").isEmpty());
+        } else {
+          assertEquals(429, row.required("status").asInt());
+          assertEquals(row.required("status").asInt(), response.statusCode());
+          assertEquals(row.required("error"), JSON.readTree(response.body()));
+        }
       }
     }
   }

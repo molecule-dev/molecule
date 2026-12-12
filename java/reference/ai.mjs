@@ -140,4 +140,12 @@ for (const [createProvider, baseUrl, response] of [
     events.push(event)
   cases.push({ name: provider.name, baseUrl, request, response, events })
 }
-console.log(JSON.stringify({ access, cases }))
+const image = { model: 'example', mediaType: 'image/png' }
+const estimates = [
+  null,
+  {},
+  ...[0, 43.5, -1, Infinity, NaN].map((upperBoundTokens) => ({
+    estimateImageInputTokens: () => ({ known: true, upperBoundTokens }),
+  })),
+].map((provider) => ai.estimateImageInputTokens(provider, image))
+console.log(JSON.stringify({ access, cases, estimates }))

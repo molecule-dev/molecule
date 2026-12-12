@@ -32,4 +32,34 @@ for (const production of [false, true])
       options: authorization.getAuthCookieOptions(),
     })
   }
-console.log(JSON.stringify({ rows, cookies }))
+const { authorizers } = await import('@molecule/api-resource-user')
+const rate = await import('@molecule/api-rate-limit')
+rate.setProvider((await import('@molecule/api-rate-limit-memory')).provider)
+const attempts = []
+const now = Date.now()
+Date.now = () => now
+for (let i = 0; i < 11; i++) {
+  const body = {
+    email: i % 2 ? '  Throttle@Example.invalid ' : 'throttle@example.invalid',
+    password: 'x',
+  }
+  const row = { body, headers: {}, next: false }
+  const res = {
+    locals: {},
+    setHeader(k, v) {
+      row.headers[k] = v
+    },
+    status(code) {
+      row.status = code
+      return this
+    },
+    json(b) {
+      row.error = b
+    },
+  }
+  await authorizers.rateLimitAuth({ body, ip: '127.0.0.1' }, res, () => {
+    row.next = true
+  })
+  attempts.push(row)
+}
+console.log(JSON.stringify({ rows, cookies, attempts, now }))

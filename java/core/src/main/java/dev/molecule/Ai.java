@@ -35,7 +35,30 @@ public final class Ai {
     }
   }
 
+  public record ImageInputSize(String model, String mediaType) {}
+
+  public record ImageInputTokenEstimate(boolean known, Double upperBoundTokens) {
+    public static ImageInputTokenEstimate unknown() {
+      return new ImageInputTokenEstimate(false, null);
+    }
+  }
+
+  public static ImageInputTokenEstimate estimateImageInputTokens(
+      Provider provider, ImageInputSize image) {
+    var estimate = provider == null ? null : provider.estimateImageInputTokens(image);
+    if (estimate == null
+        || !estimate.known
+        || estimate.upperBoundTokens == null
+        || !Double.isFinite(estimate.upperBoundTokens)
+        || estimate.upperBoundTokens < 0) return ImageInputTokenEstimate.unknown();
+    return estimate;
+  }
+
   public interface Provider {
+    default ImageInputTokenEstimate estimateImageInputTokens(ImageInputSize image) {
+      return ImageInputTokenEstimate.unknown();
+    }
+
     String name();
 
     List<Event> chat(Chat params) throws IOException;

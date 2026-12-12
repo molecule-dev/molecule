@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 public class UserRoutes {
   private final ResourceStore store;
+  private final AuthThrottle throttle;
   private final PasswordEncoder passwords;
   private final String dummy;
   private final long lifetime;
@@ -28,6 +29,7 @@ public class UserRoutes {
   private final Map<String, String> messages;
 
   public UserRoutes(BondRegistry registry, Environment env) throws IOException {
+    throttle = new AuthThrottle(registry);
     store = registry.require("database", ResourceStore.class);
     passwords = registry.require("password", PasswordEncoder.class);
     tokens = registry.require("jwt", SessionTokens.class);
@@ -187,7 +189,16 @@ public class UserRoutes {
   }
 
   @PostMapping(value = "/api/users", consumes = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<?> signup(@RequestBody Map<String, Object> body) {
+  public ResponseEntity<?> signup(
+      HttpServletRequest request,
+      HttpServletResponse response,
+      @RequestBody Map<String, Object> body) {
+    var limited = throttle.check(request, response, null, body);
+    if (limited != null) return limited;
+    return createAccount(body);
+  }
+
+  ResponseEntity<?> createAccount(Map<String, Object> body) {
     var password = text(body, "password");
     var email = limit(text(body, "email").strip().toLowerCase(Locale.ROOT), 1023);
     var username = limit(text(body, "username").strip(), 255);
@@ -219,7 +230,12 @@ public class UserRoutes {
   }
 
   @PostMapping(value = "/api/users/log-in", consumes = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<?> login(@RequestBody Map<String, Object> body) {
+  public ResponseEntity<?> login(
+      HttpServletRequest request,
+      HttpServletResponse response,
+      @RequestBody Map<String, Object> body) {
+    var limited = throttle.check(request, response, null, body);
+    if (limited != null) return limited;
     var username = text(body, "username");
     var account = store.login(username.isEmpty() ? text(body, "email").strip() : username);
     var password = text(body, "password");
@@ -271,11 +287,16 @@ public class UserRoutes {
   @PatchMapping(value = "/api/users/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<?> patch(
       HttpServletRequest request,
+      HttpServletResponse response,
       @PathVariable("id") String id,
       @RequestBody Map<String, Object> body) {
     var a = current(request);
     if (a == null || !id.equals(a.profile().id()))
       return error(a == null ? 401 : 403, "unauthorized");
+    if (body.containsKey("email")) {
+      var limited = throttle.check(request, response, id, body);
+      if (limited != null) return limited;
+    }
     if (body.containsKey("name")) store.updateName(id, limit(text(body, "name"), 255));
     return ResponseEntity.ok(Map.of("props", current(request).profile()));
   }
@@ -283,11 +304,14 @@ public class UserRoutes {
   @PatchMapping(value = "/api/users/{id}/password", consumes = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<?> password(
       HttpServletRequest request,
+      HttpServletResponse response,
       @PathVariable("id") String id,
       @RequestBody Map<String, Object> body) {
     var a = current(request);
     if (a == null || !id.equals(a.profile().id()))
       return error(a == null ? 401 : 403, "unauthorized");
+    var limited = throttle.check(request, response, id, body);
+    if (limited != null) return limited;
     var next = text(body, "newPassword");
     if (next.isEmpty()) return error(400, "newPasswordRequired");
     var reason = validate(next);

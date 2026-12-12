@@ -10,6 +10,24 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnMissingBean
+  RateLimit.Limiter rateLimit(Environment env) {
+    return switch (env.getProperty("molecule.rate-limit", "memory")) {
+      case "memory" -> new MemoryRateLimit();
+      case "redis" ->
+          new RedisRateLimit(
+              env.getProperty("REDIS_URL", "redis://localhost:6379"),
+              "open".equals(env.getProperty("REDIS_RATE_LIMIT_FAIL_MODE")));
+      default -> throw new IllegalArgumentException("Unknown rate limit bond");
+    };
+  }
+
+  @Bean
+  BondConfiguration.Registration rateLimitBinding(RateLimit.Limiter limiter) {
+    return registry -> new RateLimit(registry).setProvider(limiter);
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.cache")
   @ConditionalOnMissingBean
   Cache cache(Environment env) throws IOException {

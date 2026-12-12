@@ -62,6 +62,43 @@ class AiTest {
   }
 
   @Test
+  void publishedImageEstimates() {
+    var image = new Ai.ImageInputSize("example", "image/png");
+    var actual = JSON.createArrayNode();
+    actual.add(JSON.<JsonNode>valueToTree(Ai.estimateImageInputTokens(null, image)));
+    actual.add(
+        JSON.<JsonNode>valueToTree(Ai.estimateImageInputTokens(new Named("default"), image)));
+    for (double upper : List.of(0d, 43.5d, -1d, Double.POSITIVE_INFINITY, Double.NaN)) {
+      var provider =
+          new Ai.Provider() {
+            public String name() {
+              return "test";
+            }
+
+            public List<Ai.Event> chat(Ai.Chat params) {
+              throw new AssertionError();
+            }
+
+            public Ai.ImageInputTokenEstimate estimateImageInputTokens(Ai.ImageInputSize value) {
+              assertSame(image, value);
+              return new Ai.ImageInputTokenEstimate(true, upper);
+            }
+          };
+      actual.add(JSON.<JsonNode>valueToTree(Ai.estimateImageInputTokens(provider, image)));
+    }
+    var expected = reference.required("estimates");
+    assertEquals(7, expected.size());
+    for (int i = 0; i < actual.size(); i++) {
+      assertEquals(expected.get(i).required("known"), actual.get(i).required("known"));
+      assertEquals(expected.get(i).size(), actual.get(i).size());
+      if (expected.get(i).has("upperBoundTokens"))
+        assertEquals(
+            expected.get(i).required("upperBoundTokens").asDouble(),
+            actual.get(i).required("upperBoundTokens").asDouble());
+    }
+  }
+
+  @Test
   void publishedChat() throws Exception {
     var cases = reference.required("cases");
     assertEquals(9, cases.size());

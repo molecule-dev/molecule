@@ -6,7 +6,15 @@
       "source": "packages/api/core/activity",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedDelegation",
+          "path": "java/core/src/test/java/dev/molecule/DelegationTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Activity.java"]
     },
     "@molecule/api-activity-capture": {
       "group": "utilities",
@@ -45,7 +53,7 @@
       "source": "packages/api/core/agent-run",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -82,7 +90,18 @@
       "source": "packages/api/core/agent-transcript",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedDelegation",
+          "path": "java/core/src/test/java/dev/molecule/DelegationTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/AgentTranscript.java",
+        "java/core/src/main/java/dev/molecule/RequiredBond.java"
+      ]
     },
     "@molecule/api-agent-transcript-aider": {
       "group": "bonds",
@@ -192,6 +211,11 @@
           "mode": "contract",
           "case": "publishedSelection",
           "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedImageEstimates",
+          "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/Ai.java"]
@@ -201,7 +225,15 @@
       "source": "packages/api/core/ai-agents",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedNamedProviders",
+          "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/NamedProviders.java"]
     },
     "@molecule/api-ai-agents-llm": {
       "group": "bonds",
@@ -261,7 +293,15 @@
       "source": "packages/api/core/ai-classification",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedNamedProviders",
+          "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/NamedProviders.java"]
     },
     "@molecule/api-ai-classification-llm": {
       "group": "bonds",
@@ -275,7 +315,15 @@
       "source": "packages/api/core/ai-decisions",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedNamedProviders",
+          "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/NamedProviders.java"]
     },
     "@molecule/api-ai-decisions-intern-decision": {
       "group": "bonds",
@@ -627,7 +675,15 @@
         "@molecule/api-i18n",
         "@molecule/api-semantic-search"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedNamedProviders",
+          "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/NamedProviders.java"]
     },
     "@molecule/api-ai-rag-llm": {
       "group": "bonds",
@@ -731,7 +787,15 @@
       "source": "packages/api/core/ai-summarization",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedNamedProviders",
+          "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/NamedProviders.java"]
     },
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",
@@ -1335,7 +1399,15 @@
       "source": "packages/api/core/channel",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedNamedProviders",
+          "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/NamedProviders.java"]
     },
     "@molecule/api-channel-capture": {
       "group": "bonds",
@@ -1391,7 +1463,7 @@
       "source": "packages/api/core/code-sandbox",
       "version": "1.10.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -1729,7 +1801,18 @@
       "source": "packages/api/core/document-text",
       "version": "1.1.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedDelegation",
+          "path": "java/core/src/test/java/dev/molecule/DelegationTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/DocumentText.java",
+        "java/core/src/main/java/dev/molecule/RequiredBond.java"
+      ]
     },
     "@molecule/api-document-text-molecule": {
       "group": "bonds",
@@ -2320,14 +2403,38 @@
       "source": "packages/api/core/instance-leadership",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedDelegation",
+          "path": "java/core/src/test/java/dev/molecule/DelegationTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/InstanceLeadership.java",
+        "java/core/src/main/java/dev/molecule/RequiredBond.java"
+      ]
     },
     "@molecule/api-instance-leadership-postgresql": {
       "group": "bonds",
       "source": "packages/api/bonds/instance-leadership/postgresql",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-instance-leadership"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedLeadership",
+          "path": "java/spring-boot/src/test/java/dev/molecule/LeadershipTest.java"
+        },
+        {
+          "mode": "local-live",
+          "case": "sharedPostgresLock",
+          "path": "java/spring-boot/src/test/java/dev/molecule/LeadershipTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/PostgresLeadership.java"]
     },
     "@molecule/api-jwt": {
       "group": "core",
@@ -3530,7 +3637,7 @@
       "source": "packages/api/core/ocr",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -3600,7 +3707,7 @@
       "source": "packages/api/core/paracrine",
       "version": "1.1.0",
       "dependencies": ["@molecule/api-bond"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -3608,7 +3715,10 @@
           "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
         }
       ],
-      "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"]
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Provider.java",
+        "java/core/src/main/java/dev/molecule/Paracrine.java"
+      ]
     },
     "@molecule/api-paracrine-file": {
       "group": "bonds",
@@ -4038,21 +4148,45 @@
       "source": "packages/api/core/rate-limit",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedMemory",
+          "path": "java/spring-boot/src/test/java/dev/molecule/RateLimitTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/RateLimit.java"]
     },
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/memory",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-rate-limit"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedMemory",
+          "path": "java/spring-boot/src/test/java/dev/molecule/RateLimitTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/MemoryRateLimit.java"]
     },
     "@molecule/api-rate-limit-redis": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/redis",
       "version": "1.1.0",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-rate-limit"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "publishedRedis",
+          "path": "java/spring-boot/src/test/java/dev/molecule/RateLimitTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/RedisRateLimit.java"]
     },
     "@molecule/api-realtime": {
       "group": "core",
@@ -4752,9 +4886,17 @@
           "mode": "contract",
           "case": "publishedCookies",
           "path": "java/spring-boot/src/test/java/dev/molecule/UserHttpTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedAuthThrottle",
+          "path": "java/spring-boot/src/test/java/dev/molecule/UserHttpTest.java"
         }
       ],
-      "implementation": ["java/spring-boot/src/main/java/dev/molecule/UserRoutes.java"]
+      "implementation": [
+        "java/spring-boot/src/main/java/dev/molecule/UserRoutes.java",
+        "java/spring-boot/src/main/java/dev/molecule/AuthThrottle.java"
+      ]
     },
     "@molecule/api-resource-version-history": {
       "group": "resources",
@@ -4829,7 +4971,18 @@
       "source": "packages/api/core/screenshots",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedDelegation",
+          "path": "java/core/src/test/java/dev/molecule/DelegationTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Screenshots.java",
+        "java/core/src/main/java/dev/molecule/RequiredBond.java"
+      ]
     },
     "@molecule/api-screenshots-molecule": {
       "group": "bonds",
@@ -5187,7 +5340,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedDelegation",
+          "path": "java/core/src/test/java/dev/molecule/DelegationTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/TextProvenance.java",
+        "java/core/src/main/java/dev/molecule/RequiredBond.java"
+      ]
     },
     "@molecule/api-text-provenance-overlap": {
       "group": "bonds",
@@ -5475,7 +5639,7 @@
       "source": "packages/api/core/web-search",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
