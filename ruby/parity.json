@@ -1703,7 +1703,7 @@
     "version": "1.0.4",
     "sha256": "5214e48b8d2bdec71e39d965876486549e82bcf82fec84236eafe18a77db33b1",
     "dependencies": ["@molecule/api-database", "@molecule/api-notification-center"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-notifications-slack": {
     "group": "bonds",
@@ -3178,7 +3178,7 @@
     "version": "1.0.4",
     "sha256": "a63ebbbbd1030ef3f176e7354b750b0c58bbbcebb1ef1280c2ff0de491e2fab6",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-notifications": {
     "group": "core",
@@ -3306,7 +3306,7 @@
     "version": "1.0.4",
     "sha256": "3f7dcde042b0edd79355b5d3cc2d8b7b819f5e2db238f317a49baa79efe15058",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-reporting": {
     "group": "core",

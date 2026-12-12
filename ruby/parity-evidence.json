@@ -2815,5 +2815,38 @@
         "case": "S3UploadsTest#test_scope"
       }
     ]
+  },
+  "@molecule/api-notification-center": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core/notification_center.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_notification_center"
+      }
+    ]
+  },
+  "@molecule/api-realtime": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core/realtime.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_realtime"
+      }
+    ]
+  },
+  "@molecule/api-notification-center-database": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/notification_center.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/notification_center_test.rb",
+        "case": "NotificationCenterTest#test_operations"
+      }
+    ]
   }
 }

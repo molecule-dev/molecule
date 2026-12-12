@@ -3,8 +3,11 @@
 require 'minitest/autorun'
 require 'open3'
 require_relative '../lib/molecule'
+require_relative 'realtime_checks'
 
 class CoreTest < Minitest::Test
+  include RealtimeChecks
+
   output, status = Open3.capture2('node', File.join(__dir__, 'reference/core.mjs'))
   raise 'Cannot load published provider interfaces' unless status.success?
 
@@ -24,6 +27,7 @@ class CoreTest < Minitest::Test
   end
 
   ALIASES = {
+    'getRooms' => 'rooms',
     'setUser' => 'scope_user', 'getAllStatuses' => 'all_statuses',
     'setTenant' => 'select_tenant', 'getTenant' => 'tenant', 'getTenantMiddleware' => 'tenant_middleware',
     'setFlag' => 'save_flag', 'getAllFlags' => 'all_flags'
@@ -32,6 +36,7 @@ class CoreTest < Minitest::Test
   private
 
   def check_helpers(name, core, trace)
+    check_pending if name == 'realtime'
     trace.fetch('validation', []).each { |item, valid| assert_equal valid, core.validation_error?(item) }
     refute core.supports_reply if name == 'emails-inbound'
   end
