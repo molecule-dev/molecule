@@ -26,6 +26,21 @@ final photos = List.generate(
   ),
 );
 void main() {
+  test('gallery retains provider defaults separately from explicit zoom and counter overrides', () {
+    final defaults = GalleryOptions(items: photos);
+    expect(defaults.showCounter, isTrue);
+    expect(defaults.zoomable, isTrue);
+    expect(defaults.counterOverride, isNull);
+    expect(defaults.zoomOverride, isNull);
+    final custom = GalleryOptions(
+      items: photos,
+      zoomable: false,
+      showCounter: true,
+    );
+    expect(custom.counterOverride, isTrue);
+    expect(custom.zoomOverride, isFalse);
+    expect(custom.zoomable, isFalse);
+  });
   testWidgets(
     'gallery tracks closed state, bounds, live navigation and one close per dismissal',
     (tester) async {

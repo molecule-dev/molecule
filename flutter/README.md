@@ -44,6 +44,9 @@ browser_reports="$(mktemp -d)"
   node test/minisearch.mjs "$tmp/node_modules" "$browser_reports/minisearch.jsonl"
   npm install --prefix "$tmp" --ignore-scripts --legacy-peer-deps --no-audit --no-fund @react-native-async-storage/async-storage@2.2.0 esbuild@0.27.4
   node test/async_storage.mjs "$tmp/node_modules" "$browser_reports/async-storage.jsonl"
+  query=$(node -p "require('../../../packages/app/bonds/query/tanstack/package.json').dependencies['@tanstack/query-core']")
+  npm install --prefix "$tmp" --ignore-scripts --legacy-peer-deps --no-audit --no-fund "@tanstack/query-core@$query" esbuild@0.27.4
+  node test/tanstack_query.mjs "$tmp/node_modules" "$browser_reports/tanstack-query.jsonl"
   flutter test --no-pub --file-reporter="json:$browser_reports/worker.jsonl" test/service_worker_chromium.dart
   flutter build web --no-pub --no-web-resources-cdn --no-wasm-dry-run --target test/live_preview_chrome.dart
   flutter test --no-pub --file-reporter="json:$browser_reports/preview.jsonl" test/live_preview_chromium.dart
@@ -66,6 +69,12 @@ browser_reports="$(mktemp -d)"
   table=$(node -p "require('../../../packages/app/bonds/data-table/tanstack/package.json').dependencies['@tanstack/table-core']")
   npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "@tanstack/table-core@$table"
   node test/tanstack.mjs "$tmp/node_modules" "$browser_reports/tanstack.jsonl"
+  photo=$(node -p "require('../../../packages/app/bonds/gallery/photoswipe/package.json').dependencies['photoswipe']")
+  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "photoswipe@$photo"
+  node test/photoswipe.mjs "$tmp/node_modules" "$browser_reports/photoswipe.jsonl"
+  crop=$(node -p "require('../../../packages/app/bonds/image-crop/cropperjs/package.json').dependencies['cropperjs']")
+  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "cropperjs@$crop"
+  node test/cropper.mjs "$tmp/node_modules" "$browser_reports/cropper.jsonl"
   leaflet=$(node -p "require('../../../packages/app/bonds/maps/leaflet/package.json').dependencies.leaflet")
   npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "leaflet@$leaflet"
   node test/leaflet.mjs "$tmp/node_modules" "$browser_reports/leaflet.jsonl"
@@ -110,11 +119,29 @@ use the Flutter theme, slot content uses widgets and accessible names use the
 semantics tree. A verified native equivalent covers the public behavior in
 Flutter. It does not expose a JavaScript framework adapter or an HTML DOM.
 
+For the TanStack Query web client, expose the matching `@tanstack/query-core`
+module as `globalThis.QueryCore` in your web bundle. Bind `TanStackQueries()`
+from `package:molecule_providers/web_tanstack_query.dart` to `queryBond`.
+Call `createClient()` for an independent observable cache and `clear()` when
+the owning session ends.
+
 For TanStack sorting and filtering on the web, load the TableCore UMD
 bundle from the version used above before binding `TanStackTables()` from
 `package:molecule_features/web_tanstack.dart` to `dataTable`. Use scalar cell
 accessors. Dart keeps the original row objects, selection and pagination.
 Set `naturalSort: true` for names containing numbers in small string datasets.
+
+For the PhotoSwipe web gallery, load the matching `photoswipe.umd.min.js`
+and `photoswipe.css` files in the host page. Bind `PhotoSwipeGallery` from
+`package:molecule_features/web_photoswipe.dart` to `galleryBond`. Public
+network URLs and PNG memory images work directly. Pass a `resolve` callback
+for protected resources or other image formats.
+
+For a DOM crop editor, load the Cropper.js 1.x script and stylesheet,
+bind `CropperJs()` to `browserCropBond` from
+`package:molecule_features/web_cropper.dart` and await `createCropper`
+with a mounted host element and image URL. Call `destroy()` on disposal.
+The native `imageCropBond` accepts a Flutter image and needs no JavaScript.
 
 The optional features library accepts caller-owned chart data, editor and
 video controllers, map tile sources and a bounded multipart upload client.

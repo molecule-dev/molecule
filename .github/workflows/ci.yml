@@ -3093,7 +3093,7 @@ jobs:
       - name: Verify IndexedDB persistence, isolation and browser push availability
         working-directory: flutter/packages/molecule_providers
         run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/providers.jsonl" --platform chrome test/blob_portable_test.dart test/web_push_chrome.dart test/version_chrome.dart test/local_storage_chrome.dart test/voice_chrome.dart test/style_chrome.dart test/overlay_chrome.dart test/pointer_chrome.dart
-      - name: Check MiniSearch and AsyncStorage in Chrome
+      - name: Check MiniSearch, AsyncStorage and TanStack Query in Chrome
         working-directory: flutter/packages/molecule_providers
         run: |
           tmp=$(mktemp -d)
@@ -3102,6 +3102,9 @@ jobs:
           node test/minisearch.mjs "$tmp/node_modules" "$RUNNER_TEMP/browser-reports/minisearch.jsonl"
           npm install --prefix "$tmp" --ignore-scripts --legacy-peer-deps --no-audit --no-fund @react-native-async-storage/async-storage@2.2.0 esbuild@0.27.4
           node test/async_storage.mjs "$tmp/node_modules" "$RUNNER_TEMP/browser-reports/async-storage.jsonl"
+          query=$(node -p "require('../../../packages/app/bonds/query/tanstack/package.json').dependencies['@tanstack/query-core']")
+          npm install --prefix "$tmp" --ignore-scripts --legacy-peer-deps --no-audit --no-fund "@tanstack/query-core@$query" esbuild@0.27.4
+          node test/tanstack_query.mjs "$tmp/node_modules" "$RUNNER_TEMP/browser-reports/tanstack-query.jsonl"
       - name: Test service worker upgrades and cache isolation in Chromium
         working-directory: flutter/packages/molecule_providers
         run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/worker.jsonl" test/service_worker_chromium.dart
@@ -3127,6 +3130,12 @@ jobs:
           table=$(node -p "require('../../../packages/app/bonds/data-table/tanstack/package.json').dependencies['@tanstack/table-core']")
           npm install --prefix "$RUNNER_TEMP/hls" --ignore-scripts --no-audit --no-fund "@tanstack/table-core@$table"
           node test/tanstack.mjs "$RUNNER_TEMP/hls/node_modules" "$RUNNER_TEMP/browser-reports/tanstack.jsonl"
+          photo=$(node -p "require('../../../packages/app/bonds/gallery/photoswipe/package.json').dependencies['photoswipe']")
+          npm install --prefix "$RUNNER_TEMP/hls" --ignore-scripts --no-audit --no-fund "photoswipe@$photo"
+          node test/photoswipe.mjs "$RUNNER_TEMP/hls/node_modules" "$RUNNER_TEMP/browser-reports/photoswipe.jsonl"
+          crop=$(node -p "require('../../../packages/app/bonds/image-crop/cropperjs/package.json').dependencies['cropperjs']")
+          npm install --prefix "$RUNNER_TEMP/hls" --ignore-scripts --no-audit --no-fund "cropperjs@$crop"
+          node test/cropper.mjs "$RUNNER_TEMP/hls/node_modules" "$RUNNER_TEMP/browser-reports/cropper.jsonl"
           leaflet=$(node -p "require('../../../packages/app/bonds/maps/leaflet/package.json').dependencies.leaflet")
           npm install --prefix "$RUNNER_TEMP/hls" --ignore-scripts --no-audit --no-fund "leaflet@$leaflet"
           node test/leaflet.mjs "$RUNNER_TEMP/hls/node_modules" "$RUNNER_TEMP/browser-reports/leaflet.jsonl"

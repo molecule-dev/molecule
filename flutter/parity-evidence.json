@@ -9056,6 +9056,10 @@
     "evidence": [
       {
         "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "gallery retains provider defaults separately from explicit zoom and counter overrides"
+      },
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
         "case": "gallery tracks closed state, bounds, live navigation and one close per dismissal"
       },
       {
@@ -9064,6 +9068,34 @@
       }
     ],
     "sourceSha256": "3681ef43561babda2ff6466a6a5ca9f031fbc052115fd9a8e584c888f10243a8"
+  },
+  "@molecule/app-gallery-photoswipe": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/gallery.dart",
+      "packages/molecule_features/lib/web_photoswipe.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "gallery retains provider defaults separately from explicit zoom and counter overrides"
+      },
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "gallery tracks closed state, bounds, live navigation and one close per dismissal"
+      }
+    ],
+    "sourceSha256": "36338fd2a15bbe9f83674e1c3a746a5d6e52c9caa9bd8d5b80e3b4f802ee19f0",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_features/test/photoswipe_chrome.dart",
+        "case": "PhotoSwipe tracks browser actions, bounds, reuse, teardown and reopening"
+      },
+      {
+        "path": "packages/molecule_features/test/photoswipe_chrome.dart",
+        "case": "PhotoSwipe omits hidden controls and handles empty or never-opened galleries"
+      }
+    ]
   },
   "@molecule/app-geolocation": {
     "status": "verified",
@@ -10221,6 +10253,34 @@
       }
     ],
     "sourceSha256": "4f929380ea7d92a25e049c4ec1e3c15ab231044ea3ceb5a2712ddf2b68348092"
+  },
+  "@molecule/app-image-crop-cropperjs": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/crop.dart",
+      "packages/molecule_features/lib/web_cropper.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/crop_test.dart",
+        "case": "crop exports source pixels, circular alpha, dimensions and background fill"
+      },
+      {
+        "path": "packages/molecule_features/test/crop_test.dart",
+        "case": "crop transforms flipped output, clamps aspect and size, resets and rejects invalid ratios"
+      }
+    ],
+    "sourceSha256": "57b44da44e5aa2e9c3e651975e2ee29000e30a67dc003366f47b32416a1803ec",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_features/test/cropper_chrome.dart",
+        "case": "Cropper.js selects real source pixels, bounds exports and tears down its DOM"
+      },
+      {
+        "path": "packages/molecule_features/test/cropper_chrome.dart",
+        "case": "Cropper.js removes failed images without replacing existing host content"
+      }
+    ]
   },
   "@molecule/app-image-gallery-angular": {
     "status": "verified",
@@ -17234,6 +17294,43 @@
       }
     ],
     "sourceSha256": "1f48eb2f96d1dbce4e977e57a2cb4e3e58861ecaad2e47e331b94077fb90c1c3"
+  },
+  "@molecule/app-query-tanstack": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/query.dart",
+      "packages/molecule_providers/lib/src/query_client.dart",
+      "packages/molecule_providers/lib/web_tanstack_query.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/query_client_test.dart",
+        "case": "query documents normalize reads, share demand, expire and collect only when unobserved"
+      },
+      {
+        "path": "packages/molecule_providers/test/query_client_test.dart",
+        "case": "query cancellation releases abandoned reads but retains demand and fences superseded data"
+      },
+      {
+        "path": "packages/molecule_providers/test/query_client_test.dart",
+        "case": "query prefetch honors data saver and idle cancellation and publishes errors"
+      }
+    ],
+    "sourceSha256": "cfe86e025e4ce77b1bbae0ed5a9a967e371923e0ba36c7ab08d105a8da926a04",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_providers/test/tanstack_query_chrome.dart",
+        "case": "TanStack Query shares concurrent reads, applies normalization and respects prefix invalidation"
+      },
+      {
+        "path": "packages/molecule_providers/test/tanstack_query_chrome.dart",
+        "case": "TanStack Query aborts stale writes and isolates nullable Dart objects and keys"
+      },
+      {
+        "path": "packages/molecule_providers/test/tanstack_query_chrome.dart",
+        "case": "TanStack Query prefetch reports failure without retrying and supports recovery"
+      }
+    ]
   },
   "@molecule/app-query-vue": {
     "status": "verified",

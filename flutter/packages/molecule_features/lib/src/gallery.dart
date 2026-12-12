@@ -27,14 +27,18 @@ class GalleryOptions {
     required this.items,
     this.startIndex = 0,
     this.showThumbnails = false,
-    this.showCounter = true,
-    this.zoomable = true,
+    bool? showCounter,
+    bool? zoomable,
     this.onClose,
     this.onIndexChange,
-  });
+  }) : counterOverride = showCounter,
+       zoomOverride = zoomable;
   final List<GalleryItem> items;
   final int startIndex;
-  final bool showThumbnails, showCounter, zoomable;
+  final bool showThumbnails;
+  final bool? counterOverride, zoomOverride;
+  bool get showCounter => counterOverride ?? true;
+  bool get zoomable => zoomOverride ?? true;
   final VoidCallback? onClose;
   final ValueChanged<int>? onIndexChange;
 }
