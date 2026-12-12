@@ -4900,7 +4900,7 @@
       "@molecule/api-search",
       "@molecule/api-slug"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-resource-workspace": {
     "group": "resources",

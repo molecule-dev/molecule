@@ -37,8 +37,8 @@ export async function replay(router, sql, scenario) {
       events.push({ method, path, actor, body, data, status: response.status })
       return data
     }
-    await scenario(call)
-    console.log(JSON.stringify({ users, events }))
+    const extra = await scenario(call, users, db)
+    console.log(JSON.stringify({ users, events, extra }))
   } finally {
     server.close()
     connection.release()

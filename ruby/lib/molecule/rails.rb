@@ -19,6 +19,7 @@ require_relative 'rails/bookmarks_controller'
 require_relative 'rails/tags_controller'
 require_relative 'rails/tasks_controller'
 require_relative 'rails/addresses_controller'
+require_relative 'rails/wiki_pages_controller'
 require_relative 'rails/reactions_controller'
 
 Molecule::Engine.routes.append do
@@ -107,4 +108,14 @@ Molecule::Engine.routes.append do
   patch '/addresses/:id', to: 'molecule/addresses#update'
   post '/addresses/:id/default', to: 'molecule/addresses#set_default'
   delete '/addresses/:id', to: 'molecule/addresses#destroy'
+end
+
+Molecule::Engine.routes.append do
+  get '/pages', to: 'molecule/wiki_pages#index'
+  get '/pages/by-slug/:space_id/:slug', to: 'molecule/wiki_pages#by_slug'
+  get '/pages/:id/breadcrumbs', to: 'molecule/wiki_pages#breadcrumbs'
+  get '/pages/:id', to: 'molecule/wiki_pages#show'
+  post '/pages', to: 'molecule/wiki_pages#create'
+  put '/pages/:id', to: 'molecule/wiki_pages#update'
+  delete '/pages/:id', to: 'molecule/wiki_pages#destroy'
 end

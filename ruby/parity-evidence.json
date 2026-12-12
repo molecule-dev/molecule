@@ -4707,5 +4707,22 @@
         "case": "RailsTest#test_addresses"
       }
     ]
+  },
+  "@molecule/api-resource-wiki-page": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/rails/wiki_page.rb",
+      "lib/molecule/rails/wiki_input.rb",
+      "lib/molecule/rails/wiki_pages_controller.rb",
+      "lib/molecule/rails/resource_input.rb",
+      "lib/molecule/rails.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/wiki_test.rb",
+        "case": "RailsTest#test_wiki"
+      }
+    ]
   }
 }

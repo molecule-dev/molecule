@@ -55,7 +55,9 @@ module Molecule
         prepare_recovery(db)
         prepare_factors(db)
         prepare_devices(db)
-        [Follow, Bookmark, Reaction, Article, Tag, TagLink, Task, Address].each { |model| model.prepare(db) }
+        [Follow, Bookmark, Reaction, Article, Tag, TagLink, Task, Address, WikiSpace, WikiPage].each do |model|
+          model.prepare(db)
+        end
         create_comments(db) unless db.table_exists?(Comment.table_name)
       end
     end
@@ -134,3 +136,4 @@ require_relative 'bookmark'
 require_relative 'tag'
 require_relative 'task'
 require_relative 'address'
+require_relative 'wiki_page'
