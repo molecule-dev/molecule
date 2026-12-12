@@ -32,3 +32,4 @@ export 'src/shell.dart';
 export 'src/push.dart';
 export 'src/ai.dart';
 export 'src/models.dart';
+export 'src/iap.dart';

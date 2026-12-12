@@ -8009,6 +8009,44 @@
     ],
     "sourceSha256": "fbee4d279b990057b08254ef80220d2dae7a9ff7ec23f380f0641d5d45d0f5b8"
   },
+  "@molecule/app-iap": {
+    "status": "partial",
+    "implementation": ["packages/molecule_providers/lib/src/iap.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/iap_test.dart",
+        "case": "purchases configure once, map both product categories, hydrate ownership and restore"
+      },
+      {
+        "path": "packages/molecule_providers/test/iap_test.dart",
+        "case": "purchases approval, finish, verification, expiration and listener removal use actual SDK channel"
+      },
+      {
+        "path": "packages/molecule_providers/test/iap_test.dart",
+        "case": "purchases reject unloaded products, missing configuration and cancelled orders without approval"
+      }
+    ],
+    "sourceSha256": "98b8553b42502409a06bbbc6ca24e3b47a05a7a12026ec7a808fc7b2cee16a8c"
+  },
+  "@molecule/app-iap-revenuecat": {
+    "status": "partial",
+    "implementation": ["packages/molecule_providers/lib/src/iap.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/iap_test.dart",
+        "case": "purchases configure once, map both product categories, hydrate ownership and restore"
+      },
+      {
+        "path": "packages/molecule_providers/test/iap_test.dart",
+        "case": "purchases approval, finish, verification, expiration and listener removal use actual SDK channel"
+      },
+      {
+        "path": "packages/molecule_providers/test/iap_test.dart",
+        "case": "purchases reject unloaded products, missing configuration and cancelled orders without approval"
+      }
+    ],
+    "sourceSha256": "96408aee06b034042f2a733a628547393730336d0367d4700d91f682a247a532"
+  },
   "@molecule/app-icons": {
     "status": "verified",
     "implementation": [
