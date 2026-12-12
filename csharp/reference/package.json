@@ -239,6 +239,7 @@
     "@molecule/api-upstream-balancer": "1.1.2",
     "@molecule/api-upstream-balancer-default": "1.1.1",
     "@molecule/api-uptime": "1.1.0",
+    "@molecule/api-uptime-molecule": "1.2.0",
     "@molecule/api-utilities-validation": "1.0.4",
     "@molecule/api-video-meetings": "1.0.4",
     "@molecule/api-video-rooms": "1.0.4",

@@ -35,6 +35,14 @@
     "429": "Too many requests for this project right now. Slow down and retry.",
     "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
   },
+  "uptime": {
+    "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:uptime\" scope, and not revoked.",
+    "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond your own provider (e.g. @molecule/api-uptime-fetch).",
+    "404": "No such monitor for this project — list your monitors and use their ids.",
+    "413": "The URL is limited to 2,048 characters and the probe budget (timeoutMs) to 30,000.",
+    "429": "Too many requests for this project right now. Slow down and retry.",
+    "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+  },
   "screenshots": {
     "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:screenshots\" scope, and not revoked.",
     "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond your own screenshot provider (e.g. @molecule/api-screenshots-puppeteer).",

@@ -2973,6 +2973,28 @@
     "implementation": ["csharp/Molecule.Core/Upstream.cs"],
     "status": "verified"
   },
+  "@molecule/api-uptime": {
+    "checks": [
+      {
+        "case": "PublishedValidationAndVerdicts",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/UptimeTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Uptime.cs", "csharp/Molecule.Core/ProviderFacade.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-uptime-molecule": {
+    "checks": [
+      {
+        "case": "PublishedHostedOperations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostedTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Hosted.cs", "csharp/Molecule.Core/Uptime.cs"],
+    "status": "verified"
+  },
   "@molecule/api-utilities-validation": {
     "checks": [
       {

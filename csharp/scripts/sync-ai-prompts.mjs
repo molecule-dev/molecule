@@ -47,6 +47,7 @@ for (const service of [
   'ai-speech',
   'geolocation',
   'web-search',
+  'uptime',
   'screenshots',
   'image',
   'web-content',

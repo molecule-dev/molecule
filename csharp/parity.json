@@ -7131,7 +7131,15 @@
       "version": "1.1.0",
       "sourceSha256": "868464491ba2c249eae06df9564a251a111cbe1d3b38236c789f59e0f57e3acc",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedValidationAndVerdicts",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/UptimeTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Uptime.cs", "csharp/Molecule.Core/ProviderFacade.cs"]
     },
     "@molecule/api-uptime-fetch": {
       "group": "bonds",
@@ -7147,7 +7155,15 @@
       "version": "1.2.0",
       "sourceSha256": "a04d6ec38373942d1a98a8440e4ae007b789ce7d3034746345028d3056cb7c0f",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-uptime"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedHostedOperations",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/HostedTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Hosted.cs", "csharp/Molecule.Core/Uptime.cs"]
     },
     "@molecule/api-utilities-validation": {
       "group": "utilities",

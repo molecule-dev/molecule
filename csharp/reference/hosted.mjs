@@ -1,7 +1,28 @@
 const rows = []
 import * as imageApi from '@molecule/api-image'
 const media = { data: 'AQID', width: 10, height: 20 }
+const probe = { url: 'https://example.org', expectText: 'ready', unknown: true }
 const fixtures = {
+  uptime: [
+    ['probe', probe, { status: 'operational', checkedAt: 'now' }],
+    ['probe', probe],
+    ['probe', { url: 'wrong' }],
+    [
+      'scheduleMonitor',
+      { ...probe, id: 'monitor', alertPush: true, paused: false, intervalSeconds: 90 },
+      { monitor: { id: 'monitor' } },
+    ],
+    ['scheduleMonitor', { ...probe, intervalSeconds: 1 }],
+    ['scheduleMonitor', { ...probe, intervalSeconds: 60 }],
+    ['listMonitors', {}, { monitors: [{ id: 'one' }] }],
+    ['listMonitors', {}],
+    ['monitorHistory', { id: 'demo' }, { checks: [] }],
+    ['monitorHistory', { id: 'demo', limit: 501 }],
+    ['monitorHistory', { id: '' }],
+    ['removeMonitor', { id: 'demo' }, { removed: true, id: 'demo' }],
+    ['removeMonitor', { id: '' }],
+  ],
+
   'ai-embeddings': [
     [
       'embed',
@@ -218,28 +239,31 @@ for (const [service, cases] of Object.entries(fixtures)) {
     try {
       const provider = createProvider({ servicesUrl: 'https://m.example/services///', apiKey })
       if (service === 'image') imageApi.setProvider(provider)
-      const input = ['document-text', 'ocr'].includes(service)
-        ? [{ ...args, data: Buffer.from(args.data, 'base64') }, args.options]
-        : ['screenshots', 'web-content'].includes(service)
-          ? [args.source, args.options]
-          : service === 'image'
-            ? [
-                Buffer.from([1, 2]),
-                ...(operation === 'convert'
-                  ? ['jpeg', 65]
-                  : operation === 'thumbnail'
-                    ? [64]
-                    : [args.ops ?? args.options]),
-              ]
-            : operation === 'search'
-              ? [args.query, args]
-              : operation === 'geocode'
-                ? [args.address]
-                : operation === 'reverseGeocode'
-                  ? [args.lat, args.lng]
-                  : operation === 'transcribe'
-                    ? [{ ...args, audio: Buffer.from(args.audio, 'base64') }]
-                    : [args]
+      const input =
+        service === 'uptime' && ['removeMonitor', 'monitorHistory'].includes(operation)
+          ? [args.id, args.limit]
+          : ['document-text', 'ocr'].includes(service)
+            ? [{ ...args, data: Buffer.from(args.data, 'base64') }, args.options]
+            : ['screenshots', 'web-content'].includes(service)
+              ? [args.source, args.options]
+              : service === 'image'
+                ? [
+                    Buffer.from([1, 2]),
+                    ...(operation === 'convert'
+                      ? ['jpeg', 65]
+                      : operation === 'thumbnail'
+                        ? [64]
+                        : [args.ops ?? args.options]),
+                  ]
+                : operation === 'search'
+                  ? [args.query, args]
+                  : operation === 'geocode'
+                    ? [args.address]
+                    : operation === 'reverseGeocode'
+                      ? [args.lat, args.lng]
+                      : operation === 'transcribe'
+                        ? [{ ...args, audio: Buffer.from(args.audio, 'base64') }]
+                        : [args]
       const result = await (service === 'image' && operation !== 'transform' ? imageApi : provider)[
         operation
       ](...input)

@@ -23,7 +23,7 @@ public class HostedTests
   public async Task PublishedHostedOperations()
   {
     var rows = JsonNode.Parse(await Published.Run("hosted.mjs"))!.AsArray();
-    Assert.Equal(178, rows.Count);
+    Assert.Equal(199, rows.Count);
     foreach (var item in rows)
     {
       var row = item!;
@@ -68,6 +68,11 @@ public class HostedTests
           "synthesize" => await Synthesize(),
           "transcribe" => await api.Transcribe(Convert.FromBase64String(args["audio"]!.ToString()), args),
           "generate" => await api.Generate(args),
+          "probe" => await api.Probe(args),
+          "scheduleMonitor" => await api.ScheduleMonitor(args),
+          "listMonitors" => await api.ListMonitors(),
+          "monitorHistory" => await api.MonitorHistory(args["id"]!.ToString(), args["limit"]?.GetValue<int>() ?? 100),
+          "removeMonitor" => await api.RemoveMonitor(args["id"]!.ToString()),
           "search" => await api.Search(args["query"]!.ToString(), args),
           "geocode" => await api.Geocode(args["address"]!.ToString()),
           "reverseGeocode" => await api.ReverseGeocode(args["lat"]!.GetValue<double>(), args["lng"]!.GetValue<double>()),

@@ -32,6 +32,7 @@ public static class BondServices
     services.AddSingleton<InboundEmails>();
     services.AddSingleton<ContentModeration>();
     services.AddSingleton<Monitoring>();
+    services.AddSingleton<Uptime>();
     services.AddSingleton(typeof(AgentProviders<>));
     services.AddSingleton(typeof(HostingProviders<>));
     services.AddSingleton(typeof(RagProviders<>));
