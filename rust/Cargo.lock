@@ -5634,6 +5634,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-desktop-tauri"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "getrandom 0.4.4",
+ "hex",
+ "http",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-config-env",
+ "molecule-api-process-lifecycle-axum",
+ "molecule-api-runtime-defaults",
+ "molecule-api-sqlx",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "subtle",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-device-auth-token"
 version = "0.1.0"
 dependencies = [
