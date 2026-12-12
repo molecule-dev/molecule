@@ -1888,6 +1888,81 @@
     ],
     "sourceSha256": "c872e28c3942cf0589a3b87780f3aab359f84568e53a2eeb01580ae04848c7f3"
   },
+  "@molecule/app-carousel-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "carousel respects controlled positions, loop edges and dot navigation"
+      },
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "carousel pauses autoplay while hovered and cancels timers on disposal"
+      }
+    ],
+    "sourceSha256": "cb3b5257da7c76f0ee802b5218c6dace340c4b643d6eda8741a8fb292d644c9e"
+  },
+  "@molecule/app-carousel-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "carousel respects controlled positions, loop edges and dot navigation"
+      },
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "carousel pauses autoplay while hovered and cancels timers on disposal"
+      }
+    ],
+    "sourceSha256": "0e4d69fd077b8e99f8ce827a1e4cfd1eb0f5d9124d5e905b31abdd525cd76604"
+  },
+  "@molecule/app-carousel-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "carousel respects controlled positions, loop edges and dot navigation"
+      },
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "carousel pauses autoplay while hovered and cancels timers on disposal"
+      }
+    ],
+    "sourceSha256": "d665092600b70613f21062abb128f1617a55ae6c5e74920f0030fa2a05a0b494"
+  },
+  "@molecule/app-carousel-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "carousel respects controlled positions, loop edges and dot navigation"
+      },
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "carousel pauses autoplay while hovered and cancels timers on disposal"
+      }
+    ],
+    "sourceSha256": "c9c622dd408119150d64ec119b580e58858220be71a75e40f4c920b77f9c3b53"
+  },
+  "@molecule/app-carousel-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "carousel respects controlled positions, loop edges and dot navigation"
+      },
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "carousel pauses autoplay while hovered and cancels timers on disposal"
+      }
+    ],
+    "sourceSha256": "125179ad7364e77359a85796762215b19130921bd8503c8ad5de7482b383a7f0"
+  },
   "@molecule/app-chart-wrapper-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/charts.dart"],
@@ -4638,6 +4713,21 @@
     ],
     "sourceSha256": "83f096bb37293153ffd30a493e9d3388d5eef83e4502a2de171e59a6fe3d242f"
   },
+  "@molecule/app-gallery": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "gallery tracks closed state, bounds, live navigation and one close per dismissal"
+      },
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "lightbox supports keyboard wrap, buttons, captions, no zoom and escape"
+      }
+    ],
+    "sourceSha256": "3681ef43561babda2ff6466a6a5ca9f031fbc052115fd9a8e584c888f10243a8"
+  },
   "@molecule/app-geolocation": {
     "status": "partial",
     "implementation": ["packages/molecule_device/lib/src/device.dart"],
@@ -5036,6 +5126,61 @@
       }
     ],
     "sourceSha256": "6a2388d7e9ea3691fd89f1fc90edeb257115250a7038fb337a55735a854ad85f"
+  },
+  "@molecule/app-image-gallery-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "image gallery caps thumbnails and separates controlled and local selection"
+      }
+    ],
+    "sourceSha256": "90dc5f8b980410a260b05c535f11834f95ba9a617c3b61823399f8b11a7143fa"
+  },
+  "@molecule/app-image-gallery-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "image gallery caps thumbnails and separates controlled and local selection"
+      }
+    ],
+    "sourceSha256": "743528a9ced67d3c1ca08a91374762eff195bf6dc459c4e953c3e8b7e7b3310c"
+  },
+  "@molecule/app-image-gallery-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "image gallery caps thumbnails and separates controlled and local selection"
+      }
+    ],
+    "sourceSha256": "0f4f19113aed0478833f0ba74211cd089a0e786cfba5fa598cebc07f7e95afb0"
+  },
+  "@molecule/app-image-gallery-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "image gallery caps thumbnails and separates controlled and local selection"
+      }
+    ],
+    "sourceSha256": "2925f3f9da10cad9a39ee427b3fb0d7ee20901d837ff62d5a98d1e7f4287a34f"
+  },
+  "@molecule/app-image-gallery-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "image gallery caps thumbnails and separates controlled and local selection"
+      }
+    ],
+    "sourceSha256": "8d2f0cba55556c0fea12e2be955a2064e80efc43f346e29e44fe8fe643c7670c"
   },
   "@molecule/app-info-display-angular": {
     "status": "verified",
@@ -9323,6 +9468,61 @@
       }
     ],
     "sourceSha256": "0893dbdf4f5229c7e99f97583f36d3e449137009612f417b95dfd1a6b6fb6a7c"
+  },
+  "@molecule/app-photo-lightbox-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "lightbox supports keyboard wrap, buttons, captions, no zoom and escape"
+      }
+    ],
+    "sourceSha256": "70d91fdfc8d4a20a8221711353ee6f8c473a224573192083b05ed13d0608757d"
+  },
+  "@molecule/app-photo-lightbox-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "lightbox supports keyboard wrap, buttons, captions, no zoom and escape"
+      }
+    ],
+    "sourceSha256": "cf7c5d4cbbf710e693ffc6a6d72c61488533054da6636c11ba94224c98b724aa"
+  },
+  "@molecule/app-photo-lightbox-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "lightbox supports keyboard wrap, buttons, captions, no zoom and escape"
+      }
+    ],
+    "sourceSha256": "a29b0a16f7bb58d00f919e445d479a61888bde7f709ba8c60f5a159998defa5d"
+  },
+  "@molecule/app-photo-lightbox-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "lightbox supports keyboard wrap, buttons, captions, no zoom and escape"
+      }
+    ],
+    "sourceSha256": "a99cf59de7ebcc6eb547abdeaf4a883cd88a5df494bcf531a7497a9f88cdfe99"
+  },
+  "@molecule/app-photo-lightbox-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/gallery_test.dart",
+        "case": "lightbox supports keyboard wrap, buttons, captions, no zoom and escape"
+      }
+    ],
+    "sourceSha256": "a4135f512f7f06eff2b95b7eadeac89a1a35a5a425728fec24d23e2b564d223b"
   },
   "@molecule/app-platform": {
     "status": "verified",
