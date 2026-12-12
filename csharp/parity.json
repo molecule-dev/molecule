@@ -1602,7 +1602,15 @@
       "version": "1.0.5",
       "sourceSha256": "735e853243280309811b1e802b708f89f970b9f29c51adb5bf1e2369831231d0",
       "dependencies": ["@molecule/api-audit", "@molecule/api-database"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedStorageAndExports",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/AuditTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Audit.cs"]
     },
     "@molecule/api-audit-file": {
       "group": "bonds",
@@ -1610,7 +1618,15 @@
       "version": "1.0.4",
       "sourceSha256": "941a832e98f1f8b276d478c1bab6426f495801f5b1b4433bb9f1614b2e400e0f",
       "dependencies": ["@molecule/api-audit"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedStorageAndExports",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/AuditTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Audit.cs"]
     },
     "@molecule/api-billing-routes": {
       "group": "middleware",
@@ -3061,7 +3077,15 @@
       "version": "1.0.3",
       "sourceSha256": "a21711d3a0af7aa09c8880b6809578d2cecef36574591750258368ab782c67ac",
       "dependencies": ["@molecule/api-database", "@molecule/api-feature-flags"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedEvaluationAndManagement",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/FlagTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/DatabaseFlags.cs"]
     },
     "@molecule/api-feed-podcast": {
       "group": "utilities",
@@ -4815,7 +4839,15 @@
       "version": "1.0.5",
       "sourceSha256": "8396bc590d06be0c57e697b4a34f6593f62d19ecb99c944a81cf614d52c6c58e",
       "dependencies": ["@molecule/api-multi-tenancy"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedAuthorizationAndScopes",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TenancyTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/SchemaTenancy.cs"]
     },
     "@molecule/api-notification-center": {
       "group": "core",

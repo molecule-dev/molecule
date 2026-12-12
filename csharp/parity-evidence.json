@@ -859,6 +859,28 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-audit-database": {
+    "checks": [
+      {
+        "case": "PublishedStorageAndExports",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/AuditTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Audit.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-audit-file": {
+    "checks": [
+      {
+        "case": "PublishedStorageAndExports",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/AuditTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Audit.cs"],
+    "status": "verified"
+  },
   "@molecule/api-bond": {
     "checks": [
       {
@@ -1471,6 +1493,17 @@
       "csharp/Molecule.Core/Delegates.g.cs",
       "csharp/Molecule.Core/ProviderFacade.cs"
     ],
+    "status": "verified"
+  },
+  "@molecule/api-feature-flags-database": {
+    "checks": [
+      {
+        "case": "PublishedEvaluationAndManagement",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/FlagTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/DatabaseFlags.cs"],
     "status": "verified"
   },
   "@molecule/api-flights": {
@@ -2489,6 +2522,17 @@
       "csharp/Molecule.Core/Delegates.g.cs",
       "csharp/Molecule.Core/ProviderFacade.cs"
     ],
+    "status": "verified"
+  },
+  "@molecule/api-multi-tenancy-schema": {
+    "checks": [
+      {
+        "case": "PublishedAuthorizationAndScopes",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TenancyTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/SchemaTenancy.cs"],
     "status": "verified"
   },
   "@molecule/api-notification-center": {

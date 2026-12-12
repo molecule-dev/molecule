@@ -226,6 +226,14 @@ public static class ProviderRegistration
           services.AddBondFactory<IImageTransform>("image", sp => sp.GetRequiredService<Hosted>()); break;
         case "@molecule/api-screenshots-molecule":
           services.AddBondFactory<Molecule.Core.Delegates.IScreenshotsProvider>("screenshots", sp => sp.GetRequiredService<Hosted>()); break;
+        case "@molecule/api-multi-tenancy-schema":
+          services.AddBondFactory<Molecule.Core.Delegates.IMultiTenancyProvider>("multi-tenancy", sp => new SchemaTenancy(sp.GetService<TenantOptions>() ?? new(config["Tenancy:Header"] ?? "x-tenant-id", config["Tenancy:DefaultTenantId"]), sp.GetService<TimeProvider>())); break;
+        case "@molecule/api-feature-flags-database":
+          services.AddBondFactory<Molecule.Core.Delegates.IFeatureFlagsProvider>("feature-flags", sp => new DatabaseFlags(sp.GetRequiredService<DatabaseApi>(), config["FeatureFlags:TableName"] ?? "feature_flags", sp.GetService<TimeProvider>())); break;
+        case "@molecule/api-audit-file":
+          services.AddBondFactory<Molecule.Core.Delegates.IAuditProvider>("audit", sp => new FileAudit(config["Audit:Directory"] ?? "./audit-logs", config.GetValue<long?>("Audit:MaxFileSize") ?? 10485760, config["Audit:FilePrefix"] ?? "audit", sp.GetService<TimeProvider>())); break;
+        case "@molecule/api-audit-database":
+          services.AddBondFactory<Molecule.Core.Delegates.IAuditProvider>("audit", sp => new DatabaseAudit(sp.GetRequiredService<DatabaseApi>(), config["Audit:TableName"] ?? "audit_log", sp.GetService<TimeProvider>())); break;
         case "@molecule/api-geolocation-google":
           services.AddBondFactory<Molecule.Core.Delegates.IGeolocationProvider>("geolocation", sp => new MapServices(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), true, new(ApiKey: config["GOOGLE_MAPS_API_KEY"] is { Length: > 0 } key ? key : throw new InvalidOperationException("GOOGLE_MAPS_API_KEY environment variable is required for the Google geolocation provider."), BaseUrl: config["GOOGLE_MAPS_BASE_URL"]))); break;
         case "@molecule/api-geolocation-mapbox":
