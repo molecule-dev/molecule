@@ -10710,7 +10710,25 @@
       "source": "packages/app/core/platform",
       "sourceSha256": "ff51dcc2f3caaffcf8af9c003efb693032b6b0c24f74fa9e084340ebe0e49095",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_device/lib/src/platform.dart",
+        "packages/molecule_device/lib/src/lifecycle.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/platform_test.dart",
+          "case": "platform classification covers web, mobile and desktops, cache and fallback dispatch"
+        },
+        {
+          "path": "packages/molecule_device/test/platform_test.dart",
+          "case": "startup waits for device and bonded push, routes cold and warm links, releases listeners"
+        },
+        {
+          "path": "packages/molecule_device/test/platform_test.dart",
+          "case": "startup reports optional failures separately from fatal errors and ignores late completions"
+        }
+      ]
     },
     "@molecule/app-pointer-events-dom": {
       "group": "utilities",
