@@ -329,6 +329,76 @@
     ],
     "sourceSha256": "1214bcad34eb2c0482c46c6b96813371f533d6c7154e17411fc97867194d293e"
   },
+  "@molecule/app-amount-input-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/commerce.dart",
+      "packages/molecule_ui/lib/src/values.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/commerce_test.dart",
+        "case": "amount input parses signs and pasted symbols while rejecting malformed amounts"
+      }
+    ],
+    "sourceSha256": "840db800abcac44e74859a378f3fecf986cd824ec1f33d3a1b27a9825244850e"
+  },
+  "@molecule/app-amount-input-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/commerce.dart",
+      "packages/molecule_ui/lib/src/values.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/commerce_test.dart",
+        "case": "amount input parses signs and pasted symbols while rejecting malformed amounts"
+      }
+    ],
+    "sourceSha256": "2b9d6e7498364a211d259ed8e36c1718f25ec2a406e921bc311647625c8a5a74"
+  },
+  "@molecule/app-amount-input-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/commerce.dart",
+      "packages/molecule_ui/lib/src/values.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/commerce_test.dart",
+        "case": "amount input parses signs and pasted symbols while rejecting malformed amounts"
+      }
+    ],
+    "sourceSha256": "c9caaf4c02bedfcd23f08ab95e3a42ef86fa4db7b942f7e88999abe0d19333b1"
+  },
+  "@molecule/app-amount-input-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/commerce.dart",
+      "packages/molecule_ui/lib/src/values.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/commerce_test.dart",
+        "case": "amount input parses signs and pasted symbols while rejecting malformed amounts"
+      }
+    ],
+    "sourceSha256": "cf2c0e3669d3ad3dc7aaf779bd961e8d0c35f39cbba4ed05ad53ff9390a0c832"
+  },
+  "@molecule/app-amount-input-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/commerce.dart",
+      "packages/molecule_ui/lib/src/values.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/commerce_test.dart",
+        "case": "amount input parses signs and pasted symbols while rejecting malformed amounts"
+      }
+    ],
+    "sourceSha256": "452e0a3f81b36dd102b55446482f5ffdb44d0ceb6d84831d208933715b57ab0f"
+  },
   "@molecule/app-analytics": {
     "status": "verified",
     "implementation": [
@@ -4285,6 +4355,81 @@
     ],
     "sourceSha256": "1d3241335f039dfc5b6948eca955b6133494b174f6cc8ec18ceff3d7420eac1a"
   },
+  "@molecule/app-join-code-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/join_code.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/join_code_test.dart",
+        "case": "join code sanitizes paste, navigates slots and completes once per valid value"
+      },
+      {
+        "path": "packages/molecule_ui/test/join_code_test.dart",
+        "case": "join code respects controlled updates, disabled fields, alphabet and opt-out"
+      }
+    ],
+    "sourceSha256": "5dbd49ed08e40789e9d483da616a4df33d6fc8e45958dabfdc79ec66d1cfd94c"
+  },
+  "@molecule/app-join-code-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/join_code.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/join_code_test.dart",
+        "case": "join code sanitizes paste, navigates slots and completes once per valid value"
+      },
+      {
+        "path": "packages/molecule_ui/test/join_code_test.dart",
+        "case": "join code respects controlled updates, disabled fields, alphabet and opt-out"
+      }
+    ],
+    "sourceSha256": "0467e26cc4f0ba6acb9330183c58d8d9c01949b05eef170f5016d05afc248c2d"
+  },
+  "@molecule/app-join-code-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/join_code.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/join_code_test.dart",
+        "case": "join code sanitizes paste, navigates slots and completes once per valid value"
+      },
+      {
+        "path": "packages/molecule_ui/test/join_code_test.dart",
+        "case": "join code respects controlled updates, disabled fields, alphabet and opt-out"
+      }
+    ],
+    "sourceSha256": "f7c0624c3d189ea6d211b07a5f68d085962670202cf242faedc33312f6af34a5"
+  },
+  "@molecule/app-join-code-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/join_code.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/join_code_test.dart",
+        "case": "join code sanitizes paste, navigates slots and completes once per valid value"
+      },
+      {
+        "path": "packages/molecule_ui/test/join_code_test.dart",
+        "case": "join code respects controlled updates, disabled fields, alphabet and opt-out"
+      }
+    ],
+    "sourceSha256": "89ebdf4eec704ff7b6e930091d359bb7142b03f775d4703f3dad1db2c9206b2a"
+  },
+  "@molecule/app-join-code-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/join_code.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/join_code_test.dart",
+        "case": "join code sanitizes paste, navigates slots and completes once per valid value"
+      },
+      {
+        "path": "packages/molecule_ui/test/join_code_test.dart",
+        "case": "join code respects controlled updates, disabled fields, alphabet and opt-out"
+      }
+    ],
+    "sourceSha256": "6f2a2ebdeec83f2aaefa5fbc01f653eafe4f6b9d33a3e24bd1c205133dd07878"
+  },
   "@molecule/app-kanban": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/kanban.dart"],
@@ -8182,6 +8327,61 @@
     ],
     "sourceSha256": "0bd0bbeb4f048d141b2b14adb55a0f75fcd5fe62d429486cafe840325079ccdc"
   },
+  "@molecule/app-price-range-slider-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/commerce.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/commerce_test.dart",
+        "case": "price range limits both handles, snaps to steps and formats labels"
+      }
+    ],
+    "sourceSha256": "7b795ed7fa78c1f55f4fac2e98d6c8d78d3d79ab6ab97208c9f934ac07661475"
+  },
+  "@molecule/app-price-range-slider-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/commerce.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/commerce_test.dart",
+        "case": "price range limits both handles, snaps to steps and formats labels"
+      }
+    ],
+    "sourceSha256": "f7ec0b2e2a127dc2fffcee3c05b2c9093c59e0bfd02acd6dd012fc7d70538633"
+  },
+  "@molecule/app-price-range-slider-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/commerce.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/commerce_test.dart",
+        "case": "price range limits both handles, snaps to steps and formats labels"
+      }
+    ],
+    "sourceSha256": "4f78705d565c3d8a6169024f949d90048c798fab228fac59385dec62fa648fc5"
+  },
+  "@molecule/app-price-range-slider-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/commerce.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/commerce_test.dart",
+        "case": "price range limits both handles, snaps to steps and formats labels"
+      }
+    ],
+    "sourceSha256": "a057bcb9c6b17d456baf6d27d3f40709c3d7cf66f27e507e0f1e75ab8804f302"
+  },
+  "@molecule/app-price-range-slider-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/commerce.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/commerce_test.dart",
+        "case": "price range limits both handles, snaps to steps and formats labels"
+      }
+    ],
+    "sourceSha256": "11fa0a4c400e72c8f9d4afffe80ca93efdcbf868f9e0143fe0f977d683dd4185"
+  },
   "@molecule/app-progress-bar-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
@@ -8648,6 +8848,61 @@
       }
     ],
     "sourceSha256": "84bd0e392925f321fbb4e9986945941b80c587c19dc0f8ccbbb0370a6aea903e"
+  },
+  "@molecule/app-rating-form-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/commerce.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/commerce_test.dart",
+        "case": "rating form wraps focus, enforces comments and locks pending submission"
+      }
+    ],
+    "sourceSha256": "321f67f051af112dfaa4c73fdb3728ac7e7a8ba5bd572bf1489529f73664e645"
+  },
+  "@molecule/app-rating-form-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/commerce.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/commerce_test.dart",
+        "case": "rating form wraps focus, enforces comments and locks pending submission"
+      }
+    ],
+    "sourceSha256": "6434eba5a7cae62671f74a0fd2bd6e6bcf2875cab655e5b86976723ecec850a1"
+  },
+  "@molecule/app-rating-form-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/commerce.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/commerce_test.dart",
+        "case": "rating form wraps focus, enforces comments and locks pending submission"
+      }
+    ],
+    "sourceSha256": "c8c84e33b8089cf397f3d39c1fa459123a5ea7b4e005720f39c4021ff1032094"
+  },
+  "@molecule/app-rating-form-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/commerce.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/commerce_test.dart",
+        "case": "rating form wraps focus, enforces comments and locks pending submission"
+      }
+    ],
+    "sourceSha256": "919397721a6e6d7673a1a9d2f17a42e9017487eb7ca26285def49008efef7da3"
+  },
+  "@molecule/app-rating-form-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/commerce.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/commerce_test.dart",
+        "case": "rating form wraps focus, enforces comments and locks pending submission"
+      }
+    ],
+    "sourceSha256": "f057c9ed257b48402d7e23928b1939c420f6cab2ab6e264db6d2597201cc47e9"
   },
   "@molecule/app-reading-progress-bar-angular": {
     "status": "verified",
