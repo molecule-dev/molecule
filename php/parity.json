@@ -1316,7 +1316,16 @@
       "version": "1.0.4",
       "digest": "fcb3fbf107754090eee0d82c3de7b5f53155a63ee5b4cba249dbf6a572c5dfa4",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/analytics-posthog/src/Providers/PostHog.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/PostHogTest.php",
+          "case": "test_posthog"
+        }
+      ],
+      "composer": "molecule/api-analytics-posthog"
     },
     "@molecule/api-animation-renderer": {
       "group": "utilities",
@@ -2770,7 +2779,19 @@
       "version": "1.0.5",
       "digest": "59c1d6dc18855c995c41661420c6cc4de9bedaa36ef1a47b6dfc39cb4f99370e",
       "dependencies": ["@molecule/api-bond", "@molecule/api-fx-rates"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/fx-rates-ecb/src/Providers/Ecb.php",
+        "php/packages/fx-rates/src/Providers/RateProvider.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/FxProviderTest.php",
+          "case": "test_ecb"
+        }
+      ],
+      "composer": "molecule/api-fx-rates-ecb"
     },
     "@molecule/api-fx-rates-openexchange": {
       "group": "bonds",
@@ -2778,7 +2799,19 @@
       "version": "1.0.4",
       "digest": "8eb1ba5cd53631edf20ca0e8eaa8164cb18f50ffed7c43e8f20eff346d928269",
       "dependencies": ["@molecule/api-bond", "@molecule/api-fx-rates", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/fx-rates-openexchange/src/Providers/OpenExchange.php",
+        "php/packages/fx-rates/src/Providers/RateProvider.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/FxProviderTest.php",
+          "case": "test_openexchange"
+        }
+      ],
+      "composer": "molecule/api-fx-rates-openexchange"
     },
     "@molecule/api-geolocation": {
       "group": "core",

@@ -423,6 +423,16 @@
       }
     ]
   },
+  "@molecule/api-analytics-posthog": {
+    "implementation": ["php/packages/analytics-posthog/src/Providers/PostHog.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/PostHogTest.php",
+        "case": "test_posthog"
+      }
+    ]
+  },
   "@molecule/api-audit": {
     "implementation": [
       "php/packages/audit/src/Core/Audit.php",
@@ -862,6 +872,32 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-fx-rates\""
+      }
+    ]
+  },
+  "@molecule/api-fx-rates-ecb": {
+    "implementation": [
+      "php/packages/fx-rates-ecb/src/Providers/Ecb.php",
+      "php/packages/fx-rates/src/Providers/RateProvider.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/FxProviderTest.php",
+        "case": "test_ecb"
+      }
+    ]
+  },
+  "@molecule/api-fx-rates-openexchange": {
+    "implementation": [
+      "php/packages/fx-rates-openexchange/src/Providers/OpenExchange.php",
+      "php/packages/fx-rates/src/Providers/RateProvider.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/FxProviderTest.php",
+        "case": "test_openexchange"
       }
     ]
   },
