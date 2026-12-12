@@ -1,0 +1,93 @@
+# frozen_string_literal: true
+
+require 'minitest/autorun'
+require_relative '../lib/molecule'
+require_relative '../lib/molecule/providers'
+
+class ProvidersTest < Minitest::Test
+  P = Molecule::Providers
+  Response = Struct.new(:body) do
+    def [](header)
+      'mail' if header == 'X-Message-Id'
+    end
+  end
+
+  def setup
+    @requests = []
+    @http = lambda do |method, url, **options|
+      @requests << [method, url, options]
+      Response.new('{"id":"mail","APP_NAME":"demo"}')
+    end
+    @before = ENV.to_h
+  end
+
+  def teardown
+    ENV.replace(@before)
+    Molecule::Bond.reset
+  end
+
+  def test_memory_cache
+    P.install(%w[@molecule/api-cache-memory])
+    cache = Molecule::Bond.require(:cache)
+    cache.set('key', false, ttl: 30)
+    assert_equal false, cache.get('key')
+    assert cache.delete('key')
+    refute cache.has?('key')
+  end
+
+  def test_secrets
+    ENV['DOPPLER_TOKEN'] = SecureRandom.hex
+    provider = P::Doppler.new(http: @http)
+    assert_equal 'demo', provider.get('APP_NAME')
+    assert_equal({ 'missing' => nil }, provider.get_many(['missing']))
+    assert_equal 1, @requests.size
+    assert_equal :get, @requests.first.first
+  end
+
+  def test_email
+    setup_email
+    [P::SendGrid, P::Mailgun].each do |transport|
+      result = deliver(transport.new(http: @http))
+      assert_equal ['to@example.test'], result.fetch(:accepted)
+      assert_equal 'mail', result.fetch(:messageId)
+    end
+    assert_equal 'Test', @requests.first.last.dig(:json, :subject)
+    assert_equal 'Hello', @requests.last.last.dig(:form, :text)
+  end
+
+  def test_injection
+    P.install(%w[@molecule/api-emails-capture @molecule/api-secrets-env])
+    capture = Molecule::Bond.require(:email)
+    assert_equal deliver(capture).fetch(:messageId), capture.messages.pop(true).fetch(:id)
+    environment = Molecule::Bond.require(:secrets)
+    environment.set('CONTRACT_KEY', 'sample')
+    assert_equal 'sample', environment.get('CONTRACT_KEY')
+    environment.delete('CONTRACT_KEY')
+    assert_nil environment.get('CONTRACT_KEY')
+  end
+
+  def test_analytics
+    %w[MIXPANEL_TOKEN POSTHOG_API_KEY AXIOM_TOKEN AXIOM_DATASET].each { |key| ENV[key] = SecureRandom.hex }
+    [P::Mixpanel, P::PostHog, P::Axiom].each do |provider|
+      provider.new(http: @http).track(name: 'clicked', user_id: 'sample')
+    end
+    check_analytics
+  end
+
+  private
+
+  def setup_email
+    ENV['MAILGUN_DOMAIN'] = 'example.test'
+    ENV['MAILGUN_API_KEY'] = ENV['SENDGRID_API_KEY'] = SecureRandom.hex
+  end
+
+  def check_analytics
+    assert_equal 'sample', @requests[0].last.dig(:json, 0, :properties, :distinct_id)
+    assert_equal 'clicked', @requests[1].last.dig(:json, :event)
+    assert_equal 'clicked', @requests[2].last.dig(:json, 0, :name)
+  end
+
+  def deliver(transport)
+    transport.send_mail(from: 'from@example.test', to: 'to@example.test', subject: 'Test', text: 'Hello')
+  end
+end

@@ -1,0 +1,40 @@
+# frozen_string_literal: true
+
+require_relative 'providers/cache'
+require_relative 'providers/memory_cache'
+require_relative 'providers/anthropic'
+require_relative 'providers/queue'
+require_relative 'providers/analytics'
+require_relative 'providers/secrets'
+require_relative 'providers/email'
+
+module Molecule
+  # Select native adapters from a generated application manifest.
+  module Providers
+    # A lazy factory keeps inactive adapters from binding clients or reading credentials.
+    FACTORIES = {
+      'ai-anthropic' => [:ai, -> { Anthropic.new }],
+      'cache-memory' => [:cache, -> { MemoryCache.new }],
+      'cache-redis' => [:cache, -> { RedisCache.connect }],
+      'cache-memcached' => [:cache, -> { MemcachedCache.connect }],
+      'queue-memory' => [:queue, -> { MemoryQueue.new }],
+      'queue-redis' => [:queue, -> { RedisQueue.new }],
+      'queue-rabbitmq' => [:queue, -> { RabbitQueue.new }],
+      'analytics-mixpanel' => [:analytics, -> { Mixpanel.new }],
+      'analytics-posthog' => [:analytics, -> { PostHog.new }],
+      'analytics-axiom' => [:analytics, -> { Axiom.new }],
+      'emails-capture' => [:email, -> { Capture.new }],
+      'emails-sendgrid' => [:email, -> { SendGrid.new }],
+      'emails-mailgun' => [:email, -> { Mailgun.new }],
+      'secrets-env' => [:secrets, -> { Environment.new }],
+      'secrets-doppler' => [:secrets, -> { Doppler.new }]
+    }.freeze
+
+    def self.install(packages)
+      packages.each do |package|
+        slot, factory = FACTORIES[package.delete_prefix('@molecule/api-')]
+        Bond.bond(slot, factory.call) if factory
+      end
+    end
+  end
+end

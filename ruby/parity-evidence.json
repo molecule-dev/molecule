@@ -470,5 +470,180 @@
         "case": "CacheTest#test_memcached"
       }
     ]
+  },
+  "@molecule/api-rank-score": {
+    "status": "verified",
+    "implementation": ["lib/molecule/utilities/rank_score.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/utilities_test.rb",
+        "case": "UtilitiesTest#test_rank"
+      }
+    ]
+  },
+  "@molecule/api-spaced-repetition": {
+    "status": "verified",
+    "implementation": ["lib/molecule/utilities/spaced_repetition.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/utilities_test.rb",
+        "case": "UtilitiesTest#test_review"
+      }
+    ]
+  },
+  "@molecule/api-slug": {
+    "status": "verified",
+    "implementation": ["lib/molecule/utilities/slug.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/utilities_test.rb",
+        "case": "UtilitiesTest#test_slugs"
+      },
+      {
+        "mode": "contract",
+        "path": "test/utilities_test.rb",
+        "case": "UtilitiesTest#test_slug_collisions"
+      },
+      {
+        "mode": "contract",
+        "path": "test/utilities_test.rb",
+        "case": "UtilitiesTest#test_table_slug"
+      }
+    ]
+  },
+  "@molecule/api-cache-memory": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/memory_cache.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/providers_test.rb",
+        "case": "ProvidersTest#test_memory_cache"
+      }
+    ]
+  },
+  "@molecule/api-analytics-axiom": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/analytics.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/providers_test.rb",
+        "case": "ProvidersTest#test_analytics"
+      }
+    ]
+  },
+  "@molecule/api-analytics-mixpanel": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/analytics.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/providers_test.rb",
+        "case": "ProvidersTest#test_analytics"
+      }
+    ]
+  },
+  "@molecule/api-analytics-posthog": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/analytics.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/providers_test.rb",
+        "case": "ProvidersTest#test_analytics"
+      }
+    ]
+  },
+  "@molecule/api-secrets-env": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/secrets.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/providers_test.rb",
+        "case": "ProvidersTest#test_injection"
+      }
+    ]
+  },
+  "@molecule/api-secrets-doppler": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/secrets.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/providers_test.rb",
+        "case": "ProvidersTest#test_secrets"
+      }
+    ]
+  },
+  "@molecule/api-emails-sendgrid": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/email.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/providers_test.rb",
+        "case": "ProvidersTest#test_email"
+      }
+    ]
+  },
+  "@molecule/api-emails-mailgun": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/email.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/providers_test.rb",
+        "case": "ProvidersTest#test_email"
+      }
+    ]
+  },
+  "@molecule/api-emails-capture": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/email.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/providers_test.rb",
+        "case": "ProvidersTest#test_injection"
+      }
+    ]
+  },
+  "@molecule/api-queue-memory": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/queue.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/live/queue_test.rb",
+        "case": "QueueTest#test_fifo"
+      }
+    ]
+  },
+  "@molecule/api-queue-redis": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/queue.rb"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "test/live/queue_test.rb",
+        "case": "QueueTest#test_fifo"
+      }
+    ]
+  },
+  "@molecule/api-ai-anthropic": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/anthropic.rb"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "test/anthropic_test.rb",
+        "case": "AnthropicTest#test_chat"
+      }
+    ]
   }
 }

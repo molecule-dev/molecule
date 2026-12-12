@@ -42,6 +42,9 @@
     "@molecule/api-locales-uploads": "1.1.1",
     "@molecule/api-locales-user": "1.2.2",
     "@molecule/api-locales-user-payments": "1.0.6",
+    "@molecule/api-rank-score": "1.0.4",
+    "@molecule/api-slug": "1.0.4",
+    "@molecule/api-spaced-repetition": "1.0.3",
     "prettier": "3.9.10"
   }
 }

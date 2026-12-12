@@ -637,7 +637,7 @@
       "@molecule/api-i18n",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-ai-deepseek": {
     "group": "bonds",
@@ -739,7 +739,7 @@
     "version": "1.0.5",
     "sha256": "fb81ce69ba5aa0691cc90d1f15f48f0cb633cd5b302b7c755aeacb67d7d1bead",
     "dependencies": ["@molecule/api-analytics"],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-analytics-http": {
     "group": "bonds",
@@ -755,7 +755,7 @@
     "version": "1.0.5",
     "sha256": "f31b11124479ba3f2f8d2094b4b1cc6e0d8d07937ce47953764c1bc90784b046",
     "dependencies": ["@molecule/api-analytics", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-analytics-posthog": {
     "group": "bonds",
@@ -763,7 +763,7 @@
     "version": "1.0.4",
     "sha256": "de932f04026e66cecac1b5bffe9fa25bcde1a83bb63040d1039d9abfb3d4abb9",
     "dependencies": ["@molecule/api-analytics", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-audit-database": {
     "group": "bonds",
@@ -795,7 +795,7 @@
     "version": "1.0.5",
     "sha256": "a73c7869fbf3e83d57ce4e42f13340f2adafc5dcd054a24bf9b707ba301aa4de",
     "dependencies": ["@molecule/api-cache"],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-cache-redis": {
     "group": "bonds",
@@ -1156,7 +1156,7 @@
     "version": "1.0.5",
     "sha256": "76c3ba191db05ec87d08f5246ebddfd9ee560d177a71a29d3e4f814c0faa4e26",
     "dependencies": ["@molecule/api-activity", "@molecule/api-analytics", "@molecule/api-emails"],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-emails-mailgun": {
     "group": "bonds",
@@ -1169,7 +1169,7 @@
       "@molecule/api-emails",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-emails-resend": {
     "group": "bonds",
@@ -1195,7 +1195,7 @@
       "@molecule/api-emails",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-emails-sendmail": {
     "group": "bonds",
@@ -2182,7 +2182,7 @@
     "version": "1.0.6",
     "sha256": "af40cfda7db4b52ec1933749fdfa319541cdda485b0fd6696c41729f25c012c6",
     "dependencies": ["@molecule/api-bond", "@molecule/api-queue"],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-queue-rabbitmq": {
     "group": "bonds",
@@ -2203,7 +2203,7 @@
     "version": "1.1.4",
     "sha256": "db1fb5df4bc7ceb4dbdc31309e67f120e3913d0f133994deab661878dbb8e0ae",
     "dependencies": ["@molecule/api-bond", "@molecule/api-queue", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-queue-sqs": {
     "group": "bonds",
@@ -2365,7 +2365,7 @@
       "@molecule/api-i18n",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-secrets-env": {
     "group": "bonds",
@@ -2373,7 +2373,7 @@
     "version": "1.0.4",
     "sha256": "654de7c61d2e0d8a46cd272f54c4e6526803a3958afe9b97332f759ce310c8e5",
     "dependencies": ["@molecule/api-secrets"],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-secrets-molecule": {
     "group": "bonds",
@@ -4986,7 +4986,7 @@
     "version": "1.0.4",
     "sha256": "b793ce530906dc50650f700df1b14533e78befd989db0ac6be6d5e87e843aee3",
     "dependencies": [],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-realtime-rooms": {
     "group": "utilities",
@@ -5018,7 +5018,7 @@
     "version": "1.0.4",
     "sha256": "8926dfc6524999da1f0784541022c77ad10c1884fc6fb91e960ae6584cacc5fd",
     "dependencies": ["@molecule/api-database"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-smtp": {
     "group": "utilities",
@@ -5034,7 +5034,7 @@
     "version": "1.0.3",
     "sha256": "1458ca23941ecdcb3a42e59562cc249196e26f4fe6243dde1032fa50f4b3d682",
     "dependencies": [],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-stack-fingerprint": {
     "group": "utilities",
