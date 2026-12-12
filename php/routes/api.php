@@ -11,10 +11,12 @@ use Molecule\Catalogs\ModelController;
 use Molecule\Comments;
 use Molecule\Devices;
 use Molecule\Follows;
+use Molecule\Notifications;
 use Molecule\OAuthLogin;
 use Molecule\Reactions;
 use Molecule\Session;
 use Molecule\Tasks;
+use Molecule\TopicPreferences;
 use Molecule\Users;
 
 Route::post('users', [Users::class, 'create'])->middleware(AuthLimit::class);
@@ -91,4 +93,18 @@ if (in_array('@molecule/api-resource-reaction', config('bonds'), true)) {
     Route::post('{resourceType}/{resourceId}/reactions', [Reactions::class, 'handle'])->middleware(Session::class);
     Route::delete('{resourceType}/{resourceId}/reactions', [Reactions::class, 'handle'])->middleware(Session::class);
     Route::get('{resourceType}/{resourceId}/reactions', [Reactions::class, 'handle']);
+}
+
+if (in_array('@molecule/api-resource-notification', config('bonds'), true)) {
+    $handler = [Notifications::class, 'handle'];
+    Route::get('notifications', $handler);
+    Route::get('notifications/unread-count', $handler);
+    Route::get('notifications/preferences', $handler);
+    Route::put('notifications/preferences', $handler);
+    Route::post('notifications/{id}/read', $handler);
+    Route::post('notifications/read-all', $handler);
+    Route::delete('notifications/{id}', $handler);
+}
+if (in_array('@molecule/api-notifications-preferences', config('bonds'), true)) {
+    Route::match(['GET', 'PUT'], 'me/notification-preferences', [TopicPreferences::class, 'handle'])->middleware(Session::class);
 }

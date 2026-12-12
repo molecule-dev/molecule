@@ -176,3 +176,35 @@ if (! Schema::hasTable('reactions')) {
         $table->unique(['resourceType', 'resourceId', 'userId', 'type']);
     });
 }
+
+if (! Schema::hasTable('notifications')) {
+    Schema::create('notifications', static function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->uuid('user_id');
+        $table->string('type');
+        $table->text('title');
+        $table->text('body');
+        $table->boolean('read')->default(false);
+        $table->text('data')->nullable();
+        $table->text('channels')->nullable();
+        $table->string('created_at', 24);
+        $table->index(['user_id', 'created_at', 'id']);
+        $table->index(['user_id', 'read']);
+    });
+}
+if (! Schema::hasTable('notification_preferences')) {
+    Schema::create('notification_preferences', static function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->uuid('user_id')->unique();
+        $table->boolean('email');
+        $table->boolean('push');
+        $table->boolean('sms');
+        $table->text('channels');
+    });
+}
+if (! Schema::hasTable('notifications_preferences')) {
+    Schema::create('notifications_preferences', static function (Blueprint $table): void {
+        $table->uuid('userId')->primary();
+        $table->text('preferences');
+    });
+}

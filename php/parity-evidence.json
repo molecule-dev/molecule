@@ -2243,6 +2243,18 @@
       }
     ]
   },
+  "@molecule/api-notification-center-database": {
+    "implementation": [
+      "php/packages/notification-center-database/src/Providers/DatabaseNotificationCenter.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_notification_center"
+      }
+    ]
+  },
   "@molecule/api-notifications": {
     "implementation": ["php/packages/notifications/src/Core/Notifications.php"],
     "checks": [
@@ -2250,6 +2262,16 @@
         "mode": "contract",
         "path": "php/tests/NamedTest.php",
         "case": "test_named_providers"
+      }
+    ]
+  },
+  "@molecule/api-notifications-preferences": {
+    "implementation": ["php/packages/notifications-preferences/src/TopicPreferences.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_topic_preferences"
       }
     ]
   },
@@ -2902,6 +2924,16 @@
         "mode": "contract",
         "path": "php/tests/UsersTest.php",
         "case": "test_follows"
+      }
+    ]
+  },
+  "@molecule/api-resource-notification": {
+    "implementation": ["php/packages/resource-notification/src/Notifications.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_notification_http"
       }
     ]
   },

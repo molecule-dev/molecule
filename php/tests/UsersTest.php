@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Molecule\Tests;
 
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -14,6 +15,7 @@ use Molecule\CommentResourceAccessError;
 use Molecule\Comments;
 use Molecule\Contracts\EmailTransport;
 use Molecule\Core\Jwt;
+use Molecule\Core\NotificationCenter;
 use Molecule\Devices;
 use Molecule\DeviceService;
 use Molecule\Middleware\CookieParser;
@@ -25,6 +27,7 @@ use Molecule\Providers\MemoryRateLimit;
 use Molecule\Providers\Totp;
 use Molecule\Providers\WebCryptoJwt;
 use Molecule\Session;
+use Molecule\TopicPreferences;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -387,6 +390,92 @@ final class UsersTest extends TestCase
                 }
             }
             self::assertSame(json_decode(strtr(json_encode($expected, JSON_THROW_ON_ERROR), $map), true, flags: JSON_THROW_ON_ERROR), $actual, "$kind $i");
+        }
+    }
+
+    public function test_notification_center(): void
+    {
+        $this->noticeCases('center');
+    }
+
+    public function test_notification_http(): void
+    {
+        $this->noticeCases('api');
+    }
+
+    public function test_topic_preferences(): void
+    {
+        $this->noticeCases('prefs');
+    }
+
+    private function noticeCases(string $kind): void
+    {
+        if (! is_dir(__DIR__.'/../integration/published/node_modules')) {
+            self::markTestSkipped('Requires published SQLite contracts');
+        }
+        $node = new Process(['node', __DIR__.'/../integration/published/notifications.mjs'], null, ['LOG_LEVEL' => 'silent']);
+        $ref = json_decode($node->mustRun()->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        $cookies = $map = [];
+        $a = '11111111-1234-4234-8234-111111111111';
+        $b = '22222222-1234-4234-8234-222222222222';
+        foreach ([$a, $b] as $who) {
+            $account = $this->send('POST', '', ['email' => $who.'@example.test', 'password' => bin2hex(random_bytes(16))])->assertCreated();
+            $cookies[$who] = ['token' => $account->json('accessToken')];
+            $map[$who] = $account->json('user.id');
+        }
+        $replace = static function (mixed $value) use (&$map): mixed {
+            return json_decode(strtr(json_encode($value, JSON_THROW_ON_ERROR), $map), true, flags: JSON_THROW_ON_ERROR);
+        };
+        $center = app(NotificationCenter::class);
+        $items = [];
+        if ($kind !== 'prefs') {
+            $items = $center->sendBulk($replace($ref['input']));
+            self::assertCount(3, $items);
+            foreach ($ref['rows'] as $index => $item) {
+                $actual = $items[$index];
+                self::assertTrue(Str::isUuid($actual['id']));
+                self::assertNotContains($actual['id'], $map);
+                $map[$item['id']] = $actual['id'];
+                self::assertEqualsWithDelta(strtotime($item['createdAt']), strtotime($actual['createdAt']), 60);
+                $item['createdAt'] = $actual['createdAt'];
+                self::assertSame($replace($item), json_decode(json_encode($actual, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR));
+                DB::table('notifications')->where('id', $actual['id'])->update(['created_at' => "2023-11-14T22:13:20.00{$index}Z"]);
+            }
+        }
+        if ($kind === 'center') {
+            self::assertSame($ref['empty'], $center->sendBulk([]));
+            self::assertSame($ref['count'], $center->getUnreadCount($map[$b]));
+            $center->markAllRead($map[$a]);
+            self::assertFalse($center->deleteNotification($map[$b], $items[0]['id']));
+            self::assertTrue($center->deleteNotification($map[$a], $items[0]['id']));
+            self::assertSame($replace($ref['filtered']), $center->getAll($map[$a], ['read' => true]));
+            $bad = $replace($ref['input']);
+            $bad[1]['notification']['title'] = null;
+            try {
+                $center->sendBulk($bad);
+                self::fail('Invalid insert should roll back the batch');
+            } catch (QueryException) {
+                self::assertSame(2, DB::table('notifications')->count());
+            }
+
+            return;
+        }
+        self::assertCount($kind === 'api' ? 25 : 10, $ref[$kind]);
+        foreach ($ref[$kind] as $index => $case) {
+            $url = '/api/'.strtr($case['path'], $map).'?'.http_build_query($case['query']);
+            $request = Request::create($url, strtoupper($case['method']), [], $cookies[$case['who']] ?? [], [], ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => 'http://localhost'], json_encode((object) $case['body'], JSON_THROW_ON_ERROR));
+            $res = TestResponse::fromBaseResponse($this->kernel->handle($request), $request);
+            $res->assertStatus($case['status']);
+            if ($case['status'] === 204) {
+                $res->assertNoContent();
+
+                continue;
+            }
+            self::assertSame($replace($case['response']), $res->json(), "$kind $index");
+        }
+        if ($kind === 'prefs') {
+            $provider = app(TopicPreferences::class);
+            self::assertSame($ref['enabled'], array_map(fn ($type) => $provider->isEnabled($map[$a], $type, 'email'), ['post', 'comment', 'other']));
         }
     }
 

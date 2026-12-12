@@ -251,6 +251,7 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-cache-memory' => ['cache', new MemoryCache],
                 '@molecule/api-cache-memcached' => ['cache', new MemcachedCache(Connections::memcached(...))],
                 '@molecule/api-cache-redis' => ['cache', new RedisCache(Connections::redis(...))],
+                '@molecule/api-notification-center-database' => ['notification-center', new DatabaseNotificationCenter],
                 '@molecule/api-audit-database' => ['audit', new DatabaseAudit($this->app->make(DataStore::class))],
                 '@molecule/api-audit-file' => ['audit', new FileAudit(env('AUDIT_DIRECTORY', storage_path('logs')))],
                 '@molecule/api-queue-memory' => ['queue', new QueueProvider],

@@ -110,3 +110,7 @@ For scrypt password migration, enable the PHP scrypt extension on every worker w
 The development payment capture ledger lasts for the lifetime of the provider instance. Use a persistent payment provider for production. The Amazon SES, Translate and Textract contract tests run against fixture transports and send no customer messages or documents.
 
 The SQLite reference suite compares bookmark folders, follow lists and reaction counts with the published resource handlers. Install the dependencies under `integration/published` before running the suite. Configure reaction access policies under `reactions.policies` for private resource types.
+
+## Notifications
+
+Inject both `@molecule/api-resource-notification` and `@molecule/api-notification-center-database` to enable the authenticated inbox. Call `app(\Molecule\Core\NotificationCenter::class)->send($userId, $notification)` with a type, title and body. Inbox preferences control email, push and SMS globally. The separate `@molecule/api-notifications-preferences` package handles per-topic toggles at `/api/me/notification-preferences`. Its published service expects JSON objects. The reference harness decodes that column on SQLite, where the driver returns text.

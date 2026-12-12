@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "70cf8ccd2d52c96cfd87d79581aad73f",
+    "content-hash": "865b2d571407f10d85f2220053ace6f5",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -7587,6 +7587,34 @@
             }
         },
         {
+            "name": "molecule/api-notification-center-database",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/notification-center-database",
+                "reference": "cb705d8c91b08dda8c3a61d6a451ff5828d314cc"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-notification-center": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Database-backed notification center provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-notifications",
             "version": "0.1.0",
             "dist": {
@@ -7608,6 +7636,33 @@
                 "Apache-2.0"
             ],
             "description": "Multi-channel notification delivery",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-notifications-preferences",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/notifications-preferences",
+                "reference": "a3788d703074d87cbba5f91cff9348af76ec1366"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Per-user channel toggles per notification type — single-row JSONB store with delivery-gate helpers.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -9081,6 +9136,35 @@
                 "Apache-2.0"
             ],
             "description": "Follow/unfollow users or any resource with polymorphic targeting",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-notification",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-notification",
+                "reference": "baf67d8e18ea50ef835405ddab2dde35f84488c0"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-notification-center": "^0.1",
+                "molecule/api-resource-user": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Notification resource handlers for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true

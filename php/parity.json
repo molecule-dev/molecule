@@ -5054,7 +5054,18 @@
       "version": "1.0.4",
       "digest": "e464d2f3f5c1055d477137a9186e0d93dfd1a854d70f1386f55868c0cf0dec8c",
       "dependencies": ["@molecule/api-database", "@molecule/api-notification-center"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/notification-center-database/src/Providers/DatabaseNotificationCenter.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_notification_center"
+        }
+      ],
+      "composer": "molecule/api-notification-center-database"
     },
     "@molecule/api-notifications": {
       "group": "core",
@@ -5084,7 +5095,16 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/notifications-preferences/src/TopicPreferences.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_topic_preferences"
+        }
+      ],
+      "composer": "molecule/api-notifications-preferences"
     },
     "@molecule/api-notifications-slack": {
       "group": "bonds",
@@ -6821,7 +6841,16 @@
       "version": "1.0.10",
       "digest": "e281240543f3b530f9dfde15f0a1f2973dc1e1b4e652e1d032b5559853e87972",
       "dependencies": ["@molecule/api-notification-center"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/resource-notification/src/Notifications.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_notification_http"
+        }
+      ],
+      "composer": "molecule/api-resource-notification"
     },
     "@molecule/api-resource-order": {
       "group": "resources",
