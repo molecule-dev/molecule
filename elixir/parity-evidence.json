@@ -2471,5 +2471,97 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-error-tracking": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/reporting_sinks.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published error tracking defaults and warning isolation",
+        "path": "elixir/apps/molecule_core/test/reporting_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-error-tracking-console": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/reporting_sinks.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published console tracking captures levels, event IDs and contextual user overrides",
+        "path": "elixir/apps/molecule_core/test/reporting_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-activity-console": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/reporting_sinks.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published activity logger excludes message content and recipient",
+        "path": "elixir/apps/molecule_core/test/reporting_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-logger-console": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/reporting_sinks.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published console sink forwards every level and multiple arguments",
+        "path": "elixir/apps/molecule_core/test/reporting_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-logger-loglevel": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/reporting_sinks.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published loglevel thresholds and named instance sharing",
+        "path": "elixir/apps/molecule_core/test/reporting_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-notifications-webhook": {
+    "implementation": ["elixir/apps/molecule_core/lib/notification_transports.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published webhook notification body, headers and delivery status",
+        "path": "elixir/apps/molecule_core/test/notification_transports_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-notifications-slack": {
+    "implementation": ["elixir/apps/molecule_core/lib/notification_transports.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published slack notification body, headers and delivery status",
+        "path": "elixir/apps/molecule_core/test/notification_transports_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

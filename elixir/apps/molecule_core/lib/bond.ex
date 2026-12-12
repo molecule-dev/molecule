@@ -70,6 +70,7 @@ defmodule Molecule.Bond do
   defp dispatch(type, op, args, fallback) do
     case get(type) do
       value when value in [nil, :console] -> fallback.()
+      sink when is_function(sink, 2) -> sink.(op, args)
       {mod, opts} -> apply(mod, op, [opts | args])
       mod when is_atom(mod) -> apply(mod, op, args)
       callbacks -> apply(Map.fetch!(callbacks, op), args)

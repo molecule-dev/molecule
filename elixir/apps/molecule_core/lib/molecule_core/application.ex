@@ -40,6 +40,7 @@ defmodule MoleculeCore.Application do
         [
           registry,
           {Molecule.Secrets, packages: Application.get_env(:molecule_core, :packages, [])},
+          Molecule.Logger.Loglevel,
           Molecule.Lifecycle
         ],
       strategy: :one_for_one,
