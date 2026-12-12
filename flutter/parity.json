@@ -7566,7 +7566,18 @@
       "source": "packages/app/native/keyboard",
       "sourceSha256": "ba1a0b4d8d7aef8df4e013a5adf8a2fa69703dba195dbb95f31f5a8eb75bec54",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_device/lib/src/keyboard.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/system_test.dart",
+          "case": "keyboard reports logical opening, resizing and closing once"
+        },
+        {
+          "path": "packages/molecule_device/test/system_test.dart",
+          "case": "keyboard accessory, style, scroll and resizing are controlled"
+        }
+      ]
     },
     "@molecule/app-keyboard-capacitor": {
       "group": "bonds",
@@ -14889,7 +14900,18 @@
       "source": "packages/app/native/splash-screen",
       "sourceSha256": "3968cfe92210ee9ee925b48baac014eb93e2ddc01ab11483fdc00117068c23f4",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_device/lib/src/splash.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/system_test.dart",
+          "case": "splash handles launch, cancellation, auto hide and spinner changes"
+        },
+        {
+          "path": "packages/molecule_device/test/system_test.dart",
+          "case": "splash waits for concurrent work, resets and cleans up errors"
+        }
+      ]
     },
     "@molecule/app-splash-screen-capacitor": {
       "group": "bonds",
@@ -15113,7 +15135,14 @@
       "source": "packages/app/native/status-bar",
       "sourceSha256": "ab3d568874e8d57ca3cb5aa6d1e12950fa5c910793c6a0a2aaf3eaffe66379de",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_device/lib/src/status_bar.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/system_test.dart",
+          "case": "status bar sends system overlays, matches contrast and reserves safe area"
+        }
+      ]
     },
     "@molecule/app-status-bar-capacitor": {
       "group": "bonds",

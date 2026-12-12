@@ -9,6 +9,7 @@ dependencies:
   flutter:
     sdk: flutter
   molecule_core: 0.1.0
+  material_ui: 1.13.0
   mime: 2.1.0
   disk_space_plus: 0.2.8
   path: 1.9.1

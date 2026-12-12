@@ -7,3 +7,6 @@ export 'src/platform.dart';
 export 'src/network.dart';
 export 'src/haptics.dart';
 export 'src/share.dart';
+export 'src/keyboard.dart';
+export 'src/splash.dart';
+export 'src/status_bar.dart';

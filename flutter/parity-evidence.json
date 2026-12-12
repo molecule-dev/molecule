@@ -4151,6 +4151,21 @@
     ],
     "sourceSha256": "e06bdfbab8c46c3caa3867d5facb0b9e1f498da1d1e7cdf1a63bcd7c7442e10f"
   },
+  "@molecule/app-keyboard": {
+    "status": "verified",
+    "implementation": ["packages/molecule_device/lib/src/keyboard.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/system_test.dart",
+        "case": "keyboard reports logical opening, resizing and closing once"
+      },
+      {
+        "path": "packages/molecule_device/test/system_test.dart",
+        "case": "keyboard accessory, style, scroll and resizing are controlled"
+      }
+    ],
+    "sourceSha256": "ba1a0b4d8d7aef8df4e013a5adf8a2fa69703dba195dbb95f31f5a8eb75bec54"
+  },
   "@molecule/app-keyboard-shortcuts": {
     "status": "verified",
     "implementation": ["packages/molecule_providers/lib/src/shortcuts.dart"],
@@ -8612,6 +8627,21 @@
     ],
     "sourceSha256": "d3463b280c4d843260b4aba1d9e76940801d386438b335399550cb3fdfde27c4"
   },
+  "@molecule/app-splash-screen": {
+    "status": "verified",
+    "implementation": ["packages/molecule_device/lib/src/splash.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/system_test.dart",
+        "case": "splash handles launch, cancellation, auto hide and spinner changes"
+      },
+      {
+        "path": "packages/molecule_device/test/system_test.dart",
+        "case": "splash waits for concurrent work, resets and cleans up errors"
+      }
+    ],
+    "sourceSha256": "3968cfe92210ee9ee925b48baac014eb93e2ddc01ab11483fdc00117068c23f4"
+  },
   "@molecule/app-state": {
     "status": "verified",
     "implementation": [
@@ -8705,6 +8735,17 @@
       }
     ],
     "sourceSha256": "dcef7f82c3f03fc293472ec9c2a56667e26d848842a0f9dc1f0c17a1445929ec"
+  },
+  "@molecule/app-status-bar": {
+    "status": "verified",
+    "implementation": ["packages/molecule_device/lib/src/status_bar.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/system_test.dart",
+        "case": "status bar sends system overlays, matches contrast and reserves safe area"
+      }
+    ],
+    "sourceSha256": "ab3d568874e8d57ca3cb5aa6d1e12950fa5c910793c6a0a2aaf3eaffe66379de"
   },
   "@molecule/app-status-summary-angular": {
     "status": "verified",
