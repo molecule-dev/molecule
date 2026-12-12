@@ -35,3 +35,4 @@ export 'src/models.dart';
 export 'src/iap.dart';
 export 'src/version.dart';
 export 'src/update_banner.dart';
+export 'src/service_worker.dart';

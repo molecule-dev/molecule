@@ -19934,7 +19934,18 @@
       "source": "packages/app/features/service-worker-default",
       "sourceSha256": "da7c151ec8322bdc0eb308991155cdf61fdc01bd1044636b0024bfa88ed29923",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_providers/lib/src/service_worker.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/service_worker_test.dart",
+          "case": "Worker configuration serializes literal revisions and deduplicates scoped public assets"
+        },
+        {
+          "path": "packages/molecule_providers/test/service_worker_test.dart",
+          "case": "Worker rejects URLs outside its scope, API precaching and invalid limits"
+        }
+      ]
     },
     "@molecule/app-settings-actions-bar-angular": {
       "group": "features",

@@ -202,3 +202,43 @@ in the current scope before enabling notifications. Call `setPush` on
 VAPID key. Native applications must supply a `PushProvider` for their
 platform. Local web notification timers last only while the page is open.
 Dispose the web provider when replacing it.
+
+## Native stores and devices
+
+Import `native_calendar.dart`, `native_bluetooth.dart` or `native_health.dart`
+from `molecule_device` in the mobile entry point. Register `NativeCalendar`
+with `deviceCalendarBond` and `NativeBluetooth` with `bluetoothBond`.
+Configure each plugin's Android permissions and iOS usage descriptions.
+Request only the data types the feature uses. Stop scan and notification
+subscriptions when leaving the screen and dispose the radio provider when
+replacing it. A calendar occurrence has its own instance ID. Use that ID to
+edit a single occurrence.
+
+The contact, NFC, health, calendar, Bluetooth and RevenueCat tests exercise
+simulated stores or streams. Check permissions on hardware and sandbox
+transactions with the intended store account before shipping.
+
+## Web updates
+
+Generate `service-worker.js` using `buildServiceWorker` from
+`molecule_providers`. Pass a fresh revision for each build and an explicit
+list of public, scope-relative asset paths. The worker precaches the
+navigation fallback, which defaults to `index.html`. It bypasses API routes
+and authenticated headers. Mark public images cacheable with
+`Cache-Control: public`. Never list personal content in the precache.
+
+In the web entry point import `package:molecule_providers/web_version.dart`.
+Create a `WebUpdateWorker` and pass it to `VersionChecker` with a reload
+callback. Register the worker on the deployed origin and show `UpdateBanner`
+with the checker as its provider. Supply the running build time to
+`VersionInfo` for release summaries. Dispose the checker and worker on
+teardown. To remove an installed worker, explicitly call `unregister()`.
+
+The integration test needs a local Chrome or Chromium executable. Set
+`CHROME_EXECUTABLE` if it is outside the default Chrome path.
+
+```sh
+cd packages/molecule_providers
+flutter test --no-pub test/service_worker_chromium.dart
+flutter test --no-pub --platform chrome test/version_chrome.dart
+```

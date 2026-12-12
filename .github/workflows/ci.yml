@@ -3065,3 +3065,6 @@ jobs:
       - name: Verify IndexedDB persistence, isolation and browser push availability
         working-directory: flutter/packages/molecule_providers
         run: flutter test --no-pub --platform chrome test/blob_portable_test.dart test/web_push_chrome.dart test/version_chrome.dart
+      - name: Test service worker upgrades and cache isolation in Chromium
+        working-directory: flutter/packages/molecule_providers
+        run: flutter test --no-pub test/service_worker_chromium.dart

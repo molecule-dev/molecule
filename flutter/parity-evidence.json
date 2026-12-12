@@ -16027,6 +16027,21 @@
     ],
     "sourceSha256": "b444c6529b58c7fef6c56cd094f6567de7234088bd7d65da59020d1e6271cf98"
   },
+  "@molecule/app-service-worker-default": {
+    "status": "partial",
+    "implementation": ["packages/molecule_providers/lib/src/service_worker.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/service_worker_test.dart",
+        "case": "Worker configuration serializes literal revisions and deduplicates scoped public assets"
+      },
+      {
+        "path": "packages/molecule_providers/test/service_worker_test.dart",
+        "case": "Worker rejects URLs outside its scope, API precaching and invalid limits"
+      }
+    ],
+    "sourceSha256": "da7c151ec8322bdc0eb308991155cdf61fdc01bd1044636b0024bfa88ed29923"
+  },
   "@molecule/app-settings-actions-bar-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
