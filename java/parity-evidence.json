@@ -68,6 +68,12 @@
         "mode": "contract",
         "case": "publishedChat",
         "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+      },
+      {
+        "mode": "vendor-live",
+        "case": "openAiModels",
+        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
+        "receipt": "java/evidence/vendor/openAiModels.json"
       }
     ]
   },
@@ -274,6 +280,12 @@
         "mode": "contract",
         "case": "providerRequests",
         "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      },
+      {
+        "mode": "vendor-live",
+        "case": "sendGridScopes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
+        "receipt": "java/evidence/vendor/sendGridScopes.json"
       }
     ]
   },

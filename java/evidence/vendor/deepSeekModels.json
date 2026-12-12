@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "runtimeCommit": "761386cdbcfa588c51a7a7e506e8b9f65e257c82",
+  "mode": "vendor-live",
+  "case": "deepSeekModels",
+  "result": "passed",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
