@@ -4507,7 +4507,15 @@
       "version": "1.2.4",
       "sourceSha256": "4d880c33a143f37182e1755dc402e41b859f5fd2202356dfe7ecea04f590f622",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedRedirects",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/PaymentTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Payments.cs"]
     },
     "@molecule/api-payments-apple": {
       "group": "bonds",
@@ -4529,7 +4537,23 @@
       "version": "1.0.6",
       "sourceSha256": "29dcb1c280d2bd45613265a42034419261645a9dcd579bfaf080f51cf7063f7a",
       "dependencies": ["@molecule/api-payments"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedCapture",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/PaymentTests.cs"
+        },
+        {
+          "case": "PublishedCaptureWebhooks",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/PaymentTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/CapturePayments.cs",
+        "csharp/Molecule.Core/CaptureWebhook.cs"
+      ]
     },
     "@molecule/api-payments-google": {
       "group": "bonds",
@@ -5808,6 +5832,11 @@
           "case": "PublishedPublicAccountLimit",
           "mode": "local-live",
           "path": "csharp/Molecule.Tests/RateTests.cs"
+        },
+        {
+          "case": "PublishedPortal",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/PaymentTests.cs"
         }
       ],
       "implementation": [
@@ -5816,7 +5845,8 @@
         "csharp/Molecule.Api/Users.cs",
         "csharp/Molecule.Api/Recovery.cs",
         "csharp/Molecule.Api/Store.cs",
-        "csharp/Molecule.Api/AuthLimits.cs"
+        "csharp/Molecule.Api/AuthLimits.cs",
+        "csharp/Molecule.Api/BillingPortal.cs"
       ]
     },
     "@molecule/api-resource-version-history": {

@@ -1722,6 +1722,36 @@
     "implementation": ["csharp/Molecule.Api/PasswordProviders.cs"],
     "status": "verified"
   },
+  "@molecule/api-payments": {
+    "checks": [
+      {
+        "case": "PublishedRedirects",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/PaymentTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Payments.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-payments-capture": {
+    "checks": [
+      {
+        "case": "PublishedCapture",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/PaymentTests.cs"
+      },
+      {
+        "case": "PublishedCaptureWebhooks",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/PaymentTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/CapturePayments.cs",
+      "csharp/Molecule.Core/CaptureWebhook.cs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-pdf": {
     "checks": [
       {
@@ -1985,6 +2015,11 @@
         "case": "PublishedPublicAccountLimit",
         "mode": "local-live",
         "path": "csharp/Molecule.Tests/RateTests.cs"
+      },
+      {
+        "case": "PublishedPortal",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/PaymentTests.cs"
       }
     ],
     "implementation": [
@@ -1993,7 +2028,8 @@
       "csharp/Molecule.Api/Users.cs",
       "csharp/Molecule.Api/Recovery.cs",
       "csharp/Molecule.Api/Store.cs",
-      "csharp/Molecule.Api/AuthLimits.cs"
+      "csharp/Molecule.Api/AuthLimits.cs",
+      "csharp/Molecule.Api/BillingPortal.cs"
     ],
     "status": "partial"
   },

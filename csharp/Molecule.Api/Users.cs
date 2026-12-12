@@ -54,6 +54,7 @@ public static partial class Users
     });
     secured.MapGet("/me", Profile);
     secured.MapDelete("/{id:guid}", DeleteAccount);
+    secured.MapPost("/{id:guid}/billing-portal/{provider}", BillingPortal);
     secured.MapGet("/{id:guid}", Profile);
     secured.MapPatch("/{id:guid}", Update);
     secured.MapPatch("/{id:guid}/password", ChangePassword).AddEndpointFilter(Throttle);

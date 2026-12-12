@@ -95,6 +95,9 @@ public static class ProviderRegistration
         case "@molecule/api-cache-memcached":
           services.AddBond<ICache>("cache", new MemcachedCache(config["MEMCACHED_HOST"] ?? "localhost", config.GetValue("MEMCACHED_PORT", 11211)));
           break;
+        case "@molecule/api-payments-capture":
+          services.AddBondFactory<IPaymentProvider>("payments", sp => new CapturePayments(new Payments(config), sp.GetService<TimeProvider>() ?? TimeProvider.System), "stripe");
+          break;
         case "@molecule/api-rate-limit-memory":
           services.AddBondFactory<IRateLimit>("rate-limit", sp => new MemoryRateLimit(sp.GetService<TimeProvider>()));
           break;
