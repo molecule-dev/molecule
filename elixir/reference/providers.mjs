@@ -5,11 +5,17 @@ const contracts = JSON.parse(
   await readFile(new URL('../apps/molecule_core/priv/provider-contracts.json', import.meta.url)),
 )
 const results = {}
-for (const [type, { methods }] of Object.entries(contracts)) {
+for (const [type, { methods, optional }] of Object.entries(contracts)) {
   const api = await import('@molecule/api-' + type)
   assert.deepEqual(
     Object.keys(api).sort(),
-    ['setProvider', 'getProvider', 'hasProvider', ...methods.map((m) => m.name)].sort(),
+    [
+      ...(optional ? ['getOptionalProvider'] : []),
+      'setProvider',
+      'getProvider',
+      'hasProvider',
+      ...methods.map((m) => m.name),
+    ].sort(),
     type,
   )
   assert.equal(api.hasProvider(), false)
@@ -20,17 +26,37 @@ for (const [type, { methods }] of Object.entries(contracts)) {
     missing = e.message
   }
   assert(missing)
+  if (optional) assert.equal(api.getOptionalProvider(), null)
+  const unsupported = {}
+  api.setProvider({})
+  for (const m of methods.filter((m) => m.unsupported)) {
+    await assert.rejects(
+      async () => api[m.name](),
+      (err) => {
+        unsupported[m.name] = err.message
+        return err.message === m.unsupported
+      },
+    )
+  }
   const rows = []
+  let observed
   for (const id of ['one', 'two']) {
     const provider = Object.fromEntries(
-      methods.map(({ operation }) => [operation, (...args) => ({ id, operation, args })]),
+      methods.map(({ operation }) => [
+        operation,
+        (...args) => (observed = { id, operation, args }),
+      ]),
     )
     api.setProvider(provider)
+    if (optional) assert.equal(api.getOptionalProvider(), provider)
     assert(api.hasProvider() && api.getProvider() === provider && bond.get(type) === provider)
     for (const { name, params, required } of methods) {
       for (let n = required; n <= params.length; n++) {
         const args = params.slice(0, n).map((field, index) => ({ field, index }))
-        rows.push({ id, name, args, result: await api[name](...args) })
+        observed = null
+        const result = await api[name](...args)
+        assert(observed)
+        rows.push({ id, name, args, result: result ?? null, observed })
       }
     }
   }
@@ -52,6 +78,6 @@ for (const [type, { methods }] of Object.entries(contracts)) {
     )
   bond.unbond(type)
   assert.equal(api.hasProvider(), false)
-  results[type] = { missing, rows }
+  results[type] = { missing, rows, unsupported }
 }
 console.log(JSON.stringify(results))

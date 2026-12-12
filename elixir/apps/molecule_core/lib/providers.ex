@@ -89,3 +89,71 @@ end
 defmodule Molecule.Workflow do
   use Molecule.Provider, "workflow"
 end
+
+defmodule Molecule.Sms do
+  use Molecule.Provider, "sms"
+end
+
+defmodule Molecule.TwoFactor do
+  use Molecule.Provider, "two-factor"
+end
+
+defmodule Molecule.Esign do
+  use Molecule.Provider, "esign"
+end
+
+defmodule Molecule.Shipping do
+  use Molecule.Provider, "shipping"
+end
+
+defmodule Molecule.VideoMeetings do
+  use Molecule.Provider, "video-meetings"
+end
+
+defmodule Molecule.VideoRooms do
+  use Molecule.Provider, "video-rooms"
+end
+
+defmodule Molecule.Webhook do
+  use Molecule.Provider, "webhook"
+end
+
+defmodule Molecule.NotificationCenter do
+  use Molecule.Provider, "notification-center"
+end
+
+defmodule Molecule.Geolocation do
+  use Molecule.Provider, "geolocation"
+end
+
+defmodule Molecule.Image do
+  use Molecule.Provider, "image"
+end
+
+defmodule Molecule.MultiTenancy do
+  use Molecule.Provider, "multi-tenancy"
+end
+
+defmodule Molecule.Pdf do
+  use Molecule.Provider, "pdf"
+end
+
+defmodule Molecule.Sitemap do
+  use Molecule.Provider, "sitemap"
+end
+
+defmodule Molecule.Templating do
+  use Molecule.Provider, "templating"
+end
+
+defmodule Molecule.Calendar do
+  use Molecule.Provider, "calendar"
+end
+
+defmodule Molecule.Kyc do
+  use Molecule.Provider, "kyc"
+end
+
+defmodule Molecule.Scheduler do
+  use Molecule.Provider, "scheduler"
+end

@@ -17,7 +17,9 @@ defmodule Molecule.ProvidersTest do
 
       def unquote(Molecule.Provider.function(op))(id, unquote_splicing(args)) do
         if id == :fail, do: raise("upstream failure")
-        %{"operation" => unquote(op), "args" => [unquote_splicing(args)], "id" => id}
+        result = %{"operation" => unquote(op), "args" => [unquote_splicing(args)], "id" => id}
+        Process.put(:observed, result)
+        result
       end
     end
   end
@@ -30,6 +32,7 @@ defmodule Molecule.ProvidersTest do
   for {type, contract} <- Provider.contracts() do
     @type_name type
     @api Provider.module(type)
+    @optional !!contract["optional"]
     @methods contract["methods"]
     test "published #{@type_name} core dispatch, replacement, optional arguments and failures", %{
       published: published
@@ -43,9 +46,26 @@ defmodule Molecule.ProvidersTest do
       end)
 
       refute @api.has_provider?()
-      @api.expect()
+
+      if @optional do
+        assert is_nil(apply(@api, :get_optional_provider, []))
+        assert :ok = Bond.validate!()
+      else
+        apply(@api, :expect, [])
+        assert_raise ArgumentError, ~r/Missing required bond providers/, &Bond.validate!/0
+      end
+
       assert_raise ArgumentError, ref["missing"], &@api.provider!/0
-      assert_raise ArgumentError, ~r/Missing required bond providers/, &Bond.validate!/0
+      @api.set_provider(__MODULE__)
+
+      for {name, msg} <- ref["unsupported"] do
+        method = Enum.find(@methods, &(&1["name"] == name))
+
+        assert_raise ArgumentError, msg, fn ->
+          apply(@api, Provider.function(name), List.duplicate(nil, method["required"]))
+        end
+      end
+
       assert length(@api.behaviour_info(:callbacks)) == length(@methods)
 
       for id <- ["one", "two"] do
@@ -53,11 +73,14 @@ defmodule Molecule.ProvidersTest do
         assert :ok = Bond.validate!()
         assert @api.has_provider?()
         assert @api.provider!() == {Recorder, id}
+        if @optional, do: assert(apply(@api, :get_optional_provider, []) == {Recorder, id})
         rows = Enum.filter(ref["rows"], &(&1["id"] == id))
         assert MapSet.new(rows, & &1["name"]) == MapSet.new(@methods, & &1["name"])
 
         for row <- rows do
+          Process.delete(:observed)
           assert apply(@api, Provider.function(row["name"]), row["args"]) == row["result"]
+          assert Process.get(:observed) == row["observed"]
         end
       end
 

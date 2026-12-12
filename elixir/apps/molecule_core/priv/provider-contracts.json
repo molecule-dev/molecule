@@ -505,5 +505,491 @@
         "required": 1
       }
     ]
+  },
+  "sms": {
+    "error": "SMS provider not configured. Bond one first using bond('sms', provider).",
+    "methods": [
+      {
+        "name": "send",
+        "operation": "send",
+        "params": ["to", "message", "options"],
+        "required": 2
+      },
+      { "name": "sendBulk", "operation": "sendBulk", "params": ["messages"], "required": 1 },
+      { "name": "getStatus", "operation": "getStatus", "params": ["messageId"], "required": 1 }
+    ]
+  },
+  "two-factor": {
+    "error": "No 'two-factor' provider bonded. Bond one first using bond('two-factor', provider).",
+    "methods": [
+      { "name": "generateSecret", "operation": "generateSecret", "params": [], "required": 0 },
+      { "name": "getUrls", "operation": "getUrls", "params": ["params"], "required": 1 },
+      { "name": "verify", "operation": "verify", "params": ["params"], "required": 1 }
+    ]
+  },
+  "esign": {
+    "error": "E-signature provider not configured. Bond one first using bond('esign', provider).",
+    "methods": [
+      {
+        "name": "createSignatureRequest",
+        "operation": "createSignatureRequest",
+        "params": ["input"],
+        "required": 1
+      },
+      {
+        "name": "getSignatureRequest",
+        "operation": "getSignatureRequest",
+        "params": ["id"],
+        "required": 1
+      },
+      {
+        "name": "cancelSignatureRequest",
+        "operation": "cancelSignatureRequest",
+        "params": ["id"],
+        "required": 1
+      },
+      {
+        "name": "getSignedDocument",
+        "operation": "getSignedDocument",
+        "params": ["id"],
+        "required": 1
+      },
+      {
+        "name": "processWebhook",
+        "operation": "processWebhook",
+        "params": ["headers", "body"],
+        "required": 2
+      }
+    ]
+  },
+  "shipping": {
+    "error": "Shipping provider not configured. Bond one first using bond('shipping', provider).",
+    "methods": [
+      {
+        "name": "listSupportedCarriers",
+        "operation": "listSupportedCarriers",
+        "params": [],
+        "required": 0
+      },
+      {
+        "name": "createShipment",
+        "operation": "createShipment",
+        "params": ["shipment"],
+        "required": 1
+      },
+      { "name": "getRates", "operation": "getRates", "params": ["shipment"], "required": 1 },
+      {
+        "name": "createLabel",
+        "operation": "createLabel",
+        "params": ["shipmentId", "rate"],
+        "required": 2
+      },
+      { "name": "voidLabel", "operation": "voidLabel", "params": ["labelId"], "required": 1 },
+      {
+        "name": "trackPackage",
+        "operation": "trackPackage",
+        "params": ["carrier", "trackingNumber"],
+        "required": 2
+      }
+    ]
+  },
+  "video-meetings": {
+    "error": "Video meetings provider not configured. Bond one first using bond('video-meetings', provider).",
+    "methods": [
+      {
+        "name": "createMeeting",
+        "operation": "createMeeting",
+        "params": ["options", "userId"],
+        "required": 1
+      },
+      { "name": "getMeeting", "operation": "getMeeting", "params": ["meetingId"], "required": 1 },
+      {
+        "name": "updateMeeting",
+        "operation": "updateMeeting",
+        "params": ["meetingId", "patch"],
+        "required": 2
+      },
+      {
+        "name": "deleteMeeting",
+        "operation": "deleteMeeting",
+        "params": ["meetingId"],
+        "required": 1
+      },
+      {
+        "name": "listMeetings",
+        "operation": "listMeetings",
+        "params": ["userId", "options"],
+        "required": 1
+      }
+    ]
+  },
+  "video-rooms": {
+    "error": "Video rooms provider not configured. Bond one first using bond('video-rooms', provider).",
+    "methods": [
+      {
+        "name": "createRoom",
+        "operation": "createRoom",
+        "params": ["options"],
+        "required": 0,
+        "emptyDefaults": [true]
+      },
+      { "name": "deleteRoom", "operation": "deleteRoom", "params": ["name"], "required": 1 },
+      { "name": "getRoom", "operation": "getRoom", "params": ["name"], "required": 1 },
+      {
+        "name": "createMeetingToken",
+        "operation": "createMeetingToken",
+        "params": ["roomName", "options"],
+        "required": 1
+      },
+      {
+        "name": "listRecordings",
+        "operation": "listRecordings",
+        "params": ["roomName"],
+        "required": 1
+      }
+    ]
+  },
+  "webhook": {
+    "error": "Webhook provider not configured. Bond one first using bond('webhook', provider).",
+    "methods": [
+      {
+        "name": "register",
+        "operation": "register",
+        "params": ["url", "events", "options"],
+        "required": 2
+      },
+      { "name": "unregister", "operation": "unregister", "params": ["webhookId"], "required": 1 },
+      {
+        "name": "dispatch",
+        "operation": "dispatch",
+        "params": ["event", "payload"],
+        "required": 2
+      },
+      { "name": "list", "operation": "list", "params": [], "required": 0 },
+      {
+        "name": "getDeliveryLog",
+        "operation": "getDeliveryLog",
+        "params": ["webhookId", "options"],
+        "required": 1
+      },
+      { "name": "retry", "operation": "retry", "params": ["deliveryId"], "required": 1 }
+    ]
+  },
+  "notification-center": {
+    "error": "Notification center provider not configured. Bond one first using bond('notification-center', provider).",
+    "methods": [
+      { "name": "send", "operation": "send", "params": ["userId", "notification"], "required": 2 },
+      { "name": "sendBulk", "operation": "sendBulk", "params": ["notifications"], "required": 1 },
+      { "name": "getAll", "operation": "getAll", "params": ["userId", "options"], "required": 1 },
+      {
+        "name": "getUnreadCount",
+        "operation": "getUnreadCount",
+        "params": ["userId"],
+        "required": 1
+      },
+      {
+        "name": "markRead",
+        "operation": "markRead",
+        "params": ["userId", "notificationId"],
+        "required": 2
+      },
+      { "name": "markAllRead", "operation": "markAllRead", "params": ["userId"], "required": 1 },
+      {
+        "name": "deleteNotification",
+        "operation": "delete",
+        "params": ["userId", "notificationId"],
+        "required": 2
+      },
+      {
+        "name": "getPreferences",
+        "operation": "getPreferences",
+        "params": ["userId"],
+        "required": 1
+      },
+      {
+        "name": "setPreferences",
+        "operation": "setPreferences",
+        "params": ["userId", "preferences"],
+        "required": 2
+      }
+    ]
+  },
+  "geolocation": {
+    "error": "Geolocation provider not configured. Bond one first using bond('geolocation', provider).",
+    "methods": [
+      { "name": "geocode", "operation": "geocode", "params": ["address"], "required": 1 },
+      {
+        "name": "reverseGeocode",
+        "operation": "reverseGeocode",
+        "params": ["lat", "lng"],
+        "required": 2
+      },
+      {
+        "name": "distance",
+        "operation": "distance",
+        "params": ["from", "to", "unit"],
+        "required": 2
+      },
+      {
+        "name": "autocomplete",
+        "operation": "autocomplete",
+        "params": ["query", "options"],
+        "required": 1,
+        "unsupported": "The bonded geolocation provider does not support autocomplete."
+      },
+      {
+        "name": "getTimezone",
+        "operation": "getTimezone",
+        "params": ["lat", "lng"],
+        "required": 2,
+        "unsupported": "The bonded geolocation provider does not support timezone lookups."
+      }
+    ]
+  },
+  "image": {
+    "error": "Image provider not configured. Call setProvider() first.",
+    "methods": [
+      { "name": "resize", "operation": "resize", "params": ["input", "options"], "required": 2 },
+      { "name": "crop", "operation": "crop", "params": ["input", "options"], "required": 2 },
+      {
+        "name": "convert",
+        "operation": "convert",
+        "params": ["input", "format", "quality"],
+        "required": 2
+      },
+      { "name": "thumbnail", "operation": "thumbnail", "params": ["input", "size"], "required": 2 },
+      {
+        "name": "optimize",
+        "operation": "optimize",
+        "params": ["input", "options"],
+        "required": 1
+      },
+      { "name": "getMetadata", "operation": "getMetadata", "params": ["input"], "required": 1 },
+      {
+        "name": "rotate",
+        "operation": "rotate",
+        "params": ["input", "options"],
+        "required": 2,
+        "unsupported": "The bonded image provider does not support rotation."
+      },
+      {
+        "name": "flip",
+        "operation": "flip",
+        "params": ["input"],
+        "required": 1,
+        "unsupported": "The bonded image provider does not support flip."
+      },
+      {
+        "name": "flop",
+        "operation": "flop",
+        "params": ["input"],
+        "required": 1,
+        "unsupported": "The bonded image provider does not support flop."
+      }
+    ]
+  },
+  "multi-tenancy": {
+    "error": "Multi-tenancy provider not configured. Bond one first using bond('multi-tenancy', provider).",
+    "methods": [
+      {
+        "name": "setTenant",
+        "operation": "setTenant",
+        "params": ["tenantId"],
+        "required": 1,
+        "discard": true
+      },
+      { "name": "getTenant", "operation": "getTenant", "params": [], "required": 0 },
+      { "name": "createTenant", "operation": "createTenant", "params": ["tenant"], "required": 1 },
+      {
+        "name": "deleteTenant",
+        "operation": "deleteTenant",
+        "params": ["tenantId"],
+        "required": 1
+      },
+      { "name": "listTenants", "operation": "listTenants", "params": [], "required": 0 },
+      {
+        "name": "getTenantMiddleware",
+        "operation": "getTenantMiddleware",
+        "params": [],
+        "required": 0
+      }
+    ]
+  },
+  "pdf": {
+    "error": "PDF provider not configured. Call setProvider() first.",
+    "methods": [
+      { "name": "fromHTML", "operation": "fromHTML", "params": ["html", "options"], "required": 1 },
+      {
+        "name": "fromTemplate",
+        "operation": "fromTemplate",
+        "params": ["template", "data", "options"],
+        "required": 2
+      },
+      { "name": "merge", "operation": "merge", "params": ["pdfs"], "required": 1 },
+      {
+        "name": "addWatermark",
+        "operation": "addWatermark",
+        "params": ["pdf", "text", "options"],
+        "required": 2
+      },
+      { "name": "getPageCount", "operation": "getPageCount", "params": ["pdf"], "required": 1 },
+      {
+        "name": "getMetadata",
+        "operation": "getMetadata",
+        "params": ["pdf"],
+        "required": 1,
+        "unsupported": "The bonded PDF provider does not support metadata extraction."
+      },
+      {
+        "name": "toImages",
+        "operation": "toImages",
+        "params": ["pdf", "options"],
+        "required": 1,
+        "unsupported": "The bonded PDF provider does not support rendering to images."
+      }
+    ]
+  },
+  "sitemap": {
+    "error": "Sitemap provider not configured. Bond one first using bond('sitemap', provider).",
+    "methods": [
+      {
+        "name": "addUrl",
+        "operation": "addUrl",
+        "params": ["url"],
+        "required": 1,
+        "discard": true
+      },
+      { "name": "generate", "operation": "generate", "params": [], "required": 0 },
+      {
+        "name": "generateIndex",
+        "operation": "generateIndex",
+        "params": ["sitemaps"],
+        "required": 1
+      },
+      { "name": "rss", "operation": "rss", "params": ["feed"], "required": 1 },
+      { "name": "atom", "operation": "atom", "params": ["feed"], "required": 1 }
+    ]
+  },
+  "templating": {
+    "error": "Template provider not configured. Call setProvider() first.",
+    "methods": [
+      {
+        "name": "render",
+        "operation": "render",
+        "params": ["template", "data", "options"],
+        "required": 2
+      },
+      { "name": "compile", "operation": "compile", "params": ["template"], "required": 1 },
+      {
+        "name": "renderCompiled",
+        "operation": "renderCompiled",
+        "params": ["compiled", "data"],
+        "required": 2
+      },
+      {
+        "name": "registerHelper",
+        "operation": "registerHelper",
+        "params": ["name", "fn"],
+        "required": 2,
+        "discard": true
+      },
+      {
+        "name": "registerPartial",
+        "operation": "registerPartial",
+        "params": ["name", "template"],
+        "required": 2,
+        "discard": true
+      }
+    ]
+  },
+  "calendar": {
+    "error": "Calendar provider not configured. Call setProvider() first.",
+    "methods": [
+      {
+        "name": "listCalendars",
+        "operation": "listCalendars",
+        "params": ["credentials"],
+        "required": 1
+      },
+      {
+        "name": "listEvents",
+        "operation": "listEvents",
+        "params": ["credentials", "calendarId", "options"],
+        "required": 3
+      },
+      {
+        "name": "createEvent",
+        "operation": "createEvent",
+        "params": ["credentials", "calendarId", "event"],
+        "required": 3
+      },
+      {
+        "name": "updateEvent",
+        "operation": "updateEvent",
+        "params": ["credentials", "calendarId", "eventId", "updates"],
+        "required": 4
+      },
+      {
+        "name": "deleteEvent",
+        "operation": "deleteEvent",
+        "params": ["credentials", "calendarId", "eventId"],
+        "required": 3
+      },
+      {
+        "name": "findFreeSlots",
+        "operation": "findFreeSlots",
+        "params": ["credentials", "calendarIds", "options"],
+        "required": 3
+      }
+    ],
+    "optional": true
+  },
+  "kyc": {
+    "error": "KYC provider not configured. Bond one first using bond('kyc', provider).",
+    "methods": [
+      {
+        "name": "createVerificationSession",
+        "operation": "createVerificationSession",
+        "params": ["options"],
+        "required": 1
+      },
+      {
+        "name": "getVerificationStatus",
+        "operation": "getVerificationStatus",
+        "params": ["sessionId"],
+        "required": 1
+      },
+      {
+        "name": "cancelVerificationSession",
+        "operation": "cancelVerificationSession",
+        "params": ["sessionId"],
+        "required": 1
+      },
+      {
+        "name": "processWebhook",
+        "operation": "processWebhook",
+        "params": ["headers", "body"],
+        "required": 2
+      }
+    ],
+    "optional": true
+  },
+  "scheduler": {
+    "error": "Scheduler provider not configured. Call setProvider() first.",
+    "methods": [
+      {
+        "name": "schedule",
+        "operation": "schedule",
+        "params": ["task"],
+        "required": 1,
+        "discard": true
+      },
+      { "name": "unschedule", "operation": "unschedule", "params": ["name"], "required": 1 },
+      { "name": "getStatus", "operation": "getStatus", "params": ["name"], "required": 1 },
+      { "name": "getAllStatuses", "operation": "getAllStatuses", "params": [], "required": 0 },
+      { "name": "start", "operation": "start", "params": [], "required": 0, "discard": true },
+      { "name": "stop", "operation": "stop", "params": [], "required": 0, "discard": true }
+    ],
+    "optional": true
   }
 }

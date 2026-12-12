@@ -1404,7 +1404,19 @@
       "source": "packages/api/core/calendar",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published calendar core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-calendar-google": {
       "group": "bonds",
@@ -2140,7 +2152,19 @@
       "source": "packages/api/core/esign",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published esign core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-esign-hellosign": {
       "group": "bonds",
@@ -2288,7 +2312,19 @@
       "source": "packages/api/core/geolocation",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published geolocation core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-geolocation-google": {
       "group": "bonds",
@@ -2440,7 +2476,19 @@
       "source": "packages/api/core/image",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published image core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-image-compositor": {
       "group": "utilities",
@@ -2586,7 +2634,19 @@
       "source": "packages/api/core/kyc",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published kyc core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-kyc-stripe-identity": {
       "group": "bonds",
@@ -3621,7 +3681,19 @@
       "source": "packages/api/core/multi-tenancy",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published multi-tenancy core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-multi-tenancy-schema": {
       "group": "bonds",
@@ -3635,7 +3707,19 @@
       "source": "packages/api/core/notification-center",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published notification-center core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-notification-center-database": {
       "group": "bonds",
@@ -4101,7 +4185,19 @@
       "source": "packages/api/core/pdf",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published pdf core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-pdf-molecule": {
       "group": "bonds",
@@ -5184,7 +5280,19 @@
       "source": "packages/api/core/scheduler",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published scheduler core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-scheduler-cloudflare": {
       "group": "bonds",
@@ -5413,7 +5521,19 @@
       "source": "packages/api/core/shipping",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published shipping core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-shipping-easypost": {
       "group": "bonds",
@@ -5434,7 +5554,19 @@
       "source": "packages/api/core/sitemap",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published sitemap core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-sitemap-xml": {
       "group": "bonds",
@@ -5468,7 +5600,19 @@
       "source": "packages/api/core/sms",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published sms core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-sms-capture": {
       "group": "bonds",
@@ -5586,7 +5730,19 @@
       "source": "packages/api/core/templating",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published templating core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-templating-handlebars": {
       "group": "bonds",
@@ -5689,7 +5845,19 @@
       "source": "packages/api/core/two-factor",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published two-factor core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-two-factor-otplib": {
       "group": "bonds",
@@ -5808,7 +5976,19 @@
       "source": "packages/api/core/video-meetings",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published video-meetings core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-video-meetings-zoom": {
       "group": "bonds",
@@ -5829,7 +6009,19 @@
       "source": "packages/api/core/video-rooms",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published video-rooms core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-video-rooms-daily-co": {
       "group": "bonds",
@@ -6003,7 +6195,19 @@
       "source": "packages/api/core/webhook",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published webhook core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-webhook-capture": {
       "group": "bonds",
