@@ -70,7 +70,7 @@ defmodule Molecule.ProvidersTest do
       end
 
       assert length(@api.behaviour_info(:callbacks)) ==
-               length(@methods) + if(@type_name == "cron", do: 1, else: 0)
+               length(@methods) + Map.get(%{"cron" => 1, "encryption" => 2}, @type_name, 0)
 
       for id <- ["one", "two"] do
         :ok = @api.set_provider(Recorder, id)
@@ -106,6 +106,31 @@ defmodule Molecule.ProvidersTest do
 
   def close(:fail), do: raise("close failed")
   def close(pid), do: send(pid, :closed)
+
+  defmodule OneDirection do
+    def encrypt_stream(_, stream), do: stream
+  end
+
+  defmodule BothDirections do
+    def encrypt_stream(_, stream), do: stream
+    def decrypt_stream(_, stream), do: stream
+  end
+
+  defp extra("encryption", api, ref) do
+    assert api.stream_format() == ref["format"]
+
+    for [code, valid, plain] <- ref["codes"] do
+      cause = RuntimeError.exception("cause")
+      e = Molecule.Encryption.StreamError.exception(code: code, message: "fixture", cause: cause)
+      assert e.name == ref["name"]
+      assert e.message == "fixture" and e.cause == cause
+      assert api.stream_error?(e) == valid
+      assert api.stream_error?(%{name: e.name, code: code}) == plain
+    end
+
+    assert Enum.map([Recorder, OneDirection, BothDirections], &api.stream_encryption?({&1, []})) ==
+             ref["streams"]
+  end
 
   defp extra("cron", api, ref) do
     api.set_provider(Recorder)

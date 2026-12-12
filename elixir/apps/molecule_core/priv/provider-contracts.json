@@ -1080,5 +1080,30 @@
       }
     ],
     "notRequired": true
+  },
+  "encryption": {
+    "error": "Encryption provider not configured. Bond one first using bond('encryption', provider).",
+    "methods": [
+      {
+        "name": "encrypt",
+        "operation": "encrypt",
+        "params": ["plaintext", "context"],
+        "required": 1
+      },
+      {
+        "name": "decrypt",
+        "operation": "decrypt",
+        "params": ["ciphertext", "context"],
+        "required": 1
+      },
+      { "name": "hash", "operation": "hash", "params": ["data"], "required": 1 },
+      { "name": "verify", "operation": "verify", "params": ["data", "hashed"], "required": 2 },
+      {
+        "name": "rotateKey",
+        "operation": "rotateKey",
+        "params": ["oldKey", "newKey"],
+        "required": 2
+      }
+    ]
   }
 }

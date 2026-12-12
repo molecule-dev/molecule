@@ -90,6 +90,19 @@ defmodule Molecule.RegistriesTest do
   def estimate_image_input_tokens(result, %{width: 400, height: 300}), do: result
   defp json(value), do: value |> Jason.encode!() |> Jason.decode!()
 
+  defp extra("model-hosting", api, ref) do
+    for [spec, caps, valid, message] <- ref["rows"] do
+      assert Regex.match?(api.endpoint_name_re(), spec["name"]) == valid
+
+      if message,
+        do:
+          assert_raise(ArgumentError, message, fn ->
+            api.assert_deployable!(spec, caps, "local")
+          end),
+        else: assert(:ok == api.assert_deployable!(spec, caps, "local"))
+    end
+  end
+
   defp extra("channel", api, ref) do
     assert_raise ArgumentError, ref["missing"], fn -> api.provider!("missing") end
     assert api.provider!("second") == ref["found"]

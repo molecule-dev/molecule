@@ -260,5 +260,21 @@
     ],
     "named": false,
     "required": false
+  },
+  "model-hosting": {
+    "name": "@molecule/api-model-hosting",
+    "type": "model-hosting",
+    "methods": [
+      { "name": "deploy", "arity": 2, "optional": false },
+      { "name": "get", "arity": 1, "optional": false },
+      { "name": "list", "arity": 0, "optional": false },
+      { "name": "scale", "arity": 2, "optional": false },
+      { "name": "remove", "arity": 1, "optional": false },
+      { "name": "authHeaders", "arity": 1, "optional": false },
+      { "name": "estimate", "arity": 2, "optional": true }
+    ],
+    "missing": "Model hosting provider not configured. Bond a model-hosting provider (Cloud Run, Modal, RunPod, Koyeb or Docker) first.",
+    "named": true,
+    "required": true
   }
 }

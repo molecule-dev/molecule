@@ -52,6 +52,57 @@ for (const [dir, { name, type, named, required }] of Object.entries(profiles)) {
   assert.equal(bond.get(type).id, 4)
   api.setProvider({ id: 5 })
   capture()
+  if (dir === 'model-hosting') {
+    methods.push('ENDPOINT_NAME_RE', 'assertDeployable')
+    const scaling = { minInstances: 0, maxInstances: 2, idleTimeoutSeconds: 20 }
+    const base = {
+      name: 'core-1',
+      image: 'service',
+      port: 8000,
+      healthPath: '/health',
+      scaling,
+      accelerator: { kind: 'cpu' },
+      access: 'private',
+    }
+    const caps = {
+      scaleToZero: true,
+      idleTimeoutRange: [10, 30],
+      accelerators: ['cpu', 'gpu'],
+      platformAuth: true,
+    }
+    const gpu = { accelerator: { kind: 'gpu', minVramGb: 1 } }
+    extra.rows = [
+      ...['a', 'a0', 'a-', 'abc-2', 'A1', '1a', 'a'.repeat(50), 'a'.repeat(51)].map((name) => [
+        { name },
+      ]),
+      [{ image: '  ' }],
+      ...[0, 1, 1.5, 65535, 65536].map((port) => [{ port }]),
+      [{ healthPath: 'x' }],
+      ...[
+        { minInstances: -1 },
+        { maxInstances: 0 },
+        { minInstances: 3 },
+        ...[9, 10, 30, 31].map((idleTimeoutSeconds) => ({ idleTimeoutSeconds })),
+      ].map((p) => [{ scaling: { ...scaling, ...p } }]),
+      [{}, { scaleToZero: false }],
+      [{}, { accelerators: ['gpu'] }],
+      [gpu],
+      [gpu, { accelerators: ['cpu'] }],
+      [{ accelerator: { kind: 'gpu', minVramGb: 0 } }],
+      [{}, { platformAuth: false }],
+      [{ serverEnforcesAuth: true }, { platformAuth: false }],
+    ].map(([patch, c]) => {
+      const spec = { ...base, ...patch },
+        capabilities = { ...caps, ...c }
+      let message = null
+      try {
+        api.assertDeployable(spec, capabilities, 'local')
+      } catch (e) {
+        message = e.message
+      }
+      return [spec, capabilities, api.ENDPOINT_NAME_RE.test(spec.name), message]
+    })
+  }
   if (dir === 'channel') {
     methods.push('requireProviderByName')
     extra.missing = failure(() => api.requireProviderByName('missing'))

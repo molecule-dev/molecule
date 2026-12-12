@@ -12,6 +12,15 @@ for (const [type, { methods, optional }] of Object.entries(contracts)) {
     [
       ...(optional ? ['getOptionalProvider'] : []),
       ...(type === 'content' ? ['isContentValidationError'] : []),
+      ...(type === 'encryption'
+        ? [
+            'ENCRYPTED_STREAM_FORMAT',
+            'ENCRYPTION_STREAM_ERROR_NAME',
+            'EncryptionStreamError',
+            'isEncryptionStreamError',
+            'hasStreamEncryption',
+          ]
+        : []),
       ...(type === 'cron' ? ['close'] : []),
       'setProvider',
       'getProvider',
@@ -41,6 +50,34 @@ for (const [type, { methods, optional }] of Object.entries(contracts)) {
     )
   }
   const extra = {}
+  if (type === 'encryption') {
+    extra.format = api.ENCRYPTED_STREAM_FORMAT
+    extra.name = api.ENCRYPTION_STREAM_ERROR_NAME
+    extra.codes = [
+      'bad-header',
+      'unknown-key-version',
+      'unknown-key',
+      'auth',
+      'truncated',
+      'overflow',
+      'internal',
+      'unrecognized',
+      42,
+    ].map((code) => {
+      const e = new api.EncryptionStreamError(code, 'fixture', { cause: new Error('cause') })
+      assert.equal(e.cause.message, 'cause')
+      assert.equal(e.name, extra.name)
+      assert.equal(e.message, 'fixture')
+      return [
+        e.code,
+        api.isEncryptionStreamError(e),
+        api.isEncryptionStreamError({ name: e.name, code }),
+      ]
+    })
+    extra.streams = [{}, { encryptStream() {} }, { encryptStream() {}, decryptStream() {} }].map(
+      api.hasStreamEncryption,
+    )
+  }
   if (type === 'cron') {
     await api.close()
     let count = 0

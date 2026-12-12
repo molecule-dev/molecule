@@ -2177,7 +2177,18 @@
       "source": "packages/api/core/encryption",
       "version": "1.1.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published encryption core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/encryption.ex",
+        "elixir/apps/molecule_core/lib/provider.ex"
+      ]
     },
     "@molecule/api-encryption-aes": {
       "group": "bonds",
@@ -3826,7 +3837,18 @@
       "source": "packages/api/core/model-hosting",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published model-hosting provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/model_hosting.ex",
+        "elixir/apps/molecule_core/lib/provider_registry.ex"
+      ]
     },
     "@molecule/api-model-hosting-cloud-run": {
       "group": "bonds",
@@ -4358,7 +4380,15 @@
       "source": "packages/api/core/payments",
       "version": "1.2.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published billing return guards, checkout encoding and status contracts",
+          "path": "elixir/apps/molecule_core/test/payments_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/payments.ex"]
     },
     "@molecule/api-payments-apple": {
       "group": "bonds",

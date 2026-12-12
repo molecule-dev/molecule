@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import { formatJson } from '../reference/format.mjs'
 const ts = createRequire(new URL('../reference/package.json', import.meta.url))('typescript')
 const packages =
-  'agent-transcript audit compliance crypto-prices document-text drug-database equity-prices feature-flags flights fx-rates hotels import-export media-streaming nutrition-database oauth-client permissions reporting screenshots text-provenance travel weather web-content workflow sms two-factor esign shipping video-meetings video-rooms webhook notification-center geolocation image multi-tenancy pdf sitemap templating calendar kyc scheduler search content cron deploy-rollout'.split(
+  'agent-transcript audit compliance crypto-prices document-text drug-database equity-prices feature-flags flights fx-rates hotels import-export media-streaming nutrition-database oauth-client permissions reporting screenshots text-provenance travel weather web-content workflow sms two-factor esign shipping video-meetings video-rooms webhook notification-center geolocation image multi-tenancy pdf sitemap templating calendar kyc scheduler search content cron deploy-rollout encryption'.split(
     ' ',
   )
 const output = new URL('../apps/molecule_core/priv/provider-contracts.json', import.meta.url)

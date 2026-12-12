@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { formatJson } from '../reference/format.mjs'
 const ts = createRequire(new URL('../reference/package.json', import.meta.url))('typescript')
 const packages =
-  'agent-run ai-embeddings ai-image-generation ai-speech ai-translation ai-vector-store ai-video-generation code-sandbox ocr web-search channel ai ai-agents ai-classification ai-decisions ai-rag ai-summarization moderation project-archive paracrine staging'.split(
+  'agent-run ai-embeddings ai-image-generation ai-speech ai-translation ai-vector-store ai-video-generation code-sandbox ocr web-search channel ai ai-agents ai-classification ai-decisions ai-rag ai-summarization moderation project-archive paracrine staging model-hosting'.split(
     ' ',
   )
 const output = new URL('../apps/molecule_core/priv/registries.json', import.meta.url)

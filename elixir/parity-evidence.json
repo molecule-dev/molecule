@@ -2640,5 +2640,44 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-model-hosting": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/model_hosting.ex",
+      "elixir/apps/molecule_core/lib/provider_registry.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published model-hosting provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-payments": {
+    "implementation": ["elixir/apps/molecule_core/lib/payments.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published billing return guards, checkout encoding and status contracts",
+        "path": "elixir/apps/molecule_core/test/payments_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-encryption": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/encryption.ex",
+      "elixir/apps/molecule_core/lib/provider.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published encryption core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }
