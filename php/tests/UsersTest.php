@@ -14,6 +14,7 @@ use Molecule\Bonds;
 use Molecule\CommentResourceAccessError;
 use Molecule\Comments;
 use Molecule\Contracts\EmailTransport;
+use Molecule\Core\FeatureFlags;
 use Molecule\Core\Jwt;
 use Molecule\Core\NotificationCenter;
 use Molecule\Devices;
@@ -476,6 +477,94 @@ final class UsersTest extends TestCase
         if ($kind === 'prefs') {
             $provider = app(TopicPreferences::class);
             self::assertSame($ref['enabled'], array_map(fn ($type) => $provider->isEnabled($map[$a], $type, 'email'), ['post', 'comment', 'other']));
+        }
+    }
+
+    /** @return array<string,mixed> */
+    private function flagsReference(): array
+    {
+        if (! is_dir(__DIR__.'/../integration/published/node_modules')) {
+            self::markTestSkipped('Requires published SQLite contracts');
+        }
+        $node = new Process(['node', __DIR__.'/../integration/published/flags.mjs'], null, ['LOG_LEVEL' => 'silent']);
+
+        return json_decode($node->mustRun()->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    public function test_flag_provider(): void
+    {
+        $cases = $this->flagsReference()['db'];
+        self::assertCount(160, $cases);
+        $provider = app(FeatureFlags::class);
+        $times = [];
+        foreach ($cases as $i => $case) {
+            $method = $case['op'];
+            try {
+                $result = $provider->$method(...$case['args']);
+            } catch (\RuntimeException $e) {
+                self::assertSame($case['error'] ?? null, $e->getMessage());
+
+                continue;
+            }
+            self::assertArrayNotHasKey('error', $case);
+            $expected = $case['result'];
+            if (isset($expected['createdAt']) || $method === 'getAllFlags') {
+                $one = $method !== 'getAllFlags';
+                $rows = $one ? [$expected] : $expected;
+                $actual = $one ? [$result] : $result;
+                self::assertCount(count($rows), $actual);
+                foreach ($rows as $index => $row) {
+                    foreach (['createdAt', 'updatedAt'] as $key) {
+                        $got = $actual[$index][$key];
+                        self::assertMatchesRegularExpression('/\.\d{3}Z$/D', $got);
+                        self::assertEqualsWithDelta(strtotime($row[$key]), strtotime($got), 30);
+                        if ($key === 'updatedAt' && $method === 'setFlag') {
+                            $times[$row['name']][$key] = $got;
+                        }
+                        $times[$row['name']][$key] ??= $got;
+                        $rows[$index][$key] = $times[$row['name']][$key];
+                    }
+                }
+                $expected = $one ? $rows[0] : $rows;
+            }
+            self::assertSame($expected, $result, "$i $method");
+        }
+    }
+
+    public function test_flag_routes(): void
+    {
+        $cases = $this->flagsReference()['routes'];
+        self::assertCount(23, $cases);
+        $map = $cookies = $times = [];
+        foreach (['11111111-1234-4234-8234-111111111111', '22222222-1234-4234-8234-222222222222'] as $who) {
+            $account = $this->send('POST', '', ['email' => $who.'@example.test', 'password' => bin2hex(random_bytes(16))])->assertCreated();
+            $cookies[$who] = ['token' => $account->json('accessToken')];
+            $map[$who] = $account->json('user.id');
+        }
+        foreach ($cases as $i => $case) {
+            $url = '/api/flags'.strtr($case['path'], $map);
+            $request = Request::create($url, $case['method'], [], $cookies[$case['user']] ?? [], [], ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => 'http://localhost'], json_encode((object) ($case['body'] ?? []), JSON_THROW_ON_ERROR));
+            $res = TestResponse::fromBaseResponse($this->kernel->handle($request), $request);
+            $res->assertStatus($case['status']);
+            if ($case['status'] === 204) {
+                $res->assertNoContent();
+
+                continue;
+            }
+            $actual = $res->json();
+            $expected = $case['result'];
+            if ($case['status'] === 201) {
+                self::assertTrue(Str::isUuid($actual['id']));
+                self::assertNotContains($actual['id'], $map);
+                $map[$expected['id']] = $actual['id'];
+                foreach (['created_at', 'updated_at'] as $key) {
+                    if (isset($expected[$key])) {
+                        self::assertEqualsWithDelta(strtotime($expected[$key]), strtotime($actual[$key]), 30);
+                        $times[$expected[$key]] = $actual[$key];
+                    }
+                }
+            }
+            self::assertSame(json_decode(strtr(json_encode($expected, JSON_THROW_ON_ERROR), $map + $times), true, flags: JSON_THROW_ON_ERROR), $actual, "flags $i");
         }
     }
 

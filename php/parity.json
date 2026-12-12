@@ -3161,7 +3161,16 @@
       "version": "1.0.3",
       "digest": "97450c18cdeed82de39aea89c61938969a4b9abe74c8d996721b8db9095afb3f",
       "dependencies": ["@molecule/api-database", "@molecule/api-feature-flags"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/feature-flags-database/src/Providers/DatabaseFlags.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_flag_provider"
+        }
+      ],
+      "composer": "molecule/api-feature-flags-database"
     },
     "@molecule/api-feed-podcast": {
       "group": "utilities",
@@ -6698,7 +6707,16 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/resource-feature-flag/src/FlagResource.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_flag_routes"
+        }
+      ],
+      "composer": "molecule/api-resource-feature-flag"
     },
     "@molecule/api-resource-firmware": {
       "group": "resources",

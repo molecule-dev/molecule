@@ -10,6 +10,7 @@ use Molecule\Bookmarks;
 use Molecule\Catalogs\ModelController;
 use Molecule\Comments;
 use Molecule\Devices;
+use Molecule\FlagResource;
 use Molecule\Follows;
 use Molecule\Notifications;
 use Molecule\OAuthLogin;
@@ -107,4 +108,12 @@ if (in_array('@molecule/api-resource-notification', config('bonds'), true)) {
 }
 if (in_array('@molecule/api-notifications-preferences', config('bonds'), true)) {
     Route::match(['GET', 'PUT'], 'me/notification-preferences', [TopicPreferences::class, 'handle'])->middleware(Session::class);
+}
+
+if (in_array('@molecule/api-resource-feature-flag', config('bonds'), true)) {
+    $handler = [FlagResource::class, 'handle'];
+    Route::match(['GET', 'POST'], 'flags', $handler);
+    Route::match(['GET', 'PUT', 'DELETE'], 'flags/{id}', $handler);
+    Route::match(['GET', 'POST'], 'flags/{id}/rules', $handler);
+    Route::delete('flags/{id}/rules/{ruleId}', $handler);
 }

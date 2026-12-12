@@ -208,3 +208,48 @@ if (! Schema::hasTable('notifications_preferences')) {
         $table->text('preferences');
     });
 }
+
+if (! Schema::hasTable('runtime_flags')) {
+    Schema::create('runtime_flags', static function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->string('name')->unique();
+        $table->boolean('enabled');
+        $table->text('description')->nullable();
+        $table->text('rules')->nullable();
+        $table->integer('percentage')->nullable();
+        $table->string('created_at', 24);
+        $table->string('updated_at', 24);
+    });
+}
+if (! Schema::hasTable('feature_flags')) {
+    Schema::create('feature_flags', static function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->uuid('user_id');
+        $table->uuid('project_id')->nullable();
+        $table->string('key', 120);
+        $table->string('name');
+        $table->text('description')->nullable();
+        $table->string('flag_type');
+        $table->text('default_value');
+        $table->boolean('is_enabled');
+        $table->integer('rollout_percentage');
+        $table->string('state');
+        $table->string('environment', 64);
+        $table->integer('stale_days');
+        $table->timestamp('created_at')->useCurrent();
+        $table->timestamp('updated_at')->useCurrent();
+        $table->index(['user_id', 'updated_at']);
+    });
+}
+if (! Schema::hasTable('feature_flag_targeting_rules')) {
+    Schema::create('feature_flag_targeting_rules', static function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->foreignUuid('flag_id')->constrained('feature_flags')->cascadeOnDelete();
+        $table->string('attribute', 120);
+        $table->string('operator', 40);
+        $table->text('value')->nullable();
+        $table->text('serve_value')->nullable();
+        $table->integer('priority');
+        $table->text('description')->nullable();
+    });
+}

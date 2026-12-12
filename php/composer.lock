@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "059f93005531f7a2379afba7794051ab",
+    "content-hash": "a677ee189bfe3ed7ce61e70514668f02",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -5458,6 +5458,35 @@
             }
         },
         {
+            "name": "molecule/api-feature-flags-database",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/feature-flags-database",
+                "reference": "414c100a24f5fb1368f79da5b00d413a53d314aa"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "laravel/framework": "^13.0",
+                "molecule/api-feature-flags": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Database-backed feature flags provider for molecule.dev — persistent flags with rule targeting and percentage rollouts",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-flights",
             "version": "0.1.0",
             "dist": {
@@ -9161,6 +9190,37 @@
                 "Apache-2.0"
             ],
             "description": "Device resource types and schema for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-feature-flag",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-feature-flag",
+                "reference": "deb4ed6f9f1b74706dc376aa5a47dc9277c137c7"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-middleware-validation": "^0.1",
+                "molecule/api-resource-user": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Feature flags + targeting rules CRUD",
             "transport-options": {
                 "symlink": true,
                 "relative": true

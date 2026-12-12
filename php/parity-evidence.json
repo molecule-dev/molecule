@@ -1287,6 +1287,16 @@
       }
     ]
   },
+  "@molecule/api-feature-flags-database": {
+    "implementation": ["php/packages/feature-flags-database/src/Providers/DatabaseFlags.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_flag_provider"
+      }
+    ]
+  },
   "@molecule/api-flights": {
     "implementation": [
       "php/packages/flights/src/Core/Flights.php",
@@ -2927,6 +2937,16 @@
         "mode": "contract",
         "path": "php/tests/UsersTest.php",
         "case": "test_devices_and_ownership"
+      }
+    ]
+  },
+  "@molecule/api-resource-feature-flag": {
+    "implementation": ["php/packages/resource-feature-flag/src/FlagResource.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_flag_routes"
       }
     ]
   },

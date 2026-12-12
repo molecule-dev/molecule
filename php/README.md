@@ -122,3 +122,7 @@ Inject `@molecule/api-search-sqlite` with an FTS5-capable SQLite build or `@mole
 Inject `@molecule/api-monitoring-default` and use `Molecule\Core\Monitoring` to register checks with the provider. Use trusted configuration for endpoint URLs. HTTP checks apply a transport timeout. Synchronous custom checks run sequentially and report timeouts after the callback returns. Set timeouts inside custom checks to bound blocking operations. The default upstream balancer keeps its round-robin cursor, cooldowns and draining state in the provider instance.
 
 The current TypeScript memory limiter and UUID validator have newer behavior than the npm references pinned here. The suite checks both versions separately. These two packages await current npm releases before they can count toward verified parity.
+
+## Feature flags
+
+Inject `@molecule/api-feature-flags-database` and use `Molecule\Core\FeatureFlags` to evaluate runtime flags. The Laravel binding uses `runtime_flags` for this provider. The separate `@molecule/api-resource-feature-flag` resource mounts at `/api/flags` and stores owner-scoped records and targeting rules in `feature_flags` and `feature_flag_targeting_rules`. These packages use different models. Creating an owner-scoped record does not publish it to the runtime evaluator.
