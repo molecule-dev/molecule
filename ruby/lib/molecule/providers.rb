@@ -64,6 +64,10 @@ module Molecule
       'sms-capture' => [:sms, -> { SmsCapture.new }],
       'webhook-capture' => [:webhook, -> { WebhookCapture.new }],
       'push-capture' => [:'push-notifications', -> { PushCapture.new }],
+      'emails-sendmail' => [:email, lambda {
+        require_relative 'providers/sendmail'
+        Sendmail.new
+      }],
       'emails-sendgrid' => [:email, -> { SendGrid.new }],
       'emails-mailgun' => [:email, -> { Mailgun.new }],
       'secrets-env' => [:secrets, -> { Environment.new }],

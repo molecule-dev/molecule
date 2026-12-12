@@ -55,6 +55,7 @@
     "@molecule/api-emails": "1.0.4",
     "@molecule/api-emails-capture": "1.0.5",
     "@molecule/api-emails-inbound": "1.0.7",
+    "@molecule/api-emails-sendmail": "1.0.12",
     "@molecule/api-encryption": "1.1.4",
     "@molecule/api-encryption-aes": "1.1.3",
     "@molecule/api-encryption-webcrypto": "1.0.0",

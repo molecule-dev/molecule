@@ -2945,5 +2945,56 @@
         "case": "ServiceUtilitiesTest#test_breach"
       }
     ]
+  },
+  "@molecule/api-smtp": {
+    "status": "verified",
+    "implementation": ["lib/molecule/utilities/smtp.rb", "lib/molecule/utilities/mail_message.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/smtp_test.rb",
+        "case": "SmtpTest#test_options"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/live/smtp_test.rb",
+        "case": "SmtpTest#test_smtp"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/live/smtp_test.rb",
+        "case": "SmtpTest#test_redaction"
+      }
+    ]
+  },
+  "@molecule/api-emails-sendmail": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/sendmail.rb",
+      "lib/molecule/utilities/mail_message.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/smtp_test.rb",
+        "case": "SmtpTest#test_sendmail"
+      }
+    ]
+  },
+  "@molecule/api-recurring-schedule": {
+    "status": "verified",
+    "implementation": ["lib/molecule/utilities/recurring_schedule.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/recurrence_test.rb",
+        "case": "RecurrenceTest#test_invalid"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/recurrence_test.rb",
+        "case": "RecurrenceTest#test_windows"
+      }
+    ]
   }
 }

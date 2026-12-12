@@ -1203,7 +1203,7 @@
     "version": "1.0.12",
     "sha256": "fc3cd3770e442b4e6fc406e5d043ea4a9ce39d6b4ab711a5233177a74ccd5422",
     "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-emails"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-emails-ses": {
     "group": "bonds",
@@ -5002,7 +5002,7 @@
     "version": "1.0.4",
     "sha256": "88ed6f5ed258572fb82b10b13ce1b96ed386ec68cb2016ee8c0c6850e71f6f0a",
     "dependencies": [],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-semantic-search": {
     "group": "utilities",
@@ -5026,7 +5026,7 @@
     "version": "1.0.7",
     "sha256": "1ec3d626236603d946b1800e13b46362739e035d0ffc1012a72a8e9444665811",
     "dependencies": [],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-spaced-repetition": {
     "group": "utilities",
