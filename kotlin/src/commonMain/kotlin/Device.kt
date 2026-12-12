@@ -5,18 +5,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 interface Clipboard {
-  fun write(value: String)
+  suspend fun write(value: String)
 
-  fun read(): String?
+  suspend fun read(): String?
 }
 
 interface AudioPlayer : AutoCloseable {
   val positionMs: Long
   val durationMs: Long
 
-  fun play()
+  suspend fun play()
 
   fun pause()
 
@@ -35,10 +38,24 @@ object Device {
 }
 
 @Composable
-fun MoleculeAudioControls(player: AudioPlayer) {
+fun MoleculeAudioControls(
+  player: AudioPlayer,
+  onFailure: (Exception) -> Unit,
+) {
+  val scope = rememberCoroutineScope()
   DisposableEffect(player) { onDispose { player.pause() } }
   Row {
-    TextButton(onClick = { player.play() }) { Text(t("audio.play", "Play")) }
+    TextButton(onClick = {
+      scope.launch {
+        try {
+          player.play()
+        } catch (cancelled: CancellationException) {
+          throw cancelled
+        } catch (failure: Exception) {
+          onFailure(failure)
+        }
+      }
+    }) { Text(t("audio.play", "Play")) }
     TextButton(onClick = { player.pause() }) { Text(t("audio.pause", "Pause")) }
     TextButton(onClick = {
       player.pause()

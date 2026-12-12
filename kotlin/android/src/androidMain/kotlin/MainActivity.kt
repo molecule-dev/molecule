@@ -35,12 +35,14 @@ class SessionModel(
   private val client = moleculeHttpClient()
   private val store = AndroidStorage(application.getSharedPreferences("molecule", Context.MODE_PRIVATE))
   private val database = AndroidDatabase(application)
+  val persistSession = storage(store) === store
+  private val secure = AndroidSecureStorage(AndroidStorage(application.getSharedPreferences("molecule.secure", Context.MODE_PRIVATE)))
   val services =
-    appRegistry(store, client, BuildConfig.API_BASE, false).apply {
+    appRegistry(store, client, BuildConfig.API_BASE, false, if (persistSession) secure else null).apply {
       bond(Persistence.database, database)
       bond(Persistence.blobs, DatabaseBlobs(database))
-      val encrypted = AndroidStorage(application.getSharedPreferences("molecule.secure", Context.MODE_PRIVATE))
-      bond(Persistence.secure, AndroidSecureStorage(encrypted))
+      bond(Persistence.secure, secure)
+      bond(platformKey, PlatformInfo(Platform.Android, BuildConfig.DEBUG, !BuildConfig.DEBUG, appVersion = BuildConfig.VERSION_NAME))
       bond(Device.audio, AndroidAudio)
       bond(NativeServices.battery, AndroidBattery(application))
       bond(NativeServices.network, AndroidNetwork(application))
@@ -61,8 +63,17 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    session.services.setProvider(filePickerKey, AndroidFilePicker(this))
     setContent {
-      Box(Modifier.safeDrawingPadding()) { MoleculeApp(session.services, session.router, false) }
+      Box(Modifier.safeDrawingPadding()) {
+        MoleculeApp(
+          session.services,
+          session.router,
+          session.services
+            .getProvider(Services.auth)
+            .user.value == null && session.persistSession,
+        )
+      }
     }
   }
 }

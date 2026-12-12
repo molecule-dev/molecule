@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -62,6 +63,11 @@ class IndicatorsTest {
     }
     listOf("▲ 2.5%", "▼ 3%", "– 0%", "Net ▲ 5 kg").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
     compose.onNodeWithContentDescription("Gain").assertIsDisplayed()
+    compose.onNodeWithContentDescription("▼ 3%").assertIsDisplayed()
+    compose.onNodeWithContentDescription("– 0%").assertIsDisplayed()
+    assertEquals(Tone.Success, Trend.Up.tone)
+    assertEquals(Tone.Error, Trend.Down.tone)
+    assertEquals(Tone.Neutral, Trend.Flat.tone)
   }
 
   @Test
@@ -113,6 +119,10 @@ class IndicatorsTest {
     fraction("Progress", 0f)
     fraction("Done", 1f)
     fraction("Inbox", 0.25f)
+    assertEquals(
+      "Read, 1/4",
+      compose.onNodeWithContentDescription("Inbox").fetchSemanticsNode().config[SemanticsProperties.StateDescription],
+    )
     listOf("Read", "1/4", "Details").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
   }
 

@@ -11,9 +11,9 @@ class AndroidClipboard(
 ) : Clipboard {
   private val clipboard = requireNotNull(context.getSystemService(ClipboardManager::class.java))
 
-  override fun write(value: String) = clipboard.setPrimaryClip(ClipData.newPlainText(null, value))
+  override suspend fun write(value: String) = clipboard.setPrimaryClip(ClipData.newPlainText(null, value))
 
-  override fun read() =
+  override suspend fun read() =
     clipboard.primaryClip
       ?.takeIf { it.itemCount > 0 }
       ?.getItemAt(0)
@@ -55,7 +55,7 @@ object AndroidAudio : AudioProvider {
       override val positionMs get() = player.currentPosition.toLong()
       override val durationMs get() = player.duration.toLong()
 
-      override fun play() = player.start()
+      override suspend fun play() = player.start()
 
       override fun pause() {
         if (player.isPlaying) player.pause()

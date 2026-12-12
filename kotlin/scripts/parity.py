@@ -7,6 +7,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
 ROOT = HERE.parent
+SOURCE_ROOTS = (
+    HERE / "src/commonMain/kotlin",
+    HERE / "src/jvmMain/kotlin",
+    HERE / "src/wasmJsMain/kotlin",
+    HERE / "android/src/androidMain/kotlin",
+)
 
 
 def load(path):
@@ -60,7 +66,8 @@ def inventory(passed, check):
                     raise ValueError(name)
                 for path in claim["implementation"]:
                     target = (HERE / path).resolve()
-                    if not target.is_relative_to(HERE / "src") or not target.is_file() or not target.relative_to(HERE / "src").parts[0].endswith("Main") or target.suffix != ".kt":
+                    if (target.suffix != ".kt" or not target.is_file()
+                            or not any(target.is_relative_to(root) for root in SOURCE_ROOTS)):
                         raise ValueError(f"{name}: missing implementation {path}")
                 if claim["status"] == "verified":
                     if check and passed is None:

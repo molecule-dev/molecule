@@ -11,9 +11,9 @@ import kotlin.math.log10
 object DesktopClipboard : Clipboard {
   private val system get() = Toolkit.getDefaultToolkit().systemClipboard
 
-  override fun write(value: String) = system.setContents(StringSelection(value), null)
+  override suspend fun write(value: String) = system.setContents(StringSelection(value), null)
 
-  override fun read(): String? =
+  override suspend fun read(): String? =
     if (system.isDataFlavorAvailable(DataFlavor.stringFlavor)) system.getData(DataFlavor.stringFlavor) as String else null
 }
 
@@ -23,7 +23,7 @@ private class DesktopClip(
   override val positionMs get() = clip.microsecondPosition / 1000
   override val durationMs get() = clip.microsecondLength / 1000
 
-  override fun play() {
+  override suspend fun play() {
     if (clip.framePosition == clip.frameLength) clip.framePosition = 0
     clip.start()
   }

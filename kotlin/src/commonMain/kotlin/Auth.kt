@@ -79,10 +79,29 @@ data class Account(
   val name: String,
 )
 
+/** A separate encrypted store, scoped to a single API base. Never use UI preferences here. */
+class NativeSession(
+  private val encrypted: Storage,
+  base: String,
+) {
+  private val key = "session:" + base.trimEnd('/')
+
+  fun save(value: String) = encrypted.put(key, value)
+
+  fun load() = encrypted.get(key)
+
+  fun clear() = encrypted.remove(key)
+}
+
 class AuthClient(
   private val http: Transport,
   private val cookies: Boolean,
+  private val session: NativeSession? = null,
 ) {
+  init {
+    require(!cookies || session == null)
+  }
+
   private var jwt: String? = null
   private val lock = Mutex()
   private val account = MutableStateFlow<Account?>(null)
@@ -91,6 +110,7 @@ class AuthClient(
   private fun clear() {
     jwt = null
     account.value = null
+    session?.clear()
   }
 
   private suspend fun request(
@@ -106,7 +126,11 @@ class AuthClient(
         if (authenticated && failure.status == 401) clear()
         throw failure
       }
-    if (!cookies && authenticated && reply.token != null) jwt = validateToken(reply.token)
+    if (!cookies && authenticated && reply.token != null) {
+      val next = validateToken(reply.token)
+      session?.save(next)
+      jwt = next
+    }
     return reply.data
   }
 
@@ -126,6 +150,7 @@ class AuthClient(
     }
     val token = if (cookies) null else validateToken(requireNotNull(reply.token))
     val profile = decode(reply.data)
+    if (token != null) session?.save(token)
     jwt = token
     account.value = profile
     return true
@@ -143,6 +168,16 @@ class AuthClient(
 
   suspend fun restore() =
     lock.withLock {
+      if (!cookies && jwt == null && session != null) {
+        jwt =
+          try {
+            val existing = session.load() ?: return@withLock
+            validateToken(existing)
+          } catch (failure: Exception) {
+            clear()
+            throw failure
+          }
+      }
       try {
         adopt(request("GET", "/me", authenticated = true))
       } catch (failure: RequestFailure) {

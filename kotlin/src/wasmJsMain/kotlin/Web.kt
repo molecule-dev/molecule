@@ -20,6 +20,10 @@ private object WebStorage : Storage {
 fun main() {
   val client = moleculeHttpClient()
   val services = appRegistry(WebStorage, client, window.location.origin + "/api", true)
+  services.bond(platformKey, PlatformInfo(Platform.Web, userAgent = window.navigator.userAgent))
+  services.bond(Device.audio, WebAudio)
+  services.bond(Device.clipboard, WebClipboard)
+  services.bond(filePickerKey, WebPicker)
   val auth = services.getProvider(Services.auth)
 
   val providers =

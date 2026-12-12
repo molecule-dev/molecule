@@ -11,8 +11,8 @@ import io.ktor.http.isSuccess
 
 class UploadClient(
   private val client: HttpClient,
-  private val maxBytes: Int,
-  private val accepted: Set<ContentType>,
+  internal val maxBytes: Int,
+  internal val accepted: Set<ContentType>,
 ) {
   suspend fun upload(
     endpoint: String,

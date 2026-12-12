@@ -5,9 +5,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -150,5 +154,142 @@ class ComponentsTest {
     compose.onNodeWithText(user.email).performClick()
     compose.onNodeWithText(language.t("settings.signOutDevice")).performClick()
     compose.runOnIdle { assertEquals(listOf("settings", "logout"), events) }
+  }
+
+  @Test fun breadcrumbOnlyNavigatesToAncestors() {
+    val visited = mutableListOf<String>()
+    screen {
+      MoleculeBreadcrumb(listOf(BreadcrumbItem("Home", "/"), BreadcrumbItem("Library"), BreadcrumbItem("Now", "/now")), separator = {
+        androidx.compose.material3.Text("|")
+      }) { visited.add(it) }
+    }
+    compose.onNodeWithText("Home").performClick()
+    compose.onNodeWithText("Library").assertHasNoClickAction()
+    compose.onNodeWithText("Now").assertIsSelected().assertHasNoClickAction()
+    compose.onAllNodesWithText("|").assertCountEquals(2)
+    assertEquals(listOf("/"), visited)
+  }
+
+  @Test fun checklistReportsProgressAndOnlyTogglesEnabledItems() {
+    var checked by mutableStateOf(false)
+    val changes = mutableListOf<Pair<String, Boolean>>()
+    screen {
+      MoleculeChecklist(
+        listOf(ChecklistItem("a", "Write", checked, "Draft"), ChecklistItem("b", "Review", true, disabled = true)),
+        title = "Release",
+      ) { id, next ->
+        changes.add(id to next)
+        checked = next
+      }
+    }
+    compose.onNodeWithText("1 of 2 complete").assertIsDisplayed()
+    compose.onNodeWithText("Review").assertIsNotEnabled()
+    compose.onNodeWithText("Draft").assertIsDisplayed()
+    compose.onNodeWithText("Write").performClick()
+    compose.onNodeWithText("2 of 2 complete").assertIsDisplayed()
+    compose.onNodeWithText("Write").performClick()
+    assertEquals(listOf("a" to true, "a" to false), changes)
+  }
+
+  @Test fun disclosureSupportsControlledStateIndependentActionsAndShowMore() {
+    var visible by mutableStateOf(false)
+    var requested: Boolean? = null
+    var action = false
+    screen {
+      MoleculeCollapsibleSection("Documents", expanded = visible, onExpandedChange = {
+        requested = it
+      }, badge = { androidx.compose.material3.Text("4") }, actions = {
+        androidx.compose.material3.TextButton({
+          action =
+            true
+        }) { androidx.compose.material3.Text("Edit") }
+      }) {
+        MoleculeShowMore(listOf("A", "B", "C", "D")) { androidx.compose.material3.Text(it) }
+      }
+    }
+    compose.onNodeWithText("Edit").performClick()
+    assertEquals(true, action)
+    assertEquals(null, requested)
+    compose.onNodeWithText("Documents").performClick()
+    assertEquals(true, requested)
+    compose.onNodeWithText("A").assertDoesNotExist()
+    visible = true
+    compose.onNodeWithText("C").assertIsDisplayed()
+    compose.onNodeWithText("D").assertDoesNotExist()
+    compose.onNodeWithText("Show 1 more").performClick()
+    compose.onNodeWithText("D").assertIsDisplayed()
+    compose.onNodeWithText("Show less").performClick()
+    compose.onNodeWithText("D").assertDoesNotExist()
+  }
+
+  @Test fun disclosureRetainsLocalToggle() {
+    screen {
+      MoleculeCollapsibleSection("Details", defaultExpanded = true) { androidx.compose.material3.Text("Visible") }
+    }
+    compose.onNodeWithText("Visible").assertIsDisplayed()
+    compose.onNodeWithText("Details").performClick()
+    compose.onNodeWithText("Visible").assertDoesNotExist()
+    compose.onNodeWithText("Details").performClick()
+    compose.onNodeWithText("Visible").assertIsDisplayed()
+  }
+
+  private class TestClipboard : Clipboard {
+    var saved: String? = null
+    var deny = false
+
+    override suspend fun write(value: String) {
+      check(!deny)
+      saved = value
+    }
+
+    override suspend fun read() = saved
+  }
+
+  @Test fun copyLinkReportsOnlySuccessfulCopiesAndClearsFeedback() {
+    val clipboard = TestClipboard()
+    var success = 0
+    var failures = 0
+    val url = "https://example.org/a?x=1&y=2"
+    screen {
+      MoleculeCopyLinkField(
+        url,
+        clipboard,
+        label = "Share",
+        feedbackMs = 5000,
+        onCopied = { success++ },
+        onFailure = { failures++ },
+      )
+    }
+    compose.onNodeWithText("Share").assertIsDisplayed()
+    clipboard.deny = true
+    compose.onNodeWithText("Copy").performClick()
+    compose.waitForIdle()
+    assertEquals(1, failures)
+    assertEquals(0, success)
+    compose.onNodeWithText("Copied!").assertDoesNotExist()
+    clipboard.deny = false
+    compose.onNodeWithText("Copy").performClick()
+    compose.onNodeWithText("Copied!").assertIsDisplayed()
+    assertEquals(url, clipboard.saved)
+    assertEquals(1, success)
+    compose.mainClock.advanceTimeBy(5100)
+    compose.onNodeWithText("Copy").assertIsDisplayed()
+  }
+
+  @Test fun codeBlockPreservesTrailingLinesAndCopiesOnlySource() {
+    val clipboard = TestClipboard()
+    val code = "val a = 1\nval b = 2\n"
+    var show by mutableStateOf(true)
+    screen { MoleculeCodeBlock(code, clipboard, filename = "sample.kt", language = "Kotlin", showLineNumbers = show, showCopy = show) }
+    compose.onNodeWithText("sample.kt").assertIsDisplayed()
+    compose.onNodeWithText("Kotlin").assertIsDisplayed()
+    compose.onNodeWithText("1\n2\n3").assertIsDisplayed()
+    compose.onNodeWithText("Copy").performClick()
+    compose.onNodeWithText("Copied!").assertIsDisplayed()
+    assertEquals(code, clipboard.saved)
+    show = false
+    compose.onNodeWithText("1\n2\n3").assertDoesNotExist()
+    compose.onNodeWithText("Copied!").assertDoesNotExist()
+    compose.onNodeWithText(code).assertIsDisplayed()
   }
 }

@@ -27,7 +27,8 @@ fun appRegistry(
   client: HttpClient,
   base: String,
   cookies: Boolean,
-) = registry(persistent, KtorTransport(client, base), cookies).apply {
+  encryptedSessionStorage: Storage? = null,
+) = registry(persistent, KtorTransport(client, base), cookies, encryptedSessionStorage?.let { NativeSession(it, base) }).apply {
   bond(Services.realtime, RealtimeClient(client))
 }
 
@@ -35,14 +36,18 @@ fun registry(
   persistent: Storage,
   transport: Transport,
   cookies: Boolean,
+  session: NativeSession? = null,
 ) = Registry().apply {
   bond(Services.storage, storage(persistent))
   bond(Services.state, stateFactory())
   bond(Services.http, transport)
-  bond(Services.auth, AuthClient(getProvider(Services.http), cookies))
+  bond(Services.auth, AuthClient(getProvider(Services.http), cookies, session))
   bond(Services.theme, isGlass())
   bond(Services.featureFlags, FeatureFlags(emptyMap(), getProvider(Services.storage)))
   bond(Services.notifications, DefaultNotifications())
+  bond(clientSearchKey, LocalSearch)
+  bond(keyboardKey, ComposeShortcuts())
+  setCountryFlags(countryFlagIcons)
   bond(stepperKey, DefaultStepper)
   bond(treeViewKey, treeViewFactory())
   bond(timelineKey, timelineFactory())

@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import kotlin.math.abs
 
@@ -228,7 +229,7 @@ fun MoleculeProgressBar(
       2,
   description: String? = null,
 ) {
-  val name = description ?: label ?: t("progressBar.label", "Progress")
+  val name = label ?: t("progressBar.label", "Progress")
   val fraction = if (max == 0f) 0f else (value / max).coerceIn(0f, 1f)
   Column {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -239,8 +240,14 @@ fun MoleculeProgressBar(
       progress = { fraction },
       modifier =
         Modifier.fillMaxWidth().height(height).semantics {
-          contentDescription =
-            name
+          contentDescription = name
+          if (description != null) {
+            stateDescription =
+              listOfNotNull(
+                description,
+                valueLabel ?: "${(fraction * 100).toInt()}%",
+              ).joinToString(", ")
+          }
         },
       color = toneColor(color),
     )
@@ -260,7 +267,7 @@ fun MoleculeProgressCard(
 ) {
   MoleculeCard {
     icon?.invoke()
-    MoleculeProgressBar(value, max, title, valueLabel, color)
+    MoleculeProgressBar(value, max, title, valueLabel, color, description = description)
     if (description != null) Text(description)
     content?.invoke()
   }

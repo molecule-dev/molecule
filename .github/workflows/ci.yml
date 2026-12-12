@@ -3045,6 +3045,7 @@ jobs:
           echo "5f3de4ee4014137b05c72ed68eb46fe686aeb11fbdef27faf77f55d51c1b2536  $RUNNER_TEMP/ktlint" | sha256sum -c
           java -jar "$RUNNER_TEMP/ktlint" 'src/**/*.kt' '*.gradle.kts' 'android/src/**/*.kt' 'android/*.gradle.kts'
           node scripts/sync-theme.mjs --check
+          python3 -B -m unittest discover -s tests
           node scripts/sync-locales.mjs --check
       - name: Build the unchanged Molecule API and test Desktop and Web
         env:

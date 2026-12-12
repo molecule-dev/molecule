@@ -21,6 +21,11 @@ fun main() {
   val client = moleculeHttpClient()
   val base = System.getenv("MOLECULE_API_URL") ?: "http://localhost:4000/api"
   val services = appRegistry(DesktopStorage, client, base, false)
+  services.bond(
+    platformKey,
+    PlatformInfo(desktopPlatform(System.getProperty("os.name")), appVersion = PlatformInfo::class.java.`package`.implementationVersion),
+  )
+  services.bond(filePickerKey, DesktopPicker)
   services.bond(Device.audio, DesktopAudio)
   services.bond(Device.clipboard, DesktopClipboard)
   val router = Router("/login") {}

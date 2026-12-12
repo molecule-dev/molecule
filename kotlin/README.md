@@ -8,7 +8,7 @@ The shared Compose UI and Ktor client live in `src/commonMain`. The Desktop host
 - Build the browser application with `./gradlew wasmJsBrowserDistribution`. Serve `build/dist/wasmJs/productionExecutable` at the origin root and forward `/api` to the Molecule API. Use a server that returns `application/wasm` for Wasm files. Open `/#/signup`.
 - With the Android 35 platform and build tools installed, run `./gradlew -p android assembleDebug -PapiBase=https://example.com/api`. Replace the URL with a reachable HTTPS API.
 
-The browser restores a session from the API's HTTP-only cookie when its non-secret presence cookie exists. Native clients keep the bearer token in memory. Desktop and Android preferences hold UI settings. Hosts that need encrypted storage can supply a platform key to the JVM AES-GCM adapter.
+The browser restores a session from the API's HTTP-only cookie when its non-secret presence cookie exists. Desktop keeps the bearer token in memory. Android with the preferences provider persists the token in a separate AES-GCM store backed by Android Keystore. It scopes tokens to the API base and revalidates the user on startup. The memory provider keeps Android sessions in memory. Logout removes the local token even when the network request fails. Desktop and Android preferences hold UI settings.
 
 The Android host registers battery and power-saving updates, connectivity changes, and vibration patterns through `NativeServices`. Connectivity monitoring and haptic feedback use the normal Android network-state and vibration permissions.
 
@@ -30,11 +30,20 @@ With no provider list, the app offers password sign-in only. A two-factor login 
 
 The shared registry also provides tree views, timelines, color and date pickers, a gallery, steppers and notifications. The client factory installs Ktor WebSockets on all three platforms. Close the client when its host shuts down. Supply the UI coroutine scope and API callbacks when creating a notification feed, then call `destroy()` to cancel polling and realtime delivery.
 
+## Search, shortcuts and files
+
+Use `registry.getProvider(clientSearchKey).createIndex(documents, options)` to index typed records. Provide identifier and field extractors in `SearchOptions`. Queries accept quoted phrases, exclusions, comma-separated field filters and wildcard suffixes. For example, `"release notes" -draft team:app,api` restricts results to two teams.
+
+Attach `Modifier.moleculeShortcuts(provider, scope)` to a parent of the focused control. Dispose each registration when its owner leaves composition. Set `editable` when the user is entering text so shortcuts leave the input alone. Release pressed keys when the host loses focus.
+
+The Desktop, Android and Web hosts register `filePickerKey`. File selection returns metadata before reading the contents. Use `PickedFile.bytes(maxBytes)` to enforce the byte limit before uploading. The Android picker uses the system document chooser and skips documents without a reported size. Browser clipboard and playback operations can require a user gesture and permission.
+
 ## Verification
 
 Run the following commands from this directory. The live test creates and changes a disposable account, so point it at a test API. The Gradle browser tests require Chrome or a Chromium executable selected through `CHROME_BIN`.
 
 ```sh
+python3 -B -m unittest discover -s tests
 node scripts/sync-theme.mjs --check
 node scripts/sync-locales.mjs --check
 MOLECULE_TEST_API=http://127.0.0.1:4124/api ./gradlew check wasmJsBrowserDistribution
