@@ -1227,9 +1227,12 @@ public struct RichTextBuffer: Sendable, Equatable {
             }
           }
         }
-        TextEditor(text: Binding(get: { editor.buffer.text }, set: update), selection: $selection)
-          .focused($focused).accessibilityLabel(Text(t("editor.text", defaultValue: "Text")))
-          .accessibilityIdentifier("delta-editor")
+        TextEditor(
+          text: Binding(get: { editor.buffer.text }, set: { value in update(value) }),
+          selection: $selection
+        )
+        .focused($focused).accessibilityLabel(Text(t("editor.text", defaultValue: "Text")))
+        .accessibilityIdentifier("delta-editor")
         Text(preview).font(theme.bodyFont).textSelection(.enabled)
       }.disabled(!editor.enabled)
         .onChange(of: focused) { _, value in editor.setFocused(value) }

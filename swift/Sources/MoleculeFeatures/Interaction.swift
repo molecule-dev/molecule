@@ -1335,7 +1335,7 @@ where Item.ID == String {
                     if !rect.isEmpty { path.addRect(rect) }
                   }.fill(theme.color("overlay"), style: FillStyle(eoFill: true))
                 }
-                card.frame(maxWidth: theme.breakpoints["sm"])
+                card.frame(maxWidth: theme.breakpoints["sm"].map { CGFloat($0) })
                   .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: placement.0)
                   .padding(placement.1)
               }
