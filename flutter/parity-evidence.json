@@ -4099,6 +4099,116 @@
     ],
     "sourceSha256": "e21a87333cd8d53fee51dd10a8da2281afe725a674f3814c55e89acf898314ba"
   },
+  "@molecule/app-feature-audio-waveform-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "waveform handles silent and clipped peaks, regions, clamped seeking and empty state"
+      }
+    ],
+    "sourceSha256": "09259c983954caafab7a60ae4af4cbd4c7529b9da4afbad81871c39a8578f5c8"
+  },
+  "@molecule/app-feature-audio-waveform-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "waveform handles silent and clipped peaks, regions, clamped seeking and empty state"
+      }
+    ],
+    "sourceSha256": "765c019c01707b82750fa8982d4ca1103aebf3ed5e6d7277abedfba5651dfc0e"
+  },
+  "@molecule/app-feature-audio-waveform-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "waveform handles silent and clipped peaks, regions, clamped seeking and empty state"
+      }
+    ],
+    "sourceSha256": "e12e67762668d8e2952fe1f653217d7c4c56cf32d2910eb254a636a5a52e4cb2"
+  },
+  "@molecule/app-feature-audio-waveform-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "waveform handles silent and clipped peaks, regions, clamped seeking and empty state"
+      }
+    ],
+    "sourceSha256": "912ae91f3f09dac27ced72fa964d589db6b2bc7977ff8fc5a63c2ecf5c6771f6"
+  },
+  "@molecule/app-feature-audio-waveform-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "waveform handles silent and clipped peaks, regions, clamped seeking and empty state"
+      }
+    ],
+    "sourceSha256": "910c3e8916a26e44cff47433cd86d93cffd05fc48833517ed21feac641a322f6"
+  },
+  "@molecule/app-feature-chapter-list-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "chapters format hour boundaries, seek and highlight the last reached segment"
+      }
+    ],
+    "sourceSha256": "995bbe67b89f2175c3df9aabaeab8b2a135d45f756d208a0a719751067686435"
+  },
+  "@molecule/app-feature-chapter-list-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "chapters format hour boundaries, seek and highlight the last reached segment"
+      }
+    ],
+    "sourceSha256": "8ed307838c158b7a15aca344db3b01f4188a4d3fbdc725bb695059aef154f762"
+  },
+  "@molecule/app-feature-chapter-list-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "chapters format hour boundaries, seek and highlight the last reached segment"
+      }
+    ],
+    "sourceSha256": "ed4b17c8faac089eb6955dad473519756d33970c5e42fc78fb0236d84178146c"
+  },
+  "@molecule/app-feature-chapter-list-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "chapters format hour boundaries, seek and highlight the last reached segment"
+      }
+    ],
+    "sourceSha256": "08145ddfea05a46229bb77ee5b3404f130f00b0eab8f49d432dd43ad6da6636f"
+  },
+  "@molecule/app-feature-chapter-list-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "chapters format hour boundaries, seek and highlight the last reached segment"
+      }
+    ],
+    "sourceSha256": "99935fed62233cc881b89e5dce6661fb85fed350f5ca00ff78e073bc37179d84"
+  },
   "@molecule/app-feature-flag-row-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
@@ -4153,6 +4263,136 @@
       }
     ],
     "sourceSha256": "f5554efaecf8f952c3769d28dec782efa68c46bd717bb0364bfb630e4780dc51"
+  },
+  "@molecule/app-feature-transport-bar-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "transport disables skip and stop separately and exposes pressed record and loop actions"
+      }
+    ],
+    "sourceSha256": "53a07e45fdf4df014916c9a315aad6fe9635022c37344c579100708f242dc171"
+  },
+  "@molecule/app-feature-transport-bar-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "transport disables skip and stop separately and exposes pressed record and loop actions"
+      }
+    ],
+    "sourceSha256": "259853fa0852a2138716518868669fac15efcb021de4f7b3dea5cd7930f0ddbe"
+  },
+  "@molecule/app-feature-transport-bar-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "transport disables skip and stop separately and exposes pressed record and loop actions"
+      }
+    ],
+    "sourceSha256": "5dbc26f1d5a992139fb6bcaed46e77638463ba23b888d83bf6f8a55fb3135949"
+  },
+  "@molecule/app-feature-transport-bar-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "transport disables skip and stop separately and exposes pressed record and loop actions"
+      }
+    ],
+    "sourceSha256": "fa121e239e11c15aa3e521771cfe7122294c555493231542b2eb5eb0d540633c"
+  },
+  "@molecule/app-feature-transport-bar-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "transport disables skip and stop separately and exposes pressed record and loop actions"
+      }
+    ],
+    "sourceSha256": "c2f4f0797fe8390d11d08964e36d8bb271f5763f3e62a04eb228e1e90434b8c0"
+  },
+  "@molecule/app-feature-video-scrubber-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "scrubber computes bounded filmstrip ticks, stable thumbnail ties and FPS conversion"
+      },
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "scrubber snaps filmstrip and slider input to a frame and hides optional counter"
+      }
+    ],
+    "sourceSha256": "5fc3aa275f2368d1cb8733f04342f3eb51bba97f07631b498fbb48cce2544f1f"
+  },
+  "@molecule/app-feature-video-scrubber-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "scrubber computes bounded filmstrip ticks, stable thumbnail ties and FPS conversion"
+      },
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "scrubber snaps filmstrip and slider input to a frame and hides optional counter"
+      }
+    ],
+    "sourceSha256": "89e5b7cf9deb07a7c3817150da5ade7941437ec09c3a8f440e22c04b6eedcfc2"
+  },
+  "@molecule/app-feature-video-scrubber-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "scrubber computes bounded filmstrip ticks, stable thumbnail ties and FPS conversion"
+      },
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "scrubber snaps filmstrip and slider input to a frame and hides optional counter"
+      }
+    ],
+    "sourceSha256": "1fbed1ac77b27e8ea2201c9dc1f49fc0cbe1f366b294b2f2f337b0de97727520"
+  },
+  "@molecule/app-feature-video-scrubber-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "scrubber computes bounded filmstrip ticks, stable thumbnail ties and FPS conversion"
+      },
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "scrubber snaps filmstrip and slider input to a frame and hides optional counter"
+      }
+    ],
+    "sourceSha256": "ccc61b580693c32416641dfd727b23aab0f9ac1791d269cba044e54c1e0f372a"
+  },
+  "@molecule/app-feature-video-scrubber-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/transport.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "scrubber computes bounded filmstrip ticks, stable thumbnail ties and FPS conversion"
+      },
+      {
+        "path": "packages/molecule_features/test/transport_test.dart",
+        "case": "scrubber snaps filmstrip and slider input to a frame and hides optional counter"
+      }
+    ],
+    "sourceSha256": "c495441bcbff6db12ff85121b6a6d81f8e28b5b7bc8d264f9938b3187a7caa5e"
   },
   "@molecule/app-file-dropzone-angular": {
     "status": "verified",
