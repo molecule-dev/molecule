@@ -3,6 +3,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'package:intl/intl.dart' hide TextDirection;
+import 'package:intl/date_symbol_data_local.dart';
+
+import 'format.dart';
 import 'bond.dart';
 import 'languages.dart';
 export 'languages.dart';
@@ -19,7 +23,49 @@ Future<LocalePack> loadLocalePack(String locale, {AssetBundle? bundle}) async {
   );
 }
 
+class LocaleConfig {
+  const LocaleConfig(
+    this.code, {
+    this.name,
+    this.direction,
+    this.translations = const {},
+    this.loader,
+  });
+  final String code;
+  final String? name;
+  final TextDirection? direction;
+  final Dictionary translations;
+  final Future<Dictionary> Function()? loader;
+}
+
 class Translations extends ChangeNotifier {
+  final _catalog = {
+    for (final code in languageNames.keys)
+      code: LocaleConfig(code, name: languageNames[code]),
+  };
+  final _pending = <String, Future<Dictionary>>{};
+  List<LocaleConfig> get locales => List.unmodifiable(_catalog.values);
+  void addLocale(LocaleConfig config) {
+    _catalog[config.code] = config;
+    _pending.remove(config.code);
+    _overrides[config.code] = {...config.translations};
+    notifyListeners();
+  }
+
+  bool removeLocale(String code) {
+    if (_catalog.remove(code) == null) return false;
+    _pending.remove(code);
+    _overrides.remove(code);
+    notifyListeners();
+    return true;
+  }
+
+  void registerLocaleModule(Map<String, Dictionary> dictionaries) {
+    for (final entry in dictionaries.entries) {
+      addTranslations(entry.key == 'zhTW' ? 'zh-TW' : entry.key, entry.value);
+    }
+  }
+
   Translations({this.loader = loadLocalePack});
   final Future<LocalePack> Function(String) loader;
   final _content = <String, Future<Dictionary> Function(String)>{};
@@ -48,10 +94,11 @@ class Translations extends ChangeNotifier {
   String _locale = 'en';
   String get locale => _locale;
   final _overrides = <String, Dictionary>{};
-  LocalePack _packs = {};
+  LocalePack _packs = {}, _english = {};
+  Dictionary _fallback = {};
   Dictionary _current = {};
 
-  Future<void> setLocale(String tag) async {
+  Future<void> setLocale(String tag, {bool strict = false}) async {
     final revision = ++_revision;
     final parts = (tag == 'zhTW' ? 'zh-TW' : tag).toLowerCase().split(
       RegExp('[-_]'),
@@ -60,9 +107,35 @@ class Translations extends ChangeNotifier {
         parts.first == 'zh' && parts.any({'tw', 'hant', 'hk'}.contains)
         ? 'zh-TW'
         : parts.first;
-    final locale = supportedLocales.contains(requested) ? requested : 'en';
+    final code = _catalog.containsKey(tag) ? tag : requested;
+    if (strict && !_catalog.containsKey(code)) {
+      throw I18nError(
+        'i18n.error.localeNotFound',
+        values: {'locale': tag},
+        fallback: 'Locale "{{locale}}" not found',
+      );
+    }
+    final locale = _catalog.containsKey(code) ? code : 'en';
+    final lazy = _catalog[locale]?.loader;
+    if (lazy != null) {
+      final task = _pending.putIfAbsent(locale, lazy);
+      try {
+        final extra = await task;
+        if (!identical(task, _pending[locale])) return;
+        if (revision == _revision) (_overrides[locale] ??= {}).addAll(extra);
+      } catch (_) {
+        if (identical(task, _pending[locale])) _pending.remove(locale);
+        rethrow;
+      }
+    }
+    await initializeDateFormatting(locale);
     final english = await loader('en');
-    final local = locale == 'en' ? english : await loader(locale);
+    final packCode = locale == 'es-MX' ? 'es' : locale;
+    final local = packCode == 'en'
+        ? english
+        : supportedLocales.contains(packCode)
+        ? await loader(packCode)
+        : <String, Dictionary>{};
     final content = await Future.wait(
       _content.entries.map(
         (entry) async => MapEntry(entry.key, await entry.value(locale)),
@@ -72,37 +145,133 @@ class Translations extends ChangeNotifier {
     _loaded
       ..clear()
       ..addEntries(content);
-    _packs = {
-      for (final module in english.keys)
-        module: {...english[module]!, ...?local[module]},
-    };
-    _current = {for (final dict in _packs.values) ...dict};
+    _english = english;
+    _packs = local;
+    _fallback = {for (final dict in english.values) ...dict};
+    _current = {for (final dict in local.values) ...dict};
     _locale = locale;
     notifyListeners();
   }
 
-  void addTranslations(String language, Dictionary entries) {
+  String formatList(
+    List<String> items, {
+    ListStyle type = ListStyle.conjunction,
+  }) => localizedList(items, _locale, type: type);
+  String formatRelativeTime(DateTime value, {DateTime? now, TimeUnit? unit}) =>
+      relativeTime(
+        value.difference(now ?? DateTime.now()),
+        _locale,
+        unit: unit,
+      );
+  TextDirection get direction =>
+      _catalog[_locale]?.direction ??
+      (rtlLanguages.contains(_locale) ? TextDirection.rtl : TextDirection.ltr);
+  void addTranslations(
+    String language,
+    Dictionary entries, {
+    String? namespace,
+  }) {
+    _catalog.putIfAbsent(language, () => LocaleConfig(language));
+    if (namespace != null)
+      entries = {
+        for (final entry in entries.entries)
+          '$namespace.${entry.key}': entry.value,
+      };
+    if (entries.entries.every((e) => _overrides[language]?[e.key] == e.value))
+      return;
     (_overrides[language] ??= {}).addAll(entries);
     if (language == _locale) notifyListeners();
   }
 
+  String? _read(String key, String? module, String language) {
+    final fallback = language != _locale;
+    final override = _overrides[language]?[key];
+    if (override != null) return override;
+    if (module == null) return (fallback ? _fallback : _current)[key];
+    if (fallback) return _english[module]?[key];
+    return _loaded[module]?[key] ?? _packs[module]?[key];
+  }
+
+  bool exists(String key, {String? module}) =>
+      _read(key, module, _locale) != null || _read(key, module, 'en') != null;
   String translate(
     String key, {
     String? module,
     String? defaultValue,
     Map<String, Object?> values = const {},
+    num? count,
+    Dictionary pluralDefaults = const {},
+    bool skipInterpolation = false,
   }) {
+    String? lookup(String language) {
+      if (count != null) {
+        final plural =
+            _read(
+              '${key}_${getPluralForm(count, language)}',
+              module,
+              language,
+            ) ??
+            _read('${key}_other', module, language);
+        if (plural != null) return plural;
+      }
+      return _read(key, module, language);
+    }
+
     final template =
-        _overrides[_locale]?[key] ??
-        (module == null
-            ? _current[key]
-            : _loaded[module]?[key] ?? _packs[module]?[key]) ??
+        lookup(_locale) ??
+        lookup('en') ??
+        (count == null ? null : pluralDefaults[getPluralForm(count, 'en')]) ??
         defaultValue ??
         key;
-    return template.replaceAllMapped(
-      RegExp(r'\{\{\s*([^{}]+?)\s*\}\}'),
-      (m) => values.containsKey(m[1]) ? values[m[1]].toString() : m[0]!,
-    );
+    if (skipInterpolation || count == null && values.isEmpty) return template;
+    return interpolate(template, {
+      if (count != null) 'count': count,
+      ...values,
+    }, locale: _locale);
+  }
+
+  String formatNumber(
+    num value, {
+    String? currency,
+    bool percent = false,
+    int? decimals,
+  }) {
+    if (!value.isFinite) return '';
+    final format = currency != null
+        ? NumberFormat.simpleCurrency(
+            locale: numberLocale(_locale),
+            name: currency,
+          )
+        : percent
+        ? NumberFormat.percentPattern(numberLocale(_locale))
+        : NumberFormat.decimalPattern(numberLocale(_locale));
+    if (decimals != null) {
+      format.minimumFractionDigits = decimals;
+      format.maximumFractionDigits = decimals;
+    }
+    return format.format(value);
+  }
+
+  String formatDate(Object value, {String? pattern}) {
+    final date = switch (value) {
+      DateTime d => d,
+      int n when n.abs() <= 8640000000000000 =>
+        DateTime.fromMillisecondsSinceEpoch(n),
+      String s => DateTime.tryParse(s),
+      _ => null,
+    };
+    if (date == null)
+      return translate('i18n.date.invalidDate', defaultValue: 'Invalid Date');
+    return (pattern == null
+            ? DateFormat.yMd(dateLocale(_locale))
+            : DateFormat(pattern, dateLocale(_locale)))
+        .format(date);
+  }
+
+  VoidCallback onLocaleChange(ValueChanged<String> listener) {
+    void notify() => listener(locale);
+    addListener(notify);
+    return () => removeListener(notify);
   }
 }
 
@@ -114,11 +283,17 @@ Future<void> setLocale(String tag) => translations.setLocale(tag);
 String t(
   String key, {
   String? module,
+  num? count,
+  Dictionary pluralDefaults = const {},
+  bool skipInterpolation = false,
   String? defaultValue,
   Map<String, Object?> values = const {},
 }) => translations.translate(
   key,
   module: module,
+  count: count,
+  pluralDefaults: pluralDefaults,
+  skipInterpolation: skipInterpolation,
   defaultValue: defaultValue,
   values: values,
 );
@@ -136,4 +311,21 @@ Future<Dictionary?> loadLocaleModule(
     if (record != null || key == base) return record;
   }
   return supportedLocales.contains(base) ? (await loader(base))[module] : null;
+}
+
+class I18nError implements Exception {
+  const I18nError(
+    this.key, {
+    this.values = const {},
+    this.fallback,
+    this.cause,
+  });
+  final String key;
+  final Map<String, Object?> values;
+  final String? fallback;
+  final Object? cause;
+  String get message => interpolate(fallback ?? key, values);
+  String get localized => t(key, values: values, defaultValue: fallback);
+  @override
+  String toString() => message;
 }

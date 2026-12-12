@@ -184,4 +184,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('success and error notices use the current dictionary', (
+    tester,
+  ) async {
+    final language = Translations();
+    bond(i18nBond, language);
+    addTearDown(() {
+      unbond(i18nBond);
+      language.dispose();
+    });
+    var reject = false;
+    await tester.pumpWidget(
+      screen(
+        ListenableBuilder(
+          listenable: language,
+          builder: (context, _) => ui.ForgotPassword(
+            onRequest: (_) async {
+              if (reject) throw StateError('unavailable');
+            },
+          ),
+        ),
+      ),
+    );
+    await enter(tester, ['ada@example.org']);
+    await press(tester, 'Send reset link');
+    expect(find.textContaining('If an account'), findsOneWidget);
+    language.addTranslations('en', {
+      'auth.forgotPassword.success': 'Check mail',
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Check mail'), findsOneWidget);
+    reject = true;
+    await press(tester, 'Send reset link');
+    expect(find.text('Request failed'), findsOneWidget);
+    language.addTranslations('en', {'auth.error.requestFailed': 'Try again'});
+    await tester.pumpAndSettle();
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Check mail'), findsNothing);
+  });
 }

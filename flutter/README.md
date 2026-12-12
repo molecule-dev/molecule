@@ -1,6 +1,6 @@
 # Molecule Flutter
 
-Use Flutter 3.50.3 and Node 24. Run `flutter pub get` here to resolve the pub
+Use Flutter 3.50.3 and Node 24.22.3 (ICU 78.3). Run `flutter pub get` here to resolve the pub
 workspace. The app supplies implementations through typed singleton or named
 bonds. Import `package:molecule_core/molecule_core.dart` for the registry, theme
 and translation loader. Call `await setLocale(tag)` after initializing Flutter
@@ -15,6 +15,7 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze --fatal-infos --no-pub
 node scripts/sync-theme.mjs --check
 node scripts/sync-locales.mjs --check
+node scripts/sync-formats.mjs --check
 reports="$(mktemp -d)"
 for package in packages/*; do
   (cd "$package" && flutter test --no-pub --reporter json) |

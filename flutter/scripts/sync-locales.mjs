@@ -1,3 +1,4 @@
+import { LANGUAGE_DEFINITIONS } from '../../packages/app/features/i18n-default/src/languages.ts'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -41,5 +42,11 @@ sync(
       .sort()
       .map((x) => "  '" + x + "',\n")
       .join('') +
+    '};\n\nconst languageNames = {\n' +
+    LANGUAGE_DEFINITIONS.map(({ code, name }) => "  '" + code + "': '" + name + "',\n").join('') +
+    '};\n\nconst rtlLanguages = {' +
+    LANGUAGE_DEFINITIONS.filter(({ direction }) => direction === 'rtl')
+      .map(({ code }) => "'" + code + "'")
+      .join(', ') +
     '};\n',
 )

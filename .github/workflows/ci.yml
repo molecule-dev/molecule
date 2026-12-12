@@ -3033,7 +3033,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '24.22.3'
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           channel: stable
@@ -3044,6 +3044,7 @@ jobs:
       - run: flutter analyze --fatal-infos --no-pub
       - run: node scripts/sync-theme.mjs --check
       - run: node scripts/sync-locales.mjs --check
+      - run: node scripts/sync-formats.mjs --check
       - name: Test every package and match evidence to passing cases
         run: |
           set -eo pipefail

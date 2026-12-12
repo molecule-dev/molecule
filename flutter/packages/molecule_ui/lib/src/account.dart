@@ -114,8 +114,9 @@ class _AccountFormState extends State<_AccountForm> {
   final _controllers = <_Field, TextEditingController>{};
   bool _pending = false;
   bool _challenge = false;
-  String? _error;
-  String? _success;
+  Object? _error;
+  bool _success = false;
+  bool _showValidation = false;
 
   @override
   void dispose() {
@@ -131,12 +132,17 @@ class _AccountFormState extends State<_AccountForm> {
   }
 
   Future<void> _submit() async {
-    if (_pending || !_key.currentState!.validate()) return;
+    if (_pending) return;
+    if (!_key.currentState!.validate()) {
+      setState(() => _showValidation = true);
+      return;
+    }
     FocusScope.of(context).unfocus();
     setState(() {
+      _showValidation = false;
       _pending = true;
       _error = null;
-      _success = null;
+      _success = false;
     });
     try {
       final accepted = await widget.action(_read);
@@ -144,14 +150,14 @@ class _AccountFormState extends State<_AccountForm> {
       if (!accepted) {
         _challenge = true;
       } else {
-        _success = widget.success;
+        _success = true;
         for (final field in _controllers.keys) {
           if (field.secret || field == _Field.token)
             _controllers[field]!.clear();
         }
       }
     } catch (error) {
-      if (mounted) _error = widget.errorLabel(error);
+      if (mounted) _error = error;
     } finally {
       if (mounted)
         setState(() {
@@ -165,6 +171,9 @@ class _AccountFormState extends State<_AccountForm> {
     final fields = [...widget.fields, if (_challenge) _Field.token];
     return Form(
       key: _key,
+      autovalidateMode: _showValidation
+          ? AutovalidateMode.always
+          : AutovalidateMode.disabled,
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -191,9 +200,9 @@ class _AccountFormState extends State<_AccountForm> {
                 ],
                 onSubmitted: field == fields.last ? (_) => _submit() : null,
                 onChanged: (_) {
-                  if (_success != null || _error != null)
+                  if (_success || _error != null)
                     setState(() {
-                      _success = null;
+                      _success = false;
                       _error = null;
                     });
                 },
@@ -202,13 +211,13 @@ class _AccountFormState extends State<_AccountForm> {
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  _error!,
+                  widget.errorLabel(_error!),
                   style: Theme.of(context).textTheme.bodyMedium
                       ?.copyWith(color: Theme.of(context).colorScheme.error),
                 ),
               ),
-            if (_success != null)
-              Semantics(liveRegion: true, child: Text(_success!)),
+            if (_success && widget.success != null)
+              Semantics(liveRegion: true, child: Text(widget.success!)),
             Button(label: widget.submit, onPressed: _submit, busy: _pending),
           ],
         ),
