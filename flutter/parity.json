@@ -3090,7 +3090,30 @@
       "source": "packages/app/features/client-search-angular",
       "sourceSha256": "7c42793870547941383e8b5e73d32df2024c2d0e5c0c1538ac7702d2e828fad2",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/search_session.dart",
+        "packages/molecule_providers/lib/src/search.dart",
+        "packages/molecule_providers/lib/src/search_query.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search session mirrors filters and preserves fresh input across delayed restoration"
+        },
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search session restores only valid recent saved queries"
+        },
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search session discards obsolete responses, prioritizes complete hits and deduplicates related results"
+        },
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search dialog supports examples, highlights, keyboard navigation, activation and escape"
+        }
+      ]
     },
     "@molecule/app-client-search-minisearch": {
       "group": "bonds",
@@ -3126,28 +3149,120 @@
       "source": "packages/app/features/client-search-react",
       "sourceSha256": "3a8b36605d663752f498b07a35e6ad67dd24ac9f26a68ba77dd9f087f78d76b7",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/search_session.dart",
+        "packages/molecule_providers/lib/src/search.dart",
+        "packages/molecule_providers/lib/src/search_query.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search session mirrors filters and preserves fresh input across delayed restoration"
+        },
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search session restores only valid recent saved queries"
+        },
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search session discards obsolete responses, prioritizes complete hits and deduplicates related results"
+        },
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search dialog supports examples, highlights, keyboard navigation, activation and escape"
+        }
+      ]
     },
     "@molecule/app-client-search-solid": {
       "group": "features",
       "source": "packages/app/features/client-search-solid",
       "sourceSha256": "945426d25fb78491d7acf0fcc0b656245949002c971b13319c0082c888658078",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/search_session.dart",
+        "packages/molecule_providers/lib/src/search.dart",
+        "packages/molecule_providers/lib/src/search_query.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search session mirrors filters and preserves fresh input across delayed restoration"
+        },
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search session restores only valid recent saved queries"
+        },
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search session discards obsolete responses, prioritizes complete hits and deduplicates related results"
+        },
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search dialog supports examples, highlights, keyboard navigation, activation and escape"
+        }
+      ]
     },
     "@molecule/app-client-search-svelte": {
       "group": "features",
       "source": "packages/app/features/client-search-svelte",
       "sourceSha256": "c25676c337a93545fe759821d876a12381baa9bea4b02a765b71e4936cd0139b",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/search_session.dart",
+        "packages/molecule_providers/lib/src/search.dart",
+        "packages/molecule_providers/lib/src/search_query.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search session mirrors filters and preserves fresh input across delayed restoration"
+        },
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search session restores only valid recent saved queries"
+        },
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search session discards obsolete responses, prioritizes complete hits and deduplicates related results"
+        },
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search dialog supports examples, highlights, keyboard navigation, activation and escape"
+        }
+      ]
     },
     "@molecule/app-client-search-vue": {
       "group": "features",
       "source": "packages/app/features/client-search-vue",
       "sourceSha256": "541dd9ef2403823ceb3e90598d9c58b0a143cd6bbe37bd061d53e568b7b1a939",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/search_session.dart",
+        "packages/molecule_providers/lib/src/search.dart",
+        "packages/molecule_providers/lib/src/search_query.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search session mirrors filters and preserves fresh input across delayed restoration"
+        },
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search session restores only valid recent saved queries"
+        },
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search session discards obsolete responses, prioritizes complete hits and deduplicates related results"
+        },
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search dialog supports examples, highlights, keyboard navigation, activation and escape"
+        }
+      ]
     },
     "@molecule/app-clipboard": {
       "group": "native",
@@ -5522,35 +5637,90 @@
       "source": "packages/app/features/faceted-search-angular",
       "sourceSha256": "678de8d96928dc17df44372710901d02b9019eac5992ccf66d5054915fa62f79",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/autocomplete.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "faceted search composes active pills, dismissible menus and controlled segments"
+        },
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "faceted search pins its controls below a header while results scroll"
+        }
+      ]
     },
     "@molecule/app-faceted-search-react": {
       "group": "features",
       "source": "packages/app/features/faceted-search-react",
       "sourceSha256": "ce4bda8b1777e281441323f6883dcfb35306a66755f2aee8eae1adeaf21635c8",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/autocomplete.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "faceted search composes active pills, dismissible menus and controlled segments"
+        },
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "faceted search pins its controls below a header while results scroll"
+        }
+      ]
     },
     "@molecule/app-faceted-search-solid": {
       "group": "features",
       "source": "packages/app/features/faceted-search-solid",
       "sourceSha256": "17aefb21407520659c67dc26d45989bea253b979b43475edf04617bb14eabfe4",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/autocomplete.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "faceted search composes active pills, dismissible menus and controlled segments"
+        },
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "faceted search pins its controls below a header while results scroll"
+        }
+      ]
     },
     "@molecule/app-faceted-search-svelte": {
       "group": "features",
       "source": "packages/app/features/faceted-search-svelte",
       "sourceSha256": "a27483b42896125e3e79d5a04e19847f3de951d2eb1b9035d5e600f4ac7bae65",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/autocomplete.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "faceted search composes active pills, dismissible menus and controlled segments"
+        },
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "faceted search pins its controls below a header while results scroll"
+        }
+      ]
     },
     "@molecule/app-faceted-search-vue": {
       "group": "features",
       "source": "packages/app/features/faceted-search-vue",
       "sourceSha256": "df97ea44b47f2c1d5c00535cda4dd49155e452d09933e5e1077c125f732cde4e",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/autocomplete.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "faceted search composes active pills, dismissible menus and controlled segments"
+        },
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "faceted search pins its controls below a header while results scroll"
+        }
+      ]
     },
     "@molecule/app-feature-animation-canvas-angular": {
       "group": "features",
@@ -16786,70 +16956,160 @@
       "source": "packages/app/features/search-autocomplete-angular",
       "sourceSha256": "10ceda2ee28fd88d035f492fbdeafb40e65d0560bb25fb97f5eee50c472fe40f",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/autocomplete.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "autocomplete debounces, ignores late success and failure and clears short queries"
+        },
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "autocomplete wraps keyboard selection, handles Escape, controlled shrink and pointer choice"
+        }
+      ]
     },
     "@molecule/app-search-autocomplete-react": {
       "group": "features",
       "source": "packages/app/features/search-autocomplete-react",
       "sourceSha256": "fff44c5a819f7a2fb4447e7a950f8dce4bd8d1bddfb6b4fb8deca83c0d5d9cfb",
       "version": "4.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/autocomplete.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "autocomplete debounces, ignores late success and failure and clears short queries"
+        },
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "autocomplete wraps keyboard selection, handles Escape, controlled shrink and pointer choice"
+        }
+      ]
     },
     "@molecule/app-search-autocomplete-solid": {
       "group": "features",
       "source": "packages/app/features/search-autocomplete-solid",
       "sourceSha256": "b401dbce07ff021e6ef4c40d1ccd36f50b04ca6793c4f3530b1527c5a47958c2",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/autocomplete.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "autocomplete debounces, ignores late success and failure and clears short queries"
+        },
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "autocomplete wraps keyboard selection, handles Escape, controlled shrink and pointer choice"
+        }
+      ]
     },
     "@molecule/app-search-autocomplete-svelte": {
       "group": "features",
       "source": "packages/app/features/search-autocomplete-svelte",
       "sourceSha256": "d538a8836d7a668d5e37d1d71950355ea1122091d0cb27abe09d83e39037f26c",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/autocomplete.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "autocomplete debounces, ignores late success and failure and clears short queries"
+        },
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "autocomplete wraps keyboard selection, handles Escape, controlled shrink and pointer choice"
+        }
+      ]
     },
     "@molecule/app-search-autocomplete-vue": {
       "group": "features",
       "source": "packages/app/features/search-autocomplete-vue",
       "sourceSha256": "375397aee503d02c4d2f7a7b7824a3b48ae8aa7f3d8f56c289e52ba886b9b777",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/autocomplete.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "autocomplete debounces, ignores late success and failure and clears short queries"
+        },
+        {
+          "path": "packages/molecule_providers/test/autocomplete_test.dart",
+          "case": "autocomplete wraps keyboard selection, handles Escape, controlled shrink and pointer choice"
+        }
+      ]
     },
     "@molecule/app-search-ui-angular": {
       "group": "features",
       "source": "packages/app/features/search-ui-angular",
       "sourceSha256": "dcae3093c7ac060d95068872a3c6369a5b85d9ff8264d64194254d448f0b44e1",
       "version": "1.4.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_providers/lib/src/search_session.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search dialog supports examples, highlights, keyboard navigation, activation and escape"
+        }
+      ]
     },
     "@molecule/app-search-ui-react": {
       "group": "features",
       "source": "packages/app/features/search-ui-react",
       "sourceSha256": "9dd550bbaf82b794334e1299da4a827b0c9def86d2e49dd926bbb8908c692d1d",
       "version": "5.0.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_providers/lib/src/search_session.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search dialog supports examples, highlights, keyboard navigation, activation and escape"
+        }
+      ]
     },
     "@molecule/app-search-ui-solid": {
       "group": "features",
       "source": "packages/app/features/search-ui-solid",
       "sourceSha256": "7c26bc5e79e6005b6f4f75027840cd239f7c2ebd66a1fa9142e7d080246a8c2a",
       "version": "1.3.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_providers/lib/src/search_session.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search dialog supports examples, highlights, keyboard navigation, activation and escape"
+        }
+      ]
     },
     "@molecule/app-search-ui-svelte": {
       "group": "features",
       "source": "packages/app/features/search-ui-svelte",
       "sourceSha256": "0942fc779bb2b7ff70b0e6dacb8b0e2b53c881a96131dfc133228308d43270c7",
       "version": "1.3.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_providers/lib/src/search_session.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search dialog supports examples, highlights, keyboard navigation, activation and escape"
+        }
+      ]
     },
     "@molecule/app-search-ui-vue": {
       "group": "features",
       "source": "packages/app/features/search-ui-vue",
       "sourceSha256": "f835ab9bb99db0095b6b9ac259f71acf76efc3e37dece6126ea5c482090e90fe",
       "version": "1.3.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_providers/lib/src/search_session.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/search_session_test.dart",
+          "case": "search dialog supports examples, highlights, keyboard navigation, activation and escape"
+        }
+      ]
     },
     "@molecule/app-secret-row-angular": {
       "group": "features",

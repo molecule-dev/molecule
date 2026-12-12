@@ -23,3 +23,5 @@ export 'src/analytics_listener.dart';
 export 'src/query_widgets.dart';
 export 'src/notification_views.dart';
 export 'src/status_dashboard.dart';
+export 'src/autocomplete.dart';
+export 'src/search_session.dart';
