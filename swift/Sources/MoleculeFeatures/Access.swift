@@ -708,9 +708,11 @@ public struct ManagedFeature: Sendable {
     }
     public var body: some View {
       HStack(spacing: theme.spacing) {
-        Rectangle().fill(theme.color("border")).frame(height: theme.spacingScale["xs"])
+        Rectangle().fill(theme.color("border")).frame(
+          height: theme.spacingScale["xs"] ?? theme.spacing)
         Text(label).font(theme.captionFont)
-        Rectangle().fill(theme.color("border")).frame(height: theme.spacingScale["xs"])
+        Rectangle().fill(theme.color("border")).frame(
+          height: theme.spacingScale["xs"] ?? theme.spacing)
       }
     }
   }

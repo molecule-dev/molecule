@@ -335,7 +335,7 @@ public struct HabitStreak: Sendable {
             Text(String(total) + " " + t("habit.total", defaultValue: "total"))
           }
         }
-        HStack(spacing: theme.spacingScale["xs"]) {
+        HStack(spacing: theme.spacingScale["xs"] ?? theme.spacing) {
           ForEach(streak.days.indices, id: \.self) { i in
             let day = streak.days[i]
             let label = day.date + ": " + String(day.count)
@@ -365,7 +365,9 @@ public struct HabitStreak: Sendable {
       GeometryReader { proxy in
         Rectangle().fill(theme.color(color)).frame(width: proxy.size.width * progress.fraction)
       }
-      .frame(height: thickness ?? theme.spacingScale["xs"]).accessibilityElement(children: .ignore)
+      .frame(height: thickness ?? theme.spacingScale["xs"] ?? theme.spacing).accessibilityElement(
+        children: .ignore
+      )
       .accessibilityLabel(Text(t("readingProgressBar.label", defaultValue: "Reading progress")))
       .accessibilityValue(Text(progress.fraction, format: .percent)).accessibilityIdentifier(id)
     }

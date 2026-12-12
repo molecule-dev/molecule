@@ -2,6 +2,7 @@ import Foundation
 
 /// A keyboard command scoped to the focused view. Handlers never receive unrelated keystrokes.
 public struct Shortcut: Sendable {
+  let identity = UUID()
   public let keys: [String]
   public let description: String?
   public let scope: String

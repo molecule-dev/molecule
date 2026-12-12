@@ -132,6 +132,10 @@ public actor QueryCache<Value: Sendable> {
     cache[key] = (result, .now.advanced(by: ttl))
     return result
   }
+  public func store(_ value: Value, for key: Key, ttl: Duration) {
+    pending.removeValue(forKey: key)?.task.cancel()
+    cache[key] = (value, .now.advanced(by: ttl))
+  }
   public func invalidate(prefix: Key = []) {
     cache = cache.filter { !$0.key.starts(with: prefix) }
     for (key, job) in pending where key.starts(with: prefix) {

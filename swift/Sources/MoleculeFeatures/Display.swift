@@ -830,7 +830,7 @@ public struct Announcement: Sendable {
         TextField(editor.label(translations), text: $editor.draft).onSubmit { save() }
       } else {
         TextEditor(text: $editor.draft)
-          .frame(minHeight: theme.spacingScale["xxxl"])
+          .frame(minHeight: theme.spacingScale["xxxl"] ?? theme.spacing)
           .onKeyPress(.return, phases: .down) { press in
             let action = editor.action(
               for: "Enter", command: press.modifiers.contains(.command),
