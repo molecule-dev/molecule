@@ -2,6 +2,7 @@
 
 require 'json'
 require_relative 'queue/memory'
+require_relative 'queue/rabbit'
 require 'securerandom'
 
 module Molecule
@@ -30,22 +31,6 @@ module Molecule
       def publish(queue, data) = @client.rpush("molecule:ruby:queue:#{queue}", data)
       def pop(queue) = @client.lpop("molecule:ruby:queue:#{queue}")
       def close = @client.close
-    end
-
-    # Persistent messages in durable named AMQP queues.
-    class RabbitQueue < MessageQueue
-      def initialize(url: ENV.fetch('RABBITMQ_URL'))
-        require 'bunny'
-        super()
-        uri = URI(url)
-        uri.path = '/%2F' if ['', '/'].include?(uri.path)
-        @connection = Bunny.new(uri.to_s).start
-        @channel = @connection.create_channel
-      end
-
-      def publish(queue, data) = @channel.queue(queue, durable: true).publish(data, persistent: true)
-      def pop(queue) = @channel.queue(queue, durable: true).pop.last
-      def close = @connection.close
     end
   end
 end

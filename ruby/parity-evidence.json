@@ -1646,5 +1646,29 @@
         "case": "QueueContractTest#test_subscription"
       }
     ]
+  },
+  "@molecule/api-queue-rabbitmq": {
+    "status": "partial",
+    "implementation": [
+      "lib/molecule/providers/queue/rabbit.rb",
+      "lib/molecule/providers/queue/delivery.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/rabbit_test.rb",
+        "case": "RabbitTest#test_bidirectional"
+      },
+      {
+        "mode": "local-live",
+        "path": "test/live/rabbit_test.rb",
+        "case": "RabbitTest#test_redelivery"
+      },
+      {
+        "mode": "local-live",
+        "path": "test/live/rabbit_test.rb",
+        "case": "RabbitTest#test_subscribe"
+      }
+    ]
   }
 }

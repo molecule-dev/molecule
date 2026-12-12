@@ -2195,7 +2195,7 @@
       "@molecule/api-queue",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-queue-redis": {
     "group": "bonds",
