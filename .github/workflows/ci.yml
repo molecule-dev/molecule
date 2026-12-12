@@ -42,6 +42,32 @@ env:
   ONNXRUNTIME_NODE_INSTALL: skip
 
 jobs:
+  java-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Install published reference packages and formatting tools
+        run: |
+          npm ci --prefix java/reference --ignore-scripts --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/format" --ignore-scripts --no-audit --no-fund prettier@3.9.10 prettier-plugin-svelte@4.1.1
+          ln -s "$RUNNER_TEMP/format/node_modules" node_modules
+      - name: Check Java catalogs, parity evidence and formatting
+        run: |
+          python3 java/scripts/parity.py --check
+          for script in java/scripts/*.mjs; do node "$script" --check; done
+          node_modules/.bin/prettier --check 'java/**/*.{json,mjs,md}'
+      - name: Run Spotless, strict compilation and JUnit contracts against npm
+        working-directory: java
+        run: ./mvnw -B clean verify
+
   changes:
     runs-on: ubuntu-latest
     outputs:

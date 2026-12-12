@@ -1,0 +1,950 @@
+{
+  "af": {
+    "export": "af",
+    "messages": {
+      "payment.plan.free.title": "Gratis",
+      "payment.plan.free.description": "Sekere kenmerke is beperk. Gradeer jou plan op om premium-kenmerke te ontsluit.",
+      "payment.plan.free.shortDescription": "Beperkte kenmerke en gebruik.",
+      "payment.plan.monthly.title": "Maandeliks",
+      "payment.plan.yearly.title": "Jaarliks",
+      "payment.plan.premium.description": "Premium-kenmerke en onbeperkte gebruik.",
+      "payment.plan.yearly.highlightedDescription": "Kry elke jaar een maand gratis."
+    }
+  },
+  "am": {
+    "export": "am",
+    "messages": {
+      "payment.plan.free.title": "ነፃ",
+      "payment.plan.free.description": "አንዳንድ ባህሪያት ውስን ናቸው። የፕሪሚየም ባህሪያትን ለመክፈት ዕቅድዎን ያሻሽሉ።",
+      "payment.plan.free.shortDescription": "ውስን ባህሪያት እና አጠቃቀም።",
+      "payment.plan.monthly.title": "ወርሃዊ",
+      "payment.plan.yearly.title": "ዓመታዊ",
+      "payment.plan.premium.description": "የፕሪሚየም ባህሪያት እና ያልተገደበ አጠቃቀም።",
+      "payment.plan.yearly.highlightedDescription": "በየዓመቱ አንድ ወር ነፃ ያግኙ።"
+    }
+  },
+  "ar": {
+    "export": "ar",
+    "messages": {
+      "payment.plan.free.title": "مجاني",
+      "payment.plan.free.description": "بعض الميزات محدودة. قم بترقية خطتك لفتح الميزات المميزة.",
+      "payment.plan.free.shortDescription": "ميزات واستخدام محدود.",
+      "payment.plan.monthly.title": "شهري",
+      "payment.plan.yearly.title": "سنوي",
+      "payment.plan.premium.description": "ميزات مميزة واستخدام غير محدود.",
+      "payment.plan.yearly.highlightedDescription": "احصل على شهر مجاني كل سنة."
+    }
+  },
+  "az": {
+    "export": "az",
+    "messages": {
+      "payment.plan.free.title": "Pulsuz",
+      "payment.plan.free.description": "Bəzi funksiyalar məhduddur. Premium funksiyaları açmaq üçün planınızı yüksəldin.",
+      "payment.plan.free.shortDescription": "Məhdud funksiyalar və istifadə.",
+      "payment.plan.monthly.title": "Aylıq",
+      "payment.plan.yearly.title": "İllik",
+      "payment.plan.premium.description": "Premium funksiyalar və limitsiz istifadə.",
+      "payment.plan.yearly.highlightedDescription": "Hər il bir ay pulsuz əldə edin."
+    }
+  },
+  "be": {
+    "export": "be",
+    "messages": {
+      "payment.plan.free.title": "Бясплатны",
+      "payment.plan.free.description": "Некаторыя функцыі абмежаваны. Абнавіце план, каб разблакіраваць прэміум-функцыі.",
+      "payment.plan.free.shortDescription": "Абмежаваныя функцыі і выкарыстанне.",
+      "payment.plan.monthly.title": "Штомесяц",
+      "payment.plan.yearly.title": "Штогод",
+      "payment.plan.premium.description": "Прэміум-функцыі і неабмежаванае выкарыстанне.",
+      "payment.plan.yearly.highlightedDescription": "Атрымайце адзін месяц бясплатна кожны год."
+    }
+  },
+  "bg": {
+    "export": "bg",
+    "messages": {
+      "payment.plan.free.title": "Безплатен",
+      "payment.plan.free.description": "Някои функции са ограничени. Надградете плана си, за да отключите премиум функции.",
+      "payment.plan.free.shortDescription": "Ограничени функции и употреба.",
+      "payment.plan.monthly.title": "Месечен",
+      "payment.plan.yearly.title": "Годишен",
+      "payment.plan.premium.description": "Премиум функции и неограничена употреба.",
+      "payment.plan.yearly.highlightedDescription": "Получете един месец безплатно всяка година."
+    }
+  },
+  "bn": {
+    "export": "bn",
+    "messages": {
+      "payment.plan.free.title": "বিনামূল্যে",
+      "payment.plan.free.description": "কিছু বৈশিষ্ট্য সীমিত। প্রিমিয়াম বৈশিষ্ট্য আনলক করতে আপনার প্ল্যান আপগ্রেড করুন।",
+      "payment.plan.free.shortDescription": "সীমিত বৈশিষ্ট্য এবং ব্যবহার।",
+      "payment.plan.monthly.title": "মাসিক",
+      "payment.plan.yearly.title": "বার্ষিক",
+      "payment.plan.premium.description": "প্রিমিয়াম বৈশিষ্ট্য এবং সীমাহীন ব্যবহার।",
+      "payment.plan.yearly.highlightedDescription": "প্রতি বছর এক মাস বিনামূল্যে পান।"
+    }
+  },
+  "bs": {
+    "export": "bs",
+    "messages": {
+      "payment.plan.free.title": "Besplatno",
+      "payment.plan.free.description": "Određene funkcije su ograničene. Nadogradite plan da otključate premium funkcije.",
+      "payment.plan.free.shortDescription": "Ograničene funkcije i korištenje.",
+      "payment.plan.monthly.title": "Mjesečno",
+      "payment.plan.yearly.title": "Godišnje",
+      "payment.plan.premium.description": "Premium funkcije i neograničeno korištenje.",
+      "payment.plan.yearly.highlightedDescription": "Dobijte jedan mjesec besplatno svake godine."
+    }
+  },
+  "ca": {
+    "export": "ca",
+    "messages": {
+      "payment.plan.free.title": "Gratuït",
+      "payment.plan.free.description": "Algunes funcions són limitades. Actualitzeu el vostre pla per desbloquejar les funcions premium.",
+      "payment.plan.free.shortDescription": "Funcions i ús limitats.",
+      "payment.plan.monthly.title": "Mensual",
+      "payment.plan.yearly.title": "Anual",
+      "payment.plan.premium.description": "Funcions premium i ús il·limitat.",
+      "payment.plan.yearly.highlightedDescription": "Obteniu un mes gratuït cada any."
+    }
+  },
+  "cs": {
+    "export": "cs",
+    "messages": {
+      "payment.plan.free.title": "Zdarma",
+      "payment.plan.free.description": "Některé funkce jsou omezené. Upgradujte svůj plán pro odemknutí prémiových funkcí.",
+      "payment.plan.free.shortDescription": "Omezené funkce a využití.",
+      "payment.plan.monthly.title": "Měsíční",
+      "payment.plan.yearly.title": "Roční",
+      "payment.plan.premium.description": "Prémiové funkce a neomezené využití.",
+      "payment.plan.yearly.highlightedDescription": "Získejte jeden měsíc zdarma každý rok."
+    }
+  },
+  "cy": {
+    "export": "cy",
+    "messages": {
+      "payment.plan.free.title": "Am Ddim",
+      "payment.plan.free.description": "Mae rhai nodweddion yn gyfyngedig. Uwchraddiwch eich cynllun i ddatgloi nodweddion premiwm.",
+      "payment.plan.free.shortDescription": "Nodweddion a defnydd cyfyngedig.",
+      "payment.plan.monthly.title": "Misol",
+      "payment.plan.yearly.title": "Blynyddol",
+      "payment.plan.premium.description": "Nodweddion premiwm a defnydd diderfyn.",
+      "payment.plan.yearly.highlightedDescription": "Cael un mis am ddim, bob blwyddyn."
+    }
+  },
+  "da": {
+    "export": "da",
+    "messages": {
+      "payment.plan.free.title": "Gratis",
+      "payment.plan.free.description": "Visse funktioner er begrænsede. Opgrader din plan for at låse op for premium-funktioner.",
+      "payment.plan.free.shortDescription": "Begrænsede funktioner og forbrug.",
+      "payment.plan.monthly.title": "Månedlig",
+      "payment.plan.yearly.title": "Årlig",
+      "payment.plan.premium.description": "Premium-funktioner og ubegrænset forbrug.",
+      "payment.plan.yearly.highlightedDescription": "Få en måned gratis hvert år."
+    }
+  },
+  "de": {
+    "export": "de",
+    "messages": {
+      "payment.plan.free.title": "Kostenlos",
+      "payment.plan.free.description": "Bestimmte Funktionen sind eingeschränkt. Aktualisieren Sie Ihren Tarif, um Premium-Funktionen freizuschalten.",
+      "payment.plan.free.shortDescription": "Eingeschränkte Funktionen und Nutzung.",
+      "payment.plan.monthly.title": "Monatlich",
+      "payment.plan.yearly.title": "Jährlich",
+      "payment.plan.premium.description": "Premium-Funktionen und unbegrenzte Nutzung.",
+      "payment.plan.yearly.highlightedDescription": "Erhalten Sie jeden Jahr einen Monat kostenlos."
+    }
+  },
+  "el": {
+    "export": "el",
+    "messages": {
+      "payment.plan.free.title": "Δωρεάν",
+      "payment.plan.free.description": "Ορισμένες δυνατότητες είναι περιορισμένες. Αναβαθμίστε το πλάνο σας για να ξεκλειδώσετε premium δυνατότητες.",
+      "payment.plan.free.shortDescription": "Περιορισμένες δυνατότητες και χρήση.",
+      "payment.plan.monthly.title": "Μηνιαίο",
+      "payment.plan.yearly.title": "Ετήσιο",
+      "payment.plan.premium.description": "Premium δυνατότητες και απεριόριστη χρήση.",
+      "payment.plan.yearly.highlightedDescription": "Κερδίστε ένα μήνα δωρεάν, κάθε χρόνο."
+    }
+  },
+  "en": {
+    "export": "en",
+    "messages": {
+      "payment.plan.free.title": "Free",
+      "payment.plan.free.description": "Certain features are limited. Upgrade your plan to unlock premium features.",
+      "payment.plan.free.shortDescription": "Limited features and usage.",
+      "payment.plan.monthly.title": "Monthly",
+      "payment.plan.yearly.title": "Yearly",
+      "payment.plan.premium.description": "Premium features and unlimited usage.",
+      "payment.plan.yearly.highlightedDescription": "Get one month free, every year."
+    }
+  },
+  "es": {
+    "export": "es",
+    "messages": {
+      "payment.plan.free.title": "Gratuito",
+      "payment.plan.free.description": "Algunas funciones son limitadas. Actualice su plan para desbloquear las funciones premium.",
+      "payment.plan.free.shortDescription": "Funciones y uso limitados.",
+      "payment.plan.monthly.title": "Mensual",
+      "payment.plan.yearly.title": "Anual",
+      "payment.plan.premium.description": "Funciones premium y uso ilimitado.",
+      "payment.plan.yearly.highlightedDescription": "Obtenga un mes gratis cada año."
+    }
+  },
+  "et": {
+    "export": "et",
+    "messages": {
+      "payment.plan.free.title": "Tasuta",
+      "payment.plan.free.description": "Teatud funktsioonid on piiratud. Uuendage oma plaani premium-funktsioonide avamiseks.",
+      "payment.plan.free.shortDescription": "Piiratud funktsioonid ja kasutus.",
+      "payment.plan.monthly.title": "Kuutasu",
+      "payment.plan.yearly.title": "Aastatasu",
+      "payment.plan.premium.description": "Premium-funktsioonid ja piiramatu kasutus.",
+      "payment.plan.yearly.highlightedDescription": "Saate ühe kuu tasuta igal aastal."
+    }
+  },
+  "eu": {
+    "export": "eu",
+    "messages": {
+      "payment.plan.free.title": "Doakoa",
+      "payment.plan.free.description": "Eginbide batzuk mugatuak dira. Eguneratu zure plana premium eginbideak desblokeatzeko.",
+      "payment.plan.free.shortDescription": "Eginbide eta erabilera mugatuak.",
+      "payment.plan.monthly.title": "Hilabetekoa",
+      "payment.plan.yearly.title": "Urtekoa",
+      "payment.plan.premium.description": "Premium eginbideak eta erabilera mugagabea.",
+      "payment.plan.yearly.highlightedDescription": "Lortu hilabete bat doan urtero."
+    }
+  },
+  "fa": {
+    "export": "fa",
+    "messages": {
+      "payment.plan.free.title": "رایگان",
+      "payment.plan.free.description": "برخی ویژگی‌ها محدود هستند. برای باز کردن ویژگی‌های ویژه، طرح خود را ارتقا دهید.",
+      "payment.plan.free.shortDescription": "ویژگی‌ها و استفاده محدود.",
+      "payment.plan.monthly.title": "ماهانه",
+      "payment.plan.yearly.title": "سالانه",
+      "payment.plan.premium.description": "ویژگی‌های ویژه و استفاده نامحدود.",
+      "payment.plan.yearly.highlightedDescription": "هر سال یک ماه رایگان دریافت کنید."
+    }
+  },
+  "fi": {
+    "export": "fi",
+    "messages": {
+      "payment.plan.free.title": "Ilmainen",
+      "payment.plan.free.description": "Tietyt ominaisuudet ovat rajoitettuja. Päivitä pakettisi avataksesi premium-ominaisuudet.",
+      "payment.plan.free.shortDescription": "Rajoitetut ominaisuudet ja käyttö.",
+      "payment.plan.monthly.title": "Kuukausittainen",
+      "payment.plan.yearly.title": "Vuosittainen",
+      "payment.plan.premium.description": "Premium-ominaisuudet ja rajoittamaton käyttö.",
+      "payment.plan.yearly.highlightedDescription": "Saat yhden kuukauden ilmaiseksi joka vuosi."
+    }
+  },
+  "fil": {
+    "export": "fil",
+    "messages": {
+      "payment.plan.free.title": "Libre",
+      "payment.plan.free.description": "Limitado ang ilang features. I-upgrade ang iyong plan para ma-unlock ang mga premium features.",
+      "payment.plan.free.shortDescription": "Limitadong features at paggamit.",
+      "payment.plan.monthly.title": "Buwan-buwan",
+      "payment.plan.yearly.title": "Taun-taon",
+      "payment.plan.premium.description": "Premium features at walang limitasyong paggamit.",
+      "payment.plan.yearly.highlightedDescription": "Libreng isang buwan, bawat taon."
+    }
+  },
+  "fr": {
+    "export": "fr",
+    "messages": {
+      "payment.plan.free.title": "Gratuit",
+      "payment.plan.free.description": "Certaines fonctionnalités sont limitées. Mettez à niveau votre plan pour débloquer les fonctionnalités premium.",
+      "payment.plan.free.shortDescription": "Fonctionnalités et utilisation limitées.",
+      "payment.plan.monthly.title": "Mensuel",
+      "payment.plan.yearly.title": "Annuel",
+      "payment.plan.premium.description": "Fonctionnalités premium et utilisation illimitée.",
+      "payment.plan.yearly.highlightedDescription": "Obtenez un mois gratuit chaque année."
+    }
+  },
+  "ga": {
+    "export": "ga",
+    "messages": {
+      "payment.plan.free.title": "Saor in Aisce",
+      "payment.plan.free.description": "Tá gnéithe áirithe teoranta. Uasghrádaigh do phlean chun gnéithe préimhe a dhíghlasáil.",
+      "payment.plan.free.shortDescription": "Gnéithe agus úsáid theoranta.",
+      "payment.plan.monthly.title": "Míosúil",
+      "payment.plan.yearly.title": "Bliantúil",
+      "payment.plan.premium.description": "Gnéithe préimhe agus úsáid neamhtheoranta.",
+      "payment.plan.yearly.highlightedDescription": "Faigh mí amháin saor in aisce, gach bliain."
+    }
+  },
+  "gl": {
+    "export": "gl",
+    "messages": {
+      "payment.plan.free.title": "Gratuíto",
+      "payment.plan.free.description": "Algunhas funcións son limitadas. Actualice o seu plan para desbloquear as funcións premium.",
+      "payment.plan.free.shortDescription": "Funcións e uso limitados.",
+      "payment.plan.monthly.title": "Mensual",
+      "payment.plan.yearly.title": "Anual",
+      "payment.plan.premium.description": "Funcións premium e uso ilimitado.",
+      "payment.plan.yearly.highlightedDescription": "Obteña un mes gratis cada ano."
+    }
+  },
+  "gu": {
+    "export": "gu",
+    "messages": {
+      "payment.plan.free.title": "મફત",
+      "payment.plan.free.description": "કેટલીક સુવિધાઓ મર્યાદિત છે. પ્રીમિયમ સુવિધાઓ અનલૉક કરવા તમારો પ્લાન અપગ્રેડ કરો.",
+      "payment.plan.free.shortDescription": "મર્યાદિત સુવિધાઓ અને ઉપયોગ.",
+      "payment.plan.monthly.title": "માસિક",
+      "payment.plan.yearly.title": "વાર્ષિક",
+      "payment.plan.premium.description": "પ્રીમિયમ સુવિધાઓ અને અમર્યાદિત ઉપયોગ.",
+      "payment.plan.yearly.highlightedDescription": "દર વર્ષે એક મહિનો મફત મેળવો."
+    }
+  },
+  "ha": {
+    "export": "ha",
+    "messages": {
+      "payment.plan.free.title": "Kyauta",
+      "payment.plan.free.description": "Wasu fasaloli suna da iyaka. Haɓaka shirinku don buɗe fasalolin premium.",
+      "payment.plan.free.shortDescription": "Fasaloli da amfani masu iyaka.",
+      "payment.plan.monthly.title": "Na wata-wata",
+      "payment.plan.yearly.title": "Na shekara-shekara",
+      "payment.plan.premium.description": "Fasalolin premium da amfani marar iyaka.",
+      "payment.plan.yearly.highlightedDescription": "Samu wata ɗaya kyauta, kowace shekara."
+    }
+  },
+  "he": {
+    "export": "he",
+    "messages": {
+      "payment.plan.free.title": "חינם",
+      "payment.plan.free.description": "חלק מהתכונות מוגבלות. שדרג את התוכנית שלך כדי לפתוח תכונות פרימיום.",
+      "payment.plan.free.shortDescription": "תכונות ושימוש מוגבלים.",
+      "payment.plan.monthly.title": "חודשי",
+      "payment.plan.yearly.title": "שנתי",
+      "payment.plan.premium.description": "תכונות פרימיום ושימוש ללא הגבלה.",
+      "payment.plan.yearly.highlightedDescription": "קבל חודש חינם בכל שנה."
+    }
+  },
+  "hi": {
+    "export": "hi",
+    "messages": {
+      "payment.plan.free.title": "मुफ़्त",
+      "payment.plan.free.description": "कुछ सुविधाएँ सीमित हैं। प्रीमियम सुविधाएँ अनलॉक करने के लिए अपना प्लान अपग्रेड करें।",
+      "payment.plan.free.shortDescription": "सीमित सुविधाएँ और उपयोग।",
+      "payment.plan.monthly.title": "मासिक",
+      "payment.plan.yearly.title": "वार्षिक",
+      "payment.plan.premium.description": "प्रीमियम सुविधाएँ और असीमित उपयोग।",
+      "payment.plan.yearly.highlightedDescription": "हर साल एक महीना मुफ़्त पाएँ।"
+    }
+  },
+  "hr": {
+    "export": "hr",
+    "messages": {
+      "payment.plan.free.title": "Besplatno",
+      "payment.plan.free.description": "Određene značajke su ograničene. Nadogradite plan za otključavanje premium značajki.",
+      "payment.plan.free.shortDescription": "Ograničene značajke i korištenje.",
+      "payment.plan.monthly.title": "Mjesečno",
+      "payment.plan.yearly.title": "Godišnje",
+      "payment.plan.premium.description": "Premium značajke i neograničeno korištenje.",
+      "payment.plan.yearly.highlightedDescription": "Dobijte jedan mjesec besplatno svake godine."
+    }
+  },
+  "hu": {
+    "export": "hu",
+    "messages": {
+      "payment.plan.free.title": "Ingyenes",
+      "payment.plan.free.description": "Bizonyos funkciók korlátozottak. Frissítse csomagját a prémium funkciók feloldásához.",
+      "payment.plan.free.shortDescription": "Korlátozott funkciók és használat.",
+      "payment.plan.monthly.title": "Havi",
+      "payment.plan.yearly.title": "Éves",
+      "payment.plan.premium.description": "Prémium funkciók és korlátlan használat.",
+      "payment.plan.yearly.highlightedDescription": "Kapjon egy hónapot ingyen, minden évben."
+    }
+  },
+  "hy": {
+    "export": "hy",
+    "messages": {
+      "payment.plan.free.title": "Anvar",
+      "payment.plan.free.description": "Voroshaknery sahmanaphak en. Artahanel Dzer plany premium hnararavorutyunner bacelu hamar.",
+      "payment.plan.free.shortDescription": "Sahmanapahak hnararavorutyunner ev ogtagorcutyun.",
+      "payment.plan.monthly.title": "Amsakoviny",
+      "payment.plan.yearly.title": "Tarekany",
+      "payment.plan.premium.description": "Premium hnararavorutyunner ev ansahman ogtagorcutyun.",
+      "payment.plan.yearly.highlightedDescription": "Staceq mek amis anvar, amenamya."
+    }
+  },
+  "id": {
+    "export": "id",
+    "messages": {
+      "payment.plan.free.title": "Gratis",
+      "payment.plan.free.description": "Beberapa fitur terbatas. Upgrade paket Anda untuk membuka fitur premium.",
+      "payment.plan.free.shortDescription": "Fitur dan penggunaan terbatas.",
+      "payment.plan.monthly.title": "Bulanan",
+      "payment.plan.yearly.title": "Tahunan",
+      "payment.plan.premium.description": "Fitur premium dan penggunaan tanpa batas.",
+      "payment.plan.yearly.highlightedDescription": "Dapatkan satu bulan gratis setiap tahun."
+    }
+  },
+  "ig": {
+    "export": "ig",
+    "messages": {
+      "payment.plan.free.title": "Efu",
+      "payment.plan.free.description": "Ụfọdụ atụmatụ nwere oke. Welite atụmatụ gị iji mepee atụmatụ premium.",
+      "payment.plan.free.shortDescription": "Atụmatụ na ojiji nwere oke.",
+      "payment.plan.monthly.title": "Kwa ọnwa",
+      "payment.plan.yearly.title": "Kwa afọ",
+      "payment.plan.premium.description": "Atụmatụ premium na ojiji enweghị oke.",
+      "payment.plan.yearly.highlightedDescription": "Nweta otu ọnwa n'efu, kwa afọ."
+    }
+  },
+  "is": {
+    "export": "is",
+    "messages": {
+      "payment.plan.free.title": "Ókeypis",
+      "payment.plan.free.description": "Ákveðnir eiginleikar eru takmarkaðir. Uppfærðu áætlun þína til að opna úrvals eiginleika.",
+      "payment.plan.free.shortDescription": "Takmarkaðir eiginleikar og notkun.",
+      "payment.plan.monthly.title": "Mánaðarlega",
+      "payment.plan.yearly.title": "Árlega",
+      "payment.plan.premium.description": "Úrvalseiginleikar og ótakmörkuð notkun.",
+      "payment.plan.yearly.highlightedDescription": "Fáðu einn mánuð ókeypis á hverju ári."
+    }
+  },
+  "it": {
+    "export": "it",
+    "messages": {
+      "payment.plan.free.title": "Gratuito",
+      "payment.plan.free.description": "Alcune funzionalità sono limitate. Aggiorna il tuo piano per sbloccare le funzionalità premium.",
+      "payment.plan.free.shortDescription": "Funzionalità e utilizzo limitati.",
+      "payment.plan.monthly.title": "Mensile",
+      "payment.plan.yearly.title": "Annuale",
+      "payment.plan.premium.description": "Funzionalità premium e utilizzo illimitato.",
+      "payment.plan.yearly.highlightedDescription": "Ottieni un mese gratuito ogni anno."
+    }
+  },
+  "ja": {
+    "export": "ja",
+    "messages": {
+      "payment.plan.free.title": "無料",
+      "payment.plan.free.description": "一部の機能が制限されています。プレミアム機能をご利用いただくにはプランをアップグレードしてください。",
+      "payment.plan.free.shortDescription": "機能と使用量が制限されています。",
+      "payment.plan.monthly.title": "月額",
+      "payment.plan.yearly.title": "年額",
+      "payment.plan.premium.description": "プレミアム機能と無制限の使用。",
+      "payment.plan.yearly.highlightedDescription": "毎年1ヶ月分お得になります。"
+    }
+  },
+  "ka": {
+    "export": "ka",
+    "messages": {
+      "payment.plan.free.title": "Uphasoa",
+      "payment.plan.free.description": "Zogierti phunktsia shezghudulia. Gaanaakhlet Tqveni gegma premiumi phunktsiebis gasakhsnelad.",
+      "payment.plan.free.shortDescription": "Shezghuduli phunktsia da gamoqeneba.",
+      "payment.plan.monthly.title": "Qoveltvian",
+      "payment.plan.yearly.title": "Qoveltsliuri",
+      "payment.plan.premium.description": "Premiumi phunktsia da sheuzghudavi gamoqeneba.",
+      "payment.plan.yearly.highlightedDescription": "Miigheit erti tve uphasod, qovel tsels."
+    }
+  },
+  "kk": {
+    "export": "kk",
+    "messages": {
+      "payment.plan.free.title": "Тегін",
+      "payment.plan.free.description": "Кейбір мүмкіндіктер шектеулі. Premium мүмкіндіктерді ашу үшін жоспарыңызды жаңартыңыз.",
+      "payment.plan.free.shortDescription": "Шектеулі мүмкіндіктер мен пайдалану.",
+      "payment.plan.monthly.title": "Айлық",
+      "payment.plan.yearly.title": "Жылдық",
+      "payment.plan.premium.description": "Premium мүмкіндіктер мен шексіз пайдалану.",
+      "payment.plan.yearly.highlightedDescription": "Жыл сайын бір ай тегін алыңыз."
+    }
+  },
+  "km": {
+    "export": "km",
+    "messages": {
+      "payment.plan.free.title": "ឥតគិតថ្លៃ",
+      "payment.plan.free.description": "មុខងារមួយចំនួនមានកំណត់។ ដំឡើងគម្រោងរបស់អ្នកដើម្បីដោះសោមុខងារ premium។",
+      "payment.plan.free.shortDescription": "មុខងារនិងការប្រើប្រាស់មានកំណត់។",
+      "payment.plan.monthly.title": "ប្រចាំខែ",
+      "payment.plan.yearly.title": "ប្រចាំឆ្នាំ",
+      "payment.plan.premium.description": "មុខងារ premium និងការប្រើប្រាស់គ្មានដែនកំណត់។",
+      "payment.plan.yearly.highlightedDescription": "ទទួលបានមួយខែឥតគិតថ្លៃ រៀងរាល់ឆ្នាំ។"
+    }
+  },
+  "kn": {
+    "export": "kn",
+    "messages": {
+      "payment.plan.free.title": "ಉಚಿತ",
+      "payment.plan.free.description": "ಕೆಲವು ವೈಶಿಷ್ಟ್ಯಗಳು ಸೀಮಿತವಾಗಿವೆ. ಪ್ರೀಮಿಯಂ ವೈಶಿಷ್ಟ್ಯಗಳನ್ನು ಅನ್‌ಲಾಕ್ ಮಾಡಲು ನಿಮ್ಮ ಯೋಜನೆಯನ್ನು ಅಪ್‌ಗ್ರೇಡ್ ಮಾಡಿ.",
+      "payment.plan.free.shortDescription": "ಸೀಮಿತ ವೈಶಿಷ್ಟ್ಯಗಳು ಮತ್ತು ಬಳಕೆ.",
+      "payment.plan.monthly.title": "ಮಾಸಿಕ",
+      "payment.plan.yearly.title": "ವಾರ್ಷಿಕ",
+      "payment.plan.premium.description": "ಪ್ರೀಮಿಯಂ ವೈಶಿಷ್ಟ್ಯಗಳು ಮತ್ತು ಅನಿಯಮಿತ ಬಳಕೆ.",
+      "payment.plan.yearly.highlightedDescription": "ಪ್ರತಿ ವರ್ಷ ಒಂದು ತಿಂಗಳು ಉಚಿತವಾಗಿ ಪಡೆಯಿರಿ."
+    }
+  },
+  "ko": {
+    "export": "ko",
+    "messages": {
+      "payment.plan.free.title": "무료",
+      "payment.plan.free.description": "일부 기능이 제한됩니다. 프리미엄 기능을 사용하려면 요금제를 업그레이드하세요.",
+      "payment.plan.free.shortDescription": "제한된 기능 및 사용량.",
+      "payment.plan.monthly.title": "월간",
+      "payment.plan.yearly.title": "연간",
+      "payment.plan.premium.description": "프리미엄 기능과 무제한 사용.",
+      "payment.plan.yearly.highlightedDescription": "매년 한 달 무료 혜택을 받으세요."
+    }
+  },
+  "ky": {
+    "export": "ky",
+    "messages": {
+      "payment.plan.free.title": "Акысыз",
+      "payment.plan.free.description": "Кээ бир функциялар чектелген. Премиум функцияларды ачуу үчүн планыңызды жаңыртыңыз.",
+      "payment.plan.free.shortDescription": "Чектелген функциялар жана колдонуу.",
+      "payment.plan.monthly.title": "Айлык",
+      "payment.plan.yearly.title": "Жылдык",
+      "payment.plan.premium.description": "Премиум функциялар жана чексиз колдонуу.",
+      "payment.plan.yearly.highlightedDescription": "Жыл сайын бир ай акысыз алыңыз."
+    }
+  },
+  "lo": {
+    "export": "lo",
+    "messages": {
+      "payment.plan.free.title": "ຟຣີ",
+      "payment.plan.free.description": "ບາງຟີເຈີຖືກຈຳກັດ. ອັບເກຣດແຜນຂອງທ່ານເພື່ອປົດລັອກຟີເຈີ premium.",
+      "payment.plan.free.shortDescription": "ຟີເຈີແລະການໃຊ້ງານຖືກຈຳກັດ.",
+      "payment.plan.monthly.title": "ລາຍເດືອນ",
+      "payment.plan.yearly.title": "ລາຍປີ",
+      "payment.plan.premium.description": "ຟີເຈີ premium ແລະການໃຊ້ງານບໍ່ຈຳກັດ.",
+      "payment.plan.yearly.highlightedDescription": "ໄດ້ຮັບໜຶ່ງເດືອນຟຣີ ທຸກໆປີ."
+    }
+  },
+  "lt": {
+    "export": "lt",
+    "messages": {
+      "payment.plan.free.title": "Nemokamas",
+      "payment.plan.free.description": "Kai kurios funkcijos ribotos. Atnaujinkite planą, kad atrakintumėte premium funkcijas.",
+      "payment.plan.free.shortDescription": "Ribotos funkcijos ir naudojimas.",
+      "payment.plan.monthly.title": "Mėnesinis",
+      "payment.plan.yearly.title": "Metinis",
+      "payment.plan.premium.description": "Premium funkcijos ir neribojamas naudojimas.",
+      "payment.plan.yearly.highlightedDescription": "Gaukite vieną mėnesį nemokamai, kiekvienais metais."
+    }
+  },
+  "lv": {
+    "export": "lv",
+    "messages": {
+      "payment.plan.free.title": "Bezmaksas",
+      "payment.plan.free.description": "Dažas funkcijas ir ierobežotas. Jauniniet plānu, lai atbloķētu premium funkcijas.",
+      "payment.plan.free.shortDescription": "Ierobežotas funkcijas un lietošana.",
+      "payment.plan.monthly.title": "Mēneša",
+      "payment.plan.yearly.title": "Gada",
+      "payment.plan.premium.description": "Premium funkcijas un neierobežota lietošana.",
+      "payment.plan.yearly.highlightedDescription": "Saņemiet vienu mēnesi bezmaksas, katru gadu."
+    }
+  },
+  "mk": {
+    "export": "mk",
+    "messages": {
+      "payment.plan.free.title": "Бесплатно",
+      "payment.plan.free.description": "Одредени функции се ограничени. Надградете го планот за да ги отклучите премиум функциите.",
+      "payment.plan.free.shortDescription": "Ограничени функции и користење.",
+      "payment.plan.monthly.title": "Месечно",
+      "payment.plan.yearly.title": "Годишно",
+      "payment.plan.premium.description": "Премиум функции и неограничено користење.",
+      "payment.plan.yearly.highlightedDescription": "Добијте еден месец бесплатно секоја година."
+    }
+  },
+  "ml": {
+    "export": "ml",
+    "messages": {
+      "payment.plan.free.title": "സൗജന്യം",
+      "payment.plan.free.description": "ചില ഫീച്ചറുകൾ പരിമിതമാണ്. പ്രീമിയം ഫീച്ചറുകൾ അൺലോക്ക് ചെയ്യാൻ നിങ്ങളുടെ പ്ലാൻ അപ്‌ഗ്രേഡ് ചെയ്യുക.",
+      "payment.plan.free.shortDescription": "പരിമിതമായ ഫീച്ചറുകളും ഉപയോഗവും.",
+      "payment.plan.monthly.title": "പ്രതിമാസ",
+      "payment.plan.yearly.title": "വാർഷിക",
+      "payment.plan.premium.description": "പ്രീമിയം ഫീച്ചറുകളും അൺലിമിറ്റഡ് ഉപയോഗവും.",
+      "payment.plan.yearly.highlightedDescription": "എല്ലാ വർഷവും ഒരു മാസം സൗജന്യമായി നേടുക."
+    }
+  },
+  "mn": {
+    "export": "mn",
+    "messages": {
+      "payment.plan.free.title": "Үнэгүй",
+      "payment.plan.free.description": "Зарим боломжууд хязгаарлагдмал. Премиум боломжуудыг ашиглахын тулд төлөвлөгөөгөө шинэчилнэ үү.",
+      "payment.plan.free.shortDescription": "Хязгаарлагдмал боломжууд болон хэрэглээ.",
+      "payment.plan.monthly.title": "Сарын",
+      "payment.plan.yearly.title": "Жилийн",
+      "payment.plan.premium.description": "Премиум боломжууд болон хязгааргүй хэрэглээ.",
+      "payment.plan.yearly.highlightedDescription": "Жил бүр нэг сар үнэгүй."
+    }
+  },
+  "mr": {
+    "export": "mr",
+    "messages": {
+      "payment.plan.free.title": "मोफत",
+      "payment.plan.free.description": "काही वैशिष्ट्ये मर्यादित आहेत. प्रीमियम वैशिष्ट्ये अनलॉक करण्यासाठी तुमचा प्लॅन अपग्रेड करा.",
+      "payment.plan.free.shortDescription": "मर्यादित वैशिष्ट्ये आणि वापर.",
+      "payment.plan.monthly.title": "मासिक",
+      "payment.plan.yearly.title": "वार्षिक",
+      "payment.plan.premium.description": "प्रीमियम वैशिष्ट्ये आणि अमर्यादित वापर.",
+      "payment.plan.yearly.highlightedDescription": "दरवर्षी एक महिना मोफत मिळवा."
+    }
+  },
+  "ms": {
+    "export": "ms",
+    "messages": {
+      "payment.plan.free.title": "Percuma",
+      "payment.plan.free.description": "Ciri-ciri tertentu terhad. Naik taraf pelan anda untuk membuka ciri premium.",
+      "payment.plan.free.shortDescription": "Ciri dan penggunaan terhad.",
+      "payment.plan.monthly.title": "Bulanan",
+      "payment.plan.yearly.title": "Tahunan",
+      "payment.plan.premium.description": "Ciri premium dan penggunaan tanpa had.",
+      "payment.plan.yearly.highlightedDescription": "Dapatkan satu bulan percuma setiap tahun."
+    }
+  },
+  "mt": {
+    "export": "mt",
+    "messages": {
+      "payment.plan.free.title": "B'xejn",
+      "payment.plan.free.description": "Certi funzjonijiet huma limitati. Aggorna l-pjan tieghek biex tiftah funzjonijiet premium.",
+      "payment.plan.free.shortDescription": "Funzjonijiet u uzu limitati.",
+      "payment.plan.monthly.title": "Ta' Kull Xahar",
+      "payment.plan.yearly.title": "Ta' Kull Sena",
+      "payment.plan.premium.description": "Funzjonijiet premium u uzu bla limitu.",
+      "payment.plan.yearly.highlightedDescription": "Ikseb xahar wiehed b'xejn, kull sena."
+    }
+  },
+  "my": {
+    "export": "my",
+    "messages": {
+      "payment.plan.free.title": "အခမဲ့",
+      "payment.plan.free.description": "အချို့လုပ်ဆောင်ချက်များ ကန့်သတ်ထားသည်။ Premium လုပ်ဆောင်ချက်များ ရယူရန် အစီအစဉ်ကို အဆင့်မြှင့်ပါ။",
+      "payment.plan.free.shortDescription": "လုပ်ဆောင်ချက်နှင့် အသုံးပြုမှု ကန့်သတ်ထားသည်။",
+      "payment.plan.monthly.title": "လစဉ်",
+      "payment.plan.yearly.title": "နှစ်စဉ်",
+      "payment.plan.premium.description": "Premium လုပ်ဆောင်ချက်များနှင့် အကန့်အသတ်မဲ့ အသုံးပြုမှု။",
+      "payment.plan.yearly.highlightedDescription": "နှစ်စဉ် တစ်လ အခမဲ့ ရယူပါ။"
+    }
+  },
+  "nb": {
+    "export": "nb",
+    "messages": {
+      "payment.plan.free.title": "Gratis",
+      "payment.plan.free.description": "Visse funksjoner er begrenset. Oppgrader planen din for å låse opp premiumfunksjoner.",
+      "payment.plan.free.shortDescription": "Begrensede funksjoner og bruk.",
+      "payment.plan.monthly.title": "Månedlig",
+      "payment.plan.yearly.title": "Årlig",
+      "payment.plan.premium.description": "Premiumfunksjoner og ubegrenset bruk.",
+      "payment.plan.yearly.highlightedDescription": "Få en måned gratis hvert år."
+    }
+  },
+  "ne": {
+    "export": "ne",
+    "messages": {
+      "payment.plan.free.title": "निःशुल्क",
+      "payment.plan.free.description": "केही सुविधाहरू सीमित छन्। प्रिमियम सुविधाहरू अनलक गर्न आफ्नो योजना अपग्रेड गर्नुहोस्।",
+      "payment.plan.free.shortDescription": "सीमित सुविधाहरू र प्रयोग।",
+      "payment.plan.monthly.title": "मासिक",
+      "payment.plan.yearly.title": "वार्षिक",
+      "payment.plan.premium.description": "प्रिमियम सुविधाहरू र असीमित प्रयोग।",
+      "payment.plan.yearly.highlightedDescription": "हरेक वर्ष एक महिना निःशुल्क पाउनुहोस्।"
+    }
+  },
+  "nl": {
+    "export": "nl",
+    "messages": {
+      "payment.plan.free.title": "Gratis",
+      "payment.plan.free.description": "Bepaalde functies zijn beperkt. Upgrade uw plan om premiumfuncties te ontgrendelen.",
+      "payment.plan.free.shortDescription": "Beperkte functies en gebruik.",
+      "payment.plan.monthly.title": "Maandelijks",
+      "payment.plan.yearly.title": "Jaarlijks",
+      "payment.plan.premium.description": "Premiumfuncties en onbeperkt gebruik.",
+      "payment.plan.yearly.highlightedDescription": "Krijg elk jaar een maand gratis."
+    }
+  },
+  "pa": {
+    "export": "pa",
+    "messages": {
+      "payment.plan.free.title": "ਮੁਫ਼ਤ",
+      "payment.plan.free.description": "ਕੁਝ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ ਸੀਮਤ ਹਨ। ਪ੍ਰੀਮੀਅਮ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ ਅਨਲੌਕ ਕਰਨ ਲਈ ਆਪਣੀ ਯੋਜਨਾ ਅੱਪਗ੍ਰੇਡ ਕਰੋ।",
+      "payment.plan.free.shortDescription": "ਸੀਮਤ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ ਅਤੇ ਵਰਤੋਂ।",
+      "payment.plan.monthly.title": "ਮਾਸਿਕ",
+      "payment.plan.yearly.title": "ਸਾਲਾਨਾ",
+      "payment.plan.premium.description": "ਪ੍ਰੀਮੀਅਮ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ ਅਤੇ ਅਸੀਮਤ ਵਰਤੋਂ।",
+      "payment.plan.yearly.highlightedDescription": "ਹਰ ਸਾਲ ਇੱਕ ਮਹੀਨਾ ਮੁਫ਼ਤ ਪ੍ਰਾਪਤ ਕਰੋ।"
+    }
+  },
+  "pl": {
+    "export": "pl",
+    "messages": {
+      "payment.plan.free.title": "Bezpłatny",
+      "payment.plan.free.description": "Niektóre funkcje są ograniczone. Ulepsz swój plan, aby odblokować funkcje premium.",
+      "payment.plan.free.shortDescription": "Ograniczone funkcje i użycie.",
+      "payment.plan.monthly.title": "Miesięczny",
+      "payment.plan.yearly.title": "Roczny",
+      "payment.plan.premium.description": "Funkcje premium i nieograniczone użycie.",
+      "payment.plan.yearly.highlightedDescription": "Otrzymaj jeden miesiąc gratis co roku."
+    }
+  },
+  "pt": {
+    "export": "pt",
+    "messages": {
+      "payment.plan.free.title": "Gratuito",
+      "payment.plan.free.description": "Algumas funcionalidades são limitadas. Atualize o seu plano para desbloquear as funcionalidades premium.",
+      "payment.plan.free.shortDescription": "Funcionalidades e utilização limitadas.",
+      "payment.plan.monthly.title": "Mensal",
+      "payment.plan.yearly.title": "Anual",
+      "payment.plan.premium.description": "Funcionalidades premium e utilização ilimitada.",
+      "payment.plan.yearly.highlightedDescription": "Obtenha um mês gratuito todos os anos."
+    }
+  },
+  "ro": {
+    "export": "ro",
+    "messages": {
+      "payment.plan.free.title": "Gratuit",
+      "payment.plan.free.description": "Unele funcționalități sunt limitate. Actualizați planul pentru a debloca funcționalitățile premium.",
+      "payment.plan.free.shortDescription": "Funcționalități și utilizare limitate.",
+      "payment.plan.monthly.title": "Lunar",
+      "payment.plan.yearly.title": "Anual",
+      "payment.plan.premium.description": "Funcționalități premium și utilizare nelimitată.",
+      "payment.plan.yearly.highlightedDescription": "Obțineți o lună gratuită în fiecare an."
+    }
+  },
+  "ru": {
+    "export": "ru",
+    "messages": {
+      "payment.plan.free.title": "Бесплатный",
+      "payment.plan.free.description": "Некоторые функции ограничены. Обновите план, чтобы разблокировать премиум-функции.",
+      "payment.plan.free.shortDescription": "Ограниченные функции и использование.",
+      "payment.plan.monthly.title": "Ежемесячный",
+      "payment.plan.yearly.title": "Ежегодный",
+      "payment.plan.premium.description": "Премиум-функции и неограниченное использование.",
+      "payment.plan.yearly.highlightedDescription": "Получите один месяц бесплатно каждый год."
+    }
+  },
+  "si": {
+    "export": "si",
+    "messages": {
+      "payment.plan.free.title": "නොමිලේ",
+      "payment.plan.free.description": "සමහර විශේෂාංග සීමිතයි. ප්‍රිමියම් විශේෂාංග අගුළු හැරීමට ඔබේ සැලැස්ම උත්ශ්‍රේණි කරන්න.",
+      "payment.plan.free.shortDescription": "සීමිත විශේෂාංග සහ භාවිතය.",
+      "payment.plan.monthly.title": "මාසික",
+      "payment.plan.yearly.title": "වාර්ෂික",
+      "payment.plan.premium.description": "ප්‍රිමියම් විශේෂාංග සහ අසීමිත භාවිතය.",
+      "payment.plan.yearly.highlightedDescription": "සෑම වසරකම එක් මාසයක් නොමිලේ ලබා ගන්න."
+    }
+  },
+  "sk": {
+    "export": "sk",
+    "messages": {
+      "payment.plan.free.title": "Zadarmo",
+      "payment.plan.free.description": "Niektoré funkcie sú obmedzené. Inovujte svoj plán na odomknutie prémiových funkcií.",
+      "payment.plan.free.shortDescription": "Obmedzené funkcie a využitie.",
+      "payment.plan.monthly.title": "Mesačný",
+      "payment.plan.yearly.title": "Ročný",
+      "payment.plan.premium.description": "Prémiové funkcie a neobmedzené využitie.",
+      "payment.plan.yearly.highlightedDescription": "Získajte jeden mesiac zadarmo každý rok."
+    }
+  },
+  "sl": {
+    "export": "sl",
+    "messages": {
+      "payment.plan.free.title": "Brezplačno",
+      "payment.plan.free.description": "Nekatere funkcije so omejene. Nadgradite paket za odklep premium funkcij.",
+      "payment.plan.free.shortDescription": "Omejene funkcije in uporaba.",
+      "payment.plan.monthly.title": "Mesečno",
+      "payment.plan.yearly.title": "Letno",
+      "payment.plan.premium.description": "Premium funkcije in neomejena uporaba.",
+      "payment.plan.yearly.highlightedDescription": "Pridobite en mesec brezplačno vsako leto."
+    }
+  },
+  "sq": {
+    "export": "sq",
+    "messages": {
+      "payment.plan.free.title": "Falas",
+      "payment.plan.free.description": "Disa vecori jane te kufizuara. Perditesoni planin tuaj per te zhbllokuar vecorite premium.",
+      "payment.plan.free.shortDescription": "Vecori dhe perdorim i kufizuar.",
+      "payment.plan.monthly.title": "Mujor",
+      "payment.plan.yearly.title": "Vjetor",
+      "payment.plan.premium.description": "Vecori premium dhe perdorim i pakufizuar.",
+      "payment.plan.yearly.highlightedDescription": "Merrni nje muaj falas, cdo vit."
+    }
+  },
+  "sr": {
+    "export": "sr",
+    "messages": {
+      "payment.plan.free.title": "Бесплатно",
+      "payment.plan.free.description": "Одређене функције су ограничене. Надоградите план да откључате премиум функције.",
+      "payment.plan.free.shortDescription": "Ограничене функције и коришћење.",
+      "payment.plan.monthly.title": "Месечно",
+      "payment.plan.yearly.title": "Годишње",
+      "payment.plan.premium.description": "Премиум функције и неограничено коришћење.",
+      "payment.plan.yearly.highlightedDescription": "Добијте један месец бесплатно сваке године."
+    }
+  },
+  "sv": {
+    "export": "sv",
+    "messages": {
+      "payment.plan.free.title": "Gratis",
+      "payment.plan.free.description": "Vissa funktioner är begränsade. Uppgradera din plan för att låsa upp premiumfunktioner.",
+      "payment.plan.free.shortDescription": "Begränsade funktioner och användning.",
+      "payment.plan.monthly.title": "Månadsvis",
+      "payment.plan.yearly.title": "Årsvis",
+      "payment.plan.premium.description": "Premiumfunktioner och obegränsad användning.",
+      "payment.plan.yearly.highlightedDescription": "Få en månad gratis varje år."
+    }
+  },
+  "sw": {
+    "export": "sw",
+    "messages": {
+      "payment.plan.free.title": "Bure",
+      "payment.plan.free.description": "Vipengele fulani vimezuiwa. Boresha mpango wako ili kufungua vipengele vya premium.",
+      "payment.plan.free.shortDescription": "Vipengele na matumizi yaliyopunguzwa.",
+      "payment.plan.monthly.title": "Kila Mwezi",
+      "payment.plan.yearly.title": "Kila Mwaka",
+      "payment.plan.premium.description": "Vipengele vya premium na matumizi yasiyo na kikomo.",
+      "payment.plan.yearly.highlightedDescription": "Pata mwezi mmoja bure, kila mwaka."
+    }
+  },
+  "ta": {
+    "export": "ta",
+    "messages": {
+      "payment.plan.free.title": "இலவசம்",
+      "payment.plan.free.description": "சில அம்சங்கள் வரம்புக்குட்பட்டவை. பிரீமியம் அம்சங்களை திறக்க உங்கள் திட்டத்தை மேம்படுத்தவும்.",
+      "payment.plan.free.shortDescription": "வரம்புக்குட்பட்ட அம்சங்கள் மற்றும் பயன்பாடு.",
+      "payment.plan.monthly.title": "மாதாந்திர",
+      "payment.plan.yearly.title": "வருடாந்திர",
+      "payment.plan.premium.description": "பிரீமியம் அம்சங்கள் மற்றும் வரம்பற்ற பயன்பாடு.",
+      "payment.plan.yearly.highlightedDescription": "ஒவ்வொரு ஆண்டும் ஒரு மாதம் இலவசமாகப் பெறுங்கள்."
+    }
+  },
+  "te": {
+    "export": "te",
+    "messages": {
+      "payment.plan.free.title": "ఉచితం",
+      "payment.plan.free.description": "కొన్ని ఫీచర్‌లు పరిమితం. ప్రీమియం ఫీచర్‌లను అన్‌లాక్ చేయడానికి మీ ప్లాన్‌ను అప్‌గ్రేడ్ చేయండి.",
+      "payment.plan.free.shortDescription": "పరిమిత ఫీచర్‌లు మరియు వినియోగం.",
+      "payment.plan.monthly.title": "నెలవారీ",
+      "payment.plan.yearly.title": "వార్షిక",
+      "payment.plan.premium.description": "ప్రీమియం ఫీచర్‌లు మరియు అపరిమిత వినియోగం.",
+      "payment.plan.yearly.highlightedDescription": "ప్రతి సంవత్సరం ఒక నెల ఉచితంగా పొందండి."
+    }
+  },
+  "th": {
+    "export": "th",
+    "messages": {
+      "payment.plan.free.title": "ฟรี",
+      "payment.plan.free.description": "ฟีเจอร์บางอย่างถูกจำกัด อัปเกรดแผนของคุณเพื่อปลดล็อกฟีเจอร์ premium",
+      "payment.plan.free.shortDescription": "ฟีเจอร์และการใช้งานถูกจำกัด",
+      "payment.plan.monthly.title": "รายเดือน",
+      "payment.plan.yearly.title": "รายปี",
+      "payment.plan.premium.description": "ฟีเจอร์ premium และการใช้งานไม่จำกัด",
+      "payment.plan.yearly.highlightedDescription": "ฟรีหนึ่งเดือนทุกปี"
+    }
+  },
+  "tr": {
+    "export": "tr",
+    "messages": {
+      "payment.plan.free.title": "Ücretsiz",
+      "payment.plan.free.description": "Bazı özellikler sınırlıdır. Premium özelliklerin kilidini açmak için planınızı yükseltin.",
+      "payment.plan.free.shortDescription": "Sınırlı özellikler ve kullanım.",
+      "payment.plan.monthly.title": "Aylık",
+      "payment.plan.yearly.title": "Yıllık",
+      "payment.plan.premium.description": "Premium özellikler ve sınırsız kullanım.",
+      "payment.plan.yearly.highlightedDescription": "Her yıl bir ay ücretsiz alın."
+    }
+  },
+  "uk": {
+    "export": "uk",
+    "messages": {
+      "payment.plan.free.title": "Безкоштовний",
+      "payment.plan.free.description": "Деякі функції обмежені. Оновіть план, щоб розблокувати преміум-функції.",
+      "payment.plan.free.shortDescription": "Обмежені функції та використання.",
+      "payment.plan.monthly.title": "Щомісячний",
+      "payment.plan.yearly.title": "Щорічний",
+      "payment.plan.premium.description": "Преміум-функції та необмежене використання.",
+      "payment.plan.yearly.highlightedDescription": "Отримайте один місяць безкоштовно щороку."
+    }
+  },
+  "ur": {
+    "export": "ur",
+    "messages": {
+      "payment.plan.free.title": "مفت",
+      "payment.plan.free.description": "کچھ خصوصیات محدود ہیں۔ پریمیم خصوصیات کھولنے کے لیے اپنا پلان اپ گریڈ کریں۔",
+      "payment.plan.free.shortDescription": "محدود خصوصیات اور استعمال۔",
+      "payment.plan.monthly.title": "ماہانہ",
+      "payment.plan.yearly.title": "سالانہ",
+      "payment.plan.premium.description": "پریمیم خصوصیات اور لامحدود استعمال۔",
+      "payment.plan.yearly.highlightedDescription": "ہر سال ایک مہینہ مفت حاصل کریں۔"
+    }
+  },
+  "uz": {
+    "export": "uz",
+    "messages": {
+      "payment.plan.free.title": "Bepul",
+      "payment.plan.free.description": "Ba'zi funksiyalar cheklangan. Premium funksiyalarni ochish uchun rejangizni yangilang.",
+      "payment.plan.free.shortDescription": "Cheklangan funksiyalar va foydalanish.",
+      "payment.plan.monthly.title": "Oylik",
+      "payment.plan.yearly.title": "Yillik",
+      "payment.plan.premium.description": "Premium funksiyalar va cheksiz foydalanish.",
+      "payment.plan.yearly.highlightedDescription": "Har yili bir oy bepul oling."
+    }
+  },
+  "vi": {
+    "export": "vi",
+    "messages": {
+      "payment.plan.free.title": "Miễn phí",
+      "payment.plan.free.description": "Một số tính năng bị giới hạn. Nâng cấp gói của bạn để mở khóa các tính năng premium.",
+      "payment.plan.free.shortDescription": "Tính năng và sử dụng bị giới hạn.",
+      "payment.plan.monthly.title": "Hàng tháng",
+      "payment.plan.yearly.title": "Hàng năm",
+      "payment.plan.premium.description": "Tính năng premium và sử dụng không giới hạn.",
+      "payment.plan.yearly.highlightedDescription": "Được miễn phí một tháng mỗi năm."
+    }
+  },
+  "yo": {
+    "export": "yo",
+    "messages": {
+      "payment.plan.free.title": "Ọfẹ",
+      "payment.plan.free.description": "Awọn ẹya kan ni opin. Ṣe igbesoke ero rẹ lati ṣii awọn ẹya premium.",
+      "payment.plan.free.shortDescription": "Awọn ẹya ati lilo ti o ni opin.",
+      "payment.plan.monthly.title": "Oṣooṣu",
+      "payment.plan.yearly.title": "Ọdọọdun",
+      "payment.plan.premium.description": "Awọn ẹya premium ati lilo ailopin.",
+      "payment.plan.yearly.highlightedDescription": "Gba oṣu kan lọfẹ, ni ọdun kọọkan."
+    }
+  },
+  "zh": {
+    "export": "zh",
+    "messages": {
+      "payment.plan.free.title": "免费",
+      "payment.plan.free.description": "部分功能受限。升级您的方案以解锁高级功能。",
+      "payment.plan.free.shortDescription": "有限的功能和用量。",
+      "payment.plan.monthly.title": "月付",
+      "payment.plan.yearly.title": "年付",
+      "payment.plan.premium.description": "高级功能和无限使用。",
+      "payment.plan.yearly.highlightedDescription": "每年免费享受一个月。"
+    }
+  },
+  "zh-TW": {
+    "export": "zhTW",
+    "messages": {
+      "payment.plan.free.title": "免費",
+      "payment.plan.free.description": "部分功能受限。升級您的方案以解鎖進階功能。",
+      "payment.plan.free.shortDescription": "有限的功能和用量。",
+      "payment.plan.monthly.title": "月付",
+      "payment.plan.yearly.title": "年付",
+      "payment.plan.premium.description": "進階功能和無限使用。",
+      "payment.plan.yearly.highlightedDescription": "每年免費享受一個月。"
+    }
+  },
+  "zu": {
+    "export": "zu",
+    "messages": {
+      "payment.plan.free.title": "Mahhala",
+      "payment.plan.free.description": "Ezinye izici zikhawulelwe. Thuthukisa uhlelo lwakho ukuze uvule izici ze-premium.",
+      "payment.plan.free.shortDescription": "Izici nokusetshenziswa okukhawulelwe.",
+      "payment.plan.monthly.title": "Ngenyanga",
+      "payment.plan.yearly.title": "Ngonyaka",
+      "payment.plan.premium.description": "Izici ze-premium nokusetshenziswa okungenakukhawulwa.",
+      "payment.plan.yearly.highlightedDescription": "Thola inyanga eyodwa mahhala, njalo ngonyaka."
+    }
+  }
+}
