@@ -1133,7 +1133,15 @@
       "source": "packages/api/utilities/breach-check",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "prefix privacy, padding, cache keys, failure and suffix parsing match npm",
+          "path": "elixir/apps/molecule_core/test/breach_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/breach.ex"]
     },
     "@molecule/api-cache": {
       "group": "core",
@@ -3803,7 +3811,15 @@
       "source": "packages/api/utilities/quiz-grading",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "all six graders, normalization, speed bonus and strict schemas match npm",
+          "path": "elixir/apps/molecule_core/test/quiz_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/quiz.ex"]
     },
     "@molecule/api-rank-score": {
       "group": "utilities",
@@ -4873,7 +4889,15 @@
       "source": "packages/api/utilities/stack-fingerprint",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "V8 and Mozilla parsing, path normalization, hashes and stable grouping match npm",
+          "path": "elixir/apps/molecule_core/test/stack_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/stack.ex"]
     },
     "@molecule/api-staging": {
       "group": "core",

@@ -952,5 +952,38 @@
         "path": "elixir/apps/molecule_core/test/ai_test.exs"
       }
     ]
+  },
+  "@molecule/api-stack-fingerprint": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/stack.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "V8 and Mozilla parsing, path normalization, hashes and stable grouping match npm",
+        "path": "elixir/apps/molecule_core/test/stack_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-quiz-grading": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/quiz.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "all six graders, normalization, speed bonus and strict schemas match npm",
+        "path": "elixir/apps/molecule_core/test/quiz_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-breach-check": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/breach.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "prefix privacy, padding, cache keys, failure and suffix parsing match npm",
+        "path": "elixir/apps/molecule_core/test/breach_test.exs"
+      }
+    ]
   }
 }
