@@ -17262,6 +17262,28 @@
     ],
     "sourceSha256": "8ba7676025e553b951e32db1cd55b069c86d8a981c733a380dc816749e8d2cba"
   },
+  "@molecule/app-styling": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/styling.dart",
+      "packages/molecule_core/lib/src/theme.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/styling_test.dart",
+        "case": "styling flattens conditional classes and scopes merging and mode hooks"
+      },
+      {
+        "path": "packages/molecule_core/test/styling_test.dart",
+        "case": "styling resolves defaults, numeric options, compound conditions and explicit overrides"
+      },
+      {
+        "path": "packages/molecule_core/test/styling_test.dart",
+        "case": "styling exports every themed variable with the original scale and color names"
+      }
+    ],
+    "sourceSha256": "1542fa4d37be434e3b0e3d8a7666af0d2787ed12157308e52f918a0ecb697212"
+  },
   "@molecule/app-subscription-plan-card-angular": {
     "status": "verified",
     "implementation": [
@@ -17966,6 +17988,36 @@
     ],
     "sourceSha256": "5b8c83ebc8f86785516178f0bd07bac9b4c6bd9af516f105ecb6801acf7a598c"
   },
+  "@molecule/app-tour": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/tour.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/tour_test.dart",
+        "case": "tour waits before showing, navigates both ways and completes exactly once"
+      },
+      {
+        "path": "packages/molecule_ui/test/tour_test.dart",
+        "case": "tour cancel prevents a delayed step from opening and per-tour flags override defaults"
+      }
+    ],
+    "sourceSha256": "08764068794d2b2f74b72d81f7e30c3b57d7a186651a47041592ab433b408a1f"
+  },
+  "@molecule/app-tour-shepherd": {
+    "status": "partial",
+    "implementation": ["packages/molecule_ui/lib/src/tour.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/tour_test.dart",
+        "case": "tour waits before showing, navigates both ways and completes exactly once"
+      },
+      {
+        "path": "packages/molecule_ui/test/tour_test.dart",
+        "case": "tour cancel prevents a delayed step from opening and per-tour flags override defaults"
+      }
+    ],
+    "sourceSha256": "3ba390492694d5d14c5e0a4a55f77da7f756ec41e06f36f4362d571d8f79b4c3"
+  },
   "@molecule/app-trace-waterfall-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/diagnostics.dart"],
@@ -18391,6 +18443,45 @@
       }
     ],
     "sourceSha256": "8f0b5767408cd1fbf45066c3f886fc9920e845261289aecf9b7378bd670b4bf5"
+  },
+  "@molecule/app-utilities": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_core/lib/src/utilities.dart",
+      "packages/molecule_core/lib/src/format.dart",
+      "packages/molecule_ui/lib/src/values.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/utilities_test.dart",
+        "case": "utilities validate and convert identifiers, preserve delimiters and bound suffixes"
+      },
+      {
+        "path": "packages/molecule_core/test/utilities_test.dart",
+        "case": "utilities encode repeated query keys and route only unmodified internal links"
+      },
+      {
+        "path": "packages/molecule_core/test/utilities_test.dart",
+        "case": "utilities format units, locale decimals, timestamps and request errors"
+      },
+      {
+        "path": "packages/molecule_core/test/utilities_test.dart",
+        "case": "utilities debounce trailing calls, throttle leading calls and cap exponential retries"
+      },
+      {
+        "path": "packages/molecule_core/test/utilities_test.dart",
+        "case": "utilities round-trip clipboard through the platform channel"
+      },
+      {
+        "path": "packages/molecule_core/test/utilities_test.dart",
+        "case": "utilities parse identified multiline WebVTT, ignore notes, sort overlaps and reject HTTP failures"
+      },
+      {
+        "path": "packages/molecule_ui/test/values_test.dart",
+        "case": "currency display formats minor units, compact amounts, discounts and custom savings"
+      }
+    ],
+    "sourceSha256": "a7f7ff8e203fafc8068d37c1e85bd3e60b1b3f92553b521c2f5ac55410ce821d"
   },
   "@molecule/app-vendor-card-angular": {
     "status": "verified",

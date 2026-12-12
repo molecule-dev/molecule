@@ -7,3 +7,5 @@ export 'src/request_failure.dart';
 export 'src/flags.dart';
 export 'src/icons.dart';
 export 'src/fonts.dart';
+export 'src/styling.dart';
+export 'src/utilities.dart';
