@@ -5035,5 +5035,34 @@
         "case": "StructuredTest#test_objects"
       }
     ]
+  },
+  "@molecule/api-ocr-llm": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/structured/completion.rb",
+      "lib/molecule/providers/structured/ocr.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/grounding_test.rb",
+        "case": "GroundingTest#test_ocr"
+      }
+    ]
+  },
+  "@molecule/api-ai-rag-llm": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/structured/completion.rb",
+      "lib/molecule/providers/structured/rag.rb",
+      "lib/molecule/utilities/semantic_search.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/grounding_test.rb",
+        "case": "GroundingTest#test_retrieval"
+      }
+    ]
   }
 }

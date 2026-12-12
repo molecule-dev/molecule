@@ -13,6 +13,15 @@ class AnthropicTest < Minitest::Test
     end
   end
 
+  def test_image_blocks
+    provider = Molecule::Providers::Anthropic.new(http: transport, api_key: SecureRandom.hex)
+    image = { type: 'image', data: 'AA==', mediaType: 'image/png' }.freeze
+    provider.chat(messages: [{ role: 'user', content: [image].freeze }], maxTokens: 1024).to_a
+    source = { type: 'base64', data: 'AA==', media_type: 'image/png' }
+    assert_equal [{ type: 'image', source: }], @payload.dig(:messages, 0, :content)
+    assert_equal 1024, @payload[:max_tokens]
+  end
+
   def test_chat
     provider = Molecule::Providers::Anthropic.new(http: transport, api_key: SecureRandom.hex)
     messages = [{ role: 'system', content: 'brief' }, { role: 'user', content: 'example' }]

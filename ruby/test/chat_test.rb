@@ -29,6 +29,15 @@ class ChatTest < Minitest::Test
     assert_equal 1234, @body[:max_tokens]
   end
 
+  def test_image_blocks
+    provider = Molecule::Providers::Chat.new('openai', http: method(:respond), api_key: SecureRandom.hex)
+    image = { type: 'image', data: 'AA==', mediaType: 'image/png' }.freeze
+    text = { type: 'text', text: 'Read this' }
+    provider.chat(messages: [{ role: 'user', content: [image, text].freeze }]).to_a
+    url = { type: 'image_url', image_url: { url: 'data:image/png;base64,AA==' } }
+    assert_equal [url, text], @body.dig(:messages, 0, :content)
+  end
+
   private
 
   def respond(method, url, headers:, json:)

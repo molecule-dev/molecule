@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'http'
+require_relative 'chat_content'
 
 module Molecule
   module Providers
@@ -31,7 +32,8 @@ module Molecule
         Enumerator.new do |events|
           conversation = options[:system] ? [{ role: 'system', content: options[:system] }, *messages] : messages
           options[:max_tokens] = options[:maxTokens] if options.key?(:maxTokens)
-          payload = options.slice(:temperature, :tools, :max_tokens, :tool_choice).merge(model:, messages: conversation)
+          payload = options.slice(:temperature, :tools, :max_tokens, :tool_choice)
+          payload.merge!(model:, messages: ChatContent.encode(conversation))
           response = @http.call(:post, "#{@url}/chat/completions", headers:, json: payload)
           emit(events, JSON.parse(response.body))
         rescue HTTP::ResponseError, JSON::ParserError

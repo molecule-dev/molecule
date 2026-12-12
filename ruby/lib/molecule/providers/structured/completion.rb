@@ -5,6 +5,16 @@ require 'json'
 module Molecule
   module Providers
     module Structured
+      # Expose the localization key while keeping the underlying model error private.
+      class ModelError < StandardError
+        attr_reader :error_key
+
+        def initialize(message, event)
+          @error_key = event[:errorKey]
+          super(message)
+        end
+      end
+
       # Find the first balanced object, ignoring braces inside JSON string literals.
       class ObjectReader
         def self.extract(raw)
@@ -72,7 +82,7 @@ module Molecule
           adapter.chat(**options.compact, stream: false).each do |event|
             case event[:type]
             when 'text' then raw << event[:content]
-            when 'done' then usage = event[:usage]
+            when 'done', 'usage' then usage = event[:usage]
             when 'error' then raise(failure(event))
             end
           end

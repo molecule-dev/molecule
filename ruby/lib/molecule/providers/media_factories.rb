@@ -2,6 +2,8 @@
 
 require_relative 'structured/classification'
 require_relative 'structured/decisions'
+require_relative 'structured/ocr'
+require_relative 'structured/rag'
 require_relative 'summaries/llm'
 require_relative 'translations/llm'
 require_relative 'translations/deepl'
@@ -20,6 +22,8 @@ module Molecule
   # Register media adapters lazily alongside the managed service adapters.
   module Providers
     MEDIA_FACTORIES = {
+      'ocr-llm' => [:ocr, -> { Structured::Ocr.new }],
+      'ai-rag-llm' => [:'ai-rag', -> { Structured::Rag.new }],
       'ai-decisions-llm' => [:'ai-decisions', -> { Structured::Decisions.new }],
       'ai-classification-llm' => [:'ai-classification', -> { Structured::Classification.new }],
       'ai-summarization-llm' => [:'ai-summarization', -> { Summaries::Llm.new }],

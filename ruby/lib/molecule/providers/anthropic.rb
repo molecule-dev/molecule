@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'http'
+require_relative 'chat_content'
 
 module Molecule
   module Providers
@@ -35,11 +36,13 @@ module Molecule
       def payload(messages, options)
         system, conversation = messages.partition { |message| message.fetch(:role) == 'system' }
         prompt = [options[:system], *system.map { |item| item.fetch(:content) }].compact.join("\n\n")
-        body = { messages: conversation, model: options.fetch(:model, @model),
-                 max_tokens: options.fetch(:max_tokens, options.fetch(:maxTokens, 4096)) }
+        body = { messages: ChatContent.encode(conversation, native: true), model: options.fetch(:model, @model),
+                 max_tokens: token_limit(options) }
         body[:system] = prompt unless prompt.empty?
         body.merge(parameters(options))
       end
+
+      def token_limit(options) = options.fetch(:max_tokens, options.fetch(:maxTokens, 4096))
 
       def parameters(options)
         values = options.slice(:tools, :thinking, :temperature, :cache_control)

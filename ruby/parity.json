@@ -413,7 +413,7 @@
       "@molecule/api-i18n",
       "@molecule/api-semantic-search"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-speech-audio8": {
     "group": "bonds",
@@ -1941,7 +1941,7 @@
     "version": "1.1.2",
     "sha256": "48274a5c372e93794d25789ec86fac27c6d39f4cef65737628ffcf29352d3081",
     "dependencies": ["@molecule/api-ai", "@molecule/api-ocr"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ocr-molecule": {
     "group": "bonds",
