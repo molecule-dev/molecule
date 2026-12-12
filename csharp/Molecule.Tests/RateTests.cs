@@ -24,6 +24,39 @@ public sealed class RateTests
     public override void OnCompleted(Func<object, Task> callback, object state) => Finish = () => callback(state);
   }
   [Fact]
+  public async Task WorkspaceRouteWindows()
+  {
+    var expected = JsonNode.Parse(await Published.Run("route-windows.mjs"))!;
+    var clock = new Clock();
+    var provider = new MemoryRateLimit(clock);
+    provider.Configure(new(60000, 7));
+    var bonds = new Bonds([]);
+    bonds.Bond("rate-limit", provider);
+    Assert.Equal(40, expected["routes"]!.AsArray().Count);
+    foreach (var item in expected["routes"]!.AsArray())
+    {
+      var row = item!;
+      clock.Offset = row["now"]!.GetValue<long>() - 1700000000123;
+      var ctx = new DefaultHttpContext();
+      ctx.Connection.RemoteIpAddress = System.Net.IPAddress.Loopback;
+      var result = await ResourcePipeline.RateLimit(ctx, bonds, row["scope"]!.ToString(), row["actor"]?.ToString(), row["limits"]?.Deserialize<RouteLimits>(JsonSerializerOptions.Web));
+      Assert.Equal(row["code"]!.GetValue<int>(), result?.StatusCode ?? 200);
+      Assert.True(JsonNode.DeepEquals(row["body"], result?.Body));
+      Assert.True(JsonNode.DeepEquals(row["headers"], JsonSerializer.SerializeToNode(ctx.Response.Headers.ToDictionary(h => h.Key, h => h.Value.ToString()))));
+    }
+    foreach (var item in expected["extra"]!.AsArray()) Assert.Equal(item![1]!.GetValue<bool>(), Molecule.Utilities.Validation.IsUuid(item[0]!.ToString()));
+    clock.Offset += 500;
+    for (int i = 0; i < 10000; i++) await provider.Consume("fill" + i, 1, new(i == 3 ? 200 : 50000, 2));
+    foreach (var key in new[] { "overflow", "replacement" })
+    {
+      var r = await provider.Consume(key);
+      var json = JsonSerializer.SerializeToNode(new { r.Allowed, r.Remaining, r.Total, resetAt = r.ResetAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"), r.RetryAfter }, JsonSerializerOptions.Web)!;
+      if (r.RetryAfter == null) json.AsObject().Remove("retryAfter");
+      Assert.True(JsonNode.DeepEquals(expected["checks"]![key == "overflow" ? 0 : 1], json), json.ToString());
+      clock.Offset += 300;
+    }
+  }
+  [Fact]
   public async Task PublishedMemoryRateLimit() => await Run(false);
   [Fact]
   public async Task PublishedRedisRateLimit() => await Run(true);
@@ -31,6 +64,17 @@ public sealed class RateTests
   {
     var prefix = "limit-" + Guid.NewGuid().ToString("N") + ":";
     var expected = JsonNode.Parse(await Published.Run("limits.mjs", JsonSerializer.Serialize(new { redis, prefix })))!;
+    if (!redis)
+    {
+      // 1.1.1 reports the global defaults after a custom consume. The merged
+      // 1.1.2 source preserves the bucket. Assert both complete traces.
+      var current = JsonNode.Parse(await Published.Run("limits.mjs", JsonSerializer.Serialize(new { redis, prefix, workspace = true })))!;
+      Assert.True(JsonNode.DeepEquals(expected["events"]![15], JsonNode.Parse("""{"allowed":true,"remaining":3,"total":4,"resetAt":"2023-11-14T22:14:29.873Z"}""")));
+      var changed = expected.DeepClone();
+      changed["events"]![15] = JsonNode.Parse("""{"allowed":false,"remaining":0,"total":1,"resetAt":"2023-11-14T22:14:59.873Z","retryAfter":90}""");
+      Assert.True(JsonNode.DeepEquals(changed, current));
+      expected = current;
+    }
     var clock = new Clock();
     using var services = new ServiceCollection().AddMolecule().AddOptions().BuildServiceProvider();
     var limit = services.GetRequiredService<RateLimits>();
@@ -107,6 +151,9 @@ public sealed class RateTests
     Assert.Equal(4, await limit.GetRemaining("burst"));
     if (!redis)
     {
+      Assert.Equal(0, await limit.GetRemaining("auth:auth:acct:case@example.org"));
+      clock.Offset += 840000;
+      Assert.Equal(4, await limit.GetRemaining("auth:auth:acct:case@example.org"));
       for (int i = 0; i < 10000; i++) Assert.True((await limit.Consume(i.ToString())).Allowed);
       Assert.False((await limit.Consume("overflow")).Allowed);
     }

@@ -3,7 +3,7 @@ import { authorizers } from '@molecule/api-resource-user'
 import * as limit from '@molecule/api-rate-limit'
 import { provider } from '@molecule/api-rate-limit-memory'
 import { createProvider } from '@molecule/api-rate-limit-redis'
-const { prefix, redis } = JSON.parse(readFileSync(0, 'utf8'))
+const { prefix, redis, workspace } = JSON.parse(readFileSync(0, 'utf8'))
 const now = 1700000000123
 let offset = 0
 Date.now = () => now + offset
@@ -19,7 +19,9 @@ delete process.env.REDIS_PASSWORD
 limit.setProvider(
   redis
     ? createProvider({ host: '127.0.0.1', port: Number(address.at(-1)), keyPrefix: prefix })
-    : provider,
+    : workspace
+      ? (await import('./workspace-contracts.mjs')).provider
+      : provider,
 )
 limit.configure({ max: 4, windowMs: 60000, keyPrefix: 'reference' })
 const ops = [

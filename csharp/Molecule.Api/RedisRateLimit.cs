@@ -39,6 +39,11 @@ public sealed class RedisRateLimit(IConnectionMultiplexer connection, TimeProvid
     }
   }
   public Task<LimitResult> Check(string key) => Apply(key, 0, null);
+  public Task<LimitResult> ConsumeRoute(string key, RouteLimits limits)
+  {
+    var current = config;
+    return Consume(key, limits.Cost, current with { WindowMs = limits.WindowMs ?? current.WindowMs, Max = limits.Max ?? current.Max });
+  }
   public Task<LimitResult> Consume(string key, long cost = 1, LimitOptions? options = null)
   {
     (options ?? config).Validate();

@@ -153,12 +153,16 @@ public static class ResourcePipeline
     }
     return new(status, new JsonObject { ["error"] = message, ["errorKey"] = errorKey });
   }
-  public static async Task<ResourceResult?> RateLimit(HttpContext context, Bonds bonds, string scope, string? actorId = null)
+  public static async Task<ResourceResult?> RateLimit(HttpContext context, Bonds bonds, string scope, string? actorId = null, RouteLimits? limits = null)
   {
     if (bonds.Get<IRateLimit>("rate-limit") is not { } limiter) return null;
     var client = string.IsNullOrEmpty(actorId) ? "ip:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown") : "actor:" + actorId;
     LimitResult result;
-    try { result = await limiter.Consume($"resource:{scope}:{client}"); }
+    try
+    {
+      var key = $"resource:{scope}:{client}";
+      result = limits == null ? await limiter.Consume(key) : await limiter.ConsumeRoute(key, limits);
+    }
     catch (Exception e) when (e is not OperationCanceledException) { return null; }
     result.SetHeaders(context.Response);
     return result.Allowed ? null : RespondError(null, 429, "Too many requests. Please try again later.", "rateLimit.error.tooManyRequests");

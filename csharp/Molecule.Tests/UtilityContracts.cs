@@ -49,11 +49,25 @@ public sealed class UtilityContracts
     var expected = await Reference();
     var cases = expected["validation"]!.AsArray();
     Assert.Equal(266, cases.Count);
+    int changes = 0;
     foreach (var test in cases)
     {
       var value = test![0]!.ToString();
-      Compare(test, new object[] { value, Validation.IsEmail(value), Validation.IsEmail(value, true), Validation.IsUuid(value) });
+      Assert.Equal(test[1]!.GetValue<bool>(), Validation.IsEmail(value));
+      Assert.Equal(test[2]!.GetValue<bool>(), Validation.IsEmail(value, true));
+      bool baseline = test[3]!.GetValue<bool>(), workspace = test[4]!.GetValue<bool>();
+      bool actual = Validation.IsUuid(value);
+      Assert.Equal(workspace, actual);
+      if (baseline != workspace)
+      {
+        Assert.False(baseline);
+        Assert.True(actual);
+        Assert.Matches(@"^00112233-0000-[678]123-[089AB]abc-112233445566$", value);
+        changes++;
+      }
+      else Assert.Equal(baseline, actual);
     }
+    Assert.Equal(15, changes);
     var schema = new Schema();
     var error = Assert.Throws<ArgumentException>(() => Validation.GetValidProps("input", schema, null));
     Compare(expected["props"], new object?[] { Validation.GetValidProps("input", schema, " ok "), Validation.Validate(schema, " yes "), Validation.SafeParse(schema, " value ").Data, Validation.SafeParse(schema, null).Success, error.Message });

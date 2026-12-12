@@ -1849,6 +1849,38 @@
       ],
       "status": "unported"
     },
+    "@molecule/api-bonds-default-fastify": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/bonds-default-fastify",
+      "version": "1.1.0",
+      "sourceSha256": "db4d89398829b0cbac40de0da47d04773b88431daa1dde70b095f80c6801131e",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-config",
+        "@molecule/api-config-env",
+        "@molecule/api-database",
+        "@molecule/api-emails",
+        "@molecule/api-emails-capture",
+        "@molecule/api-i18n",
+        "@molecule/api-jwt",
+        "@molecule/api-jwt-webcrypto",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-body-parser-fastify",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-fastify",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-middleware-cors-fastify",
+        "@molecule/api-password",
+        "@molecule/api-password-scrypt",
+        "@molecule/api-rate-limit",
+        "@molecule/api-rate-limit-memory",
+        "@molecule/api-resource",
+        "@molecule/api-resource-device",
+        "@molecule/api-resource-user",
+        "@molecule/api-server-default-fastify"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-bonds-default-hono": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-hono",
@@ -1884,7 +1916,7 @@
     "@molecule/api-bonds-default-nestjs": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "sourceSha256": "3870e83eb1a05e1207d47ae9ef3cbf878a7437ff7f86bf540cff197800f76338",
       "dependencies": [
         "@molecule/api-bond",
@@ -4574,6 +4606,19 @@
         "csharp/Molecule.Core/Multipart.cs"
       ]
     },
+    "@molecule/api-middleware-body-parser-fastify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/body-parser-fastify",
+      "version": "1.1.0",
+      "sourceSha256": "bce3d00f76b55b8260c57d587e2d57f40c5e45f9ffbc675303dbada051160b71",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-i18n",
+        "@molecule/api-middleware-body-parser"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-middleware-body-parser-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-hono",
@@ -4597,7 +4642,7 @@
     "@molecule/api-middleware-body-parser-nestjs": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "sourceSha256": "be5afaa19bd9cfd48799dd4751456101c91404099bd4bd546153c350aaa41bd2",
       "dependencies": [
         "@molecule/api-analytics",
@@ -4642,6 +4687,14 @@
         "csharp/Molecule.Core/HttpMiddleware.cs"
       ]
     },
+    "@molecule/api-middleware-cookie-parser-fastify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cookie-parser-fastify",
+      "version": "1.1.0",
+      "sourceSha256": "8a8afb7a2e17940b928a5957285a68ef246d970407fe4374555119a186d7a3d9",
+      "dependencies": ["@molecule/api-middleware-cookie-parser"],
+      "status": "unported"
+    },
     "@molecule/api-middleware-cookie-parser-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-hono",
@@ -4664,7 +4717,7 @@
     "@molecule/api-middleware-cookie-parser-nestjs": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "sourceSha256": "0b0bf2fa11a6ef2923f8b3d7c037ae16a8f301cf387a1396a2e94245e78ffb45",
       "dependencies": ["@molecule/api-middleware-cookie-parser"],
       "status": "unported"
@@ -4705,6 +4758,14 @@
         "csharp/Molecule.Core/Cookies.cs"
       ]
     },
+    "@molecule/api-middleware-cors-fastify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cors-fastify",
+      "version": "1.1.0",
+      "sourceSha256": "66ee10990c56b02a6cb09b01d3998ce1a8fdccdab7779b711b91b079a8f6c271",
+      "dependencies": ["@molecule/api-middleware-cors"],
+      "status": "unported"
+    },
     "@molecule/api-middleware-cors-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-hono",
@@ -4728,7 +4789,7 @@
     "@molecule/api-middleware-cors-nestjs": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "sourceSha256": "7313ae27cfda2f8a60d3852e97677bf9fd60ab18c9d9ad36072178b3ddf9e6fb",
       "dependencies": ["@molecule/api-middleware-cors"],
       "status": "unported"
@@ -6165,13 +6226,23 @@
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/memory",
-      "version": "1.1.1",
-      "sourceSha256": "6d6a60f4033a6983d66d77ea7d8b36c4c7b5230b8bcf0468c22477321a5ee694",
+      "version": "1.1.2",
+      "sourceSha256": "137e253de140892bcddab04f5740cb1f8ed655decf18fdf516b3a7381f0fa7d4",
+      "pendingPublication": {
+        "workspace": "1.1.2",
+        "baseline": "1.1.1",
+        "sourceCase": "WorkspaceRouteWindows"
+      },
       "dependencies": ["@molecule/api-rate-limit"],
-      "status": "verified",
+      "status": "partial",
       "evidence": [
         {
           "case": "PublishedMemoryRateLimit",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/RateTests.cs"
+        },
+        {
+          "case": "WorkspaceRouteWindows",
           "mode": "contract",
           "path": "csharp/Molecule.Tests/RateTests.cs"
         }
@@ -6324,8 +6395,13 @@
     "@molecule/api-resource": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/resource",
-      "version": "1.6.0",
-      "sourceSha256": "00cb8dc645eca7862bbfa3c8308a24953fc71976db71bbcdc9f775e4ecc4063c",
+      "version": "1.7.0",
+      "sourceSha256": "ba01e143230026ff0f53bb0cdbd9f7c2ca7a0dea488cb190eca702f58f8b6274",
+      "pendingPublication": {
+        "workspace": "1.7.0",
+        "baseline": "1.6.0",
+        "sourceCase": "WorkspaceRouteWindows"
+      },
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -6339,6 +6415,11 @@
           "case": "PublishedOperationsAndQueryGuards",
           "mode": "local-live",
           "path": "csharp/Molecule.Tests/ResourceStoreTests.cs"
+        },
+        {
+          "case": "WorkspaceRouteWindows",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/RateTests.cs"
         }
       ],
       "implementation": ["csharp/Molecule.Core/Resources.cs", "csharp/Molecule.Core/Database.cs"]
@@ -7453,6 +7534,24 @@
       ],
       "status": "unported"
     },
+    "@molecule/api-server-default-fastify": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/server-default-fastify",
+      "version": "1.1.0",
+      "sourceSha256": "5dc5147a54cca53bcbb0d04e9eb9835df3210b45678a2cfaa0419384a3932d8d",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-error-tracking",
+        "@molecule/api-logger",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-fastify",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-process-lifecycle",
+        "@molecule/api-resource"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-server-default-hono": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-hono",
@@ -7472,7 +7571,7 @@
     "@molecule/api-server-default-nestjs": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "sourceSha256": "8213058de694e4266ce3d12d9a29113a7451ca6151398ba444dd0faf76b25b86",
       "dependencies": [
         "@molecule/api-bond",
@@ -8073,15 +8172,25 @@
     "@molecule/api-utilities-validation": {
       "group": "utilities",
       "source": "packages/api/utilities/validation",
-      "version": "1.0.4",
-      "sourceSha256": "b8acced0b9e50d0d0254b1bacbbb94c5f364065eb91def2dc3dc4e3d1f7426d0",
+      "version": "1.0.5",
+      "sourceSha256": "a76958bc519a086015abd7ead00acc5d13b3b5a42e988f137715f6a8abc64c41",
+      "pendingPublication": {
+        "workspace": "1.0.5",
+        "baseline": "1.0.4",
+        "sourceCase": "WorkspaceRouteWindows"
+      },
       "dependencies": [],
-      "status": "verified",
+      "status": "partial",
       "evidence": [
         {
           "case": "PublishedValidation",
           "mode": "contract",
           "path": "csharp/Molecule.Tests/UtilityContracts.cs"
+        },
+        {
+          "case": "WorkspaceRouteWindows",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/RateTests.cs"
         }
       ],
       "implementation": ["csharp/Molecule.Utilities/Validation.cs"]

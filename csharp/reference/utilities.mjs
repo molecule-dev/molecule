@@ -1,3 +1,4 @@
+import { isUuid as workspaceUuid } from './workspace-contracts.mjs'
 import * as st from '@molecule/api-staging-state'
 import * as v from '@molecule/api-utilities-validation'
 import { slugify, uniqueSlug, uniqueSlugInTable } from '@molecule/api-slug'
@@ -46,7 +47,7 @@ const validation = [
   ...Array.from('0123456789ABCDEF', (x) =>
     Array.from('0123456789ABCDEF', (y) => '00112233-0000-' + x + '123-' + y + 'abc-112233445566'),
   ).flat(),
-].map((s) => [s, v.isEmail(s), v.isEmail(s, true), v.isUuid(s)])
+].map((s) => [s, v.isEmail(s), v.isEmail(s, true), v.isUuid(s), workspaceUuid(s)])
 const schema = {
   safeParse: (data) =>
     data

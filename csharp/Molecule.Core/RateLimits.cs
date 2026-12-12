@@ -27,10 +27,12 @@ public sealed record LimitResult(bool Allowed, long Remaining, long Total, DateT
     if (!Allowed) response.Headers.RetryAfter = (RetryAfter ?? 1).ToString(CultureInfo.InvariantCulture);
   }
 }
+public sealed record RouteLimits(long? WindowMs = null, long? Max = null, long Cost = 1);
 public interface IRateLimit
 {
   Task<LimitResult> Check(string key);
   Task<LimitResult> Consume(string key, long cost = 1, LimitOptions? options = null);
+  Task<LimitResult> ConsumeRoute(string key, RouteLimits limits);
   Task Reset(string key);
   Task<long> GetRemaining(string key);
   Task Refund(string key, long cost = 1);
@@ -44,6 +46,7 @@ public sealed class RateLimits(Bonds bonds) : IRateLimit
   public void SetProvider(IRateLimit value) => access.SetProvider(value);
   public Task<LimitResult> Check(string key) => GetProvider().Check(key);
   public Task<LimitResult> Consume(string key, long cost = 1, LimitOptions? options = null) => GetProvider().Consume(key, cost, options);
+  public Task<LimitResult> ConsumeRoute(string key, RouteLimits limits) => GetProvider().ConsumeRoute(key, limits);
   public Task Reset(string key) => GetProvider().Reset(key);
   public Task<long> GetRemaining(string key) => GetProvider().GetRemaining(key);
   public Task Refund(string key, long cost = 1) => GetProvider().Refund(key, cost);
@@ -72,23 +75,31 @@ public sealed class RateLimits(Bonds bonds) : IRateLimit
 public sealed class MemoryRateLimit(TimeProvider? clock = null) : IRateLimit
 {
   private readonly OrderedDictionary<string, Bucket> store = [];
-  private sealed record Bucket(long Start, long Consumed);
+  private sealed record Bucket(long Start, long Consumed, LimitOptions Options);
   private LimitOptions config = new();
   private long Now => (clock ?? TimeProvider.System).GetUtcNow().ToUnixTimeMilliseconds();
   private Bucket Get(string key, LimitOptions options, long now)
   {
     if (store.TryGetValue(key, out var existing))
     {
-      if (now - existing.Start < options.WindowMs) return existing;
+      if (now - existing.Start < existing.Options.WindowMs) return existing;
       store.Remove(key);
     }
     if (store.Count >= 10000)
     {
-      var first = store.GetAt(0).Value;
-      if (now - first.Start < options.WindowMs) return new(first.Start, options.Max);
-      store.RemoveAt(0);
+      var earliest = store.GetAt(0).Value;
+      foreach (var (candidate, bucket) in store)
+      {
+        if (now - bucket.Start >= bucket.Options.WindowMs)
+        {
+          store.Remove(candidate);
+          return new(now, 0, options);
+        }
+        if (bucket.Start + bucket.Options.WindowMs < earliest.Start + earliest.Options.WindowMs) earliest = bucket;
+      }
+      return new(earliest.Start, options.Max, options with { WindowMs = earliest.Options.WindowMs });
     }
-    return new(now, 0);
+    return new(now, 0, options);
   }
   public Task<LimitResult> Check(string key)
   {
@@ -96,20 +107,22 @@ public sealed class MemoryRateLimit(TimeProvider? clock = null) : IRateLimit
     {
       var now = Now;
       var bucket = Get(config.Key(key), config, now);
-      return Task.FromResult(config.Result(bucket.Consumed < config.Max, bucket.Consumed, bucket.Start, now));
+      return Task.FromResult(bucket.Options.Result(bucket.Consumed < bucket.Options.Max, bucket.Consumed, bucket.Start, now));
     }
   }
-  public Task<LimitResult> Consume(string key, long cost = 1, LimitOptions? options = null)
+  public Task<LimitResult> Consume(string key, long cost = 1, LimitOptions? options = null) => ConsumeRoute(key, new(options?.WindowMs, options?.Max, cost));
+  public Task<LimitResult> ConsumeRoute(string key, RouteLimits limits)
   {
-    LimitOptions.ValidateCost(cost);
+    LimitOptions.ValidateCost(limits.Cost);
     lock (store)
     {
-      var settings = (options ?? config).Validate();
+      LimitOptions Resolve(LimitOptions prior) => prior with { WindowMs = limits.WindowMs ?? prior.WindowMs, Max = limits.Max ?? prior.Max };
       var fullKey = config.Key(key);
       var now = Now;
-      var bucket = Get(fullKey, settings, now);
-      var allowed = bucket.Consumed + cost <= settings.Max;
-      if (allowed) store[fullKey] = bucket = bucket with { Consumed = bucket.Consumed + cost };
+      var bucket = Get(fullKey, Resolve(config).Validate(), now);
+      var settings = Resolve(bucket.Options);
+      var allowed = bucket.Consumed + limits.Cost <= settings.Max;
+      if (allowed) store[fullKey] = bucket = bucket with { Consumed = bucket.Consumed + limits.Cost, Options = settings };
       return Task.FromResult(settings.Result(allowed, bucket.Consumed, bucket.Start, now));
     }
   }
@@ -121,7 +134,7 @@ public sealed class MemoryRateLimit(TimeProvider? clock = null) : IRateLimit
     lock (store)
     {
       var full = config.Key(key);
-      if (store.TryGetValue(full, out var bucket) && Now - bucket.Start < config.WindowMs)
+      if (store.TryGetValue(full, out var bucket) && Now - bucket.Start < bucket.Options.WindowMs)
       {
         if (cost >= bucket.Consumed) store.Remove(full);
         else store[full] = bucket with { Consumed = bucket.Consumed - cost };

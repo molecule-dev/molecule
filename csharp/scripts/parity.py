@@ -78,13 +78,27 @@ def scan_packages() -> dict:
         port = evidence.get(name)
         if port is not None:
             validate_evidence(name, port)
-            if references.get(name) != manifest["version"]:
+            # An unpublished workspace release can only carry partial evidence.
+            # Both versions are fixed and a separate source comparison is required.
+            pending = port.get("pendingPublication")
+            if pending:
+                if (
+                    port["status"] != "partial"
+                    or pending["workspace"] != manifest["version"]
+                    or pending["baseline"] == manifest["version"]
+                    or references.get(name) != pending["baseline"]
+                    or not any(c["case"] == pending["sourceCase"] for c in port["checks"])
+                    or not (CSHARP / "reference/workspace-contracts.mjs").is_file()
+                ):
+                    raise ValueError(f"Stale or invalid publication baseline for {name}")
+            elif references.get(name) != manifest["version"]:
                 raise ValueError(f"Pin published {name} to {manifest['version']} for comparison")
         packages[name] = {
             "group": relative.parts[2],
             "source": relative.as_posix(),
             "version": manifest["version"],
             "sourceSha256": source_digest(path.parent),
+            **({"pendingPublication": port["pendingPublication"]} if port and "pendingPublication" in port else {}),
             "dependencies": sorted(dependencies),
             "status": port["status"] if port else "unported",
             **(
@@ -148,6 +162,8 @@ def scorecard(packages: dict) -> str:
             "",
             "A verified package has evidence for its public contract. A partial package covers a subset of that contract.",
             "Evidence modes count packages and may overlap.",
+            "",
+            *[f"- `{name}` {p['version']} awaits npm comparison. The published baseline is {p['pendingPublication']['baseline']}." for name,p in packages.items() if "pendingPublication" in p],
             "",
             "<!-- prettier-ignore -->",
             "| Verification mode | Packages with evidence |",
