@@ -5349,7 +5349,22 @@
       "source": "packages/app/native/lifecycle",
       "sourceSha256": "e74cb01308dc11e69ef7819848d20f5b67a28150dbe6c2d105338f276040b3ea",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_device/lib/src/lifecycle.dart",
+        "packages/molecule_device/lib/src/power.dart",
+        "packages/molecule_device/lib/src/device.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/lifecycle_test.dart",
+          "case": "lifecycle delivers transitions, launch route, memory and termination once per subscription"
+        },
+        {
+          "path": "packages/molecule_device/test/lifecycle_test.dart",
+          "case": "network and battery streams deduplicate transports and release subscriptions"
+        }
+      ]
     },
     "@molecule/app-lifecycle-capacitor": {
       "group": "bonds",
@@ -10498,7 +10513,22 @@
       "source": "packages/app/native/screen-orientation",
       "sourceSha256": "ce694c797803cb0388b0285c72ab541ec4fd8c70dcfcf9057735340755f87716",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_device/lib/src/orientation.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/orientation_test.dart",
+          "case": "orientation conversion normalizes angles for both natural axes"
+        },
+        {
+          "path": "packages/molecule_device/test/orientation_test.dart",
+          "case": "orientation actions restore nested locks after errors and reject unsupported devices"
+        },
+        {
+          "path": "packages/molecule_device/test/orientation_test.dart",
+          "case": "view metrics and sensor angles notify only transitions and cancel listeners"
+        }
+      ]
     },
     "@molecule/app-search-autocomplete-angular": {
       "group": "features",

@@ -1,2 +1,4 @@
 export 'src/device.dart';
 export 'src/power.dart';
+export 'src/lifecycle.dart';
+export 'src/orientation.dart';
