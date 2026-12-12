@@ -2665,8 +2665,8 @@
     ]
   },
   "@molecule/api-middleware-body-parser-express": {
-    "status": "partial",
-    "implementation": ["lib/molecule/middleware/body.rb"],
+    "status": "verified",
+    "implementation": ["lib/molecule/middleware/body.rb", "lib/molecule/middleware/multipart.rb"],
     "checks": [
       {
         "mode": "published-npm",
@@ -2677,6 +2677,16 @@
         "mode": "published-npm",
         "path": "test/body_test.rb",
         "case": "BodyTest#test_bounded"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/multipart_test.rb",
+        "case": "MultipartTest#test_multipart"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/multipart_test.rb",
+        "case": "MultipartTest#test_limits"
       }
     ]
   },

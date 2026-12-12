@@ -1558,7 +1558,7 @@
       "@molecule/api-i18n",
       "@molecule/api-middleware-body-parser"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-middleware-body-parser-hono": {
     "group": "bonds",
