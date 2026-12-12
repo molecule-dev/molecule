@@ -3,6 +3,7 @@
 require 'base64'
 require 'securerandom'
 require_relative 'http'
+require_relative 'capture'
 
 module Molecule
   module Providers
@@ -16,22 +17,6 @@ module Molecule
         recipients = Array(to)
         id = deliver(from, recipients, subject, text, **)
         { messageId: id, accepted: recipients, rejected: [] }
-      end
-    end
-
-    # Local delivery preserves the envelope for application tests.
-    class Capture < Email
-      attr_reader :messages
-
-      def initialize
-        super
-        @messages = Thread::Queue.new
-      end
-
-      def deliver(from, to, subject, text, **)
-        id = SecureRandom.uuid
-        messages << { id:, from:, to:, subject:, text:, ** }
-        id
       end
     end
 

@@ -837,7 +837,7 @@
     "version": "1.0.4",
     "sha256": "edd7b073940a7e1a874c4600c9c866a87d300fc3ad63728eff214be70c6df16c",
     "dependencies": ["@molecule/api-activity", "@molecule/api-channel"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-channel-discord": {
     "group": "bonds",
@@ -1156,7 +1156,7 @@
     "version": "1.0.5",
     "sha256": "76c3ba191db05ec87d08f5246ebddfd9ee560d177a71a29d3e4f814c0faa4e26",
     "dependencies": ["@molecule/api-activity", "@molecule/api-analytics", "@molecule/api-emails"],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-emails-mailgun": {
     "group": "bonds",
@@ -2141,7 +2141,7 @@
     "version": "1.2.1",
     "sha256": "97d893ea64372f09d9b4f2a423573fdba2c3736c8edadeef49773d362832c287",
     "dependencies": ["@molecule/api-activity", "@molecule/api-push-notifications"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-push-notifications-fcm": {
     "group": "bonds",
@@ -2418,7 +2418,7 @@
     "version": "1.0.4",
     "sha256": "f77b5e6de27165b4ab995d5e22cb94f761e4eb8bd921ad9d74bde4a104f1ddbe",
     "dependencies": ["@molecule/api-activity", "@molecule/api-sms"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-sms-twilio": {
     "group": "bonds",
@@ -2647,7 +2647,7 @@
     "version": "1.0.4",
     "sha256": "6b0d1843f41d411504410d05427c5e1e8231df3476fbfa0e83fc7b1c3bd91a5e",
     "dependencies": ["@molecule/api-activity", "@molecule/api-webhook"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-webhook-http": {
     "group": "bonds",
@@ -4805,7 +4805,7 @@
       "@molecule/api-sms-capture",
       "@molecule/api-webhook-capture"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-animation-renderer": {
     "group": "utilities",

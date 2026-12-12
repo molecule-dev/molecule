@@ -627,13 +627,13 @@
     ]
   },
   "@molecule/api-emails-capture": {
-    "status": "partial",
-    "implementation": ["lib/molecule/providers/email.rb"],
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/capture.rb"],
     "checks": [
       {
-        "mode": "contract",
-        "path": "test/providers_test.rb",
-        "case": "ProvidersTest#test_injection"
+        "mode": "published-npm",
+        "path": "test/capture_test.rb",
+        "case": "CaptureTest#test_email"
       }
     ]
   },
@@ -2100,6 +2100,70 @@
         "mode": "published-npm",
         "path": "test/email_templates_test.rb",
         "case": "EmailTemplatesTest#test_catalog"
+      }
+    ]
+  },
+  "@molecule/api-sms-capture": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/capture.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/capture_test.rb",
+        "case": "CaptureTest#test_sms"
+      }
+    ]
+  },
+  "@molecule/api-channel-capture": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/capture.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/capture_test.rb",
+        "case": "CaptureTest#test_channel"
+      }
+    ]
+  },
+  "@molecule/api-push-capture": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/capture.rb",
+      "lib/molecule/providers/capture_network.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/capture_test.rb",
+        "case": "CaptureTest#test_push"
+      }
+    ]
+  },
+  "@molecule/api-webhook-capture": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/capture.rb",
+      "lib/molecule/providers/capture_network.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/capture_test.rb",
+        "case": "CaptureTest#test_webhook"
+      }
+    ]
+  },
+  "@molecule/api-activity-capture": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/capture.rb",
+      "lib/molecule/providers/capture_network.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/capture_test.rb",
+        "case": "CaptureTest#test_setup"
       }
     ]
   }

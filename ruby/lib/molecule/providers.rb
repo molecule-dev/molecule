@@ -9,6 +9,7 @@ require_relative 'providers/queue'
 require_relative 'providers/analytics'
 require_relative 'providers/secrets'
 require_relative 'providers/email'
+require_relative 'providers/capture_network'
 require_relative 'providers/console'
 require_relative 'providers/notifications'
 require_relative 'secrets'
@@ -41,6 +42,10 @@ module Molecule
       'analytics-posthog' => [:analytics, -> { PostHog.new }],
       'analytics-axiom' => [:analytics, -> { Axiom.new }],
       'emails-capture' => [:email, -> { Capture.new }],
+      'channel-capture' => [:channel, -> { ChannelCapture.new }],
+      'sms-capture' => [:sms, -> { SmsCapture.new }],
+      'webhook-capture' => [:webhook, -> { WebhookCapture.new }],
+      'push-capture' => [:'push-notifications', -> { PushCapture.new }],
       'emails-sendgrid' => [:email, -> { SendGrid.new }],
       'emails-mailgun' => [:email, -> { Mailgun.new }],
       'secrets-env' => [:secrets, -> { Environment.new }],
