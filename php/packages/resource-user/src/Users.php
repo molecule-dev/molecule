@@ -43,7 +43,7 @@ final readonly class Users
     /** @return array<string,mixed> */
     private function read(string $id): array
     {
-        return (array) DB::table('users')->select(['id', 'name', 'email', 'username', 'createdAt', 'updatedAt'])->where('id', $id)->firstOrFail();
+        return (array) DB::table('users')->select(['id', 'name', 'email', 'username', 'avatar', 'bio', 'createdAt', 'updatedAt'])->where('id', $id)->firstOrFail();
     }
 
     public function create(Request $request): JsonResponse
@@ -334,12 +334,106 @@ final readonly class Users
     public function update(Request $request, string $id): JsonResponse
     {
         $id = $this->authSelf($request, $id);
-        if (! $request->has('name')) {
-            return $this->error('noUpdatableFields');
-        }
-        DB::table('users')->where('id', $id)->update(['name' => mb_substr((string) $request->string('name'), 0, 255), 'updatedAt' => now()->toISOString()]);
+        try {
+            $response = DB::transaction(function () use ($request, $id): JsonResponse {
+                $users = DB::table('users')->where('id', $id);
+                $user = $users->lockForUpdate()->firstOrFail();
+                $props = [];
+                if ($request->has('username')) {
+                    $username = mb_substr(trim($request->string('username')->toString()), 0, 255);
+                    if ($username === '') {
+                        return $this->error('usernameCannotBeEmpty');
+                    }
+                    if (! preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]*$/D', $username)) {
+                        return $this->error('usernameInvalid');
+                    }
+                    if (DB::table('users')->where('id', '!=', $id)->where('username', $username)->exists()) {
+                        return $this->error('usernameUnavailable', 403);
+                    }
+                    $props['username'] = $username;
+                }
+                if ($request->has('name')) {
+                    $props['name'] = mb_substr($request->string('name')->toString(), 0, 255);
+                }
+                if ($request->has('email')) {
+                    $raw = $request->input('email');
+                    $email = $raw === null || $raw === '' ? null : mb_substr(mb_strtolower(trim($request->string('email')->toString())), 0, 1023);
+                    if ($email !== null) {
+                        if (! preg_match('/^[^\s@]+@[^\s@]+\.[^\s@]+$/D', $email)) {
+                            return $this->error('emailInvalid');
+                        }
+                        if (DB::table('users')->where('id', '!=', $id)->where('email', $email)->exists()) {
+                            return $this->error('emailAlreadyRegistered', 403);
+                        }
+                    }
+                    $props['email'] = $email;
+                    if ($user->email !== $email) {
+                        if ($user->passwordHash) {
+                            $old = $request->input('currentPassword');
+                            if (! is_string($old) || $old === '') {
+                                return $this->error('currentPasswordRequired');
+                            }
+                            if (! $this->passwords->compare($old, $user->passwordHash)) {
+                                return $this->error('currentPasswordIncorrect', 403);
+                            }
+                        }
+                        $props['emailVerified'] = false;
+                    }
+                }
+                foreach (['avatar' => 262144, 'bio' => 1000] as $key => $max) {
+                    if (! $request->has($key)) {
+                        continue;
+                    }
+                    $value = $request->input($key);
+                    if ($value === null || ($key === 'avatar' && $value === '')) {
+                        $props[$key] = null;
 
-        return response()->json(['props' => $this->read($id)]);
+                        continue;
+                    }
+                    $text = $request->string($key)->toString();
+                    if (strlen(mb_convert_encoding($text, 'UTF-16LE', 'UTF-8')) > $max * 2) {
+                        return $this->error($key === 'avatar' ? 'avatarTooLarge' : 'bioTooLong', 400, $max);
+                    }
+                    $props[$key] = $text;
+                }
+                if ($request->has('oauthData')) {
+                    $oauth = $request->input('oauthData');
+                    if (! is_array($oauth)) {
+                        return $this->error('oauthDataInvalid');
+                    }
+                    $props['oauthData'] = $oauth;
+                }
+                if (! $props) {
+                    return $this->error('noUpdatableFields');
+                }
+                $props['updatedAt'] = now()->format('Y-m-d\TH:i:s.v\Z');
+                $changes = $props;
+                if (isset($props['oauthData'])) {
+                    $changes['oauthData'] = json_encode($props['oauthData'], JSON_THROW_ON_ERROR);
+                }
+                if (isset($props['emailVerified'])) {
+                    $changes += ['passwordResetToken' => null, 'passwordResetTokenAt' => null];
+                }
+                $users->update($changes);
+
+                return response()->json(compact('props'));
+            });
+        } catch (UniqueConstraintViolationException) {
+            $username = trim($request->string('username')->toString());
+            $conflict = $username !== '' && DB::table('users')->where('id', '!=', $id)->where('username', $username)->exists();
+
+            return $this->error($conflict ? 'usernameUnavailable' : 'emailAlreadyRegistered', 403);
+        }
+        if ($response->isSuccessful()) {
+            $fields = array_diff(array_keys($response->getData(true)['props']), ['updatedAt']);
+            try {
+                $this->bonds->getAnalytics()->track(['name' => 'user.profile_updated', 'userId' => $id, 'properties' => ['fields' => array_values($fields)]]);
+            } catch (\Throwable) {
+                $this->bonds->getLogger()->debug('user.profile_updated analytics track failed');
+            }
+        }
+
+        return $response;
     }
 
     public function password(Request $request, string $id): JsonResponse

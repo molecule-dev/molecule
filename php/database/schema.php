@@ -30,6 +30,14 @@ if (! Schema::hasColumn('users', 'passwordResetToken')) {
         $table->string('passwordResetTokenAt')->nullable();
     });
 }
+if (! Schema::hasColumn('users', 'avatar')) {
+    Schema::table('users', static function (Blueprint $table): void {
+        $table->longText('avatar')->nullable();
+        $table->text('bio')->nullable();
+        $table->json('oauthData')->nullable();
+        $table->boolean('emailVerified')->default(false);
+    });
+}
 if (! Schema::hasTable('devices')) {
     Schema::create('devices', static function (Blueprint $table): void {
         $table->uuid('id')->primary();

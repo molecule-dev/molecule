@@ -377,6 +377,48 @@ JS], __DIR__.'/published');
         $this->send('POST', $path, ['action' => 'enable'], $cookies)->assertStatus(429)->assertHeader('Retry-After')->assertJsonPath('errorKey', 'user.error.tooManyRequests');
     }
 
+    public function test_profile_fields_match_published_handler(): void
+    {
+        $password = bin2hex(random_bytes(12));
+        $email = 'owner@example.test';
+        $this->send('POST', '', ['username' => 'taken', 'email' => 'taken@example.test', 'password' => $password])->assertCreated();
+        $signup = $this->send('POST', '', compact('email', 'password'))->assertCreated();
+        $cookies = ['token' => $signup->json('accessToken')];
+        $id = $signup->json('user.id');
+        $inputs = [[], ['emailVerified' => true], ['username' => '  '], ['username' => '!invalid'], ['username' => 'taken'], ['username' => '  user.one_2-3  '], ['email' => 'invalid'], ['email' => 'taken@example.test'], ['email' => ' next@example.test '], ['email' => 'next@example.test', 'currentPassword' => 'wrong'], ['email' => strtoupper($email)], ['name' => 'New', 'bio' => 'Bio', 'avatar' => 'https://example.test/a', 'oauthData' => ['label' => 'ok']], ['oauthData' => null], ['bio' => str_repeat('🟢', 501)], ['avatar' => str_repeat('x', 262145)], ['bio' => null, 'avatar' => ''], ['email' => ' NEXT@EXAMPLE.TEST ', 'currentPassword' => $password], ['email' => null], ['email' => null, 'currentPassword' => $password]];
+        $node = new Process(['node', __DIR__.'/published/profile.mjs'], null, ['LOG_LEVEL' => 'silent']);
+        $node->setInput(json_encode(compact('id', 'email', 'password', 'inputs'), JSON_THROW_ON_ERROR))->mustRun();
+        $expected = json_decode($node->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertCount(count($inputs), $expected);
+        foreach ($inputs as $i => $input) {
+            $want = $expected[$i];
+            $response = $this->send('PATCH', '/'.$id, $input, $cookies)->assertStatus($want['statusCode']);
+            if (isset($want['body']['props']['updatedAt'])) {
+                self::assertMatchesRegularExpression('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/', $response->json('props.updatedAt'));
+                $want['body']['props']['updatedAt'] = $response->json('props.updatedAt');
+            }
+            $response->assertExactJson($want['body']);
+        }
+        $this->send('GET', '/me', [], $cookies)->assertJsonPath('props.username', 'user.one_2-3')->assertJsonPath('props.name', 'New')->assertJsonPath('props.email', null)->assertJsonPath('props.bio', null)->assertJsonPath('props.avatar', null)->assertJsonMissingPath('props.oauthData')->assertJsonMissingPath('user.oauthData');
+        self::assertSame(['label' => 'ok'], json_decode(DB::table('users')->where('id', $id)->value('oauthData'), true, flags: JSON_THROW_ON_ERROR));
+    }
+
+    public function test_email_and_password_share_a_credential_change_limit(): void
+    {
+        $this->send('POST', '/logout')->assertUnauthorized();
+        $signup = $this->send('POST', '', ['email' => 'owner@example.test', 'password' => bin2hex(random_bytes(10))])->assertCreated();
+        $cookies = ['token' => $signup->json('accessToken')];
+        $path = '/'.$signup->json('user.id');
+        app(Bonds::class)->bond('rate-limit', new MemoryRateLimit);
+        $this->send('PATCH', '/'.Str::uuid(), ['email' => 'attempt@example.test'], $cookies)->assertForbidden();
+        for ($i = 0; $i < 10; $i++) {
+            $this->send('PATCH', $path, ['email' => "new$i@example.test"], $cookies)->assertStatus(400)->assertHeader('RateLimit-Limit', '10')->assertHeader('RateLimit-Remaining', (string) (9 - $i));
+        }
+        $this->send('PATCH', $path.'/password', [], $cookies)->assertStatus(429)->assertHeader('Retry-After')->assertJsonPath('errorKey', 'user.error.tooManyRequests');
+        $this->send('PATCH', '/me', ['email' => 'new@example.test'], $cookies)->assertStatus(429);
+        $this->send('PATCH', $path, ['name' => 'Allowed'], $cookies)->assertOk();
+    }
+
     public function test_password_recovery(): void
     {
         $registry = app(Bonds::class);

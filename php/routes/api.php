@@ -15,7 +15,7 @@ Route::post('users', [Users::class, 'create'])->middleware(AuthLimit::class);
 Route::post('users/forgot-password', [Users::class, 'forgotPassword'])->middleware(AuthLimit::class);
 Route::post('users/reset-password', [Users::class, 'resetPassword'])->middleware(AuthLimit::class);
 Route::post('users/log-in', [Users::class, 'login'])->middleware(AuthLimit::class);
-Route::post('users/logout', [Users::class, 'logout']);
+Route::post('users/logout', [Users::class, 'logout'])->middleware(Session::class);
 Route::middleware(Session::class)->group(static function (): void {
     Route::get('users/me', [Users::class, 'me']);
     Route::get('users/{id}', [Users::class, 'show']);
@@ -26,9 +26,9 @@ Route::middleware(Session::class)->group(static function (): void {
         Route::patch('devices/{id}', [Devices::class, 'update']);
         Route::delete('devices/{id}', [Devices::class, 'delete']);
     }
-    Route::patch('users/{id}', [Users::class, 'update']);
+    Route::patch('users/{id}', [Users::class, 'update'])->middleware(AuthLimit::class.':email');
     Route::post('users/{id}/verify-two-factor', [Users::class, 'verifyTwoFactor'])->middleware(AuthLimit::class.':2fa');
-    Route::patch('users/{id}/password', [Users::class, 'password']);
+    Route::patch('users/{id}/password', [Users::class, 'password'])->middleware(AuthLimit::class.':credential-change');
     Route::get('ai/models', ModelController::class);
 });
 
