@@ -2158,6 +2158,31 @@
       }
     ]
   },
+  "@molecule/api-process-lifecycle": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ProcessLifecycle.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "lifecycleContracts",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LifecycleTest.java"
+      }
+    ]
+  },
+  "@molecule/api-process-lifecycle-express": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LifecycleService.java",
+      "java/spring-boot/src/main/java/dev/molecule/LifecycleRoutes.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "lifecycleContracts",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LifecycleTest.java"
+      }
+    ]
+  },
   "@molecule/api-project-archive": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/ProjectArchive.java"],

@@ -4658,14 +4658,33 @@
       "source": "packages/api/core/process-lifecycle",
       "version": "1.2.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "lifecycleContracts",
+          "path": "java/spring-boot/src/test/java/dev/molecule/LifecycleTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ProcessLifecycle.java"]
     },
     "@molecule/api-process-lifecycle-express": {
       "group": "bonds",
       "source": "packages/api/bonds/process-lifecycle/express",
       "version": "1.3.5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-process-lifecycle"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "lifecycleContracts",
+          "path": "java/spring-boot/src/test/java/dev/molecule/LifecycleTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LifecycleService.java",
+        "java/spring-boot/src/main/java/dev/molecule/LifecycleRoutes.java"
+      ]
     },
     "@molecule/api-project-archive": {
       "group": "core",

@@ -111,6 +111,7 @@
   "@molecule/api-payments",
   "@molecule/api-pdf",
   "@molecule/api-permissions",
+  "@molecule/api-process-lifecycle",
   "@molecule/api-project-archive",
   "@molecule/api-push-notifications",
   "@molecule/api-queue",

@@ -104,6 +104,7 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
       case "model-hosting" -> bound(ModelHosting.class);
       case "realtime" -> bound(Realtime.class);
       case "push-notifications" -> bound(PushNotifications.class);
+      case "process-lifecycle" -> bound(ProcessLifecycle.class);
       case "monitoring" -> bound(Monitoring.class);
       case "upstream-balancer" -> bound(UpstreamBalancer.class);
       case "middleware-cors" -> bound(Cors.class);

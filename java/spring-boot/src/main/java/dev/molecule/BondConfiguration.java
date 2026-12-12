@@ -9,6 +9,9 @@ public class BondConfiguration {
   @Bean
   Registration domainProviders(org.springframework.beans.factory.ListableBeanFactory beans) {
     return registry -> {
+      beans
+          .getBeanProvider(ProcessLifecycle.Provider.class)
+          .ifAvailable(provider -> new ProcessLifecycle(registry).setProvider(provider));
       var push = new PushNotifications(registry);
       beans.getBeanProvider(PushNotifications.Provider.class).ifAvailable(push::setProvider);
       beans
