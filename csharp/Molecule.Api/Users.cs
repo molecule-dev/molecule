@@ -35,7 +35,8 @@ public static class Users
     users.AddEndpointFilter(async (ctx, next) =>
     {
       ctx.HttpContext.Response.Headers.CacheControl = "no-store";
-      return await next(ctx);
+      try { return await next(ctx); }
+      catch (PasswordLengthException) { return Error("passwordTooLong"); }
     });
     users.MapPost("", Signup);
     users.MapPost("/log-in", Login);
@@ -63,7 +64,7 @@ public static class Users
     return Results.Ok(new { props = user, user });
   }
 
-  private static async Task<IResult> Signup(Credentials input, Store store, IPasswordHasher<Account> hasher, Sessions sessions, HttpContext http)
+  private static async Task<IResult> Signup(Credentials input, Store store, Passwords hasher, Sessions sessions, HttpContext http)
   {
     var username = Limited(input.Username?.Trim());
     if (!string.IsNullOrEmpty(username) && !Regex.IsMatch(username, @"^[A-Za-z0-9][A-Za-z0-9_.-]*$")) return Error("usernameInvalid");
@@ -75,7 +76,7 @@ public static class Users
     if (username != null && await store.Accounts.AnyAsync(a => a.Username == username)) return Error("usernameUnavailable", 403);
     if (email != null && await store.Accounts.AnyAsync(a => a.Email == email)) return Error("emailAlreadyRegistered", 403);
     var user = new Account { Username = username, Email = email, Name = Limited(input.Name) };
-    user.PasswordHash = hasher.HashPassword(user, input.Password!);
+    user.PasswordHash = await hasher.HashAsync(input.Password!);
     store.Accounts.Add(user);
     try { return await sessions.Start(http, user, 201); }
     catch (DbUpdateException) when (username != null || email != null)
@@ -86,7 +87,15 @@ public static class Users
     }
   }
 
-  private static async Task<IResult> Login(Credentials input, Store store, IPasswordHasher<Account> hasher, Sessions sessions, HttpContext http)
+  private static Task<bool> Verify(Passwords hasher, Account account, string password)
+  {
+    // Existing Identity accounts can move to the configured bond on password change.
+    if (!account.PasswordHash.StartsWith('$'))
+      return Task.FromResult(new PasswordHasher<Account>().VerifyHashedPassword(account, account.PasswordHash, password) != PasswordVerificationResult.Failed);
+    return hasher.CompareAsync(password, account.PasswordHash);
+  }
+
+  private static async Task<IResult> Login(Credentials input, Store store, Passwords hasher, Sessions sessions, HttpContext http)
   {
     var email = input.Email?.Trim().ToLowerInvariant();
     var user = !string.IsNullOrEmpty(input.Username)
@@ -94,10 +103,10 @@ public static class Users
         : string.IsNullOrEmpty(email) ? null : await store.Accounts.SingleOrDefaultAsync(a => a.Email == email);
     if (user == null)
     {
-      hasher.HashPassword(new Account(), input.Password ?? "");
+      await hasher.HashAsync("timing-placeholder");
       return Error("invalidCredentials", 403);
     }
-    if (hasher.VerifyHashedPassword(user, user.PasswordHash, input.Password ?? "") == PasswordVerificationResult.Failed)
+    if (!await Verify(hasher, user, input.Password ?? ""))
       return Error("invalidCredentials", 403);
     return await sessions.Start(http, user, 200);
   }
@@ -111,15 +120,15 @@ public static class Users
     return Profile(http);
   }
 
-  private static async Task<IResult> ChangePassword(PasswordChange input, Store store, IPasswordHasher<Account> hasher, HttpContext http)
+  private static async Task<IResult> ChangePassword(PasswordChange input, Store store, Passwords hasher, HttpContext http)
   {
     var current = Current(http);
     var account = current.User;
     if (CheckPassword(input.NewPassword, "newPasswordRequired") is IResult error) return error;
     if (string.IsNullOrEmpty(input.CurrentPassword)) return Error("currentPasswordRequired");
-    if (hasher.VerifyHashedPassword(account, account.PasswordHash, input.CurrentPassword) == PasswordVerificationResult.Failed)
+    if (!await Verify(hasher, account, input.CurrentPassword))
       return Error("currentPasswordIncorrect", 403);
-    account.PasswordHash = hasher.HashPassword(account, input.NewPassword!);
+    account.PasswordHash = await hasher.HashAsync(input.NewPassword!);
     store.Sessions.RemoveRange(await store.Sessions.Where(s => s.User.Id == account.Id && s.Id != current.Id).ToListAsync());
     await store.SaveChangesAsync();
     return Results.Ok(new { success = true });

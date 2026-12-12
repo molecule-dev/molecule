@@ -384,6 +384,28 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-jwt": {
+    "checks": [
+      {
+        "case": "PublishedRsaSessionInteroperability",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/JwtTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/RsaSessionTokens.cs"],
+    "status": "partial"
+  },
+  "@molecule/api-jwt-jsonwebtoken": {
+    "checks": [
+      {
+        "case": "PublishedRsaSessionInteroperability",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/JwtTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/RsaSessionTokens.cs"],
+    "status": "partial"
+  },
   "@molecule/api-locales-ai": {
     "checks": [
       {
@@ -910,6 +932,28 @@
     "implementation": ["csharp/Molecule.Core/Passwords.cs"],
     "status": "verified"
   },
+  "@molecule/api-password-bcrypt": {
+    "checks": [
+      {
+        "case": "PublishedPasswordFormats",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/PasswordTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/PasswordProviders.cs"],
+    "status": "partial"
+  },
+  "@molecule/api-password-scrypt": {
+    "checks": [
+      {
+        "case": "PublishedPasswordFormats",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/PasswordTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/PasswordProviders.cs"],
+    "status": "verified"
+  },
   "@molecule/api-permissions": {
     "checks": [
       {
@@ -959,6 +1003,31 @@
       "csharp/Molecule.Core/ProviderFacade.cs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-resource-user": {
+    "checks": [
+      {
+        "case": "PublishedSessionTransport",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/JwtTests.cs"
+      },
+      {
+        "case": "BrowserSessionsAndPasswordRevocation",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/UserTests.cs"
+      },
+      {
+        "case": "ProductionCookieAndOriginPolicies",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/JwtTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Api/SessionPolicy.cs",
+      "csharp/Molecule.Api/Sessions.cs",
+      "csharp/Molecule.Api/Users.cs"
+    ],
+    "status": "partial"
   },
   "@molecule/api-screenshots": {
     "checks": [

@@ -9,7 +9,12 @@ public static class ProviderRegistration
   public static IServiceCollection AddProviders(this IServiceCollection services, IConfiguration config)
   {
     services.AddHttpClient();
-    foreach (var package in config.GetSection("injected").Get<string[]>() ?? [])
+    var packages = config.GetSection("injected").Get<string[]>() ?? [];
+    if (!packages.Contains("@molecule/api-password-scrypt"))
+      services.AddBond<IPasswordProvider>("password", new BcryptPasswords());
+    else
+      services.AddBond<IPasswordProvider>("password", new ScryptPasswords());
+    foreach (var package in packages)
     {
       const string prefix = "@molecule/api-ai-";
       if (package.StartsWith(prefix, StringComparison.Ordinal) && ChatCompletions.Defaults.ContainsKey(package[prefix.Length..]))

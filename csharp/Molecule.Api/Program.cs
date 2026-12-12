@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Identity;
 using Molecule.Api;
 using Molecule.Core;
 
@@ -6,7 +5,9 @@ var builder = WebApplication.CreateBuilder(args);
 var address = builder.Configuration["MOLECULE_LISTEN_ADDR"] ?? "127.0.0.1:4000";
 if (builder.Configuration["urls"] is null) builder.WebHost.UseUrls($"http://{address}");
 builder.Services.AddMolecule().AddProviders(builder.Configuration).AddDatabase(builder.Configuration);
-builder.Services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();
+builder.Services.AddSingleton<Passwords>();
+builder.Services.AddBondFactory<ISessionTokens>("jwt", sp => ActivatorUtilities.CreateInstance<RsaSessionTokens>(sp));
+builder.Services.AddSingleton<SessionPolicy>();
 builder.Services.AddScoped<Sessions>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<RequestTelemetry>();
@@ -14,6 +15,7 @@ var corsConfig = new ConfigurationBuilder().AddConfiguration(builder.Configurati
 var cors = new CorsDefaults(corsConfig);
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy.SetIsOriginAllowed(cors.Allows).AllowCredentials().AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(cors.ExposedHeaders.Split(", "))));
 var app = builder.Build();
+_ = app.Services.GetRequiredKeyedService<ISessionTokens>(new BondKey("jwt"));
 app.UseCors();
 using (var scope = app.Services.CreateScope())
   await scope.ServiceProvider.GetRequiredService<Store>().Database.EnsureCreatedAsync();

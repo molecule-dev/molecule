@@ -2523,7 +2523,15 @@
       "version": "1.1.0",
       "sourceSha256": "ad35cdd58954c63c726b9d03f6130007154bd3a9d4e5ef5c1b5d784c9dd5a477",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedRsaSessionInteroperability",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/JwtTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/RsaSessionTokens.cs"]
     },
     "@molecule/api-jwt-jsonwebtoken": {
       "group": "bonds",
@@ -2531,7 +2539,15 @@
       "version": "1.0.6",
       "sourceSha256": "768ace8a9dc83e22dd6de70992e073632defe13af88c2a1fdb36c658753892fe",
       "dependencies": ["@molecule/api-jwt", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedRsaSessionInteroperability",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/JwtTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/RsaSessionTokens.cs"]
     },
     "@molecule/api-jwt-webcrypto": {
       "group": "bonds",
@@ -3871,7 +3887,15 @@
       "version": "1.1.3",
       "sourceSha256": "e33654c206490ce3b84c9a051fec89623b280feb52ce2b8572339e24d5e0fdc8",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-password"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedPasswordFormats",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/PasswordTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/PasswordProviders.cs"]
     },
     "@molecule/api-password-scrypt": {
       "group": "bonds",
@@ -3879,7 +3903,15 @@
       "version": "1.0.0",
       "sourceSha256": "8463320575b5079541405271831ada956973d540100306816c3bfdcf73f07266",
       "dependencies": ["@molecule/api-password"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedPasswordFormats",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/PasswordTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/PasswordProviders.cs"]
     },
     "@molecule/api-payments": {
       "group": "core",
@@ -5014,7 +5046,29 @@
         "@molecule/api-two-factor",
         "@molecule/api-uptime"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedSessionTransport",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/JwtTests.cs"
+        },
+        {
+          "case": "BrowserSessionsAndPasswordRevocation",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/UserTests.cs"
+        },
+        {
+          "case": "ProductionCookieAndOriginPolicies",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/JwtTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Api/SessionPolicy.cs",
+        "csharp/Molecule.Api/Sessions.cs",
+        "csharp/Molecule.Api/Users.cs"
+      ]
     },
     "@molecule/api-resource-version-history": {
       "group": "resources",
