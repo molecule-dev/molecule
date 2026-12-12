@@ -562,7 +562,30 @@
       "source": "packages/api/bonds/ai-decisions/llm",
       "version": "1.2.3",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-decisions"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedVision",
+          "path": "java/core/src/test/java/dev/molecule/VisionTest.java"
+        },
+        {
+          "mode": "contract",
+          "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java",
+          "case": "publishedImageRequests"
+        },
+        {
+          "mode": "contract",
+          "path": "java/spring-boot/src/test/java/dev/molecule/LlmRegistrationTest.java",
+          "case": "textOnly"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LlmDecisions.java",
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+        "java/core/src/main/java/dev/molecule/Ai.java",
+        "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+      ]
     },
     "@molecule/api-ai-decisions-molecule": {
       "group": "bonds",
@@ -5245,7 +5268,30 @@
       "source": "packages/api/bonds/ocr/llm",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ocr"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedVision",
+          "path": "java/core/src/test/java/dev/molecule/VisionTest.java"
+        },
+        {
+          "mode": "contract",
+          "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java",
+          "case": "publishedImageRequests"
+        },
+        {
+          "mode": "contract",
+          "path": "java/spring-boot/src/test/java/dev/molecule/LlmRegistrationTest.java",
+          "case": "textOnly"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/LlmOcr.java",
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+        "java/core/src/main/java/dev/molecule/Ai.java",
+        "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+      ]
     },
     "@molecule/api-ocr-molecule": {
       "group": "bonds",

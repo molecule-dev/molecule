@@ -31,7 +31,8 @@ ai.setProvider('secondary', { name: 'two' })
 snapshot()
 ai.setProvider({ name: 'explicit' })
 snapshot()
-const cases = []
+const cases = [],
+  images = []
 for (const [createProvider, baseUrl, response] of [
   [
     anthropic,
@@ -131,14 +132,27 @@ for (const [createProvider, baseUrl, response] of [
     }
     return Response.json(response)
   }
-  const events = []
-  for await (const event of provider.chat({
-    messages: [{ role: 'user', content: 'Hello' }],
-    system: 'Be concise',
-    stream: false,
-  }))
-    events.push(event)
-  cases.push({ name: provider.name, baseUrl, request, response, events })
+  for (const withImage of [false, true]) {
+    const events = []
+    for await (const event of provider.chat({
+      messages: [
+        {
+          role: 'user',
+          content: withImage
+            ? [
+                { type: 'image', mediaType: 'image/png', data: 'aGVsbG8=' },
+                { type: 'text', text: 'Hello' },
+              ]
+            : 'Hello',
+        },
+      ],
+      system: 'Be concise',
+      stream: false,
+    }))
+      events.push(event)
+    const target = withImage ? images : cases
+    target.push({ name: provider.name, baseUrl, request, response, events })
+  }
 }
 const image = { model: 'example', mediaType: 'image/png' }
 const estimates = [
@@ -148,4 +162,4 @@ const estimates = [
     estimateImageInputTokens: () => ({ known: true, upperBoundTokens }),
   })),
 ].map((provider) => ai.estimateImageInputTokens(provider, image))
-console.log(JSON.stringify({ access, cases, estimates }))
+console.log(JSON.stringify({ access, cases, estimates, images }))

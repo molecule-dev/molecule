@@ -102,7 +102,16 @@ class AiTest {
 
   @Test
   void publishedChat() throws Exception {
-    var cases = reference.required("cases");
+    compare("cases", List.of());
+  }
+
+  @Test
+  void publishedImageRequests() throws Exception {
+    compare("images", List.of(new Ai.Image("image/png", "aGVsbG8=")));
+  }
+
+  private void compare(String field, List<Ai.Image> images) throws Exception {
+    var cases = reference.required(field);
     assertEquals(9, cases.size());
     for (var c : cases) {
       var name = c.required("name").asText();
@@ -142,7 +151,8 @@ class AiTest {
               });
       var events =
           provider.chat(
-              new Ai.Chat(List.of(new Ai.Message("user", "Hello")), "Be concise", null, null));
+              new Ai.Chat(
+                  List.of(new Ai.Message("user", "Hello", images)), "Be concise", null, null));
       var out = JSON.createArrayNode();
       for (var event : events)
         switch (event) {

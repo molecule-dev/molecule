@@ -124,7 +124,29 @@ public final class AiBonds implements Ai.Provider {
             .put("role", responses ? "developer" : "system")
             .put("content", params.system());
     }
-    params.messages().forEach(m -> messages.add(JSON.valueToTree(m)));
+    for (var message : params.messages()) {
+      if (message.images().isEmpty()) {
+        messages.add(JSON.valueToTree(message));
+        continue;
+      }
+      var content = messages.addObject().put("role", message.role()).putArray("content");
+      for (var image : message.images()) {
+        var part = content.addObject();
+        var url = "data:" + image.mediaType() + ";base64," + image.data();
+        if (anthropic)
+          part.put("type", "image")
+              .putObject("source")
+              .put("type", "base64")
+              .put("media_type", image.mediaType())
+              .put("data", image.data());
+        else if (responses) part.put("type", "input_image").put("image_url", url);
+        else part.put("type", "image_url").putObject("image_url").put("url", url);
+      }
+      content
+          .addObject()
+          .put("type", responses ? "input_text" : "text")
+          .put("text", message.content());
+    }
     if (anthropic) {
       request.header("anthropic-version", "2023-06-01").header("x-api-key", key);
       body.put("stream", false);

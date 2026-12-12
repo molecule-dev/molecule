@@ -58,6 +58,10 @@ class LlmRegistrationTest {
                       "openai",
                       "OPENAI_API_KEY",
                       "fixture",
+                      "molecule.ocr",
+                      "llm",
+                      "molecule.ai-decisions.llm",
+                      "true",
                       "molecule.ai-classification.llm",
                       "true",
                       "molecule.ai-summarization.llm",
@@ -70,6 +74,8 @@ class LlmRegistrationTest {
       assertEquals("llm", LlmTasks.classifiers(registry).requireProvider().name());
       assertEquals("llm", Summarization.providers(registry).requireProvider().name());
       assertEquals("llm", Translation.providers(registry).requireProvider().name());
+      assertEquals("llm", Ocr.providers(registry).requireProvider().name());
+      assertEquals("llm", Decisions.providers(registry).requireProvider().name());
       assertTrue(registry.get("ai-vector-store", VectorStore.class).isEmpty());
       assertTrue(registry.get("ai-embeddings", Embeddings.class).isEmpty());
     }

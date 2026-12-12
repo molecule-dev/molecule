@@ -368,6 +368,32 @@
       }
     ]
   },
+  "@molecule/api-ai-decisions-llm": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LlmDecisions.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+      "java/core/src/main/java/dev/molecule/Ai.java",
+      "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedVision",
+        "path": "java/core/src/test/java/dev/molecule/VisionTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java",
+        "case": "publishedImageRequests"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LlmRegistrationTest.java",
+        "case": "textOnly"
+      }
+    ]
+  },
   "@molecule/api-ai-decisions-molecule": {
     "status": "partial",
     "implementation": ["java/core/src/main/java/dev/molecule/Broker.java"],
@@ -3021,6 +3047,32 @@
         "mode": "contract",
         "case": "publishedProviderAccess",
         "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ocr-llm": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LlmOcr.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+      "java/core/src/main/java/dev/molecule/Ai.java",
+      "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedVision",
+        "path": "java/core/src/test/java/dev/molecule/VisionTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java",
+        "case": "publishedImageRequests"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LlmRegistrationTest.java",
+        "case": "textOnly"
       }
     ]
   },

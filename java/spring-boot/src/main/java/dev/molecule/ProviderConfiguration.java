@@ -12,6 +12,10 @@ public class ProviderConfiguration {
   @Bean
   BondConfiguration.Registration languageTasks(Environment env) {
     return registry -> {
+      if (env.getProperty("molecule.ocr", "").equals("llm"))
+        Ocr.providers(registry).setProvider(new LlmOcr(registry));
+      if (env.getProperty("molecule.ai-decisions.llm", Boolean.class, false))
+        Decisions.providers(registry).setProvider("llm", new LlmDecisions(registry));
       if (env.getProperty("molecule.ai-translation", "").equals("llm"))
         Translation.providers(registry).setProvider(new LlmTranslation(registry));
       if (env.getProperty("molecule.ai-classification.llm", Boolean.class, false))

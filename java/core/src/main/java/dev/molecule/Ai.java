@@ -5,11 +5,28 @@ import java.util.*;
 
 /** One AI selection policy per application registry. */
 public final class Ai {
-  public record Message(String role, String content) {
+  public record Image(String mediaType, String data) {}
+
+  public record Message(String role, String content, List<Image> images) {
+    public Message(String role, String content) {
+      this(role, content, List.of());
+    }
+
+    @com.fasterxml.jackson.annotation.JsonValue
+    public Map<String, Object> wire() {
+      if (images.isEmpty()) return Map.of("role", role, "content", content);
+      var parts = new ArrayList<Map<String, String>>();
+      for (var image : images)
+        parts.add(Map.of("type", "image", "mediaType", image.mediaType(), "data", image.data()));
+      parts.add(Map.of("type", "text", "text", content));
+      return Map.of("role", role, "content", parts);
+    }
+
     public Message {
       if (!Set.of("user", "assistant").contains(role))
         throw new IllegalArgumentException("Invalid role");
       Objects.requireNonNull(content);
+      images = images == null ? List.of() : List.copyOf(images);
     }
   }
 
