@@ -143,6 +143,21 @@ defmodule MoleculeWeb.AccountController do
     json(conn, if(token, do: Map.put(body, :accessToken, token), else: body))
   end
 
+  def read(conn, _) do
+    json(conn, %{
+      props: Accounts.public(conn.assigns.user),
+      twoFactorEnabled: false,
+      hasPendingTwoFactor: false
+    })
+  end
+
+  def delete(conn, _) do
+    case Accounts.delete(conn.assigns.user) do
+      {:ok, props} -> json(conn, %{props: props})
+      {:error, reason} -> error(conn, reason)
+    end
+  end
+
   def update(conn, _) do
     case conn.body_params do
       %{"name" => name} when is_binary(name) ->
@@ -173,7 +188,9 @@ defmodule MoleculeWeb.AccountController do
     |> json(%{success: true})
   end
 
-  defp error(conn, {status, reason}) do
+  defp error(conn, {status, reason}), do: error(conn, {status, reason, %{}})
+
+  defp error(conn, {status, reason, params}) do
     key = "user.error." <> reason
 
     message =
@@ -181,6 +198,11 @@ defmodule MoleculeWeb.AccountController do
       |> Map.fetch!(key)
       |> String.replace("{{min}}", "8")
       |> String.replace("{{max}}", "72")
+
+    message =
+      Enum.reduce(params, message, fn {name, value}, acc ->
+        String.replace(acc, "{{" <> name <> "}}", value)
+      end)
 
     conn |> put_status(status) |> json(%{error: message, errorKey: key})
   end

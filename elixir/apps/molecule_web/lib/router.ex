@@ -28,6 +28,8 @@ defmodule MoleculeWeb.Router do
     get("/ai/models", ModelController, :list)
     get("/users/me", AccountController, :me)
     post("/users/logout", AccountController, :logout)
+    get("/users/:id", AccountController, :read)
+    delete("/users/:id", AccountController, :delete)
     patch("/users/:id", AccountController, :update)
     patch("/users/:id/password", AccountController, :password)
   end

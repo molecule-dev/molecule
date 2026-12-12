@@ -38,6 +38,49 @@ defmodule MoleculeWeb.AccountTest do
     assert request(:get, "/api/users/me", %{}, first).status == 401
   end
 
+  test "published user read and delete enforce self access and revoke all devices" do
+    credentials = %{
+      email: Ecto.UUID.generate() <> "@example.test",
+      name: "Ada",
+      password: Ecto.UUID.generate()
+    }
+
+    signup = request(:post, "/api/users", credentials)
+    first = signup.resp_cookies["token"].value
+    second = request(:post, "/api/users/log-in", credentials).resp_cookies["token"].value
+    user = Jason.decode!(signup.resp_body)["props"]
+    id = user["id"]
+    comment = Molecule.Comment.create(id, "note", "private")
+    script = Path.expand("../../../reference/user.mjs", __DIR__)
+    {raw, 0} = System.cmd("node", [script, Jason.encode!(user)])
+    ref = Jason.decode!(raw)
+    Molecule.Bond.bond("analytics", %{track: fn e -> send(self(), {:tracked, e}) end})
+    on_exit(fn -> Molecule.Bond.unbond("analytics") end)
+
+    for {handler, method} <- [{"read", :get}, {"del", :delete}] do
+      route = ref[handler]
+      assert route["method"] == Atom.to_string(method)
+      assert request(method, route["path"], %{}).status == 401
+      assert request(method, "/api/users/other", %{}, first).status == 403
+      response = request(method, route["path"], %{}, first)
+      assert response.status == route["statusCode"]
+      assert Jason.decode!(response.resp_body) == route["body"]
+    end
+
+    assert_received {:tracked, event}
+    assert Jason.decode!(Jason.encode!(event)) == List.last(ref["deleted"])
+    assert is_nil(Molecule.Comment.get(id, comment.id))
+    assert request(:get, "/api/users/me", %{}, first).status == 401
+    assert request(:get, "/api/users/me", %{}, second).status == 401
+    assert request(:post, "/api/users/log-in", credentials).status == 403
+
+    for [body, expected] <- ref["cases"] do
+      response = request(:post, "/api/users/log-in", body)
+      assert response.status == expected["statusCode"]
+      assert Jason.decode!(response.resp_body) == expected["body"]
+    end
+  end
+
   test "deny cross-origin browser writes and short passwords" do
     rejected =
       conn(:post, "/api/users", "{}")

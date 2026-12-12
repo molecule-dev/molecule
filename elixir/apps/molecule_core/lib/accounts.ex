@@ -63,7 +63,25 @@ defmodule Molecule.Accounts do
     end
   end
 
-  def login(attrs) do
+  @credentials ~w(username email password passwordResetToken)
+  def login(attrs) when is_map(attrs) do
+    envelope =
+      unless Enum.any?(@credentials, &Map.has_key?(attrs, &1)) do
+        Enum.find_value(attrs, fn {name, body} ->
+          if is_map(body) and (is_binary(body["username"]) or is_binary(body["email"])) and
+               (is_binary(body["password"]) or is_binary(body["passwordResetToken"])),
+             do: name
+        end)
+      end
+
+    if envelope,
+      do: {:error, {400, "credentialsNested", %{"envelope" => Jason.encode!(envelope)}}},
+      else: authenticate_credentials(attrs)
+  end
+
+  def login(_), do: login(%{})
+
+  defp authenticate_credentials(attrs) do
     email = attrs["email"] || attrs["username"]
 
     user =
@@ -95,6 +113,24 @@ defmodule Molecule.Accounts do
     else
       _ -> :error
     end
+  end
+
+  # The same foreign key transaction removes credentials and every device.
+  def delete(%User{id: id}) do
+    case repo().delete_all(from(u in User, where: u.id == ^id)) do
+      {0, _} ->
+        {:error, {404, "notFound"}}
+
+      {1, _} ->
+        track_deletion(id)
+        {:ok, %{id: id}}
+    end
+  end
+
+  defp track_deletion(id) do
+    Molecule.Bond.get_analytics().track.(%{name: "user.deleted", userId: id})
+  rescue
+    _ -> :ok
   end
 
   def logout(device), do: repo().delete_all(from(d in Device, where: d.id == ^device.id))
