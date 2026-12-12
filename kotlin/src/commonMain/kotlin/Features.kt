@@ -155,7 +155,7 @@ fun MoleculeEditor(
         onChange,
         Modifier.fillMaxWidth(),
         label = { Text(t("editor.content", "Content")) },
-        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = moleculeFont(FontRole.Mono)),
       )
     }
   }

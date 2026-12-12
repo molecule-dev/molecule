@@ -26,7 +26,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.TextFieldValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -137,7 +136,7 @@ fun MoleculeCodeBlock(
       language?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
       if (showCopy) CopyAction(code, clipboard, "codeBlock", 1500, {}, onFailure)
     }
-    val style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+    val style = MaterialTheme.typography.bodyMedium.copy(fontFamily = moleculeFont(FontRole.Mono))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(LocalTokens.current.gap)) {
       if (showLineNumbers) {
         Text(

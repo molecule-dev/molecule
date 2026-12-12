@@ -77,6 +77,7 @@ data class Account(
   val id: String,
   val email: String,
   val name: String,
+  val twoFactorEnabled: Boolean = false,
 )
 
 /** A separate encrypted store, scoped to a single API base. Never use UI preferences here. */
@@ -163,7 +164,12 @@ class AuthClient(
   private fun decode(response: JsonObject): Account {
     val data = (response["user"] ?: response["props"] ?: response).jsonObject
     val id = requireNotNull(data.string("id")).also { require(it.isNotBlank()) }
-    return Account(id, data.string("email").orEmpty(), data.string("name").orEmpty())
+    return Account(
+      id,
+      data.string("email").orEmpty(),
+      data.string("name").orEmpty(),
+      (response.string("twoFactorEnabled") ?: data.string("twoFactorEnabled")) == "true",
+    )
   }
 
   suspend fun restore() =
@@ -233,7 +239,14 @@ class AuthClient(
     token: String? = null,
   ) = lock.withLock {
     require(action in setOf("setup", "enable", "disable"))
-    request("POST", self() + "/verify-two-factor", fields("action" to action, "token" to token), true)
+    val profile = requireNotNull(account.value)
+    val result = request("POST", self() + "/verify-two-factor", fields("action" to action, "token" to token), true)
+    if (action != "setup") {
+      result.string("twoFactorEnabled")?.toBooleanStrictOrNull()?.let { enabled ->
+        account.value = profile.copy(twoFactorEnabled = enabled)
+      }
+    }
+    result
   }
 
   fun oauthPath(

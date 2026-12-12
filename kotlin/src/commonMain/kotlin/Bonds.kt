@@ -17,3 +17,7 @@ const val KEYBOARD_SHORTCUTS_PROVIDER = "@molecule/app-keyboard-shortcuts-compos
 const val COMMAND_PALETTE_PROVIDER = "@molecule/app-command-palette-compose"
 const val TOUR_PROVIDER = "@molecule/app-tour-compose"
 const val DATA_TABLE_PROVIDER = "@molecule/app-data-table-compose"
+const val KANBAN_PROVIDER = "@molecule/app-kanban-default"
+const val FONTS_PROVIDER = "@molecule/app-fonts-system"
+const val CHARTS_PROVIDER = "@molecule/app-charts-compose"
+const val VIRTUAL_SCROLL_PROVIDER = "@molecule/app-virtual-scroll-compose"

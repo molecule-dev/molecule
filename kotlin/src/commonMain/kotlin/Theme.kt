@@ -38,6 +38,7 @@ class Strings(
 
 class Tokens(
   val theme: JsonObject,
+  val family: androidx.compose.ui.text.font.FontFamily? = null,
 ) {
   private fun token(
     group: String,
@@ -83,6 +84,7 @@ class Tokens(
       .jsonPrimitive.content
     val scaled = metric("fontSize", size).removeSuffix("rem").toFloat() * 16
     return TextStyle(
+      fontFamily = family,
       fontSize = scaled.sp,
       fontWeight = FontWeight(metric("fontWeight", weight).toInt()),
       lineHeight =
@@ -178,6 +180,7 @@ fun MoleculeTheme(
   glass: Boolean,
   dark: Boolean,
   locale: String,
+  fonts: FontBook? = null,
   content: @Composable () -> Unit,
 ) {
   val tokens by produceState<Tokens?>(null, glass, dark) {
@@ -185,7 +188,9 @@ fun MoleculeTheme(
     value = Tokens(themes[(if (glass) 2 else 0) + (if (dark) 1 else 0)].jsonObject)
   }
   val strings by produceState<Strings?>(null, locale) { value = loadStrings(locale) }
-  val design = tokens ?: return
+  val base = tokens ?: return
+  val family = if (fonts?.hasFont(FontRole.Sans) == true)fonts.family(FontRole.Sans) else null
+  val design = androidx.compose.runtime.remember(base, family) { if (family == null)base else Tokens(base.theme, family) }
   val palette = if (dark) darkColorScheme() else lightColorScheme()
   val scheme =
     palette.copy(
@@ -224,6 +229,7 @@ fun MoleculeTheme(
   val translations = strings ?: return
   CompositionLocalProvider(
     LocalTokens provides design,
+    LocalFonts provides fonts,
     LocalStrings provides translations,
     LocalLayoutDirection provides direction(translations.language),
   ) {

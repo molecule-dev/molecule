@@ -930,7 +930,9 @@
         "src/wasmJsMain/kotlin/Web.kt",
         "src/jvmMain/kotlin/crypto/SecureStorage.kt",
         "android/src/androidMain/kotlin/MainActivity.kt",
-        "android/src/androidMain/kotlin/AndroidPersistence.kt"
+        "android/src/androidMain/kotlin/AndroidPersistence.kt",
+        "src/commonMain/kotlin/TwoFactor.kt",
+        "src/commonMain/kotlin/App.kt"
       ],
       "evidence": [
         {
@@ -964,6 +966,10 @@
         {
           "case": "invalidatedTokensNeverSurviveRestoreOrEnterCookieMode",
           "class": "dev.molecule.NativeSessionTest"
+        },
+        {
+          "case": "twoFactorEnrollmentClearsSetupOnCancellationAndRequiresConfirmation",
+          "class": "dev.molecule.ComponentsTest"
         }
       ]
     },
@@ -1199,7 +1205,8 @@
       "status": "partial",
       "implementation": [
         "android/src/androidMain/kotlin/AndroidServices.kt",
-        "src/commonMain/kotlin/NativeServices.kt"
+        "src/commonMain/kotlin/NativeServices.kt",
+        "src/wasmJsMain/kotlin/WebServices.kt"
       ],
       "evidence": [
         {
@@ -1733,35 +1740,90 @@
       "source": "packages/app/features/chart-wrapper-angular",
       "sourceSha256": "212822822286890ae9143065ee1552ec8928d73f947cb1ea1871edc80b09db3e",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Charts.kt", "src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "nativeChartDrawsEveryModeWithAccessibleSeriesAndInteractiveLegend",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "verticalChartLegendPreservesValuesAndActionSlots",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-chart-wrapper-react": {
       "group": "features",
       "source": "packages/app/features/chart-wrapper-react",
       "sourceSha256": "ec186afec6583e64fd6f108f9ed643742c4cdc77a89c2b981e30d9b391dac3ea",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Charts.kt", "src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "nativeChartDrawsEveryModeWithAccessibleSeriesAndInteractiveLegend",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "verticalChartLegendPreservesValuesAndActionSlots",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-chart-wrapper-solid": {
       "group": "features",
       "source": "packages/app/features/chart-wrapper-solid",
       "sourceSha256": "a3047bf6d25e6091b9ce43cc61927ca2f7b9de26f4e3a4ddd004c8ebb7fa6e64",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Charts.kt", "src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "nativeChartDrawsEveryModeWithAccessibleSeriesAndInteractiveLegend",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "verticalChartLegendPreservesValuesAndActionSlots",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-chart-wrapper-svelte": {
       "group": "features",
       "source": "packages/app/features/chart-wrapper-svelte",
       "sourceSha256": "47e86cae5eaad20964a61968dfdfc83b45f375ee71422f1cd220ed17202d6761",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Charts.kt", "src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "nativeChartDrawsEveryModeWithAccessibleSeriesAndInteractiveLegend",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "verticalChartLegendPreservesValuesAndActionSlots",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-chart-wrapper-vue": {
       "group": "features",
       "source": "packages/app/features/chart-wrapper-vue",
       "sourceSha256": "f6c54650cfc357f6fac8b249d3262c8e604db6a71dfa6a0626440ded1404aa5a",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Charts.kt", "src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "nativeChartDrawsEveryModeWithAccessibleSeriesAndInteractiveLegend",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "verticalChartLegendPreservesValuesAndActionSlots",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-charts": {
       "group": "features",
@@ -1769,11 +1831,27 @@
       "sourceSha256": "f76d42fc8912885a1701f34ce11f0a4d213b8d862fb8a5571e18caeb5b183ba7",
       "version": "1.0.6",
       "status": "partial",
-      "implementation": ["src/commonMain/kotlin/Features.kt"],
+      "implementation": [
+        "src/commonMain/kotlin/Features.kt",
+        "src/commonMain/kotlin/Charts.kt",
+        "src/commonMain/kotlin/Core.kt"
+      ],
       "evidence": [
         {
           "case": "plotHandlesBothSignsEmptySeriesAndInvalidValues",
           "class": "dev.molecule.FeatureTest"
+        },
+        {
+          "case": "visibilityMutationsAndInvalidBatchesStayConsistent",
+          "class": "dev.molecule.ChartTest"
+        },
+        {
+          "case": "circularSeriesNormalizeLargeAndSignedMagnitudes",
+          "class": "dev.molecule.ChartTest"
+        },
+        {
+          "case": "nativeChartDrawsEveryModeWithAccessibleSeriesAndInteractiveLegend",
+          "class": "dev.molecule.ComponentsTest"
         }
       ]
     },
@@ -2602,35 +2680,70 @@
       "source": "packages/app/features/cookie-banner-angular",
       "sourceSha256": "0c48a680a2c23606a4bfd9e02df95cb1617e8371dd9d6dae7a5f1a66a5fa2071",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Consent.kt"],
+      "evidence": [
+        {
+          "case": "cookieChoicesRetainRequiredEntriesAndDismissAfterCallbacks",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-cookie-banner-react": {
       "group": "features",
       "source": "packages/app/features/cookie-banner-react",
       "sourceSha256": "733d886b3e92a65c9deed290f942d5835bb36c2fd1729287b0d24049ec630220",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Consent.kt"],
+      "evidence": [
+        {
+          "case": "cookieChoicesRetainRequiredEntriesAndDismissAfterCallbacks",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-cookie-banner-solid": {
       "group": "features",
       "source": "packages/app/features/cookie-banner-solid",
       "sourceSha256": "41fb2f6a8e69597c5a869ea8bab1bfa40d223c778a5d03d74e312b92be8c72b2",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Consent.kt"],
+      "evidence": [
+        {
+          "case": "cookieChoicesRetainRequiredEntriesAndDismissAfterCallbacks",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-cookie-banner-svelte": {
       "group": "features",
       "source": "packages/app/features/cookie-banner-svelte",
       "sourceSha256": "abb0a06a480a5f0258753e1921b5b67b888a343a0a5b5dc7c57c8ff95b3756ad",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Consent.kt"],
+      "evidence": [
+        {
+          "case": "cookieChoicesRetainRequiredEntriesAndDismissAfterCallbacks",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-cookie-banner-vue": {
       "group": "features",
       "source": "packages/app/features/cookie-banner-vue",
       "sourceSha256": "682ea968ac1bc6d9b94fe57af7144fdc91b5014e33cda6d8f1b65d9d1fcdec6d",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Consent.kt"],
+      "evidence": [
+        {
+          "case": "cookieChoicesRetainRequiredEntriesAndDismissAfterCallbacks",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-copy-link-field-angular": {
       "group": "features",
@@ -3835,35 +3948,70 @@
       "source": "packages/app/features/feature-audio-waveform-angular",
       "sourceSha256": "09259c983954caafab7a60ae4af4cbd4c7529b9da4afbad81871c39a8578f5c8",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "waveformHandlesPeakRangesAndAccessibleSeeking",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-audio-waveform-react": {
       "group": "features",
       "source": "packages/app/features/audio-waveform-react",
       "sourceSha256": "765c019c01707b82750fa8982d4ca1103aebf3ed5e6d7277abedfba5651dfc0e",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "waveformHandlesPeakRangesAndAccessibleSeeking",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-audio-waveform-solid": {
       "group": "features",
       "source": "packages/app/features/feature-audio-waveform-solid",
       "sourceSha256": "e12e67762668d8e2952fe1f653217d7c4c56cf32d2910eb254a636a5a52e4cb2",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "waveformHandlesPeakRangesAndAccessibleSeeking",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-audio-waveform-svelte": {
       "group": "features",
       "source": "packages/app/features/feature-audio-waveform-svelte",
       "sourceSha256": "912ae91f3f09dac27ced72fa964d589db6b2bc7977ff8fc5a63c2ecf5c6771f6",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "waveformHandlesPeakRangesAndAccessibleSeeking",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-audio-waveform-vue": {
       "group": "features",
       "source": "packages/app/features/feature-audio-waveform-vue",
       "sourceSha256": "910c3e8916a26e44cff47433cd86d93cffd05fc48833517ed21feac641a322f6",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "waveformHandlesPeakRangesAndAccessibleSeeking",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-barcode-scanner-angular": {
       "group": "features",
@@ -3940,35 +4088,70 @@
       "source": "packages/app/features/feature-chapter-list-angular",
       "sourceSha256": "995bbe67b89f2175c3df9aabaeab8b2a135d45f756d208a0a719751067686435",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "chapterSelectionSeeksAcrossHourBoundariesAndRetainsTrailingActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-chapter-list-react": {
       "group": "features",
       "source": "packages/app/features/chapter-list-react",
       "sourceSha256": "8ed307838c158b7a15aca344db3b01f4188a4d3fbdc725bb695059aef154f762",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "chapterSelectionSeeksAcrossHourBoundariesAndRetainsTrailingActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-chapter-list-solid": {
       "group": "features",
       "source": "packages/app/features/feature-chapter-list-solid",
       "sourceSha256": "ed4b17c8faac089eb6955dad473519756d33970c5e42fc78fb0236d84178146c",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "chapterSelectionSeeksAcrossHourBoundariesAndRetainsTrailingActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-chapter-list-svelte": {
       "group": "features",
       "source": "packages/app/features/feature-chapter-list-svelte",
       "sourceSha256": "08145ddfea05a46229bb77ee5b3404f130f00b0eab8f49d432dd43ad6da6636f",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "chapterSelectionSeeksAcrossHourBoundariesAndRetainsTrailingActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-chapter-list-vue": {
       "group": "features",
       "source": "packages/app/features/feature-chapter-list-vue",
       "sourceSha256": "99935fed62233cc881b89e5dce6661fb85fed350f5ca00ff78e073bc37179d84",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "chapterSelectionSeeksAcrossHourBoundariesAndRetainsTrailingActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-flag-row-angular": {
       "group": "features",
@@ -4220,70 +4403,140 @@
       "source": "packages/app/features/feature-transport-bar-angular",
       "sourceSha256": "53a07e45fdf4df014916c9a315aad6fe9635022c37344c579100708f242dc171",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "transportControlsShowCurrentStateAndDisableUnavailableActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-transport-bar-react": {
       "group": "features",
       "source": "packages/app/features/transport-bar-react",
       "sourceSha256": "259853fa0852a2138716518868669fac15efcb021de4f7b3dea5cd7930f0ddbe",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "transportControlsShowCurrentStateAndDisableUnavailableActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-transport-bar-solid": {
       "group": "features",
       "source": "packages/app/features/feature-transport-bar-solid",
       "sourceSha256": "5dbc26f1d5a992139fb6bcaed46e77638463ba23b888d83bf6f8a55fb3135949",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "transportControlsShowCurrentStateAndDisableUnavailableActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-transport-bar-svelte": {
       "group": "features",
       "source": "packages/app/features/feature-transport-bar-svelte",
       "sourceSha256": "fa121e239e11c15aa3e521771cfe7122294c555493231542b2eb5eb0d540633c",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "transportControlsShowCurrentStateAndDisableUnavailableActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-transport-bar-vue": {
       "group": "features",
       "source": "packages/app/features/feature-transport-bar-vue",
       "sourceSha256": "c2f4f0797fe8390d11d08964e36d8bb271f5763f3e62a04eb228e1e90434b8c0",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "transportControlsShowCurrentStateAndDisableUnavailableActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-video-scrubber-angular": {
       "group": "features",
       "source": "packages/app/features/feature-video-scrubber-angular",
       "sourceSha256": "5fc3aa275f2368d1cb8733f04342f3eb51bba97f07631b498fbb48cce2544f1f",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Scrubber.kt"],
+      "evidence": [
+        {
+          "case": "filmstripKeepsNearestThumbnailsAndSnapsSeekAndKeyboardInput",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-video-scrubber-react": {
       "group": "features",
       "source": "packages/app/features/video-scrubber-react",
       "sourceSha256": "89e5b7cf9deb07a7c3817150da5ade7941437ec09c3a8f440e22c04b6eedcfc2",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Scrubber.kt"],
+      "evidence": [
+        {
+          "case": "filmstripKeepsNearestThumbnailsAndSnapsSeekAndKeyboardInput",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-video-scrubber-solid": {
       "group": "features",
       "source": "packages/app/features/feature-video-scrubber-solid",
       "sourceSha256": "1fbed1ac77b27e8ea2201c9dc1f49fc0cbe1f366b294b2f2f337b0de97727520",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Scrubber.kt"],
+      "evidence": [
+        {
+          "case": "filmstripKeepsNearestThumbnailsAndSnapsSeekAndKeyboardInput",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-video-scrubber-svelte": {
       "group": "features",
       "source": "packages/app/features/feature-video-scrubber-svelte",
       "sourceSha256": "ccc61b580693c32416641dfd727b23aab0f9ac1791d269cba044e54c1e0f372a",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Scrubber.kt"],
+      "evidence": [
+        {
+          "case": "filmstripKeepsNearestThumbnailsAndSnapsSeekAndKeyboardInput",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-video-scrubber-vue": {
       "group": "features",
       "source": "packages/app/features/feature-video-scrubber-vue",
       "sourceSha256": "c495441bcbff6db12ff85121b6a6d81f8e28b5b7bc8d264f9938b3187a7caa5e",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Scrubber.kt"],
+      "evidence": [
+        {
+          "case": "filmstripKeepsNearestThumbnailsAndSnapsSeekAndKeyboardInput",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-feature-video-timeline-angular": {
       "group": "features",
@@ -4488,35 +4741,70 @@
       "source": "packages/app/features/flashcard-card-angular",
       "sourceSha256": "dc33c91b8c555b1db6405c0790a8f2beb00b02f53989bfa73c02fa08237548cd",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Study.kt"],
+      "evidence": [
+        {
+          "case": "flashcardGradesOnceAndHidesTheAnswerAfterEachGrade",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-flashcard-card-react": {
       "group": "features",
       "source": "packages/app/features/flashcard-card-react",
       "sourceSha256": "1c12a9e54525b5e93e7f4bd02b401159c4f0e2109e406681c00d5aae6b9bbe71",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Study.kt"],
+      "evidence": [
+        {
+          "case": "flashcardGradesOnceAndHidesTheAnswerAfterEachGrade",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-flashcard-card-solid": {
       "group": "features",
       "source": "packages/app/features/flashcard-card-solid",
       "sourceSha256": "b5f02fe6f29f9c5cf6ba5a00fc40f6a025b458323dd82009bcffbf006c529188",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Study.kt"],
+      "evidence": [
+        {
+          "case": "flashcardGradesOnceAndHidesTheAnswerAfterEachGrade",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-flashcard-card-svelte": {
       "group": "features",
       "source": "packages/app/features/flashcard-card-svelte",
       "sourceSha256": "cb935f25b94ae599addc60ab560ca10f1af2b11fe29c66867525d5c4ae440a23",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Study.kt"],
+      "evidence": [
+        {
+          "case": "flashcardGradesOnceAndHidesTheAnswerAfterEachGrade",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-flashcard-card-vue": {
       "group": "features",
       "source": "packages/app/features/flashcard-card-vue",
       "sourceSha256": "41b8cbe52a2b7c0eabcdee0e50b1f6beaa7ff939572bb6a80f94f02bb3309249",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Study.kt"],
+      "evidence": [
+        {
+          "case": "flashcardGradesOnceAndHidesTheAnswerAfterEachGrade",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-floating-action-button-angular": {
       "group": "features",
@@ -4593,77 +4881,198 @@
       "source": "packages/app/core/fonts",
       "sourceSha256": "e21b289a3467a8912285cd44ab149799c887de1d35dde39882b319f51128f182",
       "version": "1.4.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "rolesRecomposeAndRestoreTheSystemFont",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-fonts-arimo": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/arimo",
       "sourceSha256": "861b100317dc756b36c6c91e7d4e180c276672f70330ea441624861606c88a03",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-arimo]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-caveat": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/caveat",
       "sourceSha256": "4668047a3fb97eb34aaefb9d60c4be8ea18f10a24dd10b93cc41617a8ac53b31",
       "version": "1.0.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-caveat]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-dm-mono": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/dm-mono",
       "sourceSha256": "d6bfd0380088cb5927d819f60df91ea4aed0f72604a599e0e1de154ebad4431d",
       "version": "1.0.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-dm-mono]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-dm-sans": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/dm-sans",
       "sourceSha256": "ee7e69e6a5ab43d7768838b2c6937fb32abe29a826380f732314d9bee6d3275a",
       "version": "1.0.8",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-dm-sans]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-dm-serif-display": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/dm-serif-display",
       "sourceSha256": "db670401b2273b9bdd05ffe9db894049e0c42064fc3de9e318f1c6e96fc47cc1",
       "version": "1.0.8",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-dm-serif-display]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-eb-garamond": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/eb-garamond",
       "sourceSha256": "17e74810faa88262d81ab6c09f1a703abf838734d23a2513be23542203036ef2",
       "version": "1.0.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-eb-garamond]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-ibm-plex-mono": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/ibm-plex-mono",
       "sourceSha256": "6de17571425f47ea6bc2c077266ea2f72a357ebacbf498ae4b77ca39e1de33f6",
       "version": "1.0.7",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-ibm-plex-mono]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-ibm-plex-sans": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/ibm-plex-sans",
       "sourceSha256": "057db6186f24ddc2242f9159fd133fb7b9345e05306f15feac3b4c34ac414a50",
       "version": "1.0.7",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-ibm-plex-sans]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-inter": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/inter",
       "sourceSha256": "995af53be847f0211bf53f1d7a44fcab39d910f76855ed62126a7695121c4135",
       "version": "1.0.7",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-inter]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-inter-tight": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/inter-tight",
       "sourceSha256": "294564f6c5e82611e2d56af91a369d9d7ded260a5d6e1473c0f68c0ca5c06f35",
       "version": "1.0.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-inter-tight]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-ionicons": {
       "group": "bonds",
@@ -4677,28 +5086,72 @@
       "source": "packages/app/bonds/fonts/jetbrains-mono",
       "sourceSha256": "d562eb2e9c748acc910d34456fe8f3fb990f78161b6c3df138d3e29a1f6f3652",
       "version": "1.0.7",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-jetbrains-mono]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-lato": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/lato",
       "sourceSha256": "da70f8f866f4a4293634496163adb62ade9e8c7dda7b4f713fffe6f7011ab8dc",
       "version": "1.0.7",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-lato]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-lora": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/lora",
       "sourceSha256": "04b988ab6a685296ffbee2c5f105339c52183c828f389cc39d966541baaad7e6",
       "version": "1.0.7",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-lora]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-manrope": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/manrope",
       "sourceSha256": "71c897e55cdb29c8dc42b75cc07f3a59aca3431d3b6d57462af52f43f7791f3a",
       "version": "1.0.8",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-manrope]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-material-symbols": {
       "group": "bonds",
@@ -4712,84 +5165,216 @@
       "source": "packages/app/bonds/fonts/merriweather",
       "sourceSha256": "adc573e33edaac638c71a7384905455a0c8084585e3f471d862733528f2cca8b",
       "version": "1.0.7",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-merriweather]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-newsreader": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/newsreader",
       "sourceSha256": "58625cacd09fb80c11e0c880016a54573a456f9841e784fc2fd32345685c5a17",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-newsreader]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-noto-serif": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/noto-serif",
       "sourceSha256": "4787942073cc92101a934d323892c5507b2e942afee3f846aa3cb8f623262027",
       "version": "1.0.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-noto-serif]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-playfair-display": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/playfair-display",
       "sourceSha256": "3319ab930885de6f354f890f37a620218a6b48082061bace833a6346e09923ff",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-playfair-display]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-plus-jakarta-sans": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/plus-jakarta-sans",
       "sourceSha256": "956f453079ff345ed7768dbff7358dfec1d09fb4512b9853db0c51e8321d092a",
       "version": "1.0.8",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-plus-jakarta-sans]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-public-sans": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/public-sans",
       "sourceSha256": "70b1e078778fb442dfbb3565fb0ccead832e2faf2f918aa8563b497d303e8b27",
       "version": "1.0.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-public-sans]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-sora": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/sora",
       "sourceSha256": "829ac013c2a88177eb6c8dc3b061914e8efdd716222414fa19ed2ec879d18b35",
       "version": "1.0.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-sora]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-source-sans-3": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/source-sans-3",
       "sourceSha256": "6ded56d7ea474ab70373a9b5e2db98892a183908569bcb2045ca35309acabe28",
       "version": "1.1.5",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-source-sans-3]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-source-serif-4": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/source-serif-4",
       "sourceSha256": "612fd90f0db65e2a262edfb2a58a1c95f98c9814041687dd84ad90de58c98143",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-source-serif-4]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-space-grotesk": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/space-grotesk",
       "sourceSha256": "6650dccfe453d4625fd20b5b41cdf872448688d5e9aeae26104888dd6506af9d",
       "version": "1.0.8",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-space-grotesk]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-space-mono": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/space-mono",
       "sourceSha256": "beca4d6a418af5a0376f39244f8c02cca382db1625cfe2ea632cefbaa66940d7",
       "version": "1.0.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-space-mono]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-fonts-system": {
       "group": "bonds",
       "source": "packages/app/bonds/fonts/system",
       "sourceSha256": "a0a1d964ec2caecfb60c669fd349176bbcbdc84965a79985debef5a94ae0d775",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Fonts.kt",
+        "src/commonMain/kotlin/BundledFonts.kt",
+        "src/commonMain/kotlin/Theme.kt"
+      ],
+      "evidence": [
+        {
+          "case": "resolvesAndLoadsPackagedFaces[@molecule/app-fonts-system]",
+          "class": "dev.molecule.FontContractTest"
+        }
+      ]
     },
     "@molecule/app-footer-angular": {
       "group": "features",
@@ -4918,7 +5503,24 @@
       "source": "packages/app/native/geolocation",
       "sourceSha256": "6001bf5db85447d89067dc7942d6ec4f8d4029ea03c375af55aab602fbfc2935",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "src/commonMain/kotlin/Geolocation.kt",
+        "src/commonMain/kotlin/MapDrawing.kt",
+        "src/commonMain/kotlin/MapView.kt",
+        "src/wasmJsMain/kotlin/WebServices.kt",
+        "src/wasmJsMain/kotlin/WebLocation.kt"
+      ],
+      "evidence": [
+        {
+          "case": "streamsFilterNearbyReadingsAndCancelEachWatch",
+          "class": "dev.molecule.GeolocationTest"
+        },
+        {
+          "case": "positionDecodingPreservesOptionalFieldsAndRejectsBadCoordinates",
+          "class": "dev.molecule.GeolocationTest"
+        }
+      ]
     },
     "@molecule/app-gradebook-angular": {
       "group": "features",
@@ -4960,35 +5562,70 @@
       "source": "packages/app/features/habit-streak-card-angular",
       "sourceSha256": "f8c70af5c6c03fcc1d088999cdd9fe48e376cad2e0167dfd2dacd3aa8f713c00",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Study.kt"],
+      "evidence": [
+        {
+          "case": "streakTrimsOldDaysAndKeepsAccessibleCounts",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-habit-streak-card-react": {
       "group": "features",
       "source": "packages/app/features/habit-streak-card-react",
       "sourceSha256": "779d23bdb062dfc8e5c8fe5634e2e3100f521798835ff607b53134f24177d69f",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Study.kt"],
+      "evidence": [
+        {
+          "case": "streakTrimsOldDaysAndKeepsAccessibleCounts",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-habit-streak-card-solid": {
       "group": "features",
       "source": "packages/app/features/habit-streak-card-solid",
       "sourceSha256": "60f784d58515f25433c72a0b3221dda4b0fdd66f605ed280e2dd513cdd61f03e",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Study.kt"],
+      "evidence": [
+        {
+          "case": "streakTrimsOldDaysAndKeepsAccessibleCounts",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-habit-streak-card-svelte": {
       "group": "features",
       "source": "packages/app/features/habit-streak-card-svelte",
       "sourceSha256": "469551fc0d62424bc41f06df09eab209be7678c8775051daba9ad741375251a7",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Study.kt"],
+      "evidence": [
+        {
+          "case": "streakTrimsOldDaysAndKeepsAccessibleCounts",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-habit-streak-card-vue": {
       "group": "features",
       "source": "packages/app/features/habit-streak-card-vue",
       "sourceSha256": "8b75835ccb2edf7b73d2e99b3a915f78d542cbe3c5874f1ab829accdce5b521c",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Study.kt"],
+      "evidence": [
+        {
+          "case": "streakTrimsOldDaysAndKeepsAccessibleCounts",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-haptics": {
       "group": "native",
@@ -4998,12 +5635,17 @@
       "status": "partial",
       "implementation": [
         "android/src/androidMain/kotlin/AndroidServices.kt",
-        "src/commonMain/kotlin/NativeServices.kt"
+        "src/commonMain/kotlin/NativeServices.kt",
+        "src/wasmJsMain/kotlin/WebServices.kt"
       ],
       "evidence": [
         {
           "case": "feedbackSeparatesPulsesAndRespectsDuration",
           "class": "dev.molecule.NativeServicesTest"
+        },
+        {
+          "case": "mergesConsecutivePulsesAndRespectsLeadingPauses",
+          "class": "dev.molecule.HapticTimingTest"
         }
       ]
     },
@@ -5061,35 +5703,70 @@
       "source": "packages/app/features/heatmap-angular",
       "sourceSha256": "2baec3832d2c509fe5de71f2005ddc4aa0a2664b6b6309eec5cd8eb662959609",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Study.kt"],
+      "evidence": [
+        {
+          "case": "heatmapFillsMissingDatesAndExposesQuantilesAndPayloads",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-heatmap-react": {
       "group": "features",
       "source": "packages/app/features/heatmap-react",
       "sourceSha256": "44e42a4cdee12953478f90fffffdc29dbc870dc00dca713828d62748a67508b3",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Study.kt"],
+      "evidence": [
+        {
+          "case": "heatmapFillsMissingDatesAndExposesQuantilesAndPayloads",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-heatmap-solid": {
       "group": "features",
       "source": "packages/app/features/heatmap-solid",
       "sourceSha256": "307e22f94dbcb4c3dec95221b9cb4eb75ccdbd2297751173b72a9f93045ef2d5",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Study.kt"],
+      "evidence": [
+        {
+          "case": "heatmapFillsMissingDatesAndExposesQuantilesAndPayloads",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-heatmap-svelte": {
       "group": "features",
       "source": "packages/app/features/heatmap-svelte",
       "sourceSha256": "5829174e59eebbbf294df1cb546210e1d848611953b0abd60ed8db1ed99cc9d7",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Study.kt"],
+      "evidence": [
+        {
+          "case": "heatmapFillsMissingDatesAndExposesQuantilesAndPayloads",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-heatmap-vue": {
       "group": "features",
       "source": "packages/app/features/heatmap-vue",
       "sourceSha256": "72f1e09d3a4370f533d16df4d52c40dc575a2f8bc166298ae8b2e6b8a065db73",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Study.kt"],
+      "evidence": [
+        {
+          "case": "heatmapFillsMissingDatesAndExposesQuantilesAndPayloads",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-help-button-angular": {
       "group": "features",
@@ -5750,12 +6427,20 @@
       "source": "packages/app/core/kanban",
       "sourceSha256": "51c443b6d0949999d1733615c83204241f1b3016283572bd8292e5b8f500ccbc",
       "version": "1.0.4",
-      "status": "partial",
-      "implementation": ["src/commonMain/kotlin/Features.kt"],
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Kanban.kt",
+        "src/commonMain/kotlin/Core.kt",
+        "src/commonMain/kotlin/Features.kt"
+      ],
       "evidence": [
         {
-          "case": "boardRetainsOriginalStateAndEnforcesWorkLimit",
-          "class": "dev.molecule.FeatureTest"
+          "case": "boardEmitsCommittedMovesReordersAndCleansUp",
+          "class": "dev.molecule.KanbanTest"
+        },
+        {
+          "case": "copyPolicyProtectsEveryMutableSnapshot",
+          "class": "dev.molecule.KanbanTest"
         }
       ]
     },
@@ -5764,42 +6449,88 @@
       "source": "packages/app/features/kanban-board-angular",
       "sourceSha256": "2cf545dca6337e03a1482d10b199d67c15d6076128ee80e8dca19ce416cd3543",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/Kanban.kt"],
+      "evidence": [
+        {
+          "case": "kanbanSupportsAccessibleMovesAndHonorsFullColumns",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-kanban-board-react": {
       "group": "features",
       "source": "packages/app/features/kanban-board-react",
       "sourceSha256": "792b628838f31f6fe9b3eb14edc68b71ca352677dd23373fef27e8e054be64e3",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/Kanban.kt"],
+      "evidence": [
+        {
+          "case": "kanbanSupportsAccessibleMovesAndHonorsFullColumns",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-kanban-board-solid": {
       "group": "features",
       "source": "packages/app/features/kanban-board-solid",
       "sourceSha256": "30eeb63c86ac104504bfdd3385d5a9c3883a97f61e707c39e658e3e6a3fb8593",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/Kanban.kt"],
+      "evidence": [
+        {
+          "case": "kanbanSupportsAccessibleMovesAndHonorsFullColumns",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-kanban-board-svelte": {
       "group": "features",
       "source": "packages/app/features/kanban-board-svelte",
       "sourceSha256": "25dbbb4004a88a3f34bee4c230ab61f7c5c5a1453ecaf21bceb96253a717ca6a",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/Kanban.kt"],
+      "evidence": [
+        {
+          "case": "kanbanSupportsAccessibleMovesAndHonorsFullColumns",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-kanban-board-vue": {
       "group": "features",
       "source": "packages/app/features/kanban-board-vue",
       "sourceSha256": "ed4b28b1f2f8339980668ad80395b8082f11f54a65913815d6deadae3f44b2be",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/Kanban.kt"],
+      "evidence": [
+        {
+          "case": "kanbanSupportsAccessibleMovesAndHonorsFullColumns",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-kanban-default": {
       "group": "bonds",
       "source": "packages/app/bonds/kanban/default",
       "sourceSha256": "e06bdfbab8c46c3caa3867d5facb0b9e1f498da1d1e7cdf1a63bcd7c7442e10f",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Kanban.kt", "src/commonMain/kotlin/Core.kt"],
+      "evidence": [
+        {
+          "case": "boardEmitsCommittedMovesReordersAndCleansUp",
+          "class": "dev.molecule.KanbanTest"
+        },
+        {
+          "case": "copyPolicyProtectsEveryMutableSnapshot",
+          "class": "dev.molecule.KanbanTest"
+        }
+      ]
     },
     "@molecule/app-keyboard": {
       "group": "native",
@@ -9722,7 +10453,8 @@
       "status": "partial",
       "implementation": [
         "android/src/androidMain/kotlin/AndroidServices.kt",
-        "src/commonMain/kotlin/NativeServices.kt"
+        "src/commonMain/kotlin/NativeServices.kt",
+        "src/wasmJsMain/kotlin/WebServices.kt"
       ],
       "evidence": [
         {
@@ -10121,35 +10853,70 @@
       "source": "packages/app/features/now-playing-bar-angular",
       "sourceSha256": "4f1468a0323a60a7019b3715c90f30ee00e96b1f266fb29b966e0d7182f0ebab",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "nowPlayingUsesTrackStateAndRoutesSeekAndVolumeIndependently",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-now-playing-bar-react": {
       "group": "features",
       "source": "packages/app/features/now-playing-bar-react",
       "sourceSha256": "497f9c87702db4ba5f3afb1fd4943abb8a798a332214cda6eba5213de1f8f5f3",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "nowPlayingUsesTrackStateAndRoutesSeekAndVolumeIndependently",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-now-playing-bar-solid": {
       "group": "features",
       "source": "packages/app/features/now-playing-bar-solid",
       "sourceSha256": "5b5f869ec27d6c5e5f9781b8e33c146adaf660e0a7e0590f0a2d7e1d9a62e0dd",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "nowPlayingUsesTrackStateAndRoutesSeekAndVolumeIndependently",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-now-playing-bar-svelte": {
       "group": "features",
       "source": "packages/app/features/now-playing-bar-svelte",
       "sourceSha256": "8c8f2e606e8930d8926a3820bf4cff3a02bb85b4f8c336e6f149c8e406a4219b",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "nowPlayingUsesTrackStateAndRoutesSeekAndVolumeIndependently",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-now-playing-bar-vue": {
       "group": "features",
       "source": "packages/app/features/now-playing-bar-vue",
       "sourceSha256": "b8cd8ce2db7b95b2a558008aa0068874944b16ba4f6844460f70bb72adfdac06",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Playback.kt"],
+      "evidence": [
+        {
+          "case": "nowPlayingUsesTrackStateAndRoutesSeekAndVolumeIndependently",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-nps-distribution-angular": {
       "group": "features",
@@ -11249,35 +12016,90 @@
       "source": "packages/app/features/quiz-card-angular",
       "sourceSha256": "43dfa29a669a9d76b28b41b7a20635ea7340fe703bbd3d10953ab2f2f2422363",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Polls.kt"],
+      "evidence": [
+        {
+          "case": "quizRevealsVerdictAndLocksSelectionOnSubmit",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "quizSupportsUngradedAnswers",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-quiz-card-react": {
       "group": "features",
       "source": "packages/app/features/quiz-card-react",
       "sourceSha256": "4826691f2dc16847368f43adf6655862e7ae68dc0aaa2493aa46c129986b5e60",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Polls.kt"],
+      "evidence": [
+        {
+          "case": "quizRevealsVerdictAndLocksSelectionOnSubmit",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "quizSupportsUngradedAnswers",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-quiz-card-solid": {
       "group": "features",
       "source": "packages/app/features/quiz-card-solid",
       "sourceSha256": "1743f065f606867cd0f585a8df2a1be6a0e8a06ba8e1ae6374885f64256703f2",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Polls.kt"],
+      "evidence": [
+        {
+          "case": "quizRevealsVerdictAndLocksSelectionOnSubmit",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "quizSupportsUngradedAnswers",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-quiz-card-svelte": {
       "group": "features",
       "source": "packages/app/features/quiz-card-svelte",
       "sourceSha256": "ac1827009c19b2a176929cff17063766f3cc921f53fd4c67700e75b1dd1f6069",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Polls.kt"],
+      "evidence": [
+        {
+          "case": "quizRevealsVerdictAndLocksSelectionOnSubmit",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "quizSupportsUngradedAnswers",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-quiz-card-vue": {
       "group": "features",
       "source": "packages/app/features/quiz-card-vue",
       "sourceSha256": "d03194b68307b917f0058b51bc6fa67f3ed8420c11ad99a6c6db3685977dbe67",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Polls.kt"],
+      "evidence": [
+        {
+          "case": "quizRevealsVerdictAndLocksSelectionOnSubmit",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "quizSupportsUngradedAnswers",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-rating-display-angular": {
       "group": "features",
@@ -13980,35 +14802,70 @@
       "source": "packages/app/features/vote-cluster-angular",
       "sourceSha256": "2470a277e03658466dbf873658882bdedab71048e81d73ce8b29ab25f84c8bd0",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Polls.kt"],
+      "evidence": [
+        {
+          "case": "votingCanToggleReverseAndDeferToAnExternalVote",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-vote-cluster-react": {
       "group": "features",
       "source": "packages/app/features/vote-cluster-react",
       "sourceSha256": "edf99ce9e4862e0c877b9c4661e3cbfbe329d7783a1925604c863303dff2e428",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Polls.kt"],
+      "evidence": [
+        {
+          "case": "votingCanToggleReverseAndDeferToAnExternalVote",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-vote-cluster-solid": {
       "group": "features",
       "source": "packages/app/features/vote-cluster-solid",
       "sourceSha256": "70a0f848214f4dec75a37b7c6a22094c265b5c86639e070fad193e06ea11fd04",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Polls.kt"],
+      "evidence": [
+        {
+          "case": "votingCanToggleReverseAndDeferToAnExternalVote",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-vote-cluster-svelte": {
       "group": "features",
       "source": "packages/app/features/vote-cluster-svelte",
       "sourceSha256": "cc6ded2ff8feed6c9fbff0de30df7c36e7f5e557572564fc7d77bf92a64bfc51",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Polls.kt"],
+      "evidence": [
+        {
+          "case": "votingCanToggleReverseAndDeferToAnExternalVote",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-vote-cluster-vue": {
       "group": "features",
       "source": "packages/app/features/vote-cluster-vue",
       "sourceSha256": "7fce462268f9e86624c07e4a388bf85957149f88d35a02a4f182abbc7e138ddf",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Polls.kt"],
+      "evidence": [
+        {
+          "case": "votingCanToggleReverseAndDeferToAnExternalVote",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-vue": {
       "group": "frameworks",

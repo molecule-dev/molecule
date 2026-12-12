@@ -12,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.TextFieldValue
 
 data class EditorPosition(
@@ -155,7 +154,7 @@ fun MoleculeCodeEditor(
       modifier = Modifier.fillMaxWidth(),
       readOnly = editor.readOnly,
       label = { Text(path) },
-      textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+      textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = moleculeFont(FontRole.Mono)),
     )
   }
 }

@@ -5,20 +5,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -881,5 +888,418 @@ class ComponentsTest {
     compose.runOnIdle { runBlocking { model.scrollToIndex(499, ScrollAlignment.End) } }
     compose.onNodeWithText("Item 499").assertIsDisplayed()
     compose.onNodeWithText("Item 0").assertDoesNotExist()
+  }
+
+  @Test fun twoFactorEnrollmentClearsSetupOnCancellationAndRequiresConfirmation() {
+    val actions = mutableListOf<String>()
+    val auth =
+      AuthClient(
+        Transport { _, path, data, _ ->
+          when (path) {
+            "users/log-in" -> Reply(Json.parseToJsonElement("""{"user":{"id":"member"},"twoFactorEnabled":false}""").jsonObject)
+            "users/member/verify-two-factor" -> {
+              val action = data?.get("action").toString().trim('"')
+              actions.add(action)
+              if (action != "setup" && data?.get("token").toString().trim('"') != "123456")throw RequestFailure(403)
+              val response =
+                if (action ==
+                  "setup"
+                ) {
+                  """{"secret":"test-enrollment-value"}"""
+                } else {
+                  """{"twoFactorEnabled":${action == "enable"}}"""
+                }
+              Reply(Json.parseToJsonElement(response).jsonObject)
+            }
+            else -> error("unexpected endpoint")
+          }
+        },
+        true,
+      )
+    runBlocking { auth.login("member", "unused") }
+    screen {
+      val account by auth.user.collectAsState()
+      MoleculeTwoFactorSettings(requireNotNull(account), auth)
+    }
+    compose.onNodeWithText("Enable two-factor authentication").performClick()
+    compose.onNodeWithText("test-enrollment-value").assertIsDisplayed()
+    compose.onNodeWithText("Cancel").performClick()
+    compose.onNodeWithText("test-enrollment-value").assertDoesNotExist()
+    compose.onNodeWithText("Enable two-factor authentication").performClick()
+    compose.onNodeWithText("Verify & enable").assertIsNotEnabled()
+    compose.onNodeWithText("Authentication code").performTextInput("999999")
+    compose.onNodeWithText("Verify & enable").performClick()
+    compose.onNodeWithText("Request failed").assertIsDisplayed()
+    assertEquals(false, auth.user.value?.twoFactorEnabled)
+    compose.onNodeWithText("Authentication code").performTextInput("123456")
+    compose.onNodeWithText("Verify & enable").performClick()
+    compose.onNodeWithText("test-enrollment-value").assertDoesNotExist()
+    compose.onNodeWithText("Disable two-factor authentication").performClick()
+    compose.onNodeWithText("Authentication code").performTextInput("123456")
+    compose.onNodeWithText("Disable").performClick()
+    compose.onNodeWithText("Enable two-factor authentication").assertIsDisplayed()
+    assertEquals(false, auth.user.value?.twoFactorEnabled)
+    assertEquals(listOf("setup", "setup", "enable", "enable", "disable"), actions)
+  }
+
+  @Test fun nativeChartDrawsEveryModeWithAccessibleSeriesAndInteractiveLegend() {
+    val series = ChartSeries("s", "Total", listOf(ChartPoint(0.0, -1.0), ChartPoint(1.0, 2.0), ChartPoint(2.0, 3.0)))
+    val model = composeCharts.createChart(ChartConfig(ChartType.Line, "Summary", listOf(series), listOf("A", "B", "C")))
+    screen {
+      MoleculeChartCard("Activity", "Recent", summary = { Text("Revenue") }, footer = { Text("Monthly") }) { MoleculeChart(model) }
+    }
+    for (type in ChartType.entries) {
+      compose.runOnIdle { model.update(model.config.copy(type = type, title = type.name)) }
+      compose.onNodeWithContentDescription(type.name + " · Total A = -1.0 B = 2.0 C = 3.0").assertIsDisplayed()
+    }
+    compose.onNodeWithText("Total").performClick()
+    compose.onNodeWithText("No data").assertIsDisplayed()
+    compose.onNodeWithText("Total").performClick()
+    compose.onNodeWithText("No data").assertDoesNotExist()
+    compose.runOnIdle { model.destroy() }
+    compose.onNodeWithText("Total").assertDoesNotExist()
+    compose.onNodeWithText("Monthly").assertIsDisplayed()
+  }
+
+  @Test fun verticalChartLegendPreservesValuesAndActionSlots() {
+    var selected = ""
+    screen {
+      MoleculeChartCard("Weather", actions = { TextButton({ selected = "header" }) { Text("Details") } }) {
+        MoleculeChartLegend(listOf(ChartLegendItem("r", "Rain", MaterialTheme.colorScheme.primary, "24 mm", true)), vertical = true) {
+          selected = it
+        }
+      }
+    }
+    compose.onNodeWithText("Weather").assertIsDisplayed()
+    compose.onNodeWithText("24 mm").performClick()
+    assertEquals("r", selected)
+    compose.onNodeWithText("Details").performClick()
+    assertEquals("header", selected)
+  }
+
+  @Test fun chapterSelectionSeeksAcrossHourBoundariesAndRetainsTrailingActions() {
+    var position by mutableStateOf(1.0)
+    var empty by mutableStateOf(false)
+    val chapters = listOf(Chapter("a", "Start", 0.0), Chapter("b", "Finale", 3661.0) { Text("Cover") })
+    screen {
+      MoleculeChapterList(if (empty)emptyList() else chapters, position, { position = it }) {
+        if (it.id == "b")TextButton({ empty = true }) { Text("Clear chapters") }
+      }
+    }
+    compose.onNodeWithText("Start").assertIsSelected()
+    compose.onNodeWithText("1:01:01").performClick()
+    assertEquals(3661.0, position)
+    compose.onNodeWithText("Finale").assertIsSelected()
+    compose.onNodeWithText("Clear chapters").performClick()
+    compose.onNodeWithText("No chapters available for this episode.").assertIsDisplayed()
+  }
+
+  @Test fun transportControlsShowCurrentStateAndDisableUnavailableActions() {
+    var playing by mutableStateOf(false)
+    var recording by mutableStateOf(false)
+    var loop by mutableStateOf(false)
+    screen {
+      MoleculeTransportBar(
+        playing,
+        { playing = !playing },
+        { playing = false },
+        recording,
+        canStop = playing,
+        canSkip = false,
+        loop = loop,
+        onSkipBack = { error("disabled") },
+        onSkipForward = { error("disabled") },
+        onRecordToggle = { recording = !recording },
+        onLoopToggle = { loop = !loop },
+        timeDisplay = { Text("1:20") },
+        extras = { Text("Studio") },
+      )
+    }
+    for (label in listOf("Stop", "Skip backward", "Skip forward"))compose.onNodeWithText(label).assertIsNotEnabled()
+    compose.onNodeWithText("Play").performClick()
+    compose.onNodeWithText("Pause").assertIsDisplayed()
+    compose.onNodeWithText("Stop").performClick()
+    compose.onNodeWithText("Record").performClick()
+    compose.onNodeWithText("Stop recording").assertIsSelected()
+    compose.onNodeWithText("Enable loop").performClick()
+    compose.onNodeWithText("Disable loop").assertIsSelected()
+    compose.onNodeWithText("Studio").assertExists()
+    compose.onNodeWithText("1:20").assertExists()
+    assertEquals(false, playing)
+  }
+
+  @Test fun nowPlayingUsesTrackStateAndRoutesSeekAndVolumeIndependently() {
+    var track by mutableStateOf<PlayingTrack?>(PlayingTrack("1", "River", "Artist") { Text("Picture") })
+    var volume by mutableStateOf(0.75f)
+    var position by mutableStateOf(60.0)
+    var playing by mutableStateOf(false)
+    screen {
+      MoleculeNowPlayingBar(
+        track,
+        playing,
+        position,
+        120.0,
+        { playing = true },
+        { playing = false },
+        { position = it },
+        onNext = { track = null },
+        onPrev = { position = 0.0 },
+        volume = volume,
+        onVolumeChange = { volume = it },
+        trailing = { Text("Queue") },
+      )
+    }
+    compose.onNodeWithText("Artist").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Artwork for River").assertIsDisplayed()
+    compose.onNodeWithText("Play").performClick()
+    compose.onNodeWithText("Pause").performClick()
+    compose.onNodeWithContentDescription("Seek").performSemanticsAction(SemanticsActions.SetProgress) { it(0.25f) }
+    compose.onNodeWithContentDescription("Volume").performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
+    assertEquals(0.5f, volume)
+    assertEquals(30.0, position)
+    compose.onNodeWithText("0:30 / 2:00").assertIsDisplayed()
+    compose.onNodeWithText("Previous track").performClick()
+    assertEquals(0.0, position)
+    compose.onNodeWithText("Next track").performClick()
+    compose.onNodeWithText("Nothing playing").assertIsDisplayed()
+  }
+
+  @Test fun waveformHandlesPeakRangesAndAccessibleSeeking() {
+    var position by mutableStateOf(0.0)
+    var samples by mutableStateOf(listOf(0f, -1f, 0.5f, 1f, Float.NaN))
+    screen { MoleculeAudioWaveform(samples, 50.0, position, listOf(WaveformRegion("intro", -1.0, 5.0))) { position = it } }
+    val node = compose.onNodeWithContentDescription("Audio waveform")
+    node.performSemanticsAction(SemanticsActions.SetProgress) { it(12.5f) }
+    assertEquals(12.5, position)
+    node.performTouchInput { click(center) }
+    assertEquals(25.0, position, 0.1)
+    assertEquals(0.0, seekTimeFromClick(-1f, 100f, 20.0))
+    assertEquals(20.0, seekTimeFromClick(110f, 100f, 20.0))
+    assertEquals(0.0, seekTimeFromClick(50f, 0f, 20.0))
+    compose.runOnIdle { samples = emptyList() }
+    compose.onNodeWithText("No waveform data available.").assertIsDisplayed()
+  }
+
+  @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+  @Test
+  fun filmstripKeepsNearestThumbnailsAndSnapsSeekAndKeyboardInput() {
+    assertEquals(24, timeToFrame(1.0, 24.0))
+    assertEquals(0, timeToFrame(Double.NaN, 24.0))
+    assertEquals(0.0, frameToTime(3, 0.0))
+    assertEquals(1000, filmstripTicks(12.0, 1001).size)
+    assertEquals(listOf(0.0, 5.0, 10.0), filmstripTicks(10.0, 3).map { it.time })
+    var position by mutableStateOf(1.0)
+    val images = listOf(Thumbnail(0.0) { Text("Open") }, Thumbnail(9.0) { Text("End") })
+    screen { MoleculeVideoScrubber(10.0, position, 24.0, images, thumbnailCount = 3) { position = it } }
+    compose.onAllNodesWithText("End").assertCountEquals(2)
+    compose.onNodeWithContentDescription("Frame 24 of 240").assertIsDisplayed()
+    val node = compose.onNodeWithContentDescription("Filmstrip — playhead at 1.00s (frame 24)")
+    node.performSemanticsAction(SemanticsActions.RequestFocus)
+    node.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionRight) }
+    compose.waitForIdle()
+    assertEquals(25.0 / 24, position)
+    compose.onNodeWithContentDescription("Frame 25 of 240").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Filmstrip — playhead at 1.04s (frame 25)").performSemanticsAction(SemanticsActions.SetProgress) {
+      it(2.01f)
+    }
+    assertEquals(2.0, position)
+  }
+
+  @Test fun kanbanSupportsAccessibleMovesAndHonorsFullColumns() {
+    val board =
+      DefaultKanban.createBoard(
+        KanbanOptions(
+          listOf(
+            KanbanColumn("a", "Open", listOf(KanbanCard("x", "Release"))),
+            KanbanColumn("b", "Ready"),
+            KanbanColumn("c", "Blocked", limit = 0),
+          ),
+          {},
+        ),
+      )
+    var clicked = ""
+    screen {
+      MoleculeKanbanBoard(
+        board,
+        { it },
+        onCardClick = {
+          card,
+          _,
+          ->
+          clicked = card.id
+        },
+        body = { Text("Task body") },
+        cardFooter = { Text("Card notes") },
+        headerActions = { Text("Header " + it.id) },
+        footer = { Text("Footer " + it.id) },
+      )
+    }
+    compose.onNodeWithText("Header a").assertIsDisplayed()
+    compose.onNodeWithText("Footer a").assertIsDisplayed()
+    compose.onNodeWithText("Task body").assertIsDisplayed()
+    compose.onNodeWithText("Card notes").performClick()
+    assertEquals("x", clicked)
+    val actions = compose.onNodeWithText("Release").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+    assertEquals(listOf("Move to Ready"), actions.map { it.label })
+    compose.runOnIdle { assertEquals(true, actions.single().action()) }
+    compose.waitForIdle()
+    assertEquals("b", board.findCard("x")?.columnId)
+  }
+
+  @Test fun rolesRecomposeAndRestoreTheSystemFont() {
+    val book = FontBook()
+    book.setFont("@molecule/app-fonts-inter")
+    book.setFont("@molecule/app-fonts-dm-mono")
+    book.setFont("@molecule/app-fonts-eb-garamond")
+    screen {
+      CompositionLocalProvider(LocalFonts provides book) {
+        androidx.compose.foundation.layout.Column {
+          for (role in FontRole.entries) {
+            val selected = book.getFont(role)
+            Text(selected?.family ?: role.name, fontFamily = moleculeFont(role))
+          }
+        }
+      }
+    }
+    for (name in listOf("Inter", "DM Mono", "EB Garamond"))compose.onNodeWithText(name).assertIsDisplayed()
+    compose.runOnIdle { book.setFont("@molecule/app-fonts-lato") }
+    compose.onNodeWithText("Lato").assertIsDisplayed()
+    compose.onNodeWithText("DM Mono").assertIsDisplayed()
+    compose.onNodeWithText("Inter").assertDoesNotExist()
+    compose.runOnIdle { book.resetFonts() }
+    for (role in FontRole.entries)compose.onNodeWithText(role.name).assertIsDisplayed()
+  }
+
+  @Test fun flashcardGradesOnceAndHidesTheAnswerAfterEachGrade() {
+    val grades = mutableListOf<StudyGrade>()
+    screen { MoleculeFlashcardCard({ Text("Question") }, { Text("Answer") }, { grades.add(it) }, progress = { Text("4 / 8") }) }
+    compose.onNodeWithText("4 / 8").assertIsDisplayed()
+    for (grade in StudyGrade.entries) {
+      compose.onNodeWithText("Question").assertIsDisplayed()
+      compose.onNodeWithText("Answer").assertDoesNotExist()
+      compose.onNodeWithText("Show answer").performClick()
+      compose.onNodeWithText("Answer").assertIsDisplayed()
+      compose.onNodeWithText(grade.name).performClick()
+    }
+    compose.onNodeWithText("Question").assertIsDisplayed()
+    assertEquals(StudyGrade.entries.toList(), grades)
+  }
+
+  @Test fun streakTrimsOldDaysAndKeepsAccessibleCounts() {
+    val days = List(4) { StreakDay(kotlinx.datetime.LocalDate(2025, 2, it + 1), it) }
+    screen { MoleculeHabitStreakCard("Walk", 3, 6, 24, days, 3) { Text("Badge") } }
+    for (label in listOf("Walk", "Badge", "3 day streak", "6 best", "24 total"))compose.onNodeWithText(label).assertIsDisplayed()
+    compose.onNodeWithContentDescription("2025-02-01: 0").assertDoesNotExist()
+    compose.onNodeWithContentDescription("2025-02-04: 3").assertIsDisplayed()
+  }
+
+  @Test fun heatmapFillsMissingDatesAndExposesQuantilesAndPayloads() {
+    val data = List(5) { HeatmapDay(kotlinx.datetime.LocalDate(2025, 1, it + 1), 1.0 + it, "Day $it") }
+    val start = kotlinx.datetime.LocalDate(2024, 12, 30)
+    val end = kotlinx.datetime.LocalDate(2025, 1, 5)
+    val week = heatmapWeeks(data, start, end, 1).single()
+    assertEquals(listOf(0, 0, 1, 1, 2, 3, 4), week.map { it?.bucket })
+    assertEquals(2, heatmapWeeks(data, start, end).size)
+    assertEquals(listOf(1.0, 1.0, 1.0, 1.0), quantileThresholds(emptyList()))
+    var clicked: HeatmapCell? = null
+    screen { MoleculeHeatmap(data, start, end, weekStartsOn = 1, showWeekdayLabels = true, onCellClick = { clicked = it }) }
+    compose.onNodeWithContentDescription("Activity heatmap").assertIsDisplayed()
+    compose.onNodeWithContentDescription("2024-12-30: 0").assertIsDisplayed()
+    compose.onNodeWithContentDescription("2025-01-05: 5").performClick()
+    assertEquals("Day 4", clicked?.payload)
+    assertEquals(4, clicked?.bucket)
+  }
+
+  @Test fun quizRevealsVerdictAndLocksSelectionOnSubmit() {
+    val answers = mutableListOf<Pair<String, Boolean?>>()
+    screen {
+      MoleculeQuizCard(
+        { Text("Choose one") },
+        listOf(QuizOption("a") { Text("One") }, QuizOption("b") { Text("Two") }),
+        "b",
+        { id, correct -> answers.add(id to correct) },
+        { Text("2 of 5") },
+        { Text("10s") },
+        { Text("Explanation") },
+      )
+    }
+    for (label in listOf("2 of 5", "10s", "Choose one"))compose.onNodeWithText(label).assertIsDisplayed()
+    compose.onNodeWithText("Submit answer").assertIsNotEnabled()
+    compose.onNodeWithText("Two").performClick()
+    compose.onNodeWithText("One").performClick().assertIsSelected()
+    compose.onNodeWithText("Explanation").assertDoesNotExist()
+    compose.onNodeWithText("Submit answer").performClick().assertDoesNotExist()
+    compose.onNodeWithText("Two").assertIsNotEnabled()
+    for (label in listOf("Correct", "Incorrect", "Explanation"))compose.onNodeWithText(label).assertIsDisplayed()
+    assertEquals(listOf<Pair<String, Boolean?>>("a" to false), answers)
+  }
+
+  @Test fun quizSupportsUngradedAnswers() {
+    var response: Pair<String, Boolean?>? = null
+    screen {
+      MoleculeQuizCard({ Text("Survey") }, listOf(QuizOption("y") { Text("Yep") }), onAnswer = {
+        id,
+        correct,
+        ->
+        response = id to correct
+      })
+    }
+    compose.onNodeWithText("Yep").performClick()
+    compose.onNodeWithText("Submit answer").performClick()
+    assertEquals<Pair<String, Boolean?>?>("y" to null, response)
+    compose.onNodeWithText("Correct").assertDoesNotExist()
+    compose.onNodeWithText("Incorrect").assertDoesNotExist()
+  }
+
+  @Test fun votingCanToggleReverseAndDeferToAnExternalVote() {
+    val votes = mutableListOf<Vote>()
+    var external by mutableStateOf<Vote?>(null)
+    var disabled by mutableStateOf(false)
+    screen { MoleculeVoteCluster(-3, external, Vote.Up, disabled, horizontal = external != null) { votes.add(it) } }
+    compose.onNodeWithText("-3").assertIsDisplayed()
+    for (label in listOf("Remove upvote", "Downvote", "Upvote"))compose.onNodeWithContentDescription(label).performClick()
+    external = Vote.Down
+    repeat(2) { compose.onNodeWithContentDescription("Remove downvote").performClick() }
+    disabled = true
+    compose.onNodeWithContentDescription("Upvote").assertIsNotEnabled()
+    assertEquals(listOf(Vote.None, Vote.Down, Vote.Up, Vote.None, Vote.None), votes)
+  }
+
+  @Test fun cookieChoicesRetainRequiredEntriesAndDismissAfterCallbacks() {
+    val events = mutableListOf<String>()
+    var consent = emptyMap<String, Boolean>()
+    var visible by mutableStateOf(false)
+    screen {
+      MoleculeCookieBanner(
+        listOf(
+          CookieCategory("site", "Essential", required = true),
+          CookieCategory("stats", "Analytics", "Traffic", defaultEnabled = true),
+          CookieCategory("ads", "Advertising"),
+        ),
+        { events.add("accept") },
+        { events.add("reject") },
+        {
+          consent = it
+          events.add("save")
+        },
+        visible = visible,
+        onDismiss = { events.add("dismiss") },
+      )
+    }
+    compose.onNodeWithText("Customize").assertDoesNotExist()
+    visible = true
+    compose.onNodeWithText("Customize").performClick()
+    compose.onNodeWithContentDescription("Essential").assertIsNotEnabled()
+    compose.onNodeWithText("Traffic").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Analytics").performClick()
+    compose.onNodeWithContentDescription("Advertising").performClick()
+    compose.onNodeWithText("Hide details").performClick()
+    compose.onNodeWithText("Save preferences").assertDoesNotExist()
+    compose.onNodeWithText("Customize").performClick()
+    compose.onNodeWithText("Save preferences").performClick()
+    assertEquals(mapOf("site" to true, "stats" to false, "ads" to true), consent)
+    compose.onNodeWithText("Reject all").performClick()
+    compose.onNodeWithText("Accept all").performClick()
+    assertEquals(listOf("save", "dismiss", "reject", "dismiss", "accept", "dismiss"), events)
   }
 }

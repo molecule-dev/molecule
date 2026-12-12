@@ -136,6 +136,7 @@ fun MoleculeApp(
   consumeLink: () -> AccountLink? = { null },
   oauthProviders: Set<String> = emptySet(),
   authorize: ((String) -> Unit)? = null,
+  allowTwoFactorSettings: Boolean = false,
   ready: (String) -> Unit = {},
 ) {
   val auth = services.getProvider(Services.auth)
@@ -198,7 +199,7 @@ fun MoleculeApp(
     initialized = true
   }
   if (!initialized) return
-  MoleculeTheme(services.getProvider(Services.theme), dark, language) {
+  MoleculeTheme(services.getProvider(Services.theme), dark, language, services.get(fontsKey)) {
     val tokens = LocalTokens.current
     Surface(Modifier.fillMaxSize()) {
       Box(contentAlignment = Alignment.TopCenter) {
@@ -230,6 +231,7 @@ fun MoleculeApp(
                     { current, next -> runAction("common.saved") { auth.changePassword(current, next) } },
                     { runAction { auth.logout() } },
                   )
+                  if (allowTwoFactorSettings) MoleculeTwoFactorSettings(account, auth)
                   TextButton(onClick = {
                     dark = !dark
                     store.put("dark", dark.toString())

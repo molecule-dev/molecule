@@ -129,3 +129,23 @@ object NativeServices {
   val network = Key<NetworkProvider>("network")
   val haptics = Key<HapticsProvider>("haptics")
 }
+
+/** Vibration API alternates on and off durations, starting with on. */
+fun vibrationTimings(pattern: List<Haptic>): List<Long> {
+  val values = mutableListOf<Long>()
+  for (part in pattern) {
+    require(part.durationMillis >= 0)
+    if (part.durationMillis == 0L)continue
+    val impact = part is Haptic.Impact
+    if ((values.size % 2 == 0) == impact) {
+      values.add(part.durationMillis)
+    } else if (values.isEmpty()) {
+      values.addAll(listOf(0L, part.durationMillis))
+    } else {
+      val previous = values.last()
+      require(previous <= Long.MAX_VALUE - part.durationMillis)
+      values[values.lastIndex] = previous + part.durationMillis
+    }
+  }
+  return values
+}

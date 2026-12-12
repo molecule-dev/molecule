@@ -85,6 +85,12 @@ class ScaffoldTest {
         assertSame(composeCommandPalette, getProvider(commandPaletteKey))
         assertSame(ComposeTours, getProvider(tourKey))
         assertSame(ComposeTables, getProvider(dataTableKey))
+        assertSame(DefaultKanban, getProvider(kanbanKey))
+        assertSame(composeCharts, getProvider(chartKey))
+        assertSame(composeVirtualScroll, getProvider(virtualScrollKey))
+        val selected = getProvider(fontsKey).getFontConfig().values.single()
+        assertEquals(FONTS_PROVIDER, selected.packageName)
+        assertEquals(FONTS_PROVIDER == "@molecule/app-fonts-system", selected.faces.isEmpty())
       }
     }
 }

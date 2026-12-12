@@ -24,9 +24,13 @@ For OAuth, configure the provider in the API, set `APP_ORIGIN` to the app origin
 
 With no provider list, the app offers password sign-in only. A two-factor login challenge keeps the credentials in the form while the user supplies the second factor.
 
+To expose enrollment and removal in Web settings, add `<meta name="molecule-two-factor" content="enabled" />` to the app shell when the API supports the two-factor routes. Native hosts can pass `allowTwoFactorSettings = true` to `MoleculeApp`. The user enters the setup key in their authenticator and confirms a code. The key stays in the panel’s temporary state and clears when the panel closes.
+
 ## Providers
 
 `Bonds.kt` holds the selections used by generated apps. The state providers use StateFlow or Compose snapshot state. The storage options use platform preferences or memory. Themes use the standard or liquid-glass token packs. Use a single typed `Key<T>` instance when registering and resolving a capability. Named providers coexist with the default binding.
+
+The font registry includes bundled TrueType faces and their licenses. Call `services.getProvider(fontsKey).setFont("@molecule/app-fonts-inter")` to replace the sans family. The serif and monospaced roles can be selected independently. Call `resetFonts()` on the same provider to restore system defaults.
 
 The shared registry also provides tree views, timelines, color and date pickers, a gallery, steppers and notifications. The client factory installs Ktor WebSockets on all three platforms. Close the client when its host shuts down. Supply the UI coroutine scope and API callbacks when creating a notification feed, then call `destroy()` to cancel polling and realtime delivery.
 
@@ -62,6 +66,7 @@ Run the following commands from this directory. The live test creates and change
 ```sh
 python3 -B -m unittest discover -s tests
 node scripts/sync-theme.mjs --check
+node scripts/sync-fonts.mjs --check
 node scripts/sync-locales.mjs --check
 MOLECULE_TEST_API=http://127.0.0.1:4124/api ./gradlew check wasmJsBrowserDistribution
 python3 scripts/parity.py --check --reports build/test-results/jvmTest
@@ -71,6 +76,6 @@ With no test URL the live JVM contract test is skipped. CI generates the API fro
 
 ## Updating the inventory
 
-Run the sync scripts without `--check` to regenerate the locale and theme resources after merging upstream changes. `python3 scripts/parity.py` discovers app workspaces and fingerprints the source tree of each package. Format the resulting JSON with Prettier using the repository settings.
+Run the sync scripts without `--check` to regenerate the locale, font and theme resources after merging upstream changes. `python3 scripts/parity.py` discovers app workspaces and fingerprints the source tree of each package. Format the resulting JSON with Prettier using the repository settings.
 
 The default status is `unported`. A partial entry describes an implementation with remaining gaps. Only promote an entry after reviewing its upstream contract, recording the matching source digest and implementation files in `parity-evidence.json`, and running the associated tests. The evidence check rejects missing, skipped, failing and outdated claims. Locale tests compare packaged resources with the synced translations and exercise interpolation and fallback separately for each package.

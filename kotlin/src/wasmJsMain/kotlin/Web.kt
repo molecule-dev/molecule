@@ -43,6 +43,7 @@ fun main() {
   val client = moleculeHttpClient()
   val services = appRegistry(WebStorage, client, window.location.origin + "/api", true)
   services.bond(platformKey, PlatformInfo(Platform.Web, userAgent = window.navigator.userAgent))
+  installBrowserServices(services)
   services.bond(Device.audio, WebAudio)
   services.bond(Device.clipboard, WebClipboard)
   services.bond(filePickerKey, WebPicker)
@@ -74,6 +75,7 @@ fun main() {
       restore,
       consumeLink = { incoming.also { incoming = null } },
       oauthProviders = providers,
+      allowTwoFactorSettings = document.querySelector("meta[name='molecule-two-factor']")?.getAttribute("content") == "enabled",
       authorize = { window.location.assign(it) },
     ) { document.title = "Molecule $it" }
   }
