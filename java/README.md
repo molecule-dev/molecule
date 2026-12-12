@@ -1,0 +1,47 @@
+# Molecule for Java
+
+This Java 21 Maven project is under development. The [scorecard](PARITY.md) distinguishes verified packages, partial implementations and outstanding ports. The scaffold currently uses database-backed opaque session tokens. It does not interoperate with existing TypeScript JWT sessions. Use isolated development databases for the contract tests.
+
+## Build and test
+
+From the repository root, install the repository's formatting dependencies and use Node 24, Python 3 and JDK 21. Install the pinned npm references separately so tests resolve published packages.
+
+```sh
+npm ci --prefix java/reference --ignore-scripts --no-audit --no-fund
+for script in java/scripts/*.mjs; do node "$script" --check || exit 1; done
+(cd java && ./mvnw -B clean verify)
+python3 java/scripts/parity.py --check --reports
+```
+
+The wrapper checks the Maven archive's SHA-256. Maven runs Spotless, treats compiler warnings as errors and runs JUnit. The final command checks the inventory and looks up each verified contract in the Surefire reports. After changing upstream packages, run the affected sync scripts without `--check`, update `parity-evidence.json` and regenerate the inventory with `python3 java/scripts/parity.py`.
+
+The [Java CI job](../.github/workflows/ci.yml) lists the service images and environment variables for live integration tests. Enable `MOLECULE_JAVA_POSTGRES=true` for PostgreSQL and pgvector and `MOLECULE_JAVA_SERVICES=true` for the other Docker services. Use Mailpit for the SMTP tests.
+
+For the optional authenticated vendor suite, supply `OPENAI_API_KEY`, `DEEPSEEK_API_KEY` and `SENDGRID_API_KEY` through the environment and set `MOLECULE_JAVA_VENDOR_LIVE=true`. It reads model identifiers and account scopes. It sends no messages or inference requests. Keep raw Surefire reports private.
+
+## Spring Boot integration
+
+The `core` module provides application-scoped contracts and utilities. The `spring-boot` module contains adapters and HTTP routes. Import `dev.molecule.ResourceConfiguration` into the application configuration. To supply a custom service, expose a bean implementing the corresponding interface or provide a `BondConfiguration.Registration` bean.
+
+```java
+@Bean
+BondConfiguration.Registration clockRegistration(Clock clock) {
+  return registry -> registry.bond("clock", clock);
+}
+```
+
+Inject `BondRegistry` and call `registry.require("clock", Clock.class)` from Java or `registry.require("clock", Clock::class.java)` from Kotlin. Each Spring application owns its registry. For named AI providers, resolve a specific name when multiple providers are installed.
+
+| Spring property                          | Supported values                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| `molecule.database`                      | `sqlite` (default, `SQLITE_PATH`) or `postgresql` (`DATABASE_URL`)                    |
+| `molecule.cache`                         | `memcached` or `redis`                                                                |
+| `molecule.queue`                         | `memory` or `rabbitmq`                                                                |
+| `molecule.secrets`                       | `env` or `doppler`                                                                    |
+| `molecule.emails`                        | `sendgrid` or `resend`                                                                |
+| `molecule.analytics`                     | `mixpanel` or `posthog`                                                               |
+| `molecule.search`                        | `meilisearch` or `typesense`                                                          |
+| `molecule.ai`                            | `alibaba`, `anthropic`, `deepseek`, `minimax`, `moonshot`, `openai`, `xai` or `zhipu` |
+| `molecule.comments`, `molecule.realtime` | `true` to enable                                                                      |
+
+AI adapters currently support non-streaming text chat. The wire tests intercept the published clients' requests and compare URLs, authentication headers, JSON bodies, text events and token usage with the JVM adapters. No language model grades the responses.

@@ -220,7 +220,18 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedChat",
+          "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Ai.java",
+        "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+      ]
     },
     "@molecule/api-ai-anthropic": {
       "group": "bonds",
@@ -332,7 +343,24 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedChat",
+          "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+        },
+        {
+          "mode": "vendor-live",
+          "case": "deepSeekModels",
+          "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
+          "receipt": "java/evidence/vendor/deepSeekModels.json"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Ai.java",
+        "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+      ]
     },
     "@molecule/api-ai-document-extraction": {
       "group": "ai",
@@ -503,7 +531,18 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedChat",
+          "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Ai.java",
+        "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+      ]
     },
     "@molecule/api-ai-moderation-pipeline": {
       "group": "ai",
@@ -528,7 +567,18 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedChat",
+          "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Ai.java",
+        "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+      ]
     },
     "@molecule/api-ai-openai": {
       "group": "bonds",
@@ -882,7 +932,18 @@
       "source": "packages/api/bonds/ai/xai",
       "version": "1.1.0",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedChat",
+          "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Ai.java",
+        "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+      ]
     },
     "@molecule/api-ai-zhipu": {
       "group": "bonds",
@@ -894,7 +955,18 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedChat",
+          "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Ai.java",
+        "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+      ]
     },
     "@molecule/api-analytics": {
       "group": "core",

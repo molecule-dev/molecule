@@ -24,19 +24,42 @@ public final class AiBonds implements Ai.Provider {
   public AiBonds(String name, Environment env, Transport transport) {
     this.transport = transport;
     this.name = name;
-    if (!Set.of("anthropic", "openai").contains(name))
-      throw new IllegalArgumentException("Unknown AI provider");
     anthropic = name.equals("anthropic");
-    String prefix = name.toUpperCase(Locale.ROOT);
-    key = env.getProperty(prefix + "_API_KEY", "");
+    model =
+        switch (name) {
+          case "openai" -> "gpt-6-luna";
+          case "anthropic" -> "claude-opus-5-5";
+          case "alibaba" -> "qwen4-max";
+          case "deepseek" -> "deepseek-flash";
+          case "xai" -> "grok-4.7";
+          case "moonshot" -> "kimi-k3.1-pro-highspeed";
+          case "minimax" -> "minimax-m4";
+          case "zhipu" -> "glm-5.4";
+          default -> throw new IllegalArgumentException("Unknown AI provider");
+        };
+    String prefix = name.equals("alibaba") ? "DASHSCOPE" : name.toUpperCase(Locale.ROOT);
+    key =
+        env.getProperty(
+            prefix + "_API_KEY",
+            name.equals("alibaba") ? env.getProperty("ALIBABA_API_KEY", "") : "");
     String custom = env.getProperty(prefix + "_BASE_URL");
     if (key.isBlank() && custom == null)
       throw new IllegalArgumentException(
           prefix
               + "_API_KEY is not set. Add it to your environment to use the "
-              + (anthropic ? "Anthropic Claude" : "OpenAI")
+              + (anthropic ? "Anthropic Claude" : name.equals("openai") ? "OpenAI" : name)
               + " AI provider.");
-    String base = custom == null ? "https://api." + name + ".com" : custom;
+    String base =
+        custom != null
+            ? custom
+            : switch (name) {
+              case "alibaba" -> "https://dashscope-us.aliyuncs.com/compatible-mode";
+              case "zhipu" -> "https://api.z.ai/api/paas";
+              case "xai" -> "https://api.x.ai";
+              case "moonshot" -> "https://api.moonshot.ai";
+              case "minimax" -> "https://api.minimax.io";
+              default -> "https://api." + name + ".com";
+            };
     var uri = URI.create(base);
     if (!"https".equals(uri.getScheme())
         || uri.getHost() == null
@@ -44,13 +67,12 @@ public final class AiBonds implements Ai.Provider {
         || uri.getQuery() != null
         || uri.getFragment() != null)
       throw new IllegalArgumentException("Expected HTTPS AI endpoint");
-    responses = !anthropic && "api.openai.com".equalsIgnoreCase(uri.getHost());
+    responses = name.equals("openai") && "api.openai.com".equalsIgnoreCase(uri.getHost());
     endpoint =
         URI.create(
             base.replaceAll("/+$", "")
-                + "/v1/"
+                + (name.equals("zhipu") ? "/v4/" : "/v1/")
                 + (anthropic ? "messages" : responses ? "responses" : "chat/completions"));
-    model = anthropic ? "claude-opus-5-5" : "gpt-6-luna";
   }
 
   public static Transport http() {
@@ -88,7 +110,9 @@ public final class AiBonds implements Ai.Provider {
     var body = JSON.createObjectNode();
     body.put("model", Objects.requireNonNullElse(params.model(), model));
     body.put(
-        anthropic ? "max_tokens" : responses ? "max_output_tokens" : "max_completion_tokens",
+        anthropic || name.equals("deepseek")
+            ? "max_tokens"
+            : responses ? "max_output_tokens" : "max_completion_tokens",
         Objects.requireNonNullElse(params.maxTokens(), 4096));
     var messages = body.putArray(responses ? "input" : "messages");
     if (params.system() != null && !params.system().isEmpty()) {
@@ -105,6 +129,12 @@ public final class AiBonds implements Ai.Provider {
       body.put("stream", false);
     } else {
       request.header("Authorization", "Bearer " + key);
+      if (!name.equals("openai")) body.put("stream", false);
+      if (name.equals("deepseek")) body.putObject("thinking").put("type", "disabled");
+      if (name.equals("minimax")) {
+        body.putObject("thinking").put("type", "adaptive");
+        body.put("reasoning_split", true);
+      }
       if (responses) {
         body.put("store", false);
         body.putArray("include").add("reasoning.encrypted_content");
@@ -128,15 +158,16 @@ public final class AiBonds implements Ai.Provider {
     if (events.isEmpty()) throw new IOException("No text in AI response");
     var u = reply.path("usage");
     boolean chat = !responses && !anthropic;
+    var details =
+        u.path(chat ? "prompt_tokens_details" : "input_tokens_details").path("cached_tokens");
     Integer cached =
-        anthropic
-            ? u.has("cache_read_input_tokens")
-                ? Integer.valueOf(u.path("cache_read_input_tokens").asInt())
-                : null
-            : Integer.valueOf(
-                u.path(chat ? "prompt_tokens_details" : "input_tokens_details")
-                    .path("cached_tokens")
-                    .asInt());
+        switch (name) {
+          case "anthropic" ->
+              u.has("cache_read_input_tokens") ? u.path("cache_read_input_tokens").asInt() : null;
+          case "deepseek" -> u.path("prompt_cache_hit_tokens").asInt(details.asInt());
+          case "openai", "xai" -> details.asInt();
+          default -> details.isNumber() ? details.asInt() : null;
+        };
     events.add(
         new Ai.Done(
             new Ai.Usage(

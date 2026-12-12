@@ -64,10 +64,10 @@ class AiTest {
   @Test
   void publishedChat() throws Exception {
     var cases = reference.required("cases");
-    assertEquals(3, cases.size());
+    assertEquals(9, cases.size());
     for (var c : cases) {
       var name = c.required("name").asText();
-      var prefix = name.toUpperCase(Locale.ROOT);
+      var prefix = name.equals("alibaba") ? "DASHSCOPE" : name.toUpperCase(Locale.ROOT);
       var env = new StandardEnvironment();
       env.getPropertySources()
           .addFirst(

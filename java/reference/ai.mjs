@@ -1,3 +1,9 @@
+import { createProvider as alibaba } from '@molecule/api-ai-alibaba'
+import { createProvider as deepseek } from '@molecule/api-ai-deepseek'
+import { createProvider as xai } from '@molecule/api-ai-xai'
+import { createProvider as moonshot } from '@molecule/api-ai-moonshot'
+import { createProvider as minimax } from '@molecule/api-ai-minimax'
+import { createProvider as zhipu } from '@molecule/api-ai-zhipu'
 import * as ai from '@molecule/api-ai'
 import { createProvider as anthropic } from '@molecule/api-ai-anthropic'
 import { createProvider as openai } from '@molecule/api-ai-openai'
@@ -57,6 +63,54 @@ for (const [createProvider, baseUrl, response] of [
   [
     openai,
     'https://example.invalid',
+    {
+      choices: [{ message: { role: 'assistant', content: 'Good morning' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 4, completion_tokens: 2 },
+    },
+  ],
+  [
+    alibaba,
+    'https://dashscope-us.aliyuncs.com/compatible-mode',
+    {
+      choices: [{ message: { role: 'assistant', content: 'Good morning' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 4, completion_tokens: 2 },
+    },
+  ],
+  [
+    deepseek,
+    'https://api.deepseek.com',
+    {
+      choices: [{ message: { role: 'assistant', content: 'Good morning' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 4, completion_tokens: 2 },
+    },
+  ],
+  [
+    xai,
+    'https://api.x.ai',
+    {
+      choices: [{ message: { role: 'assistant', content: 'Good morning' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 4, completion_tokens: 2 },
+    },
+  ],
+  [
+    moonshot,
+    'https://api.moonshot.ai',
+    {
+      choices: [{ message: { role: 'assistant', content: 'Good morning' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 4, completion_tokens: 2 },
+    },
+  ],
+  [
+    minimax,
+    'https://api.minimax.io',
+    {
+      choices: [{ message: { role: 'assistant', content: 'Good morning' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 4, completion_tokens: 2 },
+    },
+  ],
+  [
+    zhipu,
+    'https://api.z.ai/api/paas',
     {
       choices: [{ message: { role: 'assistant', content: 'Good morning' }, finish_reason: 'stop' }],
       usage: { prompt_tokens: 4, completion_tokens: 2 },
