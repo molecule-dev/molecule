@@ -13,6 +13,9 @@ public static class ProviderRegistration
     {
       switch (package)
       {
+        case "@molecule/api-ai-anthropic":
+          services.AddBondFactory<IChatProvider>("ai", sp => ActivatorUtilities.CreateInstance<Anthropic>(sp), "anthropic");
+          break;
         case "@molecule/api-secrets-env":
           services.AddBondFactory<ISecrets>("secrets", sp => ActivatorUtilities.CreateInstance<EnvironmentSecrets>(sp));
           break;

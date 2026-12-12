@@ -24,6 +24,17 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-ai-anthropic": {
+    "checks": [
+      {
+        "case": "PublishedMessagesAndStreamingEvents",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/AnthropicTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/Anthropic.cs", "csharp/Molecule.Core/Chat.cs"],
+    "status": "partial"
+  },
   "@molecule/api-ai-embeddings": {
     "checks": [
       {

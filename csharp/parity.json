@@ -235,7 +235,15 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedMessagesAndStreamingEvents",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AnthropicTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/Anthropic.cs", "csharp/Molecule.Core/Chat.cs"]
     },
     "@molecule/api-ai-classification": {
       "group": "core",
