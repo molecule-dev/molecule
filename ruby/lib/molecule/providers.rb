@@ -1,6 +1,10 @@
 # frozen_string_literal: true
 
 require_relative 'providers/passwords'
+require_relative 'providers/http_fetch'
+require_relative 'providers/payments_capture'
+require_relative 'providers/git'
+require_relative 'registries/git_provider'
 require_relative 'providers/upload_factories'
 require_relative 'providers/cache'
 require_relative 'providers/redis_rate_limit'
@@ -26,6 +30,12 @@ module Molecule
   module Providers
     # A lazy factory keeps inactive adapters from binding clients or reading credentials.
     FACTORIES = {
+      'payments-capture' => [:payments, -> { PaymentsCapture.new }],
+      'http-fetch' => [:'http-client', -> { HttpFetch.new }],
+      'git-provider-github' => [:'git-provider', -> { Git::GitHub.new }],
+      'git-provider-gitea' => [:'git-provider', -> { Git::Gitea.new }],
+      'git-provider-gitlab' => [:'git-provider', -> { Git::GitLab.new }],
+      'git-provider-smolforge' => [:'git-provider', -> { Git::SmolForge.new }],
       'uploads-filesystem' => [:uploads, -> { UploadFactories.build(:filesystem) }],
       'uploads-mirror' => [:uploads, -> { UploadFactories.build(:mirror) }],
       'uploads-s3' => [:uploads, -> { UploadFactories.build(:s3) }],
@@ -90,6 +100,7 @@ module Molecule
     end
 
     def self.install_instance(slot, instance)
+      return GitProvider.register(instance) if slot == :'git-provider'
       return Bond.bond(slot, instance.name, instance) if slot == :notifications
 
       Bond.bond(slot, instance)

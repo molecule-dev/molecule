@@ -3035,5 +3035,71 @@
         "case": "PaymentsCaptureTest#test_lifecycle"
       }
     ]
+  },
+  "@molecule/api-git-provider-github": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/git.rb", "lib/molecule/http.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/git_test.rb",
+        "case": "GitTest#test_github"
+      }
+    ]
+  },
+  "@molecule/api-git-provider-gitlab": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/git.rb", "lib/molecule/http.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/git_test.rb",
+        "case": "GitTest#test_gitlab"
+      }
+    ]
+  },
+  "@molecule/api-git-provider-gitea": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/git.rb", "lib/molecule/http.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/git_test.rb",
+        "case": "GitTest#test_gitea"
+      }
+    ]
+  },
+  "@molecule/api-git-provider-smolforge": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/git.rb", "lib/molecule/http.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/git_test.rb",
+        "case": "GitTest#test_smolforge"
+      }
+    ]
+  },
+  "@molecule/api-http": {
+    "status": "partial",
+    "implementation": ["lib/molecule/http.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/http_test.rb",
+        "case": "HttpTest#test_transport"
+      }
+    ]
+  },
+  "@molecule/api-http-fetch": {
+    "status": "partial",
+    "implementation": ["lib/molecule/http.rb", "lib/molecule/providers/http_fetch.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/http_test.rb",
+        "case": "HttpTest#test_transport"
+      }
+    ]
   }
 }
