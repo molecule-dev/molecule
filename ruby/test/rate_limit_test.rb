@@ -30,6 +30,10 @@ class RateLimitTest < Minitest::Test
     exercise(:memory, P::MemoryRateLimit.new(clock: @clock))
   end
 
+  def test_workspace_windows
+    exercise(:workspace, P::MemoryRateLimit.new(clock: @clock))
+  end
+
   def test_redis
     adapter = P::RedisRateLimit.new(clock: @clock)
     adapter.configure(keyPrefix: @prefix, windowMs: 2500, max: 3)

@@ -1,3 +1,4 @@
+import { provider as workspace } from '../../../packages/api/bonds/rate-limit/memory/src/provider.ts'
 import * as api from '@molecule/api-rate-limit'
 import { provider as memory } from '@molecule/api-rate-limit-memory'
 import { createProvider } from '@molecule/api-rate-limit-redis'
@@ -12,7 +13,7 @@ try {
 } catch (e) {
   output.missing = e.message
 }
-for (const [name, provider] of Object.entries({ memory, redis })) {
+for (const [name, provider] of Object.entries({ workspace, memory, redis })) {
   now = start
   api.setProvider(provider)
   api.configure({ keyPrefix: prefix, windowMs: 2500, max: 3 })
@@ -39,6 +40,20 @@ for (const [name, provider] of Object.entries({ memory, redis })) {
     ['check', 'a'],
   ]
   if (name === 'redis') ops.push(['consume', 'a', 1001, { max: 1001 }])
+  if (name === 'workspace')
+    ops.push(
+      ['consume', 'long', 2, { windowMs: 15000, max: 3 }],
+      ['wait', 3000],
+      ['check', 'long'],
+      ['getRemaining', 'long'],
+      ['refund', 'long'],
+      ['consume', 'long', 2],
+      ['consume', 'long'],
+      ['consume', 'long', 1, { max: 1, windowMs: 250 }],
+      ['check', 'long'],
+      ['wait', 12000],
+      ['check', 'long'],
+    )
   const results = []
   for (const [op, ...args] of ops) {
     try {

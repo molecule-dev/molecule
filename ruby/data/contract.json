@@ -2162,6 +2162,18 @@
       },
       {
         "input": "01234567-0123-7000-8000-0123456789ab",
+        "expected": true
+      },
+      {
+        "input": "01234567-0123-8000-8000-0123456789ab",
+        "expected": true
+      },
+      {
+        "input": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+        "expected": true
+      },
+      {
+        "input": "01234567-0123-9000-8000-0123456789ab",
         "expected": false
       },
       {

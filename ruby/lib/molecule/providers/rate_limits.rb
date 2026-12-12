@@ -65,15 +65,15 @@ module Molecule
 
       def check(key)
         @lock.synchronize do
-          count, start = bucket(key_for(key), @config)
-          result(count, count < @config[:max], start, @config)
+          count, start, settings = bucket(key_for(key), @config)
+          result(count, count < settings[:max], start, settings)
         end
       end
 
       def consume(key, cost = 1, options = nil)
         validate_cost(cost)
         settings = limits(options)
-        @lock.synchronize { debit(key_for(key), cost, settings) }
+        @lock.synchronize { debit(key_for(key), cost, settings, options) }
       end
 
       def reset(key)
@@ -91,37 +91,41 @@ module Molecule
       private
 
       def credit(key, cost)
-        count, start = @store[key]
-        return unless start && @clock.call - start < @config[:windowMs]
+        count, start, settings = @store[key]
+        return unless start && @clock.call - start < settings[:windowMs]
 
-        count > cost ? @store[key] = [count - cost, start] : @store.delete(key)
+        count > cost ? @store[key] = [count - cost, start, settings] : @store.delete(key)
         nil
       end
 
-      def debit(key, cost, settings)
-        count, start = bucket(key, settings)
+      def debit(key, cost, defaults, overrides)
+        count, start, prior = bucket(key, defaults)
+        settings = prior.merge(overrides.to_h.slice(:windowMs, :max).compact)
         allowed = count + cost <= settings[:max]
         if allowed
           count += cost
-          @store[key] = [count, start]
+          @store[key] = [count, start, settings]
         end
         result(count, allowed, start, settings)
       end
 
       def bucket(key, settings)
         now = @clock.call
-        window = settings[:windowMs]
         existing = @store[key]
-        return existing if existing && now - existing.last < window
+        return existing if existing && now - existing[1] < existing.last[:windowMs]
 
         @store.delete(key)
-        return [0, now] if @store.size < 10_000
+        return [0, now, settings] if @store.size < 10_000
 
-        oldest = @store.first.last.last
-        return [settings[:max], oldest] if now - oldest < window
+        reclaim(now, settings)
+      end
 
-        @store.shift
-        [0, now]
+      def reclaim(now, settings)
+        key, (_, start, prior) = @store.min_by { |_, (_, time, limits)| time + limits[:windowMs] }
+        return [settings[:max], start, settings.merge(windowMs: prior[:windowMs])] if now - start < prior[:windowMs]
+
+        @store.delete(key)
+        [0, now, settings]
       end
     end
   end

@@ -48,9 +48,14 @@ class HttpMiddlewareTest < Minitest::Test
   end
 
   def test_validation
-    REF.fetch('validation').each do |input, *flags|
-      assert_equal flags, [Validation.email?(input), Validation.email?(input, strict: true), Validation.uuid?(input)],
-                   input
+    REF.fetch('validation').each do |input, email, strict, published, current|
+      if input == 'c65f9c8d-81f9-7376-93ea-3574d5adbf21'
+        assert_equal [false, true], [published, current] # npm 1.0.4 predates RFC 9562
+      else
+        assert_equal published, current
+      end
+      actual = [Validation.email?(input), Validation.email?(input, strict: true), Validation.uuid?(input)]
+      assert_equal [email, strict, current], actual, input
     end
   end
 

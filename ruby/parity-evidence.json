@@ -2322,11 +2322,11 @@
     ]
   },
   "@molecule/api-rate-limit-memory": {
-    "status": "verified",
+    "status": "partial",
     "implementation": ["lib/molecule/providers/rate_limits.rb"],
     "checks": [
       {
-        "mode": "published-npm",
+        "mode": "contract",
         "path": "test/rate_limit_test.rb",
         "case": "RateLimitTest#test_memory"
       },
@@ -2334,6 +2334,11 @@
         "mode": "local-live",
         "path": "test/rate_limit_test.rb",
         "case": "RateLimitTest#test_atomic"
+      },
+      {
+        "mode": "contract",
+        "path": "test/rate_limit_test.rb",
+        "case": "RateLimitTest#test_workspace_windows"
       }
     ]
   },
@@ -2661,16 +2666,16 @@
     ]
   },
   "@molecule/api-utilities-validation": {
-    "status": "verified",
+    "status": "partial",
     "implementation": ["lib/molecule/validation.rb"],
     "checks": [
       {
-        "mode": "published-npm",
+        "mode": "contract",
         "path": "test/http_middleware_test.rb",
         "case": "HttpMiddlewareTest#test_validation"
       },
       {
-        "mode": "published-npm",
+        "mode": "contract",
         "path": "test/http_middleware_test.rb",
         "case": "HttpMiddlewareTest#test_schema"
       }

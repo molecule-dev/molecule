@@ -1,3 +1,4 @@
+import { isUuid } from '../../../packages/api/utilities/validation/src/isUuid.ts'
 import { bond } from '@molecule/api-bond'
 import { createAnalyticsMiddleware } from '@molecule/api-middleware-analytics'
 import { createRequestLoggingMiddleware } from '@molecule/api-middleware-request-logging'
@@ -90,7 +91,7 @@ const inputs = [
   'c65f9c8d-81f9-4376-93ea-3574d5adbf21',
   'c65f9c8d-81f9-7376-93ea-3574d5adbf21',
 ]
-const validation = inputs.map((s) => [s, u.isEmail(s), u.isEmail(s, true), u.isUuid(s)])
+const validation = inputs.map((s) => [s, u.isEmail(s), u.isEmail(s, true), u.isUuid(s), isUuid(s)])
 const schema = z.object({
   name: z.string().min(2, 'too short'),
   tags: z.array(z.string().min(2, 'invalid')),
