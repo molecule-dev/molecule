@@ -4267,12 +4267,18 @@
           "case": "PublishedBodies",
           "mode": "contract",
           "path": "csharp/Molecule.Tests/BodyParserTests.cs"
+        },
+        {
+          "case": "PublishedStorageMultipartAndDownload",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/UploadTests.cs"
         }
       ],
       "implementation": [
         "csharp/Molecule.Core/BodyParser.cs",
         "csharp/Molecule.Core/HttpMiddleware.cs",
-        "csharp/Molecule.Core/Cookies.cs"
+        "csharp/Molecule.Core/Cookies.cs",
+        "csharp/Molecule.Core/Multipart.cs"
       ]
     },
     "@molecule/api-middleware-body-parser-hono": {
@@ -7419,7 +7425,20 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedStorageMultipartAndDownload",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/UploadTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Uploads.cs",
+        "csharp/Molecule.Core/Multipart.cs",
+        "csharp/Molecule.Core/Providers.cs",
+        "csharp/Molecule.Core/HttpMiddleware.cs"
+      ]
     },
     "@molecule/api-uploads-encrypted": {
       "group": "bonds",
@@ -7439,7 +7458,15 @@
       "version": "1.2.2",
       "sourceSha256": "0b493cfbd882beda31c7343bd7f2048587f941a21572e44c7c13baa39ef77d8b",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-uploads"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedStorageMultipartAndDownload",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/UploadTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/FileUploads.cs", "csharp/Molecule.Core/Uploads.cs"]
     },
     "@molecule/api-uploads-mirror": {
       "group": "bonds",

@@ -85,7 +85,7 @@ public sealed class CookieParser(MiddlewareFlavor flavor, TimeProvider? clock = 
       await next(ctx);
     };
   }
-  static string Encode(string value) => Uri.EscapeDataString(value).Replace("%21", "!").Replace("%27", "'").Replace("%28", "(").Replace("%29", ")").Replace("%2A", "*");
+  internal static string Encode(string value) => Uri.EscapeDataString(value).Replace("%21", "!").Replace("%27", "'").Replace("%28", "(").Replace("%29", ")").Replace("%2A", "*");
   public string SerializeCookie(string name, string value, JsonObject options, string? secret = null, Func<string, string>? encode = null)
   {
     bool Flag(string key) => options[key]?.GetValueKind() == JsonValueKind.True;

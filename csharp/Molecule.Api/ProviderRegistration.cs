@@ -30,6 +30,7 @@ public static class ProviderRegistration
       if (package.StartsWith(bodyPrefix, StringComparison.Ordinal) && Enum.TryParse<MiddlewareFlavor>(package[bodyPrefix.Length..], true, out var bodyFlavor))
       {
         var body = new BodyParser(bodyFlavor);
+        if (bodyFlavor != MiddlewareFlavor.Hono) services.AddBond<ParserFactory>("middleware:body-parser:upload-factory", args => MultipartUploads.Create((UploadParserOptions)args[0]!));
         services.AddBond<HttpMiddleware>("middleware:body-parser", body.Default());
         services.AddBond<ParserFactory>("middleware:body-parser:json-factory", args => body.Create(args.FirstOrDefault() as System.Text.Json.Nodes.JsonObject));
         continue;
@@ -85,6 +86,8 @@ public static class ProviderRegistration
       }
       switch (package)
       {
+        case "@molecule/api-uploads-filesystem":
+          services.AddBondFactory<IUploads>("uploads", _ => new FileUploads(config["FILE_UPLOAD_PATH"])); break;
         case "@molecule/api-realtime-ws":
           services.AddBondFactory<IRealtime>("realtime", sp => new WebSocketRealtime(sp.GetService<TimeProvider>())); break;
         case "@molecule/api-ai-anthropic":

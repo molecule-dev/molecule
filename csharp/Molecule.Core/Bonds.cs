@@ -75,6 +75,7 @@ public static class BondServices
     services.AddSingleton<ImagePipeline>();
     services.AddSingleton<ImageApi>();
     services.AddSingleton<HttpParsers>();
+    services.AddSingleton<Uploads>();
     services.AddHttpClient("molecule-http").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false });
     services.AddHttpClient("molecule-http-manual").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
     services.AddSingleton<HttpApi>();

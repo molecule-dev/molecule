@@ -2064,12 +2064,18 @@
         "case": "PublishedBodies",
         "mode": "contract",
         "path": "csharp/Molecule.Tests/BodyParserTests.cs"
+      },
+      {
+        "case": "PublishedStorageMultipartAndDownload",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/UploadTests.cs"
       }
     ],
     "implementation": [
       "csharp/Molecule.Core/BodyParser.cs",
       "csharp/Molecule.Core/HttpMiddleware.cs",
-      "csharp/Molecule.Core/Cookies.cs"
+      "csharp/Molecule.Core/Cookies.cs",
+      "csharp/Molecule.Core/Multipart.cs"
     ],
     "status": "partial"
   },
@@ -3311,6 +3317,33 @@
     ],
     "implementation": ["csharp/Molecule.Core/Totp.cs"],
     "status": "verified"
+  },
+  "@molecule/api-uploads": {
+    "checks": [
+      {
+        "case": "PublishedStorageMultipartAndDownload",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/UploadTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Uploads.cs",
+      "csharp/Molecule.Core/Multipart.cs",
+      "csharp/Molecule.Core/Providers.cs",
+      "csharp/Molecule.Core/HttpMiddleware.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-uploads-filesystem": {
+    "checks": [
+      {
+        "case": "PublishedStorageMultipartAndDownload",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/UploadTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/FileUploads.cs", "csharp/Molecule.Core/Uploads.cs"],
+    "status": "partial"
   },
   "@molecule/api-uploads-s3": {
     "checks": [

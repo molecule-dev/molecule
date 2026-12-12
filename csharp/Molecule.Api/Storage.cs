@@ -13,10 +13,7 @@ public sealed class S3Uploads(IAmazonS3 client, string bucket, string prefix = "
 
   public async Task<string> UploadAsync(Stream stream, string contentType, bool allowActiveTypes = false, CancellationToken cancel = default)
   {
-    var type = contentType.Split(';')[0].Trim().ToLowerInvariant();
-    var subtype = type[(type.IndexOf('/') + 1)..];
-    if (!allowActiveTypes && (type is "text/html" or "text/xml" or "application/xml" || subtype.EndsWith("+xml", StringComparison.Ordinal) || Regex.IsMatch(subtype, "javascript|ecmascript|jscript|livescript")))
-      throw new UploadRefusedException(type);
+    if (Uploads.BlockedTypeRefusal(contentType, allowActiveTypes) is { } refusal) throw refusal;
     var id = prefix + Guid.NewGuid();
     if (!Valid(id)) throw new InvalidOperationException("The upload prefix is too long.");
     await PutAsync(id, stream, contentType, cancel);
