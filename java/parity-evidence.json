@@ -1025,6 +1025,17 @@
       }
     ]
   },
+  "@molecule/api-entitlements": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Entitlements.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published",
+        "path": "java/core/src/test/java/dev/molecule/EntitlementsTest.java"
+      }
+    ]
+  },
   "@molecule/api-equity-prices": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/EquityPrices.java"],
@@ -3043,6 +3054,28 @@
         "mode": "contract",
         "case": "publishedSelection",
         "path": "java/core/src/test/java/dev/molecule/BalancerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-uptime": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Uptime.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contract",
+        "path": "java/core/src/test/java/dev/molecule/UptimeTest.java"
+      }
+    ]
+  },
+  "@molecule/api-uptime-fetch": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/UptimeFetch.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "loopback",
+        "path": "java/core/src/test/java/dev/molecule/UptimeTest.java"
       }
     ]
   },

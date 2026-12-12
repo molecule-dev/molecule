@@ -23,6 +23,13 @@ public class BondConfiguration {
           .getBeanProvider(LocaleCatalog.class)
           .orderedStream()
           .forEach(translator::registerLocaleModule);
+      beans
+          .getBeanProvider(Entitlements.TierRegistry.class)
+          .ifAvailable(tiers -> new Entitlements(registry).setProvider(tiers));
+      var uptime = beans.getBeanProvider(Uptime.Provider.class).getIfAvailable();
+      if (uptime == null && "fetch".equals(env.getProperty("molecule.uptime")))
+        uptime = new UptimeFetch();
+      if (uptime != null) new Uptime(registry).setProvider(uptime);
       var oauth = new OAuth(registry);
       for (var server : OAuthAuthorization.Server.values()) {
         if (!env.getProperty("molecule.oauth." + server.name(), Boolean.class, false)) continue;
