@@ -4441,6 +4441,101 @@
     ],
     "sourceSha256": "e21a87333cd8d53fee51dd10a8da2281afe725a674f3814c55e89acf898314ba"
   },
+  "@molecule/app-exif-panel-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/exif.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/exif_test.dart",
+        "case": "EXIF rejects invalid values, normalizes camera names and rounds notations"
+      },
+      {
+        "path": "packages/molecule_ui/test/exif_test.dart",
+        "case": "EXIF coordinates encode both axes and build precise OpenStreetMap destinations"
+      },
+      {
+        "path": "packages/molecule_ui/test/exif_test.dart",
+        "case": "EXIF combines exposure details and removes location data and links when disabled"
+      }
+    ],
+    "sourceSha256": "7911b6e1f797f9c2d14f8bf59177d5542e4778ba89dbe4eadc15add4d5899748"
+  },
+  "@molecule/app-exif-panel-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/exif.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/exif_test.dart",
+        "case": "EXIF rejects invalid values, normalizes camera names and rounds notations"
+      },
+      {
+        "path": "packages/molecule_ui/test/exif_test.dart",
+        "case": "EXIF coordinates encode both axes and build precise OpenStreetMap destinations"
+      },
+      {
+        "path": "packages/molecule_ui/test/exif_test.dart",
+        "case": "EXIF combines exposure details and removes location data and links when disabled"
+      }
+    ],
+    "sourceSha256": "f4638199595fa9f90e23b8254e2aadcae4000afdac64419bb0313a12ddd2a413"
+  },
+  "@molecule/app-exif-panel-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/exif.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/exif_test.dart",
+        "case": "EXIF rejects invalid values, normalizes camera names and rounds notations"
+      },
+      {
+        "path": "packages/molecule_ui/test/exif_test.dart",
+        "case": "EXIF coordinates encode both axes and build precise OpenStreetMap destinations"
+      },
+      {
+        "path": "packages/molecule_ui/test/exif_test.dart",
+        "case": "EXIF combines exposure details and removes location data and links when disabled"
+      }
+    ],
+    "sourceSha256": "0cb96b18740d9a2b168b500e680c86aeb36b109ca143c2d7071b2d63fac95339"
+  },
+  "@molecule/app-exif-panel-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/exif.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/exif_test.dart",
+        "case": "EXIF rejects invalid values, normalizes camera names and rounds notations"
+      },
+      {
+        "path": "packages/molecule_ui/test/exif_test.dart",
+        "case": "EXIF coordinates encode both axes and build precise OpenStreetMap destinations"
+      },
+      {
+        "path": "packages/molecule_ui/test/exif_test.dart",
+        "case": "EXIF combines exposure details and removes location data and links when disabled"
+      }
+    ],
+    "sourceSha256": "5d165967fa24b253ea2c5d5fda81bc0e1eaf304e5329a6e0728bbcf6d4f794f7"
+  },
+  "@molecule/app-exif-panel-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/exif.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/exif_test.dart",
+        "case": "EXIF rejects invalid values, normalizes camera names and rounds notations"
+      },
+      {
+        "path": "packages/molecule_ui/test/exif_test.dart",
+        "case": "EXIF coordinates encode both axes and build precise OpenStreetMap destinations"
+      },
+      {
+        "path": "packages/molecule_ui/test/exif_test.dart",
+        "case": "EXIF combines exposure details and removes location data and links when disabled"
+      }
+    ],
+    "sourceSha256": "f35888d8ac11fa7de4481267eeb5d42fc69b9dcbbbb474c59d898176f8f57244"
+  },
   "@molecule/app-faceted-search-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_providers/lib/src/autocomplete.dart"],

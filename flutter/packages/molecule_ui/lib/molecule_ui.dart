@@ -52,3 +52,4 @@ export 'src/layers.dart';
 export 'src/onboarding.dart';
 export 'src/transactions.dart';
 export 'src/pricing.dart';
+export 'src/exif.dart';
