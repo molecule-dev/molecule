@@ -40,7 +40,17 @@ module Molecule
         scope = scope.where(id: favorites.where(user_id: favorite).select(:resource_id)) if favorite
         return scope unless tag || search
 
+        ids = search_index_ids(search)
+        return scope.where(id: ids).where(id: matching_ids(scope, tag, nil)) if ids && tag
+        return scope.where(id: ids) if ids
+
         scope.where(id: matching_ids(scope, tag, search))
+      end
+
+      def search_index_ids(query)
+        return nil unless query
+
+        ArticleSearchSync.search_ids(query)
       end
 
       def matching_ids(scope, tag, search)
@@ -54,9 +64,73 @@ module Molecule
 
       def page(scope, viewer, limit:, offset:)
         rows = scope.order(created_at: :desc, id: :desc).limit(limit).offset(offset).to_a
+        { data: hydrate_page(rows, viewer), total: scope.count, limit:, offset: }
+      end
+
+      def hydrate_page(rows, viewer)
         actors = favorites.where(resource_id: rows.map(&:id)).pluck(:resource_id, :user_id).group_by(&:first)
-        data = rows.map { |row| row.present_for(viewer, actors.fetch(row.id, []).map(&:last)) }
-        { data:, total: scope.count, limit:, offset: }
+        authors = ArticleSearchSync.load_authors(rows.map(&:author_id))
+        rows.map { |row| row.present_for(viewer, actors.fetch(row.id, []).map(&:last), authors[row.author_id]) }
+      end
+
+      def get_by_id(id) = find_by(id:)
+    end
+
+    # Search-index sync, monotonic creation clock, and optional author hydration for articles.
+    module ArticleSearchSync
+      @clock_lock = Mutex.new
+      @last_created_at = Time.at(0).utc
+
+      module_function
+
+      def next_created_at
+        @clock_lock.synchronize do
+          now = Time.now.utc
+          @last_created_at = [now, @last_created_at + 0.001].max
+        end
+      end
+
+      def sync(article)
+        provider = Bond.get(:search)
+        return unless provider
+
+        if article.status == 'published'
+          provider.index_document('articles', index_doc(article))
+        else
+          provider.delete_document('articles', article.id)
+        end
+      rescue StandardError
+        nil
+      end
+
+      def delete_doc(article_id)
+        Bond.get(:search)&.delete_document('articles', article_id)
+      rescue StandardError
+        nil
+      end
+
+      def search_ids(query)
+        provider = Bond.get(:search)
+        return nil unless provider
+
+        res = provider.search('articles', query)
+        Array(res[:hits] || res['hits']).filter_map { |hit| hit[:id] || hit['id'] || hit.dig(:document, :id) }
+      rescue StandardError
+        nil
+      end
+
+      def load_authors(user_ids)
+        loader = Bond.get('public-profiles')
+        return {} unless loader && !user_ids.empty?
+
+        loader.call(user_ids.uniq)
+      rescue StandardError
+        {}
+      end
+
+      def index_doc(article)
+        { id: article.id, slug: article.slug, title: article.title, description: article.description,
+          body: article.body, tagList: article.tag_list, authorId: article.author_id }
       end
     end
 
@@ -91,14 +165,19 @@ module Molecule
         self.slug = unique_slug if new_slug
         stamp
         save!
+        ArticleSearchSync.sync(self)
       end
 
       def stamp
-        time = [Time.now.utc, (updated_at || Time.at(0)) + 0.001].max
+        time = next_timestamp
         self.updated_at = time
         self.created_at ||= time
         self.published_at = time if status == 'published' && !published_at
         self.published_at = nil if status == 'draft'
+      end
+
+      def next_timestamp
+        new_record? ? ArticleSearchSync.next_created_at : [Time.now.utc, (updated_at || Time.at(0)) + 0.001].max
       end
 
       def matches?(query)
@@ -109,11 +188,16 @@ module Molecule
         { publishedAt: published_at&.iso8601(3), createdAt: created_at.iso8601(3), updatedAt: updated_at.iso8601(3) }
       end
 
-      def present_for(viewer, users = favorites.pluck(:user_id))
+      def present_for(viewer, users = favorites.pluck(:user_id), author = :lookup)
         data = { id:, slug:, title:, body:, description:, tagList: tag_list, authorId: author_id, status:,
-                 **timestamps,
-                 favoritesCount: users.length, favorited: users.include?(viewer) }
+                 **timestamps, favoritesCount: users.length, favorited: users.include?(viewer) }
+        attach_optional_fields(data, author)
+      end
+
+      def attach_optional_fields(data, author)
         data[:metadata] = metadata if metadata.present?
+        resolved = author == :lookup ? ArticleSearchSync.load_authors([author_id])[author_id] : author
+        data[:author] = resolved if resolved
         data
       end
 
@@ -123,10 +207,17 @@ module Molecule
 
       def remove
         self.class.transaction do
-          Comment.where(target_type: %w[article articles], target_id: [id, slug]).delete_all
-          Reaction.where(resource_type: %w[article articles], resource_id: [id, slug]).delete_all
+          cascade_comments_and_reactions
           destroy!
         end
+        ArticleSearchSync.delete_doc(id)
+      end
+
+      def cascade_comments_and_reactions
+        cids = Comment.where(target_type: %w[article articles], target_id: [id, slug]).pluck(:id)
+        CommentNumber.where(comment_id: cids).delete_all unless cids.empty?
+        Comment.where(id: cids).delete_all unless cids.empty?
+        Reaction.where(resource_type: %w[article articles], resource_id: [id, slug]).delete_all
       end
 
       private

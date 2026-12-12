@@ -17,12 +17,22 @@ module Molecule
       end
 
       def configure(options)
-        @config = validate(@config.merge(options)).freeze
+        @config = validate(@config.merge(normalize_keys(options))).freeze
       end
 
       def remaining(key) = check(key).fetch(:remaining)
+      alias get_remaining remaining
 
       private
+
+      def normalize_keys(options)
+        return {} if options.nil?
+
+        options.each_with_object({}) do |(k, v), out|
+          mapped = { 'window_ms' => :windowMs, 'key_prefix' => :keyPrefix }.fetch(k.to_s, k.to_sym)
+          out[mapped] = v
+        end
+      end
 
       def safe?(value) = value.is_a?(Integer) && SAFE.cover?(value)
 
@@ -34,7 +44,7 @@ module Molecule
       end
 
       def limits(options)
-        options ? validate(@config.merge(options.slice(:windowMs, :max).compact)) : @config
+        options ? validate(@config.merge(normalize_keys(options).slice(:windowMs, :max).compact)) : @config
       end
 
       def validate_cost(cost)
@@ -82,8 +92,8 @@ module Molecule
       end
 
       def refund(key, cost = 1)
+        raise RangeError, 'Refund cost must be a safe integer' unless cost.is_a?(Integer) && cost <= SAFE.end
         return if cost <= 0
-        raise RangeError, 'Refund cost must be a safe integer' unless safe?(cost)
 
         @lock.synchronize { credit(key_for(key), cost) }
       end

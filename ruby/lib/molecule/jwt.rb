@@ -15,15 +15,37 @@ module Molecule
 
     def self.algorithm
       value = ENV.fetch('JWT_ALGORITHM', 'RS256')
-      ALGORITHMS.include?(value) ? value : 'RS256'
+      return value if ALGORITHMS.include?(value)
+
+      Bond.get(:logger)&.warn("Invalid JWT_ALGORITHM #{value.inspect}; falling back to RS256")
+      'RS256'
     end
 
     def self.expires_time = setting('JWT_EXPIRES_TIME', 604_800)
     def self.refresh_time = setting('JWT_REFRESH_TIME', 3600)
 
     def self.setting(name, default)
-      value = Integer(ENV.fetch(name, ''), 10, exception: false)
-      value && !value.zero? ? value : default
+      raw = ENV.fetch(name, '').strip
+      return default if raw.empty?
+
+      value = Float(raw, exception: false)
+      return default unless value&.finite? && value.positive?
+
+      (value % 1).zero? ? value.to_i : value
+    end
+
+    def self.async_provider=(adapter)
+      self.provider = adapter
+    end
+
+    def self.sign_sync(payload, options = {}, private_key = nil)
+      adapter = provider
+      if adapter.respond_to?(:sign_async)
+        raise Bond::ConfigurationError, 'Active JWT provider is async-only; use sign() instead of sign_sync().'
+      end
+
+      defaults = { algorithm:, expires_in: expires_time }
+      adapter.sign(payload, defaults.merge(options), private_key || Keys.private_key)
     end
 
     def self.sign(payload, options = {}, private_key = nil)
@@ -64,10 +86,22 @@ module Molecule
 
       def self.public_key
         configured = ENV.fetch('JWT_PUBLIC_KEY', nil)
-        return normalize(configured) unless configured.to_s.empty?
+        unless configured.to_s.empty?
+          if ENV.fetch('JWT_PRIVATE_KEY', '').empty?
+            Bond.get(:logger)&.warn('JWT_PUBLIC_KEY is set without JWT_PRIVATE_KEY; signing will fail.')
+          end
+          return normalize(configured)
+        end
         return read_pair.last if ENV.fetch('JWT_PRIVATE_KEY', '').empty?
 
-        OpenSSL::PKey.read(private_key).public_to_pem
+        derive_public(private_key)
+      end
+
+      def self.derive_public(pem)
+        OpenSSL::PKey.read(pem).public_to_pem
+      rescue OpenSSL::PKey::PKeyError => e
+        Bond.get(:logger)&.error("Failed to derive JWT public key from JWT_PRIVATE_KEY: #{e.message}")
+        raise Bond::ConfigurationError, 'Failed to derive JWT public key from JWT_PRIVATE_KEY'
       end
 
       def self.generate
@@ -80,23 +114,26 @@ module Molecule
       def self.read_pair
         @mutex.synchronize do
           path = directory
-          files = %w[jwt_private_key.pem jwt_public_key.pem].map { |file| File.join(path, file) }
-          return files.map { |file| File.read(file) } if files.all? { |file| File.file?(file) }
+          priv, pub = %w[jwt_private_key.pem jwt_public_key.pem].map { |file| File.join(path, file) }
+          return [File.read(priv), File.read(pub)] if File.file?(priv) && File.file?(pub)
+          return [File.read(priv), derive_public(File.read(priv))] if File.file?(priv)
 
           if File.basename(path) == 'production'
-            raise Bond::ConfigurationError,
-                  'JWT_PRIVATE_KEY is required in production'
+            raise Bond::ConfigurationError, 'JWT_PRIVATE_KEY is required in production'
           end
 
           write_keys(path)
         end
       end
 
-      def self.write_keys(path)
+      def self.write_keys(path = directory)
         FileUtils.mkdir_p(path, mode: 0o700)
         private_pem, public_pem = generate
-        File.open(File.join(path, 'jwt_private_key.pem'), 'wx', 0o600) { |file| file.write(private_pem) }
-        File.open(File.join(path, 'jwt_public_key.pem'), 'wx', 0o644) { |file| file.write(public_pem) }
+        priv_path = File.join(path, 'jwt_private_key.pem')
+        pub_path = File.join(path, 'jwt_public_key.pem')
+        File.write(priv_path, private_pem, mode: 'wb', perm: 0o600)
+        File.chmod(0o600, priv_path)
+        File.write(pub_path, public_pem, mode: 'wb', perm: 0o644)
         [private_pem, public_pem]
       end
     end

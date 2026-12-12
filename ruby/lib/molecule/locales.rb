@@ -10,7 +10,7 @@ module Molecule
 
     def self.load(package)
       file = FILES.fetch(package.delete_prefix('@molecule/api-locales-'))
-      catalog = JSON.parse(File.read(File.join(DIRECTORY, file)), freeze: true)
+      catalog = JSON.parse(File.read(File.join(DIRECTORY, file), encoding: 'UTF-8'), freeze: true)
       catalog.values.to_h { |entry| [entry.fetch('export'), entry.fetch('messages')] }.freeze
     end
   end

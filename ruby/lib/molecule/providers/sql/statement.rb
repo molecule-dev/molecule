@@ -37,8 +37,9 @@ module Molecule
           return '' if Array(entries).empty?
 
           fields = entries.map do |item|
-            direction = item.fetch(:direction, 'asc').downcase == 'desc' ? 'DESC' : 'ASC'
-            "#{identifier(item[:field])} #{direction}"
+            entry = item.transform_keys(&:to_sym)
+            direction = entry.fetch(:direction, 'asc').downcase == 'desc' ? 'DESC' : 'ASC'
+            "#{identifier(entry[:field])} #{direction}"
           end
           " ORDER BY #{fields.join(', ')}"
         end
@@ -87,8 +88,9 @@ module Molecule
         def pattern(key, operator, value)
           value = "%#{value.to_s.gsub(/[%_\\]/) { |char| 92.chr + char }}%" if operator == 'ilike'
           escape = @dialect == :mysql ? 92.chr * 2 : 92.chr
-          predicate = @dialect == :postgresql ? 'ILIKE' : 'LIKE'
-          "#{key} #{predicate} #{bind(value)} ESCAPE '#{escape}'"
+          return "#{key} ILIKE #{bind(value)} ESCAPE '#{escape}'" if @dialect == :postgresql
+
+          "LOWER(#{key}) LIKE LOWER(#{bind(value)}) ESCAPE '#{escape}'"
         end
       end
     end

@@ -22,16 +22,22 @@ module Molecule
       end
 
       def self.record_event(user_id, kind, delta, source = {})
+        src = source || {}
         transaction do
           row = create_or_find_by!(id: user_id)
           row.lock!
-          ReputationEvent.create!(user_id:, kind:, delta:, source_id: source['sourceId'], metadata: source['metadata'])
-          row.score += delta
-          row.level = compute_level(row.score)
-          row.updated_at = Time.now.utc
-          row.save!
-          row.public_fields
+          ReputationEvent.create!(user_id:, kind:, delta:, source_id: src['sourceId'] || src[:sourceId],
+                                  metadata: src['metadata'] || src[:metadata])
+          update_score!(row, delta)
         end
+      end
+
+      def self.update_score!(row, delta)
+        row.score += delta
+        row.level = compute_level(row.score)
+        row.updated_at = Time.now.utc
+        row.save!
+        row.public_fields
       end
 
       def self.get_score(user_id)
@@ -42,7 +48,12 @@ module Molecule
         ReputationEvent.where(user_id:).order(created_at: :desc).limit(limit).map(&:public_fields)
       end
 
-      def self.award_badge(user_id, kind) = Badge.find_or_create_by!(user_id:, kind:).public_fields
+      def self.award_badge(user_id, kind)
+        Badge.find_or_create_by!(user_id:, kind:).public_fields
+      rescue ActiveRecord::RecordNotUnique
+        Badge.find_by!(user_id:, kind:).public_fields
+      end
+
       def self.list_badges(user_id) = Badge.where(user_id:).order(created_at: :desc).map(&:public_fields)
 
       def self.revoke_badge(user_id, kind) # rubocop:disable Naming/PredicateMethod -- This operation deletes an award.

@@ -8,16 +8,21 @@ module Molecule
     rescue_from ActiveRecord::ActiveRecordError, with: :read_error
 
     def score
+      return missing_user_id if params[:id].to_s.strip.empty?
+
       render json: database.reputation.get_score(params[:id])
     end
 
     def badges
+      return missing_user_id if params[:id].to_s.strip.empty?
+
       render json: database.reputation.list_badges(params[:id])
     end
 
     private
 
     def public_read? = true
+    def missing_user_id = resource_error('reputation.error.missingUserId', 'userId is required', 400)
 
     def read_error
       if action_name == 'score'

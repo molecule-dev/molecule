@@ -29,8 +29,8 @@ module Molecule
       end
 
       def author(data)
-        person = data[:author] || data[:authors]
-        person = person.first if person.is_a?(Array)
+        person = data.key?(:author) && !data[:author].nil? ? data[:author] : data[:authors]
+        person = person.first while person.is_a?(Array)
         return string(person) unless person.is_a?(Hash)
 
         string(person[:name]) || string(person[:url])

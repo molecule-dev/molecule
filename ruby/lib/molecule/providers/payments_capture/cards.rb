@@ -22,7 +22,8 @@ module Molecule
           customer_id = customer(user)
           return log('createPortalSession', params, nil) unless customer_id
 
-          result = { id: ledger.next_id('bps'), url: params[:returnUrl] || Payments.resolve_billing_portal_return_url }
+          url = params[:returnUrl] || Molecule::Payments.resolve_billing_portal_return_url
+          result = { id: ledger.next_id('bps'), url: }
           @records[:portalSessions] << result.merge(userId: user, customerId: customer_id, createdAt: now)
           log('createPortalSession', params, result)
         end

@@ -29,13 +29,20 @@ module Molecule
           transaction do
             next unless ResourceAccess.allowed?(type, id, :create, viewer)
 
-            where(resource_type: type, resource_id: id).find_or_create_by!(user_id: viewer, kind:)
+            find_or_create_reaction(type, id, viewer, kind)
           end
+        end
+
+        def find_or_create_reaction(type, id, viewer, kind)
+          where(resource_type: type, resource_id: id).find_or_create_by!(user_id: viewer, kind:)
+        rescue ActiveRecord::RecordNotUnique
+          find_by!(resource_type: type, resource_id: id, user_id: viewer, kind:)
         end
 
         def remove(type, id, viewer, kind = nil)
           rows = user_reactions(type, id, viewer)
-          rows = rows.where(kind:) if kind.present?
+          clean = kind.is_a?(String) ? kind.strip : nil
+          rows = rows.where(kind: clean) if clean.present?
           rows.delete_all
         end
 

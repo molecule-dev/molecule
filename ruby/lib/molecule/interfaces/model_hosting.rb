@@ -10,7 +10,7 @@ module Molecule
     configure_interface 'model-hosting',
                         missing: 'Model hosting provider not configured. Bond a model-hosting provider ' \
                                  '(Cloud Run, Modal, RunPod, Koyeb or Docker) first.'
-    ENDPOINT_NAME = /\A[a-z][a-z0-9-]{0,48}[a-z0-9]\z/
+    ENDPOINT_NAME = /\A[a-z][a-z0-9-]{0,48}[a-z0-9]\z/ unless const_defined?(:ENDPOINT_NAME, false)
 
     def self.assert_deployable(spec, capabilities, provider_name)
       Deployment.new(spec, capabilities, provider_name).validate

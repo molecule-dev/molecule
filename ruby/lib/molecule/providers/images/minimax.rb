@@ -37,7 +37,7 @@ module Molecule
         end
 
         def references(params)
-          invalid(MASK) if params.key?(:mask)
+          invalid(MASK) unless params[:mask].nil?
           items = [params.fetch(:image), *params[:images]]
           if items.length > 16
             invalid('MiniMax H3-Image accepts at most 16 reference images per edit; ' \
@@ -67,6 +67,10 @@ module Molecule
         include MiniMaxInput
 
         Error = ImageError
+        DEFAULT_BASE_URL = 'https://api.minimax.io'
+        DEFAULT_MODEL = MiniMaxInput::MODELS.first
+        MAX_REFERENCE_IMAGES = 16
+        DEFAULT_TIMEOUT_MS = 610_000
 
         MISSING = 'MINIMAX_API_KEY is not set — MiniMax image generation is disabled. MiniMax API key — ' \
                   'Create an interface key in the MiniMax platform user center. Get it at ' \
@@ -85,14 +89,20 @@ module Molecule
         def invalid(message) = raise(Error.new(message, 400))
 
         def perform(params, action)
-          key = @config.fetch(:apiKey) { ENV.fetch('MINIMAX_API_KEY', '') }
-          raise MISSING if key.strip.empty?
+          key = resolved_key
+          raise ConfigNotConfiguredError, MISSING if key.strip.empty?
 
           model = model_for(params)
           items = references(params) if action == 'edits'
           body = payload(params, model)
           body[:images] = items.map { |item| { image_url: image_url(item) } } if items
           collect(post(action, key, body), model, action)
+        end
+
+        def resolved_key
+          raw = @config[:apiKey]
+          raw = ENV.fetch('MINIMAX_API_KEY', '') if raw.nil?
+          raw.to_s
         end
 
         def payload(params, model)

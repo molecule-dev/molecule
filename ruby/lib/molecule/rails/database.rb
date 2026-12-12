@@ -10,12 +10,20 @@ module Molecule
     # Keep application connections separate from the API pool.
     class Record < ActiveRecord::Base
       self.abstract_class = true
-      before_create { self.id ||= SecureRandom.uuid }
+      before_create { self.id ||= SecureRandom.uuid if self.class.primary_key }
     end
 
     # Expose only public account fields.
     class User < Record
       self.table_name = 'molecule_users'
+
+      def self.public_profiles(user_ids)
+        where(id: user_ids.uniq).to_h { |user| [user.id, user.public_profile] }
+      end
+
+      def public_profile
+        { id:, username:, name:, bio:, avatar: }
+      end
 
       def profile
         attributes.slice('id', 'username', 'email', 'name').merge(
@@ -34,16 +42,6 @@ module Molecule
       end
     end
 
-    # A comment belongs to a target and an author.
-    class Comment < Record
-      self.table_name = 'molecule_comments'
-
-      def public_fields
-        { id:, body:, userId: user_id, targetType: target_type, targetId: target_id,
-          createdAt: created_at.iso8601(3), updatedAt: updated_at.iso8601(3) }
-      end
-    end
-
     def initialize(connection)
       @device_service = DeviceService.new
       Record.establish_connection(connection)
@@ -52,11 +50,11 @@ module Molecule
     def prepare
       Record.connection_pool.with_connection do |db|
         create_users(db) unless db.table_exists?(User.table_name)
+        prepare_profile_columns(db)
         prepare_recovery(db)
         prepare_factors(db)
         prepare_devices(db)
         resource_models.each { |model| model.prepare(db) }
-        create_comments(db) unless db.table_exists?(Comment.table_name)
       end
     end
 
@@ -64,13 +62,21 @@ module Molecule
 
     def users = User
     def devices = Device
-    def comments = Comment
 
     private
 
     def resource_models
-      [Follow, Bookmark, Reaction, Article, Tag, TagLink, Task, Address, WikiSpace, WikiPage, NotificationPreference,
-       Reputation, ReputationEvent, Badge, Streak]
+      [Follow, Bookmark, Reaction, Article, Comment, CommentNumber, Tag, TagLink, Task, Address, WikiSpace, WikiPage,
+       NotificationPreference, Reputation, ReputationEvent, Badge, Streak]
+    end
+
+    def prepare_profile_columns(db)
+      table = User.table_name
+      { avatar: :string, bio: :text, plan_key: :string, email_verified: :boolean,
+        oauth_server: :string, oauth_id: :string, oauth_data: :json }.each do |column, type|
+        db.add_column(table, column, type) unless db.column_exists?(table, column)
+      end
+      User.reset_column_information
     end
 
     def prepare_factors(db)
@@ -118,23 +124,13 @@ module Molecule
         table.timestamps
       end
     end
-
-    def create_comments(db)
-      db.create_table(Comment.table_name, id: :string) do |table|
-        table.string :user_id, null: false, index: true
-        table.string :target_type, null: false
-        table.string :target_id, null: false
-        table.text :body, null: false
-        table.index %i[target_type target_id]
-        table.timestamps
-      end
-    end
   end
 end
 
 require_relative 'follow'
 require_relative 'reaction'
 require_relative 'article'
+require_relative 'comment'
 require_relative 'bookmark'
 require_relative 'tag'
 require_relative 'task'

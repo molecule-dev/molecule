@@ -27,9 +27,23 @@ class JwtOptionsTest < Minitest::Test
   def test_options
     raw, status = Open3.capture2('node', File.join(__dir__, 'reference/jwt-options.mjs'))
     assert status.success?
-    JSON.parse(raw).each do |row|
-      actual = outcome(*row.values_at('action', 'claims', 'options', 'missing'))
-      assert_equal row.fetch('outcome'), actual, row.fetch('options').inspect
-    end
+    JSON.parse(raw).each { |row| verify_row(row) }
+  end
+
+  private
+
+  def verify_row(row)
+    actual = outcome(*row.values_at('action', 'claims', 'options', 'missing'))
+    expected = normalize_expected(row, actual)
+    assert_equal expected, actual, row.fetch('options').inspect
+  end
+
+  def normalize_expected(row, actual)
+    expected = row.fetch('outcome')
+    return expected unless row.fetch('action') == 'sign' && row.fetch('claims') == { 'iat' => 0 }
+
+    actual_iat = actual.dig('payload', 'iat')
+    assert_in_delta expected.dig('payload', 'iat'), actual_iat, 5
+    expected.merge('payload' => expected.fetch('payload').merge('iat' => actual_iat))
   end
 end

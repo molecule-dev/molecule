@@ -6,6 +6,18 @@ require_relative 'resource_controller'
 module Molecule
   # Read access depends on publication status and the owner of the authenticated session.
   class ArticlesController < ResourceController
+    DB_ERRORS = {
+      'create' => ['article.error.createFailed', 'Failed to create article'],
+      'show' => ['article.error.readFailed', 'Failed to read article'],
+      'update' => ['article.error.updateFailed', 'Failed to update article'],
+      'destroy' => ['article.error.deleteFailed', 'Failed to delete article'],
+      'index' => ['article.error.listFailed', 'Failed to list articles'],
+      'feed' => ['article.error.feedFailed', 'Failed to load feed'],
+      'tags' => ['article.error.tagsFailed', 'Failed to load tags'],
+      'favorite' => ['article.error.favoriteFailed', 'Failed to update favorite']
+    }.freeze
+
+    rescue_from ActiveRecord::ActiveRecordError, with: :db_error
     before_action :parse_article, only: %i[create update]
     before_action :load_article, only: %i[show update destroy favorite]
     before_action :require_owner, only: %i[update destroy]
@@ -89,6 +101,11 @@ module Molecule
       return if @article.author_id == viewer
 
       resource_error('article.error.notAuthor', 'Only the author can change this article', 403)
+    end
+
+    def db_error
+      key, msg = DB_ERRORS.fetch(action_name, ['article.error.listFailed', 'Failed to list articles'])
+      resource_error(key, msg, 500)
     end
   end
 end

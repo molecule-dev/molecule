@@ -6,6 +6,7 @@ module Molecule
     private
 
     def validate_signup
+      return fail_with('bodyNestedUnderUser') if request.request_parameters['user'].is_a?(Hash)
       return fail_with('usernameRequired') unless username
 
       validate_identifiers

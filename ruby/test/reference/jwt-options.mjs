@@ -54,6 +54,10 @@ for (const [field, claim] of Object.entries({
 for (const field of ['issuer', 'audience', 'subject', 'keyid', 'jwtid'])
   check('sign', sample, { [field]: 12 })
 check('sign', sample, { keyid: 'default', header: { kid: 'header' } })
+check('sign', { iat: 0 }, {})
+check('sign', sample, { algorithm: false })
+check('sign', sample, { audience: ['a', 12] })
+check('sign', sample, { header: null })
 for (const maxAge of ['invalid', '1 second', null, false, [], 0, '', '500 years'])
   check('verify', sample, { maxAge })
 for (const options of [

@@ -19,7 +19,7 @@ module Molecule
           item = object.dig(:items, :data, 0) || {}
           data = { customerId: object[:customer]&.to_s, productId: item.dig(:price, :product)&.to_s,
                    priceId: item.dig(:price, :id)&.to_s, status: Webhooks::STATES.fetch(object[:status], 'unknown'),
-                   isActive: Payments.active_status?(object[:status]), autoRenews: renews?(type, object),
+                   isActive: Molecule::Payments.active_status?(object[:status]), autoRenews: renews?(type, object),
                    expiresAt: expiry(item[:current_period_end] || object[:current_period_end]) }
           data.compact
         end

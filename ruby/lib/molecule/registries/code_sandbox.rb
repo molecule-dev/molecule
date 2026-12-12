@@ -7,7 +7,7 @@ module Molecule
   module CodeSandbox
     extend Named
 
-    TYPE = 'code-sandbox'
+    TYPE = 'code-sandbox' unless const_defined?(:TYPE, false)
     Bond.expect_bond(TYPE)
 
     def self.provider=(instance)

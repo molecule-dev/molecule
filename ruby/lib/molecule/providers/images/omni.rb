@@ -51,9 +51,53 @@ module Molecule
 
         def sampling(params, editing)
           values = {}
-          values[:num_inference_steps] = params[:steps] if params.key?(:steps)
-          values[editing ? :guidance_scale : :true_cfg_scale] = params[:guidanceScale] if params.key?(:guidanceScale)
+          values[:num_inference_steps] = params[:steps] unless params[:steps].nil?
+          unless params[:guidanceScale].nil?
+            values[editing ? :guidance_scale : :true_cfg_scale] = params[:guidanceScale]
+          end
           values
+        end
+
+        def model_for(params)
+          resolve_runtime_config
+          raise ConfigNotConfiguredError, Omni::MISSING if @url.empty?
+
+          OmniModel.new(params[:model] || @config[:defaultModel] || ENV.fetch('VLLM_OMNI_MODEL', nil) || OmniModel::QWEN)
+        end
+
+        def generation(model, params, count, size)
+          { model: model.name, prompt: params[:prompt], n: count || 1, response_format: 'b64_json', size: }.compact
+        end
+
+        def headers(body)
+          type = body.is_a?(Media::Form) ? body.content_type : 'application/json'
+          headers = { 'content-type' => type }
+          headers['authorization'] = "Bearer #{@key}" unless @key.empty?
+          headers
+        end
+
+        def request_timeout = @config.fetch(:timeoutMs, 300_000)
+
+        def run(action, model, body, seed = nil, format = nil)
+          path = "/v1/images/#{action}"
+          data = parse_response(call_api(path, body:))
+          mime = %w[jpeg webp].include?(format) ? "image/#{format}" : 'image/png'
+          { images: Array(data[:data]).map { |item| image(item, mime, seed) }, model: model.name }
+        rescue ImageError
+          raise
+        rescue StandardError => e
+          raise ImageError.new("vLLM-Omni request to #{@url}#{path} failed: #{e.message}", 0)
+        end
+
+        def parse_response(response)
+          JSON.parse(response[:data], symbolize_names: true)
+        rescue JSON::ParserError => e
+          raise ImageError.new("vLLM-Omni Images API error (502): non-JSON body: #{e.message}", 502)
+        end
+
+        def image(item, mime, seed)
+          row = item.slice(:url, :b64_json, :revised_prompt).reject { |_, value| value.to_s.empty? }
+          row.transform_keys(b64_json: :base64, revised_prompt: :revisedPrompt).merge(mimeType: mime, seed:).compact
         end
       end
 
@@ -87,7 +131,7 @@ module Molecule
           model.validate(params)
           body = generation(model, params, params[:count], model.dimensions(params))
           body.merge!(controls(params)) unless model.minimax?
-          body[:seed] = params[:seed] if params.key?(:seed)
+          body[:seed] = params[:seed] unless params[:seed].nil?
           run('generations', model, body, params[:seed])
         end
 
@@ -106,49 +150,22 @@ module Molecule
           model.validate(params, edit: true)
           form = multipart(model, params, params[:count], model.dimensions(params))
           edit_controls(form, model, params)
-          form.add('seed', params[:seed]) if params.key?(:seed)
+          form.add('seed', params[:seed]) unless params[:seed].nil?
           attach(form, 'image', params[:image], 'image')
           run('edits', model, form, params[:seed], params[:outputFormat])
         end
 
         private
 
+        def resolve_runtime_config
+          raw_url = @config[:baseUrl].nil? ? ENV.fetch('VLLM_OMNI_BASE_URL', '') : @config[:baseUrl].to_s
+          @url = raw_url.strip.sub(%r{/+\z}, '').delete_suffix('/v1')
+          raw_key = @config[:apiKey].nil? ? ENV.fetch('VLLM_OMNI_API_KEY', '') : @config[:apiKey].to_s
+          @key = raw_key.strip
+        end
+
         def edit_controls(form, model, params)
-          return if model.minimax?
-
-          controls(params, editing: true).each { |key, value| form.add(key, value) }
-        end
-
-        def model_for(params)
-          raise MISSING if @url.empty?
-
-          OmniModel.new(params[:model] || @config[:defaultModel] || ENV['VLLM_OMNI_MODEL'] || OmniModel::QWEN)
-        end
-
-        def generation(model, params, count, size)
-          { model: model.name, prompt: params[:prompt], n: count || 1, response_format: 'b64_json', size: }.compact
-        end
-
-        def headers(body)
-          type = body.is_a?(Media::Form) ? body.content_type : 'application/json'
-          headers = { 'content-type' => type }
-          headers['authorization'] = "Bearer #{@key}" unless @key.empty?
-          headers
-        end
-
-        def request_timeout = @config.fetch(:timeoutMs, 300_000)
-
-        def run(action, model, body, seed = nil, format = nil)
-          response = call_api("/v1/images/#{action}", body:)
-          data = JSON.parse(response[:data], symbolize_names: true)
-          mime = %w[jpeg webp].include?(format) ? "image/#{format}" : 'image/png'
-          images = Array(data[:data]).map { |item| image(item, mime, seed) }
-          { images:, model: model.name }
-        end
-
-        def image(item, mime, seed)
-          row = item.slice(:url, :b64_json, :revised_prompt).reject { |_, value| value.to_s.empty? }
-          row.transform_keys(b64_json: :base64, revised_prompt: :revisedPrompt).merge(mimeType: mime, seed:).compact
+          controls(params, editing: true).each { |key, value| form.add(key, value) } unless model.minimax?
         end
 
         def failed(response)
@@ -159,18 +176,19 @@ module Molecule
           raise ImageError.new("vLLM-Omni Images API error (#{status}): #{detail}", status, code)
         end
 
-        def structured_error(value) = value.is_a?(Hash) ? value : {}
-        def detail_string(detail) = (detail if detail.is_a?(String))
-
         def error_detail(text)
           payload = JSON.parse(text, symbolize_names: true)
           return unless payload.is_a?(Hash)
 
-          error = structured_error(payload[:error])
-          fallback = detail_string(payload[:detail])
-          [error[:message] || payload[:message] || fallback, error[:code] || error[:type]]
+          extract_detail(payload)
         rescue JSON::ParserError
           [text] if text.length < 300
+        end
+
+        def extract_detail(payload)
+          err = payload[:error].is_a?(Hash) ? payload[:error] : {}
+          fallback = payload[:detail] if payload[:detail].is_a?(String)
+          [err[:message] || payload[:message] || fallback, err[:code] || err[:type]]
         end
       end
     end

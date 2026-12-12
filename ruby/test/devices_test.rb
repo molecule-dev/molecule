@@ -59,7 +59,7 @@ class RailsTest
     user = signup
     foreign = Molecule::Bond.require(:database).devices.create!(user_id: SecureRandom.uuid)
     %w[GET DELETE PATCH].each do |method|
-      assert_equal 403, send_json(method, "/devices/#{foreign.id}").status
+      assert_equal 401, send_json(method, "/devices/#{foreign.id}").status
     end
     assert_equal([user], list_devices.map { |row| row.fetch('userId') })
     assert foreign.reload

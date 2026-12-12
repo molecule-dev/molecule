@@ -23,13 +23,24 @@ module Molecule
 
       def poll(signal, handler)
         check_at = 0
-        until signal.closed?
-          if timestamp >= check_at
-            run('moveStalledJobsToWait', BullMq::STALLED, 1, @prefix, timestamp, 30_000)
-            check_at = timestamp + 30_000
-          end
-          signal.pop(timeout: 0.05) unless consume_job?(handler)
-        end
+        check_at = poll_once(signal, handler, check_at) until signal.closed?
+      end
+
+      def poll_once(signal, handler, check_at)
+        next_check = sweep_stalled(check_at)
+        signal.pop(timeout: 0.05) unless consume_job?(handler)
+        next_check
+      rescue StandardError => e
+        Bond.get(:logger)&.warn("Redis queue poll error: #{e.message}")
+        signal.pop(timeout: 0.25)
+        check_at
+      end
+
+      def sweep_stalled(check_at)
+        return check_at if timestamp < check_at
+
+        run('moveStalledJobsToWait', BullMq::STALLED, 1, @prefix, timestamp, 30_000)
+        timestamp + 30_000
       end
 
       def consume_job?(handler)
@@ -73,9 +84,15 @@ module Molecule
             stop.pop(timeout: 15)
             break if stop.closed?
 
-            run('extendLock', ["#{id}:lock", 'stalled'], token, BullMq::LOCK_MS, id)
+            extend_lock(id, token)
           end
         end
+      end
+
+      def extend_lock(id, token)
+        run('extendLock', ["#{id}:lock", 'stalled'], token, BullMq::LOCK_MS, id)
+      rescue StandardError => e
+        Bond.get(:logger)&.warn("Redis queue lock renewal error: #{e.message}")
       end
     end
   end

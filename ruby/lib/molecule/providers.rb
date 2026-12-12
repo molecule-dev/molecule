@@ -37,6 +37,7 @@ require_relative 'providers/analytics'
 require_relative 'providers/balancer'
 require_relative 'providers/sendmail'
 require_relative 'providers/media_factories'
+require_relative 'providers/extra_factories'
 require_relative 'providers/sms/twilio'
 require_relative 'providers/sms/vonage'
 require_relative 'providers/telemetry'
@@ -65,6 +66,7 @@ module Molecule
       'web-search-brave' => [:'web-search', -> { Brave.new }],
       'upstream-balancer-default' => ['upstream-balancer', -> { Balancer.new }],
       **MEDIA_FACTORIES,
+      **ExtraFactories::FACTORIES,
       **Hosted::FACTORIES,
       **Classifiers::FACTORIES,
       **Geo::FACTORIES,

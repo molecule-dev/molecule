@@ -74,7 +74,7 @@ class RegistriesTest < Minitest::Test
   end
 
   def test_code_sandbox
-    require_relative '../lib/molecule/registries/code_sandbox'
+    load File.expand_path('../lib/molecule/registries/code_sandbox.rb', __dir__)
     api = Molecule::CodeSandbox
     trace = named(api)
     trace << state(api, nil)
@@ -99,7 +99,7 @@ class RegistriesTest < Minitest::Test
   end
 
   def test_project_archive
-    require_relative '../lib/molecule/registries/project_archive'
+    load File.expand_path('../lib/molecule/registries/project_archive.rb', __dir__)
     api = Molecule::ProjectArchive
     assert_raises(Molecule::Bond::ConfigurationError) { Molecule::Bond.validate_bonds }
     assert_equal REFERENCE.fetch('archive'), singleton(api)

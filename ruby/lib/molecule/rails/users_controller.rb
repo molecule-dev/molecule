@@ -2,6 +2,7 @@
 
 require_relative '../providers/passwords'
 require_relative 'account_validation'
+require_relative 'user_extensions'
 require_relative 'factor_login'
 require_relative 'login_credentials'
 
@@ -57,17 +58,21 @@ module Molecule
     end
 
     def update
-      @user.update!(name: params[:name].to_s[0, 255]) if params.key?(:name)
+      attrs, err = UserUpdateHelpers.extract_patch(request.request_parameters, @user, passwords)
+      return fail_with(err[0], err[1]) if err
+
+      @user.update!(attrs)
       render json: { props: @user.profile }
+    rescue ActiveRecord::RecordNotUnique
+      taken = attrs[:username] && database.users.exists?(username: attrs[:username])
+      fail_with(taken ? 'usernameUnavailable' : 'emailAlreadyRegistered', 403)
     end
 
     def password
       validate_password(params[:newPassword], 'newPasswordRequired')
       return if performed?
 
-      @user.with_lock do
-        change_password
-      end
+      @user.with_lock { change_password }
     end
 
     def logout
@@ -77,12 +82,13 @@ module Molecule
     end
 
     def destroy
+      deleted_id = @user.id
       @user.with_lock do
-        device_service.delete_by_user_id(@user.id)
+        device_service.delete_by_user_id(deleted_id)
         @user.destroy!
       end
       clear_session
-      head :no_content
+      render json: { props: { id: deleted_id } }
     end
 
     private
@@ -104,9 +110,11 @@ module Molecule
     end
 
     def change_password
-      current = params[:currentPassword]
-      return fail_with('currentPasswordRequired') if current.blank?
-      return fail_with('currentPasswordIncorrect', 403) unless passwords.matches?(@user.password_digest, current.to_s)
+      if @user.password_digest.present?
+        current = params[:currentPassword]
+        return fail_with('currentPasswordRequired') if current.blank?
+        return fail_with('currentPasswordIncorrect', 403) unless passwords.matches?(@user.password_digest, current.to_s)
+      end
 
       save_password
     end

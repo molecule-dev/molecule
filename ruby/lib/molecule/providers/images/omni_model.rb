@@ -23,6 +23,11 @@ module Molecule
         def minimax? = /minimax-h3-image/i.match?(name)
         def qwen? = /qwen-image-2\.1\z/i.match?(name)
 
+        def self.qwen_image_21?(name) = /qwen-image-2\.1\z/i.match?(name.to_s)
+        def self.minimax_h3_image?(name) = /minimax-h3-image/i.match?(name.to_s)
+        def self.nearest_qwen_image_21_size(value) = new(QWEN).size(value)
+        def self.nearest_minimax_h3_image_size(value) = new(MINIMAX).size(value)
+
         def self.transparent_prompt(description)
           text = description.strip.sub(/\.+\z/, '')
           "This is an RGBA image with transparency. #{text}. " \
@@ -52,7 +57,7 @@ module Molecule
         end
 
         def validate_edit(params, count)
-          if minimax? && params.key?(:mask)
+          if minimax? && !params[:mask].nil?
             raise "#{name} has no masked editing — its edits API has no mask field. " \
                   'Describe the edit in the prompt and pass reference images instead.'
           end
@@ -66,7 +71,7 @@ module Molecule
           return unless minimax?
 
           check_controls(params)
-          return unless edit && params.key?(:outputFormat) && params[:outputFormat] != 'png'
+          return unless edit && !params[:outputFormat].nil? && params[:outputFormat] != 'png'
 
           raise "#{name} always returns PNG — output_format is not supported."
         end
@@ -74,21 +79,33 @@ module Molecule
         private
 
         def check_controls(params)
-          if params.fetch(:steps, 6) != 6
-            raise "#{name} accepts 6 inference steps or none (it is distilled to 6 NFEs) — got #{params[:steps]}."
+          steps = params[:steps]
+          if steps && steps != 6
+            raise "#{name} accepts 6 inference steps or none (it is distilled to 6 NFEs) — got #{steps}."
           end
-          if params.fetch(:guidanceScale, 1) != 1
-            raise "#{name} accepts a guidance scale of 1 or none (no classifier-free guidance) — " \
-                  "got #{params[:guidanceScale]}."
+
+          check_guidance_and_neg(params)
+        end
+
+        def check_guidance_and_neg(params)
+          scale = params[:guidanceScale]
+          if scale && scale != 1
+            raise "#{name} accepts a guidance scale of 1 or none (no classifier-free guidance) — got #{scale}."
           end
-          raise "#{name} has no negative-prompt support — the server rejects the field." if params.key?(:negativePrompt)
+          return if params[:negativePrompt].nil?
+
+          raise "#{name} has no negative-prompt support — the server rejects the field."
         end
 
         def from_ratio(ratio)
-          width, height = ratio.split(':').map(&:to_i)
-          return size(nil) if width.to_i.zero? || height.to_i.zero?
+          parts = ratio.split(':')
+          return size(nil) unless parts.size == 2
 
-          size("#{width}x#{height}")
+          width = Float(parts[0], exception: false)
+          height = Float(parts[1], exception: false)
+          return size(nil) unless width&.positive? && height&.positive?
+
+          nearest(width / height)
         end
 
         def nearest(ratio)

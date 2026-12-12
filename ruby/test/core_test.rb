@@ -13,7 +13,7 @@ class CoreTest < Minitest::Test
 
   JSON.parse(output).each do |name, trace|
     define_method("test_#{name.tr('-', '_')}") do
-      require_relative "../lib/molecule/core/#{name.tr('-', '_')}"
+      load File.expand_path("../lib/molecule/core/#{name.tr('-', '_')}.rb", __dir__)
       core = Molecule.const_get(name.split('-').map(&:capitalize).join)
       check_missing(name, core, trace)
       check_calls(name, core, trace)

@@ -34,6 +34,8 @@ module Molecule
       service.revoked(@target.id)
       service.track('device.deleted', @target.id)
       render json: { props: { id: @target.id } }
+    rescue ActiveRecord::ActiveRecordError
+      refuse('badRequest', 400)
     end
 
     def push_key
@@ -54,7 +56,9 @@ module Molecule
 
     def load_device
       @target = service.owned(@user.id, params[:id])
-      refuse('unauthorized', 403) unless @target
+      return if @target
+
+      render json: { error: 'Unauthorized.', errorKey: 'resource.error.unauthorized' }, status: :unauthorized
     end
 
     def track_push(props)

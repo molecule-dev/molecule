@@ -34,6 +34,8 @@ module Molecule
       quota = Bond.require('rate-limit').consume(key, 1, { max: maximum, windowMs: 60_000 })
       QuotaHeaders.for(quota).each { |name, value| response.set_header(name, value) }
       quota[:allowed]
+    rescue StandardError
+      true
     end
 
     def check_resource
@@ -51,7 +53,14 @@ module Molecule
     end
 
     def same_origin?
-      request.origin.blank? || request.origin == request.base_url || request.origin == ENV.fetch('APP_ORIGIN', nil)
+      return true if request.origin.blank? || request.origin == request.base_url
+
+      allowed_origins.include?(request.origin)
+    end
+
+    def allowed_origins
+      list = [ENV.fetch('APP_ORIGIN', nil), *ENV.fetch('CORS_ORIGINS', '').split(',')]
+      list.compact.map(&:strip).reject(&:empty?)
     end
 
     def authenticate
@@ -65,7 +74,11 @@ module Molecule
       renew_session(claims) unless %w[destroy logout].include?(action_name)
     end
 
-    def bearer_token = request.authorization&.match(/\ABearer ([^ ]+)\z/i)&.[](1)
+    def bearer_token
+      scheme = ENV.fetch('AUTH_SCHEME', '').strip
+      schemes = ['Bearer', 'Token', (scheme unless scheme.empty?)].compact.map { |s| Regexp.escape(s) }.join('|')
+      request.authorization&.match(/\A(?:#{schemes}) ([^ ]+)\z/i)&.[](1)
+    end
 
     def load_session(claims)
       @device = database.devices.find_by(id: claims['deviceId'], user_id: claims['userId'])

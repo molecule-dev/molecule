@@ -9,7 +9,31 @@ module Molecule
       ALGORITHMS = %w[RS HS ES PS].product(%w[256 384 512]).map(&:join).freeze
       include Durations
 
+      KEY_MAP = {
+        'expiresIn' => :expires_in, 'notBefore' => :not_before,
+        'maxAge' => :max_age, 'clockTolerance' => :clock_tolerance
+      }.freeze
+
       private
+
+      def build_header(opts)
+        raise ArgumentError, '"header" must be an object' if opts.key?(:header) && !opts[:header].is_a?(Hash)
+
+        header = (opts[:header] || {}).transform_keys(&:to_s)
+        header['kid'] = opts[:keyid] if opts[:keyid] && !header.key?('kid')
+        header
+      end
+
+      def normalize_options(options)
+        return {} if options.nil?
+
+        options.each_with_object({}) do |(key, value), out|
+          raise TypeError, 'Invalid JWT verification options.' if key.to_s == '__proto__'
+
+          mapped = KEY_MAP.fetch(key.to_s, key.to_sym)
+          out[mapped] = value
+        end
+      end
 
       def signing_key(value)
         return parse_key(value) unless value.nil? || value == ''
@@ -41,7 +65,8 @@ module Molecule
           raise ArgumentError, %("#{field}" must be a string) unless options.fetch(field, '').is_a?(String)
         end
         value = options.fetch(:audience, '')
-        raise ArgumentError, '"audience" must be a string or array' unless value.is_a?(String) || value.is_a?(Array)
+        valid = value.is_a?(String) || value.is_a?(Array)
+        raise ArgumentError, '"audience" must be a string or array' unless valid
       end
 
       def check_algorithms(values)
@@ -53,13 +78,20 @@ module Molecule
       def signing_algorithm(options, header)
         raise TypeError, 'Invalid JWT signing header.' if header.key?('__proto__')
 
-        algorithm = options[:algorithm] || header['alg'] || 'HS256'
+        algorithm = pick_algorithm(options, header)
         raise TypeError, 'JWT signing requires a supported signature algorithm.' unless ALGORITHMS.include?(algorithm)
         if header.key?('alg') && header['alg'] != algorithm
           raise TypeError, 'JWT header algorithm must match the signing algorithm.'
         end
 
         algorithm
+      end
+
+      def pick_algorithm(options, header)
+        return options[:algorithm] if options.key?(:algorithm) && !options[:algorithm].nil?
+        return header['alg'] if header.key?('alg') && !header['alg'].nil?
+
+        'HS256'
       end
 
       def check_claim_options(options)

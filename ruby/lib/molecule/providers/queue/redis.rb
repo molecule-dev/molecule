@@ -35,7 +35,10 @@ module Molecule
 
       def send_batch(messages) = messages.map { |message| send_message(**message) }
 
-      def receive(max_messages: 10, **)
+      def receive(max_messages: 10, visibility_timeout: nil, **)
+        if visibility_timeout
+          Bond.get(:logger)&.warn('RedisQueue#receive is a peek operation; visibilityTimeout is ignored')
+        end
         return [] unless max_messages.positive?
 
         waiting(max_messages, 0)
@@ -85,15 +88,15 @@ module Molecule
 
     # Share a Redis connection across queue handles and release it on shutdown.
     class RedisQueue
-      def initialize(url: ENV.fetch('REDIS_URL', nil), prefix: 'molecule:queue:', **)
+      def initialize(url: ENV.fetch('REDIS_URL', nil), prefix: 'molecule:queue:', **options)
         require 'redis'
-        @client = Redis.new(url:, **)
+        @client = Redis.new(**redis_options(url, options))
         @prefix = prefix
         @queues = {}
         @mutex = Mutex.new
       end
 
-      def queue(name)
+      def queue(name, **_options)
         @mutex.synchronize { @queues[name] ||= RedisChannel.new(@client, @prefix, name) }
       end
       alias create_queue queue
@@ -118,6 +121,17 @@ module Molecule
 
         item.ack
         { 'id' => item.id, 'body' => item.body, 'attributes' => item.attributes }
+      end
+
+      private
+
+      def redis_options(url, options)
+        return { url:, **options } unless url.to_s.empty?
+
+        opts = { host: ENV.fetch('REDIS_HOST', 'localhost'), port: ENV.fetch('REDIS_PORT', '6379').to_i }
+        password = ENV.fetch('REDIS_PASSWORD', nil)
+        opts[:password] = password unless password.to_s.empty?
+        opts.merge(options)
       end
     end
   end

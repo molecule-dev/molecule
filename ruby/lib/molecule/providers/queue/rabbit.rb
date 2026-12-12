@@ -51,10 +51,11 @@ module Molecule
         @queue = channel.queue(name, durable: true, arguments:)
       end
 
-      def send_message(body:, id: SecureRandom.uuid, attributes: {}, delay_seconds: 0, **)
+      def send_message(body:, id: nil, attributes: nil, delay_seconds: 0, **)
+        msg_id = id || SecureRandom.uuid
         target = delay_seconds.positive? ? delay_queue((delay_seconds * 1000).round) : @queue
-        target.publish(JSON.generate(body), persistent: true, message_id: id, headers: attributes || {})
-        id
+        target.publish(JSON.generate(body), persistent: true, message_id: msg_id, headers: attributes || {})
+        msg_id
       end
 
       def send_batch(messages) = messages.map { |message| send_message(**message) }
@@ -76,7 +77,8 @@ module Molecule
           receipt = RabbitReceipt.new(@channel, info)
           handler.call(receipt.delivery(properties, content))
           receipt.call(:ack)
-        rescue StandardError
+        rescue StandardError => e
+          Bond.get(:logger)&.error("RabbitMQ subscriber failed: #{e.message}")
           receipt.call(:failed)
         end
         -> { consumer.cancel }
@@ -96,16 +98,21 @@ module Molecule
 
     # Bunny restores channels and subscriptions during automatic connection recovery.
     class RabbitQueue
-      def initialize(url: ENV.fetch('RABBITMQ_URL', nil), **options)
+      def initialize(url: ENV.fetch('RABBITMQ_URL', nil), prefetch: nil, **options)
         require 'bunny'
         @connection = connect(url, options).start
         @channel = @connection.create_channel
+        @channel.prefetch(prefetch) if prefetch
         @queues = {}
         @mutex = Mutex.new
       end
 
       def queue(name, **options)
-        @mutex.synchronize { @queues[name] ||= RabbitChannel.new(@channel, name, arguments(options)) }
+        @mutex.synchronize do
+          return @queues[name] if @queues.key?(name) && options.empty?
+
+          @queues[name] = RabbitChannel.new(@channel, name, arguments(options))
+        end
       end
       alias create_queue queue
 

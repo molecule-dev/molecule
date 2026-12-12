@@ -3,28 +3,33 @@
 require 'nokogiri'
 require_relative 'reader'
 require_relative 'atom_entries'
+require_relative 'xml_helpers'
 
 module Molecule
   module Feeds
     # Read only direct children and keep namespace prefixes distinct.
     class XmlReader < Reader
       include AtomEntries
+      include XmlHelpers
 
       def parse(body, format)
         raise FeedParseError.new('XML document types are disabled', format) if /<!DOCTYPE/i.match?(body)
 
-        root = Nokogiri::XML(body) { |config| config.strict.nonet }.root
-        case format
-        when 'rss-2.0' then rss(children(root, 'channel').first)
-        when 'atom-1.0' then atom(root)
-        when 'rdf-1.0' then rdf(root)
-        else raise FeedParseError, "Unsupported feed format: #{format}"
-        end
-      rescue Nokogiri::XML::SyntaxError
-        raise FeedParseError.new('XML parse error', format)
+        dispatch(parse_xml(body).root, format)
+      rescue Nokogiri::XML::SyntaxError => e
+        raise FeedParseError.new("XML parse error: #{e.message}", format)
       end
 
       private
+
+      def dispatch(root, format)
+        case format
+        when 'rss-2.0' then rss(root_match?(root, 'rss') ? children(root, 'channel').first : nil)
+        when 'atom-1.0' then atom(root_match?(root, 'feed') ? root : nil)
+        when 'rdf-1.0' then rdf(root_match?(root, 'RDF', 'rdf:RDF') ? root : nil)
+        else raise FeedParseError, "Unsupported feed format: #{format}"
+        end
+      end
 
       def children(node, name)
         return [] unless node
@@ -85,7 +90,8 @@ module Molecule
         parts = raw.split(':', -1)
         return unless parts.size.between?(2, 3)
 
-        parts.reduce(0) { |sum, part| (sum * 60) + (part.strip.empty? ? 0 : Float(part)) }
+        total = parts.reduce(0) { |sum, part| (sum * 60) + strict_number(part) }
+        (total % 1).zero? ? total.to_i : total
       rescue ArgumentError
         nil
       end
@@ -94,7 +100,7 @@ module Molecule
         url = attribute(node, field)
         return unless url
 
-        length = nonnegative(Float(attribute(node, 'length'), exception: false))
+        length = parse_length(attribute(node, 'length'))
         title = attribute(node, 'title') if field == 'href'
         { url:, type: attribute(node, 'type'), length:, title:, durationSeconds: duration }.compact
       end

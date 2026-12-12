@@ -13,30 +13,32 @@ module Molecule
       CLAIMS = { audience: 'aud', issuer: 'iss', subject: 'sub', jwtid: 'jti' }.freeze
 
       def sign(payload, options = {}, private_key = nil)
+        opts = normalize_options(options)
         key = signing_key(private_key)
-        header = options.fetch(:header, {}).transform_keys(&:to_s)
-        algorithm = signing_algorithm(options, header)
+        header = build_header(opts)
+        algorithm = signing_algorithm(opts, header)
         check_key(key, algorithm)
-        header['kid'] = options[:keyid] if options[:keyid] && !header.key?('kid')
-        JWT.encode(build_claims(payload, options), key, algorithm, { 'typ' => 'JWT' }.merge(header))
+        JWT.encode(build_claims(payload, opts), key, algorithm, { 'typ' => 'JWT' }.merge(header))
       end
 
       def verify(token, options = {}, public_key = nil)
+        opts = normalize_options(options)
         key = verification_key(public_key)
-        algorithms = options.fetch(:algorithms) { supported(key) }
+        algorithms = opts.fetch(:algorithms) { supported(key) }
         check_algorithms(algorithms)
-        tolerance = check_claim_options(options)
+        tolerance = check_claim_options(opts)
         allowed = algorithms & supported(key)
         raise JWT::IncorrectAlgorithm, 'invalid algorithm' if allowed.empty?
 
         payload, header = JWT.decode(token, key, true, algorithms: allowed, leeway: tolerance)
-        check_claims(payload, options, tolerance)
-        result(token, payload, header, options)
+        check_claims(payload, opts, tolerance)
+        result(token, payload, header, opts)
       end
 
       def decode(token, options = {})
+        opts = normalize_options(options)
         payload, header = JWT.decode(token, nil, false)
-        result(token, payload, header, options)
+        result(token, payload, header, opts)
       rescue JWT::DecodeError
         nil
       end
@@ -75,7 +77,7 @@ module Molecule
       def build_claims(payload, options)
         data = payload.transform_keys(&:to_s)
         validate_signing_claims(data, options)
-        data['iat'] = Time.now.to_i if !data.key?('iat') || data['iat'].zero?
+        data['iat'] = Time.now.to_i if !data.key?('iat') || data['iat'].nil? || data['iat'].zero?
         add_dates(data, options)
         add_claims(data, options)
       end

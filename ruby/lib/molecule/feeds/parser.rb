@@ -33,18 +33,25 @@ module Molecule
       def self.parse_feed(body, options = {})
         raise FeedParseError, 'Feed body is empty' unless body.is_a?(String) && !body.strip.empty?
 
-        format = options[:format] || detect_feed_format(body, options[:contentType])
+        format = resolve_format(body, options)
+        sanitize = options.fetch(:sanitizeHtml) { options.fetch(:sanitize_html, true) } != false
+        (format == 'json-feed' ? JsonReader : XmlReader).new(sanitize).parse(body, format)
+      end
+
+      def self.resolve_format(body, options)
+        content_type = options.fetch(:contentType) { options[:content_type] }
+        format = options[:format] || detect_feed_format(body, content_type)
         raise FeedParseError, 'Unable to detect feed format — pass options.format to override' unless format
 
-        reader = format == 'json-feed' ? JsonReader : XmlReader
-        reader.new(options[:sanitizeHtml] != false).parse(body, format)
+        format
       end
 
       def self.sanitize_html(html)
         return if html.nil?
 
         result = html.gsub(%r{<(script|style)\b[^>]*>.*?</\1\s*>}im, '')
-        result.gsub!(%r{</?(?:script|style)\b[^>]*>}i, '')
+        result.gsub!(/<(?:script|style)\b[^>]*>/i, '')
+        result.gsub!(%r{</(?:script|style)\s*>}i, '')
         result.gsub!(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i, '')
         result.gsub(/(\s(?:href|src|xlink:href|action|formaction))\s*=\s*("|')\s*javascript:[^"']*\2/i, '\1=\2#\2')
       end

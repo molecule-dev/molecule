@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
+require 'fileutils'
 require 'json'
 require 'uri'
 require 'time'
 require_relative 'dialect'
+require_relative 'mysql_ddl'
 
 module Molecule
   module Providers
@@ -44,22 +46,39 @@ module Molecule
           return command(text) if values.empty? && %w[BEGIN COMMIT ROLLBACK].include?(text)
 
           text, values = Dialect.convert(text, values, mysql: true)
-          statement = @client.prepare(text)
-          result = statement.execute(*values)
-          rows = result ? result.to_a : []
-          { rows:, rowCount: result ? rows.size : statement.affected_rows }
-        ensure
-          statement&.close
+          return text_query(text) if values.empty?
+
+          prepared_query(text, values)
         end
 
         def script(sql)
-          @client.query(sql)
+          @client.query('SET FOREIGN_KEY_CHECKS=0')
+          @client.query(MysqlDdl.translate(sql))
           @client.store_result while @client.next_result
+        ensure
+          @client.query('SET FOREIGN_KEY_CHECKS=1')
         end
 
         def close = @client.close
 
         private
+
+        def text_query(text)
+          result = @client.query(text)
+          rows = result ? result.to_a : []
+          fields = result ? result.fields.map { |name| { name: } } : []
+          { rows:, rowCount: result ? rows.size : @client.affected_rows, fields: }
+        end
+
+        def prepared_query(text, values)
+          statement = @client.prepare(text)
+          result = statement.execute(*values.map { |v| MysqlDdl.coerce_param(v) })
+          rows = result ? result.to_a : []
+          fields = result ? result.fields.map { |name| { name: } } : []
+          { rows:, rowCount: result ? rows.size : statement.affected_rows, fields: }
+        ensure
+          statement&.close
+        end
 
         def command(text)
           @client.query(text)
@@ -71,11 +90,13 @@ module Molecule
 
       # SQLite keeps in-memory databases on a single shared connection.
       class Sqlite
-        def initialize(path)
+        def initialize(path, wal_mode: true, foreign_keys: true)
           require 'sqlite3'
+          FileUtils.mkdir_p(File.dirname(path)) unless path == ':memory:' || path.start_with?('file:')
           @client = SQLite3::Database.new(path, results_as_hash: true)
           @client.busy_timeout(5000)
-          @client.execute('PRAGMA foreign_keys = ON')
+          @client.execute('PRAGMA journal_mode = WAL') if wal_mode && path != ':memory:'
+          @client.execute('PRAGMA foreign_keys = ON') if foreign_keys
         end
 
         def query(text, values)

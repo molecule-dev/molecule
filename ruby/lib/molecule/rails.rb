@@ -8,6 +8,7 @@ require_relative 'rails/tokens'
 require_relative 'rails/presence'
 require_relative 'rails/base_controller'
 require_relative 'rails/users_controller'
+require_relative 'rails/user_account_controller'
 require_relative 'rails/recovery_controller'
 require_relative 'rails/factor_controller'
 require_relative 'rails/resource_access'
@@ -42,23 +43,32 @@ Molecule::Engine.routes.append do
   get '/realtime', to: ->(env) { Molecule::Bond.require(:realtime).call(env) }
   post '/users', to: 'molecule/users#create'
   post '/users/log-in', to: 'molecule/users#login'
+  get '/users/oauth/:provider', to: 'molecule/user_account#oauth_authorize'
+  post '/users/log-in/oauth', to: 'molecule/user_account#login_oauth'
+  post '/users/payment-notification/:provider', to: 'molecule/user_account#payment_notification'
   post '/users/forgot-password', to: 'molecule/recovery#forgot'
   post '/users/reset-password', to: 'molecule/recovery#reset'
   post '/users/:id/verify-two-factor', to: 'molecule/factor#verify'
   post '/users/logout', to: 'molecule/users#logout'
+  get '/users/me', to: 'molecule/users#show', defaults: { id: 'me' }
   get '/users/:id', to: 'molecule/users#show'
   patch '/users/:id', to: 'molecule/users#update'
+  patch '/users/:id/plan', to: 'molecule/user_account#update_plan'
+  match '/users/:id/verify-payment/:provider', via: %i[get post], to: 'molecule/user_account#verify_payment'
+  post '/users/:id/billing-portal/:provider', to: 'molecule/user_account#billing_portal'
   patch '/users/:id/password', to: 'molecule/users#password'
+  post '/users/:id/password', to: 'molecule/users#password'
   delete '/users/:id', to: 'molecule/users#destroy'
+end
+
+Molecule::Engine.routes.append do
   get '/:type/:target/comments', to: 'molecule/comments#index'
   get '/:type/:target/comments/count', to: 'molecule/comments#count'
   post '/:type/:target/comments', to: 'molecule/comments#create'
   get '/comments/:id', to: 'molecule/comments#show'
+  get '/comments/:id/replies', to: 'molecule/comments#replies'
   put '/comments/:id', to: 'molecule/comments#update'
   delete '/comments/:id', to: 'molecule/comments#destroy'
-end
-
-Molecule::Engine.routes.append do
   post '/articles', to: 'molecule/articles#create'
   get '/articles', to: 'molecule/articles#index'
   get '/articles/feed', to: 'molecule/articles#feed'

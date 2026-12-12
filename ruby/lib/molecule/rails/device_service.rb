@@ -45,16 +45,22 @@ module Molecule
     def delete(id)
       devices.where(id:).delete_all
       revoked(id)
+    rescue ActiveRecord::ActiveRecordError
+      nil
     end
 
     def delete_by_user_id(user_id)
       devices.where(user_id:).delete_all
       revoked(nil)
+    rescue ActiveRecord::ActiveRecordError
+      nil
     end
 
     def delete_others_by_user_id(user_id, keep)
       devices.where(user_id:).where.not(id: keep).delete_all
       revoked(nil)
+    rescue ActiveRecord::ActiveRecordError
+      nil
     end
 
     def get_with_push_subscription(user_id)

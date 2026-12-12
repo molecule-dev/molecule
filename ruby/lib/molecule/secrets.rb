@@ -6,7 +6,9 @@ require_relative 'bond'
 module Molecule
   # Registry entries contain descriptions and validation rules. Reports never include secret values.
   module Secrets
-    DATA = JSON.parse(File.read(File.expand_path('../../data/secret_definitions.json', __dir__)), freeze: true)
+    DATA = JSON.parse(
+      File.read(File.expand_path('../../data/secret_definitions.json', __dir__), encoding: 'UTF-8'), freeze: true
+    )
     @definitions = DATA.fetch('common').transform_values { |entry| entry.transform_keys(&:to_sym).freeze }
     @provisioners = {}
     @mutex = Mutex.new

@@ -11,6 +11,8 @@ module Molecule
       # Record only successful migration files. PostgreSQL uses plain filenames.
       class Migrator
         LEDGER = '_molecule_migrations'
+        IDEMPOTENT_PG = %w[42P07 42701 42710 42P06 42P04 42723 42P16].freeze
+        IDEMPOTENT_MYSQL = [1050, 1060, 1061, 1007].freeze
 
         def initialize(pool)
           @pool = pool
@@ -53,13 +55,39 @@ module Molecule
 
         def apply(driver, sql, key, namespace)
           atomic = @pool.dialect == :sqlite
+          body = atomic ? unwrap_transaction(sql) : sql
           driver.query('BEGIN', []) if atomic
-          driver.script(sql)
+          execute_sql(driver, body)
           record(driver, key, namespace)
           driver.query('COMMIT', []) if atomic
         rescue StandardError
           driver.query('ROLLBACK', []) if atomic
           raise
+        end
+
+        def execute_sql(driver, sql)
+          driver.script(sql)
+        rescue StandardError => e
+          raise unless idempotent_error?(e)
+        end
+
+        def unwrap_transaction(sql)
+          trimmed = sql.strip
+          return sql unless /\ABEGIN(?:\s+TRANSACTION)?\s*;/i.match?(trimmed) && /;\s*COMMIT\s*;?\z/i.match?(trimmed)
+
+          trimmed.sub(/\ABEGIN(?:\s+TRANSACTION)?\s*;/i, '').sub(/;\s*COMMIT\s*;?\z/i, ';')
+        end
+
+        def idempotent_error?(error)
+          case @pool.dialect
+          when :postgresql
+            code = error.respond_to?(:result) && error.result&.result_error_field(PG::PG_DIAG_SQLSTATE)
+            IDEMPOTENT_PG.include?(code)
+          when :mysql
+            error.respond_to?(:error_number) && IDEMPOTENT_MYSQL.include?(error.error_number)
+          else
+            /already exists|duplicate column/i.match?(error.message)
+          end
         end
 
         def record(driver, key, namespace)

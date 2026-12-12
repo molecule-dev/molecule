@@ -14,7 +14,7 @@ class InterfacesTest < Minitest::Test
   JSON.parse(output, symbolize_names: true).each do |name, expected|
     define_method("test_#{name.to_s.tr('-', '_')}") do
       slot = name == :'agent-run' ? 'agent-runtime' : name.to_s
-      require_relative "../lib/molecule/interfaces/#{name.to_s.tr('-', '_')}"
+      load File.expand_path("../lib/molecule/interfaces/#{name.to_s.tr('-', '_')}.rb", __dir__)
       core = Molecule.const_get(name.to_s.split('-').map(&:capitalize).join)
       error = assert_raises(Molecule::Bond::ConfigurationError) { Molecule::Bond.validate_bonds }
       assert_includes error.message, slot

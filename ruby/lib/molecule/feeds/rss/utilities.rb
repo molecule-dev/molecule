@@ -58,11 +58,17 @@ module Molecule
 
       def timestamp(value)
         return value.to_time.getutc if value.is_a?(Time) || value.is_a?(Date)
-        return unless value.is_a?(String) && !value.strip.empty?
 
-        Time.parse(value).getutc
+        parse_timestamp_string(value.strip) if value.is_a?(String)
       rescue ArgumentError
         nil
+      end
+
+      def parse_timestamp_string(trimmed)
+        return unless /\d/.match?(trimmed)
+        return Time.utc(*trimmed.split('-').map(&:to_i)) if /\A\d{4}-\d{2}-\d{2}\z/.match?(trimmed)
+
+        Time.parse(trimmed).getutc
       end
 
       def text?(value) = value.is_a?(String) && !value.empty?

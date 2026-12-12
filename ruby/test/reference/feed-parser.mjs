@@ -76,6 +76,14 @@ const bodies = [
       { title: 'generated', tags: [2, 'a', ''], attachments: [{}, null] },
     ],
   }),
+  '<rss><channel><title>NS</title><item><dc:creator>Bob</dc:creator><title>T</title><pubDate>2026-03-08</pubDate></item></channel></rss>',
+  '<rss><channel><title>BadDate</title><item><title>T</title><pubDate>March</pubDate></item></channel></rss>',
+  JSON.stringify({
+    version: 'https://jsonfeed.org/version/1.1',
+    title: 'ArrAuthor',
+    authors: [[{ name: 'Nested' }]],
+    items: [{ id: '1', title: 'One', authors: [[{ name: 'Inner' }]] }],
+  }),
 ]
 for (const format of ['rss-2.0', 'atom-1.0', 'json-feed'])
   for (const data of [base, full]) bodies.push(serializeFeed(data, format))
@@ -101,6 +109,7 @@ const html = [
   '<p onload=test>Hello</p>',
   '<img src="javascript:noop">',
   '<STYLE>\nexample\n</STYLE>word',
+  '<script>x</script foo>y',
   'simple',
 ].map((value) => [value, sanitizeHtml(value)])
 console.log(JSON.stringify({ rows, html }))

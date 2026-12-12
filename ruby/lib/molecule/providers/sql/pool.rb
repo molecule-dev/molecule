@@ -15,30 +15,31 @@ module Molecule
           @owner = owner
           @pool = pool
           @driver = pool.checkout
-          @in_transaction = false
+          @state = :open
         end
 
         def query(text, values = nil)
           raise 'Query on a released connection' unless @driver
+          raise "Transaction already #{@state}" if %i[committed rolled_back].include?(@state)
 
           @driver.query(text, values || [])
         end
 
         def start
           query('BEGIN')
-          @in_transaction = true
+          @state = :active
           self
         rescue StandardError
           discard
           raise
         end
 
-        def commit = finish('COMMIT')
-        def rollback = finish('ROLLBACK')
+        def commit = finish('COMMIT', :committed)
+        def rollback = finish('ROLLBACK', :rolled_back)
 
         def release
           return unless @driver
-          return discard if @in_transaction
+          return discard if @state == :active
 
           @driver = nil
           @pool.checkin
@@ -46,17 +47,18 @@ module Molecule
 
         private
 
-        def finish(command)
-          return unless @in_transaction
+        def finish(command, next_state)
+          raise 'Transaction was already rolled back' if @state == :rolled_back && next_state == :committed
+          return unless @state == :active
 
           query(command)
-          @in_transaction = false
+          @state = next_state
         ensure
           release
         end
 
         def discard
-          @in_transaction = false
+          @state = :rolled_back
           @pool.discard_current_connection(&:close)
           release
         end
@@ -71,8 +73,12 @@ module Molecule
           @dialect = dialect
           @url = url
           driver = DRIVERS.fetch(dialect)
-          size = 1 if dialect == :sqlite && url == ':memory:'
-          @pool = ConnectionPool.new(size:) { driver.new(url) }
+          @size = dialect == :sqlite ? 1 : size
+          @pool = ConnectionPool.new(size: @size) { driver.new(url) }
+        end
+
+        def stats
+          { total: @size, idle: @pool.available, waiting: 0 }
         end
 
         def connect
@@ -100,6 +106,7 @@ module Molecule
 
         def transaction = connect.start
         def close = @pool.shutdown(&:close)
+        alias end close
 
         private
 

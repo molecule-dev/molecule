@@ -5,6 +5,13 @@ require_relative 'resource_controller'
 module Molecule
   # Use a body field for additions and a query parameter for selective removal.
   class ReactionsController < ResourceController
+    DB_ERRORS = {
+      'create' => ['reaction.error.createFailed', 'Failed to add reaction'],
+      'destroy' => ['reaction.error.deleteFailed', 'Failed to remove reaction'],
+      'index' => ['reaction.error.listFailed', 'Failed to get reactions']
+    }.freeze
+
+    rescue_from ActiveRecord::ActiveRecordError, with: :db_error
     before_action :authorize_read, only: %i[index destroy]
 
     def index
@@ -39,6 +46,11 @@ module Molecule
 
     def invalid(error)
       render json: { error: "type: #{error}", errorKey: 'reaction.error.validationFailed' }, status: :bad_request
+    end
+
+    def db_error
+      key, msg = DB_ERRORS.fetch(action_name, ['reaction.error.listFailed', 'Failed to get reactions'])
+      resource_error(key, msg, 500)
     end
   end
 end

@@ -10,16 +10,18 @@ module Molecule
     HOST = /(?:\[?(?:\d{1,3}\.){3}\d{1,3}\]?|(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,})/
     STRICT = /\A(?:#{ATOM}(?:\.#{ATOM})*|".+")@#{HOST}\z/
 
-    def self.uuid?(value) = UUID.match?(value)
-    def self.email?(value, strict: false) = (strict ? STRICT : EMAIL).match?(value)
+    def self.uuid?(value) = !value.nil? && UUID.match?(value.to_s)
+    def self.email?(value, strict: false) = !value.nil? && (strict ? STRICT : EMAIL).match?(value.to_s)
     def self.validate(schema, data) = schema.parse(data)
     def self.safe_parse(schema, data) = schema.safe_parse(data)
 
     def self.get_valid_props(name:, schema:, props:)
-      result = safe_parse(schema, props)
+      result = safe_parse(schema, props).transform_keys(&:to_sym)
       return result.fetch(:data) if result.fetch(:success)
 
-      errors = result.fetch(:error).fetch(:issues).map do |issue|
+      err = result.fetch(:error).transform_keys(&:to_sym)
+      errors = err.fetch(:issues).map do |raw|
+        issue = raw.transform_keys(&:to_sym)
         "#{name}.#{issue.fetch(:path).join('.')}: #{issue.fetch(:message)}"
       end
       raise ArgumentError, errors.join(', ')

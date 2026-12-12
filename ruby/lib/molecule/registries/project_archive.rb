@@ -7,8 +7,8 @@ module Molecule
   module ProjectArchive
     extend Interface
 
-    ARCHIVE_FORMAT_VERSION = 3
-    STATE = 'project-archive-external-state'
+    ARCHIVE_FORMAT_VERSION = 3 unless const_defined?(:ARCHIVE_FORMAT_VERSION, false)
+    STATE = 'project-archive-external-state' unless const_defined?(:STATE, false)
     configure_interface 'project-archive', missing: 'ProjectArchive provider not configured. ' \
                                                     'Bond a project-archive provider first.'
 

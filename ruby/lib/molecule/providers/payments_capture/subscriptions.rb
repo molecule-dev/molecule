@@ -17,7 +17,7 @@ module Molecule
 
         def start_session(attrs)
           id = ledger.next_id('cs')
-          urls = Payments.resolve_checkout_redirect_urls(provider: provider_name, session_id_token: id)
+          urls = Molecule::Payments.resolve_checkout_redirect_urls(provider: provider_name, session_id_token: id)
           session = attrs.merge(id: id, customerId: customer(attrs[:userId], create: true), status: 'open',
                                 url: urls[:successUrl], successUrl: urls[:successUrl], cancelUrl: urls[:cancelUrl],
                                 createdAt: now)
@@ -119,7 +119,7 @@ module Molecule
           raise Error.new(:invalidState, %(#{label} "#{item[:id]}" is already #{item[:status]}.))
         end
 
-        def active?(sub) = sub && Payments.active_status?(sub[:status])
+        def active?(sub) = sub && Molecule::Payments.active_status?(sub[:status])
 
         def settle(sub)
           if sub && sub[:cancelAtPeriodEnd] && sub[:status] != 'canceled' && seconds >= sub[:currentPeriodEnd]
