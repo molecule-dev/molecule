@@ -114,3 +114,11 @@ The SQLite reference suite compares bookmark folders, follow lists and reaction 
 ## Notifications
 
 Inject both `@molecule/api-resource-notification` and `@molecule/api-notification-center-database` to enable the authenticated inbox. Call `app(\Molecule\Core\NotificationCenter::class)->send($userId, $notification)` with a type, title and body. Inbox preferences control email, push and SMS globally. The separate `@molecule/api-notifications-preferences` package handles per-topic toggles at `/api/me/notification-preferences`. Its published service expects JSON objects. The reference harness decodes that column on SQLite, where the driver returns text.
+
+## Search and monitoring
+
+Inject `@molecule/api-search-sqlite` with an FTS5-capable SQLite build or `@molecule/api-search-postgres` with PostgreSQL. Both expose indexing, bulk indexing, filters, facets, highlighting and suggestions via `Molecule\Core\Search`. Use the selected database for indexing and recreate the index when moving between engines. The PostgreSQL reference comparison needs `MOLECULE_TEST_POSTGRESQL_URL` pointing at a disposable loopback database, including for the parity check.
+
+Inject `@molecule/api-monitoring-default` and use `Molecule\Core\Monitoring` to register checks with the provider. Use trusted configuration for endpoint URLs. HTTP checks apply a transport timeout. Synchronous custom checks run sequentially and report timeouts after the callback returns. Set timeouts inside custom checks to bound blocking operations. The default upstream balancer keeps its round-robin cursor, cooldowns and draining state in the provider instance.
+
+The current TypeScript memory limiter and UUID validator have newer behavior than the npm references pinned here. The suite checks both versions separately. These two packages await current npm releases before they can count toward verified parity.

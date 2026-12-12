@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7add73cd02164833ce589a69f65759b9",
+    "content-hash": "059f93005531f7a2379afba7794051ab",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -7533,6 +7533,62 @@
             }
         },
         {
+            "name": "molecule/api-monitoring",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/monitoring",
+                "reference": "efec539eb4f76a318a8c4c2b120c63908da1a886"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Health monitoring and status checks",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-monitoring-default",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/monitoring-default",
+                "reference": "4b75cfc58455c45cc36c90a1dac711aeb233270d"
+            },
+            "require": {
+                "molecule/api-monitoring": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Default in-process monitoring provider",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-multi-tenancy",
             "version": "0.1.0",
             "dist": {
@@ -10231,6 +10287,33 @@
                 "Apache-2.0"
             ],
             "description": "Upstream-balancer core interface for molecule.dev: choose which instance of a multi-instance deployment one request goes to — health-aware round-robin, failure cooldown, retry elsewhere, drain-aware.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-upstream-balancer-default",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/upstream-balancer-default",
+                "reference": "75791dee629117fe29808ffdf9f42908957a0fcb"
+            },
+            "require": {
+                "molecule/api-upstream-balancer": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Default upstream-balancer provider for molecule.dev: per-host round-robin with a passive failure cooldown, retry elsewhere and drain-awareness.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

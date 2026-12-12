@@ -2220,6 +2220,29 @@
       }
     ]
   },
+  "@molecule/api-monitoring": {
+    "implementation": [
+      "php/packages/monitoring/src/Core/Monitoring.php",
+      "php/packages/monitoring/src/Core/MonitoringProvider.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HealthTest.php",
+        "case": "test_monitoring"
+      }
+    ]
+  },
+  "@molecule/api-monitoring-default": {
+    "implementation": ["php/packages/monitoring-default/src/Providers/DefaultMonitoring.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HealthTest.php",
+        "case": "test_monitoring_default"
+      }
+    ]
+  },
   "@molecule/api-multi-tenancy": {
     "implementation": [
       "php/packages/multi-tenancy/src/Core/MultiTenancy.php",
@@ -2788,16 +2811,6 @@
       }
     ]
   },
-  "@molecule/api-rate-limit-memory": {
-    "implementation": ["php/packages/rate-limit-memory/src/Providers/MemoryRateLimit.php"],
-    "checks": [
-      {
-        "mode": "contract",
-        "path": "php/tests/LimitsTest.php",
-        "case": "test_memory"
-      }
-    ]
-  },
   "@molecule/api-rate-limit-redis": {
     "implementation": ["php/packages/rate-limit-redis/src/Providers/RedisRateLimit.php"],
     "checks": [
@@ -3352,16 +3365,13 @@
       }
     ]
   },
-  "@molecule/api-utilities-validation": {
-    "implementation": [
-      "php/packages/utilities-validation/src/Utilities/Validation.php",
-      "php/packages/utilities-validation/src/Contracts/ValidationSchema.php"
-    ],
+  "@molecule/api-upstream-balancer-default": {
+    "implementation": ["php/packages/upstream-balancer-default/src/Providers/DefaultBalancer.php"],
     "checks": [
       {
         "mode": "contract",
-        "path": "php/tests/UtilityContractTest.php",
-        "case": "test_utilities_validation"
+        "path": "php/tests/HealthTest.php",
+        "case": "test_balancer"
       }
     ]
   },

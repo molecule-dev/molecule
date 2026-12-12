@@ -11,6 +11,12 @@ final class Validation
 {
     public static function isUuid(string $uuid): bool
     {
+        return preg_match('/^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-8][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}|ffffffff-ffff-ffff-ffff-ffffffffffff)$/iD', $uuid) === 1;
+    }
+
+    /** Original @molecule/api-utilities-validation 1.0.4 semantics. */
+    public static function isLegacyUuid(string $uuid): bool
+    {
         return preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-5][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}$/iD', $uuid) === 1;
     }
 

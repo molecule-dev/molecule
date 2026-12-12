@@ -243,6 +243,8 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-config-env' => ['config', new EnvConfig(getenv())],
                 '@molecule/api-search-sqlite' => ['search', new SqliteSearch($this->app->make('db')->connection('sqlite'))],
                 '@molecule/api-search-postgres' => ['search', new PostgresSearch($this->app->make('db')->connection('pgsql'))],
+                '@molecule/api-upstream-balancer-default' => ['upstream-balancer', new DefaultBalancer],
+                '@molecule/api-monitoring-default' => ['monitoring', new DefaultMonitoring($bonds)],
                 '@molecule/api-search-meilisearch' => ['search', new Meilisearch(new Client, env('MEILISEARCH_URL', 'http://127.0.0.1:7700'), env('MEILISEARCH_API_KEY', ''))],
                 '@molecule/api-search-typesense' => ['search', new Typesense(new Client, env('TYPESENSE_PROTOCOL', 'http').'://'.env('TYPESENSE_HOST', '127.0.0.1').':'.env('TYPESENSE_PORT', 8108), env('TYPESENSE_API_KEY', ''))],
                 '@molecule/api-encryption-aes' => ['encryption', new Aes(env('ENCRYPTION_KEY', ''))],

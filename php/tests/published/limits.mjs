@@ -14,7 +14,9 @@ try {
 }
 const selected = redis
   ? createProvider({ url: process.env.REDIS_URL, keyPrefix: prefix })
-  : provider
+  : process.argv[2]
+    ? (await import(process.argv[2])).provider
+    : provider
 rate.setProvider(selected)
 results.push(rate.hasProvider(), rate.getProvider() === selected)
 rate.configure({ windowMs: 2100, max: 3, keyPrefix: 'demo' })

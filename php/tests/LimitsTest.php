@@ -19,6 +19,7 @@ final class LimitsTest extends TestCase
     public function test_memory(): void
     {
         $this->compare(false);
+        $this->compare(false, true);
     }
 
     public function test_redis(): void
@@ -29,7 +30,7 @@ final class LimitsTest extends TestCase
         $this->compare(true);
     }
 
-    private function compare(bool $redis): void
+    private function compare(bool $redis, bool $current = false): void
     {
         $prefix = 'php-limit-'.bin2hex(random_bytes(8)).':';
         $node = new Process(['node', __DIR__.'/published/limits.mjs']);
@@ -46,7 +47,7 @@ final class LimitsTest extends TestCase
         } catch (\LogicException $e) {
             $results[] = $e->getMessage();
         }
-        $provider = $redis ? new RedisRateLimit(Connections::redis(...), $prefix, clock: $clock) : new MemoryRateLimit($clock);
+        $provider = $redis ? new RedisRateLimit(Connections::redis(...), $prefix, clock: $clock) : new MemoryRateLimit($clock, legacyWindows: ! $current);
         $rate->setProvider($provider);
         array_push($results, $rate->hasProvider(), $rate->getProvider() === $provider);
         $rate->configure(['windowMs' => 2100, 'max' => 3, 'keyPrefix' => 'demo']);
@@ -112,6 +113,7 @@ final class LimitsTest extends TestCase
         foreach (['a', 'b', 'web:127.0.0.1'] as $key) {
             $rate->reset($key);
         }
-        self::assertSame(json_decode($node->getOutput(), true, flags: JSON_THROW_ON_ERROR), $results);
+        $expected = $current ? (string) file_get_contents(__DIR__.'/../data/memory-window.json') : $node->getOutput();
+        self::assertSame(json_decode($expected, true, flags: JSON_THROW_ON_ERROR), $results);
     }
 }
