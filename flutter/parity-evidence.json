@@ -9868,6 +9868,61 @@
     ],
     "sourceSha256": "a24ff0d51e62f51dd87c4f03ac9d1c3e60cb3268c3d9e36ab81684dd51433de9"
   },
+  "@molecule/app-order-timeline-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/milestones_test.dart",
+        "case": "order timeline supports independent completion, current marker, orientation and ETA"
+      }
+    ],
+    "sourceSha256": "c9a8640da6343b1a2d25495f2a11fea9dfd2057d1161d4b7769385e11bd9411d"
+  },
+  "@molecule/app-order-timeline-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/milestones_test.dart",
+        "case": "order timeline supports independent completion, current marker, orientation and ETA"
+      }
+    ],
+    "sourceSha256": "b6bd480984985999f5caa0154f8ea42c1c64630295edcc1026bc61ca009bc95a"
+  },
+  "@molecule/app-order-timeline-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/milestones_test.dart",
+        "case": "order timeline supports independent completion, current marker, orientation and ETA"
+      }
+    ],
+    "sourceSha256": "0e6b5147ef621697414b2f061aa48ebe2cabff0e30ac2fba7295c3a63ccb1e54"
+  },
+  "@molecule/app-order-timeline-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/milestones_test.dart",
+        "case": "order timeline supports independent completion, current marker, orientation and ETA"
+      }
+    ],
+    "sourceSha256": "05b59d133867b32b0e2074241206599ba9d07be0ecbe9f767fcf7d2e00cbaad8"
+  },
+  "@molecule/app-order-timeline-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/milestones_test.dart",
+        "case": "order timeline supports independent completion, current marker, orientation and ETA"
+      }
+    ],
+    "sourceSha256": "1723956049a381613d1914d429a8eecdd0d6f4b80f68cf74342ab5fe4bb3ec01"
+  },
   "@molecule/app-page-chrome-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/layouts.dart"],
@@ -11957,6 +12012,61 @@
     ],
     "sourceSha256": "3968cfe92210ee9ee925b48baac014eb93e2ddc01ab11483fdc00117068c23f4"
   },
+  "@molecule/app-stage-timeline-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/milestones_test.dart",
+        "case": "stage timeline clamps fill, selects stages and supports no current or all done"
+      }
+    ],
+    "sourceSha256": "1f970aff851fd399bd218bda68cf64214899bd085041ee03714df367958e40a4"
+  },
+  "@molecule/app-stage-timeline-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/milestones_test.dart",
+        "case": "stage timeline clamps fill, selects stages and supports no current or all done"
+      }
+    ],
+    "sourceSha256": "86f8a0c818e47f31c2be0336349cf5442f279b89268cd1efb32d6cd3a2cea4c3"
+  },
+  "@molecule/app-stage-timeline-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/milestones_test.dart",
+        "case": "stage timeline clamps fill, selects stages and supports no current or all done"
+      }
+    ],
+    "sourceSha256": "726523192bc98ea5dd98bc0ea47eca3d02f47e66464166cc9f6e90bfe1ce9f8f"
+  },
+  "@molecule/app-stage-timeline-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/milestones_test.dart",
+        "case": "stage timeline clamps fill, selects stages and supports no current or all done"
+      }
+    ],
+    "sourceSha256": "d1b4da3bb296ce9d006a08f28de87f38e2379dc3937496afaf82edaf48317188"
+  },
+  "@molecule/app-stage-timeline-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/milestones_test.dart",
+        "case": "stage timeline clamps fill, selects stages and supports no current or all done"
+      }
+    ],
+    "sourceSha256": "f24444e536a5e560ebda388580b821c3515972358e899659599969b43d3faf5b"
+  },
   "@molecule/app-state": {
     "status": "verified",
     "implementation": [
@@ -12154,6 +12264,61 @@
       }
     ],
     "sourceSha256": "c5fd4694613ac89bf1de7fe3baa0c5fcb80e537e0c2831510caf1b88611908ab"
+  },
+  "@molecule/app-status-timeline-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/milestones_test.dart",
+        "case": "status timeline reaches the current step and leaves missing keys unreached"
+      }
+    ],
+    "sourceSha256": "f6c496638848f189757affb8bc145ec592098faac119794006899a4e0d93379c"
+  },
+  "@molecule/app-status-timeline-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/milestones_test.dart",
+        "case": "status timeline reaches the current step and leaves missing keys unreached"
+      }
+    ],
+    "sourceSha256": "650f37fab21ed948f6a4e13ad9d02ca79ae6fd93fee3c8870128e26110c7bfd5"
+  },
+  "@molecule/app-status-timeline-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/milestones_test.dart",
+        "case": "status timeline reaches the current step and leaves missing keys unreached"
+      }
+    ],
+    "sourceSha256": "e623339ff398351ce885cc9193060e12a0aff984b03d27942d87090be9c3fe7e"
+  },
+  "@molecule/app-status-timeline-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/milestones_test.dart",
+        "case": "status timeline reaches the current step and leaves missing keys unreached"
+      }
+    ],
+    "sourceSha256": "457ed39d33969ca47150f43e0921227f7757702af92e4592f34c8368e1d4905b"
+  },
+  "@molecule/app-status-timeline-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/milestones.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/milestones_test.dart",
+        "case": "status timeline reaches the current step and leaves missing keys unreached"
+      }
+    ],
+    "sourceSha256": "d8874e7476a464b20dec0364d9815be572daee18ba633dff21383af620723b10"
   },
   "@molecule/app-stepper": {
     "status": "verified",

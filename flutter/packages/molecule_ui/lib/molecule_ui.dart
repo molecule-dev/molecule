@@ -45,3 +45,4 @@ export 'src/commerce.dart';
 export 'src/join_code.dart';
 export 'src/transient.dart';
 export 'src/credentials.dart';
+export 'src/milestones.dart';
