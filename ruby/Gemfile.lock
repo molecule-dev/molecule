@@ -2,6 +2,7 @@ PATH
   remote: .
   specs:
     molecule-api (0.1.0)
+      fiddle (~> 1.1)
       msgpack (~> 1.8)
       rack (~> 3.1)
 
@@ -126,6 +127,7 @@ GEM
     faye-websocket (0.13.1)
       eventmachine (>= 0.12.0)
       websocket-driver (>= 0.9.0)
+    fiddle (1.1.6)
     globalid (1.5.0)
       activesupport (>= 6.1)
     i18n (1.15.2)

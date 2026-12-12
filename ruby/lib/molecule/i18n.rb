@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'bond'
+require_relative 'i18n/formatting'
 require 'date'
 
 module Molecule
@@ -15,11 +16,28 @@ module Molecule
 
       def provider? = Bond.bonded?(:i18n)
 
+      %i[locale locale= add_locale add_translations format_number format_date format_relative_time
+         format_list].each do |op|
+        define_method(op) { |*args, **kwargs| provider.public_send(op, *args, **kwargs) }
+      end
+
+      def plural_form(count, locale)
+        require_relative 'i18n/icu'
+        ICU.plural(locale, count)
+      end
+
       def t(key, values = nil, default: nil, **)
         current = Bond.get(:i18n)
         return current.t(key, values, default:, **) if current
 
         interpolate(default || key, values)
+      end
+
+      def nested_value(table, key)
+        return table[key] if table[key].is_a?(String)
+
+        found = key.split('.').reduce(table) { |node, part| node[part] if node.is_a?(Hash) }
+        found if found.is_a?(String)
       end
 
       def interpolate(text, values)
@@ -53,6 +71,8 @@ module Molecule
 
     # Catalogs support flat dotted keys and nested namespaces.
     class Simple
+      include Formatting
+
       attr_reader :locale
 
       def initialize(locale = 'en')
@@ -96,10 +116,8 @@ module Molecule
       def lookup(code, key)
         table = @catalogs[code]
         return unless table
-        return table[key] if table[key].is_a?(String)
 
-        found = key.split('.').reduce(table) { |node, part| node[part] if node.is_a?(Hash) }
-        found if found.is_a?(String)
+        I18n.nested_value(table, key)
       end
 
       def merge(target, entries)

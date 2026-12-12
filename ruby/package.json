@@ -92,6 +92,7 @@
     "@molecule/api-http-axios": "1.0.6",
     "@molecule/api-http-fetch": "1.0.4",
     "@molecule/api-i18n": "1.0.7",
+    "@molecule/api-i18n-simple": "1.0.4",
     "@molecule/api-image": "1.0.4",
     "@molecule/api-import-export": "1.0.5",
     "@molecule/api-import-export-csv": "1.0.5",

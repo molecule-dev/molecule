@@ -8,6 +8,7 @@ require_relative 'providers/oauth/social'
 require_relative 'providers/transcripts/autodetect'
 require_relative 'providers/http_fetch'
 require_relative 'providers/config_env'
+require_relative 'providers/i18n_simple'
 require_relative 'providers/text_overlap'
 require_relative 'providers/xml_sitemap'
 require_relative 'providers/csv/provider'
@@ -55,6 +56,7 @@ module Molecule
       }],
       'http-fetch' => [:'http-client', -> { HttpFetch.new }],
       'config-env' => [:config, -> { ConfigEnv.new }],
+      'i18n-simple' => [:i18n, -> { I18nSimple.new }],
       'text-provenance-overlap' => [:'text-provenance', -> { TextOverlap.new }],
       'sitemap-xml' => [:sitemap, -> { XmlSitemap.new }],
       'import-export-csv' => [:'import-export', -> { Csv::Provider.new }],

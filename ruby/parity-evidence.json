@@ -2151,9 +2151,24 @@
     ]
   },
   "@molecule/api-i18n": {
-    "status": "partial",
-    "implementation": ["lib/molecule/i18n.rb"],
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/i18n.rb",
+      "lib/molecule/i18n/formatting.rb",
+      "lib/molecule/i18n/icu.rb",
+      "lib/molecule/i18n/bindings.rb"
+    ],
     "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/intl_test.rb",
+        "case": "IntlTest#test_core"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/intl_test.rb",
+        "case": "IntlTest#test_long_list"
+      },
       {
         "mode": "published-npm",
         "path": "test/email_templates_test.rb",
@@ -3688,6 +3703,23 @@
         "mode": "published-npm",
         "path": "test/bookmarks_test.rb",
         "case": "RailsTest#test_bookmarks"
+      }
+    ]
+  },
+  "@molecule/api-i18n-simple": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/i18n.rb",
+      "lib/molecule/i18n/formatting.rb",
+      "lib/molecule/i18n/icu.rb",
+      "lib/molecule/i18n/bindings.rb",
+      "lib/molecule/providers/i18n_simple.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/intl_test.rb",
+        "case": "IntlTest#test_simple"
       }
     ]
   }
