@@ -4544,5 +4544,51 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-logger-pino": {
+    "implementation": ["elixir/apps/molecule_core/lib/loggers.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published pino structured metadata, formatting, severity thresholds and silent logging",
+        "path": "elixir/apps/molecule_core/test/loggers_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "file delivery, per-transport suppression, child bindings and registered variadic logger",
+        "path": "elixir/apps/molecule_core/test/loggers_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-logger-winston": {
+    "implementation": ["elixir/apps/molecule_core/lib/loggers.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published winston structured metadata, formatting, severity thresholds and silent logging",
+        "path": "elixir/apps/molecule_core/test/loggers_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "file delivery, per-transport suppression, child bindings and registered variadic logger",
+        "path": "elixir/apps/molecule_core/test/loggers_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-instance-leadership-postgresql": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/leadership.ex",
+      "elixir/apps/molecule_core/lib/named.ex"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "published PostgreSQL leadership contends with OTP sessions and recovers after loss without reviving stopped owners",
+        "path": "elixir/apps/molecule_core/test/leadership_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

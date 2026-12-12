@@ -63,6 +63,7 @@ defmodule MoleculeCore.Application do
               start: {Agent, :start_link, [fn -> nil end, [name: Molecule.RealtimeRooms]]}
             },
             {Molecule.Secrets, packages: Application.get_env(:molecule_core, :packages, [])},
+            {Task.Supervisor, name: Molecule.InstanceLeadership.Tasks},
             {Task.Supervisor, name: Molecule.Analytics.Tasks},
             Molecule.Analytics,
             Molecule.Logger.Loglevel,
