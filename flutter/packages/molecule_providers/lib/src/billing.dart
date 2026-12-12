@@ -411,3 +411,164 @@ class _PlanState extends State<PlanUpdated> {
     );
   }
 }
+
+class TiersUpgradeSection extends StatefulWidget {
+  const TiersUpgradeSection({
+    super.key,
+    required this.billing,
+    required this.redirectToCheckout,
+  });
+  final BillingProvider billing;
+  final ValueChanged<Uri> redirectToCheckout;
+  @override
+  State<TiersUpgradeSection> createState() => _UpgradeState();
+}
+
+class _UpgradeState extends State<TiersUpgradeSection> {
+  late Future<(BillingStatus, List<BillingTier>)> plans = load();
+  Future<(BillingStatus, List<BillingTier>)> load() =>
+      (widget.billing.status(), widget.billing.tiers()).wait;
+  bool busy = false, expanded = false;
+  String? error;
+  @override
+  void didUpdateWidget(TiersUpgradeSection old) {
+    super.didUpdateWidget(old);
+    if (old.billing != widget.billing) {
+      plans = load();
+      expanded = false;
+      error = null;
+      busy = false;
+    }
+  }
+
+  Future<void> checkout(String id) async {
+    if (busy) return;
+    final provider = widget.billing;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final result = await provider.checkout(id);
+      if (!mounted || provider != widget.billing) return;
+      if (result.url != null) {
+        widget.redirectToCheckout(result.url!);
+      } else if (result.updated) {
+        expanded = false;
+        plans = load();
+      } else {
+        throw StateError('Missing checkout result');
+      }
+    } catch (_) {
+      if (mounted && provider == widget.billing)
+        error = t(
+          'settings.billing.checkoutFailed',
+          defaultValue: 'Could not start checkout.',
+        );
+    } finally {
+      if (mounted && provider == widget.billing) setState(() => busy = false);
+    }
+  }
+
+  Future<void> cancel() async {
+    final provider = widget.billing;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          t(
+            'settings.billing.confirmCancel',
+            defaultValue: 'Cancel your subscription?',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(t('common.close', defaultValue: 'Close')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(t('confirm.confirm', defaultValue: 'Confirm')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted || provider != widget.billing) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      if (!await provider.cancel()) throw StateError('Cancellation declined');
+      if (mounted && provider == widget.billing) {
+        plans = load();
+        expanded = false;
+      }
+    } catch (_) {
+      if (mounted && provider == widget.billing)
+        error = t(
+          'settings.billing.cancelFailed',
+          defaultValue: 'Could not cancel.',
+        );
+    } finally {
+      if (mounted && provider == widget.billing) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: plans,
+    builder: (context, snapshot) {
+      if (snapshot.hasError)
+        return TextButton(
+          onPressed: () => setState(() => plans = load()),
+          child: Text(t('common.retry', defaultValue: 'Retry')),
+        );
+      if (!snapshot.hasData || snapshot.connectionState != ConnectionState.done)
+        return const LinearProgressIndicator();
+      final (plan, tiers) = snapshot.data!;
+      final options = [
+        for (final tier in tiers)
+          if (tier.key != plan.planKey)
+            for (final p in tier.prices)
+              if (p.stripePriceId?.isNotEmpty == true) (tier.name, p),
+      ];
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            title: Text(t('settings.billing', defaultValue: 'Billing')),
+            subtitle: Text(plan.name),
+            trailing: options.isEmpty
+                ? null
+                : TextButton(
+                    onPressed: busy
+                        ? null
+                        : () => setState(() => expanded = !expanded),
+                    child: Text(t('settings.upgrade', defaultValue: 'Upgrade')),
+                  ),
+          ),
+          if (expanded)
+            for (final (name, price) in options)
+              ListTile(
+                title: Text(name),
+                subtitle: Text('${price.price} / ${price.period}'),
+                trailing: FilledButton(
+                  onPressed: busy ? null : () => checkout(price.stripePriceId!),
+                  child: Text(
+                    t('settings.billing.subscribe', defaultValue: 'Subscribe'),
+                  ),
+                ),
+              ),
+          if (!plan.isFree)
+            TextButton(
+              onPressed: busy ? null : cancel,
+              child: Text(t('settings.billing.cancel', defaultValue: 'Cancel')),
+            ),
+          if (error != null) Semantics(liveRegion: true, child: Text(error!)),
+          if (busy) const LinearProgressIndicator(),
+        ],
+      );
+    },
+  );
+}

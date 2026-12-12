@@ -170,3 +170,35 @@ the bonded logger and Flutter's existing reporting pipeline.
 application-specific loader and confirm the wording before release. The
 footer delegates internal paths and external URLs to the host's navigation
 callback. Set `legalRoutes` to open pages instead of dialogs.
+
+## Canvas editors
+
+Use `CanvasSurface` with a `CanvasViewportController` to pan and zoom a stack
+of `CanvasNode` and `CanvasEdge` widgets. Node drag events report world-space
+deltas. The final event has a zero delta and `end` set to true. Use
+`FlowCanvas` to connect ports and remove selected nodes and their edges.
+`MindMapCanvas` supports radial and horizontal or vertical tree layouts.
+Double-tap a label to edit it, then use Enter to save or Escape to cancel.
+
+`CanvasEngineController` edits a vector document. A drag records a single
+undo entry. Grouping keeps children in document coordinates and moves them
+together. Use a `GlobalKey<ImageCanvasState>` to export the rendered image
+canvas with its current pan, zoom and filters. PNG and WebP preserve alpha.
+JPEG flattens transparent areas onto black.
+
+## Account settings and push
+
+Pass `email` and `onProfile` to `SettingsPanel` for email and display-name
+editing. Its `sections` accept `TwoFactorSection`, `DevicesSection`,
+`ThisDeviceSection`, `AccountPreferences`, `TiersUpgradeSection` and
+`LogOutDeleteSection`. Supply the authenticated HTTP client rooted at
+`/api/` to `DeviceSessions`. Map the rows from `list()` with
+`SessionDevice.fromJson` and pass `revoke` to the device section.
+
+On web, import `package:molecule_providers/web_push.dart` and bind a
+`WebPush` instance to `pushBond`. Register the application's service worker
+in the current scope before enabling notifications. Call `setPush` on
+`DeviceSessions` from a user gesture. Web registration reads the server's
+VAPID key. Native applications must supply a `PushProvider` for their
+platform. Local web notification timers last only while the page is open.
+Dispose the web provider when replacing it.

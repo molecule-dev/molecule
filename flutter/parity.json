@@ -17772,7 +17772,37 @@
       "source": "packages/app/native/push",
       "sourceSha256": "1013707365d5e52a8d394802f4bb0488b7c2bdf4a73c255b0cf96cdad1f0642a",
       "version": "1.3.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_providers/lib/src/push.dart",
+        "packages/molecule_providers/lib/web_push.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves web subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves ios subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves android subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push disables remote subscription even after local failure and handles absent devices"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push separates denied permission, unconfigured server, registration and persistence errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "sessions revoke only the encoded device and reject invalid identifiers"
+        }
+      ]
     },
     "@molecule/app-push-capacitor": {
       "group": "bonds",
@@ -19858,7 +19888,10 @@
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/security.dart",
-        "packages/molecule_ui/lib/src/account.dart"
+        "packages/molecule_ui/lib/src/account.dart",
+        "packages/molecule_providers/lib/src/billing.dart",
+        "packages/molecule_providers/lib/src/push.dart",
+        "packages/molecule_providers/lib/web_push.dart"
       ],
       "evidence": [
         {
@@ -19884,6 +19917,34 @@
         {
           "path": "packages/molecule_ui/test/security_test.dart",
           "case": "settings closes the containing route before navigating to upgrade"
+        },
+        {
+          "path": "packages/molecule_providers/test/billing_test.dart",
+          "case": "settings tiers filter current plans, redirect safely, update in place and confirm cancellation"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves web subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves ios subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves android subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push disables remote subscription even after local failure and handles absent devices"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push separates denied permission, unconfigured server, registration and persistence errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "sessions revoke only the encoded device and reject invalid identifiers"
         }
       ]
     },
@@ -19895,7 +19956,10 @@
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/security.dart",
-        "packages/molecule_ui/lib/src/account.dart"
+        "packages/molecule_ui/lib/src/account.dart",
+        "packages/molecule_providers/lib/src/billing.dart",
+        "packages/molecule_providers/lib/src/push.dart",
+        "packages/molecule_providers/lib/web_push.dart"
       ],
       "evidence": [
         {
@@ -19921,6 +19985,34 @@
         {
           "path": "packages/molecule_ui/test/security_test.dart",
           "case": "settings closes the containing route before navigating to upgrade"
+        },
+        {
+          "path": "packages/molecule_providers/test/billing_test.dart",
+          "case": "settings tiers filter current plans, redirect safely, update in place and confirm cancellation"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves web subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves ios subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves android subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push disables remote subscription even after local failure and handles absent devices"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push separates denied permission, unconfigured server, registration and persistence errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "sessions revoke only the encoded device and reject invalid identifiers"
         }
       ]
     },
@@ -19932,7 +20024,10 @@
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/security.dart",
-        "packages/molecule_ui/lib/src/account.dart"
+        "packages/molecule_ui/lib/src/account.dart",
+        "packages/molecule_providers/lib/src/billing.dart",
+        "packages/molecule_providers/lib/src/push.dart",
+        "packages/molecule_providers/lib/web_push.dart"
       ],
       "evidence": [
         {
@@ -19958,6 +20053,34 @@
         {
           "path": "packages/molecule_ui/test/security_test.dart",
           "case": "settings closes the containing route before navigating to upgrade"
+        },
+        {
+          "path": "packages/molecule_providers/test/billing_test.dart",
+          "case": "settings tiers filter current plans, redirect safely, update in place and confirm cancellation"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves web subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves ios subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves android subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push disables remote subscription even after local failure and handles absent devices"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push separates denied permission, unconfigured server, registration and persistence errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "sessions revoke only the encoded device and reject invalid identifiers"
         }
       ]
     },
@@ -19969,7 +20092,10 @@
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/security.dart",
-        "packages/molecule_ui/lib/src/account.dart"
+        "packages/molecule_ui/lib/src/account.dart",
+        "packages/molecule_providers/lib/src/billing.dart",
+        "packages/molecule_providers/lib/src/push.dart",
+        "packages/molecule_providers/lib/web_push.dart"
       ],
       "evidence": [
         {
@@ -19995,6 +20121,34 @@
         {
           "path": "packages/molecule_ui/test/security_test.dart",
           "case": "settings closes the containing route before navigating to upgrade"
+        },
+        {
+          "path": "packages/molecule_providers/test/billing_test.dart",
+          "case": "settings tiers filter current plans, redirect safely, update in place and confirm cancellation"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves web subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves ios subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves android subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push disables remote subscription even after local failure and handles absent devices"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push separates denied permission, unconfigured server, registration and persistence errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "sessions revoke only the encoded device and reject invalid identifiers"
         }
       ]
     },
@@ -20006,7 +20160,10 @@
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/security.dart",
-        "packages/molecule_ui/lib/src/account.dart"
+        "packages/molecule_ui/lib/src/account.dart",
+        "packages/molecule_providers/lib/src/billing.dart",
+        "packages/molecule_providers/lib/src/push.dart",
+        "packages/molecule_providers/lib/web_push.dart"
       ],
       "evidence": [
         {
@@ -20032,6 +20189,34 @@
         {
           "path": "packages/molecule_ui/test/security_test.dart",
           "case": "settings closes the containing route before navigating to upgrade"
+        },
+        {
+          "path": "packages/molecule_providers/test/billing_test.dart",
+          "case": "settings tiers filter current plans, redirect safely, update in place and confirm cancellation"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves web subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves ios subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push saves android subscription on the current session"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push disables remote subscription even after local failure and handles absent devices"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "push separates denied permission, unconfigured server, registration and persistence errors"
+        },
+        {
+          "path": "packages/molecule_providers/test/push_test.dart",
+          "case": "sessions revoke only the encoded device and reject invalid identifiers"
         }
       ]
     },

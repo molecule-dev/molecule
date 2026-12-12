@@ -37,6 +37,79 @@ void main() {
     billing = getProvider(billingBond);
   });
   tearDown(reset);
+  testWidgets(
+    'settings tiers filter current plans, redirect safely, update in place and confirm cancellation',
+    (tester) async {
+      final opened = <Uri>[];
+      final status = {
+        'planKey': 'a',
+        'category': 'monthly',
+        'isFree': false,
+        'name': 'Business',
+      };
+      final plans = {
+        'data': [
+          {
+            'key': 'a',
+            'name': 'Business',
+            'prices': [
+              {'price': '20', 'period': 'month', 'stripePriceId': 'old'},
+            ],
+          },
+          {
+            'key': 'b',
+            'name': 'Pro',
+            'prices': [
+              {'price': '90', 'period': 'year', 'stripePriceId': 'new'},
+              {'price': '0', 'period': 'month'},
+            ],
+          },
+        ],
+      };
+      responses.addAll([
+        reply(status),
+        reply(plans),
+        reply({'checkoutUrl': 'https://example.org/pay'}),
+        reply({}),
+        reply({'updated': true}),
+        reply({...status, 'name': 'Pro', 'planKey': 'b'}),
+        reply(plans),
+        reply({'canceled': true}),
+        reply({...status, 'isFree': true, 'name': 'Free'}),
+        reply(plans),
+      ]);
+      await tester.pumpWidget(
+        host(
+          TiersUpgradeSection(billing: billing, redirectToCheckout: opened.add),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> tap(String label) async {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      await tap('Upgrade');
+      expect(find.text('Subscribe'), findsOneWidget);
+      await tap('Subscribe');
+      expect(opened.single, Uri.parse('https://example.org/pay'));
+      expect(jsonDecode(requests.last.body), {'priceId': 'new'});
+      await tap('Subscribe');
+      expect(find.text('Could not start checkout.'), findsOneWidget);
+      await tap('Subscribe');
+      expect(find.text('Pro'), findsOneWidget);
+      expect(find.text('Subscribe'), findsNothing);
+      await tap('Cancel');
+      await tap('Close');
+      expect(requests.where((r) => r.url.path.endsWith('/cancel')), isEmpty);
+      await tap('Cancel');
+      await tap('Confirm');
+      expect(requests.where((r) => r.url.path.endsWith('/cancel')).length, 1);
+      expect(find.text('Free'), findsOneWidget);
+      expect(find.text('Cancel'), findsNothing);
+      expect(responses, isEmpty);
+    },
+  );
   test('billing loads typed tiers, validates malformed plans, and rejects unsafe checkout destinations', () async {
     responses.addAll([
       reply({
