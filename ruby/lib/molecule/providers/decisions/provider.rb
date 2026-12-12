@@ -56,10 +56,14 @@ module Molecule
           deliver(body, signal, request_headers)
         end
 
+        def transmit(body, signal, headers)
+          Molecule::HTTP.post(@url, body, headers:, responseType: 'text', signal:)
+        end
+
         def deliver(body, signal, headers)
           attempts = 0
           begin
-            response = Molecule::HTTP.post(@url, body, headers:, responseType: 'text', signal:)
+            response = transmit(body, signal, headers)
             JSON.parse(response[:data], symbolize_names: true)
           rescue Molecule::HTTP::Error => e
             raise unless e.response
@@ -80,29 +84,12 @@ module Molecule
         end
       end
 
-      # Each model family uses a different set of input constraints.
-      class Provider
+      # Common decision input normalization and payload encoding.
+      module Protocol
         include Limits
         include Delivery
 
-        SETTINGS = {
-          'jev' => ['Jev', 'https://api.typesafe.ai', 'jev-latest', nil],
-          'jeff' => ['Jeff', 'http://localhost:8000', 'jeff-latest', 26],
-          'kev' => ['Kev', 'http://localhost:8008', 'kev-latest', 255],
-          'laya' => ['Laya', 'http://localhost:8000', nil, nil],
-          'intern-decision' => ['Intern-Decision', 'http://127.0.0.1:7860', nil, 62]
-        }.freeze
         attr_reader :name
-
-        def initialize(name, **options)
-          @name = name
-          @label, url, model, max = SETTINGS.fetch(name)
-          configure_endpoint(options, url)
-          @model = select_model(options[:model], model)
-          @max = %w[kev jeff].include?(name) ? options.fetch(:max_options, max) : max
-          @timeout = options.fetch(:timeout_ms, 120_000) / 1000.0 if name == 'kev'
-          @headers = options[:headers]
-        end
 
         def decide(input)
           signal = input[:signal]
@@ -115,16 +102,6 @@ module Molecule
         end
 
         private
-
-        def env_prefix = name == 'jev' ? 'TYPESAFE' : name.upcase.tr('-', '_')
-
-        def configure_endpoint(options, url)
-          prefix = env_prefix
-          env_url = name == 'jev' ? 'TYPESAFE_BASE_URL' : "#{prefix}_URL"
-          base = [options[:base_url], ENV.fetch(env_url, nil), url].find { |v| !v.to_s.empty? }
-          @url = base.sub(%r{/+\z}, '') + (intern? ? '/v1/decisions' : '/v1/systemone')
-          @key = options[:api_key] || ENV.fetch("#{prefix}_API_KEY", nil)
-        end
 
         def intern? = name == 'intern-decision'
 
@@ -143,6 +120,41 @@ module Molecule
           body[:model] = model if include_model?(model)
           body[:images] = images.map { |image| encode_image(image) } unless images.empty?
           body
+        end
+      end
+
+      # Each model family uses a different set of input constraints.
+      class Provider
+        include Protocol
+
+        SETTINGS = {
+          'jev' => ['Jev', 'https://api.typesafe.ai', 'jev-latest', nil],
+          'jeff' => ['Jeff', 'http://localhost:8000', 'jeff-latest', 26],
+          'kev' => ['Kev', 'http://localhost:8008', 'kev-latest', 255],
+          'laya' => ['Laya', 'http://localhost:8000', nil, nil],
+          'intern-decision' => ['Intern-Decision', 'http://127.0.0.1:7860', nil, 62]
+        }.freeze
+
+        def initialize(name, **options)
+          @name = name
+          @label, url, model, max = SETTINGS.fetch(name)
+          configure_endpoint(options, url)
+          @model = select_model(options[:model], model)
+          @max = %w[kev jeff].include?(name) ? options.fetch(:max_options, max) : max
+          @timeout = options.fetch(:timeout_ms, 120_000) / 1000.0 if name == 'kev'
+          @headers = options[:headers]
+        end
+
+        private
+
+        def env_prefix = name == 'jev' ? 'TYPESAFE' : name.upcase.tr('-', '_')
+
+        def configure_endpoint(options, url)
+          prefix = env_prefix
+          env_url = name == 'jev' ? 'TYPESAFE_BASE_URL' : "#{prefix}_URL"
+          base = [options[:base_url], ENV.fetch(env_url, nil), url].find { |v| !v.to_s.empty? }
+          @url = base.sub(%r{/+\z}, '') + (intern? ? '/v1/decisions' : '/v1/systemone')
+          @key = options[:api_key] || ENV.fetch("#{prefix}_API_KEY", nil)
         end
 
         def encode_image(image)

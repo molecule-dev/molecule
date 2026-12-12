@@ -300,7 +300,7 @@
     "version": "1.1.5",
     "sha256": "420741505b359d8d731e6d9e0b8729dec8e9bda28a3bf8b5150741c0f2d79e13",
     "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-decisions-llm": {
     "group": "bonds",

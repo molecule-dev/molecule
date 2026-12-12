@@ -42,6 +42,8 @@ class DecisionsTest < Minitest::Test
     options = { base_url: config[:baseUrl], api_key: config[:apiKey], model: config[:model],
                 headers: -> { { 'x-request' => 'fixture' } } }
     options[:max_options] = config[:maxOptions] if config.key?(:maxOptions)
+    return Decisions::Liquid.new(**options, decisions_url: config[:decisionsUrl]) if name == 'liquid-d1'
+
     Decisions::Provider.new(name, **options)
   end
 
@@ -57,7 +59,7 @@ class DecisionsTest < Minitest::Test
     assert_equal row[:calls], JSON.parse(JSON.generate(@calls), symbolize_names: true)
   end
 
-  Decisions::Provider::SETTINGS.each_key do |name|
+  (Decisions::Provider::SETTINGS.keys + ['liquid-d1']).each do |name|
     define_method("test_#{name.tr('-', '_')}") do
       slot, factory = Molecule::Providers::FACTORIES.fetch("ai-decisions-#{name}")
       assert_equal :'ai-decisions', slot

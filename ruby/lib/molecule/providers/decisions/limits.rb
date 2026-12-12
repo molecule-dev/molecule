@@ -18,8 +18,8 @@ module Molecule
           raise 'ai-decisions: decide() requires a `state`' if input[:state].nil?
           raise 'ai-decisions: decide() requires at least one question' if !questions || questions.empty?
 
-          validate_images_for_text(images)
-          validate_questions(questions) if @max
+          validate_images_for_text(images, input)
+          validate_questions(questions)
           validate_images(images) unless images.empty?
         end
 
@@ -27,12 +27,14 @@ module Molecule
           raise "ai-decisions-#{name}: #{message}"
         end
 
-        def validate_images_for_text(images)
+        def validate_images_for_text(images, _input)
           reject_input("#{@label} #{TEXT_ONLY}") if !images.empty? && %w[jev kev laya].include?(name)
           raise MISSING_KEY if name == 'jev' && @key.to_s.empty?
         end
 
         def validate_questions(questions)
+          return unless @max
+
           if intern? && questions.length > 16
             reject_input("#{questions.length} questions passed; Intern-Decision answers at most 16 per request. " \
                          'Split them across calls.')
@@ -40,7 +42,7 @@ module Molecule
           questions.each do |id, item|
             next unless limited?(item[:type])
 
-            validate_count(id, item[:type], item[:criteria]&.size || 0)
+            validate_count(id, item[:type], (item[:criteria] || []).size)
           end
         end
 

@@ -4118,5 +4118,21 @@
         "case": "DecisionsTest#test_intern_decision"
       }
     ]
+  },
+  "@molecule/api-ai-decisions-liquid-d1": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/decisions/liquid.rb",
+      "lib/molecule/providers/decisions/provider.rb",
+      "lib/molecule/providers/decisions/limits.rb",
+      "lib/molecule/providers/decisions/wire.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/decisions_test.rb",
+        "case": "DecisionsTest#test_liquid_d1"
+      }
+    ]
   }
 }

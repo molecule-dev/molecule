@@ -13,7 +13,7 @@ const response = {
   model: 'loaded',
   usage: { input_tokens: 15 },
 }
-for (const name of ['jeff', 'jev', 'kev', 'laya', 'intern-decision']) {
+for (const name of ['jeff', 'jev', 'kev', 'laya', 'intern-decision', 'liquid-d1']) {
   const { createProvider } = await import('@molecule/api-ai-decisions-' + name)
   const rows = (cases[name] = [])
   async function compare(data = input, result = response, options = {}, statuses = []) {
@@ -36,6 +36,17 @@ for (const name of ['jeff', 'jev', 'kev', 'laya', 'intern-decision']) {
       outcome = { error: error.message, status: error.status }
     }
     rows.push({ data, result, config, statuses, calls, outcome })
+  }
+  if (name === 'liquid-d1') {
+    await compare({ ...input, images: [image], model: 'd1:free' })
+    await compare({ ...input, images: [image] }, response, {
+      decisionsUrl: 'http://localhost:9000/',
+      apiKey: '',
+    })
+    await compare(
+      { state: {}, questions: { ['__proto__']: yes } },
+      { answers: { ['__proto__']: { noul: 0.1 } } },
+    )
   }
   await compare()
   await compare(
