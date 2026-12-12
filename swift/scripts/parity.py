@@ -1,4 +1,4 @@
-"""Generate the frontend inventory and reconcile evidence against SwiftPM xUnit results."""
+"""Generate the frontend inventory and reconcile evidence against SwiftPM XCTest results."""
 import argparse
 import hashlib
 import json
@@ -13,13 +13,12 @@ def load(path):
 
 
 def passing_cases(report):
-    import xml.etree.ElementTree as ET
+    import re
 
-    root = ET.parse(report).getroot()
-    if root.findall(".//failure") or root.findall(".//error"):
-        raise ValueError("Failing tests")
-    return {(test.attrib["classname"].split(".")[-1], test.attrib["name"])
-            for test in root.iter("testcase") if test.find("skipped") is None}
+    log = report.read_text()
+    if "Test Suite 'All tests' passed" not in log:
+        raise ValueError("Incomplete or failed XCTest run")
+    return set(re.findall(r"^Test Case '([A-Za-z0-9_]+)\.(\w+)' passed ", log, re.M))
 
 
 def digest(package):

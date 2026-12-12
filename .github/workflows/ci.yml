@@ -3022,3 +3022,65 @@ jobs:
         run: go test -race -count=1 ./...
       - name: Check Go module metadata
         run: go mod tidy -diff
+
+  swift-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: swift
+        ports:
+          - 5432/tcp
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: '6.4.3'
+      - name: Check formatting, build, test and reconcile evidence
+        working-directory: swift
+        shell: bash
+        run: |
+          swift format lint --strict --recursive Package.swift Sources Tests
+          swift build -Xswiftc -warnings-as-errors
+          swift test -Xswiftc -warnings-as-errors | tee "$RUNNER_TEMP/swift-tests.log"
+          python3 scripts/parity.py --check --reports "$RUNNER_TEMP/swift-tests.log"
+          node scripts/sync-theme.mjs --check
+          node scripts/sync-locales.mjs --check
+      - uses: actions/checkout@v7
+        with:
+          repository: molecule-dev/mlcl
+          ref: 269e980f4a38c0cbc87a8b42b6b27be4ca5558c5
+          path: mlcl
+          persist-credentials: false
+      - name: Test sessions against the standard Express scaffold
+        working-directory: mlcl
+        env:
+          DATABASE_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/swift
+        run: |
+          npm ci
+          npm run build
+          node scripts/verify-swift-frontend.mjs --contracts "$GITHUB_WORKSPACE/swift"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: swift-e2e-receipt
+          path: mlcl/swift-e2e-receipt.json
+          if-no-files-found: error
+
+  swift-parity-macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build SwiftUI and test Apple providers
+        working-directory: swift
+        run: |
+          xcodebuild -version
+          swift build -Xswiftc -warnings-as-errors
+          swift test -Xswiftc -warnings-as-errors

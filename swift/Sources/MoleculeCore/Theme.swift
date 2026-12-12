@@ -1,0 +1,75 @@
+import Foundation
+
+private func resource<T: Decodable>(_ name: String, as type: T.Type) throws -> T {
+  guard
+    let url = Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Resources")
+  else { throw CocoaError(.fileNoSuchFile) }
+  return try JSONDecoder().decode(T.self, from: Data(contentsOf: url))
+}
+
+public struct MoleculeTheme: Sendable, Equatable {
+  private struct Tokens: Decodable {
+    let colors, spacing, borderRadius: [String: String]
+  }
+  public var colors: [String: String]
+  public var spacing, radius: Double
+  public let spacingScale, radii: [String: Double]
+  public let isDark: Bool
+  public static let dark = MoleculeTheme("dark")
+  public static let glass = MoleculeTheme("glass")
+  public static let glassDark = MoleculeTheme("glassDark")
+  public init() { self.init("light") }
+  private init(_ name: String) {
+    guard let tokens = try? resource("themes", as: [String: Tokens].self)[name] else {
+      preconditionFailure("Invalid theme resources")
+    }
+    func pixels(_ value: String) -> Double? {
+      Double(value.replacingOccurrences(of: "px", with: ""))
+    }
+    colors = tokens.colors
+    spacingScale = tokens.spacing.compactMapValues(pixels)
+    radii = tokens.borderRadius.compactMapValues(pixels)
+    spacing = spacingScale["sm"]!
+    radius = radii["md"]!
+    isDark = name == "dark" || name == "glassDark"
+  }
+}
+
+public struct Translations: Sendable {
+  public typealias Pack = [String: [String: String]]
+  public let packs: Pack
+  private let messages: [String: String]
+  public init(locale: String, overrides: [String: String] = [:]) throws {
+    let tag = locale.replacingOccurrences(of: "_", with: "-")
+    let language = String(tag.prefix(while: { $0 != "-" }))
+    guard !language.isEmpty, tag.allSatisfy({ $0.isLetter || $0 == "-" || $0.isNumber }) else {
+      throw CocoaError(.fileReadInvalidFileName)
+    }
+    let english = try resource("locales/en", as: Pack.self)
+    var loaded = english
+    for candidate in Set([language, tag]).sorted(by: { $0.count < $1.count })
+    where candidate != "en" {
+      do {
+        let pack = try resource("locales/" + candidate, as: Pack.self)
+        for (key, values) in pack { loaded[key, default: [:]].merge(values) { _, new in new } }
+      } catch CocoaError.fileNoSuchFile { continue }
+    }
+    packs = loaded
+    var merged = [String: String]()
+    for key in loaded.keys.sorted() { merged.merge(loaded[key]!) { _, new in new } }
+    messages = merged.merging(overrides) { _, new in new }
+  }
+  public func t(_ key: String, values: [String: String] = [:], defaultValue: String? = nil)
+    -> String
+  {
+    let template = messages[key] ?? defaultValue ?? key
+    return template.replacing(/\{\{([\w.]+)\}\}/) { match in
+      values[String(match.1)] ?? String(match.0)
+    }
+  }
+}
+private let current = try? Translations(locale: Locale.preferredLanguages.first ?? "en")
+public func t(_ key: String, values: [String: String] = [:], defaultValue: String? = nil) -> String
+{
+  current?.t(key, values: values, defaultValue: defaultValue) ?? defaultValue ?? key
+}
