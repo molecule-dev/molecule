@@ -107,7 +107,7 @@ public struct MapModel: Sendable {
   }
 }
 
-/// A seekable finite playlist. The platform adapter applies commands and reports the observed time.
+/// A seekable media item. The platform adapter applies commands and reports the observed time.
 public struct Playback: Sendable {
   public enum Command: Sendable {
     case play, pause, stop, toggle

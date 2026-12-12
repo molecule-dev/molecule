@@ -8,9 +8,26 @@ private func resource<T: Decodable>(_ name: String, as type: T.Type) throws -> T
 }
 
 public struct MoleculeTheme: Sendable, Equatable {
-  private struct Tokens: Decodable {
+  public struct Typography: Decodable, Sendable, Equatable {
+    public let fontFamily, fontSize: [String: String]
+    public let fontWeight: [String: Int]
+    public let lineHeight: [String: Double]
+  }
+  private struct Tokens: Decodable, Sendable {
+    let typography: Typography
+    let breakpoints, shadows, transitions: [String: String]
+    let zIndex: [String: Int]
     let colors, spacing, borderRadius: [String: String]
   }
+  private static let all: [String: Tokens] = {
+    do { return try resource("themes", as: [String: Tokens].self) } catch {
+      preconditionFailure("Invalid theme resources: \(error)")
+    }
+  }()
+  public var typography: Typography
+  public var breakpoints: [String: Double]
+  public var shadows, transitions: [String: String]
+  public var zIndex: [String: Int]
   public var colors: [String: String]
   public var spacing, radius: Double
   public let spacingScale, radii: [String: Double]
@@ -20,12 +37,17 @@ public struct MoleculeTheme: Sendable, Equatable {
   public static let glassDark = MoleculeTheme("glassDark")
   public init() { self.init("light") }
   private init(_ name: String) {
-    guard let tokens = try? resource("themes", as: [String: Tokens].self)[name] else {
+    guard let tokens = Self.all[name] else {
       preconditionFailure("Invalid theme resources")
     }
     func pixels(_ value: String) -> Double? {
       Double(value.replacingOccurrences(of: "px", with: ""))
     }
+    typography = tokens.typography
+    breakpoints = tokens.breakpoints.compactMapValues(pixels)
+    shadows = tokens.shadows
+    transitions = tokens.transitions
+    zIndex = tokens.zIndex
     colors = tokens.colors
     spacingScale = tokens.spacing.compactMapValues(pixels)
     radii = tokens.borderRadius.compactMapValues(pixels)
@@ -37,6 +59,16 @@ public struct MoleculeTheme: Sendable, Equatable {
 
 public struct Translations: Sendable {
   public typealias Pack = [String: [String: String]]
+  public struct Language: Decodable, Sendable, Equatable {
+    public let code, name, direction: String
+  }
+  public static let languages: [Language] = {
+    do { return try resource("languages", as: [Language].self) } catch {
+      preconditionFailure("Invalid language resources: \(error)")
+    }
+  }()
+  public let locale: Locale
+  public let isRightToLeft: Bool
   public let packs: Pack
   private let messages: [String: String]
   public init(locale: String, overrides: [String: String] = [:]) throws {
@@ -45,9 +77,12 @@ public struct Translations: Sendable {
     guard !language.isEmpty, tag.allSatisfy({ $0.isLetter || $0 == "-" || $0.isNumber }) else {
       throw CocoaError(.fileReadInvalidFileName)
     }
+    self.locale = Locale(identifier: tag)
+    isRightToLeft = Self.languages.first { $0.code == language }?.direction == "rtl"
     let english = try resource("locales/en", as: Pack.self)
     var loaded = english
-    for candidate in Set([language, tag]).sorted(by: { $0.count < $1.count })
+    let scriptFallback = tag.hasPrefix("zh-Hant") ? "zh-TW" : language
+    for candidate in Set([language, scriptFallback, tag]).sorted(by: { $0.count < $1.count })
     where candidate != "en" {
       do {
         let pack = try resource("locales/" + candidate, as: Pack.self)

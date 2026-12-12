@@ -12,8 +12,21 @@ final class CoreTests: XCTestCase, @unchecked Sendable {
       $0.hasSuffix(".json")
     }.map { String($0.dropLast(5)) }
     XCTAssertGreaterThanOrEqual(codes.count, 79)
+    XCTAssertEqual(Set(codes), Set(Translations.languages.map(\.code)))
+    XCTAssertTrue(try Translations(locale: "ar").isRightToLeft)
+    XCTAssertFalse(try Translations(locale: "en").isRightToLeft)
     for code in codes {
       let locale = try Translations(locale: code)
+      let expected = try JSONDecoder().decode(
+        Translations.Pack.self,
+        from: Data(contentsOf: languages.appendingPathComponent(code + ".json")))
+      for (name, translations) in expected {
+        let actual = try XCTUnwrap(locale.packs[name])
+        XCTAssertFalse(translations.isEmpty)
+        for (key, value) in translations {
+          XCTAssertEqual(actual[key], value, "Language \(code) in \(name) for \(key)")
+        }
+      }
       XCTAssertEqual(locale.packs.keys.sorted(), english.packs.keys.sorted(), code)
       for (name, values) in english.packs {
         let localized = try XCTUnwrap(locale.packs[name])
@@ -33,6 +46,10 @@ final class CoreTests: XCTestCase, @unchecked Sendable {
     XCTAssertEqual(MoleculeTheme().spacingScale["lg"], 24)
     XCTAssertEqual(MoleculeTheme.glass.radius, 12)
     XCTAssertTrue(MoleculeTheme.glassDark.isDark)
+    XCTAssertEqual(MoleculeTheme().typography.fontWeight["bold"], 700)
+    XCTAssertEqual(MoleculeTheme().breakpoints["tablet"], 768)
+    XCTAssertEqual(MoleculeTheme().zIndex["modal"], 1300)
+    XCTAssertEqual(MoleculeTheme.glass.transitions["fast"], "150ms ease")
   }
   func testBonds() async throws {
     let registry = BondRegistry()
@@ -88,3 +105,28 @@ final class CoreTests: XCTestCase, @unchecked Sendable {
     }
   }
 }
+
+#if os(Linux)
+  extension CoreTests {
+    func testSecureStorage() async throws {
+      let base = MemoryStorage()
+      let secure = try SecureStorage(
+        base: base, key: Data((0..<32).map { _ in UInt8.random(in: 0...255) }))
+      let message = Data("test".utf8)
+      try await secure.write(message, for: "one")
+      let original = await base.read("one")
+      let ciphertext = try XCTUnwrap(original)
+      XCTAssertNotEqual(ciphertext, message)
+      let decoded = try await secure.read("one")
+      XCTAssertEqual(decoded, message)
+      await base.write(ciphertext, for: "two")
+      do {
+        _ = try await secure.read("two")
+        XCTFail("Substitution accepted")
+      } catch SecureStorage.Failure.authentication {}
+      try await secure.write(Data(), for: "one")
+      let empty = try await secure.read("one")
+      XCTAssertEqual(empty, Data())
+    }
+  }
+#endif

@@ -1,3 +1,4 @@
+import { LANGUAGE_DEFINITIONS } from '../../packages/app/features/i18n-default/src/languages.ts'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -33,3 +34,6 @@ for (const [locale, pack] of packs)
 for (const file of readdirSync(target))
   if (!packs.has(file.slice(0, -5))) throw new Error('Remove obsolete ' + file)
 console.log(packs.size, 'locale packs')
+const languages = LANGUAGE_DEFINITIONS.filter(({ code }) => packs.has(code))
+if (languages.length !== packs.size) throw new Error('Missing language metadata')
+sync(join(target, '../languages.json'), JSON.stringify(languages, null, 2) + '\n')

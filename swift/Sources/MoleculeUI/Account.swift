@@ -54,6 +54,7 @@ extension AccountForm {
 
   private struct AccountFields: View {
     @Environment(\.moleculeTheme) private var theme
+    @Environment(AuthFormState.self) private var draft: AuthFormState?
     @State private var form: AccountForm
     @State private var attempted = false
     @State private var failure: String?
@@ -84,9 +85,18 @@ extension AccountForm {
         kind: kind, error: attempted ? form.errors[key] : nil)
     }
 
+    private var email: Binding<String> {
+      Binding(
+        get: { form.email },
+        set: { value in
+          form.email = value
+          draft?.setField("email", value)
+        })
+    }
+
     @ViewBuilder private var inputs: some View {
       if [.login, .signup, .forgot].contains(form.action) {
-        field(.email, t("auth.login.email", defaultValue: "Email"), $form.email, kind: .email)
+        field(.email, t("auth.login.email", defaultValue: "Email"), email, kind: .email)
       }
       if form.action == .profile {
         field(.name, t("settings.name", defaultValue: "Name"), $form.name)
@@ -133,6 +143,9 @@ extension AccountForm {
         ) {
           submit()
         }
+      }
+      .onAppear {
+        if form.email.isEmpty { form.email = draft?.fields["email"] ?? "" }
       }
       .onSubmit { submit() }
       .disabled(form.submitting)
@@ -274,17 +287,26 @@ extension AccountForm {
   public struct MoleculeAccountView: View {
     private enum Screen { case restoring, login, signup, forgot, reset }
     @Environment(\.moleculeTheme) private var theme
+    @State private var draft: AuthFormState
     @State private var screen: Screen = .restoring
     @State private var user: User?
     @State private var failure: String?
     @State private var signingOut = false
     let model: any AuthProvider
 
-    public init(model: any AuthProvider) { self.model = model }
+    public init(model: any AuthProvider, draft: AuthFormState? = nil) {
+      self.model = model
+      _draft = State(initialValue: draft ?? AuthFormState())
+    }
 
     public var body: some View {
       ScrollView {
         VStack(alignment: .leading, spacing: theme.spacing) {
+          if draft.persistenceFailed {
+            MoleculeFeedback(
+              t("auth.draft.error", defaultValue: "Could not save your email for the next screen."),
+              isError: true)
+          }
           if let failure { MoleculeFeedback(failure, isError: true) }
           if let member = Binding($user) {
             MoleculeAppHeader(
@@ -304,6 +326,7 @@ extension AccountForm {
         .disabled(signingOut)
       }
       .background(theme.color("background"))
+      .environment(draft)
       .task { if screen == .restoring { await restore() } }
     }
 
@@ -351,6 +374,7 @@ extension AccountForm {
 
     private func signedIn(_ member: User) {
       failure = nil
+      draft.clear()
       user = member
     }
 
@@ -363,6 +387,7 @@ extension AccountForm {
       do { user = try await model.restore() } catch {
         failure = t("auth.error.requestFailed", defaultValue: "Request failed")
       }
+      if user == nil { await draft.hydrate() } else { draft.clear() }
       screen = .login
     }
 
