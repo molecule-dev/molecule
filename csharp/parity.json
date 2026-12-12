@@ -4253,7 +4253,15 @@
       "version": "1.0.3",
       "sourceSha256": "022aa8ca88a13e94acdbf820126c6354bc9dc461dc347a748d772b7ac6bf7a1e",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedHealthChecks",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/MonitoringTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Monitoring.cs"]
     },
     "@molecule/api-monitoring-default": {
       "group": "bonds",
@@ -4261,7 +4269,15 @@
       "version": "1.0.3",
       "sourceSha256": "ce7f989b86e1076a628a2d982ebc08c1c42de8174ea324767df79b04ff99461b",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-monitoring"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedHealthChecks",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/MonitoringTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Monitoring.cs"]
     },
     "@molecule/api-multi-tenancy": {
       "group": "core",
@@ -4296,7 +4312,18 @@
       "version": "1.0.4",
       "sourceSha256": "163de039fb68bea5b11309c3b8dc774861ef26fe1cea310d8d62bde91d5893e0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "EveryDelegatedExportMatchesPublishedCalls",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DelegationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Delegates.g.cs",
+        "csharp/Molecule.Core/ProviderFacade.cs"
+      ]
     },
     "@molecule/api-notification-center-database": {
       "group": "bonds",
@@ -4304,7 +4331,18 @@
       "version": "1.0.4",
       "sourceSha256": "b00d6d60e8253157796db734dbe6c8f661b5d84d11873eea40e89d40ebcd8a54",
       "dependencies": ["@molecule/api-database", "@molecule/api-notification-center"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedStorage",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/NotificationDatabaseTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Delegates.g.cs",
+        "csharp/Molecule.Api/NotificationDatabase.cs"
+      ]
     },
     "@molecule/api-notifications": {
       "group": "core",

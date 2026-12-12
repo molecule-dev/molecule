@@ -1,3 +1,4 @@
+using Molecule.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -90,6 +91,7 @@ public static class DatabaseBonds
   public static IServiceCollection AddDatabase(this IServiceCollection services, IConfiguration config)
   {
     var connection = config.GetConnectionString("Database");
+    services.AddBondFactory<Molecule.Core.IDatabaseProbe>("database", sp => new StoreProbe(sp.GetRequiredService<IServiceScopeFactory>()));
     return config["DatabaseProvider"] switch
     {
       "postgresql" => services.AddDbContext<Store>(o => o.UseNpgsql(connection ?? throw new InvalidOperationException("Set ConnectionStrings__Database."))),

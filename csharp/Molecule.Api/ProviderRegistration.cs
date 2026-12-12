@@ -131,6 +131,10 @@ public static class ProviderRegistration
           services.AddBondFactory<IContentClassifier>("content-classifier", sp => sp.GetRequiredService<Hosted>()); break;
         case "@molecule/api-content-moderation-openai":
           services.AddBondFactory<IContentClassifier>("content-classifier", sp => new OpenAiClassifier(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config)); break;
+        case "@molecule/api-notification-center-database":
+          services.AddBondFactory<Molecule.Core.Delegates.INotificationCenterProvider>("notification-center", sp => new NotificationDatabase(sp.GetRequiredService<IServiceScopeFactory>(), sp.GetService<TimeProvider>() ?? TimeProvider.System)); break;
+        case "@molecule/api-monitoring-default":
+          services.AddBondFactory<IMonitoringProvider>("monitoring", sp => new DefaultMonitoring(sp.GetRequiredService<Bonds>(), sp.GetService<TimeProvider>())); break;
         case "@molecule/api-ocr-molecule":
           services.AddBondFactory<IOcr>("ocr", sp => sp.GetRequiredService<Hosted>()); break;
         case "@molecule/api-document-text-molecule":

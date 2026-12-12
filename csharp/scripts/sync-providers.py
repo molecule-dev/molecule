@@ -10,7 +10,7 @@ templating encryption geolocation pdf multi-tenancy cron import-export
 agent-transcript audit compliance crypto-prices document-text drug-database
 equity-prices feature-flags flights fx-rates hotels media-streaming nutrition-database
 oauth-client permissions reporting screenshots search text-provenance travel weather
-web-content workflow sms external-auth esign video-meetings video-rooms shipping calendar kyc sitemap webhook two-factor scheduler
+web-content workflow sms external-auth esign video-meetings video-rooms shipping calendar kyc notification-center sitemap webhook two-factor scheduler
 """.split()
 
 
@@ -34,7 +34,7 @@ def mapped(value):
 
 def render(package):
     source = (ROOT.parent / "packages/api/core" / package / "src/provider.ts").read_text()
-    if package in {"webhook","sms","external-auth","esign","video-meetings","video-rooms","shipping","calendar","kyc"}:
+    if package in {"webhook","sms","external-auth","esign","video-meetings","video-rooms","shipping","calendar","kyc","notification-center"}:
         folder = ROOT.parent / "packages/api/core" / package / "src"
         source = "\n".join(p.read_text() for p in sorted(folder.glob("*.ts"))
                            if p.name not in {"index.ts","types.ts","browser-guard.ts"})

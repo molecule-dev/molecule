@@ -897,6 +897,43 @@ public sealed class KycApi(Bonds registry) : ProviderFacade<IKycProvider>(
   public Task<JsonElement> ProcessWebhook(JsonElement @headers, JsonElement @body) => GetProvider().ProcessWebhook(@headers, @body);
 }
 
+public interface INotificationCenterProvider
+{
+  Task<JsonElement> Send(string @userId, JsonElement @notification);
+  Task<JsonElement[]> SendBulk(JsonElement[] @notifications);
+  Task<JsonElement> GetAll(string @userId, JsonElement? @options = null);
+  Task<double> GetUnreadCount(string @userId);
+  Task<bool> MarkRead(string @userId, string @notificationId);
+  Task MarkAllRead(string @userId);
+  Task<bool> Delete(string @userId, string @notificationId);
+  Task<JsonElement> GetPreferences(string @userId);
+  Task SetPreferences(string @userId, JsonElement @preferences);
+}
+
+[PublishedPackage("@molecule/api-notification-center")]
+public sealed class NotificationCenterApi(Bonds registry) : ProviderFacade<INotificationCenterProvider>(
+    registry, "notification-center", "Notification center provider not configured. Bond one first using bond('notification-center', provider).")
+{
+  [PublishedExport("send")]
+  public Task<JsonElement> Send(string @userId, JsonElement @notification) => GetProvider().Send(@userId, @notification);
+  [PublishedExport("sendBulk")]
+  public Task<JsonElement[]> SendBulk(JsonElement[] @notifications) => GetProvider().SendBulk(@notifications);
+  [PublishedExport("getAll")]
+  public Task<JsonElement> GetAll(string @userId, JsonElement? @options = null) => GetProvider().GetAll(@userId, @options);
+  [PublishedExport("getUnreadCount")]
+  public Task<double> GetUnreadCount(string @userId) => GetProvider().GetUnreadCount(@userId);
+  [PublishedExport("markRead")]
+  public Task<bool> MarkRead(string @userId, string @notificationId) => GetProvider().MarkRead(@userId, @notificationId);
+  [PublishedExport("markAllRead")]
+  public Task MarkAllRead(string @userId) => GetProvider().MarkAllRead(@userId);
+  [PublishedExport("deleteNotification")]
+  public Task<bool> DeleteNotification(string @userId, string @notificationId) => GetProvider().Delete(@userId, @notificationId);
+  [PublishedExport("getPreferences")]
+  public Task<JsonElement> GetPreferences(string @userId) => GetProvider().GetPreferences(@userId);
+  [PublishedExport("setPreferences")]
+  public Task SetPreferences(string @userId, JsonElement @preferences) => GetProvider().SetPreferences(@userId, @preferences);
+}
+
 public interface ISitemapProvider
 {
   void AddUrl(JsonElement @url);
@@ -1040,6 +1077,7 @@ internal static class FacadeRegistration
     services.AddSingleton<ShippingApi>();
     services.AddSingleton<CalendarApi>();
     services.AddSingleton<KycApi>();
+    services.AddSingleton<NotificationCenterApi>();
     services.AddSingleton<SitemapApi>();
     services.AddSingleton<WebhookApi>();
     services.AddSingleton<TwoFactorApi>();

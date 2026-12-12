@@ -147,7 +147,7 @@ public sealed class DelegationTests
       if (instance is ExternalAuthApi external) guard = Assert.Throws<InvalidOperationException>(() => { _ = external.VerifyUserToken("example"); }).Message;
       actual[package] = new { missing, calls, guard };
     }
-    Assert.Equal(42, requests.Count);
+    Assert.Equal(43, requests.Count);
     var expected = JsonNode.Parse(await Published.Run("delegates.mjs", JsonSerializer.Serialize(requests)))!;
     foreach (var (name, observed) in actual)
       Assert.True(JsonNode.DeepEquals(expected[name], JsonSerializer.SerializeToNode(observed)), name);

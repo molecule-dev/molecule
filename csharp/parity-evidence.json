@@ -1882,6 +1882,28 @@
     "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-monitoring": {
+    "checks": [
+      {
+        "case": "PublishedHealthChecks",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/MonitoringTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Monitoring.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-monitoring-default": {
+    "checks": [
+      {
+        "case": "PublishedHealthChecks",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/MonitoringTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Monitoring.cs"],
+    "status": "verified"
+  },
   "@molecule/api-multi-tenancy": {
     "checks": [
       {
@@ -1893,6 +1915,34 @@
     "implementation": [
       "csharp/Molecule.Core/Delegates.g.cs",
       "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-notification-center": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-notification-center-database": {
+    "checks": [
+      {
+        "case": "PublishedStorage",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/NotificationDatabaseTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Api/NotificationDatabase.cs"
     ],
     "status": "verified"
   },
