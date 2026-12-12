@@ -213,9 +213,10 @@ class Step8FinalBondsTest {
 
     var parsedCsv = SaasAndDomainBonds.parseCsv("a,b\n1,2\n3,4");
     assertEquals(ref.path("csvParsed"), JSON.valueToTree(parsedCsv));
-    assertEquals(
-        ref.path("csvFmt").asText(),
-        SaasAndDomainBonds.formatCsv(List.of(new LinkedHashMap<>(Map.of("a", "1", "b", "2")))));
+    var csvRow = new LinkedHashMap<String, Object>();
+    csvRow.put("a", "1");
+    csvRow.put("b", "2");
+    assertEquals(ref.path("csvFmt").asText(), SaasAndDomainBonds.formatCsv(List.of(csvRow)));
 
     // Stripe Identity webhook HMAC signature verification
     String payload = "{\"id\":\"vs_1\"}";

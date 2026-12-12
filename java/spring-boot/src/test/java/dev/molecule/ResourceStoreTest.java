@@ -12,8 +12,10 @@ import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
 
 class ResourceStoreTest {
+  @TempDir Path temp;
+
   @Test
-  void sqliteTransactions(@TempDir Path temp) {
+  void sqliteTransactions() {
     verify("sqlite", temp.resolve("test.sqlite").toString());
   }
 
