@@ -5987,7 +5987,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-fastify",
       "sourceSha256": "db4d89398829b0cbac40de0da47d04773b88431daa1dde70b095f80c6801131e",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -17100,7 +17100,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-fastify",
       "sourceSha256": "bce3d00f76b55b8260c57d587e2d57f40c5e45f9ffbc675303dbada051160b71",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -18181,7 +18181,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-fastify",
       "sourceSha256": "8a8afb7a2e17940b928a5957285a68ef246d970407fe4374555119a186d7a3d9",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
@@ -18338,7 +18338,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-fastify",
       "sourceSha256": "66ee10990c56b02a6cb09b01d3998ce1a8fdccdab7779b711b91b079a8f6c271",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
@@ -32873,7 +32873,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-fastify",
       "sourceSha256": "5dc5147a54cca53bcbb0d04e9eb9835df3210b45678a2cfaa0419384a3932d8d",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-error-tracking",

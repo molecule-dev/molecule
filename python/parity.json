@@ -2819,7 +2819,7 @@
     "@molecule/api-bonds-default-fastify": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-fastify",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -7450,7 +7450,7 @@
     "@molecule/api-middleware-body-parser-fastify": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-fastify",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -7536,7 +7536,7 @@
     "@molecule/api-middleware-cookie-parser-fastify": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-fastify",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
@@ -7618,7 +7618,7 @@
     "@molecule/api-middleware-cors-fastify": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-fastify",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
@@ -12570,7 +12570,7 @@
     "@molecule/api-server-default-fastify": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-fastify",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-error-tracking",
