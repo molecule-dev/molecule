@@ -3984,5 +3984,50 @@
         "case": "PermissionsTest#test_loaded_policy"
       }
     ]
+  },
+  "@molecule/api-quiz-grading": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/utilities/quiz_grading.rb",
+      "lib/molecule/utilities/quiz_schemas.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/quiz_test.rb",
+        "case": "QuizTest#test_grading"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/quiz_test.rb",
+        "case": "QuizTest#test_text"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/quiz_test.rb",
+        "case": "QuizTest#test_schemas"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/quiz_test.rb",
+        "case": "QuizTest#test_speed_and_numeric_bounds"
+      }
+    ]
+  },
+  "@molecule/api-stack-fingerprint": {
+    "status": "verified",
+    "implementation": ["lib/molecule/utilities/stack_fingerprint.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/fingerprint_test.rb",
+        "case": "FingerprintTest#test_parse"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/fingerprint_test.rb",
+        "case": "FingerprintTest#test_group"
+      }
+    ]
   }
 }

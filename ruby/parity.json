@@ -5057,7 +5057,7 @@
     "version": "1.0.4",
     "sha256": "2400653dd94b1cffbc5d432852bf88b4b3e06d17808deddca761c1b3212a8eb4",
     "dependencies": [],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-rank-score": {
     "group": "utilities",
@@ -5121,7 +5121,7 @@
     "version": "1.0.4",
     "sha256": "262e8cb54706555a96590cffcc9162914bf89787e27c70cebe3e202a980d4f4b",
     "dependencies": [],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-staging-state": {
     "group": "utilities",
