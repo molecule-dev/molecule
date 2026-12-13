@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-cache-memcached",
+  "description": "Memcached cache provider for molecule.dev",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-cache": "^0.1",
+    "ext-memcached": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

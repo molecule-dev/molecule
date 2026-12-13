@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-ai-decisions-molecule",
+  "description": "molecule.dev hosted AI decisions — typed choice/score/yes-no answers with probabilities, billed to your molecule project",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai-decisions": "^0.1",
+    "molecule/api-http": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

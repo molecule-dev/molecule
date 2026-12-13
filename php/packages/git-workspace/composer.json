@@ -1,0 +1,14 @@
+{
+  "name": "molecule/api-git-workspace",
+  "description": "Git-based polyrepo workspace discovery, checkpointing, bundling, restoration, and reconstruction verification for molecule.dev.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

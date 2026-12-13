@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-weather-open-meteo",
+  "description": "Open-Meteo weather provider — keyless, free for non-commercial use, emits WMO 4677 codes natively.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-weather": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-notifications-slack",
+  "description": "Slack notification provider",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-notifications": "^0.1",
+    "molecule/api-notifications-webhook": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

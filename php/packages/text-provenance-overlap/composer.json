@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-text-provenance-overlap",
+  "description": "Attributes paragraphs to agent turns by overlapping word sequences, tolerant of light human edits and never crediting the user's own words to the AI",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-text-provenance": "^0.1",
+    "symfony/polyfill-intl-normalizer": "^1.33",
+    "ext-mbstring": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

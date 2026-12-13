@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-pdf-molecule",
+  "description": "molecule.dev hosted PDF \u2014 HTML-to-PDF rendering, merge and watermark billed to your molecule project, no vendor account",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-pdf": "^0.1",
+    "molecule/api-http": "^0.1",
+    "smalot/pdfparser": "^2.12"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

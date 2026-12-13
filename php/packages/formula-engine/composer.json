@@ -1,0 +1,14 @@
+{
+  "name": "molecule/api-formula-engine",
+  "description": "Pure spreadsheet-style A1 formula parser, evaluator, dependency tracker, and stateful Sheet engine for molecule.dev.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

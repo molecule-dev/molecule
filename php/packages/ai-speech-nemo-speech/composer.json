@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-ai-speech-nemo-speech",
+  "version": "0.1.0",
+  "description": "NeMo-Speech.cpp speech-to-text and diarization provider for Molecule PHP.",
+  "license": "Apache-2.0",
+  "type": "library",
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  },
+  "require": {
+    "php": "^8.4",
+    "guzzlehttp/guzzle": "^7.9 || ^8.0",
+    "molecule/api-ai-speech": "^0.1"
+  }
+}

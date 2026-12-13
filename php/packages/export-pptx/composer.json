@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-export-pptx",
+  "description": "Pure-PHP OOXML PowerPoint (.pptx) deck exporter with image safety guards and HTTP handler.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "ext-zip": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

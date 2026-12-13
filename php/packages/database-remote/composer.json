@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-database-remote",
+  "description": "Connect to user-supplied PostgreSQL, MySQL, and SQLite databases for schema browsing and parameterized read/write queries with SSRF and path guards.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-uptime": "^0.1",
+    "ext-pdo": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-ai-embeddings-openai",
+  "description": "OpenAI embeddings provider for molecule.dev — text-embedding-3-small/large",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai-embeddings": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

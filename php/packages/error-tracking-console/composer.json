@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-error-tracking-console",
+  "description": "Console (logger-based) error tracking provider for molecule.dev — zero-credential development default.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-error-tracking": "^0.1",
+    "ramsey/uuid": "^4.7"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

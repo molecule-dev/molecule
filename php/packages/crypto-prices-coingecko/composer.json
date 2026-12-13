@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-crypto-prices-coingecko",
+  "description": "CoinGecko crypto-prices provider — keyless free tier with optional Pro API key for higher rate limits.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-crypto-prices": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

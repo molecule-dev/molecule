@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-feature-flags-database",
+  "description": "Database-backed feature flags provider for molecule.dev — persistent flags with rule targeting and percentage rollouts",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-feature-flags": "^0.1",
+    "laravel/framework": "^13.0",
+    "ext-mbstring": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

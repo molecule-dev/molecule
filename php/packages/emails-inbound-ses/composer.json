@@ -1,0 +1,20 @@
+{
+  "name": "molecule/api-emails-inbound-ses",
+  "description": "AWS SES inbound email provider for molecule.dev.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "ext-openssl": "*",
+    "guzzlehttp/guzzle": "^7.9 || ^8.0",
+    "molecule/api-bond": "^0.1",
+    "molecule/api-emails": "^0.1",
+    "molecule/api-emails-inbound": "^0.1",
+    "molecule/api-secrets": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\Providers\\": "src/Providers/"
+    }
+  }
+}

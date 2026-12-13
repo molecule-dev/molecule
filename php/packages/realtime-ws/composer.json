@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-realtime-ws",
+  "description": "Raw WebSocket (ws) realtime provider for molecule.dev",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-realtime": "^0.1",
+    "workerman/workerman": "^5.1",
+    "ramsey/uuid": "^4.7"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

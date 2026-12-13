@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-analytics-posthog",
+  "description": "PostHog analytics provider for molecule.dev.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-analytics": "^0.1",
+    "posthog/posthog-php": "^4.33",
+    "illuminate/support": "^13.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

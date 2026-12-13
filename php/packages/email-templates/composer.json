@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-email-templates",
+  "description": "Transactional email templates: i18n-driven subject/text/html templates with variable interpolation, sent via the bonded email transport",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-emails": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

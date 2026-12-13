@@ -1,0 +1,19 @@
+{
+  "name": "molecule/api-ai-anthropic",
+  "description": "Anthropic Claude AI provider for molecule.dev",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai": "^0.1",
+    "guzzlehttp/guzzle": "^7.9 || ^8.0",
+    "illuminate/support": "^13.0",
+    "ramsey/uuid": "^4.7",
+    "psr/http-message": "^2.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

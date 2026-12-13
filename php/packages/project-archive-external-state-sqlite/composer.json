@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-project-archive-external-state-sqlite",
+  "description": "SQLite external-state capture for project archives — sqlite3 .dump SQL snapshot into the archive (consistent on a live database), replayed on restore.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-project-archive": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

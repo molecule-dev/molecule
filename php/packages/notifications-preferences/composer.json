@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-notifications-preferences",
+  "description": "Per-user channel toggles per notification type \u2014 single-row JSONB store with delivery-gate helpers.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "laravel/framework": "^13.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-ai-vector-store-pgvector",
+  "description": "PostgreSQL pgvector provider for molecule.dev \u2014 vector similarity search with pgvector",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai-vector-store": "^0.1",
+    "ext-pdo_pgsql": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

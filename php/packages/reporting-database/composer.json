@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-reporting-database",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-database": "^0.1",
+    "molecule/api-reporting": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\Providers\\": "src/Providers/"
+    }
+  }
+}

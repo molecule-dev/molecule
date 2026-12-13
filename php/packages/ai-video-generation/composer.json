@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-ai-video-generation",
+  "description": "AI video-generation core interface — generate short video clips with audio from text prompts and first-frame images, job-based, via swappable providers.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

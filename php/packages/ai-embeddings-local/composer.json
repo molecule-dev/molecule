@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-ai-embeddings-local",
+  "version": "0.1.0",
+  "description": "Local sentence-embeddings provider for Molecule PHP.",
+  "license": "Apache-2.0",
+  "type": "library",
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  },
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai-embeddings": "^0.1"
+  }
+}

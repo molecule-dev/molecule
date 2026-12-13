@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-activity-console",
+  "description": "Console activity sink for molecule.dev",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-logger": "^0.1",
+    "molecule/api-activity": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

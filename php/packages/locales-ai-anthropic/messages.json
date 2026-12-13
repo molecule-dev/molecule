@@ -1,0 +1,555 @@
+{
+  "af": {
+    "export": "af",
+    "messages": {
+      "ai.error.apiError": "KI-diensfout. Probeer asseblief weer.",
+      "ai.error.noResponseBody": "Geen antwoord van KI-diens nie."
+    }
+  },
+  "am": {
+    "export": "am",
+    "messages": {
+      "ai.error.apiError": "የAI አገልግሎት ስህተት። እባክዎ እንደገና ይሞክሩ።",
+      "ai.error.noResponseBody": "ከAI አገልግሎት ምንም ምላሽ የለም።"
+    }
+  },
+  "ar": {
+    "export": "ar",
+    "messages": {
+      "ai.error.apiError": "خطأ في خدمة الذكاء الاصطناعي. يرجى المحاولة مرة أخرى.",
+      "ai.error.noResponseBody": "لا توجد استجابة من خدمة الذكاء الاصطناعي."
+    }
+  },
+  "az": {
+    "export": "az",
+    "messages": {
+      "ai.error.apiError": "AI xidmət xətası. Zəhmət olmasa yenidən cəhd edin.",
+      "ai.error.noResponseBody": "AI xidmətindən cavab yoxdur."
+    }
+  },
+  "be": {
+    "export": "be",
+    "messages": {
+      "ai.error.apiError": "Памылка сэрвісу ШІ. Калі ласка, паспрабуйце яшчэ раз.",
+      "ai.error.noResponseBody": "Няма адказу ад сэрвісу ШІ."
+    }
+  },
+  "bg": {
+    "export": "bg",
+    "messages": {
+      "ai.error.apiError": "Грешка в AI услугата. Моля, опитайте отново.",
+      "ai.error.noResponseBody": "Няма отговор от AI услугата."
+    }
+  },
+  "bn": {
+    "export": "bn",
+    "messages": {
+      "ai.error.apiError": "AI পরিষেবায় ত্রুটি। আবার চেষ্টা করুন।",
+      "ai.error.noResponseBody": "AI পরিষেবা থেকে কোনো প্রতিক্রিয়া নেই।"
+    }
+  },
+  "bs": {
+    "export": "bs",
+    "messages": {
+      "ai.error.apiError": "Greška AI servisa. Molimo pokušajte ponovo.",
+      "ai.error.noResponseBody": "Nema odgovora od AI servisa."
+    }
+  },
+  "ca": {
+    "export": "ca",
+    "messages": {
+      "ai.error.apiError": "Error del servei d'IA. Si us plau, torneu-ho a provar.",
+      "ai.error.noResponseBody": "Sense resposta del servei d'IA."
+    }
+  },
+  "cs": {
+    "export": "cs",
+    "messages": {
+      "ai.error.apiError": "Chyba AI služby. Zkuste to prosím znovu.",
+      "ai.error.noResponseBody": "Žádná odpověď od AI služby."
+    }
+  },
+  "cy": {
+    "export": "cy",
+    "messages": {
+      "ai.error.apiError": "Gwall gwasanaeth AI. Rhowch gynnig arall arni.",
+      "ai.error.noResponseBody": "Dim ymateb gan y gwasanaeth AI."
+    }
+  },
+  "da": {
+    "export": "da",
+    "messages": {
+      "ai.error.apiError": "AI-tjenestefejl. Prøv igen.",
+      "ai.error.noResponseBody": "Intet svar fra AI-tjenesten."
+    }
+  },
+  "de": {
+    "export": "de",
+    "messages": {
+      "ai.error.apiError": "KI-Dienstfehler. Bitte versuchen Sie es erneut.",
+      "ai.error.noResponseBody": "Keine Antwort vom KI-Dienst."
+    }
+  },
+  "el": {
+    "export": "el",
+    "messages": {
+      "ai.error.apiError": "Σφάλμα υπηρεσίας AI. Δοκιμάστε ξανά.",
+      "ai.error.noResponseBody": "Καμία απάντηση από την υπηρεσία AI."
+    }
+  },
+  "en": {
+    "export": "en",
+    "messages": {
+      "ai.error.apiError": "AI service error. Please try again.",
+      "ai.error.noResponseBody": "No response from AI service."
+    }
+  },
+  "es": {
+    "export": "es",
+    "messages": {
+      "ai.error.apiError": "Error del servicio de IA. Por favor, inténtelo de nuevo.",
+      "ai.error.noResponseBody": "Sin respuesta del servicio de IA."
+    }
+  },
+  "et": {
+    "export": "et",
+    "messages": {
+      "ai.error.apiError": "AI teenuse viga. Palun proovige uuesti.",
+      "ai.error.noResponseBody": "AI teenuselt vastust ei saadud."
+    }
+  },
+  "eu": {
+    "export": "eu",
+    "messages": {
+      "ai.error.apiError": "AA zerbitzuaren errorea. Mesedez, saiatu berriro.",
+      "ai.error.noResponseBody": "AA zerbitzuaren erantzunik ez."
+    }
+  },
+  "fa": {
+    "export": "fa",
+    "messages": {
+      "ai.error.apiError": "خطای سرویس هوش مصنوعی. لطفاً دوباره تلاش کنید.",
+      "ai.error.noResponseBody": "پاسخی از سرویس هوش مصنوعی دریافت نشد."
+    }
+  },
+  "fi": {
+    "export": "fi",
+    "messages": {
+      "ai.error.apiError": "AI-palvelun virhe. Yritä uudelleen.",
+      "ai.error.noResponseBody": "AI-palvelusta ei saatu vastausta."
+    }
+  },
+  "fil": {
+    "export": "fil",
+    "messages": {
+      "ai.error.apiError": "Error sa AI service. Pakisubukan muli.",
+      "ai.error.noResponseBody": "Walang tugon mula sa AI service."
+    }
+  },
+  "fr": {
+    "export": "fr",
+    "messages": {
+      "ai.error.apiError": "Erreur du service d'IA. Veuillez réessayer.",
+      "ai.error.noResponseBody": "Aucune réponse du service d'IA."
+    }
+  },
+  "ga": {
+    "export": "ga",
+    "messages": {
+      "ai.error.apiError": "Earráid seirbhíse AI. Bain triail eile as.",
+      "ai.error.noResponseBody": "Gan freagra ó sheirbhís AI."
+    }
+  },
+  "gl": {
+    "export": "gl",
+    "messages": {
+      "ai.error.apiError": "Erro do servizo de IA. Por favor, inténteo de novo.",
+      "ai.error.noResponseBody": "Sen resposta do servizo de IA."
+    }
+  },
+  "gu": {
+    "export": "gu",
+    "messages": {
+      "ai.error.apiError": "AI સેવામાં ભૂલ. ફરી પ્રયાસ કરો.",
+      "ai.error.noResponseBody": "AI સેવા તરફથી કોઈ પ્રતિસાદ નથી."
+    }
+  },
+  "ha": {
+    "export": "ha",
+    "messages": {
+      "ai.error.apiError": "Kuskuren sabis na AI. Da fatan za a sake gwadawa.",
+      "ai.error.noResponseBody": "Babu amsa daga sabis na AI."
+    }
+  },
+  "he": {
+    "export": "he",
+    "messages": {
+      "ai.error.apiError": "שגיאת שירות AI. אנא נסה שוב.",
+      "ai.error.noResponseBody": "אין תגובה משירות AI."
+    }
+  },
+  "hi": {
+    "export": "hi",
+    "messages": {
+      "ai.error.apiError": "AI सेवा त्रुटि। कृपया पुनः प्रयास करें।",
+      "ai.error.noResponseBody": "AI सेवा से कोई प्रतिक्रिया नहीं।"
+    }
+  },
+  "hr": {
+    "export": "hr",
+    "messages": {
+      "ai.error.apiError": "Pogreška AI usluge. Molimo pokušajte ponovo.",
+      "ai.error.noResponseBody": "Nema odgovora od AI usluge."
+    }
+  },
+  "hu": {
+    "export": "hu",
+    "messages": {
+      "ai.error.apiError": "AI szolgáltatási hiba. Kérjük, próbálja újra.",
+      "ai.error.noResponseBody": "Nincs válasz az AI szolgáltatástól."
+    }
+  },
+  "hy": {
+    "export": "hy",
+    "messages": {
+      "ai.error.apiError": "AI tsarrayutyuny skhalmunk. Khndrumenkq krkni pordzel.",
+      "ai.error.noResponseBody": "AI tsarrayutyunits patasxany bakutyun."
+    }
+  },
+  "id": {
+    "export": "id",
+    "messages": {
+      "ai.error.apiError": "Kesalahan layanan AI. Silakan coba lagi.",
+      "ai.error.noResponseBody": "Tidak ada respons dari layanan AI."
+    }
+  },
+  "ig": {
+    "export": "ig",
+    "messages": {
+      "ai.error.apiError": "Njehie ọrụ AI. Biko nwaa ọzọ.",
+      "ai.error.noResponseBody": "Enweghị nzaghachi sitere na ọrụ AI."
+    }
+  },
+  "is": {
+    "export": "is",
+    "messages": {
+      "ai.error.apiError": "AI-þjónustuvilla. Vinsamlegast reyndu aftur.",
+      "ai.error.noResponseBody": "Ekkert svar frá AI-þjónustu."
+    }
+  },
+  "it": {
+    "export": "it",
+    "messages": {
+      "ai.error.apiError": "Errore del servizio IA. Si prega di riprovare.",
+      "ai.error.noResponseBody": "Nessuna risposta dal servizio IA."
+    }
+  },
+  "ja": {
+    "export": "ja",
+    "messages": {
+      "ai.error.apiError": "AIサービスエラーです。もう一度お試しください。",
+      "ai.error.noResponseBody": "AIサービスからの応答がありません。"
+    }
+  },
+  "ka": {
+    "export": "ka",
+    "messages": {
+      "ai.error.apiError": "AI servisits shetsdoma. Gtatkhov isev stset.",
+      "ai.error.noResponseBody": "AI servisidan pasukhi ar aris."
+    }
+  },
+  "kk": {
+    "export": "kk",
+    "messages": {
+      "ai.error.apiError": "AI қызмет қатесі. Қайта әрекеттеніңіз.",
+      "ai.error.noResponseBody": "AI қызметінен жауап жоқ."
+    }
+  },
+  "km": {
+    "export": "km",
+    "messages": {
+      "ai.error.apiError": "កំហុសសេវាកម្ម AI។ សូមព្យាយាមម្ដងទៀត។",
+      "ai.error.noResponseBody": "គ្មានការឆ្លើយតបពីសេវាកម្ម AI។"
+    }
+  },
+  "kn": {
+    "export": "kn",
+    "messages": {
+      "ai.error.apiError": "AI ಸೇವೆ ದೋಷ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      "ai.error.noResponseBody": "AI ಸೇವೆಯಿಂದ ಯಾವುದೇ ಪ್ರತಿಕ್ರಿಯೆ ಇಲ್ಲ."
+    }
+  },
+  "ko": {
+    "export": "ko",
+    "messages": {
+      "ai.error.apiError": "AI 서비스 오류입니다. 다시 시도해 주세요.",
+      "ai.error.noResponseBody": "AI 서비스에서 응답이 없습니다."
+    }
+  },
+  "ky": {
+    "export": "ky",
+    "messages": {
+      "ai.error.apiError": "AI кызматынын катасы. Сураныч, кайра аракет кылыңыз.",
+      "ai.error.noResponseBody": "AI кызматынан жооп жок."
+    }
+  },
+  "lo": {
+    "export": "lo",
+    "messages": {
+      "ai.error.apiError": "ຂໍ້ຜິດພາດບໍລິການ AI. ກະລຸນາລອງໃໝ່.",
+      "ai.error.noResponseBody": "ບໍ່ມີການຕອບກັບຈາກບໍລິການ AI."
+    }
+  },
+  "lt": {
+    "export": "lt",
+    "messages": {
+      "ai.error.apiError": "AI paslaugos klaida. Bandykite dar kartą.",
+      "ai.error.noResponseBody": "Nėra atsakymo iš AI paslaugos."
+    }
+  },
+  "lv": {
+    "export": "lv",
+    "messages": {
+      "ai.error.apiError": "AI pakalpojuma kļūda. Lūdzu, mēģiniet vēlreiz.",
+      "ai.error.noResponseBody": "Nav atbildes no AI pakalpojuma."
+    }
+  },
+  "mk": {
+    "export": "mk",
+    "messages": {
+      "ai.error.apiError": "Грешка на AI услугата. Обидете се повторно.",
+      "ai.error.noResponseBody": "Нема одговор од AI услугата."
+    }
+  },
+  "ml": {
+    "export": "ml",
+    "messages": {
+      "ai.error.apiError": "AI സേവന പിശക്. ദയവായി വീണ്ടും ശ്രമിക്കുക.",
+      "ai.error.noResponseBody": "AI സേവനത്തിൽ നിന്ന് പ്രതികരണമില്ല."
+    }
+  },
+  "mn": {
+    "export": "mn",
+    "messages": {
+      "ai.error.apiError": "AI үйлчилгээний алдаа. Дахин оролдоно уу.",
+      "ai.error.noResponseBody": "AI үйлчилгээнээс хариу ирсэнгүй."
+    }
+  },
+  "mr": {
+    "export": "mr",
+    "messages": {
+      "ai.error.apiError": "AI सेवा त्रुटी. कृपया पुन्हा प्रयत्न करा.",
+      "ai.error.noResponseBody": "AI सेवेकडून कोणताही प्रतिसाद नाही."
+    }
+  },
+  "ms": {
+    "export": "ms",
+    "messages": {
+      "ai.error.apiError": "Ralat perkhidmatan AI. Sila cuba lagi.",
+      "ai.error.noResponseBody": "Tiada respons daripada perkhidmatan AI."
+    }
+  },
+  "mt": {
+    "export": "mt",
+    "messages": {
+      "ai.error.apiError": "Zball fis-servizz AI. Erga' pprova.",
+      "ai.error.noResponseBody": "Ebda risposta mis-servizz AI."
+    }
+  },
+  "my": {
+    "export": "my",
+    "messages": {
+      "ai.error.apiError": "AI ဝန်ဆောင်မှု အမှား။ ကျေးဇူးပြု၍ ထပ်ကြိုးစားပါ။",
+      "ai.error.noResponseBody": "AI ဝန်ဆောင်မှုမှ တုံ့ပြန်ချက် မရှိပါ။"
+    }
+  },
+  "nb": {
+    "export": "nb",
+    "messages": {
+      "ai.error.apiError": "AI-tjenestefeil. Vennligst prøv igjen.",
+      "ai.error.noResponseBody": "Ingen respons fra AI-tjeneste."
+    }
+  },
+  "ne": {
+    "export": "ne",
+    "messages": {
+      "ai.error.apiError": "AI सेवा त्रुटि। कृपया पुनः प्रयास गर्नुहोस्।",
+      "ai.error.noResponseBody": "AI सेवाबाट कुनै प्रतिक्रिया छैन।"
+    }
+  },
+  "nl": {
+    "export": "nl",
+    "messages": {
+      "ai.error.apiError": "AI-servicefout. Probeer het opnieuw.",
+      "ai.error.noResponseBody": "Geen antwoord van AI-service."
+    }
+  },
+  "pa": {
+    "export": "pa",
+    "messages": {
+      "ai.error.apiError": "AI ਸੇਵਾ ਗਲਤੀ। ਕਿਰਪਾ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+      "ai.error.noResponseBody": "AI ਸੇਵਾ ਤੋਂ ਕੋਈ ਜਵਾਬ ਨਹੀਂ।"
+    }
+  },
+  "pl": {
+    "export": "pl",
+    "messages": {
+      "ai.error.apiError": "Błąd usługi AI. Spróbuj ponownie.",
+      "ai.error.noResponseBody": "Brak odpowiedzi z usługi AI."
+    }
+  },
+  "pt": {
+    "export": "pt",
+    "messages": {
+      "ai.error.apiError": "Erro do serviço de IA. Por favor, tente novamente.",
+      "ai.error.noResponseBody": "Sem resposta do serviço de IA."
+    }
+  },
+  "ro": {
+    "export": "ro",
+    "messages": {
+      "ai.error.apiError": "Eroare a serviciului de IA. Vă rugăm să încercați din nou.",
+      "ai.error.noResponseBody": "Niciun răspuns de la serviciul de IA."
+    }
+  },
+  "ru": {
+    "export": "ru",
+    "messages": {
+      "ai.error.apiError": "Ошибка AI-сервиса. Пожалуйста, попробуйте снова.",
+      "ai.error.noResponseBody": "Нет ответа от AI-сервиса."
+    }
+  },
+  "si": {
+    "export": "si",
+    "messages": {
+      "ai.error.apiError": "AI සේවා දෝෂයක්. කරුණාකර නැවත උත්සාහ කරන්න.",
+      "ai.error.noResponseBody": "AI සේවාවෙන් ප්‍රතිචාරයක් නැත."
+    }
+  },
+  "sk": {
+    "export": "sk",
+    "messages": {
+      "ai.error.apiError": "Chyba AI služby. Skúste to prosím znova.",
+      "ai.error.noResponseBody": "Žiadna odpoveď od AI služby."
+    }
+  },
+  "sl": {
+    "export": "sl",
+    "messages": {
+      "ai.error.apiError": "Napaka AI storitve. Prosimo, poskusite znova.",
+      "ai.error.noResponseBody": "Ni odgovora od AI storitve."
+    }
+  },
+  "sq": {
+    "export": "sq",
+    "messages": {
+      "ai.error.apiError": "Gabim i sherbimit AI. Ju lutem provoni perseri.",
+      "ai.error.noResponseBody": "Asnje pergjigje nga sherbimi AI."
+    }
+  },
+  "sr": {
+    "export": "sr",
+    "messages": {
+      "ai.error.apiError": "Грешка AI сервиса. Молимо покушајте поново.",
+      "ai.error.noResponseBody": "Нема одговора од AI сервиса."
+    }
+  },
+  "sv": {
+    "export": "sv",
+    "messages": {
+      "ai.error.apiError": "AI-tjänstfel. Försök igen.",
+      "ai.error.noResponseBody": "Inget svar från AI-tjänsten."
+    }
+  },
+  "sw": {
+    "export": "sw",
+    "messages": {
+      "ai.error.apiError": "Hitilafu ya huduma ya AI. Tafadhali jaribu tena.",
+      "ai.error.noResponseBody": "Hakuna jibu kutoka kwa huduma ya AI."
+    }
+  },
+  "ta": {
+    "export": "ta",
+    "messages": {
+      "ai.error.apiError": "AI சேவை பிழை. தயவுசெய்து மீண்டும் முயற்சிக்கவும்.",
+      "ai.error.noResponseBody": "AI சேவையிலிருந்து பதில் இல்லை."
+    }
+  },
+  "te": {
+    "export": "te",
+    "messages": {
+      "ai.error.apiError": "AI సేవ లోపం. దయచేసి మళ్ళీ ప్రయత్నించండి.",
+      "ai.error.noResponseBody": "AI సేవ నుండి ప్రతిస్పందన లేదు."
+    }
+  },
+  "th": {
+    "export": "th",
+    "messages": {
+      "ai.error.apiError": "ข้อผิดพลาดบริการ AI กรุณาลองใหม่อีกครั้ง",
+      "ai.error.noResponseBody": "ไม่มีการตอบกลับจากบริการ AI"
+    }
+  },
+  "tr": {
+    "export": "tr",
+    "messages": {
+      "ai.error.apiError": "AI hizmet hatası. Lütfen tekrar deneyin.",
+      "ai.error.noResponseBody": "AI hizmetinden yanıt yok."
+    }
+  },
+  "uk": {
+    "export": "uk",
+    "messages": {
+      "ai.error.apiError": "Помилка AI-сервісу. Будь ласка, спробуйте знову.",
+      "ai.error.noResponseBody": "Немає відповіді від AI-сервісу."
+    }
+  },
+  "ur": {
+    "export": "ur",
+    "messages": {
+      "ai.error.apiError": "AI سروس خرابی۔ براہ کرم دوبارہ کوشش کریں۔",
+      "ai.error.noResponseBody": "AI سروس سے کوئی جواب نہیں۔"
+    }
+  },
+  "uz": {
+    "export": "uz",
+    "messages": {
+      "ai.error.apiError": "AI xizmat xatoligi. Iltimos, qayta urinib ko'ring.",
+      "ai.error.noResponseBody": "AI xizmatidan javob yo'q."
+    }
+  },
+  "vi": {
+    "export": "vi",
+    "messages": {
+      "ai.error.apiError": "Lỗi dịch vụ AI. Vui lòng thử lại.",
+      "ai.error.noResponseBody": "Không có phản hồi từ dịch vụ AI."
+    }
+  },
+  "yo": {
+    "export": "yo",
+    "messages": {
+      "ai.error.apiError": "Aṣiṣe iṣẹ AI. Jọwọ tun gbiyanju.",
+      "ai.error.noResponseBody": "Ko si idahun lati ọdọ iṣẹ AI."
+    }
+  },
+  "zh": {
+    "export": "zh",
+    "messages": {
+      "ai.error.apiError": "AI 服务错误。请重试。",
+      "ai.error.noResponseBody": "AI 服务无响应。"
+    }
+  },
+  "zh-TW": {
+    "export": "zhTW",
+    "messages": {
+      "ai.error.apiError": "AI 服務錯誤。請重試。",
+      "ai.error.noResponseBody": "AI 服務無回應。"
+    }
+  },
+  "zu": {
+    "export": "zu",
+    "messages": {
+      "ai.error.apiError": "Iphutha lesevisi ye-AI. Sicela uzame futhi.",
+      "ai.error.noResponseBody": "Akukho mpendulo evela esevisi ye-AI."
+    }
+  }
+}

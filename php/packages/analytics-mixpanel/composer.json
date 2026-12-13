@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-analytics-mixpanel",
+  "description": "Mixpanel analytics provider for molecule.dev.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-analytics": "^0.1",
+    "illuminate/http": "^13.0",
+    "guzzlehttp/guzzle": "^7.9 || ^8.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

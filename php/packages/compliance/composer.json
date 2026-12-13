@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-compliance",
+  "description": "GDPR and data compliance core interface for molecule.dev — user data export, deletion, consent management, and processing logs",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "molecule/api-resource-ai-conversation",
+  "description": "Per-project AI chat conversation resource with SSE streaming, message history, AI context updates, and project-owner authorization.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "laravel/framework": "^13.0",
+    "molecule/api-ai": "^0.1",
+    "molecule/api-bond": "^0.1",
+    "molecule/api-database": "^0.1",
+    "molecule/api-i18n": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

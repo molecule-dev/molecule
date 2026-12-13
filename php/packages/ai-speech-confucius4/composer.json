@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-ai-speech-confucius4",
+  "version": "0.1.0",
+  "description": "Confucius4-R2T2 speech provider for Molecule PHP.",
+  "license": "Apache-2.0",
+  "type": "library",
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  },
+  "require": {
+    "php": "^8.4",
+    "illuminate/support": "^13.0",
+    "molecule/api-ai-speech": "^0.1"
+  }
+}
