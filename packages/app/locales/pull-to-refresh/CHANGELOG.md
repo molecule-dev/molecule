@@ -4,4 +4,4 @@
 
 ### Major Changes
 
-- Initial release of 79-language translations for the pull-to-refresh feature packages.
+- Initial release of 79-language translations and lazy per-language loader for the pull-to-refresh feature packages.
