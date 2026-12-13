@@ -2,9 +2,13 @@ import { get, getAnalytics, getLogger } from '@molecule/api-bond'
 import { deleteById } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import type { PaymentRecordService } from '@molecule/api-payments'
-import type { MoleculeRequest } from '@molecule/api-resource'
+import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
-import { invalidateAllDeviceExistsCache } from '../authorization.js'
+import {
+  getAuthCookieName,
+  getAuthCookieOptions,
+  invalidateAllDeviceExistsCache,
+} from '../authorization.js'
 import type * as types from '../types.js'
 
 const analytics = getAnalytics()
@@ -32,7 +36,7 @@ const logger = getLogger()
  * @returns A request handler that responds with `{ statusCode: 200, body: { props: { id } } }` on success.
  */
 export const del = ({ name: _name, tableName, schema: _schema }: types.HandlerResource) => {
-  return async (req: MoleculeRequest) => {
+  return async (req: MoleculeRequest, res?: MoleculeResponse) => {
     try {
       const id = req.params.id as string
 
@@ -68,6 +72,23 @@ export const del = ({ name: _name, tableName, schema: _schema }: types.HandlerRe
           logger.warn('Failed to delete user payment records', { userId: id, error: err })
         },
       )
+
+      // Clear credential cookies and strip any same-response refreshed Authorization
+      // header when the user deleted their own account (matching `handlers.logout`).
+      if (res) {
+        const clearCookie = res.clearCookie?.bind(res)
+        if (clearCookie) {
+          const cookieOptions = getAuthCookieOptions()
+          const clear = (base: string): void => {
+            clearCookie(getAuthCookieName(base), { ...cookieOptions })
+            clearCookie(base, { path: '/' })
+          }
+          clear('token')
+          clear('sessionId')
+          clearCookie('mol_auth', { ...cookieOptions })
+        }
+        res.removeHeader?.('Authorization')
+      }
 
       analytics.track({ name: 'user.deleted', userId: id }).catch((error) => {
         logger.debug('user.deleted analytics track failed', { error, userId: id })

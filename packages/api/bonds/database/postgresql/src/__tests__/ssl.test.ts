@@ -55,6 +55,16 @@ describe('deriveSsl (verify-by-default)', () => {
       expect(result).not.toEqual({ rejectUnauthorized: false })
       expect(mockWarn).not.toHaveBeenCalled()
     })
+
+    it('keeps TLS verification on when localhost or 127.0.0.1 appears only in password or db name', async () => {
+      const { deriveSsl } = await import('../ssl.js')
+      expect(
+        deriveSsl(`postgres://${['u', 'localhost-pass'].join(':')}@db.example-cloud.com:5432/app`),
+      ).toBe(true)
+      expect(
+        deriveSsl(`postgres://${['u', 'pw'].join(':')}@db.example-cloud.com:5432/127.0.0.1_prod`),
+      ).toBe(true)
+    })
   })
 
   describe('explicit operator opt-out → relax verification + warn once', () => {

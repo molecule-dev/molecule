@@ -131,14 +131,22 @@ export function createLifecycleMiddleware(
 export function mountLifecycleRoutes(
   app: express.Express,
   provider: ProcessLifecycleProvider,
-  options: Pick<ExpressLifecycleOptions, 'drainingResponseHeaders'> = {},
+  options: Pick<ExpressLifecycleOptions, 'drainingResponseHeaders' | 'exposeCheckDetails'> = {},
 ): void {
+  const formatChecks = (
+    checks: ReadonlyArray<LivenessResponse['checks'][number]>,
+  ): LivenessResponse['checks'] => {
+    const exposeDetails = options.exposeCheckDetails ?? process.env.NODE_ENV !== 'production'
+    if (exposeDetails) return [...checks]
+    return checks.map(({ detail: _detail, ...rest }) => rest)
+  }
+
   app.get('/health/live', async (_req, res) => {
     const report = await provider.isLive()
     const body: LivenessResponse = {
       status: report.live ? 'live' : 'not_live',
       uptimeMs: report.uptimeMs,
-      checks: report.checks,
+      checks: formatChecks(report.checks),
     }
     res.setHeader('Cache-Control', 'no-store')
     res.status(report.live ? 200 : 503).json(body)
@@ -156,7 +164,7 @@ export function mountLifecycleRoutes(
       state: report.state,
       warm: report.warm,
       inFlightRequests: report.inFlightRequests,
-      checks: report.checks,
+      checks: formatChecks(report.checks),
     }
     res.setHeader('Cache-Control', 'no-store')
     if (report.draining) {

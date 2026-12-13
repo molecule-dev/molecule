@@ -464,12 +464,13 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
         }
       }
 
-      // Create or update device.
-      // `get<DeviceService>('device')` is the typed accessor — never a hand-typed
-      // `get<{ createOrUpdate(): … }>` generic (a wrong one compiles and returns
-      // `undefined` for a field you invented, which mints a token no request accepts).
-      // `createOrUpdate` resolves to the device id STRING, or null on failure.
-      const deviceId = await get<DeviceService>('device')?.createOrUpdate(user.id, deviceName)
+      // Mint a fresh session device row (preferring `createSession` so two logins
+      // sharing a common `deviceName` like "Chrome on macOS" never alias to the
+      // same `deviceId` and defeat password-change revocation).
+      const device = get<DeviceService>('device')
+      const deviceId = await (device?.createSession
+        ? device.createSession(user.id, deviceName)
+        : device?.createOrUpdate(user.id, deviceName))
 
       if (!deviceId) {
         return {

@@ -1,8 +1,14 @@
+import { isIPv6 } from 'node:net'
+
 import { getLogger } from '@molecule/api-bond'
 import { t } from '@molecule/api-i18n'
 import type * as ApiRateLimit from '@molecule/api-rate-limit'
 import type { RateLimitResult } from '@molecule/api-rate-limit'
-import type { MoleculeRequest, MoleculeRequestHandler } from '@molecule/api-resource'
+import type {
+  MoleculeRequest,
+  MoleculeRequestHandler,
+  MoleculeResponse,
+} from '@molecule/api-resource'
 
 import { normalizeEmail } from '../utilities/normalizeEmail.js'
 
@@ -71,7 +77,46 @@ export interface RateLimitAuthOptions {
    * `max` consecutive misses regardless of IP. Each extractor is tried; every
    * value that resolves contributes a bucket.
    */
-  accountFrom?: ReadonlyArray<(req: MoleculeRequest) => string | undefined>
+  accountFrom?: ReadonlyArray<(req: MoleculeRequest, res?: MoleculeResponse) => string | undefined>
+}
+
+/**
+ * Normalizes an IPv6 address to its `/64` prefix (stripping IPv4-mapped `::ffff:`
+ * back to its IPv4 address) so a single host cycling interface IDs within a
+ * residential `/64` cannot bypass IP-keyed rate limits.
+ *
+ * @param ip - Raw client IP string.
+ * @returns Normalized IP bucket key.
+ */
+const normalizeIpKey = (ip: string): string => {
+  const clean = ip.replace(/%.*$/, '').toLowerCase()
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(clean)
+  if (mapped) return mapped[1]
+  if (!isIPv6(clean)) return clean
+  // Expand `::` into explicit 16-bit groups and keep the first 4 groups (/64).
+  const [headPart, tailPart] = clean.split('::')
+  const head = headPart ? headPart.split(':') : []
+  const tail = tailPart !== undefined ? (tailPart ? tailPart.split(':') : []) : []
+  // Handle trailing IPv4 dotted-quad (e.g., `64:ff9b::192.0.2.1`)
+  const expandV4 = (parts: string[]): string[] => {
+    const last = parts[parts.length - 1]
+    if (last && last.includes('.')) {
+      const octets = last.split('.').map((n) => Number(n))
+      if (octets.length === 4 && octets.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) {
+        const hi = ((octets[0] << 8) | octets[1]).toString(16)
+        const lo = ((octets[2] << 8) | octets[3]).toString(16)
+        return [...parts.slice(0, -1), hi, lo]
+      }
+    }
+    return parts
+  }
+  const left = expandV4(head)
+  const right = expandV4(tail)
+  const missing = tailPart !== undefined ? Math.max(0, 8 - left.length - right.length) : 0
+  const groups = [...left, ...Array<string>(missing).fill('0'), ...right]
+    .slice(0, 4)
+    .map((g) => g.padStart(4, '0'))
+  return `${groups.join(':')}::/64`
 }
 
 /**
@@ -84,7 +129,7 @@ export interface RateLimitAuthOptions {
  * @returns A stable IP key.
  */
 const resolveIp = (req: MoleculeRequest): string => {
-  return req.ip ?? 'unknown'
+  return req.ip ? normalizeIpKey(req.ip) : 'unknown'
 }
 
 /**
@@ -129,9 +174,9 @@ export const rateLimit = (options: RateLimitAuthOptions): MoleculeRequestHandler
       // isolated without mutating the provider's global config for other routes.
       const buckets: ReadonlyArray<{ key: string; max: number }> = [
         { key: `auth:${scope}:ip:${resolveIp(req)}`, max: ipMax },
-        ...[...new Set(accountFrom.map((extract) => extract(req)).filter(Boolean) as string[])].map(
-          (value) => ({ key: `auth:${scope}:acct:${value.toLowerCase()}`, max }),
-        ),
+        ...[
+          ...new Set(accountFrom.map((extract) => extract(req, res)).filter(Boolean) as string[]),
+        ].map((value) => ({ key: `auth:${scope}:acct:${value.toLowerCase()}`, max })),
       ]
 
       let tightest: RateLimitResult | undefined
@@ -215,18 +260,37 @@ export const paramIdAccountKey = (req: MoleculeRequest): string | undefined => {
   return typeof id === 'string' ? id : undefined
 }
 
+/**
+ * Account-identifier extractor reading the authenticated session's `userId`
+ * from `res.locals.session`. Covers self-scoped routes without an `:id` param
+ * (e.g. `/account/two-factor/*`, `/account/phone/*`, `/billing/*`).
+ *
+ * @param _req - The incoming request.
+ * @param res - The response carrying the verified session.
+ * @returns The authenticated user id (if present).
+ */
+export const sessionUserAccountKey = (
+  _req: MoleculeRequest,
+  res?: MoleculeResponse,
+): string | undefined => {
+  const userId = (res?.locals?.session as { userId?: unknown } | undefined)?.userId
+  return typeof userId === 'string' && userId.length > 0 ? userId : undefined
+}
+
 const limitPublicAuth = rateLimit({
   scope: 'auth',
   accountFrom: [loginAccountKey, emailAccountKey],
 })
 const limitCredentialChange = rateLimit({
   scope: 'credential-change',
-  accountFrom: [paramIdAccountKey],
+  accountFrom: [paramIdAccountKey, sessionUserAccountKey],
 })
 
 /**
- * Limits public auth attempts by submitted identity and password changes by the
- * authenticated account. Mount this after `authSelf` on credential-change routes.
+ * Limits public auth attempts by submitted identity and authenticated
+ * credential/security changes by the authenticated account (whether the route
+ * carries an `:id` parameter or is self-scoped without one). Mount after
+ * `auth` / `authSelf` on credential-change routes.
  * @param req - Incoming request.
  * @param res - Response carrying the established session.
  * @param next - Continuation for requests under the limit.
@@ -234,7 +298,8 @@ const limitCredentialChange = rateLimit({
  */
 export const rateLimitAuth: MoleculeRequestHandler = (req, res, next) => {
   const id = paramIdAccountKey(req)
-  return id && res.locals.session?.userId === id
+  const sessionUserId = sessionUserAccountKey(req, res)
+  return sessionUserId && (!id || sessionUserId === id)
     ? limitCredentialChange(req, res, next)
     : limitPublicAuth(req, res, next)
 }
@@ -253,5 +318,5 @@ export const rateLimitEmailChange: MoleculeRequestHandler = (req, res, next) =>
 /** Rate limit provider-facing billing operations for the authenticated account. */
 export const rateLimitBilling = rateLimit({
   scope: 'billing',
-  accountFrom: [paramIdAccountKey],
+  accountFrom: [paramIdAccountKey, sessionUserAccountKey],
 })

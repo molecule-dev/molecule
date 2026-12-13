@@ -32,6 +32,21 @@ export type Resource<T = unknown> = resourceTypes.Resource<T>
  */
 export interface DeviceService {
   createOrUpdate(userId: string, deviceName: string): Promise<string | null>
+  /**
+   * Always creates a brand-new device row with a fresh UUID for a new session,
+   * even if the user already has another session with the same `deviceName`
+   * (e.g. `"Chrome on macOS"`). Prevents distinct logins from aliasing to the
+   * same `deviceId`, which would otherwise defeat password-change session
+   * revocation (`deleteOthersByUserId`) and hide concurrent sessions.
+   *
+   * Optional on the interface for compatibility with custom device services
+   * predating this method; callers fall back to {@link createOrUpdate} when absent.
+   *
+   * @param userId - Owning user id.
+   * @param deviceName - Display label for the session's device row.
+   * @returns The newly minted device id string, or `null` on failure.
+   */
+  createSession?(userId: string, deviceName: string): Promise<string | null>
   updateLastSeen(deviceId: string): Promise<void>
   deleteByUserId(userId: string): Promise<void>
   /**

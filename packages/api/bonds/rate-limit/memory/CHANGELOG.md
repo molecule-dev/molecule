@@ -1,5 +1,11 @@
 # @molecule/api-rate-limit-memory
 
+## 1.1.3
+
+### Patch Changes
+
+- Harden authentication sessions, payment verification ownership, Web Push SSRF checks, health probe detail redaction, rate-limit scope isolation, SQLite permissions, PostgreSQL SSL URL detection, and push service-worker redirect sanitization.
+
 ## 1.1.2
 
 ### Patch Changes

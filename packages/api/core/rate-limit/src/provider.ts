@@ -7,15 +7,20 @@
  * @module
  */
 
-import { bond, expectBond, isBonded, require as bondRequire } from '@molecule/api-bond'
+import { bond, expectBond, getLogger, isBonded, require as bondRequire } from '@molecule/api-bond'
 import { t } from '@molecule/api-i18n'
 
 import type {
+  RateLimitBucket,
   RateLimitConsumeOptions,
   RateLimitOptions,
   RateLimitProvider,
+  RateLimitReservation,
   RateLimitResult,
+  ReserveBucketsOptions,
 } from './types.js'
+
+const logger = getLogger()
 
 const BOND_TYPE = 'rate-limit'
 expectBond(BOND_TYPE)
@@ -133,4 +138,100 @@ export const refund = async (key: string, cost?: number): Promise<void> => {
  */
 export const configure = (options: RateLimitOptions): void => {
   getProvider().configure(options)
+}
+
+/**
+ * Atomically reserves tokens across one or more rate-limit buckets (for example
+ * both client IP and attempted account identifier on login, signup, or OTP
+ * verification routes).
+ *
+ * Every bucket is consumed up front to prevent concurrent check-then-consume
+ * races. If any bucket denies the request (or throws), tokens already taken
+ * from earlier buckets in this call are immediately refunded so a rejected
+ * request never drains sibling buckets. On success, callers can invoke the
+ * idempotent `release()` function to refund the reserved tokens (for example
+ * when authentication succeeds).
+ *
+ * @param buckets - Ordered list of buckets to reserve.
+ * @param options - Optional reservation behavior (such as `failOpen`).
+ * @returns Whether every bucket admitted the request, the max `retryAfter` in
+ *   seconds, the collected provider results, and an idempotent `release()`.
+ */
+export const reserveBuckets = async (
+  buckets: readonly RateLimitBucket[],
+  options?: ReserveBucketsOptions,
+): Promise<RateLimitReservation> => {
+  const failOpen = options?.failOpen ?? false
+  const noopRelease = async (): Promise<void> => undefined
+
+  if (buckets.length === 0) {
+    return { allowed: true, retryAfter: 0, results: [], release: noopRelease }
+  }
+
+  if (!hasProvider()) {
+    if (failOpen) {
+      return { allowed: true, retryAfter: 0, results: [], release: noopRelease }
+    }
+    // Delegate to getProvider() so the standard localized error is thrown.
+    getProvider()
+  }
+
+  const provider = getProvider()
+  const taken: Array<{ key: string; cost: number }> = []
+  const results: RateLimitResult[] = []
+  let retryAfter = 0
+  let denied = false
+
+  const releaseTaken = async (): Promise<void> => {
+    const toRefund = taken.splice(0)
+    if (toRefund.length === 0) return
+    await Promise.all(
+      toRefund.map((entry) =>
+        provider.refund(entry.key, entry.cost).catch((error: unknown) => {
+          logger.warn('[api-rate-limit] failed to refund reserved bucket token', {
+            key: entry.key,
+            error,
+          })
+        }),
+      ),
+    )
+  }
+
+  try {
+    for (const bucket of buckets) {
+      const cost = bucket.cost ?? 1
+      const consumeOptions: RateLimitConsumeOptions | undefined =
+        bucket.windowMs !== undefined || bucket.max !== undefined
+          ? {
+              ...(bucket.windowMs !== undefined ? { windowMs: bucket.windowMs } : {}),
+              ...(bucket.max !== undefined ? { max: bucket.max } : {}),
+            }
+          : undefined
+      const result =
+        consumeOptions !== undefined
+          ? await provider.consume(bucket.key, cost, consumeOptions)
+          : await provider.consume(bucket.key, cost)
+      results.push(result)
+      if (result.allowed) {
+        taken.push({ key: bucket.key, cost })
+      } else {
+        denied = true
+        retryAfter = Math.max(retryAfter, result.retryAfter ?? 1)
+      }
+    }
+  } catch (error) {
+    await releaseTaken()
+    if (failOpen) {
+      logger.warn('[api-rate-limit] provider error during reserveBuckets (failing open)', { error })
+      return { allowed: true, retryAfter: 0, results, release: noopRelease }
+    }
+    throw error
+  }
+
+  if (denied) {
+    await releaseTaken()
+    return { allowed: false, retryAfter, results, release: noopRelease }
+  }
+
+  return { allowed: true, retryAfter: 0, results, release: releaseTaken }
 }

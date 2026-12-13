@@ -235,7 +235,13 @@ export const getCheckoutSession = async (sessionId: string): Promise<CheckoutSes
       typeof session.subscription === 'string'
         ? session.subscription
         : (session.subscription as { id?: string } | null)?.id
-    return { id: session.id, url: session.url, subscription }
+    const rawUserRef =
+      typeof session.client_reference_id === 'string' && session.client_reference_id.trim()
+        ? session.client_reference_id.trim()
+        : typeof session.metadata?.userId === 'string' && session.metadata.userId.trim()
+          ? session.metadata.userId.trim()
+          : null
+    return { id: session.id, url: session.url, subscription, clientReferenceId: rawUserRef }
   } catch (error) {
     trackBondFailure({ bond: 'payments-stripe', operation: 'getCheckoutSession', error: error })
     logger.error(`Error retrieving Stripe checkout session:`, error)
@@ -330,6 +336,8 @@ export const verifyWebhookSignature = (
   const event = getClient().webhooks.constructEvent(payload, signature, webhookSecret)
   const data = event.data.object
   return {
+    id: event.id,
+    created: event.created,
     type: event.type,
     data: { object: isRecord(data) ? data : {} },
   }

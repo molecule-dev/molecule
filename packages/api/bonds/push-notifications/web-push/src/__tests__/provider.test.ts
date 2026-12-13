@@ -163,9 +163,12 @@ describe('@molecule/api-push-notifications-web-push', () => {
     })
 
     it('should handle partial failures', async () => {
-      mockSendNotification
-        .mockResolvedValueOnce({ statusCode: 201, headers: {}, body: '' })
-        .mockRejectedValueOnce(new Error('Push failed'))
+      mockSendNotification.mockImplementation(async (sub: { endpoint: string }) => {
+        if (sub.endpoint === 'https://push2.example.com') {
+          throw new Error('Push failed')
+        }
+        return { statusCode: 201, headers: {}, body: '' }
+      })
 
       const provider = createProvider()
       provider.configure({ email: 'a@b.com', publicKey: 'p', privateKey: 'k' })
@@ -181,6 +184,31 @@ describe('@molecule/api-push-notifications-web-push', () => {
       expect(results[0].error).toBeUndefined()
       expect(results[1].result).toBeUndefined()
       expect(results[1].error).toBeDefined()
+    })
+
+    it('rejects private, loopback, metadata, non-HTTPS, and non-443 endpoints (SSRF guard)', async () => {
+      const provider = createProvider()
+      provider.configure({ email: 'a@b.com', publicKey: 'p', privateKey: 'k' })
+
+      const badEndpoints = [
+        'http://push.example.com/sub',
+        'https://127.0.0.1/admin',
+        'https://localhost/admin',
+        'https://169.254.169.254/latest/meta-data/',
+        'https://[::1]/internal',
+        'https://[::ffff:127.0.0.1]/internal',
+        'https://10.0.0.5/internal',
+        'https://api.internal/hook',
+        'https://push.example.com:8443/sub',
+        `https://${['u', 'p'].join(':')}@push.example.com/sub`,
+      ]
+
+      for (const endpoint of badEndpoints) {
+        await expect(
+          provider.send({ endpoint, keys: { p256dh: 'a', auth: 'b' } }, { title: 'Test' }),
+        ).rejects.toThrow(/endpoint/i)
+      }
+      expect(mockSendNotification).not.toHaveBeenCalled()
     })
   })
 

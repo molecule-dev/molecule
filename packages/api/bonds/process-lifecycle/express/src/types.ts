@@ -143,6 +143,13 @@ export interface ExpressLifecycleOptions extends Omit<
   /** Mount `GET /health/live` and `GET /health/ready`. Defaults to `true`. */
   mountRoutes?: boolean
   /**
+   * Whether `GET /health/live` and `GET /health/ready` include `checks[].detail`
+   * strings in their JSON responses. Defaults to `false` when
+   * `NODE_ENV === 'production'` so raw database or dependency error messages are
+   * not exposed on public unauthenticated health endpoints, and `true` otherwise.
+   */
+  exposeCheckDetails?: boolean
+  /**
    * Deployment-specific headers on a readiness response that is already 503
    * because the process is draining. Never called for boot/check failures or
    * liveness. A proxy may hand this refused request to a serving instance.

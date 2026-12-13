@@ -632,12 +632,11 @@ export const logInOAuth = ({ name, tableName, schema = propsSchema }: types.Hand
         }
       }
 
-      // Create or update device — the typed accessor, and `createOrUpdate` resolves to
-      // the device id STRING (or null on failure), which is what `set()` needs.
-      const deviceId = await get<DeviceService>('device')?.createOrUpdate(
-        user.id,
-        body.deviceName || 'Unknown',
-      )
+      const device = get<DeviceService>('device')
+      const deviceName = body.deviceName || 'Unknown'
+      const deviceId = await (device?.createSession
+        ? device.createSession(user.id, deviceName)
+        : device?.createOrUpdate(user.id, deviceName))
 
       if (!deviceId) {
         return {

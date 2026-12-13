@@ -119,10 +119,16 @@ function decodeVapidClaims(authorization: string | undefined): Record<string, un
 
 beforeAll(async () => {
   // The provider must see ONLY what each test passes explicitly.
-  for (const key of ['VAPID_EMAIL', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY']) {
+  for (const key of [
+    'VAPID_EMAIL',
+    'VAPID_PUBLIC_KEY',
+    'VAPID_PRIVATE_KEY',
+    'WEB_PUSH_ALLOW_PRIVATE_ENDPOINTS',
+  ]) {
     savedEnv[key] = process.env[key]
     delete process.env[key]
   }
+  process.env.WEB_PUSH_ALLOW_PRIVATE_ENDPOINTS = 'true'
   // web-push hard-codes https.request with no way to inject a CA through the
   // provider API — accept the self-signed TEST receiver for this process.
   savedTlsReject = process.env.NODE_TLS_REJECT_UNAUTHORIZED

@@ -203,17 +203,28 @@ describe('Stripe Bond Adapter', () => {
         autoRenews: true,
         data: {
           customerId: 'cus_customer1',
+          subscriptionId: 'sub_abc123',
           viaCheckoutSession: false,
         },
       })
     })
 
-    it('flags viaCheckoutSession=true when resolving a cs_ checkout session', async () => {
+    it('flags viaCheckoutSession=true and carries sessionUserId when resolving a cs_ checkout session', async () => {
+      mockGetCheckoutSession.mockResolvedValueOnce({
+        id: 'cs_test_session',
+        url: null,
+        subscription: 'sub_abc123',
+        clientReferenceId: 'user-owner-1',
+      })
       const { paymentProvider } = await import('../bondAdapter.js')
 
       const result = await paymentProvider.verifySubscription!('cs_test_session')
 
-      expect((result!.data as { viaCheckoutSession?: boolean }).viaCheckoutSession).toBe(true)
+      expect(result!.data).toMatchObject({
+        subscriptionId: 'sub_abc123',
+        viaCheckoutSession: true,
+        sessionUserId: 'user-owner-1',
+      })
     })
 
     it('returns null when the subscription is not active (past_due/canceled)', async () => {
@@ -333,7 +344,11 @@ describe('Stripe Bond Adapter', () => {
 
       const result = await paymentProvider.verifySubscription!('sub_abc123')
 
-      expect(result!.data).toEqual({ customerId: 'cus_specific_id', viaCheckoutSession: false })
+      expect(result!.data).toEqual({
+        customerId: 'cus_specific_id',
+        subscriptionId: 'sub_abc123',
+        viaCheckoutSession: false,
+      })
     })
 
     it('should set customerId to undefined when rawData.customer is not a string', async () => {
@@ -352,7 +367,11 @@ describe('Stripe Bond Adapter', () => {
 
       const result = await paymentProvider.verifySubscription!('sub_abc123')
 
-      expect(result!.data).toEqual({ customerId: undefined, viaCheckoutSession: false })
+      expect(result!.data).toEqual({
+        customerId: undefined,
+        subscriptionId: 'sub_abc123',
+        viaCheckoutSession: false,
+      })
     })
   })
 

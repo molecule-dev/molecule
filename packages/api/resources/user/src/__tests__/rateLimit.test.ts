@@ -49,7 +49,12 @@ import type {
   MoleculeResponse,
 } from '@molecule/api-resource'
 
-import { emailAccountKey, loginAccountKey, rateLimit } from '../authorizers/rateLimit.js'
+import {
+  emailAccountKey,
+  loginAccountKey,
+  rateLimit,
+  rateLimitAuth,
+} from '../authorizers/rateLimit.js'
 
 interface TestRes extends MoleculeResponse {
   statusCode?: number
@@ -257,6 +262,53 @@ describe('rateLimit authorizer (default auth brute-force protection)', () => {
       'auth:auth:acct:alice@example.com',
       1,
       expect.objectContaining({ max: 10 }),
+    )
+  })
+
+  it('buckets authenticated self-scoped routes without :id by res.locals.session.userId', async () => {
+    installFakeProvider()
+    const next = vi.fn()
+    const { res } = makeRes()
+    ;(res as unknown as { locals: Record<string, unknown> }).locals = {
+      session: { userId: 'user-self-42' },
+    }
+    await rateLimitAuth(
+      {
+        ip: '203.0.113.20',
+        params: {},
+        headers: {},
+        query: {},
+        body: { code: '123456' },
+      } as unknown as MoleculeRequest,
+      res,
+      next,
+    )
+    expect(passed(next)).toBe(true)
+    expect(mockConsume).toHaveBeenCalledWith(
+      'auth:credential-change:acct:user-self-42',
+      1,
+      expect.objectContaining({ max: 10 }),
+    )
+  })
+
+  it('normalizes IPv6 addresses to /64 prefixes so interface-ID rotation cannot bypass IP limits', async () => {
+    installFakeProvider()
+    const handler = rateLimit({ scope: 'auth', accountFrom: [loginAccountKey] })
+
+    await run(handler, { ip: '2001:db8:abcd:0012::1', body: {} })
+    await run(handler, { ip: '2001:db8:abcd:12:ffff:eeee:dddd:cccc', body: {} })
+
+    expect(mockConsume).toHaveBeenNthCalledWith(
+      1,
+      'auth:auth:ip:2001:0db8:abcd:0012::/64',
+      1,
+      expect.anything(),
+    )
+    expect(mockConsume).toHaveBeenNthCalledWith(
+      2,
+      'auth:auth:ip:2001:0db8:abcd:0012::/64',
+      1,
+      expect.anything(),
     )
   })
 })

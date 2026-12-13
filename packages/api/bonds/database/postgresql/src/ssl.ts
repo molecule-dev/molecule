@@ -33,13 +33,20 @@ import { getLogger } from '@molecule/api-bond'
  * @returns `true` if the URL points to a local or explicitly no-SSL database.
  */
 export function isLocalUrl(url: string): boolean {
-  return (
-    url.includes('sslmode=disable') ||
-    url.includes('localhost') ||
-    url.includes('127.0.0.1') ||
-    url.startsWith('postgres:///') ||
-    url.startsWith('postgresql:///')
-  )
+  if (url.startsWith('postgres:///') || url.startsWith('postgresql:///')) {
+    return true
+  }
+  try {
+    const parsed = new URL(url)
+    if (parsed.searchParams.get('sslmode') === 'disable') {
+      return true
+    }
+    const host = parsed.hostname.toLowerCase()
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]'
+  } catch (_error) {
+    // Malformed URLs never qualify as local/no-SSL; fail closed so TLS verification stays on.
+    return false
+  }
 }
 
 /**

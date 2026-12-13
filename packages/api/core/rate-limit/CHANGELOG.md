@@ -1,5 +1,11 @@
 # @molecule/api-rate-limit
 
+## 1.2.0
+
+### Minor Changes
+
+- Add atomic multi-bucket `reserveBuckets()` helper and customizable `key`, `buckets`, `buildError`, and `failOpen` middleware options.
+
 ## 1.1.1
 
 ### Patch Changes

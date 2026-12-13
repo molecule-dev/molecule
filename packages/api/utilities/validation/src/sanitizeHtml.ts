@@ -33,10 +33,14 @@ const VOID_ELEMENTS = new Set([
   'wbr',
 ])
 
+/** Safe raster image `data:` URI pattern (explicitly excludes `image/svg+xml` and non-image payloads). */
+const SAFE_DATA_IMAGE_RE = /^data:image\/(?:png|jpe?g|gif|webp|avif);base64,[a-z0-9+/=\s]+$/i
+
 /** Attributes whose values are interpreted as URLs and must pass scheme checks. */
 const URL_ATTRIBUTES = new Set([
   'href',
   'src',
+  'srcset',
   'cite',
   'poster',
   'action',
@@ -101,8 +105,21 @@ export interface HtmlSanitizePolicy {
    */
   allowedSchemes?: readonly string[]
   /**
+   * Optional per-tag URL scheme allowlists overriding `allowedSchemes` for that
+   * tag (for example `{ img: ['https:', 'http:', 'cid:'] }` so `cid:` is
+   * allowed on images without allowing it on `<a href>`).
+   */
+  allowedSchemesByTag?: Readonly<Record<string, readonly string[]>>
+  /**
+   * When `true`, allows safe base64 raster `data:image/*` URLs (`png`, `jpeg`,
+   * `gif`, `webp`, `avif`) ONLY on `<img src>` (explicitly rejecting
+   * `data:image/svg+xml`, `data:text/html`, and `data:` on links or other tags).
+   * Defaults to `false`.
+   */
+  allowSafeDataImages?: boolean
+  /**
    * Whether relative URLs (such as `/path`, `./file`, `#section`) are allowed.
-   * Protocol-relative URLs (`//example.com`) are rejected unless explicitly permitted.
+   * Protocol-relative URLs (`//example.com`, `/\example.com`) are rejected.
    * Defaults to `true`.
    */
   allowRelativeUrls?: boolean
@@ -123,6 +140,8 @@ interface ResolvedPolicy {
   allowedAttributes: Map<string, Set<string>>
   globalAttributes: Set<string>
   allowedSchemes: Set<string>
+  allowedSchemesByTag: Map<string, Set<string>>
+  allowSafeDataImages: boolean
   allowRelativeUrls: boolean
   dropContentTags: Set<string>
   forceRelOnBlankTarget: boolean
@@ -134,7 +153,10 @@ const DEFAULT_SCHEMES: readonly string[] = ['http:', 'https:', 'mailto:', 'tel:'
  * Built-in named sanitization policies.
  */
 export const HTML_SANITIZE_POLICIES: Readonly<
-  Record<HtmlSanitizePolicyName, Required<Omit<HtmlSanitizePolicy, 'extends'>>>
+  Record<
+    HtmlSanitizePolicyName,
+    Required<Omit<HtmlSanitizePolicy, 'extends' | 'allowedSchemesByTag' | 'allowSafeDataImages'>>
+  >
 > = {
   'rich-text': {
     allowedTags: [
@@ -266,12 +288,21 @@ function resolvePolicy(policy: HtmlSanitizePolicyName | HtmlSanitizePolicy): Res
     }
   }
 
-  const allowedSchemes = new Set(
-    (overrides.allowedSchemes ?? base.allowedSchemes).map((s) => {
-      const lower = s.trim().toLowerCase()
-      return lower.endsWith(':') ? lower : `${lower}:`
-    }),
-  )
+  const normalizeSchemes = (schemes: readonly string[]): Set<string> =>
+    new Set(
+      schemes.map((s) => {
+        const lower = s.trim().toLowerCase()
+        return lower.endsWith(':') ? lower : `${lower}:`
+      }),
+    )
+
+  const allowedSchemes = normalizeSchemes(overrides.allowedSchemes ?? base.allowedSchemes)
+  const allowedSchemesByTag = new Map<string, Set<string>>()
+  if (overrides.allowedSchemesByTag) {
+    for (const [tag, schemes] of Object.entries(overrides.allowedSchemesByTag)) {
+      allowedSchemesByTag.set(tag.toLowerCase(), normalizeSchemes(schemes))
+    }
+  }
 
   const dropContentTags = new Set(
     (overrides.dropContentTags ?? base.dropContentTags).map((t) => t.toLowerCase()),
@@ -282,6 +313,8 @@ function resolvePolicy(policy: HtmlSanitizePolicyName | HtmlSanitizePolicy): Res
     allowedAttributes,
     globalAttributes,
     allowedSchemes,
+    allowedSchemesByTag,
+    allowSafeDataImages: overrides.allowSafeDataImages ?? false,
     allowRelativeUrls: overrides.allowRelativeUrls ?? base.allowRelativeUrls,
     dropContentTags,
     forceRelOnBlankTarget: overrides.forceRelOnBlankTarget ?? base.forceRelOnBlankTarget,
@@ -319,7 +352,7 @@ function escapeAttribute(value: string): string {
  * @param policy - Resolved sanitization policy.
  * @returns `true` if the URL is safe to retain.
  */
-function isSafeUrl(raw: string, policy: ResolvedPolicy): boolean {
+function isSafeUrl(raw: string, tag: string, attrName: string, policy: ResolvedPolicy): boolean {
   const trimmed = raw.trim()
   if (!trimmed) return false
 
@@ -335,16 +368,96 @@ function isSafeUrl(raw: string, policy: ResolvedPolicy): boolean {
 
   if (!normalized) return false
 
-  // Reject protocol-relative URLs (//evil.com) to prevent unexpected cross-origin loads.
-  if (normalized.startsWith('//')) return false
+  // Reject protocol-relative URLs (//evil.com, /\evil.com, \\evil.com) to prevent cross-origin loads.
+  if (/^[/\\]{2}/.test(normalized)) return false
 
   const schemeMatch = /^([a-zA-Z][a-zA-Z0-9+.-]*:)/.exec(normalized)
   if (schemeMatch) {
-    return policy.allowedSchemes.has(schemeMatch[1].toLowerCase())
+    const scheme = schemeMatch[1].toLowerCase()
+    if (
+      scheme === 'data:' &&
+      policy.allowSafeDataImages &&
+      tag === 'img' &&
+      attrName === 'src' &&
+      SAFE_DATA_IMAGE_RE.test(normalized)
+    ) {
+      return true
+    }
+    const tagSchemes = policy.allowedSchemesByTag.get(tag) ?? policy.allowedSchemes
+    return tagSchemes.has(scheme)
   }
 
   // No scheme: relative path, query, or fragment.
   return policy.allowRelativeUrls
+}
+
+/**
+ * Validates every candidate URL inside a `srcset` attribute value.
+ *
+ * @param raw - Raw `srcset` attribute value.
+ * @param tag - Lowercased element tag name.
+ * @param policy - Resolved sanitization policy.
+ * @returns `true` only when every candidate URL passes scheme checks.
+ */
+function isSafeSrcset(raw: string, tag: string, policy: ResolvedPolicy): boolean {
+  const candidates = raw
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+  if (candidates.length === 0) return false
+  return candidates.every((entry) => {
+    const urlPart = entry.split(/\s+/)[0] ?? ''
+    return isSafeUrl(urlPart, tag, 'src', policy)
+  })
+}
+
+/**
+ * Sanitizes an inline `style` attribute value when a policy explicitly allows
+ * `style`, keeping only safe CSS declarations and rejecting `url()`,
+ * `image-set()`, `@import`, `expression()`, `behavior`, `-moz-binding`,
+ * CSS backslash escapes, and overlay-hijacking `position: fixed`/`sticky` or
+ * `z-index` declarations.
+ *
+ * @param raw - Raw inline CSS style text.
+ * @returns Sanitized CSS declaration list, or `''` when nothing safe remains.
+ */
+function sanitizeInlineStyle(raw: string): string {
+  const safe: string[] = []
+  // Strip CSS comments up front so comment-splitting cannot hide `url(` or `fixed`.
+  const uncommented = raw.replace(/\/\*[\s\S]*?\*\//g, '')
+  for (const part of uncommented.split(';')) {
+    const trimmed = part.trim()
+    if (!trimmed) continue
+    const colon = trimmed.indexOf(':')
+    if (colon <= 0) continue
+    const prop = trimmed.slice(0, colon).trim().toLowerCase()
+    const val = trimmed.slice(colon + 1).trim()
+    if (!prop || !val) continue
+    if (!/^[a-z-]+$/.test(prop)) continue
+    // Reject overlay/clickjacking/binding properties outright.
+    if (
+      prop === 'behavior' ||
+      prop === '-moz-binding' ||
+      prop === 'z-index' ||
+      prop === 'content'
+    ) {
+      continue
+    }
+    // Reject backslash CSS escapes (which hide `url(` as `\75rl(`), external fetches, and legacy script expressions.
+    if (
+      val.includes('\\') ||
+      /(?:url|image-set|-webkit-image-set|expression|javascript|vbscript|data\s*:|@import|attr)\s*\(?/i.test(
+        val,
+      )
+    ) {
+      continue
+    }
+    if (prop === 'position' && /\b(?:fixed|sticky)\b/i.test(val)) {
+      continue
+    }
+    safe.push(`${prop}: ${val}`)
+  }
+  return safe.join('; ')
 }
 
 /**
@@ -419,7 +532,21 @@ function serializeNodes(
       if (!permitted) continue
 
       if (URL_ATTRIBUTES.has(name)) {
-        if (!isSafeUrl(attr.value, policy)) continue
+        const trimmedUrl = attr.value.trim()
+        const safe =
+          name === 'srcset'
+            ? isSafeSrcset(trimmedUrl, tag, policy)
+            : isSafeUrl(trimmedUrl, tag, name, policy)
+        if (!safe) continue
+        serializedAttrs.push([name, trimmedUrl])
+        continue
+      }
+
+      if (name === 'style') {
+        const cleanedStyle = sanitizeInlineStyle(attr.value)
+        if (!cleanedStyle) continue
+        serializedAttrs.push([name, cleanedStyle])
+        continue
       }
 
       if (tag === 'a' && name === 'target') {

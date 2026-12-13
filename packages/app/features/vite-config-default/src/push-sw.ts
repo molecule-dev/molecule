@@ -107,18 +107,27 @@ export function createPushSwSource(options: PushServiceWorkerOptions = {}): stri
   }
 
   /**
-   * Ensure notification click targets are safe relative paths or http(s) URLs
-   * (never javascript:, data:, or protocol-relative //host URLs).
+   * Ensure notification click targets stay same-origin (never external
+   * open-redirects, javascript:, data:, protocol-relative //host, or
+   * control-character smuggling like /\\t/evil.example).
    */
   var sanitizeNotificationHref = function (raw) {
     if (typeof raw !== 'string') return '/'
+    if (/[\\u0000-\\u001f\\u007f\\\\]/.test(raw)) return '/'
     var trimmed = raw.trim()
     if (!trimmed) return '/'
-    if (trimmed.charAt(0) === '/' && trimmed.charAt(1) !== '/' && trimmed.charAt(1) !== '\\\\') {
-      return trimmed
+    var baseOrigin =
+      self.location && typeof self.location.origin === 'string' && self.location.origin !== 'null'
+        ? self.location.origin
+        : 'https://molecule.invalid'
+    try {
+      var parsed = new URL(trimmed, baseOrigin)
+      if (parsed.origin !== baseOrigin) return '/'
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '/'
+      return parsed.pathname + parsed.search + parsed.hash
+    } catch (_error) {
+      return '/'
     }
-    if (/^https?:\\/\\//i.test(trimmed)) return trimmed
-    return '/'
   }
 
   self.addEventListener('push', function (event) {

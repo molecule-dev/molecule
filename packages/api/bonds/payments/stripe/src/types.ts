@@ -19,6 +19,12 @@ export interface CheckoutSessionResult {
   url: string | null
   /** The Stripe Subscription ID created by the checkout session, if available. */
   subscription?: string
+  /**
+   * The owning application user ID carried by the Checkout Session
+   * (`client_reference_id` or `metadata.userId`), used to bind checkout
+   * verification strictly to the user who initiated checkout.
+   */
+  clientReferenceId?: string | null
 }
 
 /**
@@ -83,6 +89,10 @@ export interface SubscriptionUpdateParams {
  * Result of verifying a webhook event.
  */
 export interface WebhookEventResult {
+  /** Stripe event ID (`evt_...`) for webhook deduplication / idempotency. */
+  id?: string
+  /** Stripe event creation timestamp (Unix seconds) for out-of-order replay guards. */
+  created?: number
   type: string
   data: { object: Record<string, unknown> }
 }

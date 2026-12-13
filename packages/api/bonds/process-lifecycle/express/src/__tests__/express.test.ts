@@ -85,6 +85,46 @@ describe('lifecycle health routes', () => {
     expect(await ready.json()).toMatchObject({ status: 'not_ready', state: 'ready' })
   })
 
+  it('omits raw check error details when exposeCheckDetails is false (and by default in production)', async () => {
+    const app = express()
+    const provider = createProcessLifecycleProvider({ consecutiveReadyPasses: 1 })
+    provider.registerReadinessCheck({
+      name: 'db',
+      check: () => {
+        throw new Error('password authentication failed for user "prod_secret"')
+      },
+    })
+    provider.markReady()
+    mountLifecycleRoutes(app, provider, { exposeCheckDetails: false })
+
+    const server = app.listen(0)
+    openServers.push(server)
+    await once(server, 'listening')
+
+    const res = await fetch(`http://127.0.0.1:${portOf(server)}/health/ready`)
+    expect(res.status).toBe(503)
+    const body = (await res.json()) as { checks: Array<Record<string, unknown>> }
+    expect(body.checks[0]).toMatchObject({ name: 'db', ok: false, critical: true })
+    expect(body.checks[0]).not.toHaveProperty('detail')
+    expect(JSON.stringify(body)).not.toContain('prod_secret')
+
+    // Verify production default omits detail without explicit option
+    const prevEnv = process.env.NODE_ENV
+    process.env.NODE_ENV = 'production'
+    try {
+      const prodApp = express()
+      mountLifecycleRoutes(prodApp, provider)
+      const prodServer = prodApp.listen(0)
+      openServers.push(prodServer)
+      await once(prodServer, 'listening')
+      const prodRes = await fetch(`http://127.0.0.1:${portOf(prodServer)}/health/ready`)
+      const prodBody = (await prodRes.json()) as { checks: Array<Record<string, unknown>> }
+      expect(prodBody.checks[0]).not.toHaveProperty('detail')
+    } finally {
+      process.env.NODE_ENV = prevEnv
+    }
+  })
+
   it('flips /health/ready to 503 while draining, keeps /health/live at 200, and sends Connection: close', async () => {
     const app = express()
     const lifecycle = installExpressLifecycle({

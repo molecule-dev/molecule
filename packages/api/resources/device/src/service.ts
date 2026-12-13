@@ -61,6 +61,31 @@ export const deviceService: DeviceService = {
     }
   },
 
+  async createSession(userId: string, deviceName: string): Promise<string | null> {
+    try {
+      const deviceId = randomUUID()
+      const now = new Date().toISOString()
+
+      await create(tableName, {
+        id: deviceId,
+        createdAt: now,
+        updatedAt: now,
+        userId,
+        name: deviceName,
+      })
+
+      analytics
+        .track({ name: 'device.registered', userId, properties: { deviceId } })
+        .catch((error) => {
+          logger.debug('device.registered analytics track failed', { error, userId, deviceId })
+        })
+      return deviceId
+    } catch (error) {
+      logger.error(error)
+      return null
+    }
+  },
+
   async updateLastSeen(deviceId: string): Promise<void> {
     try {
       await updateById(tableName, deviceId, { updatedAt: new Date().toISOString() })

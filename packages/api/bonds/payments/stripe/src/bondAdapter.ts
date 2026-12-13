@@ -102,6 +102,7 @@ export const paymentProvider: PaymentProvider = {
 
       // If this is a Checkout Session ID (from post-checkout redirect), resolve to subscription
       let resolvedSubscriptionId = subscriptionId
+      let sessionUserId: string | null | undefined
       if (viaCheckoutSession) {
         const session = await getCheckoutSession(subscriptionId)
         if (!session.subscription) {
@@ -109,6 +110,7 @@ export const paymentProvider: PaymentProvider = {
           return null
         }
         resolvedSubscriptionId = session.subscription
+        sessionUserId = session.clientReferenceId ?? null
       }
 
       const subscription = await getSubscription(resolvedSubscriptionId)
@@ -160,7 +162,9 @@ export const paymentProvider: PaymentProvider = {
             typeof (normalized.rawData as Record<string, unknown>)?.customer === 'string'
               ? (normalized.rawData as Record<string, unknown>).customer
               : undefined,
+          subscriptionId: normalized.subscriptionId,
           viaCheckoutSession,
+          ...(viaCheckoutSession ? { sessionUserId } : {}),
         },
       }
     } catch (error) {
@@ -314,7 +318,12 @@ export const paymentProvider: PaymentProvider = {
       // Try to find an existing Stripe subscription for this user.
       if (records) {
         const payment = await records.findByUserId(params.userId, 'stripe')
-        const subscriptionId = (payment?.data as Record<string, unknown>)?.subscriptionId as string
+        const subscriptionId =
+          ((payment?.data as Record<string, unknown> | undefined)?.subscriptionId as
+            string | undefined) ??
+          (typeof payment?.transactionId === 'string' && payment.transactionId.startsWith('sub_')
+            ? payment.transactionId
+            : undefined)
 
         if (subscriptionId) {
           // Existing subscription found — update it with the new price.
@@ -509,7 +518,12 @@ export const paymentProvider: PaymentProvider = {
       if (!records) return false
 
       const payment = await records.findByUserId(params.userId, 'stripe')
-      const subscriptionId = (payment?.data as Record<string, unknown>)?.subscriptionId as string
+      const subscriptionId =
+        ((payment?.data as Record<string, unknown> | undefined)?.subscriptionId as
+          string | undefined) ??
+        (typeof payment?.transactionId === 'string' && payment.transactionId.startsWith('sub_')
+          ? payment.transactionId
+          : undefined)
 
       if (!subscriptionId) return false
 

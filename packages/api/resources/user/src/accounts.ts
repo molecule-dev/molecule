@@ -300,10 +300,11 @@ export async function issueSession(
   options?: { deviceName?: string },
 ): Promise<string> {
   const { req, res } = context
-  const deviceId = await get<DeviceService>('device')?.createOrUpdate(
-    userId,
-    options?.deviceName || 'Unknown',
-  )
+  const device = get<DeviceService>('device')
+  const name = options?.deviceName || 'Unknown'
+  const deviceId = await (device?.createSession
+    ? device.createSession(userId, name)
+    : device?.createOrUpdate(userId, name))
   if (!deviceId)
     throw new Error(
       'issueSession: the session device could not be created (is the device service bonded?)',

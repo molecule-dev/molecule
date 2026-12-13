@@ -5,7 +5,7 @@
  * @module
  */
 
-import { existsSync, mkdirSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 import Database from 'better-sqlite3'
@@ -72,9 +72,16 @@ export function openDatabase(path: string, fromEnvironment: boolean): OpenedData
   const isPrivate = isPrivateDatabasePath(path)
   if (!isPrivate) {
     const dir = dirname(path)
-    if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true, mode: 0o700 })
   }
   const db = new Database(path)
+  if (!isPrivate && process.platform !== 'win32') {
+    try {
+      chmodSync(path, 0o600)
+    } catch (_error) {
+      // Best-effort: restricted/read-only filesystems may disallow chmod.
+    }
+  }
   applyDefaultPragmas(db, isPrivate)
   const close = (): void => {
     db.close()

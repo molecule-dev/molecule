@@ -61,6 +61,7 @@ const makeReq = (overrides: Record<string, unknown> = {}): MoleculeRequest =>
 const wire = (opts: {
   verifiedCustomerId?: string
   viaCheckoutSession?: boolean
+  sessionUserId?: string | null
   storedCustomerId?: string | null
 }) => {
   const provider = {
@@ -71,7 +72,11 @@ const wire = (opts: {
       transactionId: 'sub_abc',
       expiresAt: new Date(4070908800000).toISOString(),
       autoRenews: true,
-      data: { customerId: opts.verifiedCustomerId, viaCheckoutSession: !!opts.viaCheckoutSession },
+      data: {
+        customerId: opts.verifiedCustomerId,
+        viaCheckoutSession: !!opts.viaCheckoutSession,
+        ...('sessionUserId' in opts ? { sessionUserId: opts.sessionUserId } : {}),
+      },
     }),
   }
   const plans = {
@@ -332,7 +337,12 @@ describe('verifyPayment — Stripe subscription ownership binding (M3-2)', () =>
   })
 
   it('allows a first-time grant through the per-user checkout-session redirect', async () => {
-    wire({ verifiedCustomerId: 'cus_me', viaCheckoutSession: true, storedCustomerId: null })
+    wire({
+      verifiedCustomerId: 'cus_me',
+      viaCheckoutSession: true,
+      sessionUserId: 'me',
+      storedCustomerId: null,
+    })
 
     const req = makeReq({
       params: { id: 'me', provider: 'stripe' },
@@ -345,6 +355,39 @@ describe('verifyPayment — Stripe subscription ownership binding (M3-2)', () =>
     expect(mockUpdateFn).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'me', props: expect.objectContaining({ planKey: 'premium' }) }),
     )
+  })
+
+  it('REGRESSION: rejects a fresh checkout session whose sessionUserId belongs to another user or is null', async () => {
+    wire({
+      verifiedCustomerId: 'cus_victim',
+      viaCheckoutSession: true,
+      sessionUserId: 'victim',
+      storedCustomerId: null,
+    })
+
+    const stolen = await handler(
+      makeReq({
+        params: { id: 'attacker', provider: 'stripe' },
+        body: { subscriptionId: 'cs_victim_session' },
+      }),
+    )
+    expect(stolen?.statusCode).toBe(403)
+    expect(mockUpdateFn).not.toHaveBeenCalled()
+
+    wire({
+      verifiedCustomerId: 'cus_victim',
+      viaCheckoutSession: true,
+      sessionUserId: null,
+      storedCustomerId: null,
+    })
+    const unbound = await handler(
+      makeReq({
+        params: { id: 'attacker', provider: 'stripe' },
+        body: { subscriptionId: 'cs_unbound_session' },
+      }),
+    )
+    expect(unbound?.statusCode).toBe(403)
+    expect(mockUpdateFn).not.toHaveBeenCalled()
   })
 
   it('allows a returning user whose stored customer matches the verified subscription', async () => {

@@ -63,4 +63,39 @@ describe('push subscription schemas', () => {
       expect(pushSubscriptionSchema.safeParse(value).success, JSON.stringify(value)).toBe(false)
     }
   })
+
+  it('rejects private, loopback, metadata, non-HTTPS, and non-443 Web Push endpoints (SSRF guard)', () => {
+    for (const endpoint of [
+      'http://push.example.com/x',
+      'https://127.0.0.1/x',
+      'https://localhost/x',
+      'https://169.254.169.254/latest/meta-data/',
+      'https://10.0.0.1/x',
+      'https://172.16.0.1/x',
+      'https://192.168.1.1/x',
+      'https://100.64.0.1/x',
+      'https://[::1]/x',
+      'https://[::ffff:127.0.0.1]/x',
+      'https://metadata.google.internal/x',
+      'https://printer.local/x',
+      `https://${['u', 'p'].join(':')}@push.example.com/x`,
+      'https://push.example.com:8443/x',
+      'ftp://push.example.com/x',
+      'not-a-url',
+    ]) {
+      const candidate = { endpoint, keys: { p256dh: 'a', auth: 'b' } }
+      expect(webPushSubscriptionSchema.safeParse(candidate).success, endpoint).toBe(false)
+      expect(pushSubscriptionSchema.safeParse(candidate).success, endpoint).toBe(false)
+    }
+
+    for (const endpoint of [
+      'https://fcm.googleapis.com/fcm/send/abc',
+      'https://updates.push.services.mozilla.com/wpush/v2/abc',
+      'https://web.push.apple.com/Q1234',
+      'https://push.example.com:443/sub',
+    ]) {
+      const candidate = { endpoint, keys: { p256dh: 'a', auth: 'b' } }
+      expect(webPushSubscriptionSchema.safeParse(candidate).success, endpoint).toBe(true)
+    }
+  })
 })

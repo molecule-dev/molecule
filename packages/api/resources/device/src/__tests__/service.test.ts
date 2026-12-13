@@ -136,6 +136,19 @@ describe('createOrUpdate', () => {
   })
 })
 
+describe('createSession', () => {
+  it('always creates a fresh deviceId even when the user already has a device with the same name', async () => {
+    mockCreate.mockResolvedValue({ data: {} })
+    const first = await deviceService.createSession!('user-1', 'Chrome on macOS')
+    const second = await deviceService.createSession!('user-1', 'Chrome on macOS')
+    expect(first).toMatch(/^[a-f0-9-]{36}$/)
+    expect(second).toMatch(/^[a-f0-9-]{36}$/)
+    expect(first).not.toBe(second)
+    expect(mockFindOne).not.toHaveBeenCalled()
+    expect(mockCreate).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('updateLastSeen', () => {
   it('updates updatedAt for the device id', async () => {
     mockUpdateById.mockResolvedValue({ data: {} })

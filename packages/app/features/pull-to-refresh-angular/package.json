@@ -1,0 +1,76 @@
+{
+  "name": "@molecule/app-pull-to-refresh-angular",
+  "version": "1.0.0",
+  "description": "Pull-to-refresh gesture controller and Angular component for molecule.dev.",
+  "homepage": "https://www.molecule.dev/packages/app-pull-to-refresh-angular",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "ngc",
+    "dev": "ngc --watch",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "keywords": [
+    "molecule",
+    "pull-to-refresh",
+    "gesture",
+    "touch",
+    "angular"
+  ],
+  "author": "Molecule Dev, Inc. (https://molecule.dev)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/app/features/pull-to-refresh-angular"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "bugs": {
+    "url": "https://github.com/molecule-dev/molecule/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@angular/common": "^22.0.0",
+    "@angular/core": "^22.0.0",
+    "@angular/platform-browser": "^22.0.0",
+    "@molecule/app-angular": "^3.5.0 || ^4.0.0",
+    "@molecule/app-ui": "^1.19.0",
+    "@molecule/app-ui-angular": "^1.1.0"
+  },
+  "devDependencies": {
+    "@angular/common": "22.2.3",
+    "@angular/compiler": "22.2.3",
+    "@angular/compiler-cli": "22.2.3",
+    "@angular/core": "22.2.3",
+    "@angular/platform-browser": "22.2.3",
+    "@molecule/app-angular": "4.0.2",
+    "@molecule/app-framework-conformance": "0.0.0",
+    "@molecule/app-i18n": "1.4.1",
+    "@molecule/app-icons": "1.0.5",
+    "@molecule/app-ui": "1.19.0",
+    "@molecule/app-ui-angular": "1.13.8",
+    "@molecule/app-ui-tailwind": "1.7.0",
+    "@types/node": "26.6.5",
+    "jsdom": "31.0.1",
+    "rxjs": "7.8.2",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12",
+    "zone.js": "0.16.3"
+  }
+}

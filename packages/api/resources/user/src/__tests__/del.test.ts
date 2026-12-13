@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { MoleculeRequest } from '@molecule/api-resource'
+import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 const { mockDeleteById, mockGet, mockTrack, mockInvalidateDevices } = vi.hoisted(() => ({
   mockDeleteById: vi.fn(),
@@ -28,6 +28,8 @@ vi.mock('@molecule/api-i18n', async (importOriginal) => ({
   t: (key: string) => key,
 }))
 vi.mock('../authorization.js', () => ({
+  getAuthCookieName: (base: string) => base,
+  getAuthCookieOptions: () => ({ httpOnly: true, path: '/', sameSite: 'lax' }),
   invalidateAllDeviceExistsCache: mockInvalidateDevices,
 }))
 
@@ -104,5 +106,20 @@ describe('del handler', () => {
     expect(result.statusCode).toBe(200)
     expect(mockInvalidateDevices).toHaveBeenCalledTimes(1)
     expect(deletePayments).toHaveBeenCalledWith('u1')
+  })
+
+  it('clears auth cookies and strips any refreshed Authorization header on delete', async () => {
+    mockDeleteById.mockResolvedValue({ affected: 1 })
+    const clearCookie = vi.fn()
+    const removeHeader = vi.fn()
+    const res = { clearCookie, removeHeader } as unknown as MoleculeResponse
+
+    const result = await del(resource)(req, res)
+
+    expect(result.statusCode).toBe(200)
+    expect(clearCookie).toHaveBeenCalledWith('token', expect.objectContaining({ path: '/' }))
+    expect(clearCookie).toHaveBeenCalledWith('sessionId', expect.objectContaining({ path: '/' }))
+    expect(clearCookie).toHaveBeenCalledWith('mol_auth', expect.objectContaining({ path: '/' }))
+    expect(removeHeader).toHaveBeenCalledWith('Authorization')
   })
 })

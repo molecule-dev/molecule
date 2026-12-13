@@ -1,5 +1,11 @@
 # @molecule/api-process-lifecycle-express
 
+## 1.4.0
+
+### Minor Changes
+
+- Harden authentication sessions, payment verification ownership, Web Push SSRF checks, health probe detail redaction, rate-limit scope isolation, SQLite permissions, PostgreSQL SSL URL detection, and push service-worker redirect sanitization.
+
 ## 1.3.5
 
 ### Patch Changes

@@ -12,6 +12,9 @@
 // Side-effect import: registers this bond's secret definitions so the
 // runtime registry is populated even when provider.js is imported directly
 // (not through the package barrel).
+import { lookup } from 'node:dns/promises'
+import { isIP } from 'node:net'
+
 import './secrets.js'
 import webPush from 'web-push'
 
@@ -32,6 +35,112 @@ import type {
  */
 const logger = getLogger()
 
+const isPrivateOrReservedIp = (ip: string): boolean => {
+  const bare = ip.startsWith('[') && ip.endsWith(']') ? ip.slice(1, -1) : ip
+  const lower = bare.toLowerCase()
+  const kind = isIP(lower)
+  if (kind === 4) {
+    const parts = lower.split('.').map(Number)
+    if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+      return true
+    }
+    const [a, b] = parts
+    return (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 198 && (b === 18 || b === 19)) ||
+      a >= 224
+    )
+  }
+  if (kind === 6) {
+    if (lower === '::' || lower === '::1') return true
+    if (lower.startsWith('::ffff:')) {
+      const mapped = lower.slice('::ffff:'.length)
+      if (isIP(mapped) === 4) return isPrivateOrReservedIp(mapped)
+      const hexParts = mapped.split(':')
+      if (hexParts.length === 2) {
+        const hi = Number.parseInt(hexParts[0], 16)
+        const lo = Number.parseInt(hexParts[1], 16)
+        if (Number.isFinite(hi) && Number.isFinite(lo)) {
+          return isPrivateOrReservedIp(
+            `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`,
+          )
+        }
+      }
+      return true
+    }
+    if (lower.startsWith('fc') || lower.startsWith('fd')) return true
+    if (/^fe[89ab]/.test(lower)) return true
+    if (lower.startsWith('ff')) return true
+    return false
+  }
+  return false
+}
+
+/**
+ * Verifies that a Web Push endpoint is a public HTTPS URL and does not resolve
+ * to loopback, private, link-local, or cloud metadata IP addresses (SSRF guard).
+ *
+ * @param endpoint - Candidate push subscription endpoint URL.
+ * @throws {Error} When the endpoint is not a safe public HTTPS target.
+ */
+export async function assertSafePushEndpoint(endpoint: string): Promise<void> {
+  let parsed: URL
+  try {
+    parsed = new URL(endpoint)
+  } catch (error) {
+    throw new Error('Invalid push subscription endpoint URL.', { cause: error })
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error('Push subscription endpoint must use HTTPS.')
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('Push subscription endpoint must not include credentials.')
+  }
+  if (parsed.port && parsed.port !== '443') {
+    throw new Error('Push subscription endpoint must use the standard HTTPS port.')
+  }
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, '')
+  if (!host) {
+    throw new Error('Push subscription endpoint is missing a hostname.')
+  }
+  const bareHost = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host
+  if (isIP(bareHost)) {
+    if (isPrivateOrReservedIp(bareHost)) {
+      throw new Error('Push subscription endpoint targets a private or reserved IP address.')
+    }
+    return
+  }
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.home.arpa') ||
+    !host.includes('.')
+  ) {
+    throw new Error('Push subscription endpoint targets a restricted local or internal host.')
+  }
+  try {
+    const resolved = await lookup(host, { all: true, verbatim: true })
+    for (const entry of resolved) {
+      if (isPrivateOrReservedIp(entry.address)) {
+        throw new Error('Push subscription endpoint resolves to a private or reserved IP address.')
+      }
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('private or reserved')) {
+      throw error
+    }
+    // Unresolvable hostnames fall through to web-push so mocked tests and network errors behave normally.
+  }
+}
+
 /**
  * The web-push request options for `options`. Each unset field is left out, so web-push
  * applies its own default for it (TTL four weeks, urgency normal, no topic).
@@ -48,12 +157,29 @@ function webPushOptions(options?: SendOptions): webPush.RequestOptions | undefin
   return requestOptions
 }
 
+/** Options for {@link createProvider} in `@molecule/api-push-notifications-web-push`. */
+export interface WebPushProviderOptions {
+  /**
+   * When `true` (test-only; ignored in `NODE_ENV=production`), skips the SSRF
+   * check blocking loopback/private endpoints and non-443 ports so local test
+   * servers can be exercised directly.
+   *
+   * @defaultValue `false`
+   */
+  allowPrivateEndpoints?: boolean
+}
+
 /**
  * Web Push implementation of `PushNotificationProvider` using the `web-push` library.
  */
 class WebPushProvider implements PushNotificationProvider {
   private configured = false
   private publicKey: string | undefined
+  private readonly allowPrivateEndpoints: boolean
+
+  constructor(options: WebPushProviderOptions = {}) {
+    this.allowPrivateEndpoints = options.allowPrivateEndpoints === true
+  }
 
   /**
    * Configures VAPID credentials for Web Push. Falls back to `VAPID_EMAIL`, `VAPID_PUBLIC_KEY`,
@@ -109,6 +235,13 @@ class WebPushProvider implements PushNotificationProvider {
       throw new Error(
         'Push notifications not configured. Set VAPID_EMAIL, VAPID_PUBLIC_KEY, and VAPID_PRIVATE_KEY.',
       )
+    }
+
+    const skipEndpointGuard =
+      process.env.NODE_ENV !== 'production' &&
+      (this.allowPrivateEndpoints || process.env.WEB_PUSH_ALLOW_PRIVATE_ENDPOINTS === 'true')
+    if (!skipEndpointGuard) {
+      await assertSafePushEndpoint(subscription.endpoint)
     }
 
     try {
@@ -178,8 +311,8 @@ class WebPushProvider implements PushNotificationProvider {
  * Creates a new `WebPushProvider` instance. VAPID credentials are configured lazily on first send.
  * @returns A `PushNotificationProvider` backed by the `web-push` library.
  */
-export function createProvider(): PushNotificationProvider {
-  return new WebPushProvider()
+export function createProvider(options?: WebPushProviderOptions): PushNotificationProvider {
+  return new WebPushProvider(options)
 }
 
 let _instance: PushNotificationProvider | undefined

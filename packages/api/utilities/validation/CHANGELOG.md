@@ -1,5 +1,11 @@
 # @molecule/api-utilities-validation
 
+## 1.2.0
+
+### Minor Changes
+
+- Add per-tag URL scheme restrictions, safe raster `data:` image filtering, `srcset` and protocol-relative backslash guards, trimmed URL output, and inline CSS style sanitization to `sanitizeHtml()`.
+
 ## 1.1.0
 
 ### Minor Changes

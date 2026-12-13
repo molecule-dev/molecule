@@ -27,8 +27,54 @@ const DEFAULT_MAX = 100
 /** Upper bound on simultaneously tracked identities, including within a single window. */
 const MAX_BUCKETS = 10_000
 
+/**
+ * Per-scope ceiling for colon-namespaced keys (e.g. `auth:auth:*`, `login:acct:*`)
+ * so an unauthenticated flood against one scope cannot exhaust the global map
+ * and DoS unrelated routes (webhooks, authenticated writes, other auth scopes).
+ */
+const MAX_BUCKETS_PER_SCOPE = 2_000
+
 /** Store of active rate limit buckets keyed by prefixed key. */
 const store = new Map<string, MemoryBucket>()
+
+/** Active bucket counts per colon-separated scope prefix. */
+const scopeCounts = new Map<string, number>()
+
+/**
+ * Extracts a coarse scope prefix for colon-namespaced keys (up to two segments,
+ * e.g. `auth:auth` or `login:acct`). Unscoped keys (no `:`) return `null` and
+ * are bounded only by `MAX_BUCKETS`.
+ *
+ * @param fullKey - The resolved bucket key.
+ * @returns Scope prefix, or `null` for unscoped keys.
+ */
+const scopeOf = (fullKey: string): string | null => {
+  const first = fullKey.indexOf(':')
+  if (first === -1) return null
+  const second = fullKey.indexOf(':', first + 1)
+  return second === -1 ? fullKey.slice(0, first) : fullKey.slice(0, second)
+}
+
+/** Deletes a bucket from the store and decrements its per-scope counter. */
+const deleteBucket = (fullKey: string): void => {
+  if (!store.delete(fullKey)) return
+  const scope = scopeOf(fullKey)
+  if (scope !== null) {
+    const next = (scopeCounts.get(scope) ?? 1) - 1
+    if (next <= 0) scopeCounts.delete(scope)
+    else scopeCounts.set(scope, next)
+  }
+}
+
+/** Inserts or updates a bucket in the store and maintains per-scope counts. */
+const setBucket = (fullKey: string, bucket: MemoryBucket): void => {
+  const existed = store.has(fullKey)
+  store.set(fullKey, bucket)
+  if (!existed) {
+    const scope = scopeOf(fullKey)
+    if (scope !== null) scopeCounts.set(scope, (scopeCounts.get(scope) ?? 0) + 1)
+  }
+}
 
 /** Current configuration. */
 let config: RateLimitOptions = {
@@ -61,30 +107,39 @@ const getBucket = (fullKey: string, windowMs?: number, max?: number): MemoryBuck
     return existing
   }
 
-  if (existing) store.delete(fullKey)
+  if (existing) deleteBucket(fullKey)
   const effectiveWindowMs = windowMs ?? config.windowMs
   const effectiveMax = max ?? config.max
-  if (store.size >= MAX_BUCKETS) {
-    // Reclaim an expired entry on demand so the bounded store needs no background timer.
-    // Because buckets may have distinct per-call windows, check each entry against its own window.
+  const scope = scopeOf(fullKey)
+  const scopeAtCap = scope !== null && (scopeCounts.get(scope) ?? 0) >= MAX_BUCKETS_PER_SCOPE
+  if (store.size >= MAX_BUCKETS || scopeAtCap) {
+    // Reclaim expired entries on demand so the bounded store needs no background timer.
+    // Sweep every expired entry in one pass so high-churn keys do not keep the map pinned at cap.
     let earliestReset = Infinity
     let earliestStart = now
     let earliestWindow = effectiveWindowMs
-    let reclaimed = false
+    let reclaimedGlobal = 0
+    let reclaimedScope = 0
     for (const [key, entry] of store) {
       if (now - entry.windowStart >= entry.windowMs) {
-        store.delete(key)
-        reclaimed = true
-        break
+        const entryScope = scopeOf(key)
+        deleteBucket(key)
+        reclaimedGlobal += 1
+        if (scope !== null && entryScope === scope) reclaimedScope += 1
+        continue
       }
-      const reset = entry.windowStart + entry.windowMs
-      if (reset < earliestReset) {
-        earliestReset = reset
-        earliestStart = entry.windowStart
-        earliestWindow = entry.windowMs
+      if (!scopeAtCap || scopeOf(key) === scope) {
+        const reset = entry.windowStart + entry.windowMs
+        if (reset < earliestReset) {
+          earliestReset = reset
+          earliestStart = entry.windowStart
+          earliestWindow = entry.windowMs
+        }
       }
     }
-    if (!reclaimed) {
+    const stillAtScopeCap = scopeAtCap && reclaimedScope === 0
+    const stillAtGlobalCap = store.size >= MAX_BUCKETS && reclaimedGlobal === 0
+    if (stillAtScopeCap || stillAtGlobalCap) {
       return {
         consumed: effectiveMax,
         windowStart: earliestStart,
@@ -174,13 +229,13 @@ export const provider: RateLimitProvider = {
     bucket.windowMs = effectiveWindowMs
     bucket.max = effectiveMax
     bucket.consumed += cost
-    store.set(fullKey, bucket)
+    setBucket(fullKey, bucket)
     return buildResult(bucket, true, effectiveWindowMs, effectiveMax)
   },
 
   async reset(key: string): Promise<void> {
     const fullKey = resolveKey(key)
-    store.delete(fullKey)
+    deleteBucket(fullKey)
   },
 
   async getRemaining(key: string): Promise<number> {
@@ -202,7 +257,7 @@ export const provider: RateLimitProvider = {
       return
     }
     bucket.consumed = Math.max(0, bucket.consumed - cost)
-    if (bucket.consumed === 0) store.delete(fullKey)
+    if (bucket.consumed === 0) deleteBucket(fullKey)
   },
 
   configure(options: RateLimitOptions): void {

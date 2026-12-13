@@ -309,5 +309,22 @@ describe('@molecule/api-rate-limit-memory', () => {
       expect(await provider.getRemaining('key-a')).toBe(8)
       expect(await provider.getRemaining('key-b')).toBe(2)
     })
+
+    it('isolates per-scope bucket caps so flooding one scope cannot DoS unrelated routes', async () => {
+      vi.resetModules()
+      const { provider: isolated } = await import('../provider.js')
+      isolated.configure({ windowMs: 60_000, max: 5 })
+
+      // Flood 2,000 keys in the unauthenticated login scope to hit its per-scope cap.
+      for (let i = 0; i < 2_000; i++) {
+        expect((await isolated.consume(`login:acct:attacker-${i}`)).allowed).toBe(true)
+      }
+      // Next new key in the flooded scope is rejected...
+      expect((await isolated.consume('login:acct:attacker-overflow')).allowed).toBe(false)
+
+      // ...but unrelated scopes (webhooks, authenticated mail writes) stay completely available!
+      expect((await isolated.consume('webhook:mailgun:1.2.3.4')).allowed).toBe(true)
+      expect((await isolated.consume('resource:mail:user-123')).allowed).toBe(true)
+    })
   })
 })

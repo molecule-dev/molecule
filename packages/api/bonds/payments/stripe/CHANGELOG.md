@@ -1,5 +1,11 @@
 # @molecule/api-payments-stripe
 
+## 1.3.0
+
+### Minor Changes
+
+- Harden authentication sessions, payment verification ownership, Web Push SSRF checks, health probe detail redaction, rate-limit scope isolation, SQLite permissions, PostgreSQL SSL URL detection, and push service-worker redirect sanitization.
+
 ## 1.2.15
 
 ### Patch Changes

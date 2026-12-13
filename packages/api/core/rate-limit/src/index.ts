@@ -31,14 +31,14 @@
  *   proxy's address — enable your framework's proxy trust (e.g. Express
  *   `app.set('trust proxy', 1)`) so `req.ip` is the real client, or ALL users share one
  *   bucket.
- * - **One provider = one active config.** `createRateLimitMiddleware(options)` re-applies its
- *   options on every request, so stacking middlewares with different options makes them
- *   clobber each other's window/max — and both count against the same `req.ip` key. Mount ONE
- *   app-wide middleware; for a stricter limit on a sensitive endpoint (login, OTP, password
- *   reset) call `consume('login:' + identifier)` directly in that handler with its own
- *   namespaced key.
- * - Rate-limit auth endpoints by the attempted identifier (email/username), not only IP — a
- *   credential-stuffing attacker rotates IPs but reuses identifiers.
+ * - **Stacking middlewares with distinct limits works cleanly.** Each `createRateLimitMiddleware`
+ *   passes its own `{ windowMs, max }` per call without mutating global provider config. Pass
+ *   distinct `keyPrefix` values (or `key` / `buckets`) so separate routes keep separate buckets.
+ * - **Coordinated multi-bucket auth throttling.** Rate-limit auth endpoints (login, OTP, signup,
+ *   password reset) by both client IP and attempted identifier (email/username) using
+ *   `reserveBuckets(...)` or `createRateLimitMiddleware({ buckets, skipSuccessfulRequests: true })`.
+ *   Tokens are reserved atomically before checking credentials and rolled back if any sibling
+ *   bucket denies or if the attempt succeeds.
  * - `skipFailedRequests`/`skipSuccessfulRequests` on {@link RateLimitOptions} are honored by
  *   `createRateLimitMiddleware`: after the response completes, a request whose final status
  *   matches the flag (`>= 400` for failed, `< 400` for successful) has its consumed token

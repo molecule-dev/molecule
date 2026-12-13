@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-database-postgresql",
-  "version": "1.4.6",
+  "version": "1.4.7",
   "description": "PostgreSQL database client for molecule.dev",
   "type": "module",
   "main": "dist/index.js",

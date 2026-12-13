@@ -99,4 +99,66 @@ describe('sanitizeHtml', () => {
       '<a href="https://example.com" target="_blank" rel="nofollow noopener noreferrer">ext</a>',
     )
   })
+
+  it('supports per-tag allowedSchemesByTag and allowSafeDataImages without permitting data: links or SVG data URIs', () => {
+    const pngData =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+    const svgData = 'data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9ImFsZXJ0KDEpIi8+'
+    const html =
+      `<img src="${pngData}" alt="ok">` +
+      `<img src="${svgData}" alt="svg">` +
+      `<img src="cid:part-1" alt="cid">` +
+      `<a href="${pngData}">img-link</a>` +
+      `<a href="data:text/html,<script>alert(1)</script>">xss</a>` +
+      `<a href="cid:part-1">cid-link</a>` +
+      `<a href="/\\evil.example/path">backslash</a>`
+
+    const out = sanitizeHtml(html, {
+      extends: 'rich-text',
+      allowedSchemes: ['https:', 'http:', 'mailto:'],
+      allowedSchemesByTag: { img: ['https:', 'http:', 'cid:'] },
+      allowSafeDataImages: true,
+    })
+
+    expect(out).toContain(`<img src="${pngData}" alt="ok">`)
+    expect(out).toContain('<img alt="svg">')
+    expect(out).toContain('<img src="cid:part-1" alt="cid">')
+    expect(out).toContain('<a>img-link</a>')
+    expect(out).toContain('<a>xss</a>')
+    expect(out).toContain('<a>cid-link</a>')
+    expect(out).toContain('<a>backslash</a>')
+  })
+
+  it('validates every candidate URL inside srcset when srcset is allowed', () => {
+    const out = sanitizeHtml(
+      '<img srcset="https://a.example/1.png 1x, javascript:alert(1) 2x" alt="bad">' +
+        '<img srcset="https://a.example/1.png 1x, https://a.example/2.png 2x" alt="good">',
+      {
+        extends: 'rich-text',
+        allowedAttributes: { img: ['src', 'srcset', 'alt'] },
+      },
+    )
+    expect(out).toBe(
+      '<img alt="bad"><img srcset="https://a.example/1.png 1x, https://a.example/2.png 2x" alt="good">',
+    )
+  })
+
+  it('trims URL attributes and filters dangerous CSS declarations when style is explicitly allowed', () => {
+    const out = sanitizeHtml(
+      '<a href="  https://example.com  ">ok</a>' +
+        '<a href=" data:text/html,<script>alert(1)</script>">bad-data</a>' +
+        '<div style="color: red; background-image: url(https://evil.example/px.png); position: fixed; z-index: 9999; font-weight: bold; background: \\75rl(https://evil.example/a.png)">hi</div>',
+      {
+        extends: 'rich-text',
+        allowedAttributes: {
+          '*': ['style'],
+          a: ['href'],
+        },
+        allowSafeDataImages: true,
+      },
+    )
+    expect(out).toBe(
+      '<a href="https://example.com">ok</a><a>bad-data</a><div style="color: red; font-weight: bold">hi</div>',
+    )
+  })
 })

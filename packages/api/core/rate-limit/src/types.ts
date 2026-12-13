@@ -62,6 +62,57 @@ export interface RateLimitResult {
 export type RateLimitConsumeOptions = Partial<Pick<RateLimitOptions, 'windowMs' | 'max'>>
 
 /**
+ * Specification for one bucket inside an atomic multi-bucket reservation
+ * ({@link reserveBuckets} or `createRateLimitMiddleware({ buckets })`).
+ */
+export interface RateLimitBucket {
+  /** Unique identifier for the rate-limit bucket (e.g. `'login:ip:1.2.3.4'`). */
+  key: string
+
+  /** Optional per-bucket time window in milliseconds. */
+  windowMs?: number
+
+  /** Optional per-bucket maximum requests allowed within the window. */
+  max?: number
+
+  /** Number of tokens to consume from this bucket (defaults to 1). */
+  cost?: number
+}
+
+/**
+ * Options for {@link reserveBuckets}.
+ */
+export interface ReserveBucketsOptions {
+  /**
+   * When `true`, returns `{ allowed: true }` with a no-op `release` instead of
+   * throwing if no rate-limit provider is bonded or the provider rejects with
+   * an operational error. Defaults to `false` (fail closed / rethrow).
+   */
+  failOpen?: boolean
+}
+
+/**
+ * Outcome of an atomic multi-bucket reservation via {@link reserveBuckets}.
+ */
+export interface RateLimitReservation {
+  /** `true` only when every requested bucket allowed the reservation. */
+  allowed: boolean
+
+  /** Longest retry delay in seconds across rejected buckets (`0` when allowed). */
+  retryAfter: number
+
+  /** Individual provider results collected in bucket order. */
+  results: RateLimitResult[]
+
+  /**
+   * Idempotently refunds every token reserved by this call (for example when a
+   * login succeeds or a request is not a failed authentication guess). Safe to
+   * call multiple times; no-op when `allowed` is `false`.
+   */
+  release: () => Promise<void>
+}
+
+/**
  * Rate limit provider interface.
  *
  * All rate limit providers must implement this interface.

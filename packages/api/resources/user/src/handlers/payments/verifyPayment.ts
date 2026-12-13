@@ -185,14 +185,22 @@ export const verifyPayment = ({ name, tableName, schema: _schema }: types.Handle
       //     subscription id.
       if (isSubscriptionFlow) {
         const ownerId = req.params.id as string
-        const data = (verified.data ?? {}) as { customerId?: string; viaCheckoutSession?: boolean }
+        const data = (verified.data ?? {}) as {
+          customerId?: string
+          viaCheckoutSession?: boolean
+          sessionUserId?: string | null
+        }
         const verifiedCustomerId = data.customerId
         const existing = await records.findByUserId(ownerId, providerName)
         const storedCustomerId = (existing?.data as { customerId?: string } | undefined)?.customerId
 
         const ownsByStoredCustomer =
           !!storedCustomerId && !!verifiedCustomerId && storedCustomerId === verifiedCustomerId
-        const ownsByFreshCheckout = !storedCustomerId && data.viaCheckoutSession === true
+        const sessionBoundOk =
+          !('sessionUserId' in data) ||
+          (typeof data.sessionUserId === 'string' && data.sessionUserId === ownerId)
+        const ownsByFreshCheckout =
+          !storedCustomerId && data.viaCheckoutSession === true && sessionBoundOk
 
         if (!ownsByStoredCustomer && !ownsByFreshCheckout) {
           analytics

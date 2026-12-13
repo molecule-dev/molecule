@@ -1,0 +1,56 @@
+{
+ "exports": [
+  "PullToRefresh",
+  "createPullToRefresh",
+  "startsInScrolledContainer"
+ ],
+ "values": {
+  "startsInScrolledContainer": [
+   false
+  ]
+ },
+ "cases": {
+  "PullToRefresh": {
+   "idle with content": {
+    "snapshots": [
+     "<div data-mol-id=\"pull-to-refresh\" data-phase=\"idle\" data-pull=\"0\">\nInbox\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom class and labels": {
+    "snapshots": [
+     "<div class=\"c5ce54998\" data-mol-id=\"pull-to-refresh\" data-phase=\"idle\" data-pull=\"0\">\nMessages\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "disabled": {
+    "snapshots": [
+     "<div data-mol-id=\"pull-to-refresh\" data-phase=\"idle\" data-pull=\"0\">\nStatic content\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "threshold trigger mode": {
+    "snapshots": [
+     "<div data-mol-id=\"pull-to-refresh\" data-phase=\"idle\" data-pull=\"0\">\nFeed\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "idle with content, then a locale switch": {
+    "snapshots": [
+     "<div data-mol-id=\"pull-to-refresh\" data-phase=\"idle\" data-pull=\"0\">\nInbox\n</div>\n@route /",
+     "<div data-mol-id=\"pull-to-refresh\" data-phase=\"idle\" data-pull=\"0\">\nInbox\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "idle with content, then children emptied and refilled": {
+    "snapshots": [
+     "<div data-mol-id=\"pull-to-refresh\" data-phase=\"idle\" data-pull=\"0\">\nInbox\n</div>\n@route /",
+     "<div data-mol-id=\"pull-to-refresh\" data-phase=\"idle\" data-pull=\"0\">\n</div>\n@route /",
+     "<div data-mol-id=\"pull-to-refresh\" data-phase=\"idle\" data-pull=\"0\">\n</div>\n@route /",
+     "<div data-mol-id=\"pull-to-refresh\" data-phase=\"idle\" data-pull=\"0\">\nInbox\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  }
+ }
+}

@@ -296,13 +296,11 @@ export const create = ({ name, tableName, schema = propsSchema }: types.HandlerR
 
     // User and secrets created — now set up the session.
     try {
-      // `get<DeviceService>('device')` is the typed accessor; `createOrUpdate` resolves
-      // to the device id STRING (or null on failure) — see the sign-in sequence on
-      // `authorization.set`.
-      const deviceId = await get<DeviceService>('device')?.createOrUpdate(
-        id,
-        body.deviceName || 'Unknown',
-      )
+      const device = get<DeviceService>('device')
+      const deviceName = body.deviceName || 'Unknown'
+      const deviceId = await (device?.createSession
+        ? device.createSession(id, deviceName)
+        : device?.createOrUpdate(id, deviceName))
 
       if (deviceId) {
         const accessToken = await authorization.setAsync(req, res, { userId: id, deviceId })

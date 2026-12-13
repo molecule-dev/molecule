@@ -337,4 +337,107 @@ describe('createRateLimitMiddleware', () => {
       warnSpy.mockRestore()
     })
   })
+
+  describe('custom key, multi-bucket, buildError, and failOpen options', () => {
+    it('supports a custom key extractor and skips when it returns null/undefined', async () => {
+      const mockConsume = vi.fn().mockResolvedValue(makeResult())
+      setProvider(makeMockProvider({ consume: mockConsume }))
+
+      const mw = createRateLimitMiddleware({
+        windowMs: 900_000,
+        max: 10,
+        keyPrefix: 'two-factor:acct:',
+        key: (_req, res) => (res.locals?.userId as string | undefined) ?? null,
+      })
+
+      const { res: anonRes } = makeMockRes()
+      const nextAnon = vi.fn()
+      await mw(makeMockReq(), anonRes as never, nextAnon)
+      expect(mockConsume).not.toHaveBeenCalled()
+      expect(nextAnon).toHaveBeenCalled()
+
+      const { res: authedRes } = makeMockRes()
+      authedRes.locals = { userId: 'u-42' }
+      const nextAuthed = vi.fn()
+      await mw(makeMockReq(), authedRes as never, nextAuthed)
+      expect(mockConsume).toHaveBeenCalledWith('two-factor:acct:u-42', 1, {
+        windowMs: 900_000,
+        max: 10,
+      })
+      expect(nextAuthed).toHaveBeenCalled()
+    })
+
+    it('reserves multiple buckets atomically, rolls back on rejection, and refunds on success when skipSuccessfulRequests is true', async () => {
+      const mockConsume = vi
+        .fn()
+        .mockResolvedValueOnce(makeResult({ allowed: true, remaining: 59, total: 60 }))
+        .mockResolvedValueOnce(makeResult({ allowed: true, remaining: 9, total: 10 }))
+      const mockRefund = vi.fn().mockResolvedValue(undefined)
+      setProvider(makeMockProvider({ consume: mockConsume, refund: mockRefund }))
+
+      const mw = createRateLimitMiddleware({
+        windowMs: 900_000,
+        keyPrefix: 'login:',
+        skipSuccessfulRequests: true,
+        buckets: (req) => [
+          { key: `ip:${req.ip ?? 'unknown'}`, max: 60 },
+          { key: 'acct:alice', max: 10 },
+        ],
+      })
+
+      const { res, finish } = makeMockRes()
+      const next = vi.fn()
+      await mw(makeMockReq('10.0.0.9'), res as never, next)
+      expect(next).toHaveBeenCalled()
+      expect(res.set).toHaveBeenCalledWith('RateLimit-Remaining', '9')
+
+      finish(200)
+      await Promise.resolve()
+      expect(mockRefund).toHaveBeenCalledWith('login:ip:10.0.0.9', 1)
+      expect(mockRefund).toHaveBeenCalledWith('login:acct:alice', 1)
+    })
+
+    it('uses buildError when a request is rejected', async () => {
+      const mockConsume = vi
+        .fn()
+        .mockResolvedValue(makeResult({ allowed: false, remaining: 0, retryAfter: 120 }))
+      setProvider(makeMockProvider({ consume: mockConsume }))
+
+      const mw = createRateLimitMiddleware({
+        windowMs: 900_000,
+        max: 5,
+        buildError: ({ retryAfter }) => ({
+          error: 'Too many attempts.',
+          code: 'too_many_attempts',
+          retryAfter,
+        }),
+      })
+
+      const { res } = makeMockRes()
+      const next = vi.fn()
+      await mw(makeMockReq(), res as never, next)
+
+      expect(res.status).toHaveBeenCalledWith(429)
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Too many attempts.',
+        code: 'too_many_attempts',
+        retryAfter: 120,
+      })
+      expect(next).not.toHaveBeenCalled()
+    })
+
+    it('allows requests through when failOpen is true and no provider is bonded or consume throws', async () => {
+      const mw = createRateLimitMiddleware({ windowMs: 60_000, max: 10, failOpen: true })
+      const { res } = makeMockRes()
+      const next = vi.fn()
+      await mw(makeMockReq(), res as never, next)
+      expect(next).toHaveBeenCalledTimes(1)
+
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      setProvider(makeMockProvider({ consume: vi.fn().mockRejectedValue(new Error('outage')) }))
+      await mw(makeMockReq(), res as never, next)
+      expect(next).toHaveBeenCalledTimes(2)
+      warnSpy.mockRestore()
+    })
+  })
 })
