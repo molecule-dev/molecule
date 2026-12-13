@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-tag-input-svelte",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "description": "Svelte tags/labels/keywords input — a tag-token (chip) input, a markup-free useTagInput hook for app-owned markup, and tag-chip display",
   "homepage": "https://www.molecule.dev/packages/app-tag-input-svelte",
   "type": "module",

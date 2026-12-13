@@ -1,5 +1,11 @@
 # @molecule/api-middleware-body-parser-express
 
+## 2.2.0
+
+### Minor Changes
+
+- Add HTML sanitization and `unknown`-safe `isUuid`, field-level device validation errors, opt-in console activity payload/JSONL output, Mailgun signing/multipart/event webhook helpers, atomic entitlement reserve/release and cross-instance cache invalidation, flexible upload field matchers with memory storage and pre-storage authorization, SSE event IDs/resume/user disconnect/Express middleware/cross-instance bus support, and `@molecule/api-testing/http`.
+
 ## 2.1.3
 
 ### Patch Changes

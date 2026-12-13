@@ -23,8 +23,8 @@ Evidence modes count packages and may overlap.
 
 - `@molecule/api-bonds-default-fastify` 1.1.0 awaits npm comparison. The published baseline is None.
 - `@molecule/api-bonds-default-nestjs` 1.1.0 awaits npm comparison. The published baseline is None.
-- `@molecule/api-middleware-body-parser-fastify` 1.1.0 awaits npm comparison. The published baseline is None.
-- `@molecule/api-middleware-body-parser-nestjs` 1.1.0 awaits npm comparison. The published baseline is None.
+- `@molecule/api-middleware-body-parser-fastify` 1.2.0 awaits npm comparison. The published baseline is None.
+- `@molecule/api-middleware-body-parser-nestjs` 1.2.0 awaits npm comparison. The published baseline is None.
 - `@molecule/api-middleware-cookie-parser-fastify` 1.1.0 awaits npm comparison. The published baseline is None.
 - `@molecule/api-middleware-cookie-parser-nestjs` 1.1.0 awaits npm comparison. The published baseline is None.
 - `@molecule/api-middleware-cors-fastify` 1.1.0 awaits npm comparison. The published baseline is None.

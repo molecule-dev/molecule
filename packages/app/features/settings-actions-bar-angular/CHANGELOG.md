@@ -1,5 +1,11 @@
 # @molecule/app-settings-actions-bar-angular
 
+## 1.2.0
+
+### Minor Changes
+
+- Add optional layout, rendering, and keyboard-navigation customization props across UI feature packages in React, Angular, Solid, Svelte, and Vue while preserving default rendering.
+
 ## 1.1.4
 
 ### Patch Changes

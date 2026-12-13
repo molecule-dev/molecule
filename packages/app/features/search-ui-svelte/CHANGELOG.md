@@ -1,5 +1,11 @@
 # @molecule/app-search-ui-svelte
 
+## 1.4.0
+
+### Minor Changes
+
+- Add optional layout, rendering, and keyboard-navigation customization props across UI feature packages in React, Angular, Solid, Svelte, and Vue while preserving default rendering.
+
 ## 1.3.2
 
 ### Patch Changes

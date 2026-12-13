@@ -45,7 +45,7 @@
     "@molecule/api-activity-console": {
       "group": "bonds",
       "source": "packages/api/bonds/activity/console",
-      "version": "1.0.3",
+      "version": "1.1.0",
       "dependencies": ["@molecule/api-activity", "@molecule/api-logger"],
       "status": "verified",
       "evidence": [
@@ -3296,7 +3296,7 @@
     "@molecule/api-emails-inbound-mailgun": {
       "group": "bonds",
       "source": "packages/api/bonds/emails-inbound/mailgun",
-      "version": "1.0.6",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-emails",
         "@molecule/api-emails-inbound",
@@ -3507,7 +3507,7 @@
     "@molecule/api-entitlements": {
       "group": "core",
       "source": "packages/api/core/entitlements",
-      "version": "1.1.5",
+      "version": "1.2.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -5326,7 +5326,7 @@
     "@molecule/api-middleware-body-parser": {
       "group": "middleware",
       "source": "packages/api/middleware/body-parser",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "dependencies": ["@molecule/api-bond"],
       "status": "verified",
       "evidence": [
@@ -5346,7 +5346,7 @@
     "@molecule/api-middleware-body-parser-express": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-express",
-      "version": "2.1.3",
+      "version": "2.2.0",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -5375,7 +5375,7 @@
     "@molecule/api-middleware-body-parser-fastify": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-fastify",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -5410,7 +5410,7 @@
     "@molecule/api-middleware-body-parser-nestjs": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-nestjs",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -7323,7 +7323,7 @@
     "@molecule/api-realtime": {
       "group": "core",
       "source": "packages/api/core/realtime",
-      "version": "1.0.4",
+      "version": "1.1.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
       "evidence": [
@@ -7373,7 +7373,7 @@
     "@molecule/api-realtime-sse": {
       "group": "bonds",
       "source": "packages/api/bonds/realtime/sse",
-      "version": "1.0.4",
+      "version": "1.1.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
       "status": "verified",
       "evidence": [
@@ -7504,7 +7504,7 @@
     "@molecule/api-resource": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/resource",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -7794,7 +7794,7 @@
     "@molecule/api-resource-device": {
       "group": "resources",
       "source": "packages/api/resources/device",
-      "version": "1.3.1",
+      "version": "1.3.2",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -9354,7 +9354,7 @@
     "@molecule/api-testing": {
       "group": "testing",
       "source": "packages/api/testing",
-      "version": "1.0.4",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-cache",
         "@molecule/api-database",
@@ -9507,7 +9507,7 @@
     "@molecule/api-uploads": {
       "group": "core",
       "source": "packages/api/core/uploads",
-      "version": "1.4.1",
+      "version": "1.5.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",
@@ -9683,7 +9683,7 @@
     "@molecule/api-utilities-validation": {
       "group": "utilities",
       "source": "packages/api/utilities/validation",
-      "version": "1.0.5",
+      "version": "1.1.0",
       "dependencies": [],
       "status": "verified",
       "evidence": [

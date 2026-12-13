@@ -1,5 +1,11 @@
 # @molecule/app-file-upload
 
+## 1.2.0
+
+### Minor Changes
+
+- Add `createLazyStore`, `getRelativeTimeParts` and `<RelativeTime now>`, keyboard shortcut filter/overlay/control guards, custom upload transports with structured error and late-success handling, virtual scroll `scrollMargin`/`initialRect`/test provider support, configurable PWA registration, flexible Vite PWA/plugin options including `precacheAppChunks`, and browser `Notification` feature detection.
+
 ## 1.1.0
 
 ### Minor Changes
