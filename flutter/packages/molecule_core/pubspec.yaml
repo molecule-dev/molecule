@@ -1,0 +1,19 @@
+name: molecule_core
+description: Typed provider registry, design tokens and translations for Molecule.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+environment:
+  sdk: ^3.14.0
+dependencies:
+  intl: 0.20.3
+  html: 0.15.8
+  material_ui: 1.13.0
+  flutter:
+    sdk: flutter
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  assets:
+    - assets/locales/
