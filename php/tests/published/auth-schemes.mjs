@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { authorization } from '@molecule/api-resource-user'
 import { provider } from '@molecule/api-jwt-jsonwebtoken'
 import { setAsyncProvider } from '@molecule/api-jwt/session.js'
-const { secret, token } = JSON.parse(readFileSync(0, 'utf8'))
+const { secret, token } = JSON.parse(await readStdin(process.stdin))
 setAsyncProvider({
   verifyAsync: async (value) => provider.verify(value, { algorithms: ['HS256'] }, secret),
   decode: (value) => provider.decode(value),

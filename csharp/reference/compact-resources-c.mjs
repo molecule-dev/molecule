@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { bond } from '@molecule/api-bond'
 import { setStore } from '@molecule/api-database'
 import * as activityFeed from '@molecule/api-resource-activity-feed'
@@ -150,7 +150,7 @@ function makeReqRes({ params = {}, query = {}, body = {}, session = undefined } 
 const store = createMemStore()
 setStore(store)
 
-const kind = (process.argv[2] ?? readFileSync(0, 'utf8')).trim()
+const kind = (process.argv[2] ?? (await readStdin(process.stdin))).trim()
 
 if (kind === 'activity-feed') {
   const a1 = await activityFeed.logActivity('u1', {

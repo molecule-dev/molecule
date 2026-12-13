@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs'
-const { kind, prefix, records, queries } = JSON.parse(readFileSync(0, 'utf8'))
+import { text as readStdin } from 'node:stream/consumers'
+const { kind, prefix, records, queries } = JSON.parse(await readStdin(process.stdin))
 const api = await import('@molecule/api-ai-vector-store-' + kind)
 const provider =
   kind === 'memory'

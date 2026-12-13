@@ -1,4 +1,4 @@
-import fs from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import https from 'node:https'
 import { bond } from '@molecule/api-bond'
 import * as moleculeSecrets from '@molecule/api-secrets-molecule'
@@ -8,7 +8,7 @@ import * as webPushBond from '@molecule/api-push-notifications-web-push'
 
 bond('logger', { trace() {}, debug() {}, info() {}, warn() {}, error() {} })
 
-const input = JSON.parse(fs.readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 const { baseUrl, httpsBaseUrl, caPem, fcmKeyPem, vapidPub, vapidPriv, subPub, subAuth } = input
 
 https.globalAgent.options.ca = caPem

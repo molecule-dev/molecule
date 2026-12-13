@@ -1,8 +1,10 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { createServer } from 'node:net'
 import assert from 'node:assert/strict'
 
-const { name, keyPrefix, siblingPrefix, phase, closedPort } = JSON.parse(readFileSync(0, 'utf8'))
+const { name, keyPrefix, siblingPrefix, phase, closedPort } = JSON.parse(
+  await readStdin(process.stdin),
+)
 assert.match(keyPrefix, /^contract-[0-9a-f]{32}:$/)
 const { createProvider } = await import('@molecule/api-cache-' + name)
 

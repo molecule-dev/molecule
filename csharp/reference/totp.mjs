@@ -1,10 +1,10 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { provider } from '@molecule/api-two-factor-otplib'
 import { generateSync } from 'otplib'
 import { PNG } from 'pngjs'
 import jsQR from 'jsqr'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-const { params, QRImageUrl } = JSON.parse(readFileSync(0, 'utf8'))
+const { params, QRImageUrl } = JSON.parse(await readStdin(process.stdin))
 const { keyUrl } = await provider.getUrls(params)
 const { width, height, data } = PNG.sync.read(Buffer.from(QRImageUrl.split(',')[1], 'base64'))
 assert.equal(jsQR(new Uint8ClampedArray(data), width, height).data, keyUrl)

@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs'
 import { Readable } from 'node:stream'
-import { buffer } from 'node:stream/consumers'
+import { buffer, text as readStdin } from 'node:stream/consumers'
 import {
   createProvider as aes,
   provider as defaultAesProvider,
@@ -8,7 +7,7 @@ import {
 } from '@molecule/api-encryption-aes'
 import { createProvider as web } from '@molecule/api-encryption-webcrypto'
 
-const { key, other, context, strings, frames } = JSON.parse(readFileSync(0, 'utf8'))
+const { key, other, context, strings, frames } = JSON.parse(await readStdin(process.stdin))
 const config = { key, keyVersion: 3, priorKeys: [{ version: 7, key: other }] }
 const result = {}
 async function error(fn) {

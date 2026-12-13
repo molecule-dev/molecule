@@ -1,3 +1,4 @@
+import { text as readStdin } from 'node:stream/consumers'
 import {
   bundleRepo,
   checkpointRepo,
@@ -13,7 +14,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-const input = JSON.parse(fs.readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 
 const exec = (args, options = {}) =>
   new Promise((resolve, reject) => {

@@ -1,9 +1,9 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { createSqliteExternalStateProvider as sqlite } from '@molecule/api-project-archive-external-state-sqlite'
 import { createDuckdbExternalStateProvider as duckdb } from '@molecule/api-project-archive-external-state-duckdb'
-import { readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-const { kind, paths, root, restore } = JSON.parse(readFileSync(0, 'utf8'))
+const { kind, paths, root, restore } = JSON.parse(await readStdin(process.stdin))
 const input = { projectId: 'tenant', workDir: root }
 const make = kind === 'sqlite' ? sqlite : duckdb
 const provider = make({ databasePaths: async () => paths })

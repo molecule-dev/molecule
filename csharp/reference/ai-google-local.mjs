@@ -1,6 +1,7 @@
+import { text as readStdin } from 'node:stream/consumers'
 import http from 'node:http'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { bond, unbond } from '@molecule/api-bond'
@@ -24,7 +25,7 @@ bond('logger', {
   error() {},
 })
 
-const input = JSON.parse(readFileSync(0, 'utf8') || '{}')
+const input = JSON.parse((await readStdin(process.stdin)) || '{}')
 
 function startServer(handler) {
   return new Promise((resolve) => {

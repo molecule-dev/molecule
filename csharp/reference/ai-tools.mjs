@@ -1,10 +1,11 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as aiTools from '@molecule/api-ai-tools'
 
-const input = JSON.parse(readFileSync(0, 'utf8') || '{}')
+const input = JSON.parse((await readStdin(process.stdin)) || '{}')
 
 function makeTempDir() {
   return mkdtempSync(join(tmpdir(), 'mol-ai-tools-ref-'))
@@ -30,7 +31,9 @@ if (input.mode === 'schemas_prompt_catalog') {
     )
 
     const backend = aiTools.createLocalBackend(dir)
-    const discovered = await aiTools.discoverSkills(backend)
+    const discovered = (await aiTools.discoverSkills(backend)).sort((a, b) =>
+      a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
+    )
 
     const prompt = aiTools.buildAgentPrompt({
       agentName: 'TestAgent',

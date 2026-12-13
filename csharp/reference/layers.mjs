@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
-import { buffer } from 'node:stream/consumers'
+import { buffer, text as readStdin } from 'node:stream/consumers'
 import {
   setProvider as setAnalytics,
   resetBondFailureThrottleForTests,
@@ -19,7 +19,7 @@ import {
   parseEncryptedId,
 } from '@molecule/api-uploads-encrypted'
 
-const { directory, key, input, context, csharpId, ids } = JSON.parse(readFileSync(0, 'utf8'))
+const { directory, key, input, context, csharpId, ids } = JSON.parse(await readStdin(process.stdin))
 process.env.FILE_UPLOAD_PATH = directory
 const { provider } = await import('@molecule/api-uploads-filesystem')
 

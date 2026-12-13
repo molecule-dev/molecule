@@ -1,6 +1,7 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { readFileSync } from 'node:fs'
 import { createEnvProvider } from '@molecule/api-secrets-env'
-const { layers, values } = JSON.parse(readFileSync(0, 'utf8'))
+const { layers, values } = JSON.parse(await readStdin(process.stdin))
 const env = createEnvProvider({ layers })
 const overriding = createEnvProvider({ layers, override: true })
 const result = [await env.get('TEST_PHP_EXAMPLE'), await overriding.get('TEST_PHP_EXAMPLE')]

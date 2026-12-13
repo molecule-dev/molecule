@@ -1,3 +1,4 @@
+import { text as readStdin } from 'node:stream/consumers'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as vllmOmni from '@molecule/api-ai-image-generation-vllm-omni'
@@ -7,7 +8,7 @@ import * as minimaxVideo from '@molecule/api-ai-video-generation-minimax'
 import * as localEmb from '@molecule/api-ai-embeddings-local'
 import * as gemma from '@molecule/api-ai-embeddings-embeddinggemma'
 
-const { mode, baseUrl, tmpDir } = JSON.parse(fs.readFileSync(0, 'utf8'))
+const { mode, baseUrl, tmpDir } = JSON.parse(await readStdin(process.stdin))
 
 async function capture(fn) {
   try {

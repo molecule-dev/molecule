@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { setStore } from '@molecule/api-database'
 import { bond } from '@molecule/api-bond'
 import { handlers, resource } from '@molecule/api-resource-user'
@@ -6,7 +6,7 @@ import { simpleProvider } from '@molecule/api-i18n'
 import { en } from '@molecule/api-locales-user'
 import { en as billing } from '@molecule/api-locales-user-payments'
 simpleProvider.addTranslations('en', { ...en, ...billing })
-const { id } = JSON.parse(readFileSync(0, 'utf8'))
+const { id } = JSON.parse(await readStdin(process.stdin))
 const user = { id, planKey: '' }
 const plans = [
   { planKey: '' },

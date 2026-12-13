@@ -1,7 +1,7 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { createProvider as meili } from '@molecule/api-search-meilisearch'
 import { createProvider as typesense } from '@molecule/api-search-typesense'
-import { readFileSync } from 'node:fs'
-const { kind, name, schema, first, docs, query } = JSON.parse(readFileSync(0, 'utf8'))
+const { kind, name, schema, first, docs, query } = JSON.parse(await readStdin(process.stdin))
 const provider =
   kind === 'typesense'
     ? typesense({ nodes: [{ host: '127.0.0.1', port: 8108, protocol: 'http' }], numRetries: 0 })

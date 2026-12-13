@@ -1,3 +1,4 @@
+import { text as readStdin } from 'node:stream/consumers'
 import fs from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -7,7 +8,7 @@ import * as koyeb from '@molecule/api-model-hosting-koyeb'
 import * as modal from '@molecule/api-model-hosting-modal'
 import * as runpod from '@molecule/api-model-hosting-runpod'
 
-const input = JSON.parse(fs.readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 
 async function capture(fn) {
   try {

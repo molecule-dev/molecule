@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs'
-
+import { text as readStdin } from 'node:stream/consumers'
 import * as core from '@molecule/api-password'
 import { provider } from '@molecule/api-password-bcrypt'
 
-const { password, hash } = JSON.parse(readFileSync(0, 'utf8'))
+const { password, hash } = JSON.parse(await readStdin(process.stdin))
 const states = [core.hasProvider()]
 try {
   core.getProvider()

@@ -1,8 +1,9 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, utimesSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const input = JSON.parse(readFileSync(0, 'utf8') || '{}')
+const input = JSON.parse((await readStdin(process.stdin)) || '{}')
 const { mode } = input
 
 async function runComplianceGdpr() {

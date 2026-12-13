@@ -1,9 +1,9 @@
+import { text as readStdin } from 'node:stream/consumers'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createProvider } from '@molecule/api-queue-redis'
 
-const raw = readFileSync(0, 'utf8')
+const raw = await readStdin(process.stdin)
 const address = (process.env.MOLECULE_TEST_REDIS ?? '127.0.0.1:6379').split(':')
 const redisUrl = 'redis://127.0.0.1:' + address.at(-1)
 

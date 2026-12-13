@@ -1,3 +1,4 @@
+import { text as readStdin } from 'node:stream/consumers'
 import {
   getLinkPreview,
   isPrivateHost,
@@ -7,9 +8,7 @@ import {
   parseHtml,
   resolveUrl,
 } from '@molecule/api-link-preview'
-import fs from 'node:fs'
-
-const input = JSON.parse(fs.readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 
 const parsed = parseHtml(input.html, input.finalUrl)
 const fallback = parseHtml(input.fallbackHtml, input.finalUrl)

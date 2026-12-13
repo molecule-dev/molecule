@@ -182,8 +182,17 @@ public static class RealtimeWebSockets
       await sendGate.WaitAsync(linked.Token).ConfigureAwait(false);
       try
       {
-        if (ws.State != WebSocketState.Open) throw new WebSocketException("WebSocket is not open.");
-        await ws.SendAsync(bytes, type, endOfMessage: true, linked.Token).ConfigureAwait(false);
+        // Match WHATWG WebSocket.send(): once closing or closed, ignore frames so
+        // ReceiveLoopAsync delivers the peer's close code (e.g. 4401) via OnClose.
+        if (ws.State != WebSocketState.Open) return;
+        try
+        {
+          await ws.SendAsync(bytes, type, endOfMessage: true, linked.Token).ConfigureAwait(false);
+        }
+        catch (WebSocketException) when (ws.State != WebSocketState.Open)
+        {
+          return;
+        }
       }
       finally
       {

@@ -1,5 +1,5 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { createECDH, randomBytes, createPublicKey, verify } from 'node:crypto'
-import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import ece from 'http_ece'
 import webPush from 'web-push'
@@ -8,7 +8,7 @@ delete process.env.VAPID_EMAIL
 delete process.env.VAPID_PUBLIC_KEY
 delete process.env.VAPID_PRIVATE_KEY
 const receiver = createECDH('prime256v1')
-const input = JSON.parse(readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 const decode = (s) => Buffer.from(s, 'base64url')
 function inspect(headers, body, auth) {
   const h = Object.fromEntries(

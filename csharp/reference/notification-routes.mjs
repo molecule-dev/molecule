@@ -1,11 +1,11 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { installStore } from './notification-store.mjs'
 import * as center from '@molecule/api-notification-center'
 import * as api from '@molecule/api-resource-notification'
 import * as preferences from '@molecule/api-notifications-preferences'
 import { setStore } from '@molecule/api-database'
 import { setProvider as setI18n, simpleProvider, addTranslations } from '@molecule/api-i18n'
-import { readFileSync } from 'node:fs'
-const { userId, otherId, items } = JSON.parse(readFileSync(0, 'utf8'))
+const { userId, otherId, items } = JSON.parse(await readStdin(process.stdin))
 installStore(
   items.map((x) => x.id),
   new Map(items.map((x) => [x.id, x.createdAt])),

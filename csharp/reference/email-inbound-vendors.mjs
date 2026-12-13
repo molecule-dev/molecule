@@ -1,5 +1,5 @@
+import { text as readStdin } from 'node:stream/consumers'
 import crypto from 'node:crypto'
-import fs from 'node:fs'
 import { bond } from '@molecule/api-bond'
 import { setTransport } from '@molecule/api-emails'
 import * as resend from '@molecule/api-emails-resend'
@@ -8,7 +8,7 @@ import * as sesInbound from '@molecule/api-emails-inbound-ses'
 
 bond('logger', { trace() {}, debug() {}, info() {}, warn() {}, error() {} })
 
-const input = JSON.parse(fs.readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 const { baseUrl, snsCertPem, snsKeyPem, fixedNowSec } = input
 
 async function capture(fn) {

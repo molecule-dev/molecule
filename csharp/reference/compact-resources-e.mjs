@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { setStore } from '@molecule/api-database'
 import * as statusPage from '@molecule/api-resource-status-page'
 import * as thread from '@molecule/api-resource-thread'
@@ -110,7 +110,7 @@ function createMemStore() {
 const store = createMemStore()
 setStore(store)
 
-const kind = (process.argv[2] ?? readFileSync(0, 'utf8')).trim()
+const kind = (process.argv[2] ?? (await readStdin(process.stdin))).trim()
 
 if (kind === 'status-page') {
   const adminRes = { locals: { session: { userId: 'a1', isAdmin: true } } }

@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-const { kind, url, root, restore } = JSON.parse(readFileSync(0, 'utf8'))
+const { kind, url, root, restore } = JSON.parse(await readStdin(process.stdin))
 const { createPostgresqlExternalStateProvider, createMysqlExternalStateProvider, parseConnection } =
   await import('@molecule/api-project-archive-external-state-' + kind)
 const create =

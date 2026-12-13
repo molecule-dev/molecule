@@ -1,3 +1,4 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { readFileSync, writeFileSync, existsSync, unlinkSync, chmodSync } from 'node:fs'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -23,7 +24,7 @@ function takeTelemetry() {
   return tracked.splice(0, tracked.length)
 }
 
-const { directory } = JSON.parse(readFileSync(0, 'utf8'))
+const { directory } = JSON.parse(await readStdin(process.stdin))
 const path = join(directory, 'sink')
 const sampleFile = join(directory, 'blocked.txt')
 writeFileSync(sampleFile, 'secret-file-body')

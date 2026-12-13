@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs'
 import { Readable } from 'node:stream'
-import { buffer } from 'node:stream/consumers'
+import { buffer, text as readStdin } from 'node:stream/consumers'
 import { createProvider as encrypt, parseEncryptedId } from '@molecule/api-uploads-encrypted'
 import {
   createProvider as mirror,
@@ -8,7 +7,7 @@ import {
   encodeMirrorId,
 } from '@molecule/api-uploads-mirror'
 import { createProvider as aes } from '@molecule/api-encryption-aes'
-const { folder, key, body, phpId, info } = JSON.parse(readFileSync(0, 'utf8'))
+const { folder, key, body, phpId, info } = JSON.parse(await readStdin(process.stdin))
 process.env.FILE_UPLOAD_PATH = folder
 const { provider: inner } = await import('@molecule/api-uploads-filesystem')
 const contents = Buffer.from(body, 'base64')

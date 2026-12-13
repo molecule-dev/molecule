@@ -1,3 +1,4 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { Readable, Writable } from 'node:stream'
 import { EventEmitter } from 'node:events'
 import { readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs'
@@ -10,7 +11,7 @@ import {
   formatByteLimit,
 } from '@molecule/api-middleware-body-parser-express'
 import * as api from '@molecule/api-uploads'
-const { directory, csharpId } = JSON.parse(readFileSync(0, 'utf8'))
+const { directory, csharpId } = JSON.parse(await readStdin(process.stdin))
 process.env.FILE_UPLOAD_PATH = directory
 const { provider, getFileStream } = await import('@molecule/api-uploads-filesystem')
 const life = [api.hasProvider()]

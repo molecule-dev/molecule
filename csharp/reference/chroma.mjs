@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import assert from 'node:assert/strict'
 delete process.env.CHROMA_API_KEY
 const { createProvider } = await import('@molecule/api-ai-vector-store-chroma')
 const url = new URL(process.env.MOLECULE_TEST_CHROMA)
-const { prefix } = JSON.parse(readFileSync(0, 'utf8'))
+const { prefix } = JSON.parse(await readStdin(process.stdin))
 assert.match(prefix, /^contract[a-f0-9]{32}_$/)
 const client = createProvider({
   host: url.hostname,

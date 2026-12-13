@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { createSimpleI18nProvider } from '@molecule/api-i18n-simple'
 import { getPluralForm } from '@molecule/api-i18n'
-const locales = JSON.parse(readFileSync(0, 'utf8'))
+const locales = JSON.parse(await readStdin(process.stdin))
 const counts = [
   -1.0004, -2, 0, 0.001, 0.1, 0.5, 1, 1.0005, 1.1, 1.2, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
   15, 19, 20, 21, 22, 23, 24, 25, 30, 31, 41, 71, 81, 91, 99, 100, 101, 102, 103, 110, 111, 200,

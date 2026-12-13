@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { connectSmtp, buildTransportOptions } from '@molecule/api-smtp'
 import assert from 'node:assert/strict'
 
-const rawInput = readFileSync(0, 'utf8')
+const rawInput = await readStdin(process.stdin)
 const parsed = rawInput.startsWith('{') ? JSON.parse(rawInput) : { subject: rawInput }
 const subject = parsed.subject
 const filePath = parsed.filePath

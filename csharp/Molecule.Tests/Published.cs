@@ -17,9 +17,15 @@ internal static class Published
       RedirectStandardOutput = true,
       RedirectStandardError = true
     })!;
-    if (input is not null) { await node.StandardInput.WriteAsync(input); node.StandardInput.Close(); }
     var stdoutTask = node.StandardOutput.ReadToEndAsync();
     var stderrTask = node.StandardError.ReadToEndAsync();
+    if (input is not null)
+    {
+      try { await node.StandardInput.WriteAsync(input); }
+      catch (IOException) { }
+      try { node.StandardInput.Close(); }
+      catch (IOException) { }
+    }
     await Task.WhenAll(node.WaitForExitAsync(), stdoutTask, stderrTask);
     var expected = await stdoutTask;
     var stderr = await stderrTask;

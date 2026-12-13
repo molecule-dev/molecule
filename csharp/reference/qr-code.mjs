@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import jsQR from 'jsqr'
 import { PNG } from 'pngjs'
 import {
@@ -9,7 +9,7 @@ import {
   parseColor,
 } from '@molecule/api-qr-code'
 
-const inputText = readFileSync(0, 'utf8').trim()
+const inputText = (await readStdin(process.stdin)).trim()
 const input = inputText ? JSON.parse(inputText) : null
 
 if (input?.decodePngBase64) {

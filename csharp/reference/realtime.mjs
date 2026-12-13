@@ -1,10 +1,10 @@
+import { text as readStdin } from 'node:stream/consumers'
 import * as api from '@molecule/api-realtime'
 import { createProvider } from '@molecule/api-realtime-ws'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { readFileSync } from 'node:fs'
 import { WebSocket } from 'ws'
-const rawInput = readFileSync(0, 'utf8')
+const rawInput = await readStdin(process.stdin)
 if (rawInput.startsWith('{')) {
   const { mode } = JSON.parse(rawInput)
   if (mode === 'extended') {

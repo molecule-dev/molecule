@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { Readable } from 'node:stream'
-import { buffer } from 'node:stream/consumers'
+import { buffer, text as readStdin } from 'node:stream/consumers'
 import {
   setProvider as setAnalytics,
   resetBondFailureThrottleForTests,
 } from '@molecule/api-analytics'
 import { createProvider, configFromEnv, bucketProtectionMeets } from '@molecule/api-uploads-s3'
 
-const input = JSON.parse(readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 
 const out = {}
 

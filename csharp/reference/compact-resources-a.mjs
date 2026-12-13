@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { setPool, setStore } from '@molecule/api-database'
 import * as payment from '@molecule/api-resource-payment'
 import * as featureFlag from '@molecule/api-resource-feature-flag'
@@ -6,7 +6,7 @@ import * as readings from '@molecule/api-resource-readings'
 import * as eventType from '@molecule/api-resource-event-type'
 import * as meeting from '@molecule/api-resource-meeting'
 
-const kind = process.argv[2] ?? readFileSync(0, 'utf8').trim()
+const kind = process.argv[2] ?? (await readStdin(process.stdin)).trim()
 
 function createMemoryStore() {
   const tables = new Map()

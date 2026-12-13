@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { provider } from '@molecule/api-ai-vector-store-memory'
 import { createProvider } from '@molecule/api-ai-vector-store-pgvector'
 import assert from 'node:assert/strict'
-const { prefix, connectionString } = JSON.parse(readFileSync(0, 'utf8'))
+const { prefix, connectionString } = JSON.parse(await readStdin(process.stdin))
 assert.match(prefix, /^v[a-f0-9]{32}_$/)
 const client = connectionString
   ? createProvider({ connectionString, tablePrefix: prefix })

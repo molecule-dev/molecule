@@ -1,8 +1,8 @@
-import fs from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import * as openMeteo from '@molecule/api-weather-open-meteo'
 import * as openWeather from '@molecule/api-weather-openweather'
 
-const { baseUrl } = JSON.parse(fs.readFileSync(0, 'utf8'))
+const { baseUrl } = JSON.parse(await readStdin(process.stdin))
 
 async function capture(fn) {
   try {

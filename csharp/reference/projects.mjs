@@ -1,10 +1,10 @@
+import { text as readStdin } from 'node:stream/consumers'
 import * as projects from '@molecule/api-resource-project'
 import { bond } from '@molecule/api-bond'
 import { setStore } from '@molecule/api-database'
-import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import '@molecule/api-resource-user'
-const { user, other } = JSON.parse(readFileSync(0, 'utf8'))
+const { user, other } = JSON.parse(await readStdin(process.stdin))
 const items = []
 const analyticsEvents = []
 bond('analytics', {

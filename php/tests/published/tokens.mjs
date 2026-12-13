@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { provider } from '@molecule/api-jwt-jsonwebtoken'
 import { createProvider } from '@molecule/api-jwt-webcrypto'
-const { samples, secret, phpWeb, body } = JSON.parse(readFileSync(0, 'utf8'))
+const { samples, secret, phpWeb, body } = JSON.parse(await readStdin(process.stdin))
 process.env.JWT_PRIVATE_KEY = samples.RS256.privateKey
 process.env.JWT_PUBLIC_KEY = samples.RS256.publicKey
 process.env.JWT_ALGORITHM = 'RS256'

@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { Readable } from 'node:stream'
-import { buffer } from 'node:stream/consumers'
+import { buffer, text as readStdin } from 'node:stream/consumers'
 import { createProvider } from '@molecule/api-uploads-s3'
-const { bucket, key, invalid } = JSON.parse(readFileSync(0, 'utf8'))
+const { bucket, key, invalid } = JSON.parse(await readStdin(process.stdin))
 assert.match(bucket, /^test[a-f0-9]{32}$/)
 const client = createProvider({
   bucket,

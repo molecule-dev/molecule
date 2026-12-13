@@ -1,3 +1,4 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { readFileSync } from 'node:fs'
 import { createRequire, stripTypeScriptTypes } from 'node:module'
 import { Readable } from 'node:stream'
@@ -100,7 +101,7 @@ const nestSetupMod = await import(
 const fastifyErrMod = await import(source('infrastructure/server-default-fastify/src/error.ts'))
 const nestErrMod = await import(source('infrastructure/server-default-nestjs/src/error.ts'))
 
-const input = JSON.parse(readFileSync(0, 'utf8') || '{}')
+const input = JSON.parse((await readStdin(process.stdin)) || '{}')
 
 async function runBodyCase(mod) {
   async function invoke(middleware, { contentType, body, contentLength }) {

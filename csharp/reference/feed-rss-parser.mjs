@@ -1,7 +1,6 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { detectFeedFormat, parseFeed, sanitizeHtml } from '@molecule/api-feed-rss-parser'
-import fs from 'node:fs'
-
-const input = JSON.parse(fs.readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 
 const rss = parseFeed(input.rss)
 const rssUnsanitized = parseFeed(input.rss, { sanitizeHtml: false })

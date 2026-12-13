@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import * as keys from '@molecule/api-resource-api-key'
 import { setStore } from '@molecule/api-database'
-const { plaintext, user } = JSON.parse(readFileSync(0, 'utf8'))
+const { plaintext, user } = JSON.parse(await readStdin(process.stdin))
 const rows = []
 setStore({
   create: (table, item) => {

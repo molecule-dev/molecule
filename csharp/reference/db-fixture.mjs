@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { execFileSync } from 'node:child_process'
 import { DuckDBInstance } from '@duckdb/node-api'
-const { kind, path, create } = JSON.parse(readFileSync(0, 'utf8'))
+const { kind, path, create } = JSON.parse(await readStdin(process.stdin))
 const sql = create
   ? "create table archive_fixture (id integer primary key, label varchar); insert into archive_fixture values (1,'α'),(2,'β');"
   : 'select label from archive_fixture order by id'

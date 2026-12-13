@@ -1,3 +1,4 @@
+import { text as readStdin } from 'node:stream/consumers'
 import {
   createApplePass,
   createApplePassHandler,
@@ -5,9 +6,7 @@ import {
   createGoogleWalletPassHandler,
   PKPASS_CONTENT_TYPE,
 } from '@molecule/api-wallet-pass'
-import fs from 'node:fs'
-
-const input = JSON.parse(fs.readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 const pkpass = await createApplePass(input.passData, input.certificates, {
   'icon.png': Buffer.from(input.iconBase64, 'base64'),
 })

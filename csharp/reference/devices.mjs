@@ -1,8 +1,8 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { handlers, resource, authorizers, deviceService } from '@molecule/api-resource-device'
 import { setStore } from '@molecule/api-database'
 import { bond } from '@molecule/api-bond'
-import { readFileSync } from 'node:fs'
-const { devices, session } = JSON.parse(readFileSync(0, 'utf8'))
+const { devices, session } = JSON.parse(await readStdin(process.stdin))
 let working = true
 const analyticsEvents = []
 bond('analytics', {

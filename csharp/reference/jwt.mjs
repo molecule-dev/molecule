@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import assert from 'node:assert/strict'
 
-const input = JSON.parse(readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 
 if (input.mode === 'contract') {
   const {

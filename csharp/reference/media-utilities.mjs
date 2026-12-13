@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import {
   applyEasing,
   lerp,
@@ -32,7 +32,7 @@ import {
   assertEvenDimension,
 } from '@molecule/api-video-render'
 
-const input = JSON.parse(readFileSync(0, 'utf8') || '{}')
+const input = JSON.parse((await readStdin(process.stdin)) || '{}')
 
 if (input.mode === 'image-compositor') {
   const colors = {

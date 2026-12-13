@@ -1,11 +1,11 @@
+import { text as readStdin } from 'node:stream/consumers'
 import * as core from '@molecule/api-push-notifications'
 import {
   buildFcmMessage,
   buildServiceAccountJwt,
   createProvider,
 } from '@molecule/api-push-notifications-fcm'
-import { readFileSync } from 'node:fs'
-const privateKey = readFileSync(0, 'utf8')
+const privateKey = await readStdin(process.stdin)
 const web = { endpoint: 'https://example.test', keys: { p256dh: 'x', auth: 'y' } }
 const targets = []
 for (const pushPlatform of [undefined, 'WEB', 'Fcm', 'APN', 'unknown']) {

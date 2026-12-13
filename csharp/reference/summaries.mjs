@@ -1,7 +1,7 @@
+import { text as readStdin } from 'node:stream/consumers'
 import * as summary from '@molecule/api-ai-summarization-llm'
 import { setProvider } from '@molecule/api-ai'
-import { readFileSync } from 'node:fs'
-const file = readFileSync(0, 'utf8')
+const file = await readStdin(process.stdin)
 if (file.endsWith('native.json')) {
   const cache = summary.createFileSummaryCache(file)
   console.log(JSON.stringify(cache.entries()))

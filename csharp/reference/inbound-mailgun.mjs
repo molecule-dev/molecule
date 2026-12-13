@@ -1,8 +1,8 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { provider } from '@molecule/api-emails-inbound-mailgun'
 import { setTransport } from '@molecule/api-emails'
 import { createHmac } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-const key = readFileSync(0, 'utf8')
+const key = await readStdin(process.stdin)
 process.env.MAILGUN_WEBHOOK_SIGNING_KEY = key
 delete process.env.MAILGUN_INBOUND_REPLAY_WINDOW_SECONDS
 Date.now = () => 1800000015000

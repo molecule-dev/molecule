@@ -123,7 +123,9 @@ public sealed class AiToolsTests
         "---\nname: alpha-skill\ndescription: Duplicate ignored\n---\n");
 
       var backend = AiTools.CreateLocalBackend(dir);
-      var discovered = await AiTools.DiscoverSkillsAsync(backend);
+      var discovered = (await AiTools.DiscoverSkillsAsync(backend))
+        .OrderBy(d => d.Path, StringComparer.Ordinal)
+        .ToArray();
       var expDiscovered = expected["discovered"]!.AsArray()
         .Select(d => (Name: Str(d?["name"]) ?? "", Desc: Str(d?["description"]) ?? "", Path: Str(d?["path"]) ?? ""))
         .OrderBy(d => d.Name, StringComparer.Ordinal)

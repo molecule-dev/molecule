@@ -1,8 +1,8 @@
+import { text as readStdin } from 'node:stream/consumers'
 import * as rate from '@molecule/api-rate-limit'
 import { provider } from '@molecule/api-rate-limit-memory'
 import { createProvider } from '@molecule/api-rate-limit-redis'
-import { readFileSync } from 'node:fs'
-const { prefix, redis } = JSON.parse(readFileSync(0, 'utf8'))
+const { prefix, redis } = JSON.parse(await readStdin(process.stdin))
 const now = Date.now
 let time = 1700000000000
 Date.now = () => time

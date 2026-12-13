@@ -1,4 +1,5 @@
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -15,7 +16,7 @@ const mysqlDialect = await import(new URL('./sql-dialect.js', mysqlBase))
 const sqliteBase = import.meta.resolve('@molecule/api-database-sqlite')
 const sqliteSqlCode = await import(new URL('./sql-code.js', sqliteBase))
 
-const input = JSON.parse(readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 const emit = (value) => process.stdout.write(JSON.stringify(value) + '\n')
 console.log = () => {}
 console.warn = () => {}

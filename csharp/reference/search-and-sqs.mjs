@@ -1,5 +1,5 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
 import http from 'node:http'
 import { unbond } from '@molecule/api-bond'
 import { setPool } from '@molecule/api-database'
@@ -9,7 +9,7 @@ import { createProvider as createPostgresSearch } from '@molecule/api-search-pos
 import { createProvider as createSqliteSearch } from '@molecule/api-search-sqlite'
 import { createProvider as createSqs } from '@molecule/api-queue-sqs'
 
-const kind = process.argv[2] ?? readFileSync(0, 'utf8').trim()
+const kind = process.argv[2] ?? (await readStdin(process.stdin)).trim()
 
 async function startServer(handler) {
   const server = http.createServer(async (req, res) => {

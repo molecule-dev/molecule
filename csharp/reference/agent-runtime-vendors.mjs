@@ -1,10 +1,10 @@
-import fs from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import * as aiTools from '@molecule/api-ai-tools'
 import * as codeSandbox from '@molecule/api-code-sandbox'
 import * as claudeCode from '@molecule/api-agent-runtime-claude-code'
 import * as pi from '@molecule/api-agent-runtime-pi'
 
-const input = JSON.parse(fs.readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 
 const GH_TOKEN = `ghp_${'a'.repeat(36)}`
 const ANTHROPIC_KEY = 'test-fake-anthropic-key'

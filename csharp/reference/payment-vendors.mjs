@@ -1,3 +1,4 @@
+import { text as readStdin } from 'node:stream/consumers'
 import http from 'node:http'
 import { execFileSync } from 'node:child_process'
 import {
@@ -44,7 +45,7 @@ bond('config', {
   },
 })
 
-const input = JSON.parse(readFileSync(0, 'utf8') || '{}')
+const input = JSON.parse((await readStdin(process.stdin)) || '{}')
 
 const FUTURE_MS = 4070908800000 // 2099-01-01T00:00:00.000Z
 const FUTURE_SEC = Math.floor(FUTURE_MS / 1000)

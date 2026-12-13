@@ -1,12 +1,11 @@
+import { text as readStdin } from 'node:stream/consumers'
 import {
   isMutating,
   RemoteDbError,
   serverTarget,
   sqliteFileWithin,
 } from '@molecule/api-database-remote'
-import fs from 'node:fs'
-
-const input = JSON.parse(fs.readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 
 const mutating = {
   select: isMutating('SELECT 1'),

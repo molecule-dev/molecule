@@ -1,3 +1,4 @@
+import { text as readStdin } from 'node:stream/consumers'
 import {
   classifyTextPart,
   detectHasAttachments,
@@ -7,9 +8,7 @@ import {
   normalizeSubject,
   parseHeaders,
 } from '@molecule/api-imap'
-import fs from 'node:fs'
-
-const input = JSON.parse(fs.readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 
 const headers = parseHeaders(input.rawHeaders)
 const parts = flattenBodyStructure(input.bodyStructure)

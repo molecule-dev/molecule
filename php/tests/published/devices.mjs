@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { handlers, resource, deviceService } from '@molecule/api-resource-device'
 import { setStore } from '@molecule/api-database'
 import { en } from '@molecule/api-locales-device'
 import { simpleProvider } from '@molecule/api-i18n'
 import { bond } from '@molecule/api-bond'
 simpleProvider.addTranslations('en', en)
-const { samples, rows, session } = JSON.parse(readFileSync(0, 'utf8'))
+const { samples, rows, session } = JSON.parse(await readStdin(process.stdin))
 const events = []
 setStore({
   findMany: async () => structuredClone(rows),

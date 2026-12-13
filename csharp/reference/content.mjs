@@ -1,8 +1,8 @@
+import { text as readStdin } from 'node:stream/consumers'
 import * as p from '@molecule/api-content'
 import { createProvider, splitFrontMatter, SLUG_RE } from '@molecule/api-content-markdown'
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-const base = readFileSync(0, 'utf8')
+const base = await readStdin(process.stdin)
 const root = join(base, 'main')
 const result = [p.hasProvider()]
 try {

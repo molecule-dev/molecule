@@ -1,3 +1,4 @@
+import { text as readStdin } from 'node:stream/consumers'
 import {
   createFeedHandler,
   escapeUrl,
@@ -7,9 +8,7 @@ import {
   serializeRss2,
   wrapCdata,
 } from '@molecule/api-feed-rss'
-import fs from 'node:fs'
-
-const input = JSON.parse(fs.readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 const feed = input.feed
 
 const rssPretty = serializeRss2(feed, { pretty: true })

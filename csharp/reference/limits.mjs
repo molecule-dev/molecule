@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { createServer } from 'node:net'
 import { setProvider as setAnalyticsProvider } from '@molecule/api-analytics'
 import { authorizers } from '@molecule/api-resource-user'
 import * as limit from '@molecule/api-rate-limit'
 import { provider } from '@molecule/api-rate-limit-memory'
 import { createProvider } from '@molecule/api-rate-limit-redis'
-const input = JSON.parse(readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 const { prefix, redis, workspace, mode } = input
 const now = 1700000000123
 let offset = 0

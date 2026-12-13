@@ -825,8 +825,8 @@ final class UsersTest extends TestCase
         $this->send('GET', '/me', [], $cookies)->assertJsonPath('hasPendingTwoFactor', true)->assertJsonMissingPath('props.pendingTwoFactorSecret');
         $node = new Process(['node', '--input-type=module', '-e', <<<'JS'
 import {generateSync} from 'otplib'
-import {readFileSync} from 'node:fs'
-const secret=readFileSync(0,'utf8')
+import {text} from 'node:stream/consumers'
+const secret=await text(process.stdin)
 console.log(JSON.stringify([1800000015,1800000045,1800000075].map(epoch=>generateSync({secret,epoch}))))
 JS], __DIR__.'/published');
         [$first,$second,$third] = json_decode($node->setInput($setup->json('secret'))->mustRun()->getOutput(), true, flags: JSON_THROW_ON_ERROR);

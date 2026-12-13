@@ -1,11 +1,12 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
+import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { reset as resetBonds, isBonded, bond } from '@molecule/api-bond'
 import { setStore } from '@molecule/api-database'
 
 const silentLogger = { trace() {}, debug() {}, info() {}, warn() {}, error() {} }
-const input = JSON.parse(readFileSync(0, 'utf8') || '{}')
+const input = JSON.parse((await readStdin(process.stdin)) || '{}')
 
 async function quietImport(specifier) {
   const origLog = console.log

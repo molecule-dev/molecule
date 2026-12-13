@@ -1,8 +1,8 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { installStore } from './notification-store.mjs'
 import * as api from '@molecule/api-notification-center'
-import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-const { ids, bulk, queries, patches } = JSON.parse(readFileSync(0, 'utf8'))
+const { ids, bulk, queries, patches } = JSON.parse(await readStdin(process.stdin))
 const Original = Date
 globalThis.Date = class extends Original {
   constructor(...args) {

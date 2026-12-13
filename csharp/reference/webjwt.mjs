@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { createProvider } from '@molecule/api-jwt-webcrypto'
 import { createHmac } from 'node:crypto'
 
-const { secret, token, payload } = JSON.parse(readFileSync(0, 'utf8'))
+const { secret, token, payload } = JSON.parse(await readStdin(process.stdin))
 const p = createProvider({ secret, expiresInSeconds: 120 })
 const verified = await p.verifyAsync(token)
 const signed = await p.signAsync(payload)

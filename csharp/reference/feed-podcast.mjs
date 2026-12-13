@@ -1,3 +1,4 @@
+import { text as readStdin } from 'node:stream/consumers'
 import {
   createPodcastFeedHandler,
   escapeXml,
@@ -6,9 +7,7 @@ import {
   serializePodcastRss,
   wrapCdata,
 } from '@molecule/api-feed-podcast'
-import fs from 'node:fs'
-
-const input = JSON.parse(fs.readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 const podcast = input.podcast
 const buildDate = new Date(input.buildDate)
 

@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createProvider } from '@molecule/api-queue-rabbitmq'
 
-const raw = readFileSync(0, 'utf8')
+const raw = await readStdin(process.stdin)
 const url = process.env.MOLECULE_TEST_RABBITMQ ?? 'amqp://127.0.0.1:5672'
 
 if (!raw.startsWith('{')) {

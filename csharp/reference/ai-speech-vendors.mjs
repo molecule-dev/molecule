@@ -1,3 +1,4 @@
+import { text as readStdin } from 'node:stream/consumers'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as audio8 from '@molecule/api-ai-speech-audio8'
@@ -5,7 +6,7 @@ import * as confucius4 from '@molecule/api-ai-speech-confucius4'
 import * as nemo from '@molecule/api-ai-speech-nemo-speech'
 import * as whistle from '@molecule/api-ai-speech-whistle'
 
-const input = JSON.parse(fs.readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 const { mode, baseUrl, wsBaseUrl, tmpDir } = input
 
 async function capture(fn) {

@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import assert from 'node:assert/strict'
 import { provider as bcrypt } from '@molecule/api-password-bcrypt'
 import { provider as scrypt } from '@molecule/api-password-scrypt'
 
-const { password, bc, sc } = JSON.parse(readFileSync(0, 'utf8'))
+const { password, bc, sc } = JSON.parse(await readStdin(process.stdin))
 for (const [provider, hash] of [
   [bcrypt, bc],
   [scrypt, sc],

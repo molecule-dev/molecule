@@ -1,4 +1,4 @@
-import fs from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import http from 'node:http'
 import { Readable } from 'node:stream'
 import * as flyio from '@molecule/api-code-sandbox-flyio'
@@ -11,7 +11,7 @@ console.warn = () => {}
 console.error = () => {}
 console.debug = () => {}
 
-const input = JSON.parse(fs.readFileSync(0, 'utf8') || '{}')
+const input = JSON.parse((await readStdin(process.stdin)) || '{}')
 
 async function capture(fn) {
   try {

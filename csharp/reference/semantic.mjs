@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import assert from 'node:assert/strict'
 import { setProvider as setVectors } from '@molecule/api-ai-vector-store'
 import { setProvider as setEmbeddings } from '@molecule/api-ai-embeddings'
 delete process.env.CHROMA_API_KEY
 const { createProvider } = await import('@molecule/api-ai-vector-store-chroma')
 const url = new URL(process.env.MOLECULE_TEST_CHROMA)
-const prefix = readFileSync(0, 'utf8')
+const prefix = await readStdin(process.stdin)
 assert.match(prefix, /^sem[a-f0-9]{32}_$/)
 const client = createProvider({
   host: url.hostname,

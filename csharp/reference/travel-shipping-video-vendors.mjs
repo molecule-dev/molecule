@@ -1,6 +1,6 @@
+import { text as readStdin } from 'node:stream/consumers'
 import http from 'node:http'
 import { createHmac } from 'node:crypto'
-import { readFileSync } from 'node:fs'
 import { createProvider as createAmadeusFlights } from '@molecule/api-flights-amadeus'
 import { createProvider as createAmadeusHotels } from '@molecule/api-hotels-amadeus'
 import { createProvider as createAmadeusTravel } from '@molecule/api-travel-amadeus'
@@ -15,7 +15,7 @@ import { createProvider as createZoomMeetings } from '@molecule/api-video-meetin
 import { createProvider as createDailyRooms } from '@molecule/api-video-rooms-daily-co'
 import { createProvider as createLiveKitRooms } from '@molecule/api-video-rooms-livekit'
 
-const input = JSON.parse(readFileSync(0, 'utf8') || '{}')
+const input = JSON.parse((await readStdin(process.stdin)) || '{}')
 
 function startServer(handler) {
   return new Promise((resolve) => {

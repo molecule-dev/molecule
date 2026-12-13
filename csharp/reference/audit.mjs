@@ -1,9 +1,10 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { readFileSync, readdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { setStore } from '@molecule/api-database'
 import { createProvider as fileProvider } from '@molecule/api-audit-file'
 import { createProvider as dbProvider } from '@molecule/api-audit-database'
-const { directory, entries, rows } = JSON.parse(readFileSync(0, 'utf8'))
+const { directory, entries, rows } = JSON.parse(await readStdin(process.stdin))
 const { createStore } = await import(
   new URL('./store.js', import.meta.resolve('@molecule/api-database-sqlite'))
 )

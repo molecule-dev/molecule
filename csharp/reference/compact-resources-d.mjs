@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { setStore } from '@molecule/api-database'
 import * as share from '@molecule/api-resource-share'
 import * as subscriber from '@molecule/api-resource-subscriber'
@@ -116,7 +116,7 @@ function makeReqRes({ params = {}, body = {}, session = undefined } = {}) {
 
 setStore(createMemStore())
 
-const kind = (process.argv[2] ?? readFileSync(0, 'utf8')).trim()
+const kind = (process.argv[2] ?? (await readStdin(process.stdin))).trim()
 
 if (kind === 'share') {
   const s1 = await share.grantShare({

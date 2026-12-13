@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import assert from 'node:assert/strict'
-const { root, tokens, claims } = JSON.parse(readFileSync(0, 'utf8'))
+const { root, tokens, claims } = JSON.parse(await readStdin(process.stdin))
 for (const key of ['JWT_PRIVATE_KEY', 'JWT_PUBLIC_KEY', 'JWT_EXPIRES_TIME', 'JWT_ALGORITHM'])
   delete process.env[key]
 process.env.JWT_KEYS_DIR = root

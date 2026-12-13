@@ -1,11 +1,11 @@
-import fs from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { bond } from '@molecule/api-bond'
 import * as googleCal from '@molecule/api-calendar-google'
 import * as msCal from '@molecule/api-calendar-microsoft'
 
 bond('logger', { trace() {}, debug() {}, info() {}, warn() {}, error() {} })
 
-const { baseUrl } = JSON.parse(fs.readFileSync(0, 'utf8'))
+const { baseUrl } = JSON.parse(await readStdin(process.stdin))
 
 async function capture(fn) {
   try {

@@ -1,8 +1,8 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { DatabaseSync } from 'node:sqlite'
-import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { Pool } from 'pg'
-const { driver, config } = JSON.parse(readFileSync(0, 'utf8'))
+const { driver, config } = JSON.parse(await readStdin(process.stdin))
 const base = import.meta.resolve('@molecule/api-database-' + driver)
 const d1 = driver === 'd1'
 const { createStore } = d1 ? await import(base) : await import(new URL('./store.js', base))

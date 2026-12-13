@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { provider } from '@molecule/api-two-factor-otplib'
 import { generateSync } from 'otplib'
 import jsQR from 'jsqr'
 import { PNG } from 'pngjs'
-const { secret, keyUrl, QRImageUrl, username, service } = JSON.parse(readFileSync(0, 'utf8'))
+const { secret, keyUrl, QRImageUrl, username, service } = JSON.parse(await readStdin(process.stdin))
 const expected = await provider.getUrls({ secret, username, service })
 const decode = (url) => {
   const { data, width, height } = PNG.sync.read(Buffer.from(url.split(',')[1], 'base64'))

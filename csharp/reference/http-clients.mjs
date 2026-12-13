@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import http from 'node:http'
 import { once } from 'node:events'
 import { fetchClient } from '@molecule/api-http-fetch'
 import { createClient } from '@molecule/api-http-axios'
 
-const baseURL = readFileSync(0, 'utf8')
+const baseURL = await readStdin(process.stdin)
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(baseURL)) throw Error('expected loopback')
 process.env.NO_PROXY = '127.0.0.1'
 

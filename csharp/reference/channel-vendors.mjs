@@ -1,4 +1,4 @@
-import fs from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import crypto from 'node:crypto'
 import { createRequire } from 'node:module'
 import * as discord from '@molecule/api-channel-discord'
@@ -7,7 +7,7 @@ import * as slack from '@molecule/api-channel-slack'
 import * as telegram from '@molecule/api-channel-telegram'
 import * as whatsapp from '@molecule/api-channel-whatsapp'
 
-const input = JSON.parse(fs.readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 const { baseUrl, nowSeconds } = input
 
 const { WebClient } = createRequire(import.meta.resolve('@molecule/api-channel-slack'))(

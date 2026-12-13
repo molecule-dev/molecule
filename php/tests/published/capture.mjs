@@ -1,10 +1,10 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { bond, get } from '@molecule/api-bond'
 import { setSink } from '@molecule/api-activity'
 import { setupActivityCapture } from '@molecule/api-activity-capture'
 import { createEmailCaptureProvider } from '@molecule/api-emails-capture'
 import { createSMSCaptureProvider } from '@molecule/api-sms-capture'
-import { readFileSync } from 'node:fs'
-const fixtures = JSON.parse(readFileSync(0, 'utf8'))
+const fixtures = JSON.parse(await readStdin(process.stdin))
 const events = []
 const sink = { record: async (event) => events.push(event) }
 const names = ['email', 'sms', 'channel', 'push-notifications', 'webhook']

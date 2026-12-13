@@ -1,3 +1,4 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { handlers } from '@molecule/api-resource-user'
 import { bond } from '@molecule/api-bond'
 import { setStore } from '@molecule/api-database'
@@ -6,10 +7,9 @@ import { setProvider, simpleProvider, addTranslations } from '@molecule/api-i18n
 import { en } from '@molecule/api-locales-user'
 import { provider } from '@molecule/api-two-factor-otplib'
 import { generateSync } from 'otplib'
-import { readFileSync } from 'node:fs'
 setProvider(simpleProvider)
 addTranslations('en', en)
-const { secret, id } = JSON.parse(readFileSync(0, 'utf8'))
+const { secret, id } = JSON.parse(await readStdin(process.stdin))
 const account = { id, username: 'factor' }
 const secrets = { id, passwordHash: 'fixture' }
 const row = (table) => (table === 'users' ? account : secrets)

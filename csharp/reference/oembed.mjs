@@ -1,3 +1,4 @@
+import { text as readStdin } from 'node:stream/consumers'
 import {
   buildProviderEndpoint,
   discoverOembedUrl,
@@ -6,9 +7,7 @@ import {
   OEmbedError,
   sanitizeHtml,
 } from '@molecule/api-oembed'
-import fs from 'node:fs'
-
-const input = JSON.parse(fs.readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 
 const ytProvider = findProvider(input.ytUrl)
 const ytEndpoint = ytProvider ? buildProviderEndpoint(ytProvider, input.ytUrl, 640, 360) : null

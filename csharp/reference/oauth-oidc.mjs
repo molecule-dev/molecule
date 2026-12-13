@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { createSign } from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import { bond } from '@molecule/api-bond'
@@ -23,7 +23,7 @@ bond('analytics', {
 const apple = await import('@molecule/api-oauth-apple')
 const microsoft = await import('@molecule/api-oauth-microsoft')
 
-const input = JSON.parse(readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 const {
   ecPrivatePem,
   ecPublicPem,

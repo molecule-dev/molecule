@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs'
-
-const input = JSON.parse(readFileSync(0, 'utf8') || '{}')
+import { text as readStdin } from 'node:stream/consumers'
+const input = JSON.parse((await readStdin(process.stdin)) || '{}')
 
 async function capture(fn) {
   try {

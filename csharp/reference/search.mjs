@@ -1,7 +1,6 @@
+import { text as readStdin } from 'node:stream/consumers'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-
-const input = JSON.parse(readFileSync(0, 'utf8'))
+const input = JSON.parse(await readStdin(process.stdin))
 
 if (input.mode === 'stub') {
   const { createProvider: createMeili } = await import('@molecule/api-search-meilisearch')

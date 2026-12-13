@@ -1,3 +1,4 @@
+import { text as readStdin } from 'node:stream/consumers'
 import {
   taskRouter,
   listTasksForOwner,
@@ -8,9 +9,7 @@ import {
 import { setStore } from '@molecule/api-database'
 import { addTranslations } from '@molecule/api-i18n'
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-
-const { user, other } = JSON.parse(readFileSync(0, 'utf8'))
+const { user, other } = JSON.parse(await readStdin(process.stdin))
 const items = new Map()
 const normDate = (v) => (typeof v === 'string' && v.length >= 10 ? v.slice(0, 10) : v)
 setStore({

@@ -1,7 +1,6 @@
+import { text as readStdin } from 'node:stream/consumers'
 import * as registry from '@molecule/api-bond'
-import { readFileSync } from 'node:fs'
-
-const results = JSON.parse(readFileSync(0, 'utf8')).map(([operation, ...args]) => {
+const results = JSON.parse(await readStdin(process.stdin)).map(([operation, ...args]) => {
   try {
     const value = registry[operation](...args)
     return value instanceof Map ? [...value] : value

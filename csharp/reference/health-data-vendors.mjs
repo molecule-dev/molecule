@@ -1,4 +1,4 @@
-import fs from 'node:fs'
+import { text as readStdin } from 'node:stream/consumers'
 import { bond } from '@molecule/api-bond'
 import * as rxnorm from '@molecule/api-drug-database-rxnorm'
 import * as off from '@molecule/api-nutrition-database-open-food-facts'
@@ -7,7 +7,7 @@ import * as oura from '@molecule/api-wearable-oura'
 
 bond('logger', { trace() {}, debug() {}, info() {}, warn() {}, error() {} })
 
-const { baseUrl } = JSON.parse(fs.readFileSync(0, 'utf8'))
+const { baseUrl } = JSON.parse(await readStdin(process.stdin))
 
 async function capture(fn) {
   try {

@@ -1,10 +1,10 @@
+import { text as readStdin } from 'node:stream/consumers'
 import { once } from 'node:events'
-import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { registerHooks } from 'node:module'
 import { WebSocket } from 'ws'
 
-const input = JSON.parse(readFileSync(0, 'utf8') || '{}')
+const input = JSON.parse((await readStdin(process.stdin)) || '{}')
 const { mode } = input
 
 async function runRealtimeSse() {
