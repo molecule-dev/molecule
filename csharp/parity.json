@@ -53,7 +53,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/activity/console",
       "version": "1.0.3",
-      "sourceSha256": "aef541f27d844df9949b8076b241925e840f363315412aae1adc61542d8f80e9",
+      "sourceSha256": "b842fc8243f2d8d9196f7774b8aeadc609f480ccac6fc96b94238fcbff494eb0",
       "dependencies": ["@molecule/api-activity", "@molecule/api-logger"],
       "status": "verified",
       "evidence": [
@@ -3395,7 +3395,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/emails-inbound/mailgun",
       "version": "1.0.6",
-      "sourceSha256": "03f248f7eee5226006c1d9744042e6197241b97b57adb2c153ceeb1646253ec7",
+      "sourceSha256": "5238d90d3297c1214f8902cf7ca742be10d0d824eeb561a869ba0b38d4592473",
       "dependencies": [
         "@molecule/api-emails",
         "@molecule/api-emails-inbound",
@@ -3613,7 +3613,7 @@
       "group": "core",
       "source": "packages/api/core/entitlements",
       "version": "1.1.5",
-      "sourceSha256": "6522c1949c5d31386596db7fc7f9c9ed98f864f785e8f729c7ae053b0d0d1671",
+      "sourceSha256": "4c2559ff90e60baa9dfd002f70dffb080893cb44faeaad75e01104df06c1d6b5",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -5443,7 +5443,7 @@
       "group": "middleware",
       "source": "packages/api/middleware/body-parser",
       "version": "1.2.0",
-      "sourceSha256": "b11510b9e27adbdd3b7233a97fa52ef8ae43e3d9eb3923db22f5b07c19150a9b",
+      "sourceSha256": "b924d54c65a0f1df642e7d43b7af700ad1a481f4141b1f0e2f610c8facb665d8",
       "dependencies": ["@molecule/api-bond"],
       "status": "verified",
       "evidence": [
@@ -5459,7 +5459,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-express",
       "version": "2.1.3",
-      "sourceSha256": "f40277d4f82eced68e4850b817159a6ec7fac5cf1bd2c8440610b1cbbbd2b115",
+      "sourceSha256": "b3644abe153046dae215a25b314dc4d1b583a547ad10326145e17fd16775ee8f",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -5495,7 +5495,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-fastify",
       "version": "1.1.0",
-      "sourceSha256": "bce3d00f76b55b8260c57d587e2d57f40c5e45f9ffbc675303dbada051160b71",
+      "sourceSha256": "0f75b94d14c45b25af3257ff7c892114d93320d3fd4b53bcd85872ee75307c89",
       "pendingPublication": {
         "baseline": null,
         "sourceCase": "BodyParserFastifyMatchesWorkspaceContract",
@@ -5541,7 +5541,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-nestjs",
       "version": "1.1.0",
-      "sourceSha256": "be5afaa19bd9cfd48799dd4751456101c91404099bd4bd546153c350aaa41bd2",
+      "sourceSha256": "5ed9cb0cf843b75935f41a16a595340b92d1f9f30ecfe764f9482beb8917f63e",
       "pendingPublication": {
         "baseline": null,
         "sourceCase": "BodyParserNestJsMatchesWorkspaceContract",
@@ -7610,7 +7610,7 @@
       "group": "core",
       "source": "packages/api/core/realtime",
       "version": "1.0.4",
-      "sourceSha256": "5a65fd64fd3a713bfb207f2a80a2ecb0a8808dae053fb9ab33bf57a1e966f342",
+      "sourceSha256": "40076e9558a29aedfcae0119e3bc4d170c22caa2d71738925a67e53883398499",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
       "evidence": [
@@ -7661,7 +7661,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/realtime/sse",
       "version": "1.0.4",
-      "sourceSha256": "e8f2d39ae2677e2bb2c32e492f6ffe80fe01df38b0b825124472988baf9f1382",
+      "sourceSha256": "b806874296417ea5efc535d96e630cbfbfb9ae1e596e4f459b9133e976845bce",
       "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
       "status": "verified",
       "evidence": [
@@ -8075,7 +8075,7 @@
       "group": "resources",
       "source": "packages/api/resources/device",
       "version": "1.3.1",
-      "sourceSha256": "b63db50186ceb41d2baac1ec9d2e44861b202d65137a33dfd2737c3c8104698d",
+      "sourceSha256": "35ecc43276da0494e361889c3e545f7360cb34d86836dcce82ce4dafc2c65c8b",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -9726,7 +9726,7 @@
       "group": "testing",
       "source": "packages/api/testing",
       "version": "1.0.4",
-      "sourceSha256": "52ae465743dca1a3199336ab090caf85772ff30169b85287fcfdb170e95287b2",
+      "sourceSha256": "a4a82034321fb2f3c0f5f5ac020bf8444ccdf31223d18bd4ffd4b25de20757d5",
       "dependencies": [
         "@molecule/api-cache",
         "@molecule/api-database",
@@ -9879,7 +9879,7 @@
       "group": "core",
       "source": "packages/api/core/uploads",
       "version": "1.4.1",
-      "sourceSha256": "b855ede22b7882517ac31179663cce68447835d6b2454ee3eeecab9e6d9bb1ea",
+      "sourceSha256": "4a1e8eef895ab3be77c46c8ca814e6e23c66a238be7701da4c23fa5cf57704e1",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",
@@ -10067,7 +10067,7 @@
       "group": "utilities",
       "source": "packages/api/utilities/validation",
       "version": "1.0.5",
-      "sourceSha256": "a76958bc519a086015abd7ead00acc5d13b3b5a42e988f137715f6a8abc64c41",
+      "sourceSha256": "7fa78a2a7cb7445654aa2a389094290648bab1d85b791c4709cacb4d161e8759",
       "dependencies": [],
       "status": "verified",
       "evidence": [

@@ -92,9 +92,13 @@ def scan_packages() -> dict:
             # Both versions are fixed and a separate source comparison is required.
             pending = port.get("pendingPublication")
             if pending:
+                pending_ws_v = semver_tuple(pending["workspace"])
+                ws_v = semver_tuple(manifest["version"])
                 if (
                     port["status"] != "partial"
-                    or pending["workspace"] != manifest["version"]
+                    or pending_ws_v is None
+                    or ws_v is None
+                    or pending_ws_v > ws_v
                     or pending["baseline"] == manifest["version"]
                     or references.get(name) != pending["baseline"]
                     or not any(c["case"] == pending["sourceCase"] for c in port["checks"])
