@@ -32,16 +32,22 @@ for (const name of names) {
     [args, {}],
     [args, configured],
     [{ state: 'demo' }, configured],
+    [{ state: 'demo' }, { ...configured, APP_ORIGIN: '' }],
     [{ ...args, state: ' ' }, configured],
     [
       { ...args, codeChallengeMethod: 'plain' },
       { ...configured, [prefix + 'AUTHORIZE_URL']: 'https://demo.example/?a=1&client_id=old' },
     ],
     [args, { ...configured, [prefix + 'AUTHORIZE_URL']: 'ftp://example.org' }],
+    [args, { ...configured, [prefix + 'AUTHORIZE_URL']: 'ftp://user@example.org' }],
     [args, { ...configured, [prefix + 'AUTHORIZE_URL']: 'https://foo@example.org' }],
+    [args, { ...configured, [prefix + 'AUTHORIZE_URL']: 'not a url' }],
+    [args, { ...configured, [prefix + 'TENANT_ID']: '' }],
+    [args, { ...configured, [prefix + 'TENANT_ID']: 'org(1)!' }],
   ]) {
     for (const suffix of ['CLIENT_ID', 'AUTHORIZE_URL', 'TENANT_ID'])
       delete process.env[prefix + suffix]
+    process.env.APP_ORIGIN = 'https://app.example'
     Object.assign(process.env, config)
     let outcome
     try {
@@ -51,6 +57,8 @@ for (const name of names) {
     }
     rows.push({ name, input, config, outcome })
   }
+  process.env.APP_ORIGIN = 'https://app.example'
+  process.env[prefix + 'TENANT_ID'] = 'example'
   delete process.env[prefix + 'AUTHORIZE_URL']
   bond('oauth', name, { getAuthorizeUrl })
 }

@@ -19,7 +19,7 @@ var installLifecycle = (builder.Configuration.GetSection("injected").Get<string[
 if (installLifecycle)
 {
   builder.Services.AddBondFactory<IProcessLifecycle>("process-lifecycle", sp => new LifecycleProvider(sp.GetRequiredService<TimeProvider>()));
-  builder.Services.AddHostedService(sp => new LifecycleHosting(sp.GetRequiredService<Bonds>().Require<IProcessLifecycle>("process-lifecycle")));
+  builder.Services.AddHostedService(sp => new LifecycleHosting(sp.GetRequiredService<Bonds>().Require<IProcessLifecycle>("process-lifecycle"), sp.GetRequiredService<Bonds>(), key => builder.Configuration[key], time: sp.GetService<TimeProvider>()));
 }
 var app = builder.Build();
 if (installLifecycle) app.InstallLifecycle(app.Services.GetRequiredService<ProcessLifecycle>().GetProvider(), wireProvider: false);
@@ -43,6 +43,7 @@ if (injected.Contains("@molecule/api-middleware-analytics"))
 if (injected.Contains("@molecule/api-resource-comment")) app.MapComments();
 app.MapResourceLinks(injected);
 if (injected.Contains("@molecule/api-realtime-ws")) app.MapRooms();
+if (injected.Contains("@molecule/api-resource-ai-models")) app.MapGet("/api/ai/models", () => Results.Json(AiModelsCatalog.Models));
 app.Run();
 
 public partial class Program;

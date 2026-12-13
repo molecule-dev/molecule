@@ -18,9 +18,14 @@ public sealed partial class Bonds
 {
   private sealed class ForwardAnalytics(Bonds registry) : IAnalyticsEvents
   {
-    public Task Identify(AnalyticsUser user) => registry.Get<IAnalytics>("analytics")?.Identify(user) ?? Task.CompletedTask;
-    public Task Track(AnalyticsEvent item) => registry.Get<IAnalytics>("analytics")?.Track(item) ?? Task.CompletedTask;
-    public Task Page(AnalyticsPage page) => registry.Get<IAnalytics>("analytics")?.Page(page) ?? Task.CompletedTask;
+    private IAnalyticsEvents? Resolve() => registry.Get<object>("analytics") switch
+    {
+      IAnalyticsEvents events => events,
+      _ => null
+    };
+    public Task Identify(AnalyticsUser user) => Resolve()?.Identify(user) ?? Task.CompletedTask;
+    public Task Track(AnalyticsEvent item) => Resolve()?.Track(item) ?? Task.CompletedTask;
+    public Task Page(AnalyticsPage page) => Resolve()?.Page(page) ?? Task.CompletedTask;
   }
   public IAnalyticsEvents GetAnalytics() => new ForwardAnalytics(this);
 }

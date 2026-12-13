@@ -93,18 +93,27 @@ public sealed class SesTransport(IAmazonSimpleEmailServiceV2 client, string regi
 {
   public Task SendAsync(Mail mail, CancellationToken cancel = default) => Deliver(new(mail.From, [mail.To], mail.Subject, mail.Text), cancel);
   public Task<EmailSendResult> SendMail(EmailMessage message) => Deliver(message, default);
+  static bool IsMissingCredentials(Exception error)
+  {
+    for (var cur = error; cur != null; cur = cur.InnerException)
+    {
+      if (cur.GetType().Name.Contains("Credential", StringComparison.OrdinalIgnoreCase)) return true;
+      if (cur is AmazonClientException && cur.Message.Contains("credential", StringComparison.OrdinalIgnoreCase)) return true;
+    }
+    return false;
+  }
   async Task<EmailSendResult> Deliver(EmailMessage message, CancellationToken cancel)
   {
     try
     {
-      if (message.Attachments?.Any(a => a.Content is FileInfo) == true) throw new ArgumentException();
-      var (body, recipients) = await SmtpSession.Compose(message, message.Headers?.ToDictionary(k => k.Key, v => new[] { v.Value }), cancel);
+      if (message.Attachments?.Any(a => a.Content is FileInfo || !string.IsNullOrEmpty(a.Path)) == true) throw new ArgumentException();
+      var (body, recipients) = await SmtpSession.Compose(message, SmtpSession.CombineHeaders(message), cancel);
       using var mime = body;
       using var data = new MemoryStream();
       await mime.WriteToAsync(data, cancel);
       data.Position = 0;
       var to = recipients.Select(a => a.Address).ToList();
-      var request = new SendEmailRequest { Content = new EmailContent { Raw = new RawMessage { Data = data } }, FromEmailAddress = mime.From.ToString(), Destination = new Destination { ToAddresses = to } };
+      var request = new SendEmailRequest { Content = new EmailContent { Raw = new RawMessage { Data = data } }, FromEmailAddress = mime.From.Mailboxes.Single().Address, Destination = new Destination { ToAddresses = to } };
       var result = await client.SendEmailAsync(request, cancel);
       var id = result.MessageId;
       if (string.IsNullOrEmpty(id)) throw new SesError("AWS SES email response did not contain a message ID.");
@@ -117,7 +126,7 @@ public sealed class SesTransport(IAmazonSimpleEmailServiceV2 client, string regi
       if (analytics != null) await analytics.TrackBondFailure("emails-ses", "send", new { name = status is >= 300 and < 600 ? "SesHttp" + status : "SesError" });
       if (status is >= 300 and < 600) throw new SesError($"AWS SES email request returned HTTP {status}.");
       if (e is SesError) throw;
-      if (e is AmazonClientException && e.Message.Contains("credential", StringComparison.OrdinalIgnoreCase)) throw new SesError("AWS SES credentials are required for email delivery.", 503, "config.notConfigured");
+      if (IsMissingCredentials(e)) throw new SesError("AWS SES credentials are required for email delivery.", 503, "config.notConfigured");
       throw new SesError("AWS SES email request failed.");
     }
   }

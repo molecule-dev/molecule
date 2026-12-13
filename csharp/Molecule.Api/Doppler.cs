@@ -1,29 +1,103 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging.Abstractions;
 using Molecule.Core;
 
 namespace Molecule.Api;
 
-public sealed class Doppler(HttpClient http, IConfiguration config, ILogger<Doppler> logger, AnalyticsApi? analytics = null, TimeProvider? clock = null) : ISecrets
+public sealed record DopplerProviderOptions(
+  string? Token = null,
+  string? Project = null,
+  string? Config = null,
+  int? CacheTtl = null,
+  bool? FallbackToEnv = null);
+
+public sealed class Doppler : ISecrets
 {
   private const string Endpoint = "https://api.doppler.com/v3/configs/config/secrets";
+  private readonly HttpClient http;
+  private readonly Func<string, string?> readConfig;
+  private readonly DopplerProviderOptions? explicitOptions;
+  private readonly ILogger<Doppler> logger;
+  private readonly AnalyticsApi? analytics;
+  private readonly TimeProvider? clock;
+  private readonly Translation? translation;
+  private readonly ITranslator? translator;
   private readonly Lock gate = new();
   private long generation;
   private long cachedAt;
   private Dictionary<string, string>? cache;
   private HttpRequestException? denial;
   private bool denied;
-  private readonly int ttl = config.GetValue("DOPPLER_CACHE_TTL_MS", 60000);
-  private readonly bool fallback = config["DOPPLER_FALLBACK_TO_ENV"]?.ToLowerInvariant() is not ("false" or "0" or "off" or "no");
+  private readonly int ttl;
+  private readonly bool fallback;
+
+  [ActivatorUtilitiesConstructor]
+  public Doppler(
+    HttpClient http,
+    IConfiguration config,
+    ILogger<Doppler> logger,
+    AnalyticsApi? analytics = null,
+    TimeProvider? clock = null,
+    Translation? translation = null)
+    : this(http, k => config[k], null, logger, analytics, clock, translation, null)
+  {
+  }
+
+  public Doppler(
+    HttpClient http,
+    DopplerProviderOptions? options = null,
+    ILogger<Doppler>? logger = null,
+    AnalyticsApi? analytics = null,
+    TimeProvider? clock = null,
+    Translation? translation = null,
+    ITranslator? translator = null,
+    Func<string, string?>? env = null)
+    : this(http, env ?? Environment.GetEnvironmentVariable, options, logger ?? NullLogger<Doppler>.Instance, analytics, clock, translation, translator)
+  {
+  }
+
+  private Doppler(
+    HttpClient http,
+    Func<string, string?> readConfig,
+    DopplerProviderOptions? explicitOptions,
+    ILogger<Doppler> logger,
+    AnalyticsApi? analytics,
+    TimeProvider? clock,
+    Translation? translation,
+    ITranslator? translator)
+  {
+    this.http = http;
+    this.readConfig = readConfig;
+    this.explicitOptions = explicitOptions;
+    this.logger = logger;
+    this.analytics = analytics;
+    this.clock = clock;
+    this.translation = translation;
+    this.translator = translator;
+    ttl = explicitOptions?.CacheTtl
+      ?? (int.TryParse(readConfig("DOPPLER_CACHE_TTL_MS"), out var parsedTtl) ? parsedTtl : 60000);
+    fallback = explicitOptions?.FallbackToEnv
+      ?? (readConfig("DOPPLER_FALLBACK_TO_ENV")?.ToLowerInvariant() is not ("false" or "0" or "off" or "no"));
+  }
+
   public string Name => "doppler";
   private long Now => (clock ?? TimeProvider.System).GetUtcNow().ToUnixTimeMilliseconds();
 
+  private string Translate(string key, IReadOnlyDictionary<string, string>? values, string defaultValue)
+  {
+    if (translator is not null) return translator.T(key, values, defaultValue);
+    if (translation is not null) return translation.T(key, values, defaultValue);
+    return values is null ? defaultValue : SimpleTranslator.Interpolate(defaultValue, values);
+  }
+
   private HttpRequestException Failure(string operation, string message, HttpStatusCode? status = null)
   {
-    _ = analytics?.TrackBondFailure("secrets-doppler", operation, new { name = "Error" }, message);
+    _ = analytics?.TrackBondFailure("secrets-doppler", operation, new Exception(message));
     return new HttpRequestException(message, null, status);
   }
+
   private async Task<Dictionary<string, string>> Request(string operation, CancellationToken cancel, Dictionary<string, string>? updates = null)
   {
     HttpRequestException? previous;
@@ -34,10 +108,17 @@ public sealed class Doppler(HttpClient http, IConfiguration config, ILogger<Dopp
       version = generation;
       previous = denial;
     }
-    if (config["DOPPLER_TOKEN"] is not { Length: > 0 } token)
-      throw Failure(operation, "Doppler token not configured. Set DOPPLER_TOKEN or pass token option.");
-    var project = config["DOPPLER_PROJECT"];
-    var environment = config["DOPPLER_CONFIG"];
+    var token = explicitOptions?.Token ?? readConfig("DOPPLER_TOKEN");
+    if (string.IsNullOrEmpty(token))
+    {
+      var msg = Translate(
+        "secrets.doppler.error.tokenNotConfigured",
+        null,
+        "Doppler token not configured. Set DOPPLER_TOKEN or pass token option.");
+      throw Failure(operation, msg);
+    }
+    var project = explicitOptions?.Project ?? readConfig("DOPPLER_PROJECT");
+    var environment = explicitOptions?.Config ?? readConfig("DOPPLER_CONFIG");
     string url = Endpoint;
     if (updates == null)
     {
@@ -62,9 +143,18 @@ public sealed class Doppler(HttpClient http, IConfiguration config, ILogger<Dopp
     }
     using (response)
     {
+      if ((int)response.StatusCode is >= 300 and < 400)
+      {
+        var failure = Failure(operation, "Doppler network request failed.");
+        lock (gate) throw denied || previous != denial ? denial! : failure;
+      }
       if (!response.IsSuccessStatusCode)
       {
-        var failure = Failure(operation, $"Doppler API error: {(int)response.StatusCode}", response.StatusCode);
+        var apiError = Translate(
+          "secrets.doppler.error.apiError",
+          new Dictionary<string, string> { ["status"] = ((int)response.StatusCode).ToString(), ["error"] = "" },
+          "Doppler API error: {{status}} {{error}}").Trim();
+        var failure = Failure(operation, apiError, response.StatusCode);
         lock (gate)
         {
           if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
@@ -99,6 +189,7 @@ public sealed class Doppler(HttpClient http, IConfiguration config, ILogger<Dopp
       }
     }
   }
+
   private async Task<Dictionary<string, string?>> Read(string operation, string[] keys, CancellationToken cancel)
   {
     try
@@ -113,6 +204,7 @@ public sealed class Doppler(HttpClient http, IConfiguration config, ILogger<Dopp
       return keys.Distinct().ToDictionary(k => k, Environment.GetEnvironmentVariable);
     }
   }
+
   public async Task<string?> GetAsync(string name, CancellationToken cancel = default) => (await Read("get", [name], cancel))[name];
   public Task<Dictionary<string, string?>> GetManyAsync(string[] keys, CancellationToken cancel = default) => Read("getMany", keys, cancel);
   public async Task SetAsync(string key, string value, CancellationToken cancel = default) => await Request("set", cancel, new() { { key, value } });
@@ -122,6 +214,7 @@ public sealed class Doppler(HttpClient http, IConfiguration config, ILogger<Dopp
     try { await Request("isAvailable", cancel); return true; }
     catch (HttpRequestException) { return false; }
   }
+
   public async Task SyncToEnv(string[] keys, CancellationToken cancel = default)
   {
     try

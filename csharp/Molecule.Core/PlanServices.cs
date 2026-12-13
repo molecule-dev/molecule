@@ -7,6 +7,7 @@ public interface IPlanService
 {
   PaymentPlan? FindPlan(string key);
   PaymentPlan? FindPlanByProductId(string id);
+  PaymentPlan? GetDefaultPlan() => FindPlan("");
 }
 public sealed class PlanCatalog(IEnumerable<PaymentPlan> plans) : IPlanService
 {
@@ -33,4 +34,5 @@ public interface IPaymentRecords
   Task<Purchase?> FindByTransaction(string platform, string transaction);
   Task<Purchase?> FindByCustomer(string platform, string customer);
   Task Store(Purchase purchase);
+  Task DeleteByUserId(Guid userId) => Task.CompletedTask;
 }

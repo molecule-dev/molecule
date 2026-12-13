@@ -1,27 +1,39 @@
-import { handlers, resource } from '@molecule/api-resource-device'
+import { handlers, resource, authorizers, deviceService } from '@molecule/api-resource-device'
 import { setStore } from '@molecule/api-database'
 import { bond } from '@molecule/api-bond'
 import { readFileSync } from 'node:fs'
 const { devices, session } = JSON.parse(readFileSync(0, 'utf8'))
 let working = true
+const analyticsEvents = []
+bond('analytics', {
+  identify: async () => {},
+  track: async (event) => {
+    analyticsEvents.push(event)
+  },
+  page: async () => {},
+})
 setStore({
-  findMany: (_, { where, orderBy, limit }) => {
+  findById: (_, id) => devices.find((d) => d.id === id) ?? null,
+  findOne: (_, where) =>
+    devices.find((d) =>
+      where.every(({ field, operator, value }) => operator === '=' && d[field] === value),
+    ) ?? null,
+  findMany: (_, { where, orderBy = [], limit = 500 }) => {
     if (!working) throw new Error('test failure')
-    const { field, direction } = orderBy[0]
-    return structuredClone(
-      devices
-        .filter((d) =>
-          where.every(({ field, operator, value }) =>
-            operator === '='
-              ? d[field] === value
-              : operator === '>'
-                ? d[field] > value
-                : d[field] < value,
-          ),
-        )
-        .sort((a, b) => (direction === 'asc' ? 1 : -1) * a[field].localeCompare(b[field]))
-        .slice(0, limit),
+    const filtered = devices.filter((d) =>
+      where.every(({ field, operator, value }) =>
+        operator === '='
+          ? d[field] === value
+          : operator === '>'
+            ? d[field] > value
+            : d[field] < value,
+      ),
     )
+    if (orderBy.length) {
+      const { field, direction } = orderBy[0]
+      filtered.sort((a, b) => (direction === 'asc' ? 1 : -1) * a[field].localeCompare(b[field]))
+    }
+    return structuredClone(filtered.slice(0, limit))
   },
   updateById: () => ({ affected: working ? 1 : 0 }),
   deleteById: () => ({ affected: working ? 1 : 0 }),
@@ -72,10 +84,39 @@ for (const body of [
   })
 }
 const push = []
-for (const p of [null, { getPublicKey: () => undefined }, { getPublicKey: () => 'example-key' }]) {
+for (const p of [
+  null,
+  { getPublicKey: () => undefined },
+  {
+    getPublicKey: () => undefined,
+    fetchPublicKey: async () => {
+      throw new Error('upstream unavailable')
+    },
+  },
+  { getPublicKey: () => 'example-key', fetchPublicKey: async () => 'example-key' },
+]) {
   if (p) bond('push-notifications', p)
   push.push(await handlers.pushPublicKey()())
 }
+let authErr
+await authorizers.authUser(resource)(
+  { params: { id: 'missing' } },
+  { locals: { session } },
+  (err) => {
+    authErr = err
+  },
+)
 const removed = await handlers.del(resource)({ params: { id: session.deviceId } })
 const read = await handlers.read(resource)({}, { locals: { device: devices[0] } })
-console.log(JSON.stringify({ rows, updates, push, removed, read }))
+console.log(
+  JSON.stringify({
+    rows,
+    updates,
+    push,
+    removed,
+    read,
+    authErr,
+    hasService: typeof deviceService.onRevoked === 'function',
+    analyticsNames: analyticsEvents.map((e) => [e.name, e.properties]),
+  }),
+)

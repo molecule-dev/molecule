@@ -19,7 +19,7 @@ public class OAuthTests
   {
     var reference = JsonNode.Parse(await Published.Run("authorize.mjs"))!;
     var rows = reference["rows"]!.AsArray();
-    Assert.Equal(70, rows.Count);
+    Assert.Equal(120, rows.Count);
     var names = new HashSet<string>();
     foreach (var entry in rows)
     {

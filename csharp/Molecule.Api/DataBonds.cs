@@ -27,7 +27,7 @@ internal static class DataBonds
       {
         var url = config["TYPESENSE_URL"] ?? $"{config["TYPESENSE_PROTOCOL"] ?? "http"}://{config["TYPESENSE_HOST"] ?? "localhost"}:{config["TYPESENSE_PORT"] ?? "8108"}";
         var client = Client(sp, url);
-        client.DefaultRequestHeaders.Add("X-TYPESENSE-API-KEY", config.Required("TYPESENSE_API_KEY"));
+        client.DefaultRequestHeaders.TryAddWithoutValidation("X-TYPESENSE-API-KEY", config["TYPESENSE_API_KEY"] ?? "");
         return new Typesense(client);
       });
     if (packages.Contains("@molecule/api-ai-vector-store-pinecone")) services.AddBondFactory<IVectorStore>("ai-vector-store", sp => new Pinecone(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config["PINECONE_API_KEY"] ?? ""));

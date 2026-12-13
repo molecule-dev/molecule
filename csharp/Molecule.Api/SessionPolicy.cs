@@ -6,12 +6,13 @@ public sealed class SessionPolicy(IConfiguration config, IWebHostEnvironment hos
 {
   private string Prefix => host.IsProduction() ? "__Host-" : "";
   public string Scheme { get; } = Normalize(config["AUTH_SCHEME"]);
+  public bool? AllowCookieSession { get; set; }
   private static string Normalize(string? raw)
   {
     var text = raw?.Trim() ?? "";
     return Regex.IsMatch(text, @"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\z") ? text : "Bearer";
   }
-  private bool AllowsCookies => Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase);
+  public bool AllowsCookies => AllowCookieSession ?? Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase);
   private static string? Origin(string? raw)
   {
     if (!Uri.TryCreate(raw?.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return null;
@@ -25,17 +26,18 @@ public sealed class SessionPolicy(IConfiguration config, IWebHostEnvironment hos
     var origin = Origin(request.Headers.Origin.FirstOrDefault());
     return origin != null && new[] { "APP_ORIGIN", "SITE_ORIGIN" }.Any(key => (config[key] ?? "").Split(',').Any(value => Origin(value) == origin));
   }
-  public string? Read(HttpRequest request)
+  public (string? Token, bool FromHeader) ReadWithSource(HttpRequest request)
   {
     var header = request.Headers.Authorization.FirstOrDefault()?.Trim();
     if (header != null && header.IndexOf(' ') is int split && split > 0)
     {
       var scheme = header[..split];
       if (scheme.Equals(Scheme, StringComparison.OrdinalIgnoreCase) || scheme.ToLowerInvariant() is "bearer" or "token")
-        return header[(split + 1)..].Trim();
+        return (header[(split + 1)..].Trim(), true);
     }
-    return AllowsCookies && AllowWrite(request) ? request.Cookies[Prefix + "token"] : null;
+    return AllowsCookies && AllowWrite(request) ? (request.Cookies[Prefix + "token"], false) : (null, false);
   }
+  public string? Read(HttpRequest request) => ReadWithSource(request).Token;
   public void Write(HttpResponse response, string token, string sessionId)
   {
     if (token.Length > 0) response.Headers.Authorization = Scheme + " " + token;

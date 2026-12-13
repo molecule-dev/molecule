@@ -4,10 +4,22 @@ public sealed record EmailAddress(string Address, string? Name = null)
 {
   public static implicit operator EmailAddress(string address) => new(address);
 }
-public sealed record EmailAttachment(string Filename, object Content, string? ContentType = null, string? Encoding = null, string? Cid = null);
+public sealed record EmailAttachment(
+  string Filename,
+  object Content,
+  string? ContentType = null,
+  string? Encoding = null,
+  string? Cid = null,
+  [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Path = null)
+{
+  public static EmailAttachment FromPath(string filename, string path, string? contentType = null, string? cid = null) =>
+    new(filename, "", contentType, null, cid, path);
+}
 public sealed record EmailMessage(EmailAddress From, EmailAddress[] To, string Subject, string? Text = null,
     string? Html = null, EmailAddress[]? Cc = null, EmailAddress[]? Bcc = null, EmailAddress? ReplyTo = null,
-    EmailAttachment[]? Attachments = null, string? SubjectKey = null, string? TextKey = null, string? HtmlKey = null, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Headers = null);
+    EmailAttachment[]? Attachments = null, string? SubjectKey = null, string? TextKey = null, string? HtmlKey = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Headers = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string[]>? MultiHeaders = null);
 public sealed record EmailSendResult(string[] Accepted, string[] Rejected, string? MessageId = null, string? Response = null);
 public sealed class Emails(Bonds bonds)
 {

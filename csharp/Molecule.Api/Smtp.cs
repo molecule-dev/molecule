@@ -21,9 +21,18 @@ public sealed class SmtpError(string code, string message, int? responseCode = n
   public string Code => code;
   public int? ResponseCode => responseCode;
 }
+public interface ISmtpTransport
+{
+  Task VerifyAsync(CancellationToken cancel = default);
+  Task<EmailSendResult> SendMailAsync(MimeMessage message, MailboxAddress sender, MailboxAddress[] recipients, CancellationToken cancel = default);
+  void Close();
+}
+public sealed record SmtpInternals(Func<JsonObject, ISmtpTransport>? CreateTransport = null);
+
 public sealed class SmtpSession : IEmailTransport, IDisposable
 {
   private readonly SmtpConfig config;
+  private readonly ISmtpTransport? customTransport;
   private sealed class Delivery(MimeMessage message, MailboxAddress sender, IEnumerable<MailboxAddress> recipients) : SmtpSendRequest(message, sender, recipients)
   {
     internal readonly List<string> Accepted = [], Rejected = [];
@@ -32,22 +41,24 @@ public sealed class SmtpSession : IEmailTransport, IDisposable
   }
   private readonly string[] secrets;
   private volatile bool disconnected;
-  private SmtpSession(SmtpConfig config)
+  private SmtpSession(SmtpConfig config, ISmtpTransport? customTransport)
   {
     this.config = config;
+    this.customTransport = customTransport;
     var value = config.Auth?.AccessToken ?? config.Auth?.Pass;
     static string Base64(string s) => Convert.ToBase64String(Encoding.UTF8.GetBytes(s));
     if (string.IsNullOrEmpty(value)) secrets = [];
     else secrets = new[] { value, Base64(value), Base64($"\0{config.Auth!.User}\0{value}"), Base64($"user={config.Auth.User}\u0001auth=Bearer {value}\u0001\u0001") }.OrderByDescending(s => s.Length).ToArray();
   }
-  public static SmtpSession ConnectSmtp(SmtpConfig? config)
+  public static SmtpSession ConnectSmtp(SmtpConfig? config, SmtpInternals? internals = null)
   {
     if (config == null) throw new SmtpError("invalid-config", "SmtpConfig is required");
     if (string.IsNullOrEmpty(config.Host)) throw new SmtpError("invalid-config", "SmtpConfig.host must be a non-empty string");
     if (config.Port <= 0) throw new SmtpError("invalid-config", "SmtpConfig.port must be a positive number");
     if (config.Auth is { User: null }) throw new SmtpError("invalid-config", "SmtpConfig.auth.user must be a string");
     if (config.Auth is { Pass: null, AccessToken: null }) throw new SmtpError("invalid-config", "SmtpConfig.auth requires either `pass` or `accessToken`");
-    return new(config);
+    var transport = internals?.CreateTransport?.Invoke(BuildTransportOptions(config));
+    return new(config, transport);
   }
   public static JsonObject BuildTransportOptions(SmtpConfig config)
   {
@@ -76,13 +87,16 @@ public sealed class SmtpSession : IEmailTransport, IDisposable
     var status = error is SmtpCommandException command ? (int?)command.StatusCode : (error as SmtpError)?.ResponseCode;
     var message = Clean(error.Message);
     if (error is SmtpError existing) return new(existing.Code, message, status);
-    if (error is AuthenticationException || status is 530 or 535) return new("auth-failed", "SMTP authentication failed.", status);
+    var rawCode = error.Data["code"] as string;
+    if (error is AuthenticationException || rawCode == "EAUTH" || status is 530 or 535) return new("auth-failed", "SMTP authentication failed.", status);
     var code = error switch
     {
       SocketException => "connection-failed",
+      _ when rawCode is "ECONNECTION" or "ECONNREFUSED" or "ENOTFOUND" or "EDNS" or "ESOCKET" => "connection-failed",
       OperationCanceledException or TimeoutException => "timeout",
+      _ when rawCode is "ETIMEDOUT" or "ETIME" => "timeout",
       SslHandshakeException => "tls-required",
-      _ when message.Contains("STARTTLS", StringComparison.OrdinalIgnoreCase) => "tls-required",
+      _ when rawCode == "ETLS" || message.Contains("STARTTLS", StringComparison.OrdinalIgnoreCase) => "tls-required",
       _ => fallback
     };
     return new(code, message, status);
@@ -113,17 +127,66 @@ public sealed class SmtpSession : IEmailTransport, IDisposable
     }
     catch (Exception e) when (!cancel.IsCancellationRequested) { throw NormalizeError(e, fallback); }
   }
-  public Task Verify(CancellationToken cancel = default) => Run(_ => Task.FromResult(true), cancel);
-  public Task SendAsync(Mail mail, CancellationToken cancel = default) => SendMail(new(mail.From, [mail.To], mail.Subject, mail.Text), null, cancel);
-  public Task<EmailSendResult> SendMail(EmailMessage message) => SendMail(message, message.Headers?.ToDictionary(p => p.Key, p => new[] { p.Value }));
-  public Task<EmailSendResult> SendMail(EmailMessage message, IReadOnlyDictionary<string, string[]>? headers, CancellationToken cancel = default) => Run(async client =>
+  public async Task Verify(CancellationToken cancel = default)
   {
-    var (messageBody, recipients) = await Compose(message, headers, cancel);
-    using var mime = messageBody;
-    var delivery = new Delivery(mime, mime.From.Mailboxes.Single(), recipients);
-    var response = await client.SendAsync(FormatOptions.Default, delivery, cancel);
-    return new EmailSendResult(delivery.Accepted.ToArray(), delivery.Rejected.ToArray(), "<" + mime.MessageId + ">", Clean(response.ResponseText));
-  }, cancel);
+    if (disconnected) throw new SmtpError("disconnected", "SMTP client is disconnected.");
+    if (customTransport != null)
+    {
+      try { await customTransport.VerifyAsync(cancel); return; }
+      catch (Exception e) when (!cancel.IsCancellationRequested) { throw NormalizeError(e, "connection-failed"); }
+    }
+    await Run(_ => Task.FromResult(true), cancel);
+  }
+  internal static Dictionary<string, string[]>? CombineHeaders(EmailMessage message)
+  {
+    if (message.Headers == null && message.MultiHeaders == null) return null;
+    var combined = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+    if (message.Headers != null)
+      foreach (var pair in message.Headers) combined[pair.Key] = [pair.Value];
+    if (message.MultiHeaders != null)
+      foreach (var pair in message.MultiHeaders) combined[pair.Key] = pair.Value;
+    return combined;
+  }
+  public Task SendAsync(Mail mail, CancellationToken cancel = default) => SendMail(new(mail.From, [mail.To], mail.Subject, mail.Text), null, cancel);
+  public Task<EmailSendResult> SendMail(EmailMessage message) => SendMail(message, CombineHeaders(message));
+  public async Task<EmailSendResult> SendMail(EmailMessage message, IReadOnlyDictionary<string, string[]>? headers, CancellationToken cancel = default)
+  {
+    if (disconnected) throw new SmtpError("disconnected", "SMTP client is disconnected.");
+    if (customTransport != null)
+    {
+      var (messageBody, recipients) = await Compose(message, headers, cancel);
+      using var mime = messageBody;
+      try
+      {
+        var sent = await customTransport.SendMailAsync(mime, mime.From.Mailboxes.Single(), recipients, cancel);
+        return new EmailSendResult(sent.Accepted ?? [], sent.Rejected ?? [], sent.MessageId ?? "", Clean(sent.Response ?? ""));
+      }
+      catch (Exception e) when (!cancel.IsCancellationRequested) { throw NormalizeError(e, "send-failed"); }
+    }
+    return await Run(async client =>
+    {
+      var (messageBody, recipients) = await Compose(message, headers, cancel);
+      using var mime = messageBody;
+      var delivery = new Delivery(mime, mime.From.Mailboxes.Single(), recipients);
+      var response = await client.SendAsync(FormatOptions.Default, delivery, cancel);
+      return new EmailSendResult(delivery.Accepted.ToArray(), delivery.Rejected.ToArray(), "<" + mime.MessageId + ">", Clean(response.ResponseText));
+    }, cancel);
+  }
+  private static async Task<byte[]> ReadStreamBytesAsync(Stream stream, CancellationToken cancel)
+  {
+    using var buffer = new MemoryStream();
+    await stream.CopyToAsync(buffer, cancel);
+    return buffer.ToArray();
+  }
+  private static byte[] DecodeStringContent(string text, string? encoding) => encoding?.ToLowerInvariant() switch
+  {
+    "base64" => Convert.FromBase64String(text),
+    "hex" => Convert.FromHexString(text),
+    "binary" or "latin1" => Encoding.Latin1.GetBytes(text),
+    "utf16le" or "ucs2" => Encoding.Unicode.GetBytes(text),
+    null or "" or "utf-8" or "utf8" => Encoding.UTF8.GetBytes(text),
+    var name => Encoding.GetEncoding(name).GetBytes(text)
+  };
   internal static async Task<(MimeMessage Message, MailboxAddress[] Recipients)> Compose(EmailMessage message, IReadOnlyDictionary<string, string[]>? headers, CancellationToken cancel)
   {
     var mime = new MimeMessage { Subject = message.Subject, MessageId = MimeUtils.GenerateMessageId() };
@@ -141,20 +204,43 @@ public sealed class SmtpSession : IEmailTransport, IDisposable
     var builder = new BodyBuilder { TextBody = message.Text, HtmlBody = message.Html };
     foreach (var item in message.Attachments ?? [])
     {
-      var content = item.Content switch
+      byte[] content = !string.IsNullOrEmpty(item.Path)
+        ? await File.ReadAllBytesAsync(item.Path, cancel)
+        : item.Content switch
+        {
+          byte[] bytes => bytes,
+          ReadOnlyMemory<byte> buffer => buffer.ToArray(),
+          Stream stream => await ReadStreamBytesAsync(stream, cancel),
+          FileInfo file => await File.ReadAllBytesAsync(file.FullName, cancel),
+          string text => DecodeStringContent(text, item.Encoding),
+          _ => throw new ArgumentException("Unsupported attachment content.")
+        };
+      var contentType = ContentType.Parse(item.ContentType ?? MimeTypes.GetMimeType(item.Filename));
+      if (!string.IsNullOrEmpty(item.Cid))
       {
-        byte[] bytes => bytes,
-        string text when item.Encoding == "base64" => Convert.FromBase64String(text),
-        string text => Encoding.UTF8.GetBytes(text),
-        FileInfo file => await File.ReadAllBytesAsync(file.FullName, cancel),
-        ReadOnlyMemory<byte> buffer => buffer.ToArray(),
-        _ => throw new ArgumentException("Unsupported attachment content.")
-      };
-      builder.Attachments.Add(item.Filename, content, ContentType.Parse(item.ContentType ?? MimeTypes.GetMimeType(item.Filename)));
+        var part = message.Html != null
+          ? builder.LinkedResources.Add(item.Filename, content, contentType)
+          : builder.Attachments.Add(item.Filename, content, contentType);
+        part.ContentId = item.Cid;
+        part.ContentDisposition = new ContentDisposition(ContentDisposition.Inline) { FileName = item.Filename };
+      }
+      else
+      {
+        builder.Attachments.Add(item.Filename, content, contentType);
+      }
     }
     mime.Body = builder.ToMessageBody();
     return (mime, recipients);
   }
-  public void Disconnect() => disconnected = true;
+  public void Disconnect()
+  {
+    if (disconnected) return;
+    try
+    {
+      customTransport?.Close();
+      disconnected = true;
+    }
+    catch (Exception e) { throw NormalizeError(e, "disconnected"); }
+  }
   public void Dispose() => Disconnect();
 }

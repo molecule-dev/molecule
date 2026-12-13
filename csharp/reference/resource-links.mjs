@@ -141,6 +141,7 @@ records = []
 tableName = 'reactions'
 ;({ routes, requestHandlerMap } = reaction)
 for (const { handler } of routes) await run(0, handler)
+for (const body of [null, [], { type: null }]) await run(1, 'create', body)
 for (const type of [undefined, 1, '', 'a'.repeat(51), 'like', 'like', 'heart'])
   await run(1, 'create', { type })
 await run(2, 'create', { type: 'like' })

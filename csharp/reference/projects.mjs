@@ -1,10 +1,19 @@
 import * as projects from '@molecule/api-resource-project'
+import { bond } from '@molecule/api-bond'
 import { setStore } from '@molecule/api-database'
 import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import '@molecule/api-resource-user'
 const { user, other } = JSON.parse(readFileSync(0, 'utf8'))
 const items = []
+const analyticsEvents = []
+bond('analytics', {
+  identify: async () => {},
+  track: async (event) => {
+    analyticsEvents.push(event)
+  },
+  page: async () => {},
+})
 const matches = (conditions) => (item) =>
   conditions.every(({ field, value }) => item[field] === value)
 function parse(row) {
@@ -12,11 +21,22 @@ function parse(row) {
     if (typeof row[property] === 'string') row[property] = JSON.parse(row[property])
   return row
 }
+let failDb = false
 setStore({
-  findOne: (_, where) => items.find(matches(where)),
-  findById: (_, id) => items.find((item) => item.id === id),
-  findMany: (_, options) => items.filter(matches(options.where)).reverse(),
+  findOne: (_, where) => {
+    if (failDb) throw new Error('db down')
+    return items.find(matches(where))
+  },
+  findById: (_, id) => {
+    if (failDb) throw new Error('db down')
+    return items.find((item) => item.id === id)
+  },
+  findMany: (_, options) => {
+    if (failDb) throw new Error('db down')
+    return items.filter(matches(options.where)).reverse()
+  },
   create: (_, input) => {
+    if (failDb) throw new Error('db down')
     const data = parse({
       id: randomUUID(),
       ...input,
@@ -31,11 +51,13 @@ setStore({
     return { data, affected: 1 }
   },
   updateById: (_, id, input) => {
+    if (failDb) throw new Error('db down')
     const data = items.find((r) => r.id === id)
     Object.assign(data, parse(input))
     return { data, affected: 1 }
   },
   deleteById: (_, id) => {
+    if (failDb) throw new Error('db down')
     items.splice(
       items.findIndex((r) => r.id === id),
       1,
@@ -76,7 +98,9 @@ const id = await run('create', {
   name: 'My Project',
   projectType: 'app',
   framework: 'react',
+  template: 'starter',
   packages: ['demo'],
+  productionRegion: 'iad',
 })
 await run('create', { name: 'My Project', projectType: 'api' }, other)
 for (const type of ['api', 'full-stack', 'static', 'status-page', 'status-page-edge'])
@@ -85,6 +109,7 @@ await run('list')
 await run('list', {}, other)
 for (const who of [null, other])
   for (const op of ['read', 'update', 'del']) await run(op, {}, who, id)
+await run('read', {}, user, 'not-a-uuid')
 await run('read', {}, user, id)
 await run(
   'update',
@@ -113,7 +138,45 @@ await run(
   user,
   id,
 )
+await run(
+  'update',
+  {
+    framework: null,
+    templateSlug: null,
+    sandboxId: null,
+    brandingSpec: null,
+  },
+  user,
+  id,
+)
 await run('read', {}, user, id)
 await run('del', {}, user, id)
 await run('read', {}, user, id)
-console.log(JSON.stringify(rows))
+const failures = []
+failDb = true
+for (const op of ['list']) {
+  const rec = { op, status: 200 }
+  const res = {
+    locals: { session: { userId: user } },
+    status(c) {
+      rec.status = c
+      return this
+    },
+    json(b) {
+      rec.body = structuredClone(b)
+    },
+    end() {},
+  }
+  await projects[op]({ body: {}, params: {} }, res)
+  failures.push(rec)
+}
+const createdEvents = analyticsEvents.filter((e) => e.name === 'project.created')
+const deletedEvents = analyticsEvents.filter((e) => e.name === 'project.deleted')
+console.log(
+  JSON.stringify({
+    rows,
+    failures,
+    firstCreatedEvent: createdEvents[0],
+    deletedEventCount: deletedEvents.length,
+  }),
+)

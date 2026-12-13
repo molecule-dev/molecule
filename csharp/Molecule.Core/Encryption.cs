@@ -70,7 +70,12 @@ public abstract class AesKeyRing : IEncryptionProvider
     }
   }
   public Task<string> Hash(string data) => Task.FromResult(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(data))));
-  public async Task<bool> Verify(string data, string hashed) => hashed.Length == 64 && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(await Hash(data)), Encoding.UTF8.GetBytes(hashed));
+  public async Task<bool> Verify(string data, string hashed)
+  {
+    var computed = Encoding.UTF8.GetBytes(await Hash(data));
+    var given = Encoding.UTF8.GetBytes(hashed);
+    return computed.Length == given.Length && CryptographicOperations.FixedTimeEquals(computed, given);
+  }
   public Task<string> Encrypt(string plaintext, string? context = null)
   {
     var (version, key) = Active();

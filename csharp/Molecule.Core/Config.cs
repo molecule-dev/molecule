@@ -9,6 +9,8 @@ public interface IConfigProvider
   string? Get(string key, string? fallback = null);
   string GetRequired(string key);
   bool Has(string key);
+  Dictionary<string, string?> GetAll() => [];
+  void Set(string key, object? value) => throw new NotSupportedException("Current configuration provider does not support setting values.");
   JsonObject Validate(JsonArray schema) => throw new InvalidOperationException("Current configuration provider does not support validation.");
 }
 

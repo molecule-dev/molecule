@@ -1,6 +1,8 @@
 import { Readable, Writable } from 'node:stream'
 import { EventEmitter } from 'node:events'
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { execFileSync } from 'node:child_process'
 import { setUploadParserFactory } from '@molecule/api-middleware-body-parser'
 import {
   uploadParserFactory,
@@ -10,7 +12,7 @@ import {
 import * as api from '@molecule/api-uploads'
 const { directory, csharpId } = JSON.parse(readFileSync(0, 'utf8'))
 process.env.FILE_UPLOAD_PATH = directory
-const { provider } = await import('@molecule/api-uploads-filesystem')
+const { provider, getFileStream } = await import('@molecule/api-uploads-filesystem')
 const life = [api.hasProvider()]
 try {
   api.getProvider()
@@ -56,8 +58,63 @@ for (const id of [
   } catch (e) {
     row.error = e.code
   }
+  try {
+    getFileStream(id).destroy()
+    row.streamError = null
+  } catch (e) {
+    row.streamError = e.message
+  }
   ids.push(row)
 }
+
+// Verify abortUpload rejects with UploadAbortedError and leaves no file on disk.
+let abortError = null
+let onErrorCalled = false
+const stalled = new Readable({ read() {} })
+stalled.push(Buffer.from('partial'))
+const pending = provider.upload(
+  'upload',
+  stalled,
+  { filename: 'abort.bin', encoding: 'binary', mimeType: 'application/octet-stream' },
+  () => {
+    onErrorCalled = true
+  },
+)
+const pendingPromise = pending.uploadPromise
+provider.abortUpload(pending)
+try {
+  await pendingPromise
+} catch (e) {
+  abortError = { name: e.name, message: e.message, onErrorCalled }
+}
+for (let n = 0; n < 50 && readdirSync(directory).includes(pending.id); n++) {
+  await new Promise((r) => setTimeout(r, 10))
+}
+abortError.leftOnDisk = readdirSync(directory).includes(pending.id)
+
+// Verify actionable unwritable-dir error naming FILE_UPLOAD_PATH via a fresh subprocess.
+const blocker = join(directory, 'blocker-file')
+writeFileSync(blocker, 'x')
+const badPath = join(blocker, 'sub')
+let unwritableError = null
+try {
+  execFileSync(
+    process.execPath,
+    ['--input-type=module', '-e', "await import('@molecule/api-uploads-filesystem')"],
+    {
+      cwd: new URL('.', import.meta.url).pathname,
+      env: { ...process.env, FILE_UPLOAD_PATH: badPath },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'utf8',
+    },
+  )
+} catch (e) {
+  const match = (e.stderr || '').match(/Error: (@molecule\/api-uploads-filesystem:[^\n]+)/)
+  unwritableError = match ? match[1] : e.stderr
+} finally {
+  rmSync(blocker, { force: true })
+}
+
 const deliveries = [],
   types = [],
   forms = []
@@ -204,5 +261,16 @@ for (const [name, parts, config, type, status = 200] of entries) {
 }
 const sizes = [0, 1, 1023, 1024, 1280, 1536, 1048576, 1999999].map((n) => [n, formatByteLimit(n)])
 console.log(
-  JSON.stringify({ fileId: file.id, peerData, life, ids, types, deliveries, forms, sizes }),
+  JSON.stringify({
+    fileId: file.id,
+    peerData,
+    life,
+    ids,
+    abortError,
+    unwritableError,
+    types,
+    deliveries,
+    forms,
+    sizes,
+  }),
 )

@@ -1,4 +1,4 @@
-import { getAnalytics, unbond } from '@molecule/api-bond'
+import { bond, getAnalytics, unbond } from '@molecule/api-bond'
 import * as api from '@molecule/api-analytics'
 import { createHttpAnalyticsProvider } from '@molecule/api-analytics-http'
 import http from 'node:http'
@@ -21,6 +21,14 @@ assert.throws(api.getProvider, (e) => {
   calls.push(e.message)
   return true
 })
+// Minimal IAnalyticsEvents-only provider bonded directly through @molecule/api-bond
+bond('analytics', {
+  identify: async (u) => calls.push(['minimal-identify', u]),
+  track: async (e) => calls.push(['minimal-track', e]),
+  page: async (p) => calls.push(['minimal-page', p]),
+})
+await run(forward)
+unbond('analytics')
 const basic = {
   identify: (u) => calls.push(['identify', u]),
   track: (e) => calls.push(['track', e]),

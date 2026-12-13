@@ -1,11 +1,14 @@
-using Molecule.Core;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using Molecule.Core;
 
 namespace Molecule.Tests;
 
 public class SimpleLocaleTests
 {
+  private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+
   [Fact]
   public async Task PublishedCardinalsAndNestedTranslations()
   {
@@ -43,5 +46,66 @@ public class SimpleLocaleTests
     p.SetLocale("de");
     Assert.Equal(data["fallback"]![0]!.GetValue<bool>(), p.Exists("fallback"));
     Assert.Equal(data["fallback"]![1]!.ToString(), p.T("fallback"));
+
+    var init = new LocaleTranslator("fr",
+    [
+      new("fr", "French", Translations: new JsonObject
+      {
+        ["hi"] = "Bonjour {{name}}",
+        ["both"] = "base",
+        ["both_one"] = "un {{count}}",
+        ["both_other"] = "plusieurs {{count}}",
+        ["onlyOther_other"] = "autre {{count}}",
+      })
+    ]);
+    var initLocalesBefore = JsonSerializer.SerializeToNode(init.GetLocales(), Options);
+    init.AddLocale(new("de", "German", Translations: new JsonObject { ["hi"] = "Hallo {{name}}" }));
+    init.AddTranslations("en", new JsonObject { ["enPlural_one"] = "one en {{count}}", ["enPlural_other"] = "many en {{count}}" });
+    init.AddTranslations("fr", new JsonObject { ["clean"] = "ok" });
+    var badLocaleError = Assert.Throws<InvalidOperationException>(() => init.SetLocale("xx-UNKNOWN")).Message;
+    var sampleDate = DateTimeOffset.Parse("2026-04-25T10:37:42.000Z");
+    var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+    var extras = new
+    {
+      initLocale = init.GetLocale(),
+      initLocalesBefore,
+      initLocalesAfter = init.GetLocales(),
+      frHi = init.T("hi", new Dictionary<string, string> { { "name", "Ada" } }),
+      deHi = init.T("hi", new Dictionary<string, string> { { "name", "Ada" } }, locale: "de"),
+      pluralWinsOverBase = new[] { init.T("both", new TranslateOptions(Count: 1)), init.T("both", new TranslateOptions(Count: 3)) },
+      pluralOtherFallback = init.T("onlyOther", new TranslateOptions(Count: 1)),
+      pluralEnglishFallback = new[] { init.T("enPlural", new TranslateOptions(Count: 1)), init.T("enPlural", new TranslateOptions(Count: 4)) },
+      pluralDefaultInterpolation = init.T("absent", new Dictionary<string, object?> { { "name", "Ada" } }, new TranslateOptions(DefaultValue: "{{name}} has {{count}}", Count: 5)),
+      pluralOverrideCount = init.T("both", new Dictionary<string, object?> { { "count", 99 } }, new TranslateOptions(Count: 1)),
+      emptyDefault = init.T("absent", defaultValue: ""),
+      richValues = init.T("absent", new Dictionary<string, object?> { { "n", 7 }, { "b", false }, { "d", sampleDate } }, "{{n}}-{{b}}-{{d}}"),
+      cleanAdded = init.T("clean"),
+      badLocaleError,
+      formats = new[] { "en", "fr", "de", "ar", "ja" }.Select(loc =>
+      {
+        init.AddLocale(new(loc, loc));
+        init.SetLocale(loc);
+        return new
+        {
+          locale = loc,
+          num = init.FormatNumber(1234.56),
+          cur = init.FormatNumber(99.5, new(Style: "currency", Currency: "USD")),
+          pct = init.FormatNumber(0.5, new(Style: "percent")),
+          nan = init.FormatNumber(double.NaN),
+          date = init.FormatDate(sampleDate, new(DateStyle: "medium")),
+          dateTime = init.FormatDate(sampleDate, new(DateStyle: "short", TimeStyle: "short")),
+          dateRel = init.FormatDate(DateTimeOffset.FromUnixTimeMilliseconds(nowMs - 2L * 3_600_000), new(Relative: true)),
+          dateInvalid = init.FormatDate("nope"),
+          relAuto = init.FormatRelativeTime(nowMs - 2L * 3_600_000),
+          relUnit = init.FormatRelativeTime(nowMs + 86_400_000L, new("day")),
+          relInvalid = init.FormatRelativeTime(double.NaN),
+          listConj = init.FormatList(["A", "B", "C"], new("conjunction")),
+          listDisj = init.FormatList(["A", "B", "C"], new("disjunction")),
+          listUnit = init.FormatList(["A", "B", "C"], new("unit")),
+        };
+      }).ToArray(),
+    };
+    var observedExtras = JsonSerializer.SerializeToNode(extras, Options);
+    Assert.True(JsonNode.DeepEquals(data["extras"], observedExtras), $"expected {data["extras"]}, got {observedExtras}");
   }
 }

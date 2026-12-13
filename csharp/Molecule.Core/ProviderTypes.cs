@@ -7,6 +7,7 @@ public sealed record TemplateOptions(bool? Escape = null, IReadOnlyDictionary<st
 public interface IStreamingEncryptionProvider : IEncryptionProvider
 {
   Stream EncryptStream(Stream destination, string? context = null);
+  Stream EncryptStream(Stream destination, string? context, int? chunkBytes) => EncryptStream(destination, context);
   Stream DecryptStream(Stream source, string? context = null);
 }
 public sealed class EncryptionStreamError(string code, string message, Exception? cause = null) : Exception(message, cause)

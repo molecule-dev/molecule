@@ -62,4 +62,10 @@ public sealed class DatabasePaymentRecords(IServiceScopeFactory factory) : IPaym
     claim.Customer = purchase.CustomerId;
     await database.SaveChangesAsync();
   }
+  public async Task DeleteByUserId(Guid userId)
+  {
+    await using var scope = factory.CreateAsyncScope();
+    var database = scope.ServiceProvider.GetRequiredService<Store>();
+    await database.PaymentClaims.Where(r => r.UserId == userId).ExecuteDeleteAsync();
+  }
 }

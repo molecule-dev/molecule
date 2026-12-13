@@ -72,7 +72,12 @@ public static class ProviderRegistration
       {
         var provider = package[oauthPrefix.Length..];
         services.AddBond<IOAuthAuthorization>("oauth", new OAuthAuthorization(provider, config), provider);
-        if (OAuthProfile.Supports(provider)) services.AddBondFactory<IOAuthVerifier>("oauth-verify", sp => new OAuthProfile(provider, config, sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual")), provider);
+        if (provider == "apple")
+          services.AddBondFactory<IOAuthVerifier>("oauth-verify", sp => new OAuthApple(config, sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), sp.GetService<TimeProvider>()), provider);
+        else if (provider == "microsoft")
+          services.AddBondFactory<IOAuthVerifier>("oauth-verify", sp => new OAuthMicrosoft(config, sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), clock: sp.GetService<TimeProvider>()), provider);
+        else if (OAuthProfile.Supports(provider))
+          services.AddBondFactory<IOAuthVerifier>("oauth-verify", sp => new OAuthProfile(provider, config, sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual")), provider);
         continue;
       }
       const string decisionPrefix = "@molecule/api-ai-decisions-";
@@ -358,8 +363,171 @@ public static class ProviderRegistration
         case "@molecule/api-webhook-capture":
           services.AddBondFactory<Molecule.Core.Delegates.IWebhookProvider>("webhook", sp => new WebhookCapture(sp.GetRequiredService<Activity>())); break;
         case "@molecule/api-payments-capture":
-          services.AddBondFactory<IPaymentProvider>("payments", sp => new CapturePayments(new Payments(config), sp.GetService<TimeProvider>() ?? TimeProvider.System), "stripe");
+          services.AddBondFactory<IPaymentProvider>("payments", sp => new CapturePayments(new Payments(config), sp.GetService<TimeProvider>() ?? TimeProvider.System, environment: key => config[key]), "stripe");
           break;
+        case "@molecule/api-flights-amadeus":
+          services.AddBondFactory<Molecule.Core.Delegates.IFlightsProvider>("flights", sp => new AmadeusFlights(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, clock: sp.GetService<TimeProvider>()));
+          break;
+        case "@molecule/api-hotels-amadeus":
+          services.AddBondFactory<Molecule.Core.Delegates.IHotelsProvider>("hotels", sp => new AmadeusHotels(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, clock: sp.GetService<TimeProvider>()));
+          break;
+        case "@molecule/api-travel-amadeus":
+          services.AddBondFactory<Molecule.Core.Delegates.ITravelProvider>("travel", sp => new AmadeusTravel(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, clock: sp.GetService<TimeProvider>()));
+          break;
+        case "@molecule/api-shipping-easypost":
+          services.AddBondFactory<Molecule.Core.Delegates.IShippingProvider>("shipping", sp => new EasyPostShipping(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config));
+          break;
+        case "@molecule/api-shipping-shippo":
+          services.AddBondFactory<Molecule.Core.Delegates.IShippingProvider>("shipping", sp => new ShippoShipping(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config));
+          break;
+        case "@molecule/api-esign-hellosign":
+          services.AddBondFactory<Molecule.Core.Delegates.IEsignProvider>("esign", sp => new HelloSignEsign(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config));
+          break;
+        case "@molecule/api-kyc-stripe-identity":
+          services.AddBondFactory<Molecule.Core.Delegates.IKycProvider>("kyc", sp => new StripeIdentityKyc(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, clock: sp.GetService<TimeProvider>()));
+          break;
+        case "@molecule/api-video-meetings-zoom":
+          services.AddBondFactory<Molecule.Core.Delegates.IVideoMeetingsProvider>("video-meetings", sp => new ZoomVideoMeetings(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, clock: sp.GetService<TimeProvider>()));
+          break;
+        case "@molecule/api-video-rooms-daily-co":
+          services.AddBondFactory<Molecule.Core.Delegates.IVideoRoomsProvider>("video-rooms", sp => new DailyCoVideoRooms(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config));
+          break;
+        case "@molecule/api-video-rooms-livekit":
+          services.AddBondFactory<Molecule.Core.Delegates.IVideoRoomsProvider>("video-rooms", sp => new LiveKitVideoRooms(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, clock: sp.GetService<TimeProvider>()));
+          break;
+        case "@molecule/api-channel-discord":
+          services.AddBondFactory<IChannelProvider>("channel", sp => new DiscordChannelProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["CHANNEL_DISCORD_BOT_TOKEN"], config["CHANNEL_DISCORD_PUBLIC_KEY"]), sp.GetService<TimeProvider>()), "discord"); break;
+        case "@molecule/api-channel-messenger":
+          services.AddBondFactory<IChannelProvider>("channel", sp => new MessengerChannelProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["CHANNEL_MESSENGER_PAGE_ACCESS_TOKEN"], config["CHANNEL_MESSENGER_APP_SECRET"]), sp.GetService<TimeProvider>()), "messenger"); break;
+        case "@molecule/api-channel-slack":
+          services.AddBondFactory<IChannelProvider>("channel", sp => new SlackChannelProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["SLACK_BOT_TOKEN"], config["SLACK_SIGNING_SECRET"]), sp.GetService<TimeProvider>()), "slack"); break;
+        case "@molecule/api-channel-telegram":
+          services.AddBondFactory<IChannelProvider>("channel", sp => new TelegramChannelProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["CHANNEL_TELEGRAM_BOT_TOKEN"], config["CHANNEL_TELEGRAM_WEBHOOK_SECRET"]), sp.GetService<TimeProvider>()), "telegram"); break;
+        case "@molecule/api-channel-whatsapp":
+          services.AddBondFactory<IChannelProvider>("channel", sp => new WhatsAppChannelProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["CHANNEL_WHATSAPP_ACCESS_TOKEN"], config["CHANNEL_WHATSAPP_PHONE_NUMBER_ID"], config["CHANNEL_WHATSAPP_APP_SECRET"]), sp.GetService<TimeProvider>()), "whatsapp"); break;
+        case "@molecule/api-calendar-google":
+          services.AddBondFactory<Molecule.Core.Delegates.ICalendarProvider>("calendar", sp => new GoogleCalendarProvider(sp.GetRequiredService<HttpApi>(), new(config["OAUTH_GOOGLE_CLIENT_ID"], config["OAUTH_GOOGLE_CLIENT_SECRET"]), sp.GetService<TimeProvider>(), sp.GetService<MoleculeLogger>())); break;
+        case "@molecule/api-calendar-microsoft":
+          services.AddBondFactory<Molecule.Core.Delegates.ICalendarProvider>("calendar", sp => new MicrosoftCalendarProvider(sp.GetRequiredService<HttpApi>(), new(config["OAUTH_MICROSOFT_CLIENT_ID"], config["OAUTH_MICROSOFT_CLIENT_SECRET"]), sp.GetService<TimeProvider>(), sp.GetService<MoleculeLogger>())); break;
+        case "@molecule/api-weather-open-meteo":
+          services.AddBondFactory<Molecule.Core.Delegates.IWeatherProvider>("weather", sp => new OpenMeteoWeatherProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["OPEN_METEO_BASE_URL"], config["OPEN_METEO_API_KEY"]))); break;
+        case "@molecule/api-weather-openweather":
+          services.AddBondFactory<Molecule.Core.Delegates.IWeatherProvider>("weather", sp => new OpenWeatherProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["OPENWEATHER_BASE_URL"], config["OPENWEATHER_API_KEY"]))); break;
+        case "@molecule/api-drug-database-rxnorm":
+          services.AddBondFactory<Molecule.Core.Delegates.IDrugDatabaseProvider>("drug-database", sp => new RxNormDrugDatabaseProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["RXNORM_BASE_URL"]))); break;
+        case "@molecule/api-nutrition-database-open-food-facts":
+          services.AddBondFactory<Molecule.Core.Delegates.INutritionDatabaseProvider>("nutrition-database", sp => new OpenFoodFactsNutritionProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["OPEN_FOOD_FACTS_BASE_URL"], config["OPEN_FOOD_FACTS_USER_AGENT"]), sp.GetService<TimeProvider>())); break;
+        case "@molecule/api-wearable-fitbit":
+          services.AddBondFactory<IWearableProvider>("wearable", sp => new FitbitWearableProvider(sp.GetRequiredService<HttpApi>(), new(config["OAUTH_FITBIT_REDIRECT_URI"] ?? config["APP_ORIGIN"] ?? "", sp.GetService<IWearableCredentialsStore>() ?? new InMemoryWearableCredentialsStore(), config["OAUTH_FITBIT_CLIENT_ID"], config["OAUTH_FITBIT_CLIENT_SECRET"], sp.GetService<IFitbitCodeVerifierStore>() ?? new InMemoryFitbitCodeVerifierStore()), sp.GetService<MoleculeLogger>()), "fitbit"); break;
+        case "@molecule/api-wearable-oura":
+          services.AddBondFactory<IWearableProvider>("wearable", sp => new OuraWearableProvider(sp.GetRequiredService<HttpApi>(), new(config["OAUTH_OURA_REDIRECT_URI"] ?? config["APP_ORIGIN"] ?? "", sp.GetService<IWearableCredentialsStore>() ?? new InMemoryWearableCredentialsStore(), config["OAUTH_OURA_CLIENT_ID"], config["OAUTH_OURA_CLIENT_SECRET"]), sp.GetService<MoleculeLogger>()), "oura"); break;
+        case "@molecule/api-emails-resend":
+          services.AddBondFactory<IEmailTransport>("email", sp => new ResendEmailTransport(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, sp.GetRequiredService<Secrets>(), new AnalyticsApi(sp.GetRequiredService<Bonds>()))); break;
+        case "@molecule/api-emails-inbound-agentmail":
+          services.AddBondFactory<IInboundEmail>("emails-inbound", sp => new AgentMailInbound(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, sp.GetRequiredService<Secrets>(), sp.GetService<TimeProvider>())); break;
+        case "@molecule/api-emails-inbound-ses":
+          services.AddBondFactory<IInboundEmail>("emails-inbound", sp => new SesInbound(sp.GetRequiredService<Emails>(), sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, sp.GetService<TimeProvider>())); break;
+        case "@molecule/api-secrets-molecule":
+          services.AddBondFactory<ISecrets>("secrets", sp => new MoleculeSecrets(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, logger: sp.GetRequiredService<Bonds>().GetLogger(), analytics: new AnalyticsApi(sp.GetRequiredService<Bonds>()), clock: sp.GetService<TimeProvider>())); break;
+        case "@molecule/api-push-notifications-fcm":
+          services.AddBondFactory<INativePush>("push-notifications", sp => new FcmPushProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, logger: sp.GetRequiredService<Bonds>().GetLogger(), analytics: new AnalyticsApi(sp.GetRequiredService<Bonds>()), clock: sp.GetService<TimeProvider>()), "fcm"); break;
+        case "@molecule/api-push-notifications-molecule":
+          services.AddBondFactory<IWebPush>("push-notifications", sp => new MoleculePushProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config)); break;
+        case "@molecule/api-push-notifications-web-push":
+          services.AddBondFactory<IWebPush>("push-notifications", sp => new WebPushProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, sp.GetRequiredService<Bonds>().GetLogger(), sp.GetService<TimeProvider>())); break;
+        case "@molecule/api-external-auth-supabase":
+          services.AddBondFactory<Molecule.Core.Delegates.IExternalAuthProvider>("external-auth", sp => new SupabaseExternalAuth(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config)); break;
+        case "@molecule/api-uptime-fetch":
+          services.AddBondFactory<IUptime>("uptime", sp => new FetchUptimeMonitor(clock: sp.GetService<TimeProvider>())); break;
+        case "@molecule/api-http-relay":
+          services.AddBondFactory<IHttpProvider>("http-client", sp => new HttpRelayProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config)); break;
+        case "@molecule/api-payments-apple":
+          services.AddBondFactory<IPaymentProvider>("payments", sp => new ApplePayments(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, clock: sp.GetService<TimeProvider>(), secrets: sp.GetService<Secrets>(), logger: sp.GetRequiredService<Bonds>().GetLogger()), "apple"); break;
+        case "@molecule/api-payments-google":
+          services.AddBondFactory<IPaymentProvider>("payments", sp => new GooglePayments(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, clock: sp.GetService<TimeProvider>(), secrets: sp.GetService<Secrets>(), logger: sp.GetRequiredService<Bonds>().GetLogger()), "google"); break;
+        case "@molecule/api-payments-paypal":
+          services.AddBondFactory<IPaymentProvider>("payments", sp => new PayPalPayments(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, new Payments(config), bonds: sp.GetRequiredService<Bonds>(), clock: sp.GetService<TimeProvider>(), secrets: sp.GetService<Secrets>(), logger: sp.GetRequiredService<Bonds>().GetLogger()), "paypal"); break;
+        case "@molecule/api-payments-revenuecat":
+          services.AddBondFactory<IPaymentProvider>("payments", sp => new RevenueCatPayments(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, clock: sp.GetService<TimeProvider>(), secrets: sp.GetService<Secrets>(), logger: sp.GetRequiredService<Bonds>().GetLogger()), "revenuecat"); break;
+        case "@molecule/api-payments-stripe":
+          services.AddBondFactory<IPaymentProvider>("payments", sp => new StripePayments(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, new Payments(config), bonds: sp.GetRequiredService<Bonds>(), clock: sp.GetService<TimeProvider>(), secrets: sp.GetService<Secrets>(), logger: sp.GetRequiredService<Bonds>().GetLogger()), "stripe"); break;
+        case "@molecule/api-ai-google":
+          services.AddBondFactory<IChatProvider>("ai", sp =>
+          {
+            var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual");
+            http.Timeout = Timeout.InfiniteTimeSpan;
+            return new GoogleAiProvider(http, config, new GoogleAiOptions(Translator: sp.GetRequiredService<Bonds>().Get<ITranslator>("i18n"), Logger: sp.GetRequiredService<Bonds>().GetLogger()));
+          }, "google"); break;
+        case "@molecule/api-ai-local":
+          services.AddBondFactory<IChatProvider>("ai", sp =>
+          {
+            var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual");
+            http.Timeout = Timeout.InfiniteTimeSpan;
+            return new LocalAiProvider(http, config, new LocalAiOptions(Logger: sp.GetRequiredService<Bonds>().GetLogger()));
+          }, "local"); break;
+        case "@molecule/api-ai-agents-llm":
+          services.AddBondFactory<IAiAgentsProvider>("ai-agents", sp => new LlmAgentsProvider(sp.GetRequiredService<ChatProviders>(), translator: sp.GetRequiredService<Bonds>().Get<ITranslator>("i18n")), "llm"); break;
+        case "@molecule/api-ocr-teleocr":
+          services.AddBondFactory<IOcr>("ocr", sp => new TeleOcrProvider(sp.GetRequiredService<ChatProviders>(), config)); break;
+        case "@molecule/api-ai-translation-madlad":
+          services.AddBondFactory<ILanguageTranslation>("ai-translation", sp =>
+          {
+            var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual");
+            http.Timeout = Timeout.InfiniteTimeSpan;
+            return new MadladTranslationProvider(http, config);
+          }); break;
+        case "@molecule/api-ai-translation-bergamot":
+          services.AddBondFactory<ILanguageTranslation>("ai-translation", sp => new BergamotTranslationProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config, clock: sp.GetService<TimeProvider>())); break;
+        case "@molecule/api-ai-speech-audio8":
+          services.AddBondFactory<ISpeech>("ai-speech", _ => new Audio8SpeechProvider(null, key => config[key])); break;
+        case "@molecule/api-ai-speech-confucius4":
+          services.AddBondFactory<ISpeech>("ai-speech", _ => new Confucius4SpeechProvider(null, key => config[key])); break;
+        case "@molecule/api-ai-speech-nemo-speech":
+          services.AddBondFactory<ISpeech>("ai-speech", sp =>
+          {
+            var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual");
+            http.Timeout = Timeout.InfiniteTimeSpan;
+            return new NemoSpeechProvider(http, null, key => config[key]);
+          }); break;
+        case "@molecule/api-ai-speech-whistle":
+          services.AddBondFactory<ISpeech>("ai-speech", sp =>
+          {
+            var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual");
+            http.Timeout = Timeout.InfiniteTimeSpan;
+            return new WhistleSpeechProvider(new WhistleEngineLoader(http), null, key => config[key]);
+          }); break;
+        case "@molecule/api-ai-image-generation-vllm-omni":
+          services.AddBondFactory<IImageGenerator>("ai-image-generation", sp =>
+          {
+            var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual");
+            http.Timeout = Timeout.InfiniteTimeSpan;
+            return new VllmOmniImages(http, null, sp.GetRequiredService<Secrets>(), key => config[key]);
+          }); break;
+        case "@molecule/api-ai-video-generation-kandinsky":
+          services.AddBondFactory<IAiVideoGenerationProvider>("ai-video-generation", sp =>
+          {
+            var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual");
+            http.Timeout = Timeout.InfiniteTimeSpan;
+            return new KandinskyVideos(http, null, sp.GetRequiredService<Secrets>(), key => config[key]);
+          }); break;
+        case "@molecule/api-ai-video-generation-ltx":
+          services.AddBondFactory<IAiVideoGenerationProvider>("ai-video-generation", sp =>
+          {
+            var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual");
+            http.Timeout = Timeout.InfiniteTimeSpan;
+            return new LtxVideos(http, null, sp.GetRequiredService<Secrets>(), key => config[key]);
+          }); break;
+        case "@molecule/api-ai-video-generation-minimax":
+          services.AddBondFactory<IAiVideoGenerationProvider>("ai-video-generation", sp =>
+          {
+            var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual");
+            http.Timeout = Timeout.InfiniteTimeSpan;
+            return new MinimaxVideos(http, null, sp.GetRequiredService<Secrets>(), key => config[key]);
+          }); break;
+        case "@molecule/api-ai-embeddings-local":
+          services.AddBondFactory<IEmbeddingProvider>("ai-embeddings", _ => new LocalEmbeddings(env: key => config[key])); break;
+        case "@molecule/api-ai-embeddings-embeddinggemma":
+          services.AddBondFactory<IEmbeddingProvider>("ai-embeddings", sp => new EmbeddingGemma(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), env: key => config[key])); break;
         case "@molecule/api-rate-limit-memory":
           services.AddBondFactory<IRateLimit>("rate-limit", sp => new MemoryRateLimit(sp.GetService<TimeProvider>()));
           break;

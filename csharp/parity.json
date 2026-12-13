@@ -71,7 +71,7 @@
       "version": "1.0.2",
       "sourceSha256": "dc88d81dc42c44c6114d0a592696b9b88d1e72e95622b20f851a390c35f57957",
       "dependencies": ["@molecule/api-activity", "@molecule/api-logger", "@molecule/api-secrets"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedActivityPost",
@@ -415,7 +415,15 @@
       "version": "1.1.2",
       "sourceSha256": "ce47e630e7f9d83ce7da009fa919169fd17b5cc5525fedd9fc51eb708eb45c41",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-agents", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "LlmAgentsMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/AiGoogleLocalTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/AiGoogleLocalVendors.cs"]
     },
     "@molecule/api-ai-alibaba": {
       "group": "bonds",
@@ -428,11 +436,16 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedChatCompletions",
           "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ChatTests.cs"
+        },
+        {
+          "case": "AlibabaDashscopeEnvConfigResolution",
+          "mode": "contract",
           "path": "csharp/Molecule.Tests/ChatTests.cs"
         }
       ],
@@ -449,10 +462,15 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedMessagesAndStreamingEvents",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AnthropicTests.cs"
+        },
+        {
+          "case": "CallerAbortRethrowsWhileProviderTimeoutYieldsSanitizedError",
           "mode": "stub-server",
           "path": "csharp/Molecule.Tests/AnthropicTests.cs"
         }
@@ -649,10 +667,15 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedChatCompletions",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ChatTests.cs"
+        },
+        {
+          "case": "DeepseekStreamStallWatchdogsAndCallerAbort",
           "mode": "stub-server",
           "path": "csharp/Molecule.Tests/ChatTests.cs"
         }
@@ -723,7 +746,15 @@
       "version": "1.0.4",
       "sourceSha256": "fd72b3258bbed437887f8bb2d403e6884c45b45b2b04562da974ef72b0b99422",
       "dependencies": ["@molecule/api-ai-embeddings"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "EmbeddingGemmaMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AiMediaEmbeddingsTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/AiMediaEmbeddingsVendors.cs"]
     },
     "@molecule/api-ai-embeddings-gemini": {
       "group": "bonds",
@@ -747,7 +778,15 @@
       "version": "1.0.5",
       "sourceSha256": "c17f145ddd0e55e862fd431eabea39fd89b1af1edd884282526f2932ed6b6fd5",
       "dependencies": ["@molecule/api-ai-embeddings"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "LocalEmbeddingsMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/AiMediaEmbeddingsTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/AiMediaEmbeddingsVendors.cs"]
     },
     "@molecule/api-ai-embeddings-molecule": {
       "group": "bonds",
@@ -792,7 +831,18 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "GoogleAiMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AiGoogleLocalTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/AiGoogleLocalVendors.cs",
+        "csharp/Molecule.Core/Secrets.cs"
+      ]
     },
     "@molecule/api-ai-image-generation": {
       "group": "core",
@@ -820,7 +870,7 @@
         "@molecule/api-bond",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedImageResponses",
@@ -909,7 +959,18 @@
       "version": "1.1.0",
       "sourceSha256": "d9a293b9d6301449cd6c9d7acfca92de2ca481f90a083476dd7e07d798cd13f7",
       "dependencies": ["@molecule/api-ai-image-generation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "VllmOmniImagesMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AiMediaEmbeddingsTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/AiMediaEmbeddingsVendors.cs",
+        "csharp/Molecule.Core/Secrets.cs"
+      ]
     },
     "@molecule/api-ai-local": {
       "group": "bonds",
@@ -922,7 +983,15 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "LocalAiMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AiGoogleLocalTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/AiGoogleLocalVendors.cs"]
     },
     "@molecule/api-ai-minimax": {
       "group": "bonds",
@@ -935,7 +1004,7 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedChatCompletions",
@@ -981,7 +1050,7 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedChatCompletions",
@@ -997,7 +1066,7 @@
       "version": "1.5.5",
       "sourceSha256": "dc604b0ab5640e090b8edd0d91752b28d6b2b15fb1b5f74749482e08ac8f0c39",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-secrets"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedChatCompletions",
@@ -1005,7 +1074,11 @@
           "path": "csharp/Molecule.Tests/ChatTests.cs"
         }
       ],
-      "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"]
+      "implementation": [
+        "csharp/Molecule.Api/ChatCompletions.cs",
+        "csharp/Molecule.Core/Chat.cs",
+        "csharp/Molecule.Api/OpenAiResponses.cs"
+      ]
     },
     "@molecule/api-ai-quiz-generation": {
       "group": "ai",
@@ -1116,7 +1189,18 @@
       "version": "1.0.3",
       "sourceSha256": "58699a2f7cf90a42eff19363db460bf3a1921b3ce8add3ffc88c9bf0edadf2c2",
       "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "Audio8SpeechMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AiSpeechVendorTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/AiSpeechVendors.cs",
+        "csharp/Molecule.Core/Secrets.cs"
+      ]
     },
     "@molecule/api-ai-speech-confucius4": {
       "group": "bonds",
@@ -1124,7 +1208,18 @@
       "version": "1.0.4",
       "sourceSha256": "28be30990f0d7962a412328e2916326c13b7434877a9056c2316352652df5ec2",
       "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "Confucius4SpeechMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AiSpeechVendorTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/AiSpeechVendors.cs",
+        "csharp/Molecule.Core/Secrets.cs"
+      ]
     },
     "@molecule/api-ai-speech-elevenlabs": {
       "group": "bonds",
@@ -1180,7 +1275,18 @@
       "version": "1.0.3",
       "sourceSha256": "4d87ee809fbac9cf7214976812460a54e2307fd11a49fd658a36f0c165466eaa",
       "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "NemoSpeechMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AiSpeechVendorTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/AiSpeechVendors.cs",
+        "csharp/Molecule.Core/Secrets.cs"
+      ]
     },
     "@molecule/api-ai-speech-openai": {
       "group": "bonds",
@@ -1204,7 +1310,18 @@
       "version": "1.1.5",
       "sourceSha256": "91efe726cce1b8f93a55ef801be33600e3041cca8fccab36475e81613408d1a8",
       "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "WhistleSpeechMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AiSpeechVendorTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/AiSpeechVendors.cs",
+        "csharp/Molecule.Core/Secrets.cs"
+      ]
     },
     "@molecule/api-ai-summarization": {
       "group": "core",
@@ -1313,7 +1430,15 @@
       "version": "1.1.3",
       "sourceSha256": "3f3279a93a14d39ebf4b6e55a856d1bf21f5cc38354f538f6ede2122c330c76b",
       "dependencies": ["@molecule/api-ai-translation"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "BergamotTranslationMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AiGoogleLocalTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/AiGoogleLocalVendors.cs"]
     },
     "@molecule/api-ai-translation-deepl": {
       "group": "bonds",
@@ -1375,7 +1500,15 @@
       "version": "1.1.2",
       "sourceSha256": "424d507cfe5e9720b20eca720322a6968af2b3cb81eafbc9520141cd687db0bf",
       "dependencies": ["@molecule/api-ai-translation"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "MadladTranslationMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AiGoogleLocalTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/AiGoogleLocalVendors.cs"]
     },
     "@molecule/api-ai-translation-molecule": {
       "group": "bonds",
@@ -1499,7 +1632,18 @@
       "version": "1.2.4",
       "sourceSha256": "035097206651740cb12ec1825d7d09a5693f48a485bef92fdbd087fe26dec074",
       "dependencies": ["@molecule/api-ai-video-generation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "KandinskyVideosMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AiMediaEmbeddingsTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/AiMediaEmbeddingsVendors.cs",
+        "csharp/Molecule.Core/Secrets.cs"
+      ]
     },
     "@molecule/api-ai-video-generation-ltx": {
       "group": "bonds",
@@ -1507,7 +1651,18 @@
       "version": "1.1.3",
       "sourceSha256": "e59a78f220455299e2cc5758eb4374de1d7d62f439f3c9f548babfbcd735e545",
       "dependencies": ["@molecule/api-ai-video-generation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "LtxVideosMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AiMediaEmbeddingsTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/AiMediaEmbeddingsVendors.cs",
+        "csharp/Molecule.Core/Secrets.cs"
+      ]
     },
     "@molecule/api-ai-video-generation-minimax": {
       "group": "bonds",
@@ -1515,7 +1670,18 @@
       "version": "1.1.0",
       "sourceSha256": "7afcc959283734a34ac170b00e7b622905e7d762b9ad52d73a00e26cb16714c1",
       "dependencies": ["@molecule/api-ai-video-generation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "MinimaxVideosMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AiMediaEmbeddingsTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/AiMediaEmbeddingsVendors.cs",
+        "csharp/Molecule.Core/Secrets.cs"
+      ]
     },
     "@molecule/api-ai-workflow-engine": {
       "group": "ai",
@@ -1529,10 +1695,15 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedSafeConditionsAndSteps",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/WorkflowTests.cs"
+        },
+        {
+          "case": "DelayStepWaitsForConfiguredDuration",
           "mode": "contract",
           "path": "csharp/Molecule.Tests/WorkflowTests.cs"
         }
@@ -1548,7 +1719,7 @@
       "version": "1.1.0",
       "sourceSha256": "61d147f7038834ca8efb30aea7ca47d4d911143c1bd953501f1ee01ec9d2f931",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedChatCompletions",
@@ -1569,7 +1740,7 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedChatCompletions",
@@ -1633,7 +1804,7 @@
       "version": "1.0.5",
       "sourceSha256": "0cbc46c1e7f76017918c01c3b1c4607a7a4c712619bd5322e90f4414eecc0222",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-secrets"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedEventProperties",
@@ -1649,7 +1820,7 @@
       "version": "1.0.4",
       "sourceSha256": "6d9edf305621bf9b372f457f55a4d48b21236ef102db0d0df571cd93e8c859bd",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-secrets"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedEventProperties",
@@ -1665,7 +1836,15 @@
       "version": "1.0.7",
       "sourceSha256": "4f28416c30753cdab7a2f343afcb0ca269976e9e0eab417d33beffbd1fb5d509",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "AnimationRendererMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/MediaUtilitiesTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/AnimationRenderer.cs"]
     },
     "@molecule/api-audio-render": {
       "group": "utilities",
@@ -1673,7 +1852,15 @@
       "version": "2.0.5",
       "sourceSha256": "7909859f7009b0fabe5e877a98f7d47be50f9bfab3695b300e02afd479dc9fe4",
       "dependencies": ["@molecule/api-queue"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "AudioRenderMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/MediaUtilitiesTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/AudioRender.cs"]
     },
     "@molecule/api-audit": {
       "group": "core",
@@ -1737,7 +1924,15 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "BillingRoutesMatchPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/BillingRoutesTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/BillingRoutes.cs"]
     },
     "@molecule/api-bond": {
       "group": "infrastructure",
@@ -1745,7 +1940,7 @@
       "version": "1.0.5",
       "sourceSha256": "bed424e72e17e24b8c86026dc792bdb37f0da51397b019f8ea201cc5d728d650",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "NamedAndSingletonLifecycleMatchesPublishedPackage",
@@ -1879,13 +2074,26 @@
         "@molecule/api-workflow",
         "@molecule/api-workflow-database"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "BondsDefaultExpressMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ServerBundleTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/DefaultBonds.cs"]
     },
     "@molecule/api-bonds-default-fastify": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-fastify",
       "version": "1.1.0",
       "sourceSha256": "db4d89398829b0cbac40de0da47d04773b88431daa1dde70b095f80c6801131e",
+      "pendingPublication": {
+        "baseline": null,
+        "sourceCase": "BondsDefaultFastifyMatchesWorkspaceContract",
+        "workspace": "1.1.0"
+      },
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -1911,7 +2119,15 @@
         "@molecule/api-resource-user",
         "@molecule/api-server-default-fastify"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "BondsDefaultFastifyMatchesWorkspaceContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ServerBundleTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/DefaultBonds.cs"]
     },
     "@molecule/api-bonds-default-hono": {
       "group": "infrastructure",
@@ -1943,13 +2159,26 @@
         "@molecule/api-resource-user",
         "@molecule/api-server-default-hono"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "BondsDefaultHonoMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ServerBundleTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/DefaultBonds.cs"]
     },
     "@molecule/api-bonds-default-nestjs": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-nestjs",
       "version": "1.1.0",
       "sourceSha256": "3870e83eb1a05e1207d47ae9ef3cbf878a7437ff7f86bf540cff197800f76338",
+      "pendingPublication": {
+        "baseline": null,
+        "sourceCase": "BondsDefaultNestJsMatchesWorkspaceContract",
+        "workspace": "1.1.0"
+      },
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -1975,7 +2204,15 @@
         "@molecule/api-resource-user",
         "@molecule/api-server-default-nestjs"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "BondsDefaultNestJsMatchesWorkspaceContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ServerBundleTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/DefaultBonds.cs"]
     },
     "@molecule/api-breach-check": {
       "group": "utilities",
@@ -2015,7 +2252,7 @@
       "version": "1.1.3",
       "sourceSha256": "9137a7ce853ffcbbf1e7c3a27bd2cc0e7cecbcbe70c1e69b46b6f31fb2da2a78",
       "dependencies": ["@molecule/api-bond", "@molecule/api-cache", "@molecule/api-secrets"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedLiveCacheRoundTrips",
@@ -2047,7 +2284,7 @@
       "version": "1.1.3",
       "sourceSha256": "84f37270cf0a7695ee161da44a92a163633b6ab9b012edf9af28fbd215072618",
       "dependencies": ["@molecule/api-bond", "@molecule/api-cache", "@molecule/api-secrets"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedLiveCacheRoundTrips",
@@ -2087,7 +2324,15 @@
         "@molecule/api-http",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedCalendarVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/CalendarVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CalendarVendors.cs"]
     },
     "@molecule/api-calendar-microsoft": {
       "group": "bonds",
@@ -2100,7 +2345,15 @@
         "@molecule/api-http",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedCalendarVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/CalendarVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CalendarVendors.cs"]
     },
     "@molecule/api-canvas-render": {
       "group": "utilities",
@@ -2108,7 +2361,15 @@
       "version": "1.0.6",
       "sourceSha256": "7770b3d64058cbafc96a5bc621e0542383f6f1d90e882c1b6fea92cdc9511557",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "CanvasRenderMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/MediaUtilitiesTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/CanvasRender.cs"]
     },
     "@molecule/api-channel": {
       "group": "core",
@@ -2148,7 +2409,15 @@
       "version": "1.0.5",
       "sourceSha256": "dd1bcaf96f535cfac66a9da2d3f4708f14ab9de6fd21449a3c2ddab77240a136",
       "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedChannelVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ChannelVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ChannelVendors.cs"]
     },
     "@molecule/api-channel-messenger": {
       "group": "bonds",
@@ -2156,7 +2425,15 @@
       "version": "1.0.4",
       "sourceSha256": "62527d0c8a58bc618a1cfb56e29766867ee7a21112a5820ef8039c9b0f4e14ef",
       "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedChannelVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ChannelVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ChannelVendors.cs"]
     },
     "@molecule/api-channel-slack": {
       "group": "bonds",
@@ -2164,7 +2441,15 @@
       "version": "1.0.5",
       "sourceSha256": "03f1de4b9a88ff6836aa6c2e51d9e4bd464bc7cc3da462b2367ce5609861b504",
       "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedChannelVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ChannelVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ChannelVendors.cs"]
     },
     "@molecule/api-channel-telegram": {
       "group": "bonds",
@@ -2172,7 +2457,15 @@
       "version": "1.0.5",
       "sourceSha256": "5b97e3a393a6162cd2dac9362b661bc4ef2458cc907e74017813de067b2ea1b5",
       "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedChannelVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ChannelVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ChannelVendors.cs"]
     },
     "@molecule/api-channel-whatsapp": {
       "group": "bonds",
@@ -2180,7 +2473,15 @@
       "version": "1.0.6",
       "sourceSha256": "529abd4129ff868d7cf3316670bc55a1ba3db8c54f543b401ccba25e2670df1b",
       "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedChannelVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ChannelVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ChannelVendors.cs"]
     },
     "@molecule/api-ci-github-actions": {
       "group": "ci",
@@ -2188,7 +2489,15 @@
       "version": "1.1.1",
       "sourceSha256": "811c58a1f22419312d4273a1de29fe2736d9353cb96b7ddbaf792c610d250277",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedGithubActionsWorkflows",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CiGithubActionsTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CiGithubActions.cs"]
     },
     "@molecule/api-code-sandbox": {
       "group": "core",
@@ -2292,7 +2601,7 @@
       "version": "1.1.0",
       "sourceSha256": "b3656b942ca267b82ef16a4e43497408f45ad609eb7736085b725485fc242d74",
       "dependencies": ["@molecule/api-config", "@molecule/api-i18n"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedConfigurationAndPermissions",
@@ -2327,7 +2636,7 @@
       "version": "1.0.3",
       "sourceSha256": "3515e1e4e55574933a6490d2a0414440b6edd847bf84d4fde29127a41877e263",
       "dependencies": ["@molecule/api-content"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedMarkdownRecordsAndValidation",
@@ -2430,7 +2739,7 @@
       "version": "1.0.5",
       "sourceSha256": "2c533fcf94147b76cfa6ee4baf16c3ce7db0c49b067b99982b5fa07c55dcb1fc",
       "dependencies": ["@molecule/api-cron", "@molecule/api-logger"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedLifecycle",
@@ -2521,7 +2830,7 @@
         "@molecule/api-database",
         "@molecule/api-database-sqlite"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedPool",
@@ -2579,12 +2888,22 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedMysql",
           "mode": "local-live",
           "path": "csharp/Molecule.Tests/StoreContracts.cs"
+        },
+        {
+          "case": "PublishedMysqlContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DatabaseContractTests.cs"
+        },
+        {
+          "case": "PublishedMysqlLiveMigratorAndPool",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/DatabaseContractTests.cs"
         }
       ],
       "implementation": [
@@ -2592,7 +2911,8 @@
         "csharp/Molecule.Core/QueryGuards.cs",
         "csharp/Molecule.Api/SqlPool.cs",
         "csharp/Molecule.Api/SqlStore.cs",
-        "csharp/Molecule.Api/Store.cs"
+        "csharp/Molecule.Api/Store.cs",
+        "csharp/Molecule.Api/SqlMigrations.cs"
       ]
     },
     "@molecule/api-database-pglite": {
@@ -2619,12 +2939,22 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedPostgresql",
           "mode": "local-live",
           "path": "csharp/Molecule.Tests/StoreContracts.cs"
+        },
+        {
+          "case": "PublishedPostgresqlContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DatabaseContractTests.cs"
+        },
+        {
+          "case": "PublishedPostgresqlLiveMigratorAndPool",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/DatabaseContractTests.cs"
         }
       ],
       "implementation": [
@@ -2632,7 +2962,9 @@
         "csharp/Molecule.Core/QueryGuards.cs",
         "csharp/Molecule.Api/SqlPool.cs",
         "csharp/Molecule.Api/SqlStore.cs",
-        "csharp/Molecule.Api/Store.cs"
+        "csharp/Molecule.Api/Store.cs",
+        "csharp/Molecule.Api/SqlMigrations.cs",
+        "csharp/Molecule.Api/PostgresSsl.cs"
       ]
     },
     "@molecule/api-database-remote": {
@@ -2641,7 +2973,15 @@
       "version": "1.1.0",
       "sourceSha256": "40c04fa6328ac349f98b77f792d26c6dd68baba1ae104c430c397d2fb0d6629d",
       "dependencies": ["@molecule/api-uptime"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "TargetGuardsMutatingSniffAndSqliteInspectionMatchPublishedDatabaseRemote",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/DatabaseRemoteTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/DatabaseRemote.cs"]
     },
     "@molecule/api-database-sqlite": {
       "group": "bonds",
@@ -2654,12 +2994,22 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedSqlite",
           "mode": "local-live",
           "path": "csharp/Molecule.Tests/StoreContracts.cs"
+        },
+        {
+          "case": "PublishedSqliteContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DatabaseContractTests.cs"
+        },
+        {
+          "case": "PublishedSqliteLiveMigratorAndPool",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/DatabaseContractTests.cs"
         }
       ],
       "implementation": [
@@ -2667,7 +3017,8 @@
         "csharp/Molecule.Core/QueryGuards.cs",
         "csharp/Molecule.Api/SqlPool.cs",
         "csharp/Molecule.Api/SqlStore.cs",
-        "csharp/Molecule.Api/Store.cs"
+        "csharp/Molecule.Api/Store.cs",
+        "csharp/Molecule.Api/SqlMigrations.cs"
       ]
     },
     "@molecule/api-deploy-rollout": {
@@ -2805,7 +3156,15 @@
       "version": "1.0.3",
       "sourceSha256": "aec367e1aed1a1893fffa667406ec3dbeea0704e148206b9ccc2f9dde553361b",
       "dependencies": ["@molecule/api-drug-database"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedHealthDataVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/HealthDataVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/HealthDataVendors.cs"]
     },
     "@molecule/api-email-templates": {
       "group": "core",
@@ -2880,7 +3239,15 @@
       "version": "1.0.4",
       "sourceSha256": "42b98bc8fa941698455622c6b6f78e4414d53503e6565c0869ee2db227acaac8",
       "dependencies": ["@molecule/api-emails-inbound", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedEmailInboundVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/EmailInboundVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/EmailInboundVendors.cs"]
     },
     "@molecule/api-emails-inbound-mailgun": {
       "group": "bonds",
@@ -2916,7 +3283,15 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedEmailInboundVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/EmailInboundVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/EmailInboundVendors.cs"]
     },
     "@molecule/api-emails-mailgun": {
       "group": "bonds",
@@ -2929,10 +3304,15 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedMessagesAndValidation",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/MailWireTests.cs"
+        },
+        {
+          "case": "PublishedMailgunEdgeCases",
           "mode": "stub-server",
           "path": "csharp/Molecule.Tests/MailWireTests.cs"
         }
@@ -2950,7 +3330,15 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedEmailInboundVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/EmailInboundVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/EmailInboundVendors.cs"]
     },
     "@molecule/api-emails-sendgrid": {
       "group": "bonds",
@@ -2963,10 +3351,15 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedMessagesAndValidation",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/MailWireTests.cs"
+        },
+        {
+          "case": "PublishedSendGridEdgeCases",
           "mode": "stub-server",
           "path": "csharp/Molecule.Tests/MailWireTests.cs"
         }
@@ -2979,7 +3372,7 @@
       "version": "1.0.12",
       "sourceSha256": "54397c58a47e2526aa94ecd29e0ef3ed8e1cb1ebd7d6ce15ea7d549536382421",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-emails"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedMailSink",
@@ -3001,7 +3394,7 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedDeliveryCommands",
@@ -3045,7 +3438,7 @@
       "version": "1.1.3",
       "sourceSha256": "c199cb6b740ff1c4037d625a36d22af9895349ac454943a64dd94bcf7880dfc9",
       "dependencies": ["@molecule/api-encryption", "@molecule/api-secrets"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedBidirectionalAesAndWebCrypto",
@@ -3213,7 +3606,7 @@
         "@molecule/api-error-tracking",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedContexts",
@@ -3251,7 +3644,15 @@
       "version": "1.0.7",
       "sourceSha256": "ef05efba97f8f27ecc5dad60ef0939662b307e0234d7e8158448590d51deafe2",
       "dependencies": ["@molecule/api-bond", "@molecule/api-esign", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "EsignAndKycVendorsMatchPublishedContracts",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/TravelShippingVideoTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/EsignKycVendors.cs"]
     },
     "@molecule/api-export-pptx": {
       "group": "utilities",
@@ -3259,7 +3660,15 @@
       "version": "2.0.0",
       "sourceSha256": "c660d4f981ca632b847762d508660994ace43ee3bebf800689a00a68b7477300",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ExportPptxMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/MediaUtilitiesTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/ExportPptx.cs"]
     },
     "@molecule/api-external-auth": {
       "group": "core",
@@ -3286,7 +3695,15 @@
       "version": "1.0.5",
       "sourceSha256": "3f8cf84d480dbdc3e80ec2119111d2178228d7c61fd9e4c264fe289347f4b41e",
       "dependencies": ["@molecule/api-external-auth"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedNetworkAuthVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/NetworkAuthVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/NetworkAuthVendors.cs"]
     },
     "@molecule/api-feature-flags": {
       "group": "core",
@@ -3329,7 +3746,15 @@
       "version": "1.0.4",
       "sourceSha256": "8c41358805f4a500335987afc5eb49efae335fafc566f6f5e1135f37f9050082",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PodcastSerializerAndHandlerMatchPublishedFeedPodcast",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/FeedPodcastTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/FeedPodcast.cs"]
     },
     "@molecule/api-feed-rss": {
       "group": "utilities",
@@ -3337,7 +3762,15 @@
       "version": "1.0.4",
       "sourceSha256": "1b887a5ba95f0df51acf6c5a6c68dd2be877a4b9ccfe5fa543cf6c6a54788775",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "SerializersAndHandlerMatchPublishedFeedRss",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/FeedRssTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/FeedRss.cs"]
     },
     "@molecule/api-feed-rss-parser": {
       "group": "utilities",
@@ -3345,7 +3778,15 @@
       "version": "1.0.6",
       "sourceSha256": "26f41e93acf84e51fd6612861f131ceabbe108b07420567283f83bcc9cfb34ab",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "AllFourFeedFormatsAndSanitizationMatchPublishedParser",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/FeedRssParserTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/FeedRssParser.cs"]
     },
     "@molecule/api-flights": {
       "group": "core",
@@ -3372,7 +3813,15 @@
       "version": "1.0.3",
       "sourceSha256": "901cef0949d3f0e41861b5f6701c984afdf19738ec2a3f480eef429a3e266371",
       "dependencies": ["@molecule/api-flights", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "AmadeusTravelBondsMatchPublishedContracts",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/TravelShippingVideoTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/AmadeusTravel.cs"]
     },
     "@molecule/api-formula-engine": {
       "group": "utilities",
@@ -3380,7 +3829,15 @@
       "version": "1.0.5",
       "sourceSha256": "276ee30952ba1e8f3ede9a80855ed3ed18681dd081940ff9537b21db9efc782d",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "FormulasFunctionsRecomputeAndCyclesMatchPublishedFormulaEngine",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/FormulaEngineTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/FormulaEngine.cs"]
     },
     "@molecule/api-fx-rates": {
       "group": "core",
@@ -3636,7 +4093,15 @@
       "version": "1.0.4",
       "sourceSha256": "2c6800d85cf25e1794c0a25541051ba281f04957d2b8482d522564cfd5e85347",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PolyrepoDiscoveryCheckpointBundleRestoreAndGateMatchPublishedGitWorkspace",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/GitWorkspaceTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/GitWorkspace.cs"]
     },
     "@molecule/api-hotels": {
       "group": "core",
@@ -3663,7 +4128,15 @@
       "version": "1.0.3",
       "sourceSha256": "047095f85eb81f18c838bd5c186064b6912cadd2f0b61f0e5b698cdc1aa65688",
       "dependencies": ["@molecule/api-hotels", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "AmadeusTravelBondsMatchPublishedContracts",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/TravelShippingVideoTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/AmadeusTravel.cs"]
     },
     "@molecule/api-http": {
       "group": "core",
@@ -3687,7 +4160,7 @@
       "version": "1.0.6",
       "sourceSha256": "734c1c141cf40f40fea28da34a51387ffdd9ac1a22e77f9b76b99761c54c6475",
       "dependencies": ["@molecule/api-http"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedHttpTransports",
@@ -3703,7 +4176,7 @@
       "version": "1.0.4",
       "sourceSha256": "2e6f3f287271e8367349295a3726dcd09a8f23d878c8db7e1ed77f6808894af0",
       "dependencies": ["@molecule/api-http"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedHttpTransports",
@@ -3719,7 +4192,15 @@
       "version": "1.0.3",
       "sourceSha256": "4d99d3ba6acdf463abcaa041e6ae99b40e6057dfc9b3fe4996056270dae07a27",
       "dependencies": ["@molecule/api-http", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedNetworkAuthVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/NetworkAuthVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/NetworkAuthVendors.cs"]
     },
     "@molecule/api-i18n": {
       "group": "core",
@@ -3727,7 +4208,7 @@
       "version": "1.0.7",
       "sourceSha256": "5940acf31c1d818dfdafb53265f6bd55cf60870315ea84ade05d9d50ba9ae943",
       "dependencies": ["@molecule/api-bond"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedTemplatesAndTranslations",
@@ -3743,7 +4224,7 @@
       "version": "1.0.4",
       "sourceSha256": "d25819ff5c69974313cc4b9622ea1652e3227fa67071356e79980d82600747d8",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedCardinalsAndNestedTranslations",
@@ -3784,7 +4265,15 @@
         "@molecule/api-image",
         "@molecule/api-image-sharp"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ImageCompositorMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/MediaUtilitiesTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/ImageCompositor.cs"]
     },
     "@molecule/api-image-jimp": {
       "group": "bonds",
@@ -3824,7 +4313,15 @@
       "version": "1.0.6",
       "sourceSha256": "f7cf656d583096cb6bbbd1f0384f05a2572c2573a14a6b9a64e7477dd810a2f3",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "HeaderParsingBodyStructureNormalizationAndWireImapMatchPublishedImap",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ImapTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/Imap.cs"]
     },
     "@molecule/api-import-export": {
       "group": "core",
@@ -3886,7 +4383,7 @@
       "version": "1.1.0",
       "sourceSha256": "ad35cdd58954c63c726b9d03f6130007154bd3a9d4e5ef5c1b5d784c9dd5a477",
       "dependencies": ["@molecule/api-bond"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedRsaSessionInteroperability",
@@ -3895,6 +4392,11 @@
         },
         {
           "case": "PersistedDevelopmentKeysSurviveConcurrentRestarts",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/JwtTests.cs"
+        },
+        {
+          "case": "PublishedCoreFacadeSessionAndJsonWebTokenContract",
           "mode": "contract",
           "path": "csharp/Molecule.Tests/JwtTests.cs"
         }
@@ -3907,7 +4409,7 @@
       "version": "1.0.6",
       "sourceSha256": "768ace8a9dc83e22dd6de70992e073632defe13af88c2a1fdb36c658753892fe",
       "dependencies": ["@molecule/api-jwt", "@molecule/api-secrets"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedRsaSessionInteroperability",
@@ -3916,6 +4418,11 @@
         },
         {
           "case": "PersistedDevelopmentKeysSurviveConcurrentRestarts",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/JwtTests.cs"
+        },
+        {
+          "case": "PublishedCoreFacadeSessionAndJsonWebTokenContract",
           "mode": "contract",
           "path": "csharp/Molecule.Tests/JwtTests.cs"
         }
@@ -3928,7 +4435,7 @@
       "version": "1.0.0",
       "sourceSha256": "1bef1d379c85f9104bf820a5d33eacffa0e45d54575f261638bf6c43f924d392",
       "dependencies": ["@molecule/api-jwt"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedWebCryptoSignatureAndClaims",
@@ -3966,7 +4473,15 @@
       "version": "1.0.7",
       "sourceSha256": "675289ddd1f02508cb4b94d90dfc6c90390a5aa1edd79a9612958f5abb851372",
       "dependencies": ["@molecule/api-bond", "@molecule/api-kyc", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "EsignAndKycVendorsMatchPublishedContracts",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/TravelShippingVideoTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/EsignKycVendors.cs"]
     },
     "@molecule/api-leaderboard": {
       "group": "utilities",
@@ -3974,7 +4489,15 @@
       "version": "1.0.5",
       "sourceSha256": "cc24d7eef5d55ce9262acbf61024127e4e754890503b6a5d1379c97cfce00cee",
       "dependencies": ["@molecule/api-database"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedLeaderboardEngineAndPersistence",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/LeaderboardTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Leaderboard.cs"]
     },
     "@molecule/api-link-preview": {
       "group": "utilities",
@@ -3982,7 +4505,15 @@
       "version": "1.0.6",
       "sourceSha256": "a152915ede8011a51fd1517b8a77a85642086fa18d4342fce461963a2f9d1f8a",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "HtmlParsingSsrfAndRedirectFetchMatchPublishedLinkPreview",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/LinkPreviewTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/LinkPreview.cs"]
     },
     "@molecule/api-locales-ai": {
       "group": "locales",
@@ -4646,7 +5177,7 @@
       "version": "1.0.5",
       "sourceSha256": "a787b978481c9d9c41b3d0997da44323598f2366b9e0274a86188a177f694cd8",
       "dependencies": ["@molecule/api-logger"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedDestinations",
@@ -4666,7 +5197,7 @@
       "version": "1.0.5",
       "sourceSha256": "16735f4dd57046e689cf5e6c04243e5e8dbce02fdbcd824d3781113b8a7ca7bd",
       "dependencies": ["@molecule/api-logger"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedDestinations",
@@ -4753,7 +5284,7 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedBodies",
@@ -4764,6 +5295,11 @@
           "case": "PublishedStorageMultipartAndDownload",
           "mode": "local-live",
           "path": "csharp/Molecule.Tests/UploadTests.cs"
+        },
+        {
+          "case": "PublishedMultipartErrorsAndTelemetry",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/BodyParserTests.cs"
         }
       ],
       "implementation": [
@@ -4778,13 +5314,26 @@
       "source": "packages/api/bonds/middleware/body-parser-fastify",
       "version": "1.1.0",
       "sourceSha256": "bce3d00f76b55b8260c57d587e2d57f40c5e45f9ffbc675303dbada051160b71",
+      "pendingPublication": {
+        "baseline": null,
+        "sourceCase": "BodyParserFastifyMatchesWorkspaceContract",
+        "workspace": "1.1.0"
+      },
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "BodyParserFastifyMatchesWorkspaceContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ServerBundleTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/BodyParser.cs"]
     },
     "@molecule/api-middleware-body-parser-hono": {
       "group": "bonds",
@@ -4811,13 +5360,26 @@
       "source": "packages/api/bonds/middleware/body-parser-nestjs",
       "version": "1.1.0",
       "sourceSha256": "be5afaa19bd9cfd48799dd4751456101c91404099bd4bd546153c350aaa41bd2",
+      "pendingPublication": {
+        "baseline": null,
+        "sourceCase": "BodyParserNestJsMatchesWorkspaceContract",
+        "workspace": "1.1.0"
+      },
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "BodyParserNestJsMatchesWorkspaceContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ServerBundleTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/BodyParser.cs"]
     },
     "@molecule/api-middleware-cookie-parser": {
       "group": "middleware",
@@ -4859,8 +5421,21 @@
       "source": "packages/api/bonds/middleware/cookie-parser-fastify",
       "version": "1.1.0",
       "sourceSha256": "8a8afb7a2e17940b928a5957285a68ef246d970407fe4374555119a186d7a3d9",
+      "pendingPublication": {
+        "baseline": null,
+        "sourceCase": "CookieParserFastifyMatchesWorkspaceContract",
+        "workspace": "1.1.0"
+      },
       "dependencies": ["@molecule/api-middleware-cookie-parser"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "CookieParserFastifyMatchesWorkspaceContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ServerBundleTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Cookies.cs"]
     },
     "@molecule/api-middleware-cookie-parser-hono": {
       "group": "bonds",
@@ -4886,8 +5461,21 @@
       "source": "packages/api/bonds/middleware/cookie-parser-nestjs",
       "version": "1.1.0",
       "sourceSha256": "0b0bf2fa11a6ef2923f8b3d7c037ae16a8f301cf387a1396a2e94245e78ffb45",
+      "pendingPublication": {
+        "baseline": null,
+        "sourceCase": "CookieParserNestJsMatchesWorkspaceContract",
+        "workspace": "1.1.0"
+      },
       "dependencies": ["@molecule/api-middleware-cookie-parser"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "CookieParserNestJsMatchesWorkspaceContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ServerBundleTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Cookies.cs"]
     },
     "@molecule/api-middleware-cors": {
       "group": "middleware",
@@ -4930,8 +5518,21 @@
       "source": "packages/api/bonds/middleware/cors-fastify",
       "version": "1.1.0",
       "sourceSha256": "66ee10990c56b02a6cb09b01d3998ce1a8fdccdab7779b711b91b079a8f6c271",
+      "pendingPublication": {
+        "baseline": null,
+        "sourceCase": "CorsFastifyMatchesWorkspaceContract",
+        "workspace": "1.1.0"
+      },
       "dependencies": ["@molecule/api-middleware-cors"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "CorsFastifyMatchesWorkspaceContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ServerBundleTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CorsMiddleware.cs"]
     },
     "@molecule/api-middleware-cors-hono": {
       "group": "bonds",
@@ -4958,8 +5559,21 @@
       "source": "packages/api/bonds/middleware/cors-nestjs",
       "version": "1.1.0",
       "sourceSha256": "7313ae27cfda2f8a60d3852e97677bf9fd60ab18c9d9ad36072178b3ddf9e6fb",
+      "pendingPublication": {
+        "baseline": null,
+        "sourceCase": "CorsNestJsMatchesWorkspaceContract",
+        "workspace": "1.1.0"
+      },
       "dependencies": ["@molecule/api-middleware-cors"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "CorsNestJsMatchesWorkspaceContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ServerBundleTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CorsMiddleware.cs"]
     },
     "@molecule/api-middleware-request-logging": {
       "group": "middleware",
@@ -5230,7 +5844,7 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedNotificationRoutes",
@@ -5300,7 +5914,15 @@
       "version": "1.0.3",
       "sourceSha256": "fb8ae0a80fec5a83d5d911a1b628959336108c99fb05b567279b11bc1de14dd5",
       "dependencies": ["@molecule/api-nutrition-database"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedHealthDataVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/HealthDataVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/HealthDataVendors.cs"]
     },
     "@molecule/api-oauth": {
       "group": "core",
@@ -5334,17 +5956,23 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedAuthorization",
           "mode": "contract",
           "path": "csharp/Molecule.Tests/OAuthTests.cs"
+        },
+        {
+          "case": "PublishedAppleOAuth",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/OAuthOidcTests.cs"
         }
       ],
       "implementation": [
         "csharp/Molecule.Core/OAuthAuthorization.cs",
-        "csharp/Molecule.Core/OAuthClient.cs"
+        "csharp/Molecule.Core/OAuthClient.cs",
+        "csharp/Molecule.Core/OAuthApple.cs"
       ]
     },
     "@molecule/api-oauth-client": {
@@ -5394,7 +6022,7 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedAuthorization",
@@ -5404,6 +6032,11 @@
         {
           "case": "PublishedProfiles",
           "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
+        },
+        {
+          "case": "PublishedProfileEdgeCases",
+          "mode": "stub-server",
           "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
         }
       ],
@@ -5425,7 +6058,7 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedAuthorization",
@@ -5435,6 +6068,11 @@
         {
           "case": "PublishedProfiles",
           "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
+        },
+        {
+          "case": "PublishedProfileEdgeCases",
+          "mode": "stub-server",
           "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
         }
       ],
@@ -5456,7 +6094,7 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedAuthorization",
@@ -5466,6 +6104,11 @@
         {
           "case": "PublishedProfiles",
           "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
+        },
+        {
+          "case": "PublishedProfileEdgeCases",
+          "mode": "stub-server",
           "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
         }
       ],
@@ -5487,7 +6130,7 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedAuthorization",
@@ -5497,6 +6140,11 @@
         {
           "case": "PublishedProfiles",
           "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
+        },
+        {
+          "case": "PublishedProfileEdgeCases",
+          "mode": "stub-server",
           "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
         }
       ],
@@ -5518,7 +6166,7 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedAuthorization",
@@ -5528,6 +6176,11 @@
         {
           "case": "PublishedProfiles",
           "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
+        },
+        {
+          "case": "PublishedProfileEdgeCases",
+          "mode": "stub-server",
           "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
         }
       ],
@@ -5549,7 +6202,7 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedAuthorization",
@@ -5559,6 +6212,11 @@
         {
           "case": "PublishedProfiles",
           "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
+        },
+        {
+          "case": "PublishedProfileEdgeCases",
+          "mode": "stub-server",
           "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
         }
       ],
@@ -5580,17 +6238,23 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedAuthorization",
           "mode": "contract",
           "path": "csharp/Molecule.Tests/OAuthTests.cs"
+        },
+        {
+          "case": "PublishedMicrosoftOAuth",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/OAuthOidcTests.cs"
         }
       ],
       "implementation": [
         "csharp/Molecule.Core/OAuthAuthorization.cs",
-        "csharp/Molecule.Core/OAuthClient.cs"
+        "csharp/Molecule.Core/OAuthClient.cs",
+        "csharp/Molecule.Core/OAuthMicrosoft.cs"
       ]
     },
     "@molecule/api-oauth-slack": {
@@ -5605,7 +6269,7 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedAuthorization",
@@ -5615,6 +6279,11 @@
         {
           "case": "PublishedProfiles",
           "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
+        },
+        {
+          "case": "PublishedProfileEdgeCases",
+          "mode": "stub-server",
           "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
         }
       ],
@@ -5636,7 +6305,7 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedAuthorization",
@@ -5646,6 +6315,11 @@
         {
           "case": "PublishedProfiles",
           "mode": "contract",
+          "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
+        },
+        {
+          "case": "PublishedProfileEdgeCases",
+          "mode": "stub-server",
           "path": "csharp/Molecule.Tests/OAuthProfileTests.cs"
         }
       ],
@@ -5709,7 +6383,15 @@
       "version": "1.0.2",
       "sourceSha256": "d58ac5775d1ea529f5720e46300a1e05fe5655627897fad68201d10f3f819ca6",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ocr"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "TeleOcrMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/AiGoogleLocalTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/AiGoogleLocalVendors.cs"]
     },
     "@molecule/api-ocr-tesseract": {
       "group": "bonds",
@@ -5717,7 +6399,7 @@
       "version": "1.1.2",
       "sourceSha256": "be232d8e0fffa57e3492f2c9d7393b17d3cb87654adb1ba2cfc240c7d2580d8c",
       "dependencies": ["@molecule/api-ocr"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedWorkerAndLanguageGuards",
@@ -5758,7 +6440,15 @@
       "version": "1.0.6",
       "sourceSha256": "20e6faca5d8a486bbdb711736c8a172a95a5dc0f526868df6955dce59ecf72d6",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ProvidersDiscoverySanitizationAndFetchMatchPublishedOEmbed",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/OEmbedTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/OEmbed.cs"]
     },
     "@molecule/api-openapi": {
       "group": "utilities",
@@ -5766,7 +6456,15 @@
       "version": "1.0.5",
       "sourceSha256": "3a6af5636e717e85dd3a01afc87536e1c21be47f89d530dfd901f0cdb4a77f81",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "DocumentBuilderRouteConversionValidationAndHandlerMatchPublishedOpenApi",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OpenApiTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/OpenApi.cs"]
     },
     "@molecule/api-paracrine": {
       "group": "core",
@@ -5814,7 +6512,7 @@
       "version": "1.1.3",
       "sourceSha256": "e33654c206490ce3b84c9a051fec89623b280feb52ce2b8572339e24d5e0fdc8",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-password"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedPasswordFormats",
@@ -5868,7 +6566,18 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ApplePaymentsMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/PaymentVendorTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/PaymentVendors.cs",
+        "csharp/Molecule.Core/Secrets.cs"
+      ]
     },
     "@molecule/api-payments-capture": {
       "group": "bonds",
@@ -5876,7 +6585,7 @@
       "version": "1.0.6",
       "sourceSha256": "29dcb1c280d2bd45613265a42034419261645a9dcd579bfaf080f51cf7063f7a",
       "dependencies": ["@molecule/api-payments"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedCapture",
@@ -5905,7 +6614,18 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "GooglePaymentsMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/PaymentVendorTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/PaymentVendors.cs",
+        "csharp/Molecule.Core/Secrets.cs"
+      ]
     },
     "@molecule/api-payments-paypal": {
       "group": "bonds",
@@ -5913,7 +6633,18 @@
       "version": "1.0.11",
       "sourceSha256": "d8389066bc0448078bfd2dcc9ee41dc539e89e848eec27959493ac6e8315aaa0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-payments", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PayPalPaymentsMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/PaymentVendorTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/PaymentVendors.cs",
+        "csharp/Molecule.Core/Secrets.cs"
+      ]
     },
     "@molecule/api-payments-revenuecat": {
       "group": "bonds",
@@ -5926,7 +6657,18 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "RevenueCatPaymentsMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/PaymentVendorTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/PaymentVendors.cs",
+        "csharp/Molecule.Core/Secrets.cs"
+      ]
     },
     "@molecule/api-payments-stripe": {
       "group": "bonds",
@@ -5942,7 +6684,18 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "StripePaymentsMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/PaymentVendorTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/PaymentVendors.cs",
+        "csharp/Molecule.Core/Secrets.cs"
+      ]
     },
     "@molecule/api-payroll-tax-us": {
       "group": "utilities",
@@ -5950,7 +6703,15 @@
       "version": "1.0.4",
       "sourceSha256": "e9104267b802a49e53613c3622ba3f1d52b26ec58d13d556531ef157af04acb3",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedPayrollTaxUs",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/PayrollTaxUsTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/PayrollTaxUs.cs"]
     },
     "@molecule/api-pdf": {
       "group": "core",
@@ -6066,7 +6827,7 @@
       "version": "1.3.5",
       "sourceSha256": "d9bb74aa6b76ecfd6e4ae0731c761bd9cb0bb22ee40e6779eb13007b65463e73",
       "dependencies": ["@molecule/api-bond", "@molecule/api-process-lifecycle"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedLifecycleAndRegistrations",
@@ -6227,7 +6988,15 @@
       "version": "1.1.2",
       "sourceSha256": "4b1e1d2d7a552e94d245ba335fad349f98ff4e9155fdbb08dc6a389facb2afe0",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedProxyAgentResolution",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ProxyAgentTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ProxyAgent.cs"]
     },
     "@molecule/api-push-capture": {
       "group": "bonds",
@@ -6272,7 +7041,15 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedPushSecretsVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/PushSecretsVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/PushSecretsVendors.cs"]
     },
     "@molecule/api-push-notifications-molecule": {
       "group": "bonds",
@@ -6280,7 +7057,15 @@
       "version": "1.2.1",
       "sourceSha256": "d1b3eb31d5e2f5f837fba23cb9abd556ae0b007cda7f0d09abe1def2fea8aeb4",
       "dependencies": ["@molecule/api-push-notifications", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedPushSecretsVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/PushSecretsVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/PushSecretsVendors.cs"]
     },
     "@molecule/api-push-notifications-web-push": {
       "group": "bonds",
@@ -6292,7 +7077,15 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedPushSecretsVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/PushSecretsVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/PushSecretsVendors.cs"]
     },
     "@molecule/api-qr-code": {
       "group": "utilities",
@@ -6300,7 +7093,15 @@
       "version": "1.0.4",
       "sourceSha256": "ac59cc2058ab889f17f2e5945934331cad1a8b6f424c005fe5a7ac066fef8743",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedQrCodeGenerationAndHandler",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/QrCodeTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/QrCode.cs"]
     },
     "@molecule/api-queue": {
       "group": "core",
@@ -6345,7 +7146,7 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedBidirectionalDeliveries",
@@ -6354,6 +7155,11 @@
         },
         {
           "case": "BatchCompletionConfirmsBrokerAcceptance",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/RabbitTests.cs"
+        },
+        {
+          "case": "PublishedSubscribeDelayDlqAndLifecycleContracts",
           "mode": "local-live",
           "path": "csharp/Molecule.Tests/RabbitTests.cs"
         }
@@ -6366,10 +7172,15 @@
       "version": "1.1.4",
       "sourceSha256": "c1ad4097ef32cc780f689f4a291c0f148072cc5f0d46ed133d5fcc32a41f5857",
       "dependencies": ["@molecule/api-bond", "@molecule/api-queue", "@molecule/api-secrets"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedBidirectionalJobs",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/RedisQueueTests.cs"
+        },
+        {
+          "case": "PublishedPrefixInteropFailuresAndValidation",
           "mode": "local-live",
           "path": "csharp/Molecule.Tests/RedisQueueTests.cs"
         }
@@ -6445,13 +7256,8 @@
       "source": "packages/api/bonds/rate-limit/memory",
       "version": "1.1.2",
       "sourceSha256": "137e253de140892bcddab04f5740cb1f8ed655decf18fdf516b3a7381f0fa7d4",
-      "pendingPublication": {
-        "baseline": "1.1.1",
-        "sourceCase": "WorkspaceRouteWindows",
-        "workspace": "1.1.2"
-      },
       "dependencies": ["@molecule/api-rate-limit"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedMemoryRateLimit",
@@ -6472,10 +7278,15 @@
       "version": "1.1.0",
       "sourceSha256": "4838ebcc08c6acf624e5be146c527eb397ace5f7a8a6f0569745aa0e7ee4ec3f",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-rate-limit"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedRedisRateLimit",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/RateTests.cs"
+        },
+        {
+          "case": "PublishedRedisOutageAndConfigContracts",
           "mode": "local-live",
           "path": "csharp/Molecule.Tests/RateTests.cs"
         }
@@ -6510,7 +7321,15 @@
       "version": "1.0.5",
       "sourceSha256": "ad20025566d0dfc2d5243f3d333b2330ec61a8bd424293f7c9b848c1256e1f13",
       "dependencies": ["@molecule/api-database", "@molecule/api-realtime"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "RoomLifecycleAuthorisationAndPubSubMatchPublishedRealtimeRooms",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/RealtimeRoomsTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/RealtimeRooms.cs"]
     },
     "@molecule/api-realtime-socketio": {
       "group": "bonds",
@@ -6534,7 +7353,7 @@
       "version": "1.0.5",
       "sourceSha256": "be5d7358fdd3d58a109345af9dec3d019f97da756aa54bc51e43ebbdf66d9a0d",
       "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedRoomAndProtocolContracts",
@@ -6545,6 +7364,11 @@
           "case": "CommentsAndPresenceUseAuthenticatedSessions",
           "mode": "local-live",
           "path": "csharp/Molecule.Tests/ResourceTests.cs"
+        },
+        {
+          "case": "PublishedLifecycleEdgeCasesAndBursts",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/RealtimeTests.cs"
         }
       ],
       "implementation": [
@@ -6567,7 +7391,15 @@
       "version": "1.0.4",
       "sourceSha256": "fff8d068a372d54de059524b71e261c8f5e72c076039b9539b7281e24f1983d4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedRecurringSchedule",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/RecurringScheduleTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/RecurringSchedule.cs"]
     },
     "@molecule/api-reporting": {
       "group": "core",
@@ -6614,11 +7446,6 @@
       "source": "packages/api/infrastructure/resource",
       "version": "1.7.0",
       "sourceSha256": "ba01e143230026ff0f53bb0cdbd9f7c2ca7a0dea488cb190eca702f58f8b6274",
-      "pendingPublication": {
-        "baseline": "1.6.0",
-        "sourceCase": "WorkspaceRouteWindows",
-        "workspace": "1.7.0"
-      },
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -6626,7 +7453,7 @@
         "@molecule/api-locales-resource",
         "@molecule/api-utilities-validation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedOperationsAndQueryGuards",
@@ -6689,7 +7516,18 @@
       "version": "1.26.0",
       "sourceSha256": "308e9de73dc83a5d58e9328499d5e23b1df3c14974cf4d2c4984bcd5c5302ce0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedAiModelCatalogAndPricing",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/AiModelsCatalogTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/AiModelsCatalog.cs",
+        "csharp/Molecule.Api/Program.cs"
+      ]
     },
     "@molecule/api-resource-api-key": {
       "group": "resources",
@@ -6795,7 +7633,7 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedCommentHandlerResponses",
@@ -6847,7 +7685,7 @@
         "@molecule/api-locales-device",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedDeviceLifecycle",
@@ -7150,7 +7988,7 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedOwnerScopedProjects",
@@ -7189,7 +8027,7 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedResourceLinkResponses",
@@ -7312,7 +8150,7 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedOwnerScopedTasks",
@@ -7375,7 +8213,7 @@
         "@molecule/api-two-factor",
         "@molecule/api-uptime"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedSessionTransport",
@@ -7426,6 +8264,11 @@
           "case": "PublishedUserPaymentRoutes",
           "mode": "local-live",
           "path": "csharp/Molecule.Tests/UserPaymentTests.cs"
+        },
+        {
+          "case": "PublishedUserResourceContracts",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/UserContractTests.cs"
         }
       ],
       "implementation": [
@@ -7623,11 +8466,16 @@
       "version": "1.0.5",
       "sourceSha256": "20f046adf364d0042ebc73041101e26d6dbf9458cab7513bbf67002b775f6268",
       "dependencies": ["@molecule/api-search", "@molecule/api-secrets"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedLiveSearch",
           "mode": "local-live",
+          "path": "csharp/Molecule.Tests/SearchTests.cs"
+        },
+        {
+          "case": "PublishedSearchProviderOptionsAndFailover",
+          "mode": "stub-server",
           "path": "csharp/Molecule.Tests/SearchTests.cs"
         }
       ],
@@ -7655,11 +8503,16 @@
       "version": "1.0.6",
       "sourceSha256": "b11da6ffd5cc73d300020ff8ea9ce95ec65710c614302d39f675507a4be44cc6",
       "dependencies": ["@molecule/api-search", "@molecule/api-secrets"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedLiveSearch",
           "mode": "local-live",
+          "path": "csharp/Molecule.Tests/SearchTests.cs"
+        },
+        {
+          "case": "PublishedSearchProviderOptionsAndFailover",
+          "mode": "stub-server",
           "path": "csharp/Molecule.Tests/SearchTests.cs"
         }
       ],
@@ -7692,7 +8545,7 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedDopplerCacheInvalidationAndDenials",
@@ -7732,7 +8585,15 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedPushSecretsVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/PushSecretsVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/PushSecretsVendors.cs"]
     },
     "@molecule/api-semantic-search": {
       "group": "utilities",
@@ -7765,13 +8626,26 @@
         "@molecule/api-process-lifecycle-express",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ServerDefaultExpressMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ServerBundleTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/DefaultServer.cs"]
     },
     "@molecule/api-server-default-fastify": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-fastify",
       "version": "1.1.0",
       "sourceSha256": "5dc5147a54cca53bcbb0d04e9eb9835df3210b45678a2cfaa0419384a3932d8d",
+      "pendingPublication": {
+        "baseline": null,
+        "sourceCase": "ServerDefaultFastifyMatchesWorkspaceContract",
+        "workspace": "1.1.0"
+      },
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-error-tracking",
@@ -7783,7 +8657,15 @@
         "@molecule/api-process-lifecycle",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "ServerDefaultFastifyMatchesWorkspaceContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ServerBundleTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/DefaultServer.cs"]
     },
     "@molecule/api-server-default-hono": {
       "group": "infrastructure",
@@ -7799,13 +8681,26 @@
         "@molecule/api-middleware-cors",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ServerDefaultHonoMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ServerBundleTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/DefaultServer.cs"]
     },
     "@molecule/api-server-default-nestjs": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-nestjs",
       "version": "1.1.0",
       "sourceSha256": "8213058de694e4266ce3d12d9a29113a7451ca6151398ba444dd0faf76b25b86",
+      "pendingPublication": {
+        "baseline": null,
+        "sourceCase": "ServerDefaultNestJsMatchesWorkspaceContract",
+        "workspace": "1.1.0"
+      },
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-error-tracking",
@@ -7817,7 +8712,15 @@
         "@molecule/api-process-lifecycle",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "ServerDefaultNestJsMatchesWorkspaceContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ServerBundleTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/DefaultServer.cs"]
     },
     "@molecule/api-shipping": {
       "group": "core",
@@ -7844,7 +8747,15 @@
       "version": "1.0.4",
       "sourceSha256": "fa283aac0030f90bae8acaa29da0a9ea4fdaac3ff9ca660a655a354580775b80",
       "dependencies": ["@molecule/api-bond", "@molecule/api-secrets", "@molecule/api-shipping"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ShippingVendorsMatchPublishedContracts",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/TravelShippingVideoTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ShippingVendors.cs"]
     },
     "@molecule/api-shipping-shippo": {
       "group": "bonds",
@@ -7852,7 +8763,15 @@
       "version": "1.0.4",
       "sourceSha256": "42c63ee07689d080a81b274fc655c03d37e2c57b0615bb235cb731e397e699d5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-secrets", "@molecule/api-shipping"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ShippingVendorsMatchPublishedContracts",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/TravelShippingVideoTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ShippingVendors.cs"]
     },
     "@molecule/api-sitemap": {
       "group": "core",
@@ -7978,7 +8897,7 @@
       "version": "1.0.7",
       "sourceSha256": "39d49c80bebeb579af72598698c131616259455435e217931f739c4f6c7aa78f",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedMailpitDelivery",
@@ -8010,7 +8929,15 @@
       "version": "1.0.4",
       "sourceSha256": "9f8826348a006ce2940fbd195cbc0196d3eeac64fc9e3f726f4a07436de36528",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedStackFingerprint",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/StackFingerprintTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/StackFingerprint.cs"]
     },
     "@molecule/api-staging": {
       "group": "core",
@@ -8091,7 +9018,7 @@
       "version": "1.0.5",
       "sourceSha256": "8c4b65245294848a28e4f5d26d32e9e3f378c19206aa5bc5604b99296c835ea8",
       "dependencies": ["@molecule/api-templating"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedTemplates",
@@ -8201,7 +9128,15 @@
       "version": "1.0.3",
       "sourceSha256": "ad32e36126f17b1a331aa4bbd8e2a1f3fded44b1b08a91529091219113ec45ba",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-travel"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "AmadeusTravelBondsMatchPublishedContracts",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/TravelShippingVideoTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/AmadeusTravel.cs"]
     },
     "@molecule/api-two-factor": {
       "group": "core",
@@ -8273,7 +9208,7 @@
         "@molecule/api-encryption",
         "@molecule/api-uploads"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedMirroredEncryptedFiles",
@@ -8289,7 +9224,7 @@
       "version": "1.2.2",
       "sourceSha256": "0b493cfbd882beda31c7343bd7f2048587f941a21572e44c7c13baa39ef77d8b",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-uploads"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedStorageMultipartAndDownload",
@@ -8305,7 +9240,7 @@
       "version": "1.1.8",
       "sourceSha256": "6ba6931c7b9bdcd1fbc2e0e00bd9ac45cf9f7bbcbdb80c2a3aa9238509eeab00",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-uploads"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedMirroredEncryptedFiles",
@@ -8328,11 +9263,16 @@
         "@molecule/api-secrets",
         "@molecule/api-uploads"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "S3BinaryRoundTrip",
           "mode": "local-live",
+          "path": "csharp/Molecule.Tests/LiveDataTests.cs"
+        },
+        {
+          "case": "PublishedS3UploadsContract",
+          "mode": "stub-server",
           "path": "csharp/Molecule.Tests/LiveDataTests.cs"
         }
       ],
@@ -8392,7 +9332,18 @@
       "version": "1.1.1",
       "sourceSha256": "c0cdd2796ad411196a3d85934493ea68c12a72a51bcd7893d8626e07f8e45853",
       "dependencies": ["@molecule/api-uptime"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedNetworkAuthVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/NetworkAuthVendorTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/NetworkAuthVendors.cs",
+        "csharp/Molecule.Core/Uptime.cs"
+      ]
     },
     "@molecule/api-uptime-molecule": {
       "group": "bonds",
@@ -8415,13 +9366,8 @@
       "source": "packages/api/utilities/validation",
       "version": "1.0.5",
       "sourceSha256": "a76958bc519a086015abd7ead00acc5d13b3b5a42e988f137715f6a8abc64c41",
-      "pendingPublication": {
-        "baseline": "1.0.4",
-        "sourceCase": "WorkspaceRouteWindows",
-        "workspace": "1.0.5"
-      },
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "PublishedValidation",
@@ -8461,7 +9407,15 @@
       "version": "1.0.3",
       "sourceSha256": "35a0e76daeb18e3b11ffe1476cd58c18d83d4458df514a6d77b803ea711685b3",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-video-meetings"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "VideoVendorsMatchPublishedContracts",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/TravelShippingVideoTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/VideoVendors.cs"]
     },
     "@molecule/api-video-render": {
       "group": "utilities",
@@ -8469,7 +9423,15 @@
       "version": "2.0.4",
       "sourceSha256": "600e452ba8662303ac5f7e1c5bbddbb19a726bcef2e8231f64995199d2cfc9f7",
       "dependencies": ["@molecule/api-queue"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "VideoRenderMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/MediaUtilitiesTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/VideoRender.cs"]
     },
     "@molecule/api-video-rooms": {
       "group": "core",
@@ -8496,7 +9458,15 @@
       "version": "1.0.4",
       "sourceSha256": "0daf2a63ee2ed5a9880ef808175532161c468fe78e1a429799ed9ba5005dc745",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-video-rooms"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "VideoVendorsMatchPublishedContracts",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/TravelShippingVideoTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/VideoVendors.cs"]
     },
     "@molecule/api-video-rooms-livekit": {
       "group": "bonds",
@@ -8504,7 +9474,15 @@
       "version": "1.0.6",
       "sourceSha256": "cf3ccd89e30f48a60fd2adde90cf3ab1ffd6a0157542712b610bc04e3ae12750",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-video-rooms"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "VideoVendorsMatchPublishedContracts",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/TravelShippingVideoTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/VideoVendors.cs"]
     },
     "@molecule/api-wallet-pass": {
       "group": "utilities",
@@ -8512,7 +9490,15 @@
       "version": "1.0.7",
       "sourceSha256": "76df7685b890201e0ca6595b8876d048903d31df0e321e6c1b324921569e4191",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ApplePkpassGoogleJwtAndHandlersMatchPublishedWalletPass",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/WalletPassTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/WalletPass.cs"]
     },
     "@molecule/api-wearable": {
       "group": "core",
@@ -8541,7 +9527,15 @@
         "@molecule/api-secrets",
         "@molecule/api-wearable"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedHealthDataVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/HealthDataVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/HealthDataVendors.cs"]
     },
     "@molecule/api-wearable-oura": {
       "group": "bonds",
@@ -8554,7 +9548,15 @@
         "@molecule/api-secrets",
         "@molecule/api-wearable"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedHealthDataVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/HealthDataVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/HealthDataVendors.cs"]
     },
     "@molecule/api-weather": {
       "group": "core",
@@ -8581,7 +9583,15 @@
       "version": "1.0.3",
       "sourceSha256": "1a46019472eaab2073052863bf9b3372e0deb4992c72429355a3f7ff8b548868",
       "dependencies": ["@molecule/api-weather"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedWeatherVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/WeatherVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/WeatherVendors.cs"]
     },
     "@molecule/api-weather-openweather": {
       "group": "bonds",
@@ -8589,7 +9599,15 @@
       "version": "1.0.3",
       "sourceSha256": "3353940bf97737f07125f078edb8720a327446ed48a83d18986b5ec980870e5a",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-weather"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedWeatherVendors",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/WeatherVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/WeatherVendors.cs"]
     },
     "@molecule/api-web-content": {
       "group": "core",

@@ -2,19 +2,20 @@ using Microsoft.AspNetCore.Http;
 using System.Globalization;
 namespace Molecule.Core;
 
-public sealed record LimitOptions(long WindowMs = 60000, long Max = 100, string KeyPrefix = "", bool SkipFailedRequests = false, bool SkipSuccessfulRequests = false)
+public sealed record LimitOptions(long WindowMs = 60000, long Max = 100, string? KeyPrefix = null, bool SkipFailedRequests = false, bool SkipSuccessfulRequests = false)
 {
   public LimitOptions Validate()
   {
     if (WindowMs <= 0 || WindowMs > 9007199254740991 || Max < 0 || Max > 9007199254740991) throw new ArgumentException("Rate limit windowMs must be a positive safe integer and max a nonnegative safe integer");
     return this;
   }
+  public LimitOptions Merge(LimitOptions options) => (options with { KeyPrefix = options.KeyPrefix ?? KeyPrefix }).Validate();
   public static void ValidateCost(long cost)
   {
     if (cost <= 0 || cost > 9007199254740991) throw new ArgumentException("Rate limit cost must be a positive safe integer");
   }
   public static bool Refundable(long cost) => cost > 9007199254740991 ? throw new ArgumentException("Refund cost must be a safe integer") : cost > 0;
-  public string Key(string key) => KeyPrefix == "" ? key : KeyPrefix + ":" + key;
+  public string Key(string key) => string.IsNullOrEmpty(KeyPrefix) ? key : KeyPrefix + ":" + key;
   public LimitResult Result(bool allowed, long consumed, long start, long now) => new(allowed, Math.Max(0, Max - consumed), Max, DateTimeOffset.FromUnixTimeMilliseconds(start + WindowMs), allowed ? null : Math.Max(1, (long)Math.Ceiling((start + WindowMs - now) / 1000d)));
 }
 public sealed record LimitResult(bool Allowed, long Remaining, long Total, DateTimeOffset ResetAt, long? RetryAfter = null)
@@ -142,5 +143,5 @@ public sealed class MemoryRateLimit(TimeProvider? clock = null) : IRateLimit
     }
     return Task.CompletedTask;
   }
-  public void Configure(LimitOptions options) { lock (store) config = options.Validate(); }
+  public void Configure(LimitOptions options) { lock (store) config = config.Merge(options); }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -8,34 +9,222 @@ using RabbitMQ.Client.Events;
 
 namespace Molecule.Api;
 
-public sealed class RabbitQueue(ConnectionFactory factory) : IMessageQueue, IAsyncDisposable
+public sealed class RabbitQueue(
+  ConnectionFactory factory,
+  ushort? prefetch = null,
+  ILogSink? logger = null,
+  int reconnectInitialDelayMs = 1000,
+  int reconnectMaxDelayMs = 30000) : IMessageQueue, IAsyncDisposable
 {
   private readonly Dictionary<string, RabbitChannel> queues = [];
   private readonly SemaphoreSlim mutex = new(1, 1);
+  private readonly Lock reconnectGate = new();
   private IConnection? connection;
   private IChannel? channel;
   private bool disposed;
+  private int reconnectAttempt;
+  private CancellationTokenSource? reconnectCts;
+  private Task? reconnectTask;
+
+  public bool IsConnected => connection?.IsOpen == true && channel?.IsOpen == true;
+
+  public static int ComputeReconnectDelayMs(int attempt, int initialMs = 1000, int maxMs = 30000)
+  {
+    var clamped = Math.Clamp(attempt, 0, 20);
+    return (int)Math.Min(maxMs, Math.Min(int.MaxValue, initialMs * (1L << clamped)));
+  }
+
+  public static (Action UnregisterReadiness, Action UnregisterShutdown) RegisterLifecycle(
+    ProcessLifecycle lifecycle,
+    Func<RabbitQueue> resolve,
+    Func<bool>? created = null)
+  {
+    RabbitQueue? initialized = null;
+    var readiness = lifecycle.RegisterReadinessCheck(new("queue", async () =>
+    {
+      initialized = resolve();
+      await initialized.PingAsync();
+      return new CheckResult();
+    }, 1000, false, "RabbitMQ answers an AMQP round trip"));
+    var shutdown = lifecycle.RegisterShutdownHook(new("queue", async _ =>
+    {
+      var isCreated = created?.Invoke() ?? (initialized != null);
+      if (!isCreated) return;
+      var target = initialized ?? resolve();
+      await target.DisposeAsync();
+    }, 10, 10000));
+    return (readiness, shutdown);
+  }
+
+  public (Action UnregisterReadiness, Action UnregisterShutdown) RegisterLifecycle(ProcessLifecycle lifecycle) =>
+    RegisterLifecycle(lifecycle, () => this, () => true);
+
+  private async Task<(IConnection Connection, IChannel Channel)> DialAsync(CancellationToken cancel)
+  {
+    var conn = await factory.CreateConnectionAsync(cancel);
+    try
+    {
+      var ch = await conn.CreateChannelAsync(
+        new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: false),
+        cancel);
+      if (prefetch is > 0 and var count)
+        await ch.BasicQosAsync(0, count, false, cancel);
+      return (conn, ch);
+    }
+    catch
+    {
+      try { await conn.DisposeAsync(); } catch { /* Best-effort cleanup on failed channel open. */ }
+      throw;
+    }
+  }
+
+  private void AttachConnectionHandler(IConnection conn)
+  {
+    conn.ConnectionShutdownAsync += (_, args) => OnDown("connection", conn, args);
+  }
+
+  private void AttachChannelHandler(IConnection conn, IChannel ch)
+  {
+    ch.ChannelShutdownAsync += (_, args) => OnDown("channel", conn, args);
+  }
+
+  private Task OnDown(string source, IConnection conn, ShutdownEventArgs args)
+  {
+    bool shouldReconnect;
+    lock (reconnectGate) shouldReconnect = !disposed && ReferenceEquals(connection, conn);
+    if (!shouldReconnect) return Task.CompletedTask;
+    logger?.Write(
+      Severity.Error,
+      $"RabbitMQ {source} closed unexpectedly — reconnecting (subscriptions pause until reconnected; RABBITMQ_URL/RABBITMQ_HOST may be wrong or the broker may be down)",
+      args.ReplyText);
+    ScheduleReconnect();
+    return Task.CompletedTask;
+  }
+
+  private void ScheduleReconnect()
+  {
+    CancellationToken token;
+    lock (reconnectGate)
+    {
+      if (disposed || (reconnectTask != null && !reconnectTask.IsCompleted)) return;
+      reconnectCts?.Dispose();
+      reconnectCts = new CancellationTokenSource();
+      token = reconnectCts.Token;
+      reconnectTask = Task.Run(() => ReconnectLoopAsync(token), token);
+    }
+  }
+
+  private async Task ReconnectLoopAsync(CancellationToken token)
+  {
+    while (!token.IsCancellationRequested)
+    {
+      int delayMs;
+      lock (reconnectGate)
+      {
+        if (disposed) return;
+        delayMs = ComputeReconnectDelayMs(reconnectAttempt++, reconnectInitialDelayMs, reconnectMaxDelayMs);
+      }
+      try { await Task.Delay(delayMs, token); }
+      catch (OperationCanceledException) { return; }
+
+      try
+      {
+        await mutex.WaitAsync(token);
+        try
+        {
+          if (disposed) return;
+          if (connection?.IsOpen == true && channel?.IsOpen == true)
+          {
+            lock (reconnectGate) reconnectAttempt = 0;
+            return;
+          }
+          var oldChannel = channel;
+          var oldConnection = connection;
+          channel = null;
+          connection = null;
+          if (oldChannel != null) { try { await oldChannel.DisposeAsync(); } catch { /* Ignore closed channel teardown. */ } }
+          if (oldConnection != null) { try { await oldConnection.DisposeAsync(); } catch { /* Ignore closed connection teardown. */ } }
+          var (conn, ch) = await DialAsync(token);
+          connection = conn;
+          channel = ch;
+          lock (reconnectGate) reconnectAttempt = 0;
+          AttachConnectionHandler(conn);
+          AttachChannelHandler(conn, ch);
+          logger?.Write(Severity.Debug, "RabbitMQ reconnected");
+        }
+        finally { mutex.Release(); }
+
+        await ResubscribeAllAsync();
+        return;
+      }
+      catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+      catch (Exception error)
+      {
+        logger?.Write(Severity.Error, "RabbitMQ reconnect attempt failed — will retry:", error);
+      }
+    }
+  }
+
+  private async Task ResubscribeAllAsync()
+  {
+    RabbitChannel[] snapshot;
+    lock (queues) snapshot = queues.Values.ToArray();
+    foreach (var q in snapshot)
+    {
+      try { await q.ReattachSubscribersAsync(); }
+      catch (Exception error)
+      {
+        logger?.Write(Severity.Error, $"RabbitMQ resubscribe error for queue \"{q.Name}\" after reconnect:", error);
+      }
+    }
+  }
+
   internal async Task<T> Run<T>(Func<IChannel, Task<T>> action, CancellationToken cancel = default)
   {
+    var reattached = false;
+    T result;
     await mutex.WaitAsync(cancel);
     try
     {
       ObjectDisposedException.ThrowIf(disposed, this);
-      connection ??= await factory.CreateConnectionAsync(cancel);
-      if (channel?.IsOpen != true)
+      if (connection == null || !connection.IsOpen)
       {
-        if (channel != null) await channel.DisposeAsync();
-        channel = await connection.CreateChannelAsync(new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: false), cancel);
+        var hadPrior = connection != null;
+        if (channel != null) { try { await channel.DisposeAsync(); } catch { /* Ignore closed channel teardown. */ } channel = null; }
+        if (connection != null) { try { await connection.DisposeAsync(); } catch { /* Ignore closed connection teardown. */ } connection = null; }
+        var (conn, ch) = await DialAsync(cancel);
+        connection = conn;
+        channel = ch;
+        lock (reconnectGate) reconnectAttempt = 0;
+        AttachConnectionHandler(conn);
+        AttachChannelHandler(conn, ch);
+        reattached = hadPrior;
       }
-      return await action(channel);
+      else if (channel == null || !channel.IsOpen)
+      {
+        var hadPrior = channel != null;
+        if (channel != null) { try { await channel.DisposeAsync(); } catch { /* Ignore closed channel teardown. */ } channel = null; }
+        var ch = await connection.CreateChannelAsync(
+          new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: false),
+          cancel);
+        if (prefetch is > 0 and var count)
+          await ch.BasicQosAsync(0, count, false, cancel);
+        channel = ch;
+        AttachChannelHandler(connection, ch);
+        reattached = hadPrior;
+      }
+      result = await action(channel);
     }
     finally { mutex.Release(); }
+    if (reattached) await ResubscribeAllAsync();
+    return result;
   }
+
   public RabbitChannel Queue(string name)
   {
     lock (queues)
     {
-      if (!queues.TryGetValue(name, out var q)) queues.Add(name, q = new(this, name));
+      if (!queues.TryGetValue(name, out var q)) queues.Add(name, q = new(this, name, logger));
       return q;
     }
   }
@@ -45,7 +234,7 @@ public sealed class RabbitQueue(ConnectionFactory factory) : IMessageQueue, IAsy
   public async Task<RabbitChannel> CreateQueueAsync(string name, QueueCreateOptions? options = null)
   {
     var q = Queue(name);
-    await Run(async channel =>
+    await Run(async ch =>
     {
       var args = new Dictionary<string, object?>();
       if (options?.MessageRetentionSeconds is > 0) args["x-message-ttl"] = (long)(options.MessageRetentionSeconds * 1000);
@@ -55,23 +244,22 @@ public sealed class RabbitQueue(ConnectionFactory factory) : IMessageQueue, IAsy
         args["x-dead-letter-exchange"] = "";
         args["x-dead-letter-routing-key"] = dead.Name;
       }
-      var result = await channel.QueueDeclareAsync(name, true, false, false, args);
       q.Arguments = args;
-      return result;
+      return await ch.QueueDeclareAsync(name, true, false, false, args);
     });
     return q;
   }
   public async Task DeleteQueueAsync(string name)
   {
     var q = Queue(name);
-    await Run(async channel =>
+    await Run(async ch =>
     {
-      await q.Declare(channel);
-      return await channel.QueueDeleteAsync(name, false, false);
+      await q.Declare(ch);
+      return await ch.QueueDeleteAsync(name, false, false);
     });
     lock (queues) queues.Remove(name);
   }
-  public Task PingAsync() => Run(channel => channel.QueueDeclareAsync("molecule:readiness-probe", false, false, true));
+  public Task PingAsync() => Run(ch => ch.QueueDeclareAsync("molecule:readiness-probe", false, false, true));
   public async Task SendAsync<T>(string queue, T message, CancellationToken cancel = default) =>
     await Queue(queue).Publish(new() { ["body"] = JsonSerializer.SerializeToNode(message) }, cancel);
   public async Task<T?> ReceiveAsync<T>(string queue, CancellationToken cancel = default)
@@ -88,21 +276,53 @@ public sealed class RabbitQueue(ConnectionFactory factory) : IMessageQueue, IAsy
   }
   public async ValueTask DisposeAsync()
   {
+    Task? pendingReconnect;
+    lock (reconnectGate)
+    {
+      if (disposed) return;
+      disposed = true;
+      reconnectCts?.Cancel();
+      pendingReconnect = reconnectTask;
+    }
+    if (pendingReconnect != null)
+    {
+      try { await pendingReconnect; } catch { /* Ignore cancellation during shutdown. */ }
+    }
+    RabbitChannel[] snapshot;
+    lock (queues) { snapshot = queues.Values.ToArray(); queues.Clear(); }
+    foreach (var q in snapshot) q.ClearSubscriptions();
     await mutex.WaitAsync();
-    if (disposed) { mutex.Release(); return; }
-    disposed = true;
-    mutex.Release();
-    try { if (channel != null) await channel.DisposeAsync(); }
-    finally { if (connection != null) await connection.DisposeAsync(); }
+    try
+    {
+      try { if (channel != null) await channel.DisposeAsync(); }
+      catch { /* Ignore already-closed channel during shutdown. */ }
+      finally
+      {
+        channel = null;
+        try { if (connection != null) await connection.DisposeAsync(); }
+        catch { /* Ignore already-closed connection during shutdown. */ }
+        finally { connection = null; }
+      }
+    }
+    finally
+    {
+      mutex.Release();
+      lock (reconnectGate) { reconnectCts?.Dispose(); reconnectCts = null; }
+    }
   }
 }
 
-public sealed class RabbitChannel(RabbitQueue provider, string name) : IManagedQueue
+public sealed class RabbitChannel(RabbitQueue provider, string name, ILogSink? logger = null) : IManagedQueue
 {
   public string Name => name;
   internal Dictionary<string, object?>? Arguments;
   private sealed record Receipt(IChannel Channel, ulong Tag);
+  private sealed record Subscription(string Id, Func<JsonObject, Task> Handler, JsonObject? Options);
   private readonly ConditionalWeakTable<JsonObject, Receipt> deliveries = new();
+  private readonly Dictionary<string, Subscription> subscriptions = [];
+  private readonly Dictionary<string, (IChannel Channel, string Tag)> consumerTags = [];
+  private readonly Lock subGate = new();
+
   internal Task<QueueDeclareOk> Declare(IChannel ch) => ch.QueueDeclareAsync(name, true, false, false, Arguments);
   public Task<int> SizeAsync() => provider.Run(async ch => checked((int)(await Declare(ch)).MessageCount));
   public Task PurgeAsync() => provider.Run(async ch => { await Declare(ch); return await ch.QueuePurgeAsync(name); });
@@ -195,8 +415,8 @@ public sealed class RabbitChannel(RabbitQueue provider, string name) : IManagedQ
     try { body = JsonNode.Parse(bytes.Span); } catch (JsonException) { body = JsonValue.Create(Encoding.UTF8.GetString(bytes.Span)); }
     var headers = Decode(props.Headers) ?? new JsonObject();
     var count = headers["x-death"] is JsonArray { Count: > 0 } deaths ? deaths[0]?["count"]?.DeepClone() : null;
-    var item = new JsonObject { ["body"] = body, ["id"] = props.MessageId ?? tag.ToString(), ["receiptHandle"] = tag.ToString(), ["attributes"] = headers, ["receiveCount"] = count ?? 1 };
-    if (props.Timestamp.UnixTime != 0) item["sentTimestamp"] = DateTimeOffset.FromUnixTimeSeconds(props.Timestamp.UnixTime).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'");
+    var item = new JsonObject { ["body"] = body, ["id"] = props.MessageId ?? tag.ToString(CultureInfo.InvariantCulture), ["receiptHandle"] = tag.ToString(CultureInfo.InvariantCulture), ["attributes"] = headers, ["receiveCount"] = count ?? 1 };
+    if (props.Timestamp.UnixTime != 0) item["sentTimestamp"] = DateTimeOffset.FromUnixTimeSeconds(props.Timestamp.UnixTime).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
     deliveries.Add(item, new(ch, tag));
     return item;
   }
@@ -213,34 +433,123 @@ public sealed class RabbitChannel(RabbitQueue provider, string name) : IManagedQ
   public Task NackAsync(JsonObject delivery) => Settle(delivery, false, true);
   private Task Settle(JsonObject delivery, bool ack, bool requeue) => provider.Run(async ch =>
   {
-    if (deliveries.TryGetValue(delivery, out var receipt) && deliveries.Remove(delivery) && receipt.Channel == ch)
+    if (deliveries.TryGetValue(delivery, out var receipt) && deliveries.Remove(delivery) && ReferenceEquals(receipt.Channel, ch) && ch.IsOpen)
     {
       if (ack) await ch.BasicAckAsync(receipt.Tag, false);
       else await ch.BasicNackAsync(receipt.Tag, false, requeue);
     }
     return true;
   });
+
+  private bool IsSubscribed(string id) { lock (subGate) return subscriptions.ContainsKey(id); }
+
+  private Task AttachConsumerAsync(Subscription sub) => provider.Run(async ch =>
+  {
+    if (!IsSubscribed(sub.Id)) return true;
+    await Declare(ch);
+    if (sub.Options?["maxMessages"]?.GetValue<int>() is > 0 and var max)
+      await ch.BasicQosAsync(0, checked((ushort)max), false);
+    if (!IsSubscribed(sub.Id)) return true;
+    var consumer = new AsyncEventingBasicConsumer(ch);
+    consumer.ReceivedAsync += async (_, msg) =>
+    {
+      var item = Wrap(ch, msg.DeliveryTag, msg.BasicProperties, msg.Body);
+      try { await sub.Handler(item); }
+      catch (Exception)
+      {
+        logger?.Write(Severity.Error, "RabbitMQ message handler error");
+        try { await Settle(item, false, !msg.Redelivered); } catch { /* Channel may have closed mid-delivery. */ }
+        return;
+      }
+      try { await AckAsync(item); } catch { /* Channel may have closed mid-delivery. */ }
+    };
+    var consumerTag = await ch.BasicConsumeAsync(name, false, consumer);
+    bool keep;
+    lock (subGate)
+    {
+      keep = subscriptions.ContainsKey(sub.Id);
+      if (keep) consumerTags[sub.Id] = (ch, consumerTag);
+    }
+    if (!keep) await ch.BasicCancelAsync(consumerTag);
+    return true;
+  });
+
+  private async Task CancelSubscriptionAsync(string id)
+  {
+    (IChannel Channel, string Tag)? active = null;
+    lock (subGate)
+    {
+      subscriptions.Remove(id);
+      if (consumerTags.Remove(id, out var entry)) active = entry;
+    }
+    if (active is { } target)
+    {
+      try
+      {
+        await provider.Run(async ch =>
+        {
+          if (ReferenceEquals(ch, target.Channel) && ch.IsOpen) await ch.BasicCancelAsync(target.Tag);
+          return true;
+        });
+      }
+      catch (Exception error)
+      {
+        logger?.Write(Severity.Error, "RabbitMQ unsubscribe error:", error);
+      }
+    }
+  }
+
+  internal async Task ReattachSubscribersAsync()
+  {
+    Subscription[] snapshot;
+    lock (subGate)
+    {
+      consumerTags.Clear();
+      snapshot = subscriptions.Values.ToArray();
+    }
+    foreach (var sub in snapshot)
+    {
+      try { await AttachConsumerAsync(sub); }
+      catch (Exception error)
+      {
+        logger?.Write(Severity.Error, $"RabbitMQ re-subscribe error for queue \"{name}\":", error);
+      }
+    }
+  }
+
+  internal void ClearSubscriptions()
+  {
+    lock (subGate)
+    {
+      subscriptions.Clear();
+      consumerTags.Clear();
+    }
+  }
+
+  public async Task<Func<Task>> SubscribeAsync(Func<JsonObject, Task> handler, JsonObject? options = null)
+  {
+    var sub = new Subscription(Guid.NewGuid().ToString("N"), handler, options);
+    lock (subGate) subscriptions[sub.Id] = sub;
+    try { await AttachConsumerAsync(sub); }
+    catch
+    {
+      lock (subGate) subscriptions.Remove(sub.Id);
+      throw;
+    }
+    return () => CancelSubscriptionAsync(sub.Id);
+  }
+
   public Action Subscribe(Func<JsonObject, Task> handler, JsonObject? options = null)
   {
-    var registration = provider.Run(async ch =>
+    var sub = new Subscription(Guid.NewGuid().ToString("N"), handler, options);
+    lock (subGate) subscriptions[sub.Id] = sub;
+    var attaching = AttachConsumerAsync(sub).ContinueWith(
+      t => { if (t.IsFaulted) logger?.Write(Severity.Error, "RabbitMQ subscribe error:", t.Exception?.GetBaseException()); },
+      TaskScheduler.Default);
+    return () =>
     {
-      await Declare(ch);
-      if (options?["maxMessages"]?.GetValue<int>() is > 0 and var max) await ch.BasicQosAsync(0, checked((ushort)max), false);
-      var consumer = new AsyncEventingBasicConsumer(ch);
-      consumer.ReceivedAsync += async (_, msg) =>
-      {
-        var item = Wrap(ch, msg.DeliveryTag, msg.BasicProperties, msg.Body);
-        try { await handler(item); }
-        catch (Exception) { await Settle(item, false, !msg.Redelivered); return; }
-        await AckAsync(item);
-      };
-      return await ch.BasicConsumeAsync(name, false, consumer);
-    });
-    async Task Stop()
-    {
-      var tag = await registration;
-      await provider.Run(async ch => { await ch.BasicCancelAsync(tag); return true; });
-    }
-    return () => { _ = Stop(); };
+      lock (subGate) subscriptions.Remove(sub.Id);
+      _ = attaching.ContinueWith(_ => CancelSubscriptionAsync(sub.Id), TaskScheduler.Default).Unwrap();
+    };
   }
 }

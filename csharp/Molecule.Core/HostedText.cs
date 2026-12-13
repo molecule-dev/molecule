@@ -8,6 +8,7 @@ namespace Molecule.Core;
 
 public interface IOcr
 {
+  string Name => "ocr";
   Task<JsonObject> Recognize(byte[] data, string mimeType, string? language = null);
 }
 public interface ISummarizer

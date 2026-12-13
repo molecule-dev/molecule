@@ -43,6 +43,7 @@ public sealed class VendorTests
       ["SENDGRID_TEST_MODE"] = "true",
       ["POSTHOG_API_KEY"] = "fixture",
       ["MIXPANEL_TOKEN"] = "fixture",
+      ["POSTHOG_FLUSH_AT"] = "1",
       ["DOPPLER_CACHE_TTL_MS"] = "0", // Force each denial probe to reach the fake handler.
       ["DOPPLER_TOKEN"] = "fixture"
     }).Build();
@@ -65,16 +66,16 @@ public sealed class VendorTests
       else
       {
         Assert.Equal("Basic", capture.Scheme);
-        Assert.Contains("to=to%40example.test", capture.Body);
+        Assert.Contains("to@example.test", capture.Body);
       }
       capture.Status = HttpStatusCode.BadRequest;
-      await Assert.ThrowsAsync<HttpRequestException>(() => email.SendAsync(new("a", "b", "c", "d")));
+      await Assert.ThrowsAnyAsync<HttpRequestException>(() => email.SendAsync(new("a", "b", "c", "d")));
     }
     else if (package.StartsWith("analytics-"))
     {
       await bonds.Require<IAnalytics>("analytics").TrackAsync("signup", "person", new Dictionary<string, object> { { "method", "password" } });
       using var data = JsonDocument.Parse(capture.Body!);
-      var record = package == "analytics-posthog" ? data.RootElement : data.RootElement[0];
+      var record = package == "analytics-posthog" ? data.RootElement.GetProperty("batch")[0] : data.RootElement[0];
       Assert.Equal("signup", record.GetProperty("event").GetString());
       Assert.Equal("password", record.GetProperty("properties").GetProperty("method").GetString());
     }

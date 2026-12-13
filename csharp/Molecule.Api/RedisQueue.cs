@@ -7,7 +7,7 @@ using StackExchange.Redis;
 
 namespace Molecule.Api;
 
-public sealed class RedisQueue(IConnectionMultiplexer connection, string prefix = "molecule:queue:") : IMessageQueue, IAsyncDisposable
+public sealed class RedisQueue(IConnectionMultiplexer connection, string prefix = "molecule:queue:", ILogSink? logger = null) : IMessageQueue, IAsyncDisposable
 {
   readonly Dictionary<string, RedisChannelQueue> queues = [];
   public static ConfigurationOptions ConnectionOptions(IConfiguration config)
@@ -45,7 +45,7 @@ public sealed class RedisQueue(IConnectionMultiplexer connection, string prefix 
     if (!Regex.IsMatch(name, @"\A[a-zA-Z0-9._-]+\z") || !Regex.IsMatch(prefix, @"\A[a-zA-Z0-9:._-]+\z")) throw new ArgumentException("Invalid Redis queue name or prefix.");
     lock (queues)
     {
-      if (!queues.TryGetValue(name, out var channel)) queues[name] = channel = new(connection.GetDatabase(), name, prefix + ":" + name + ":");
+      if (!queues.TryGetValue(name, out var channel)) queues[name] = channel = new(connection.GetDatabase(), name, prefix + ":" + name + ":", logger);
       return channel;
     }
   }
@@ -57,11 +57,18 @@ public sealed class RedisQueue(IConnectionMultiplexer connection, string prefix 
     var channel = Queue(name);
     await channel.DisposeAsync();
     var database = connection.GetDatabase();
-    foreach (var endpoint in connection.GetEndPoints())
+    try
     {
-      var server = connection.GetServer(endpoint);
-      if (server.IsReplica) continue;
-      await foreach (var key in server.KeysAsync(database.Database, channel.Root + "*")) await database.KeyDeleteAsync(key);
+      foreach (var endpoint in connection.GetEndPoints())
+      {
+        var server = connection.GetServer(endpoint);
+        if (server.IsReplica) continue;
+        await foreach (var key in server.KeysAsync(database.Database, channel.Root + "*")) await database.KeyDeleteAsync(key);
+      }
+    }
+    catch (Exception e) when (e is RedisConnectionException or RedisTimeoutException)
+    {
+      throw new InvalidOperationException($"Redis queue \"{name}\" is unreachable — check REDIS_URL (or REDIS_HOST/REDIS_PORT/REDIS_PASSWORD).", e);
     }
     lock (queues) queues.Remove(name);
   }
@@ -91,7 +98,7 @@ public sealed class RedisQueue(IConnectionMultiplexer connection, string prefix 
   }
 }
 
-public sealed class RedisChannelQueue(IDatabase db, string name, string root) : IManagedQueue, IAsyncDisposable
+public sealed class RedisChannelQueue(IDatabase db, string name, string root, ILogSink? logger = null) : IManagedQueue, IAsyncDisposable
 {
   public string Name => name;
   internal string Root => root;
@@ -211,13 +218,28 @@ public sealed class RedisChannelQueue(IDatabase db, string name, string root) : 
     var fields = (RedisResult[])row!;
     var raw = JsonNode.Parse(fields![1].ToString());
     var envelope = raw as JsonObject;
-    if (envelope?["__molecule_queue_envelope"]?.ToString() != "1") envelope = null;
-    var delivery = new JsonObject { ["id"] = fields[0].ToString(), ["receiptHandle"] = fields[0].ToString(), ["body"] = (envelope == null ? raw : envelope["body"])?.DeepClone(), ["receiveCount"] = (int)fields[3] + 1, ["sentTimestamp"] = DateTimeOffset.FromUnixTimeMilliseconds((long)fields[2]).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'") };
+    if (envelope?["__molecule_queue_envelope"] is not JsonValue ver || ver.GetValueKind() != JsonValueKind.Number || !ver.TryGetValue<int>(out var version) || version != 1)
+      envelope = null;
+    var delivery = new JsonObject
+    {
+      ["id"] = fields[0].ToString(),
+      ["receiptHandle"] = fields[0].ToString(),
+      ["body"] = (envelope == null ? raw : envelope["body"])?.DeepClone(),
+      ["receiveCount"] = (int)fields[3] + 1
+    };
+    if (!fields[2].IsNull && long.TryParse(fields[2].ToString(), out var ts) && ts != 0)
+      delivery["sentTimestamp"] = DateTimeOffset.FromUnixTimeMilliseconds(ts).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture);
     if (envelope?["attributes"] is { } attrs) delivery["attributes"] = attrs.DeepClone();
     return delivery;
   }
   public async Task<JsonArray> ReceiveAsync(JsonObject? options = null)
   {
+    if (options?["visibilityTimeout"]?.Deserialize<double>() is > 0)
+    {
+      logger?.Write(
+        Severity.Warn,
+        $"Redis queue \"{name}\".receive({{ visibilityTimeout }}) has no effect — receive() is a PEEK (getJobs('waiting')), not a lease. The job is not locked, so a concurrently running subscribe() worker can pick up and process the same job. Use subscribe() for real single-consumer delivery.");
+    }
     int max = options?["maxMessages"]?.GetValue<int>() ?? 10;
     if (max <= 0) return [];
     var rows = (RedisResult[]?)await Run("peek", max) ?? [];
@@ -252,7 +274,14 @@ public sealed class RedisChannelQueue(IDatabase db, string name, string root) : 
     {
       while (!cancel.IsCancellationRequested)
       {
-        var job = await Claim();
+        Job? job;
+        try { job = await Claim(); }
+        catch (Exception e) when (e is InvalidOperationException or RedisException && !cancel.IsCancellationRequested)
+        {
+          logger?.Write(Severity.Error, "BullMQ worker error");
+          await Task.Delay(100, cancel);
+          continue;
+        }
         if (job == null) { await Task.Delay(50, cancel); continue; }
         active[job.Data] = false;
         using var stop = new CancellationTokenSource();

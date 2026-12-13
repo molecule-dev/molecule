@@ -8,7 +8,7 @@ using System.Text.Json.Nodes;
 
 namespace Molecule.Api;
 
-public sealed class WebCryptoJwt : ISessionTokens
+public sealed class WebCryptoJwt : ISessionTokens, IAsyncJwtProvider
 {
   readonly TimeProvider clock;
   readonly long lifetime;
@@ -37,7 +37,7 @@ public sealed class WebCryptoJwt : ISessionTokens
       ClockSkew = TimeSpan.Zero,
       LifetimeValidator = (before, expires, _, _) =>
       {
-        var now = clock.GetUtcNow().UtcDateTime;
+        var now = DateTimeOffset.FromUnixTimeSeconds(clock.GetUtcNow().ToUnixTimeSeconds()).UtcDateTime;
         return (!before.HasValue || before <= now) && expires > now;
       }
     };
@@ -61,14 +61,18 @@ public sealed class WebCryptoJwt : ISessionTokens
     try { return JsonNode.Parse(WebEncoders.Base64UrlDecode(value)) as JsonObject; }
     catch (Exception e) when (e is JsonException or FormatException or ArgumentException) { return null; }
   }
-  public static JsonObject? Decode(string token) => token.Split('.') is [_, var body, _] ? Part(body) : null;
+  public static JsonObject? Decode(string token) => token is not null && token.Split('.') is [_, var body, _] ? Part(body) : null;
+  JsonObject? IAsyncJwtProvider.Decode(string token) => Decode(token);
+  Task<JsonObject> IAsyncJwtProvider.VerifyAsync(string token) => VerifyPayloadAsync(token);
   public async Task<JsonObject> VerifyPayloadAsync(string token)
   {
     if (token.Length > handler.MaximumTokenSizeInBytes || !handler.CanReadToken(token)) throw new SecurityTokenException("Invalid Compact JWS");
     var result = await handler.ValidateTokenAsync(token, validation);
     if (!result.IsValid) throw new SecurityTokenException("JWT verification failed.");
     var header = Part(token.Split('.')[0]);
-    if (header?["typ"]?.GetValueKind() != JsonValueKind.String || header["typ"]!.ToString().ToLowerInvariant() is not ("jwt" or "application/jwt") || header.ContainsKey("crit"))
+    if (header?["alg"]?.GetValueKind() != JsonValueKind.String || header["alg"]!.GetValue<string>() != "HS256" ||
+      header["typ"]?.GetValueKind() != JsonValueKind.String || header["typ"]!.ToString().ToLowerInvariant() is not ("jwt" or "application/jwt") ||
+      header.ContainsKey("crit"))
       throw new SecurityTokenException("JWT header rejected.");
     var payload = Decode(token);
     if (payload?["iat"]?.GetValueKind() != JsonValueKind.Number || payload["exp"]?.GetValueKind() != JsonValueKind.Number ||

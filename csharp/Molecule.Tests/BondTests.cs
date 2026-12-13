@@ -34,6 +34,10 @@ public class BondTests
   [Fact]
   public async Task NamedAndSingletonLifecycleMatchesPublishedPackage()
   {
+    var empty = new Bonds([]);
+    var absentSingleton = empty.Get<string>("cache");
+    var absentNamed = empty.Get<string>("cache", "west");
+    var unbondEmptySingleton = empty.Unbond("cache");
     using var services = new ServiceCollection().AddMolecule()
         .AddBond("cache", "old").AddBond("cache", "new")
         .AddBond("cache", "first", "west").BuildServiceProvider();
@@ -42,8 +46,12 @@ public class BondTests
     registry.Bond("cache", "second", "east");
     string Missing(string? name = null) => Assert.Throws<InvalidOperationException>(
         () => registry.Require<string>("cache", name)).Message;
-    List<object> actual = [registry.Require<string>("cache"), registry.GetAll<string>("cache"),
-            registry.Unbond("cache", "west"), registry.Unbond("cache", "west"), Missing("west")];
+    List<object?> actual = [absentSingleton, absentNamed, unbondEmptySingleton,
+      registry.Get<string>("cache"), registry.Get<string>("cache", "missing"),
+      registry.GetAll<string>("cache"),
+      registry.Unbond("cache", "west"), registry.Unbond("cache", "west"), Missing("west"),
+      registry.Unbond("cache"), registry.Unbond("cache"), registry.Get<string>("cache")];
+    registry.Bond("cache", "restored");
     registry.UnbondAll("cache");
     actual.Add(Missing());
     actual.Add(registry.GetAll<string>("cache").Count);
@@ -75,7 +83,11 @@ public class BondTests
     registry.Bond("b", "ready");
     Validate();
     registry.Bond("a", null);
-    output.AddRange([registry.IsBonded("a"), registry.IsBonded("b", "named")]);
+    output.AddRange([registry.IsBonded("a"), registry.Get<string>("a"), registry.IsBonded("b", "named")]);
+    registry.Bond("a", "rebound");
+    output.Add(registry.Get<string>("a"));
+    registry.Bond("a", null);
+    output.Add(registry.IsBonded("a"));
     registry.Bond("b", null, "empty");
     output.AddRange([registry.IsBonded("b", "empty"), registry.GetAll<object>("b").Select(p => new object[] { p.Key, p.Value }).ToArray()]);
     Capture(() => registry.Require<object>("b", "empty"));

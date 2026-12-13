@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -9,36 +10,70 @@ public sealed record D1Response(JsonArray? Results = null, long Changes = 0);
 public delegate Task<D1Response> D1Binding(string statement, object?[] parameters);
 public sealed class D1Pool : ISqlPool, ISqlConnection
 {
+  public static readonly IReadOnlyDictionary<string, SqlCapability> SqlCapabilities = new Dictionary<string, SqlCapability>
+  {
+    ["fk-referential-action"] = new(
+      "native",
+      "D1 runs SQLite, whose engine enforces the action; D1 schema is applied out of band with `wrangler d1 migrations apply`, so the bond itself sets no pragma."),
+    ["partial-index"] = new(
+      "native",
+      "D1 runs SQLite and supports partial indexes; the statement applies as written."),
+    ["unique-partial-index"] = new(
+      "native",
+      "D1 runs SQLite and supports UNIQUE partial indexes; only rows matching the predicate are constrained.")
+  };
+
   readonly D1Binding bind;
   readonly Action<string>? failure;
-  public D1Pool(D1Binding? binding, Action<string>? trackFailure = null)
+  readonly AnalyticsApi? analytics;
+  public D1Pool(D1Binding? binding, Action<string>? trackFailure = null, AnalyticsApi? analytics = null)
   {
     bind = binding ?? throw new ArgumentException("D1 provider: `database` must be a D1 binding (e.g. env.DB). Bindings arrive per-invocation on `env` — pass it in when wiring the bond.");
     failure = trackFailure;
+    this.analytics = analytics;
   }
   public Task<ISqlConnection> Connect() => Task.FromResult<ISqlConnection>(this);
   public Task End() => Task.CompletedTask;
   public ValueTask DisposeAsync() => ValueTask.CompletedTask;
-  static object? Coerce(object? value) => value switch
+  public static object? CoerceParam(object? value) => value switch
   {
     null => null,
     bool b => b ? 1 : 0,
     DateTimeOffset v => WireFormat.Iso(v),
-    DateTime v => WireFormat.Iso(v.ToUniversalTime()),
-    JsonElement e => e.ValueKind switch { JsonValueKind.True => 1, JsonValueKind.False => 0, JsonValueKind.Null => null, JsonValueKind.String => e.GetString(), JsonValueKind.Number => e, _ => JsonSerializer.Serialize(e, WireFormat.Compact) },
-    string or byte[] or int or double or decimal or float or long or uint or ulong or short or byte or sbyte or ushort => value,
+    DateTime v => WireFormat.Iso(v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : new DateTimeOffset(DateTime.SpecifyKind(v, DateTimeKind.Utc))),
+    JsonElement e => e.ValueKind switch
+    {
+      JsonValueKind.True => 1,
+      JsonValueKind.False => 0,
+      JsonValueKind.Null or JsonValueKind.Undefined => null,
+      JsonValueKind.String => e.GetString(),
+      JsonValueKind.Number => e.TryGetInt64(out var n) ? n : e.GetDouble(),
+      _ => JsonSerializer.Serialize(e, WireFormat.Compact)
+    },
+    JsonValue v => v.GetValueKind() switch
+    {
+      JsonValueKind.True => 1,
+      JsonValueKind.False => 0,
+      JsonValueKind.Null or JsonValueKind.Undefined => null,
+      JsonValueKind.String => v.GetValue<string>(),
+      JsonValueKind.Number => v.TryGetValue<long>(out var n) ? n : v.GetValue<double>(),
+      _ => v.ToJsonString(WireFormat.Compact)
+    },
+    JsonNode n => n.ToJsonString(WireFormat.Compact),
+    string or byte[] or int or double or decimal or float or long or uint or ulong or short or byte or sbyte or ushort or BigInteger => value,
     _ => JsonSerializer.Serialize(value, WireFormat.Compact)
   };
   static readonly Regex Token = new("""['"`]|\[(?!\])|--|/\*|(?<![a-zA-Z0-9_$\u0080-\uFFFF])\$(?:[a-zA-Z_\u0080-\uFFFF][a-zA-Z0-9_\u0080-\uFFFF]*)?\$""", RegexOptions.CultureInvariant);
-  static readonly Regex Placeholder = new(@"(?<![a-zA-Z0-9_$\u0080-\uFFFF])\$([0-9]+)");
-  static (string Text, object?[] Values) Convert(string sql, object?[] values)
+  static readonly Regex Placeholder = new(@"(?<![a-zA-Z0-9_$\u0080-\uFFFF])\$([0-9]+)", RegexOptions.CultureInvariant);
+  static readonly Regex SqliteCode = new(@"^SQLITE_[A-Z0-9_]+$", RegexOptions.CultureInvariant);
+  public static (string Text, object?[] Values) ConvertPlaceholders(string sql, object?[] values)
   {
     List<int> named = []; bool question = false;
     StringBuilder output = new();
     void Code(string code)
     {
       question |= code.Contains('?');
-      output.Append(Placeholder.Replace(code, m => { named.Add(int.Parse(m.Groups[1].Value)); return "?"; }));
+      output.Append(Placeholder.Replace(code, m => { named.Add(int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)); return "?"; }));
     }
     int start = 0;
     while (Token.Match(sql, start) is { Success: true } token)
@@ -71,7 +106,7 @@ public sealed class D1Pool : ISqlPool, ISqlConnection
     Code(sql[start..]);
     if (named.Count != 0 && question) throw new ArgumentException("Use either $N or ? placeholders in one statement.");
     if (values.Length == 0) return (output.ToString(), []);
-    if (named.Count == 0) return (sql, question ? values.Select(Coerce).ToArray() : []);
+    if (named.Count == 0) return (sql, question ? values.Select(CoerceParam).ToArray() : []);
     var missing = named.Where(n => n < 1 || n > values.Length).Distinct().Order().ToArray();
     if (missing.Length > 0)
     {
@@ -84,11 +119,11 @@ public sealed class D1Pool : ISqlPool, ISqlConnection
       var list = string.Join(", ", Enumerable.Range(max + 1, values.Length - max).Select(x => "value " + x));
       throw new ArgumentException($"bind message supplies {values.Length} parameters, but the statement requires only {max} — {list} {(values.Length - max == 1 ? "has" : "have")} no $N placeholder. SQL: {sql}");
     }
-    return (output.ToString(), named.Select(n => Coerce(values[n - 1])).ToArray());
+    return (output.ToString(), named.Select(n => CoerceParam(values[n - 1])).ToArray());
   }
   public async Task<SqlResult> Query(string text, params object?[] values)
   {
-    var converted = Convert(text, values);
+    var converted = ConvertPlaceholders(text, values);
     try
     {
       var response = await bind(converted.Text, converted.Values);
@@ -97,11 +132,15 @@ public sealed class D1Pool : ISqlPool, ISqlConnection
     }
     catch (Exception e)
     {
-      failure?.Invoke(e.Data["code"] is string code && Regex.IsMatch(code, @"^SQLITE_[A-Z0-9_]+$") ? code : "D1Error");
-      if (e.Data.Contains("sql")) throw;
+      var code = e.Data["code"] is string raw && SqliteCode.IsMatch(raw) ? raw : "D1Error";
+      failure?.Invoke(code);
+      if (analytics != null) await analytics.TrackBondFailure("database-d1", "query", new { name = code });
+      if (e.Data["sql"] is string { Length: > 0 }) throw;
       string statement = Regex.Replace(converted.Text, @"\s+", " ").Trim();
       var error = new InvalidOperationException(e.Message + " — in: " + statement[..Math.Min(200, statement.Length)], e);
-      error.Data["sql"] = converted.Text; throw error;
+      error.Data["sql"] = converted.Text;
+      if (e.Data["code"] is { } originalCode) error.Data["code"] = originalCode;
+      throw error;
     }
   }
 }

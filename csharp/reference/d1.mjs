@@ -1,4 +1,6 @@
-import { createDatabasePool } from '@molecule/api-database-d1'
+import { setProvider as setAnalytics } from '@molecule/api-analytics'
+import { createDatabasePool, sqlCapabilities } from '@molecule/api-database-d1'
+
 const queries = [
   ['SELECT ?', [3]],
   ['SELECT $2,$1,$2', ['a', 2]],
@@ -22,6 +24,7 @@ for (const text of [
   "'$2?'",
   '"$2?"',
   "'a''$2?'",
+  "E'it\\'s $2?'",
   '[$2?]',
   '$$ ? $2 $$',
   '$tag$ ? $2 $tag$',
@@ -29,6 +32,7 @@ for (const text of [
   '-- $2 ?\n',
 ])
   queries.push(['SELECT ' + text + ' , $1', [31]])
+
 const rows = []
 for (const [sql, values] of queries)
   for (const mode of [0, 1, 2, 3]) {
@@ -66,10 +70,93 @@ for (const [sql, values] of queries)
     await pool.end()
     rows.push(row)
   }
+
+// Date and Uint8Array coercion checks
+const coercedCalls = []
+const coercePool = createDatabasePool({
+  database: {
+    prepare(text) {
+      return {
+        bind(...args) {
+          coercedCalls.push([
+            text,
+            args.map((a) => (a instanceof Uint8Array ? Array.from(a) : a)),
+          ])
+          return { async all() { return { results: [], meta: { changes: 1 } } } }
+        },
+      }
+    },
+  },
+})
+await coercePool.query('INSERT INTO bin (at, raw) VALUES ($1, $2)', [
+  new Date('2026-04-05T06:07:08.901Z'),
+  new Uint8Array([1, 2, 255]),
+])
+
+// Already-tagged error rethrow + telemetry classification checks
+const events = []
+setAnalytics({
+  async identify() {},
+  async track(event) {
+    events.push(event)
+  },
+  async page() {},
+})
+
+async function captureFailure(errFactory, sql, values) {
+  const pool = createDatabasePool({
+    database: {
+      prepare() {
+        return {
+          bind() {
+            return {
+              async all() {
+                throw errFactory()
+              },
+            }
+          },
+        }
+      },
+    },
+  })
+  try {
+    await pool.query(sql, values)
+  } catch (e) {
+    return { message: e.message, sql: e.sql, code: e.code }
+  }
+}
+
+const alreadyTagged = await captureFailure(
+  () => Object.assign(new Error('already contexted'), { sql: 'ORIGINAL SQL', code: 'SQLITE_CONSTRAINT_UNIQUE' }),
+  'INSERT INTO t VALUES ($1)',
+  ['secret-val'],
+)
+const unknownCodeFailure = await captureFailure(
+  () => Object.assign(new Error('boom'), { code: 'not-sqlite' }),
+  'SELECT $1',
+  ['secret-val-2'],
+)
+
 let missing
 try {
   createDatabasePool({})
 } catch (e) {
   missing = e.message
 }
-console.log(JSON.stringify({ rows, missing }))
+
+console.log(
+  JSON.stringify({
+    capabilities: sqlCapabilities,
+    rows,
+    coercedCalls,
+    alreadyTagged,
+    unknownCodeFailure,
+    telemetry: events.map((e) => ({
+      name: e.name,
+      bond: e.properties?.bond,
+      operation: e.properties?.operation,
+      errorName: e.properties?.errorName,
+    })),
+    missing,
+  }),
+)

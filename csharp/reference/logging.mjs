@@ -55,6 +55,15 @@ try {
   forward.debug('bound')
   unbond('logger')
   forward.debug('unbound')
+  // Unbound forward logger dynamic LOG_LEVEL checks: unset, invalid, silent, trace
+  delete process.env.LOG_LEVEL
+  for (const l of levels) forward[l]('unset')
+  process.env.LOG_LEVEL = 'bogus-level'
+  for (const l of levels) forward[l]('invalid')
+  process.env.LOG_LEVEL = 'silent'
+  for (const l of levels) forward[l]('silent')
+  process.env.LOG_LEVEL = 'trace'
+  for (const l of levels) forward[l]('dynamic-trace')
 } finally {
   globalThis.console = original
 }

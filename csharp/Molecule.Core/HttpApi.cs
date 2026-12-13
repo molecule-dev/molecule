@@ -38,6 +38,10 @@ public interface IHttpProvider
   Task<HttpResult> Put(string url, JsonNode? body = null, JsonObject? options = null, CancellationToken cancel = default) => Send("PUT", url, body, options, cancel);
   Task<HttpResult> Patch(string url, JsonNode? body = null, JsonObject? options = null, CancellationToken cancel = default) => Send("PATCH", url, body, options, cancel);
   Task<HttpResult> Delete(string url, JsonObject? options = null, CancellationToken cancel = default) => Send("DELETE", url, null, options, cancel);
+  IHttpProvider Create(JsonObject defaults) => throw new NotSupportedException("This HTTP provider does not support creating child clients.");
+  Action AddRequestInterceptor(Func<JsonObject, Task<JsonObject>> handler) => throw new NotSupportedException("This HTTP provider does not support request interceptors.");
+  Action AddResponseInterceptor(Func<HttpResult, Task<HttpResult>> handler) => throw new NotSupportedException("This HTTP provider does not support response interceptors.");
+  Action AddErrorInterceptor(Func<HttpFailure, Task<HttpFailure>> handler) => throw new NotSupportedException("This HTTP provider does not support error interceptors.");
 }
 public sealed class HttpApi(Bonds registry, IHttpClientFactory factory) : IHttpProvider
 {
@@ -52,6 +56,10 @@ public sealed class HttpApi(Bonds registry, IHttpClientFactory factory) : IHttpP
   public Task<HttpResult> Patch(string url, JsonNode? body = null, JsonObject? options = null, CancellationToken cancel = default) => GetClient().Patch(url, body, options, cancel);
   public Task<HttpResult> Del(string url, JsonObject? options = null, CancellationToken cancel = default) => GetClient().Delete(url, options, cancel);
   public Task<HttpResult> Delete(string url, JsonObject? options = null, CancellationToken cancel = default) => Del(url, options, cancel);
+  public IHttpProvider Create(JsonObject defaults) => GetClient().Create(defaults);
+  public Action AddRequestInterceptor(Func<JsonObject, Task<JsonObject>> handler) => GetClient().AddRequestInterceptor(handler);
+  public Action AddResponseInterceptor(Func<HttpResult, Task<HttpResult>> handler) => GetClient().AddResponseInterceptor(handler);
+  public Action AddErrorInterceptor(Func<HttpFailure, Task<HttpFailure>> handler) => GetClient().AddErrorInterceptor(handler);
 }
 public sealed class NativeHttpProvider(IHttpClientFactory factory) : IHttpProvider
 {

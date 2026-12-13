@@ -10,6 +10,27 @@ public sealed record ReceiveOptions(string Field, long MaxFileBytes = HttpParser
 public sealed record UploadParserOptions(ReceiveOptions Options, Func<IUploads> Storage);
 public sealed record SendUploadOptions(string? Filename = null, bool Inline = false, string? Type = null, long? Size = null);
 public sealed class UploadAbortedException() : OperationCanceledException("Upload was aborted.");
+public class UploadAbortedError(string message = "Upload was aborted.") : OperationCanceledException(message)
+{
+  public string Name => "UploadAbortedError";
+}
+public class UploadTooLargeError(string message = "The upload exceeded the size limit; nothing was stored.") : Exception(message)
+{
+  public string Name => "UploadTooLargeError";
+}
+public class UploadSourceClosedError(string message = "The upload stream closed before it ended; nothing was stored.") : Exception(message)
+{
+  public string Name => "UploadSourceClosedError";
+}
+public interface IUploadAbortById
+{
+  Task AbortUpload(string id);
+}
+public static class UploadProviderExtensions
+{
+  public static Task AbortUpload(this IUploads provider, string id) =>
+    provider is IUploadAbortById abortable ? abortable.AbortUpload(id) : Task.CompletedTask;
+}
 public sealed class Uploads(Bonds bonds, HttpParsers parsers) : ProviderFacade<IUploads>(bonds, "uploads", "Upload provider not configured. Call setProvider() first.")
 {
   public static string BaseUploadType(string type) => type.Split(';')[0].Trim().ToLowerInvariant();

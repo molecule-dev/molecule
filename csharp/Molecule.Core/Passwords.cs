@@ -20,7 +20,7 @@ public sealed class Passwords
   public void SetProvider(IPasswordProvider provider) => bonds.Bond("password", provider);
   public IPasswordProvider GetProvider() => bonds.Require<IPasswordProvider>("password");
   public bool HasProvider() => bonds.IsBonded("password");
-  private double Rounds() => double.TryParse(saltRounds(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && value != 0 && !double.IsNaN(value) ? Math.Clamp(value, 10, 16) : 12;
+  private double Rounds() => double.TryParse(saltRounds(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsInteger(value) && value != 0 ? Math.Clamp(value, 10, 16) : 12;
   public Task<string> HashAsync(string password, double? rounds = null) => GetProvider().HashAsync(password, rounds ?? Rounds());
   public Task<bool> CompareAsync(string password, string passwordHash) => GetProvider().CompareAsync(password, passwordHash);
 }

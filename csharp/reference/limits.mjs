@@ -1,12 +1,92 @@
 import { readFileSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { setProvider as setAnalyticsProvider } from '@molecule/api-analytics'
 import { authorizers } from '@molecule/api-resource-user'
 import * as limit from '@molecule/api-rate-limit'
 import { provider } from '@molecule/api-rate-limit-memory'
 import { createProvider } from '@molecule/api-rate-limit-redis'
-const { prefix, redis, workspace } = JSON.parse(readFileSync(0, 'utf8'))
+const input = JSON.parse(readFileSync(0, 'utf8'))
+const { prefix, redis, workspace, mode } = input
 const now = 1700000000123
 let offset = 0
 Date.now = () => now + offset
+
+if (mode === 'outage') {
+  const telemetry = []
+  setAnalyticsProvider({
+    async identify() {},
+    async track(event) {
+      telemetry.push({
+        name: event.name,
+        bond: event.properties?.bond,
+        operation: event.properties?.operation,
+      })
+    },
+    async page() {},
+  })
+  const srv = createServer((sock) => {
+    sock.on('data', (buf) => {
+      const cmds = buf
+        .toString()
+        .split(/(?=\*\d+\r\n)/)
+        .filter(Boolean)
+      for (const c of cmds) {
+        if (/\r\nINFO\r\n/i.test(c)) sock.write('$0\r\n\r\n')
+        else if (/\r\n(CLIENT|PING|SELECT)\r\n/i.test(c)) sock.write('+OK\r\n')
+        else sock.write('-ERR simulated outage\r\n')
+      }
+    })
+  })
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r))
+  const port = srv.address().port
+  const closed = createProvider({ host: '127.0.0.1', port, keyPrefix: prefix, failMode: 'closed' })
+  const open = createProvider({ host: '127.0.0.1', port, keyPrefix: prefix, failMode: 'open' })
+  closed.configure({ windowMs: 60000, max: 4, keyPrefix: 'p' })
+  open.configure({ windowMs: 60000, max: 4, keyPrefix: 'p' })
+  const fmt = (r) => ({
+    allowed: r.allowed,
+    remaining: r.remaining,
+    total: r.total,
+    resetAt: r.resetAt.toISOString(),
+    ...(r.retryAfter !== undefined ? { retryAfter: r.retryAfter } : {}),
+  })
+  const invalidConfig = []
+  for (const bad of [
+    { windowMs: 0, max: 4 },
+    { windowMs: 60000, max: -1 },
+  ]) {
+    try {
+      closed.configure(bad)
+    } catch (e) {
+      invalidConfig.push(e.message)
+    }
+  }
+  // Partial-merge configure omits keyPrefix and preserves prior keyPrefix
+  closed.configure({ windowMs: 30000, max: 4 })
+  const out = {
+    closedCheck: fmt(await closed.check('u')),
+    closedConsume: fmt(await closed.consume('u', 1)),
+    closedRemaining: await closed.getRemaining('u'),
+    openCheck: fmt(await open.check('u')),
+    openConsumeOk: fmt(await open.consume('u', 2)),
+    openConsumeOverMax: fmt(await open.consume('u', 5)),
+    openRemaining: await open.getRemaining('u'),
+    refundSwallowed: true,
+    resetThrew: false,
+    invalidConfig,
+    operations: [],
+  }
+  await open.refund('u', 1)
+  try {
+    await open.reset('u')
+  } catch {
+    out.resetThrew = true
+  }
+  out.operations = [...new Set(telemetry.map((t) => `${t.name}:${t.bond}:${t.operation}`))].sort()
+  srv.close()
+  await new Promise((r) => process.stdout.write(JSON.stringify(out), r))
+  process.exit(0)
+}
 const events = []
 try {
   limit.getProvider()

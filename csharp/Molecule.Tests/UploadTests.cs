@@ -10,15 +10,59 @@ public class UploadTests
 {
   static JsonNode? Node(object? value) => JsonSerializer.SerializeToNode(value, JsonSerializerOptions.Web);
   static void Match(JsonNode? expected, JsonNode? actual) => Assert.True(JsonNode.DeepEquals(expected, actual), $"expected {expected}, got {actual}");
+
+  private sealed class BlockingStream(byte[] initial) : Stream
+  {
+    private bool sent;
+    public override bool CanRead => true;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+    public override void Flush() { }
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+      if (!sent)
+      {
+        sent = true;
+        var n = Math.Min(initial.Length, buffer.Length);
+        initial.AsMemory(0, n).CopyTo(buffer);
+        return n;
+      }
+      await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+      return 0;
+    }
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+      ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+  }
+
   [Fact]
   public async Task PublishedStorageMultipartAndDownload()
   {
     var directory = Path.Combine(Path.GetTempPath(), "uploads-" + Guid.NewGuid());
     try
     {
-      var files = new FileUploads(directory);
+      var lifecycleBonds = new Bonds([]);
+      var lifecycle = new ProcessLifecycle(lifecycleBonds);
+      var lifecycleProvider = new LifecycleProvider(TimeProvider.System);
+      lifecycle.SetProvider(lifecycleProvider);
+      lifecycleProvider.MarkReady();
+
+      var files = new FileUploads(directory, lifecycle);
       Assert.Equal("*\n", await File.ReadAllTextAsync(Path.Combine(directory, ".gitignore")));
       await files.Ping();
+
+      await lifecycle.IsReady();
+      var readiness = await lifecycle.IsReady();
+      Assert.True(readiness.Ready);
+      var storageCheck = Assert.Single(readiness.Checks, c => c.Name == "storage");
+      Assert.True(storageCheck.Ok);
+      Assert.False(storageCheck.Critical);
+
       byte[] bytes = [0, 5, 170, 255, 42];
       var csharpId = await files.UploadAsync(new MemoryStream(bytes), "image/png");
       var data = JsonNode.Parse(await Published.Run("uploads.mjs", JsonSerializer.Serialize(new { directory, csharpId })))!;
@@ -40,7 +84,33 @@ public class UploadTests
           await Assert.ThrowsAsync<FileNotFoundException>(() => files.DeleteFileAsync(id));
         }
         else await files.DeleteFileAsync(id);
+        var streamEx = Assert.ThrowsAny<Exception>(() => files.GetFileStream(id));
+        Assert.Equal(entry["streamError"]!.ToString(), streamEx.Message);
       }
+
+      // AbortUpload throws UploadAbortedError and unlinks partial file
+      var pending = files.StartUpload(new BlockingStream("partial"u8.ToArray()), new UploadInfo("upload", "abort.bin", "application/octet-stream"));
+      await Task.Delay(25);
+      await ((IUploads)files).AbortUpload(pending.File.Id);
+      var abortEx = await Assert.ThrowsAsync<UploadAbortedError>(() => pending.UploadTask);
+      Assert.Equal(data["abortError"]!["name"]!.ToString(), abortEx.Name);
+      Assert.Equal(data["abortError"]!["message"]!.ToString(), abortEx.Message);
+      Assert.False(data["abortError"]!["leftOnDisk"]!.GetValue<bool>());
+      Assert.False(File.Exists(Path.Combine(directory, pending.File.Id)));
+      Assert.False(File.Exists(Path.Combine(directory, pending.File.Id + ".part")));
+
+      // Unwritable-dir actionable error naming FILE_UPLOAD_PATH
+      var blocker = Path.Combine(directory, "blocker-file");
+      await File.WriteAllTextAsync(blocker, "x");
+      var badPath = Path.Combine(blocker, "sub");
+      try
+      {
+        var dirEx = Assert.Throws<InvalidOperationException>(() => new FileUploads(badPath));
+        Assert.Equal(data["unwritableError"]!.ToString(), dirEx.Message);
+        Assert.Contains("FILE_UPLOAD_PATH", dirEx.Message);
+      }
+      finally { File.Delete(blocker); }
+
       if (!OperatingSystem.IsWindows())
       {
         var link = Guid.NewGuid().ToString();

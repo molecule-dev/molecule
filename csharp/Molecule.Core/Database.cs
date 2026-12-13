@@ -4,6 +4,9 @@ using System.Text.Json.Nodes;
 namespace Molecule.Core;
 
 public sealed record SqlResult(JsonArray Rows, long? RowCount, JsonArray? Fields = null);
+public sealed record SqlPoolStats(int Total, int Idle, int Waiting);
+public sealed record SqlCapability(string Support, string? Note = null);
+public sealed record SqlCompatibilityIssue(string Kind, string Feature, string Detail, string Statement, string? Source, string Message);
 public interface ISqlConnection : IAsyncDisposable
 {
   Task<SqlResult> Query(string text, params object?[] values);
@@ -20,6 +23,7 @@ public interface ISqlPool : IDatabaseProbe
   Task<ISqlConnection> Connect();
   Task<ISqlTransaction> Transaction() => throw new InvalidOperationException("withTransaction(): the bonded database has no interactive transactions (Cloudflare D1). Group the writes into one batch instead.");
   Task End();
+  SqlPoolStats? Stats() => null;
 }
 public sealed record MigrationOptions(string? Namespace = null, string[]? LegacyDirectories = null);
 public delegate Func<Task> MigratorFactory(string directory, MigrationOptions? options);

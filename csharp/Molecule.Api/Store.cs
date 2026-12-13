@@ -1,7 +1,11 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
 using Molecule.Core;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
 
 namespace Molecule.Api;
 
@@ -15,19 +19,41 @@ public sealed class Account
   public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
   public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
   public bool? TwoFactorEnabled { get; set; }
+  public bool? EmailVerified { get; set; }
+  public string? Avatar { get; set; }
+  public string? Bio { get; set; }
+  public string? OAuthData { get; set; }
   public OAuthIdentity? Identity { get; set; }
   public AccountPlan? Plan { get; set; }
-  public object Profile()
+  private static string Iso(DateTime value) =>
+    (value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : value.ToUniversalTime())
+      .ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+  public JsonObject Profile()
   {
-    var profile = BaseProfile();
-    if (Plan == null) return profile;
-    var fields = System.Text.Json.JsonSerializer.SerializeToNode(profile, System.Text.Json.JsonSerializerOptions.Web)!.AsObject();
-    fields["planKey"] = Plan.PlanKey;
-    if (Plan.PlanAutoRenews.HasValue) fields["planAutoRenews"] = Plan.PlanAutoRenews;
-    if (Plan.PlanExpiresAt != null) fields["planExpiresAt"] = Plan.PlanExpiresAt;
+    var fields = new JsonObject
+    {
+      ["id"] = Id.ToString(),
+      ["username"] = Username,
+      ["email"] = Email,
+      ["name"] = Name,
+      ["createdAt"] = Iso(CreatedAt),
+      ["updatedAt"] = Iso(UpdatedAt)
+    };
+    if (TwoFactorEnabled.HasValue) fields["twoFactorEnabled"] = TwoFactorEnabled.Value;
+    if (Identity != null) fields["oauthServer"] = Identity.Server;
+    var verified = EmailVerified ?? (Identity != null ? Identity.EmailVerified : (bool?)null);
+    if (verified.HasValue) fields["emailVerified"] = verified.Value;
+    var bio = Bio ?? Identity?.Bio;
+    if (bio != null) fields["bio"] = bio;
+    if (Avatar != null) fields["avatar"] = Avatar;
+    if (Plan != null)
+    {
+      fields["planKey"] = Plan.PlanKey;
+      if (Plan.PlanAutoRenews.HasValue) fields["planAutoRenews"] = Plan.PlanAutoRenews.Value;
+      if (Plan.PlanExpiresAt != null) fields["planExpiresAt"] = Plan.PlanExpiresAt;
+    }
     return fields;
   }
-  private object BaseProfile() => Identity != null ? new { Id, Username, Email, Name, CreatedAt, UpdatedAt, TwoFactorEnabled, oauthServer = Identity.Server, Identity.EmailVerified, Identity.Bio } : TwoFactorEnabled.HasValue ? new { Id, Username, Email, Name, CreatedAt, UpdatedAt, TwoFactorEnabled } : new { Id, Username, Email, Name, CreatedAt, UpdatedAt };
 }
 
 public sealed class Session
@@ -45,6 +71,43 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
   public DbSet<Comment> Comments => Set<Comment>();
   public DbSet<CommentNumber> CommentNumbers => Set<CommentNumber>();
   public DbSet<ResourceLink> ResourceLinks => Set<ResourceLink>();
+  internal static bool IsUniqueViolation(Exception error) => error switch
+  {
+    PostgresException { SqlState: "23505" } => true,
+    SqliteException { SqliteExtendedErrorCode: 2067 or 1555 } => true,
+    DbUpdateException { InnerException: { } inner } => IsUniqueViolation(inner),
+    _ => false
+  };
+  internal static bool IsTransientDbError(Exception error) => error switch
+  {
+    SqliteException { SqliteErrorCode: 5 or 6 } => true,
+    PostgresException { SqlState: "40001" or "40P01" } => true,
+    DbUpdateException { InnerException: { } inner } => IsTransientDbError(inner),
+    _ => false
+  };
+  private async Task EnsureAccounts()
+  {
+    if (Database.IsSqlite())
+    {
+      if (!await Database.SqlQueryRaw<int>("SELECT 1 AS \"Value\" FROM pragma_table_info('Accounts') WHERE name='EmailVerified'").AnyAsync())
+        await Database.ExecuteSqlRawAsync("ALTER TABLE \"Accounts\" ADD COLUMN \"EmailVerified\" INTEGER");
+      if (!await Database.SqlQueryRaw<int>("SELECT 1 AS \"Value\" FROM pragma_table_info('Accounts') WHERE name='Avatar'").AnyAsync())
+        await Database.ExecuteSqlRawAsync("ALTER TABLE \"Accounts\" ADD COLUMN \"Avatar\" TEXT");
+      if (!await Database.SqlQueryRaw<int>("SELECT 1 AS \"Value\" FROM pragma_table_info('Accounts') WHERE name='Bio'").AnyAsync())
+        await Database.ExecuteSqlRawAsync("ALTER TABLE \"Accounts\" ADD COLUMN \"Bio\" TEXT");
+      if (!await Database.SqlQueryRaw<int>("SELECT 1 AS \"Value\" FROM pragma_table_info('Accounts') WHERE name='OAuthData'").AnyAsync())
+        await Database.ExecuteSqlRawAsync("ALTER TABLE \"Accounts\" ADD COLUMN \"OAuthData\" TEXT");
+    }
+    else if (Database.IsNpgsql())
+    {
+      await Database.ExecuteSqlRawAsync("""
+        ALTER TABLE "Accounts" ADD COLUMN IF NOT EXISTS "EmailVerified" boolean;
+        ALTER TABLE "Accounts" ADD COLUMN IF NOT EXISTS "Avatar" text;
+        ALTER TABLE "Accounts" ADD COLUMN IF NOT EXISTS "Bio" text;
+        ALTER TABLE "Accounts" ADD COLUMN IF NOT EXISTS "OAuthData" text;
+        """);
+    }
+  }
   public async Task InitializeAsync(bool comments)
   {
     if (Database.IsNpgsql())
@@ -58,6 +121,7 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
       }
     }
     else if (await Database.EnsureCreatedAsync()) return;
+    await EnsureAccounts();
     await EnsureDevices();
     await EnsureChannels();
     await EnsureProjects();
@@ -71,14 +135,14 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
     // Projects scaffolded before numbering already have a Comments table.
     if (Database.IsSqlite())
       await Database.ExecuteSqlRawAsync("""
-        CREATE TABLE IF NOT EXISTS "CommentNumbers" ("Number" INTEGER PRIMARY KEY AUTOINCREMENT, "CommentId" TEXT NOT NULL UNIQUE);
+        CREATE TABLE IF NOT EXISTS "CommentNumbers" ("Number" INTEGER PRIMARY KEY AUTOINCREMENT, "CommentId" TEXT NOT NULL UNIQUE REFERENCES "Comments"("Id") ON DELETE CASCADE);
         INSERT INTO "CommentNumbers" ("CommentId") SELECT "Id" FROM "Comments"
           WHERE NOT EXISTS (SELECT 1 FROM "CommentNumbers" WHERE "CommentId"="Comments"."Id")
           ORDER BY "CreatedAt","Id" ON CONFLICT ("CommentId") DO NOTHING;
         """);
     else if (Database.IsNpgsql())
       await Database.ExecuteSqlRawAsync("""
-        CREATE TABLE IF NOT EXISTS "CommentNumbers" ("Number" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, "CommentId" uuid NOT NULL UNIQUE);
+        CREATE TABLE IF NOT EXISTS "CommentNumbers" ("Number" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, "CommentId" uuid NOT NULL UNIQUE REFERENCES "Comments"("Id") ON DELETE CASCADE);
         INSERT INTO "CommentNumbers" ("CommentId") SELECT "Id" FROM "Comments"
           WHERE NOT EXISTS (SELECT 1 FROM "CommentNumbers" WHERE "CommentId"="Comments"."Id")
           ORDER BY "CreatedAt","Id" ON CONFLICT ("CommentId") DO NOTHING;
@@ -90,7 +154,7 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
     builder.Entity<ProjectDocument>().HasOne<Account>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
     builder.Entity<ProjectDocument>().HasIndex(row => row.Slug).IsUnique();
     builder.Entity<ChannelSettings>().HasOne<Account>().WithOne().HasForeignKey<ChannelSettings>(row => row.Id).OnDelete(DeleteBehavior.Cascade);
-    builder.Entity<AccountDevice>().HasOne<Session>().WithOne().HasForeignKey<AccountDevice>(device => device.Id).OnDelete(DeleteBehavior.Cascade);
+    builder.Entity<AccountDevice>().HasOne<Account>().WithMany().HasForeignKey(device => device.UserId).OnDelete(DeleteBehavior.Cascade);
     builder.Entity<AccountDevice>().HasIndex(device => device.UserId);
     builder.Entity<AccountPlan>().HasKey(p => p.AccountId);
     builder.Entity<Account>().HasOne(a => a.Plan).WithOne().HasForeignKey<AccountPlan>(p => p.AccountId).OnDelete(DeleteBehavior.Cascade);
@@ -108,8 +172,10 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
     builder.Entity<Account>().Property(a => a.PasswordHash).IsConcurrencyToken();
     builder.Entity<Session>().HasIndex(s => s.Digest).IsUnique();
     builder.Entity<ResourceLink>().HasIndex(r => new { r.Kind, r.UserId, r.TargetType, r.TargetId, r.Subkey }).IsUnique();
+    builder.Entity<Comment>().HasOne<Comment>().WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.Cascade);
     builder.Entity<CommentNumber>().HasKey(n => n.Number);
     builder.Entity<CommentNumber>().HasIndex(n => n.CommentId).IsUnique();
+    builder.Entity<CommentNumber>().HasOne<Comment>().WithOne().HasForeignKey<CommentNumber>(n => n.CommentId).OnDelete(DeleteBehavior.Cascade);
   }
 }
 

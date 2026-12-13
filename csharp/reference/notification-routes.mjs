@@ -2,8 +2,10 @@ import { installStore } from './notification-store.mjs'
 import * as center from '@molecule/api-notification-center'
 import * as api from '@molecule/api-resource-notification'
 import * as preferences from '@molecule/api-notifications-preferences'
+import { setStore } from '@molecule/api-database'
+import { setProvider as setI18n, simpleProvider, addTranslations } from '@molecule/api-i18n'
 import { readFileSync } from 'node:fs'
-const { userId, items } = JSON.parse(readFileSync(0, 'utf8'))
+const { userId, otherId, items } = JSON.parse(readFileSync(0, 'utf8'))
 installStore(
   items.map((x) => x.id),
   new Map(items.map((x) => [x.id, x.createdAt])),
@@ -51,6 +53,7 @@ await run(api, 'updatePreferences', { push: false, email: true, sms: true })
 await run(api, 'getPreferences')
 await run(preferences, 'getPreferences')
 for (const patch of [
+  {},
   [],
   false,
   null,
@@ -66,8 +69,70 @@ for (const patch of [
   await run(preferences, 'updatePreferences', patch)
   await run(preferences, 'getPreferences')
 }
+if (otherId) {
+  await run(preferences, 'getPreferences', {}, {}, 'other')
+  await run(preferences, 'updatePreferences', { a: { email: false } }, {}, 'other')
+  await run(preferences, 'getPreferences', {}, {}, 'other')
+  await run(preferences, 'getPreferences', {}, {}, userId)
+}
 const enabled = []
 for (const type of ['a', 'b', 'missing'])
   for (const channel of ['email', 'push', 'inApp', 'sms'])
     enabled.push([type, channel, await preferences.isEnabled(userId, type, channel)])
-console.log(JSON.stringify({ rows, enabled }))
+const failures = []
+setStore({
+  findOne: () => {
+    throw new Error('db down')
+  },
+  create: () => {
+    throw new Error('db down')
+  },
+  updateMany: () => {
+    throw new Error('db down')
+  },
+})
+for (const handler of ['getPreferences', 'updatePreferences']) {
+  const row = { handler, status: 200 }
+  const res = {
+    locals: { session: { userId } },
+    status(n) {
+      row.status = n
+      return this
+    },
+    json(value) {
+      row.body = structuredClone(value)
+    },
+    end() {},
+  }
+  await preferences.requestHandlerMap[handler](
+    { params: {}, body: handler === 'updatePreferences' ? { a: { email: false } } : {}, query: {} },
+    res,
+  )
+  failures.push(row)
+}
+setI18n(simpleProvider)
+addTranslations('en', {
+  'notificationsPreferences.error.validationFailed': 'Custom invalid payload',
+  'resource.error.unauthorized': 'Custom unauthorized',
+})
+const translated = []
+for (const [handler, who, body] of [
+  ['getPreferences', null, {}],
+  ['updatePreferences', userId, []],
+]) {
+  const row = { handler, status: 200 }
+  const res = {
+    locals: { session: who ? { userId: who } : undefined },
+    status(n) {
+      row.status = n
+      return this
+    },
+    json(value) {
+      row.body = structuredClone(value)
+    },
+    end() {},
+  }
+  await preferences.requestHandlerMap[handler]({ params: {}, body, query: {} }, res)
+  translated.push(row)
+}
+console.log(JSON.stringify({ rows, enabled, failures, translated }))

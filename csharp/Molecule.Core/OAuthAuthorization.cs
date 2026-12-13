@@ -27,11 +27,15 @@ public sealed class OAuthAuthorization(string name, IConfiguration config) : IOA
     if (config[prefix + "CLIENT_ID"] is not { Length: > 0 } clientId) return null;
     if (string.IsNullOrWhiteSpace(state)) throw new ArgumentException("OAuth state is required");
     var (endpoint, scope) = Providers[name];
-    if (name == "microsoft") endpoint = endpoint.Replace("{tenant}", Uri.EscapeDataString(config[prefix + "TENANT_ID"] is { Length: > 0 } tenant ? tenant : "common"));
+    if (name == "microsoft") endpoint = endpoint.Replace("{tenant}", NativeHttpProvider.Encode(config[prefix + "TENANT_ID"] is { Length: > 0 } tenant ? tenant : "common"));
     else if (name == "apple") { if (string.IsNullOrEmpty(redirectUri)) redirectUri = config["APP_ORIGIN"]; }
     else if (config[prefix + "AUTHORIZE_URL"] is { Length: > 0 } custom) endpoint = custom;
-    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || uri.UserInfo.Length != 0)
-      throw new ArgumentException(name == "github" && uri?.UserInfo.Length > 0 ? "OAuth authorize endpoint cannot include credentials" : name == "github" && uri == null ? "Invalid URL" : "OAuth authorize endpoint requires HTTP or HTTPS");
+    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri))
+      throw new ArgumentException(name == "github" ? "Invalid URL" : "OAuth authorize endpoint requires HTTP or HTTPS");
+    if (uri.Scheme is not ("http" or "https"))
+      throw new ArgumentException("OAuth authorize endpoint requires HTTP or HTTPS");
+    if (uri.UserInfo.Length != 0)
+      throw new ArgumentException(name == "github" ? "OAuth authorize endpoint cannot include credentials" : "OAuth authorize endpoint requires HTTP or HTTPS");
     Dictionary<string, string> fields = [];
     if (name is "linkedin" or "twitter") fields["response_type"] = "code";
     fields["client_id"] = clientId;

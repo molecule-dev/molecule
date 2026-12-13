@@ -6,6 +6,11 @@ public enum Severity { Trace, Debug, Info, Warn, Error, Silent }
 public interface ILogSink
 {
   void Write(Severity level, params object?[] args);
+  void Trace(params object?[] args) => Write(Severity.Trace, args);
+  void Debug(params object?[] args) => Write(Severity.Debug, args);
+  void Info(params object?[] args) => Write(Severity.Info, args);
+  void Warn(params object?[] args) => Write(Severity.Warn, args);
+  void Error(params object?[] args) => Write(Severity.Error, args);
 }
 public sealed class ConsoleLogger(Action<Severity, object?[]>? output = null) : ILogSink
 {
@@ -65,7 +70,7 @@ public sealed partial class Bonds
     public void Write(Severity level, params object?[] args)
     {
       if (registry.Get<ILogSink>("logger") is { } provider) provider.Write(level, args);
-      else if (level >= MoleculeLogger.ReadLevel(environment)) fallback.Write(level, args);
+      else if (level != Severity.Silent && level >= MoleculeLogger.ReadLevel(environment)) fallback.Write(level, args);
     }
   }
   public ILogSink GetLogger(ILogSink? fallback = null, Func<string?>? environment = null) => new ForwardLog(this, fallback ?? new ConsoleLogger(), environment);

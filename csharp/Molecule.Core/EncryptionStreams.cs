@@ -8,8 +8,16 @@ namespace Molecule.Core;
 public sealed class AesEncryption(string key, int keyVersion = 1, IEnumerable<(int Version, string Key)>? priorKeys = null, int streamChunkBytes = 1024 * 1024)
   : AesKeyRing(key, keyVersion, priorKeys, false), IStreamingEncryptionProvider
 {
+  public static AesEncryption FromEnvironment(Func<string, string?>? env = null)
+  {
+    var key = (env ?? Environment.GetEnvironmentVariable)("ENCRYPTION_KEY");
+    if (string.IsNullOrEmpty(key))
+      throw new InvalidOperationException("ENCRYPTION_KEY environment variable is required for AES encryption provider");
+    return new(key);
+  }
   public int[] PruneKeyVersions(IEnumerable<int>? keep = null) => Prune(keep);
   public Stream EncryptStream(Stream destination, string? context = null) => EncryptStream(destination, context, streamChunkBytes);
+  public Stream EncryptStream(Stream destination, string? context, int? chunkBytes) => EncryptStream(destination, context, chunkBytes ?? streamChunkBytes);
   public Stream EncryptStream(Stream destination, string? context, int chunkBytes)
   {
     var (version, active) = Active();

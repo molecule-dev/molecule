@@ -7,10 +7,11 @@ namespace Molecule.Api;
 
 public interface IRealtimeTransport : IRealtime
 {
-  Task Accept(HttpContext http, int maxFrameBytes = 1048576);
+  Task Accept(HttpContext http, int? maxFrameBytes = null);
 }
-public sealed class WebSocketRealtime(TimeProvider? time = null) : IRealtimeTransport, IGuardedJoins, IAsyncDisposable
+public sealed class WebSocketRealtime(TimeProvider? time = null, int maxFrameBytes = 1048576) : IRealtimeTransport, IGuardedJoins, IAsyncDisposable
 {
+  public int MaxFrameBytes => maxFrameBytes;
   sealed class Peer(WebSocket socket, JsonObject auth, JsonObject headers)
   {
     public readonly string Id = Guid.NewGuid().ToString();
@@ -18,10 +19,10 @@ public sealed class WebSocketRealtime(TimeProvider? time = null) : IRealtimeTran
     public readonly JsonObject Headers = headers;
     public readonly WebSocket Socket = socket;
     public readonly HashSet<string> Joined = [];
-    public readonly Channel<byte[]> Frames = Channel.CreateBounded<byte[]>(64);
+    public readonly Channel<byte[]> Frames = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
     public void Send(string name, object? data)
     {
-      if (!Frames.Writer.TryWrite(JsonSerializer.SerializeToUtf8Bytes(new { @event = name, data }))) Frames.Writer.TryComplete();
+      Frames.Writer.TryWrite(JsonSerializer.SerializeToUtf8Bytes(new { @event = name, data }));
     }
   }
   sealed class State(string id, string name, RoomOptions options)
@@ -158,7 +159,12 @@ public sealed class WebSocketRealtime(TimeProvider? time = null) : IRealtimeTran
         if (!string.IsNullOrEmpty(room)) lock (gate) Leave(peer, room, true);
         return;
       case "molecule:room-send":
-        if (!string.IsNullOrEmpty(room) && Field(data, "event") is { Length: > 0 } action && peer.Joined.Contains(room)) messages?.Invoke(room, peer.Id, action, data!["data"]);
+        if (!string.IsNullOrEmpty(room) && Field(data, "event") is { Length: > 0 } action)
+        {
+          bool member;
+          lock (gate) member = peer.Joined.Contains(room);
+          if (member) messages?.Invoke(room, peer.Id, action, data!["data"]);
+        }
         return;
     }
     if (name.StartsWith("molecule:", StringComparison.Ordinal)) return;
@@ -167,8 +173,9 @@ public sealed class WebSocketRealtime(TimeProvider? time = null) : IRealtimeTran
     lock (gate) targets = rooms.Where(pair => pair.Value.Members.ContainsKey(peer.Id)).Select(p => p.Key).Concat(peer.Joined).ToArray();
     foreach (var key in targets) if (string.IsNullOrEmpty(filter) || key == filter) messages?.Invoke(key, peer.Id, name, frame["data"]);
   }
-  public async Task Accept(HttpContext http, int maxFrameBytes = 1048576)
+  public async Task Accept(HttpContext http, int? maxFrameBytes = null)
   {
+    var limit = maxFrameBytes ?? MaxFrameBytes;
     var auth = new JsonObject();
     foreach (var pair in http.Request.Query) auth[pair.Key] = pair.Value.LastOrDefault();
     var headers = new JsonObject();
@@ -200,7 +207,7 @@ public sealed class WebSocketRealtime(TimeProvider? time = null) : IRealtimeTran
       {
         var message = await socket.ReceiveAsync(buffer, token);
         if (message.MessageType == WebSocketMessageType.Close) break;
-        if (payload.Length + message.Count > maxFrameBytes)
+        if (payload.Length + message.Count > limit)
         {
           await socket.CloseOutputAsync(WebSocketCloseStatus.MessageTooBig, null, token); break;
         }

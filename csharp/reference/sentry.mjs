@@ -1,4 +1,8 @@
 import { registerHooks } from 'node:module'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
+
 const calls = []
 globalThis.sentryCalls = calls
 const mock = `
@@ -15,7 +19,7 @@ registerHooks({
 delete process.env.SENTRY_DSN
 process.env.SENTRY_ENVIRONMENT = 'unit'
 process.env.SENTRY_TRACES_SAMPLE_RATE = '.125'
-const { provider: p } = await import('@molecule/api-error-tracking-sentry')
+const { provider: p, sentrySecretDefinitions } = await import('@molecule/api-error-tracking-sentry')
 const disabled = [
   p.captureMessage('ignored'),
   p.captureException('ignored'),
@@ -52,4 +56,53 @@ for (const context of contexts) {
   p.captureException('boom', context)
 }
 await p.flush(5000)
-console.log(JSON.stringify({ calls, disabled, contexts, user }))
+
+// Clearing SENTRY_DSN after initialization returns to no-op mode
+delete process.env.SENTRY_DSN
+const afterClear = [
+  p.captureMessage('noop-after-clear') ?? null,
+  p.captureException(new Error('noop')) ?? null,
+]
+
+// Fresh process: SENTRY_ENVIRONMENT fallback to NODE_ENV + invalid SENTRY_TRACES_SAMPLE_RATE warning
+const refDir = path.dirname(fileURLToPath(import.meta.url))
+const fallbackProbe = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `
+import { registerHooks } from 'node:module'
+import { bond } from '@molecule/api-bond'
+const initCalls = []
+const warns = []
+globalThis.__initCalls = initCalls
+registerHooks({
+  resolve(spec, ctx, next) {
+    if (spec === '@sentry/node') {
+      return {
+        url: 'data:text/javascript,' + encodeURIComponent(
+          'export const init=(o)=>{globalThis.__initCalls.push(o)};export const captureMessage=()=>"id1";export const captureException=()=>"id2";export const setUser=()=>{};export const flush=async()=>true;'
+        ),
+        shortCircuit: true,
+      }
+    }
+    return next(spec, ctx)
+  },
+})
+bond('logger', { trace(){}, debug(){}, info(){}, warn(...a){ warns.push(a.join(' ')) }, error(){} })
+process.env.SENTRY_DSN = 'https://public@example.invalid/2'
+process.env.SENTRY_ENVIRONMENT = ''
+process.env.NODE_ENV = 'staging'
+process.env.SENTRY_TRACES_SAMPLE_RATE = '1.5'
+const { provider } = await import('@molecule/api-error-tracking-sentry')
+provider.captureMessage('probe')
+console.log(JSON.stringify({ init: initCalls[0], warns }))
+`,
+    ],
+    { cwd: refDir, encoding: 'utf8' },
+  ),
+)
+
+console.log(JSON.stringify({ calls, disabled, contexts, user, afterClear, fallbackProbe, secrets: sentrySecretDefinitions }))

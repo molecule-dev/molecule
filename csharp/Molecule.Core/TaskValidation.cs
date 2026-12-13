@@ -47,8 +47,8 @@ public sealed class TaskValidation
   {
     if (!data.TryGetPropertyValue(key, out var node)) return;
     if (!coerce && !Field(data, key, "number")) return;
-    string value = node?.ToString().Trim() ?? "";
-    if (!double.TryParse(coerce && value == "" ? "0" : value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number)) { Type(key, "number", "NaN"); return; }
+    var number = coerce ? ValidationMiddleware.Number(node) : node!.GetValue<double>();
+    if (!double.IsFinite(number)) { Type(key, "number", number.ToString(CultureInfo.InvariantCulture)); return; }
     if (number != Math.Truncate(number)) { Type(key, "int", "number"); return; }
     if (number < min) Fail(key, "too_small", $"Too small: expected number to be >={min}");
     else if (number > (max ?? int.MaxValue)) Fail(key, "too_big", $"Too big: expected number to be <={max ?? int.MaxValue}");
@@ -57,17 +57,26 @@ public sealed class TaskValidation
   public JsonObject Query(JsonObject data)
   {
     Id(data, "parent_id");
-    if (data["completed"] is { } value)
+    if (data.TryGetPropertyValue("completed", out var value))
     {
-      switch (value.ToString().ToLowerInvariant())
+      if (value?.GetValueKind() is JsonValueKind.True or JsonValueKind.False) { }
+      else if (value?.GetValueKind() == JsonValueKind.String)
       {
-        case "true" or "1" or "yes" or "on" or "y" or "enabled": data["completed"] = true; break;
-        case "false" or "0" or "no" or "off" or "n" or "disabled": data["completed"] = false; break;
-        default: Fail("completed", "invalid_union", "Invalid input"); break;
+        switch (value.ToString().ToLowerInvariant())
+        {
+          case "true" or "1" or "yes" or "on" or "y" or "enabled": data["completed"] = true; break;
+          case "false" or "0" or "no" or "off" or "n" or "disabled": data["completed"] = false; break;
+          default: Fail("completed", "invalid_union", "Invalid input"); break;
+        }
       }
+      else Fail("completed", "invalid_union", "Invalid input");
     }
     Date(data, false);
-    if (data["filter"]?.ToString() is not (null or "today" or "upcoming")) Fail("filter", "invalid_value", "Invalid option: expected one of \"today\"|\"upcoming\"");
+    if (data.TryGetPropertyValue("filter", out var filterNode))
+    {
+      if (filterNode?.GetValueKind() != JsonValueKind.String || filterNode.ToString() is not ("today" or "upcoming"))
+        Fail("filter", "invalid_value", "Invalid option: expected one of \"today\"|\"upcoming\"");
+    }
     Number(data, "limit", 1, 500, true);
     Number(data, "offset", 0, null, true);
     return Result(data);

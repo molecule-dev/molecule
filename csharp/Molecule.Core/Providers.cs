@@ -40,16 +40,21 @@ public interface IAnalytics : IAnalyticsEvents
   Task Group(string groupId, IReadOnlyDictionary<string, object>? traits = null) => Task.FromException(new InvalidOperationException("Analytics provider does not support group()."));
   Task Reset() => Task.CompletedTask;
   Task Flush() => Task.CompletedTask;
-  Task TrackAsync(string name, string userId, IReadOnlyDictionary<string, object> properties, CancellationToken cancel = default);
+  Task TrackAsync(string name, string userId, IReadOnlyDictionary<string, object> properties, CancellationToken cancel = default) =>
+    Track(new AnalyticsEvent(name, properties, UserId: userId));
 }
 public interface ISecrets
 {
+  string Name => "secrets";
   async Task<Dictionary<string, string?>> GetManyAsync(string[] keys, CancellationToken cancel = default)
   {
     Dictionary<string, string?> result = [];
     foreach (var key in keys) result[key] = await GetAsync(key, cancel);
     return result;
   }
+  Task SetAsync(string key, string value, CancellationToken cancel = default) => Task.FromException(new NotSupportedException("Secrets provider does not support set()."));
+  Task DeleteAsync(string key, CancellationToken cancel = default) => Task.FromException(new NotSupportedException("Secrets provider does not support delete()."));
+  Task<bool> IsAvailable(CancellationToken cancel = default) => Task.FromResult(true);
   async Task SyncToEnv(string[] keys, CancellationToken cancel = default)
   {
     foreach (var (key, value) in await GetManyAsync(keys, cancel))
@@ -95,4 +100,6 @@ public interface IUploads
   Task<string> UploadAsync(Stream stream, UploadInfo info, bool allowActiveTypes = false, CancellationToken cancel = default) => UploadAsync(stream, info.MimeType, allowActiveTypes, cancel);
   Task<bool> GetFileAsync(string id, Stream destination, CancellationToken cancel = default);
   Task DeleteFileAsync(string id, CancellationToken cancel = default);
+  Task AbortUpload(string id, CancellationToken cancel = default) =>
+    this is IUploadAbortById abortable ? abortable.AbortUpload(id) : Task.CompletedTask;
 }

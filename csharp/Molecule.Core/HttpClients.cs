@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -20,7 +21,23 @@ public sealed class FetchClient(IHttpClientFactory factory) : IHttpProvider
     JsonObject => "[object Object]",
     _ => n.GetValueKind() == JsonValueKind.String ? n.ToString() : n.ToJsonString()
   };
-  internal static async Task<HttpResult> Send(IHttpClientFactory factory, string url, JsonObject options, JsonObject? axiosDefaults, CancellationToken cancel)
+  static string? NetworkErrorCode(HttpRequestException e) => (e.InnerException as SocketException)?.SocketErrorCode switch
+  {
+    SocketError.ConnectionRefused => "ECONNREFUSED",
+    SocketError.HostNotFound or SocketError.TryAgain => "ENOTFOUND",
+    SocketError.TimedOut => "ETIMEDOUT",
+    SocketError.ConnectionReset => "ECONNRESET",
+    SocketError.ConnectionAborted => "ECONNABORTED",
+    SocketError.NetworkUnreachable => "ENETUNREACH",
+    SocketError.HostUnreachable => "EHOSTUNREACH",
+    _ => e.HttpRequestError switch
+    {
+      HttpRequestError.NameResolutionError => "ENOTFOUND",
+      HttpRequestError.ConnectionError => "ECONNREFUSED",
+      _ => null
+    }
+  };
+  internal static async Task<HttpResult> Send(IHttpClientFactory factory, string url, JsonObject options, JsonObject? axiosDefaults, CancellationToken cancel, CookieContainer? cookies = null)
   {
     bool axios = axiosDefaults != null;
     string method = options["method"]?.ToString() ?? "GET";
@@ -34,7 +51,10 @@ public sealed class FetchClient(IHttpClientFactory factory) : IHttpProvider
     }
     var info = RequestInfo.From(axios ? url : full, options);
     string? redirect = options["redirect"]?.ToString();
-    using var client = factory.CreateClient(redirect is "manual" or "error" ? "molecule-http-manual" : "molecule-http");
+    bool includeCookies = axios && (options["credentials"]?.ToString() ?? axiosDefaults?["credentials"]?.ToString()) == "include";
+    using var client = includeCookies
+      ? new HttpClient(new HttpClientHandler { UseCookies = true, CookieContainer = cookies ?? new CookieContainer(), AllowAutoRedirect = redirect is not ("manual" or "error") }, disposeHandler: true)
+      : factory.CreateClient(redirect is "manual" or "error" ? "molecule-http-manual" : "molecule-http");
     client.Timeout = Timeout.InfiniteTimeSpan;
     var target = new Uri(full, UriKind.Absolute);
     // Keep the URLSearchParams escaping on the wire. Canonicalize the caller's URL first.
@@ -49,11 +69,21 @@ public sealed class FetchClient(IHttpClientFactory factory) : IHttpProvider
     foreach (var map in new[] { axiosDefaults?["headers"], options["headers"] }.OfType<JsonObject>()) foreach (var (key, value) in map) headers[key] = Text(value);
     if (options.TryGetPropertyValue("body", out var body))
     {
-      if (!axios && method is "GET" or "HEAD") throw new InvalidOperationException("Request with GET/HEAD method cannot have body.");
-      var json = body?.GetValueKind() != JsonValueKind.String;
-      var text = json ? body?.ToJsonString(new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) ?? "null" : body!.ToString();
-      req.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(text));
-      headers.TryAdd("Content-Type", json ? "application/json" : "application/x-www-form-urlencoded");
+      if (!axios && (method.Equals("GET", StringComparison.OrdinalIgnoreCase) || method.Equals("HEAD", StringComparison.OrdinalIgnoreCase)))
+        throw new InvalidOperationException("Request with GET/HEAD method cannot have body.");
+      bool explicitJson = headers.TryGetValue("Content-Type", out var ct) && ct.Contains("application/json", StringComparison.OrdinalIgnoreCase);
+      if (axios && !explicitJson && (body == null || body.GetValueKind() == JsonValueKind.False || (body.GetValueKind() == JsonValueKind.String && body.ToString() == "")))
+      {
+        req.Content = new ByteArrayContent([]);
+        headers.TryAdd("Content-Type", "application/x-www-form-urlencoded");
+      }
+      else
+      {
+        var json = body?.GetValueKind() != JsonValueKind.String;
+        var text = json ? body?.ToJsonString(new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) ?? "null" : body!.ToString();
+        req.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(text));
+        headers.TryAdd("Content-Type", json ? "application/json" : "application/x-www-form-urlencoded");
+      }
     }
     foreach (var (key, value) in headers)
     {
@@ -70,9 +100,9 @@ public sealed class FetchClient(IHttpClientFactory factory) : IHttpProvider
       var status = (int)response.StatusCode;
       if (!axios && redirect == "error" && status is 301 or 302 or 303 or 307 or 308) throw new HttpRequestException("fetch failed");
       var bytes = await response.Content.ReadAsByteArrayAsync(source.Token);
-      var responseType = options["responseType"]?.ToString() ?? "json";
+      var responseType = options["responseType"]?.ToString() ?? axiosDefaults?["responseType"]?.ToString() ?? "json";
       JsonNode? data;
-      if (responseType == "arraybuffer" || !axios && responseType == "blob") data = JsonValue.Create(bytes);
+      if (responseType is "arraybuffer" or "blob") data = JsonValue.Create(bytes);
       else
       {
         var content = Encoding.UTF8.GetString(bytes).TrimStart('\ufeff');
@@ -80,7 +110,7 @@ public sealed class FetchClient(IHttpClientFactory factory) : IHttpProvider
         else
         {
           try { data = content.Length == 0 ? null : JsonNode.Parse(content); }
-          catch (JsonException) when (axios && options["responseType"] == null) { data = content; }
+          catch (JsonException) when (axios) { data = content; }
         }
       }
       var fields = response.Headers.Concat(response.Content.Headers).ToDictionary(p => p.Key.ToLowerInvariant(), p => string.Join(", ", p.Value));
@@ -100,7 +130,8 @@ public sealed class FetchClient(IHttpClientFactory factory) : IHttpProvider
     }
     catch (HttpRequestException e) when (axios)
     {
-      throw new HttpFailure(e.Message, AxiosClient.SanitizeRequestOptions(info));
+      var code = NetworkErrorCode(e);
+      throw new HttpFailure(e.Message, AxiosClient.SanitizeRequestOptions(info), timeout: code == "ETIMEDOUT", code: code);
     }
   }
 }
@@ -108,6 +139,7 @@ public sealed class FetchClient(IHttpClientFactory factory) : IHttpProvider
 public sealed class AxiosClient(IHttpClientFactory factory, JsonObject? defaults = null) : IHttpProvider
 {
   readonly object gate = new();
+  readonly CookieContainer cookies = new();
   readonly List<Func<JsonObject, Task<JsonObject>>> requests = [];
   readonly List<Func<HttpResult, Task<HttpResult>>> responses = [];
   readonly List<Func<HttpFailure, Task<HttpFailure>>> errors = [];
@@ -126,6 +158,7 @@ public sealed class AxiosClient(IHttpClientFactory factory, JsonObject? defaults
     foreach (var (key, value) in options) copy[key] = value?.DeepClone();
     return new(factory, copy);
   }
+  IHttpProvider IHttpProvider.Create(JsonObject defaults) => Create(defaults);
   public static RequestInfo SanitizeRequestOptions(RequestInfo request)
   {
     var options = JsonSerializer.SerializeToNode(request, JsonSerializerOptions.Web)!.AsObject();
@@ -140,7 +173,7 @@ public sealed class AxiosClient(IHttpClientFactory factory, JsonObject? defaults
     foreach (var handler in Snapshot(requests)) current = await handler(current);
     try
     {
-      var result = await FetchClient.Send(factory, current["url"]!.ToString(), current, defaults ?? new(), cancel);
+      var result = await FetchClient.Send(factory, current["url"]!.ToString(), current, defaults ?? new(), cancel, cookies);
       foreach (var handler in Snapshot(responses)) result = await handler(result);
       return result;
     }

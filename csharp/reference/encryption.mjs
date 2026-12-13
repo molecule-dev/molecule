@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { Readable } from 'node:stream'
 import { buffer } from 'node:stream/consumers'
-import { createProvider as aes } from '@molecule/api-encryption-aes'
+import { createProvider as aes, provider as defaultAesProvider, encryptionAesSecretDefinitions } from '@molecule/api-encryption-aes'
 import { createProvider as web } from '@molecule/api-encryption-webcrypto'
 
 const { key, other, context, strings, frames } = JSON.parse(readFileSync(0, 'utf8'))
@@ -75,6 +75,11 @@ const flip = (i) => {
   x[i] ^= 1
   return x
 }
+// Swap chunk 0 (bytes 54..54+4112) and chunk 1 (bytes 54+4112..54+8224)
+const swapped = Buffer.from(sample)
+sample.copy(swapped, 54, 54 + 4112, 54 + 8224)
+sample.copy(swapped, 54 + 4112, 54, 54 + 4112)
+
 result.failures = []
 for (const data of [
   flip(0),
@@ -87,10 +92,61 @@ for (const data of [
   sample.subarray(0, 19),
   sample.subarray(0, 54),
   sample.subarray(0, 54 + 4112),
+  swapped,
 ]) {
   result.failures.push({
     data: data.toString('base64'),
     failure: await error(() => run(data, bond.decryptStream({ context }))),
   })
 }
+
+// Extended AES edge cases
+delete process.env.ENCRYPTION_KEY
+const missingEnvError = await error(() => defaultAesProvider.encrypt('hello'))
+const aesEdgeErrors = await Promise.all(
+  [
+    () => aes({ key, keyVersion: -1 }),
+    () => aes({ key, priorKeys: [{ version: -1, key: other }] }),
+    () => aes({ key, priorKeys: [{ version: 65536, key: other }] }),
+    () => bond.rotateKey(key, 'not-hex'),
+    () => bond.rotateKey('not-hex', other),
+    () => bond.encryptStream({ chunkBytes: 4095 }),
+    () => bond.encryptStream({ chunkBytes: 16777217 }),
+  ].map(error),
+)
+const multibyteVerify = await bond.verify('hello', 'é'.repeat(64))
+
+// Per-call chunkBytes + null/undefined context stream + stream across rotateKey/priorKeys/pruneKeyVersions
+const nullCtxPlain = Buffer.from('null-context-stream-payload-0123456789')
+const nullCtxEncrypted = await run(nullCtxPlain, bond.encryptStream({ chunkBytes: 8192 }))
+const nullCtxDecrypted = await run(nullCtxEncrypted, bond.decryptStream())
+
+const rotateBond = aes({ key, keyVersion: 1, priorKeys: [{ version: 0, key: other }], streamChunkBytes: 4096 })
+const preRotateStream = await run(Buffer.from('before-rotation'), rotateBond.encryptStream({ context }))
+const priorBond = aes({ key: other, keyVersion: 0, streamChunkBytes: 4096 })
+const priorStream = await run(Buffer.from('from-prior-key'), priorBond.encryptStream({ context }))
+const thirdKey = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+await rotateBond.rotateKey(key, thirdKey)
+const postRotateStream = await run(Buffer.from('after-rotation'), rotateBond.encryptStream({ context }))
+const streamAfterRotate = {
+  prior: (await run(priorStream, rotateBond.decryptStream({ context }))).toString('utf8'),
+  pre: (await run(preRotateStream, rotateBond.decryptStream({ context }))).toString('utf8'),
+  post: (await run(postRotateStream, rotateBond.decryptStream({ context }))).toString('utf8'),
+}
+const prunedVersions = rotateBond.pruneKeyVersions([1])
+const prunedPriorError = await error(() => run(priorStream, rotateBond.decryptStream({ context })))
+
+result.aesExtended = {
+  missingEnvError,
+  secrets: encryptionAesSecretDefinitions,
+  errors: aesEdgeErrors,
+  multibyteVerify,
+  nullCtxEncrypted: nullCtxEncrypted.toString('base64'),
+  nullCtxDecrypted: nullCtxDecrypted.toString('utf8'),
+  nullCtxChunkSize: nullCtxEncrypted.readUInt32BE(10),
+  streamAfterRotate,
+  prunedVersions,
+  prunedPriorError,
+}
+
 console.log(JSON.stringify(result))

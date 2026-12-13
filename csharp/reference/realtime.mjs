@@ -4,7 +4,124 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { WebSocket } from 'ws'
-const endpoint = readFileSync(0, 'utf8')
+const rawInput = readFileSync(0, 'utf8')
+if (rawInput.startsWith('{')) {
+  const { mode } = JSON.parse(rawInput)
+  if (mode === 'extended') {
+    const server = createServer()
+    const provider = createProvider({ httpServer: server, serverOptions: { maxPayload: 256 } })
+    const connections = []
+    const disconnections = []
+    const receivedMessages = []
+    const managed = await provider.createRoom('managed', { persistent: true })
+    let firstClientId
+    let resolveFirstConn
+    const firstConn = new Promise((r) => (resolveFirstConn = r))
+    provider.onConnection((clientId, meta) => {
+      connections.push({ hasRemoteAddress: typeof meta?.remoteAddress === 'string' && meta.remoteAddress.length > 0 })
+      if (!firstClientId) {
+        firstClientId = clientId
+        resolveFirstConn(clientId)
+      }
+    })
+    const disconnectResolvers = []
+    provider.onDisconnection((_clientId, reason) => {
+      disconnections.push(reason)
+      disconnectResolvers.shift()?.(reason)
+    })
+    provider.onMessage((roomId, _clientId, name, data) => {
+      receivedMessages.push({ roomId, name, data })
+      if (name === 'chat') void provider.broadcast(roomId, 'chat', data)
+    })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const url = 'ws://127.0.0.1:' + server.address().port
+    const nextDisconnect = () =>
+      disconnections.length > 0
+        ? Promise.resolve(disconnections.shift())
+        : new Promise((r) => disconnectResolvers.push(r))
+    const openWs = async () => {
+      const ws = new WebSocket(url)
+      const queue = []
+      const waiters = []
+      ws.on('message', (raw) => {
+        const frame = JSON.parse(raw.toString())
+        if (waiters.length) waiters.shift()(frame)
+        else queue.push(frame)
+      })
+      await once(ws, 'open')
+      return {
+        ws,
+        read: () =>
+          queue.length
+            ? Promise.resolve(queue.shift())
+            : new Promise((resolve, reject) => {
+                const t = setTimeout(() => reject(new Error('read timed out')), 5000)
+                waiters.push((f) => {
+                  clearTimeout(t)
+                  resolve(f)
+                })
+              }),
+      }
+    }
+    try {
+      const c1 = await openWs()
+      const c1Id = await firstConn
+      await provider.joinRoom(managed.id, c1Id)
+      c1.ws.send(JSON.stringify({ event: 'molecule:join', data: { room: 'proto' } }))
+      const joinedFrame = await c1.read()
+      const presenceFrame = await c1.read()
+      const protoPresence = (await provider.getPresence('proto')).length
+      const combinedRooms = (await provider.getRooms()).map((r) => ({ id: r.id, name: r.name, count: r.clients.length }))
+      c1.ws.send(JSON.stringify({ event: 'molecule:leave', data: { room: 'never-joined' } }))
+      const idempotentLeft = await c1.read()
+      c1.ws.send(JSON.stringify({ event: 'molecule:future', data: { room: 'proto' } }))
+      c1.ws.send(JSON.stringify({ event: 'chat', room: 123, data: 'ignored' }))
+      c1.ws.send(JSON.stringify({ data: 'omitted-event' }))
+      c1.ws.send(JSON.stringify({ event: 'chat', room: managed.id, data: 'managed-only' }))
+      const chatReply = await c1.read()
+      for (let i = 0; i < 80; i++) await provider.broadcast(managed.id, 'burst', i)
+      const burstValues = []
+      for (let i = 0; i < 80; i++) {
+        const f = await c1.read()
+        burstValues.push(f.data)
+      }
+      const waitD1 = new Promise((r) => disconnectResolvers.push(r))
+      c1.ws.close(1000)
+      const d1 = await waitD1
+
+      const c2 = await openWs()
+      const waitD2 = new Promise((r) => disconnectResolvers.push(r))
+      const waitClientClose = once(c2.ws, 'close')
+      c2.ws.send(JSON.stringify({ event: 'big', data: 'x'.repeat(400) }))
+      const [clientCloseCode] = await waitClientClose
+      const d2 = await waitD2
+
+      console.log(
+        JSON.stringify({
+          connections,
+          joinedEvent: joinedFrame.event,
+          presenceRoom: presenceFrame.data.room,
+          protoPresence,
+          combinedRooms,
+          idempotentLeft,
+          receivedMessages,
+          chatReply,
+          burstCount: burstValues.length,
+          burstOk: burstValues.every((v, i) => v === i),
+          d1,
+          d2,
+          clientCloseCode,
+        }),
+      )
+    } finally {
+      await provider.close()
+      server.close()
+    }
+    process.exit(0)
+  }
+}
+const endpoint = rawInput
 const life = [api.hasProvider()]
 try {
   api.getProvider()

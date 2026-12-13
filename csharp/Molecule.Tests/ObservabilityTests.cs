@@ -20,7 +20,7 @@ public class ObservabilityTests
   {
     List<object> calls = [];
     var registry = new Bonds([]);
-    var env = "DEBUG";
+    string? env = "DEBUG";
     static string Key(Severity level) => level.ToString().ToLowerInvariant();
     ConsoleLogger Sink(string kind) => new((level, args) => calls.Add(new object?[] { kind, Key(level) }.Concat(args).ToArray()));
     var console = Sink("console");
@@ -50,11 +50,29 @@ public class ObservabilityTests
     await sink.RecordAsync(data);
     logger.ResetLogger();
     calls.Add(logger.HasLogger());
-    logger.Info("reset"); forward.Write(Severity.Debug, "bound");
-    registry.Unbond("logger"); forward.Write(Severity.Debug, "unbound");
+    logger.Info("reset"); forward.Debug("bound");
+    registry.Unbond("logger"); forward.Debug("unbound");
+    env = null;
+    foreach (var level in levels[..^1]) forward.Write(level, "unset");
+    env = "bogus-level";
+    foreach (var level in levels[..^1]) forward.Write(level, "invalid");
+    env = "silent";
+    foreach (var level in levels) forward.Write(level, "silent");
+    env = "trace";
+    forward.Trace("dynamic-trace");
+    forward.Debug("dynamic-trace");
+    forward.Info("dynamic-trace");
+    forward.Warn("dynamic-trace");
+    forward.Error("dynamic-trace");
     await Compare("logging.mjs", calls);
   }
 
+  private sealed class MinimalEvents(List<object> calls) : IAnalyticsEvents
+  {
+    public Task Identify(AnalyticsUser item) { calls.Add(new object[] { "minimal-identify", item }); return Task.CompletedTask; }
+    public Task Track(AnalyticsEvent item) { calls.Add(new object[] { "minimal-track", item }); return Task.CompletedTask; }
+    public Task Page(AnalyticsPage item) { calls.Add(new object[] { "minimal-page", item }); return Task.CompletedTask; }
+  }
   private class Basic(List<object> calls) : IAnalytics
   {
     protected List<object> Events => calls;
@@ -96,6 +114,9 @@ public class ObservabilityTests
     await Run(forward);
     calls.Add(api.HasProvider());
     calls.Add(Assert.Throws<InvalidOperationException>(() => api.GetProvider()).Message);
+    registry.Bond("analytics", new MinimalEvents(calls));
+    await Run(forward);
+    registry.Unbond("analytics");
     var basic = new Basic(calls);
     api.SetProvider(basic);
     Assert.Same(basic, api.GetProvider());
@@ -116,12 +137,16 @@ public class ObservabilityTests
 
   private sealed class ActivityEndpoint(List<object> calls) : HttpMessageHandler
   {
+    public HttpStatusCode StatusCode = HttpStatusCode.ServiceUnavailable;
+    public bool FailTransport;
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
     {
+      if (FailTransport) throw new HttpRequestException("connection refused");
       Assert.Equal(HttpMethod.Post, request.Method);
-      Assert.Equal("Bearer fixture", request.Headers.Authorization?.ToString());
-      calls.Add(new object?[] { request.Headers.GetValues("X-Molecule-App-Id").Single(), JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancel)) });
-      return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+      Assert.Equal("application/json", request.Content!.Headers.ContentType?.ToString());
+      var appId = request.Headers.TryGetValues("X-Molecule-App-Id", out var values) ? values.Single() : null;
+      calls.Add(new object?[] { request.Headers.Authorization?.ToString(), appId, JsonNode.Parse(await request.Content.ReadAsStringAsync(cancel)) });
+      return new HttpResponseMessage(StatusCode);
     }
   }
   [Fact]
@@ -131,20 +156,34 @@ public class ObservabilityTests
     var logger = new MoleculeLogger(registry);
     List<object> calls = [];
     logger.SetLevel(Severity.Debug);
-    logger.SetLogger(new ConsoleLogger((level, args) => calls.Add(args[0]!)));
-    using var client = new HttpClient(new ActivityEndpoint(calls));
-    var url = "";
-    var sink = new HttpActivity(client, logger, key => key switch
+    logger.SetLogger(new ConsoleLogger((level, args) => calls.Add(args.Length > 1 ? new object?[] { args[0], args[1] is Exception ? "error" : args[1]?.ToString() } : args[0]!)));
+    var endpoint = new ActivityEndpoint(calls);
+    using var client = new HttpClient(endpoint);
+    var env = new Dictionary<string, string?>
     {
-      "MOLECULE_ACTIVITY_URL" => url,
-      "MOLECULE_APP_ID" => "test",
-      "MOLECULE_VAULT_TOKEN" => "fixture",
-      _ => null
-    });
+      ["MOLECULE_ACTIVITY_URL"] = "http://127.0.0.1",
+      ["MOLECULE_VAULT_TOKEN"] = "env-token",
+      ["MOLECULE_APP_ID"] = "env-app"
+    };
+    string? ReadEnv(string key) => env.GetValueOrDefault(key);
     var item = new ActivityEvent("123", "sms", "captured", "2026-01-01", Payload: new { n = 2 });
-    await sink.RecordAsync(item);
-    url = "http://127.0.0.1";
-    await sink.RecordAsync(item);
+    // 1. Explicit url: "" suppresses env URL
+    await new HttpActivity(client, logger, new HttpActivitySinkOptions(Url: ""), ReadEnv).RecordAsync(item);
+    // 2. Options override env (503 logs warn)
+    endpoint.StatusCode = HttpStatusCode.ServiceUnavailable;
+    await new HttpActivity(client, logger, new HttpActivitySinkOptions("http://127.0.0.1", "fixture", "test"), ReadEnv).RecordAsync(item);
+    // 3. 2xx success logs no warn; explicit empty token/appId omit headers
+    endpoint.StatusCode = HttpStatusCode.OK;
+    await new HttpActivity(client, logger, new HttpActivitySinkOptions("http://127.0.0.1", "", ""), ReadEnv).RecordAsync(item);
+    // 4. Env fallback when options omitted
+    await new HttpActivity(client, logger, ReadEnv).RecordAsync(item);
+    // 5. Env fallback with missing token/appId omits headers
+    env.Remove("MOLECULE_VAULT_TOKEN");
+    env.Remove("MOLECULE_APP_ID");
+    await new HttpActivity(client, logger, ReadEnv).RecordAsync(item);
+    // 6. Transport failure logs warn and never throws
+    endpoint.FailTransport = true;
+    await new HttpActivity(client, logger, new HttpActivitySinkOptions(Url: "http://127.0.0.1"), ReadEnv).RecordAsync(item);
     var secrets = new Secrets(registry, new InstalledBonds(["@molecule/api-activity-http"]));
     var definition = secrets.GetSecretDefinition("MOLECULE_ACTIVITY_URL")!;
     Assert.Null(secrets.GetSecretDefinition("DOPPLER_TOKEN"));

@@ -1,8 +1,10 @@
+using Microsoft.Data.Sqlite;
 using Molecule.Core;
+using Npgsql;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Npgsql;
 
 namespace Molecule.Api;
 
@@ -10,6 +12,16 @@ public sealed partial class SqlStore(ISqlPool pool, SqlDialect dialect) : IDataS
 {
   [GeneratedRegex(@"\A[a-zA-Z_][a-zA-Z0-9_-]*\z", RegexOptions.CultureInvariant)]
   private static partial Regex Identifier();
+
+  [GeneratedRegex(@"\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+  private static partial Regex UuidPattern();
+
+  [GeneratedRegex(@"\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}", RegexOptions.CultureInvariant)]
+  private static partial Regex IsoDateTimePattern();
+
+  [GeneratedRegex(@"no such column|has no column named|no such table", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+  private static partial Regex SqliteSchemaError();
+
   bool Mysql => dialect == SqlDialect.MySql;
   string Quote(string name)
   {
@@ -31,9 +43,27 @@ public sealed partial class SqlStore(ISqlPool pool, SqlDialect dialect) : IDataS
     public string Add(object? value)
     {
       parameters.Add(value);
-      return (dialect == SqlDialect.PostgreSql || pool is D1Pool ? "$" : "@p") + parameters.Count;
+      return dialect == SqlDialect.PostgreSql ? "$" + parameters.Count : "?";
     }
     public Task<SqlResult> Run(string sql) => pool.Query(sql, parameters.ToArray());
+  }
+  async Task<SqlResult> RunOn(string table, Statement stmt, string sql)
+  {
+    try { return await stmt.Run(sql); }
+    catch (Exception error) when (dialect == SqlDialect.Sqlite && SqliteSchemaError().IsMatch(error.Message) && !error.Message.Contains($"(table \"{table}\")", StringComparison.Ordinal))
+    {
+      var message = $"{error.Message} (table \"{table}\")";
+      if (error is SqliteException sq)
+      {
+        var enriched = new SqliteException(message, sq.SqliteErrorCode, sq.SqliteExtendedErrorCode);
+        if (sq.Data["sql"] is { } s) enriched.Data["sql"] = s;
+        throw enriched;
+      }
+      var wrapped = new InvalidOperationException(message, error);
+      if (error.Data["sql"] is { } origSql) wrapped.Data["sql"] = origSql;
+      if (error.Data["code"] is { } origCode) wrapped.Data["code"] = origCode;
+      throw wrapped;
+    }
   }
   static JsonElement Get(JsonElement parent, string key) => parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(key, out var v) ? v : default;
   string Where(Statement stmt, JsonElement conditions)
@@ -70,11 +100,45 @@ public sealed partial class SqlStore(ISqlPool pool, SqlDialect dialect) : IDataS
     return " WHERE " + string.Join(" AND ", parts);
   }
   static JsonObject? First(SqlResult result) => result.Rows.FirstOrDefault()?.AsObject();
-  static bool BadUuid(PostgresException error, object id) => error.SqlState == "22P02" && error.MessageText.Contains($"invalid input syntax for type uuid: \"{id}\"", StringComparison.Ordinal);
+  static bool BadUuid(PostgresException error, object id) =>
+    error.SqlState == "22P02" &&
+    error.MessageText.Contains("invalid input syntax for type uuid", StringComparison.OrdinalIgnoreCase) &&
+    !UuidPattern().IsMatch(id.ToString() ?? "");
+
+  async Task<JsonObject> CoerceMysqlWrites(string table, JsonObject data)
+  {
+    if (!Mysql) return data;
+    bool hasIso = data.Any(p => p.Value is JsonValue v && v.GetValueKind() == JsonValueKind.String && IsoDateTimePattern().IsMatch(v.GetValue<string>()));
+    if (!hasIso) return data;
+    var stmt = new Statement(dialect, pool);
+    var res = await stmt.Run($"SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = {stmt.Add(table)}");
+    if (res.Rows.Count == 0) return data;
+    Dictionary<string, string> types = new(StringComparer.Ordinal);
+    foreach (var node in res.Rows)
+    {
+      if (node is not JsonObject row) continue;
+      var col = (row["column_name"] ?? row["COLUMN_NAME"])?.ToString();
+      var dt = (row["data_type"] ?? row["DATA_TYPE"])?.ToString().ToLowerInvariant();
+      if (col != null && dt != null) types[col] = dt;
+    }
+    var clone = data.DeepClone().AsObject();
+    foreach (var key in clone.Select(p => p.Key).ToArray())
+    {
+      if (types.TryGetValue(key, out var dt) && dt is "date" or "datetime" or "timestamp" &&
+          clone[key] is JsonValue v && v.GetValueKind() == JsonValueKind.String)
+      {
+        var text = v.GetValue<string>();
+        if (IsoDateTimePattern().IsMatch(text))
+          clone[key] = text.Replace("T", " ", StringComparison.Ordinal).Replace("Z", "", StringComparison.Ordinal);
+      }
+    }
+    return clone;
+  }
+
   public async Task<JsonObject?> FindById(string table, object id)
   {
     var stmt = new Statement(dialect, pool);
-    try { return First(await stmt.Run($"SELECT * FROM {Quote(table)} WHERE {Quote("id")} = {stmt.Add(id)} LIMIT 1")); }
+    try { return First(await RunOn(table, stmt, $"SELECT * FROM {Quote(table)} WHERE {Quote("id")} = {stmt.Add(id)} LIMIT 1")); }
     catch (PostgresException e) when (BadUuid(e, id)) { return null; }
   }
   public async Task<JsonObject?> FindOne(string table, JsonElement where)
@@ -82,11 +146,11 @@ public sealed partial class SqlStore(ISqlPool pool, SqlDialect dialect) : IDataS
     var name = Quote(table);
     QueryGuards.AssertWhereConditions(where, "findOne");
     var stmt = new Statement(dialect, pool);
-    return First(await stmt.Run($"SELECT * FROM {name}{Where(stmt, where)} LIMIT 1"));
+    return First(await RunOn(table, stmt, $"SELECT * FROM {name}{Where(stmt, where)} LIMIT 1"));
   }
   static int Page(JsonElement value, int fallback, int cap)
   {
-    if (!double.TryParse(value.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number)) return fallback;
+    if (!double.TryParse(value.ToString(), CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number)) return fallback;
     return (int)Math.Clamp(Math.Floor(number), 0, cap);
   }
   public async Task<JsonArray> FindMany(string table, JsonElement options = default)
@@ -103,39 +167,47 @@ public sealed partial class SqlStore(ISqlPool pool, SqlDialect dialect) : IDataS
       order = " ORDER BY " + string.Join(", ", orders.EnumerateArray().Select(o => Quote(o.GetProperty("field").GetString()!) + (Get(o, "direction").ToString().Equals("desc", StringComparison.OrdinalIgnoreCase) ? " DESC" : " ASC")));
     var limit = Page(Get(options, "limit"), 10000, 10000);
     var offset = Page(Get(options, "offset"), 0, int.MaxValue);
-    return (await stmt.Run($"SELECT {select} FROM {name}{filter}{order} LIMIT {limit} OFFSET {offset}")).Rows;
+    return (await RunOn(table, stmt, $"SELECT {select} FROM {name}{filter}{order} LIMIT {limit} OFFSET {offset}")).Rows;
   }
   public async Task<long> Count(string table, JsonElement where = default)
   {
     var name = Quote(table);
     QueryGuards.AssertOptionalWhereConditions(where);
     var stmt = new Statement(dialect, pool);
-    return long.Parse(First(await stmt.Run($"SELECT count(*) AS total FROM {name}{Where(stmt, where)}"))!["total"]!.ToString(), System.Globalization.CultureInfo.InvariantCulture);
+    return long.Parse(First(await RunOn(table, stmt, $"SELECT count(*) AS total FROM {name}{Where(stmt, where)}"))!["total"]!.ToString(), CultureInfo.InvariantCulture);
   }
   async Task<bool> HasId(string table)
   {
     var stmt = new Statement(dialect, pool);
-    var sql = dialect switch
+    if (dialect == SqlDialect.Sqlite)
     {
-      SqlDialect.Sqlite => $"SELECT 1 FROM pragma_table_info({stmt.Add(table)}) WHERE name='id'",
-      SqlDialect.PostgreSql => $"SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name={stmt.Add(table)} AND column_name='id'",
-      _ => $"SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name={stmt.Add(table)} AND column_name='id'"
-    };
+      var row = First(await stmt.Run($"SELECT type, pk FROM pragma_table_info({stmt.Add(table)}) WHERE name = 'id' LIMIT 1"));
+      if (row == null) return false;
+      var pk = row["pk"] is { } pkNode && long.TryParse(pkNode.ToString(), CultureInfo.InvariantCulture, out var pkNum) ? pkNum : 0;
+      var type = row["type"]?.ToString().Trim() ?? "";
+      var isRowid = pk > 0 && type.Equals("INTEGER", StringComparison.OrdinalIgnoreCase);
+      return !isRowid;
+    }
+    var sql = dialect == SqlDialect.PostgreSql
+      ? $"SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name={stmt.Add(table)} AND column_name='id' LIMIT 1"
+      : $"SELECT 1 AS x FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name={stmt.Add(table)} AND column_name='id' LIMIT 1";
     return First(await stmt.Run(sql)) != null;
   }
   static string Bind(Statement stmt, JsonNode? item) => stmt.Add(Value(JsonSerializer.SerializeToElement(item)));
   public async Task<MutationResult> Create(string table, JsonObject data)
   {
     var name = Quote(table);
-    if (!data.ContainsKey("id") && await HasId(table))
+    if (data["id"] is null && await HasId(table))
     {
       data = data.DeepClone().AsObject();
+      data.Remove("id");
       data.Insert(0, "id", Guid.NewGuid().ToString());
     }
+    data = await CoerceMysqlWrites(table, data);
     var stmt = new Statement(dialect, pool);
     var columns = string.Join(", ", data.Select(k => Quote(k.Key)));
     var parameters = string.Join(", ", data.Select(k => Bind(stmt, k.Value)));
-    var result = await stmt.Run($"INSERT INTO {name} ({columns}) VALUES ({parameters})" + (Mysql ? "" : " RETURNING *"));
+    var result = await RunOn(table, stmt, $"INSERT INTO {name} ({columns}) VALUES ({parameters})" + (Mysql ? "" : " RETURNING *"));
     var row = Mysql ? (data["id"] is { } id ? await FindById(table, id.ToString()) : null) : First(result);
     return new(row, result.RowCount ?? 0);
   }
@@ -147,10 +219,11 @@ public sealed partial class SqlStore(ISqlPool pool, SqlDialect dialect) : IDataS
       var existing = await FindById(table, id);
       return new(existing, existing == null ? 0 : 1);
     }
+    data = await CoerceMysqlWrites(table, data);
     var stmt = new Statement(dialect, pool);
     try
     {
-      var result = await stmt.Run($"UPDATE {Quote(table)} SET {Set(stmt, data)} WHERE {Quote("id")} = {stmt.Add(id)}" + (Mysql ? "" : " RETURNING *"));
+      var result = await RunOn(table, stmt, $"UPDATE {Quote(table)} SET {Set(stmt, data)} WHERE {Quote("id")} = {stmt.Add(id)}" + (Mysql ? "" : " RETURNING *"));
       return new(Mysql ? await FindById(table, id) : First(result), result.RowCount ?? 0);
     }
     catch (PostgresException e) when (BadUuid(e, id)) { return new(null, 0); }
@@ -158,7 +231,7 @@ public sealed partial class SqlStore(ISqlPool pool, SqlDialect dialect) : IDataS
   public async Task<MutationResult> DeleteById(string table, object id)
   {
     var stmt = new Statement(dialect, pool);
-    try { return new(null, (await stmt.Run($"DELETE FROM {Quote(table)} WHERE {Quote("id")} = {stmt.Add(id)}")).RowCount ?? 0); }
+    try { return new(null, (await RunOn(table, stmt, $"DELETE FROM {Quote(table)} WHERE {Quote("id")} = {stmt.Add(id)}")).RowCount ?? 0); }
     catch (PostgresException e) when (BadUuid(e, id)) { return new(null, 0); }
   }
   public Task<MutationResult> UpdateMany(string table, JsonElement where, JsonObject data) => Many(table, where, data);
@@ -168,8 +241,9 @@ public sealed partial class SqlStore(ISqlPool pool, SqlDialect dialect) : IDataS
     var op = data == null ? "delete" : "update";
     QueryGuards.AssertWhereConditions(where, op + "Many");
     if (where.GetArrayLength() == 0) throw new ArgumentException($"{op}Many requires at least one WHERE condition to prevent accidental full-table {op}s");
+    if (data != null) data = await CoerceMysqlWrites(table, data);
     var stmt = new Statement(dialect, pool);
     var sql = data == null ? $"DELETE FROM {Quote(table)}" : $"UPDATE {Quote(table)} SET {Set(stmt, data)}";
-    return new(null, (await stmt.Run(sql + Where(stmt, where))).RowCount ?? 0);
+    return new(null, (await RunOn(table, stmt, sql + Where(stmt, where))).RowCount ?? 0);
   }
 }

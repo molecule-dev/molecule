@@ -1,9 +1,13 @@
 using System.Diagnostics;
+using System.Text.Json.Nodes;
 
 namespace Molecule.Tests;
 
 internal static class Published
 {
+  internal static async Task<JsonNode> RunJson(string script, string? input = null) =>
+    JsonNode.Parse(await Run(script, input))!;
+
   internal static async Task<string> Run(string script, string? input = null)
   {
     using var node = Process.Start(new ProcessStartInfo("node")

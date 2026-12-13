@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 
 namespace Molecule.Core;
 
-public enum MiddlewareFlavor { Express, Hono, NestJs }
+public enum MiddlewareFlavor { Express, Hono, Fastify, NestJs }
 public sealed record ParsedCookies(JsonObject Cookies, JsonObject SignedCookies, bool HasKey);
 public sealed class CookieParser(MiddlewareFlavor flavor, TimeProvider? clock = null)
 {

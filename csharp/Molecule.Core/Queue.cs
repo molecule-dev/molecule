@@ -9,6 +9,11 @@ public interface IQueue
   Task<string> SendAsync(JsonObject message);
   Task<JsonArray> ReceiveAsync(JsonObject? options = null);
   Action Subscribe(Func<JsonObject, Task> handler, JsonObject? options = null);
+  Task<Func<Task>> SubscribeAsync(Func<JsonObject, Task> handler, JsonObject? options = null)
+  {
+    var stop = Subscribe(handler, options);
+    return Task.FromResult<Func<Task>>(() => { stop(); return Task.CompletedTask; });
+  }
 }
 public sealed record DeadLetterQueue(string Name, int MaxReceiveCount);
 public sealed record QueueCreateOptions(bool Fifo = false, double? VisibilityTimeout = null, double? MessageRetentionSeconds = null, DeadLetterQueue? DeadLetterQueue = null, int? MaxMessageSize = null);

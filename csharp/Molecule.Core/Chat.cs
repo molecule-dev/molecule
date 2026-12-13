@@ -11,6 +11,28 @@ public interface IChatProvider
 
 public sealed record ImageInputSize(string Model, string MediaType);
 public sealed record ImageTokenEstimate(bool Known, double? UpperBoundTokens = null);
+public sealed record AiUpstreamError(string? Type = null, string? Message = null);
+public sealed record AiRateLimitEvent(
+  string Provider,
+  string Model,
+  int Status,
+  int Attempt,
+  bool WillRetry,
+  int RetryInMs,
+  int? RetryAfterSeconds = null,
+  AiUpstreamError? UpstreamError = null);
+public sealed record AiStreamStallEvent(
+  string Provider,
+  string Model,
+  string Phase,
+  long StallMs,
+  int Attempt,
+  bool WillRetry,
+  int StreamedChars,
+  int KeepAlives);
+public sealed record ChatCallHooks(
+  Action<AiRateLimitEvent>? OnProviderWait = null,
+  Action<int, string>? OnProviderHttpError = null);
 
 public sealed class ChatProviders(Bonds bonds)
 {
