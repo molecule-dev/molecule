@@ -8959,7 +8959,7 @@
       "group": "core",
       "source": "packages/api/core/rate-limit",
       "version": "1.2.0",
-      "digest": "edb1b44affc9256591e5d140fad063dac78e10a94dc39161f47e1227bb64a489",
+      "digest": "b35368883bf24b7d2393e8497149de958d48c7c63608c8027a3f2a612e24ceda",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n"

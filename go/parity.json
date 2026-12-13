@@ -23057,7 +23057,7 @@
     "@molecule/api-rate-limit": {
       "group": "core",
       "source": "packages/api/core/rate-limit",
-      "sourceSha256": "83f655be7f5758797e603fb707c202a8fddfea829af21ed070f31b986d702306",
+      "sourceSha256": "47881de48c9ea12c7b0a539c0b47d9e46348f5605ede72e87907c53f972abcab",
       "version": "1.2.0",
       "dependencies": [
         "@molecule/api-bond",
