@@ -388,4 +388,42 @@ describe('run-on-index', () => {
     expect(result.status).toBe(0)
     expect(result.stderr).not.toContain('eslint should not run')
   })
+
+  it('exports scripts/check-syntax.mjs so native-language .ts files parse cleanly in changed mode', () => {
+    const root = fixture()
+    copyFileSync(
+      join(SCRIPTS, 'check-index-files.mjs'),
+      join(root, 'scripts/check-index-files.mjs'),
+    )
+    copyFileSync(join(SCRIPTS, 'check-syntax.mjs'), join(root, 'scripts/check-syntax.mjs'))
+    write(root, '.prettierrc', '{}\n')
+    mkdirSync(join(root, 'node_modules/.bin'), { recursive: true })
+    write(root, 'node_modules/.bin/prettier', '#!/bin/sh\nexit 0\n')
+    execFileSync('chmod', ['+x', join(root, 'node_modules/.bin/prettier')])
+    symlinkSync(
+      join(SCRIPTS, '../node_modules/typescript'),
+      join(root, 'node_modules/typescript'),
+      'dir',
+    )
+    git(root, ['add', 'scripts/check-index-files.mjs', 'scripts/check-syntax.mjs', '.prettierrc'])
+    git(root, [
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@t',
+      'commit',
+      '-qm',
+      'add check-index-files and check-syntax',
+    ])
+
+    write(root, 'python/tests/sample.ts', 'export const ok: boolean = true\n')
+    git(root, ['add', 'python/tests/sample.ts'])
+
+    const result = run(root, ['scripts/check-index-files.mjs'], {
+      ...process.env,
+      MOL_RUN_ON_INDEX: 'changed',
+    })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('1 TypeScript file(s) parse')
+  })
 })

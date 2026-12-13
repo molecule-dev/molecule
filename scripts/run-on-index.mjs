@@ -92,6 +92,7 @@ export function runOnIndex(repo, commands, scope) {
         '-z',
         '--',
         'scripts/check-index-files.mjs',
+        'scripts/check-syntax.mjs',
         ':(glob)**/.prettier*',
         ':(glob)**/prettier.config.*',
         ':(glob)**/package.json',
