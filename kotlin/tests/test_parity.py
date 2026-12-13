@@ -49,6 +49,25 @@ class EvidenceGateTest(unittest.TestCase):
 
     def test_inventory_and_source_drift(self):
         self.assertEqual(self.check({self.test}), "verified")
+        # Pure release version bumps and internal @molecule/* pin bumps do not change source semantics.
+        self.save(
+            self.package / "package.json",
+            {
+                "name": self.name,
+                "version": "1.1.0",
+                "dependencies": {"@molecule/app-i18n": "1.2.3"},
+            },
+        )
+        self.claim["sourceSha256"] = parity.digest(self.package)
+        self.save(
+            self.package / "package.json",
+            {
+                "name": self.name,
+                "version": "1.2.0",
+                "dependencies": {"@molecule/app-i18n": "1.2.4"},
+            },
+        )
+        self.assertEqual(self.check({self.test}), "verified")
         (self.package / "src").mkdir()
         (self.package / "src/index.ts").write_text("export const changed = true")
         with self.assertRaisesRegex(ValueError, "outdated evidence"):

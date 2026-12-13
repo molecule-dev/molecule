@@ -47,9 +47,23 @@ def passing_cases(directory, web=False):
 def digest(package):
     h = hashlib.sha256()
     for path in sorted([package / "package.json", *(package / "src").rglob("*")]):
-        if path.is_file():
-            h.update(path.relative_to(package).as_posix().encode() + b"\0")
-            h.update(hashlib.sha256(path.read_bytes()).digest())
+        rel = path.relative_to(package)
+        if not path.is_file() or any(part in ("node_modules", ".svelte-kit", "dist", "__pycache__") for part in rel.parts):
+            continue
+        h.update(rel.as_posix().encode() + b"\0")
+        if path.name == "package.json":
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            manifest.pop("version", None)
+            for field in ("dependencies", "peerDependencies", "optionalDependencies"):
+                if isinstance(manifest.get(field), dict):
+                    manifest[field] = {
+                        k: ("*" if k.startswith("@molecule/") else v)
+                        for k, v in sorted(manifest[field].items())
+                    }
+            raw = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        else:
+            raw = path.read_bytes()
+        h.update(hashlib.sha256(raw).digest())
     return h.hexdigest()
 
 
