@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL, URL } from 'node:url'
 interface WorkspacePackage {
   dir: string
   version: string
+  dependencies: string[]
   exports: Record<string, unknown>
 }
 
@@ -23,12 +24,16 @@ function scanApiWorkspaces(repoRoot: string): Map<string, WorkspacePackage> {
     const pkg = JSON.parse(readFileSync(abs, 'utf8')) as {
       name?: string
       version?: string
+      dependencies?: Record<string, string>
       exports?: Record<string, unknown>
     }
     if (pkg.name?.startsWith('@molecule/api-') && pkg.version) {
       map.set(pkg.name, {
         dir: dirname(abs),
         version: pkg.version,
+        dependencies: Object.keys(pkg.dependencies ?? {}).filter(
+          (d) => !d.startsWith('@molecule/'),
+        ),
         exports: pkg.exports && typeof pkg.exports === 'object' ? pkg.exports : {},
       })
     }
@@ -125,12 +130,24 @@ export async function loadApiProvider(
           siblingSubpath = parts.length > 2 ? `./${parts.slice(2).join('/')}` : '.'
         }
         const siblingWs = siblingPkgName ? apiWorkspaces.get(siblingPkgName) : undefined
+        const canOverlaySibling = (ws: WorkspacePackage): boolean =>
+          ws.dependencies.every((dep) =>
+            parents.some((parentURL) => {
+              try {
+                next(dep, { ...context, parentURL })
+                return true
+              } catch (_error) {
+                // Missing third-party dep in this fixture parent; try remaining parents.
+                return false
+              }
+            }),
+          )
         for (const parentURL of parents) {
           try {
             const resolved = next(name, { ...context, parentURL })
             if (siblingWs && siblingPkgName && resolved?.url) {
               const installed = installedPackageVersion(resolved.url, siblingPkgName)
-              if (installed && installed !== siblingWs.version) {
+              if (installed && installed !== siblingWs.version && canOverlaySibling(siblingWs)) {
                 const wsEntry = resolveWorkspaceTsEntry(siblingWs, siblingSubpath)
                 if (wsEntry) {
                   return { shortCircuit: true, url: pathToFileURL(wsEntry).href }
@@ -148,7 +165,7 @@ export async function loadApiProvider(
             }
           }
         }
-        if (siblingWs) {
+        if (siblingWs && canOverlaySibling(siblingWs)) {
           const wsEntry = resolveWorkspaceTsEntry(siblingWs, siblingSubpath)
           if (wsEntry) {
             return { shortCircuit: true, url: pathToFileURL(wsEntry).href }

@@ -71,6 +71,8 @@ export default { parseCookie, stringifySetCookie, parse, serialize };
 `
 
 const WORKSPACE_MAP = {
+  '@molecule/api-middleware-body-parser': new URL('middleware/body-parser/src/index.ts', apiRoot)
+    .href,
   '@molecule/api-middleware-body-parser-fastify': new URL(
     'bonds/middleware/body-parser-fastify/src/index.ts',
     apiRoot,

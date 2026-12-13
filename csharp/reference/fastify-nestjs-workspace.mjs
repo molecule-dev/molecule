@@ -20,8 +20,26 @@ function source(path, local = {}) {
   return 'data:text/javascript;base64,' + Buffer.from(js).toString('base64')
 }
 
-const fastifyBodyMod = await import(source('bonds/middleware/body-parser-fastify/src/provider.ts'))
-const nestBodyMod = await import(source('bonds/middleware/body-parser-nestjs/src/provider.ts'))
+const emptyMod = 'data:text/javascript;base64,' + Buffer.from('export {};').toString('base64')
+
+const bodyParserCoreUrl = source('middleware/body-parser/src/index.ts', {
+  './browser-guard.js': source('middleware/body-parser/src/browser-guard.ts'),
+  './parser.js': source('middleware/body-parser/src/parser.ts'),
+  './upload-parser.js': source('middleware/body-parser/src/upload-parser.ts', {
+    './parser.js': emptyMod,
+  }),
+})
+
+const fastifyBodyMod = await import(
+  source('bonds/middleware/body-parser-fastify/src/provider.ts', {
+    '@molecule/api-middleware-body-parser': bodyParserCoreUrl,
+  })
+)
+const nestBodyMod = await import(
+  source('bonds/middleware/body-parser-nestjs/src/provider.ts', {
+    '@molecule/api-middleware-body-parser': bodyParserCoreUrl,
+  })
+)
 
 const fastifyCookieSerUrl = source('bonds/middleware/cookie-parser-fastify/src/serialize.ts', {
   cookie: cookie2Url,
@@ -48,17 +66,19 @@ const nestCookieSer = await import(nestCookieSerUrl)
 const fastifyCorsMod = await import(source('bonds/middleware/cors-fastify/src/provider.ts'))
 const nestCorsMod = await import(source('bonds/middleware/cors-nestjs/src/provider.ts'))
 
-const emptyMod = 'data:text/javascript;base64,' + Buffer.from('export {};').toString('base64')
-
 const fastifySetupMod = await import(
   source('infrastructure/bonds-default-fastify/src/setup.ts', {
+    '@molecule/api-middleware-body-parser': bodyParserCoreUrl,
     '@molecule/api-middleware-body-parser-fastify': source(
       'bonds/middleware/body-parser-fastify/src/index.ts',
       {
-        './provider.js': source('bonds/middleware/body-parser-fastify/src/provider.ts'),
+        './provider.js': source('bonds/middleware/body-parser-fastify/src/provider.ts', {
+          '@molecule/api-middleware-body-parser': bodyParserCoreUrl,
+        }),
         './types.js': emptyMod,
         './upload-parser.js': source('bonds/middleware/body-parser-fastify/src/upload-parser.ts', {
           './types.js': emptyMod,
+          '@molecule/api-middleware-body-parser': bodyParserCoreUrl,
         }),
       },
     ),
@@ -77,13 +97,17 @@ const fastifySetupMod = await import(
 
 const nestSetupMod = await import(
   source('infrastructure/bonds-default-nestjs/src/setup.ts', {
+    '@molecule/api-middleware-body-parser': bodyParserCoreUrl,
     '@molecule/api-middleware-body-parser-nestjs': source(
       'bonds/middleware/body-parser-nestjs/src/index.ts',
       {
-        './provider.js': source('bonds/middleware/body-parser-nestjs/src/provider.ts'),
+        './provider.js': source('bonds/middleware/body-parser-nestjs/src/provider.ts', {
+          '@molecule/api-middleware-body-parser': bodyParserCoreUrl,
+        }),
         './types.js': emptyMod,
         './upload-parser.js': source('bonds/middleware/body-parser-nestjs/src/upload-parser.ts', {
           './types.js': emptyMod,
+          '@molecule/api-middleware-body-parser': bodyParserCoreUrl,
         }),
       },
     ),
