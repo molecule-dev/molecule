@@ -1,5 +1,11 @@
 # @molecule/api-resource-ai-models
 
+## 1.27.0
+
+### Minor Changes
+
+- Adds GPT-6.3 Astra Healthcare (`gpt-6.3-astra-healthcare`, $8/$40 per MTok, 1M context, vision, web search, caching).
+
 ## 1.26.0
 
 ### Minor Changes

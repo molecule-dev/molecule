@@ -1,5 +1,11 @@
 # @molecule/api-agent-runtime-pi
 
+## 1.0.13
+
+### Patch Changes
+
+- Maps `gpt-6.3-astra-healthcare` to Pi's OpenAI provider.
+
 ## 1.0.12
 
 ### Patch Changes
