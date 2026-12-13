@@ -528,6 +528,138 @@ public static class ProviderRegistration
           services.AddBondFactory<IEmbeddingProvider>("ai-embeddings", _ => new LocalEmbeddings(env: key => config[key])); break;
         case "@molecule/api-ai-embeddings-embeddinggemma":
           services.AddBondFactory<IEmbeddingProvider>("ai-embeddings", sp => new EmbeddingGemma(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), env: key => config[key])); break;
+        case "@molecule/api-model-hosting-cloud-run":
+          services.AddBondFactory<IModelHostingProvider>("model-hosting", sp => new CloudRunModelHostingProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), configuration: config, secrets: sp.GetRequiredService<Secrets>(), clock: sp.GetService<TimeProvider>()), "cloud-run"); break;
+        case "@molecule/api-model-hosting-docker":
+          services.AddBondFactory<IModelHostingProvider>("model-hosting", sp => new DockerModelHostingProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), configuration: config, clock: sp.GetService<TimeProvider>()), "docker"); break;
+        case "@molecule/api-model-hosting-koyeb":
+          services.AddBondFactory<IModelHostingProvider>("model-hosting", sp => new KoyebModelHostingProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), configuration: config, secrets: sp.GetRequiredService<Secrets>(), clock: sp.GetService<TimeProvider>()), "koyeb"); break;
+        case "@molecule/api-model-hosting-modal":
+          services.AddBondFactory<IModelHostingProvider>("model-hosting", sp => new ModalModelHostingProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), configuration: config, secrets: sp.GetRequiredService<Secrets>(), clock: sp.GetService<TimeProvider>()), "modal"); break;
+        case "@molecule/api-model-hosting-runpod":
+          services.AddBondFactory<IModelHostingProvider>("model-hosting", sp => new RunPodModelHostingProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), configuration: config, secrets: sp.GetRequiredService<Secrets>(), clock: sp.GetService<TimeProvider>()), "runpod"); break;
+        case "@molecule/api-agent-runtime-claude-code":
+          services.AddBondFactory<IAgentRuntimeProvider>("agent-runtime", sp => new ClaudeCodeAgentRuntime(sp.GetRequiredService<Bonds>(), clock: sp.GetService<TimeProvider>())); break;
+        case "@molecule/api-agent-runtime-pi":
+          services.AddBondFactory<IAgentRuntimeProvider>("agent-runtime", sp => new PiAgentRuntime(sp.GetRequiredService<Bonds>(), clock: sp.GetService<TimeProvider>())); break;
+        case "@molecule/api-deploy-rollout-default":
+          services.AddBondFactory<DefaultDeployRolloutProvider>("deploy-rollout", _ => new DefaultDeployRolloutProvider()); break;
+        case "@molecule/api-deploy-target-s3":
+          services.AddBondFactory<IDeployTargetProvider>("deploy-target", sp => S3DeployTarget.FromConfiguration(config, cfg => new AwsS3DeployClient(cfg), sp.GetService<TimeProvider>()), "s3"); break;
+        case "@molecule/api-staging-docker-compose":
+          services.AddBondFactory<DockerComposeStagingProvider>("staging", _ => new DockerComposeStagingProvider()); break;
+        case "@molecule/api-pdf-molecule":
+          services.AddBondFactory<Molecule.Core.Delegates.IPdfProvider>("pdf", sp => new MoleculePdfProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), configuration: config)); break;
+        case "@molecule/api-pdf-pdfkit":
+          services.AddBondFactory<Molecule.Core.Delegates.IPdfProvider>("pdf", _ => new PdfKitProvider()); break;
+        case "@molecule/api-pdf-puppeteer":
+          services.AddBondFactory<Molecule.Core.Delegates.IPdfProvider>("pdf", _ => new PuppeteerPdfProvider()); break;
+        case "@molecule/api-screenshots-puppeteer":
+          services.AddBondFactory<Molecule.Core.Delegates.IScreenshotsProvider>("screenshots", _ => new PuppeteerScreenshotsProvider()); break;
+        case "@molecule/api-document-text-pdfjs":
+          services.AddBondFactory<Molecule.Core.Delegates.IDocumentTextProvider>("document-text", _ => new PdfjsDocumentTextProvider()); break;
+        case "@molecule/api-image-jimp":
+          services.AddBondFactory<IImageTransform>("image", _ => new JimpImageProvider()); break;
+        case "@molecule/api-image-sharp":
+          services.AddBondFactory<IImageTransform>("image", _ => new SharpImageProvider()); break;
+        case "@molecule/api-media-streaming-hls":
+          services.AddBondFactory<Molecule.Core.Delegates.IMediaStreamingProvider>("media-streaming", _ => new HlsStreamingProvider()); break;
+        case "@molecule/api-templating-mjml":
+          services.AddBondFactory<Molecule.Core.Delegates.ITemplatingProvider>("templating", _ => new MjmlTemplates()); break;
+        case "@molecule/api-web-content-readability":
+          services.AddBondFactory<Molecule.Core.Delegates.IWebContentProvider>("web-content", _ => new ReadabilityWebContentProvider()); break;
+        case "@molecule/api-search-elasticsearch":
+          services.AddBondFactory<Molecule.Core.Delegates.ISearchProvider>("search", sp => new ElasticsearchSearchProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), env: key => config[key])); break;
+        case "@molecule/api-search-postgres":
+          services.AddBondFactory<Molecule.Core.Delegates.ISearchProvider>("search", sp => new PostgresSearchProvider(sp.GetRequiredService<DatabaseApi>())); break;
+        case "@molecule/api-search-sqlite":
+          services.AddBondFactory<Molecule.Core.Delegates.ISearchProvider>("search", sp => new SqliteSearchProvider(sp.GetRequiredService<DatabaseApi>(), sp.GetService<AnalyticsApi>())); break;
+        case "@molecule/api-queue-sqs":
+          services.AddBondFactory<IMessageQueue>("queue", sp => new SqsQueueProvider(env: key => config[key], logger: sp.GetRequiredService<Bonds>().GetLogger())); break;
+        case "@molecule/api-cron-bullmq":
+          services.AddBondFactory<Molecule.Core.Delegates.ICronProvider>("cron", sp => new BullMqCronProvider(
+            new BullMqCronConfig(
+              new BullMqRedisConnectionOptions(
+                Host: config["REDIS_HOST"],
+                Port: config.GetValue<int?>("REDIS_PORT"),
+                Password: config["REDIS_PASSWORD"],
+                Username: config["REDIS_USERNAME"],
+                Db: config.GetValue<int?>("REDIS_DB"),
+                Url: config["REDIS_URL"]),
+              QueueName: config["CRON_QUEUE_NAME"] ?? "molecule-cron",
+              Timezone: config["CRON_TIMEZONE"]),
+            logger: sp.GetRequiredService<Bonds>().GetLogger(),
+            clock: sp.GetService<TimeProvider>()));
+          break;
+        case "@molecule/api-scheduler-postgresql":
+          services.AddBondFactory<Molecule.Core.Delegates.ISchedulerProvider>("scheduler", sp => new PostgresSchedulerProvider(
+            new PostgresSchedulerOptions(ConnectionString: config["DATABASE_URL"]),
+            clock: sp.GetService<TimeProvider>(),
+            logger: sp.GetRequiredService<Bonds>().GetLogger(),
+            env: k => config[k]));
+          break;
+        case "@molecule/api-instance-leadership-postgresql":
+          services.AddBondFactory<ILeadershipProvider>("instance-leadership", sp => new PostgresInstanceLeadershipProvider(
+            new PostgresLeaderLockOptions(
+              LockId: config.GetValue<long?>("INSTANCE_LEADERSHIP_LOCK_ID") ?? 8675310,
+              ConnectionString: config["DATABASE_URL"]),
+            retryMs: config.GetValue<int?>("INSTANCE_LEADERSHIP_RETRY_MS") ?? 2000,
+            clock: sp.GetService<TimeProvider>(),
+            logger: sp.GetRequiredService<Bonds>().GetLogger(),
+            env: k => config[k]));
+          break;
+        case "@molecule/api-compliance-gdpr":
+          services.AddBondFactory<Molecule.Core.Delegates.IComplianceProvider>("compliance", sp => new GdprComplianceProvider(
+            clock: sp.GetService<TimeProvider>()));
+          break;
+        case "@molecule/api-reporting-database":
+          services.AddBondFactory<Molecule.Core.Delegates.IReportingProvider>("reporting", sp => new DatabaseReportingProvider(
+            sp.GetRequiredService<DatabaseApi>(),
+            clock: sp.GetService<TimeProvider>()));
+          break;
+        case "@molecule/api-workflow-database":
+          services.AddBondFactory<Molecule.Core.Delegates.IWorkflowProvider>("workflow", sp => new DatabaseWorkflowProvider(
+            sp.GetRequiredService<DatabaseApi>(),
+            clock: sp.GetService<TimeProvider>(),
+            translator: sp.GetRequiredService<Bonds>().Get<ITranslator>("i18n")));
+          break;
+        case "@molecule/api-permissions-casbin":
+          services.AddBondFactory<Molecule.Core.Delegates.IPermissionsProvider>("permissions", _ => new CasbinPermissionsProvider(
+            new CasbinPermissionsOptions(
+              ModelPath: config["CASBIN_MODEL_PATH"],
+              PolicyPath: config["CASBIN_POLICY_PATH"])));
+          break;
+        case "@molecule/api-import-export-csv":
+          services.AddBondFactory<Molecule.Core.Delegates.IImportExportProvider>("import-export", sp => new CsvImportExportProvider(
+            sp.GetRequiredService<DatabaseApi>()));
+          break;
+        case "@molecule/api-paracrine-file":
+          services.AddBondFactory<IParacrineProvider>("paracrine", sp => new FileParacrineStore(
+            new ParacrineFileConfig(config["PARACRINE_DIR"]),
+            clock: sp.GetService<TimeProvider>()));
+          break;
+        case "@molecule/api-realtime-sse":
+          services.AddBondFactory<IRealtime>("realtime", sp => new SseRealtimeProvider(
+            new SseRealtimeConfig(
+              Path: config["REALTIME_SSE_PATH"] ?? "/sse",
+              CorsOrigin: config["REALTIME_SSE_CORS_ORIGIN"]),
+            clock: sp.GetService<TimeProvider>(),
+            logger: sp.GetRequiredService<Bonds>().GetLogger(),
+            environment: k => config[k]));
+          break;
+        case "@molecule/api-realtime-socketio":
+          services.AddBondFactory<IRealtime>("realtime", sp => new SocketIoRealtimeProvider(
+            new SocketIoRealtimeConfig(
+              Path: config["REALTIME_SOCKETIO_PATH"] ?? "/socket.io",
+              Namespace: config["REALTIME_SOCKETIO_NAMESPACE"] ?? "/"),
+            clock: sp.GetService<TimeProvider>(),
+            logger: sp.GetRequiredService<Bonds>().GetLogger()));
+          break;
+        case "@molecule/api-realtime-yjs":
+          services.AddBondFactory<IRealtime>("realtime", sp => new YjsRealtimeProvider(
+            new YjsRealtimeConfig(Transport: sp.GetService<IYjsTransport>()),
+            clock: sp.GetService<TimeProvider>()));
+          break;
         case "@molecule/api-rate-limit-memory":
           services.AddBondFactory<IRateLimit>("rate-limit", sp => new MemoryRateLimit(sp.GetService<TimeProvider>()));
           break;
