@@ -1,5 +1,11 @@
 # @molecule/api-middleware-body-parser-express
 
+## 2.2.1
+
+### Patch Changes
+
+- Avoid TypeScript parameter properties in Express body-parser provider.
+
 ## 2.2.0
 
 ### Minor Changes

@@ -7422,7 +7422,7 @@
     "@molecule/api-middleware-body-parser-express": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-express",
-      "version": "2.2.0",
+      "version": "2.2.1",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",

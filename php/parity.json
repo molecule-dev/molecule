@@ -2457,7 +2457,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-express",
       "version": "1.3.2",
-      "digest": "1ed940500db4490230ffc834e6a33f2c8e272ab1820b38beacf55a553423b26f",
+      "digest": "ea4257bb77063cf61e3efdf168d92897147e9914392eed0ff2a177ff7ae36cfd",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-anthropic",
@@ -6686,8 +6686,8 @@
     "@molecule/api-middleware-body-parser-express": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-express",
-      "version": "2.2.0",
-      "digest": "c8edd27c9f5097d13f0c833c3db11be30ee150e4b497eb912659535ac5f9a842",
+      "version": "2.2.1",
+      "digest": "91f15c3a7a3887ea428f7b2f5a3bff28cb7be6db2a67ee05b6c5e00f53d627b6",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",

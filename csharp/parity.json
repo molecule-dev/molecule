@@ -5458,7 +5458,7 @@
     "@molecule/api-middleware-body-parser-express": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-express",
-      "version": "2.2.0",
+      "version": "2.2.1",
       "sourceSha256": "ab634598610443830ac58e7fa7ddddd31ca9fcb7b94f42d3f42f5a439f693314",
       "dependencies": [
         "@molecule/api-analytics",
