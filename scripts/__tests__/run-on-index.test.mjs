@@ -347,4 +347,45 @@ describe('run-on-index', () => {
     expect(result.status).toBe(0)
     expect(result.stdout.trim()).toBe(git(root, ['rev-parse', '--show-toplevel']))
   })
+
+  it('skips eslint for native-language parity scripts outside packages/, scripts/, and eslint-rules/ in changed mode', () => {
+    const root = fixture()
+    copyFileSync(
+      join(SCRIPTS, 'check-index-files.mjs'),
+      join(root, 'scripts/check-index-files.mjs'),
+    )
+    write(root, '.prettierrc', '{}\n')
+    mkdirSync(join(root, 'node_modules/.bin'), { recursive: true })
+    write(root, 'node_modules/.bin/prettier', '#!/bin/sh\nexit 0\n')
+    write(
+      root,
+      'node_modules/.bin/eslint',
+      '#!/bin/sh\necho "eslint should not run on native parity files" >&2\nexit 2\n',
+    )
+    execFileSync('chmod', [
+      '+x',
+      join(root, 'node_modules/.bin/prettier'),
+      join(root, 'node_modules/.bin/eslint'),
+    ])
+    git(root, ['add', 'scripts/check-index-files.mjs', '.prettierrc'])
+    git(root, [
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@t',
+      'commit',
+      '-qm',
+      'add check-index-files',
+    ])
+
+    write(root, 'php/tests/published/sample.mjs', 'export const ok = true\n')
+    git(root, ['add', 'php/tests/published/sample.mjs'])
+
+    const result = run(root, ['scripts/check-index-files.mjs'], {
+      ...process.env,
+      MOL_RUN_ON_INDEX: 'changed',
+    })
+    expect(result.status).toBe(0)
+    expect(result.stderr).not.toContain('eslint should not run')
+  })
 })

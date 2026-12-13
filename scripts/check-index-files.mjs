@@ -8,7 +8,10 @@ const changed = readFileSync(process.env.MOL_INDEX_PATHS_FILE, 'utf8').split('\0
 const files = changed
   .filter((file) => existsSync(file) && lstatSync(file).isFile())
   .map((file) => `./${file}`)
-const code = files.filter((file) => /\.(ts|tsx|js|jsx|mjs|cjs|svelte)$/.test(file))
+const LINTED_ROOTS = /^\.\/(?:packages|scripts|eslint-rules)\/|^\.\/eslint\.config\.js$/
+const code = files.filter(
+  (file) => LINTED_ROOTS.test(file) && /\.(ts|tsx|js|jsx|mjs|cjs|svelte)$/.test(file),
+)
 const format = files.filter((file) =>
   /\.(ts|tsx|js|jsx|mjs|cjs|svelte|json|md|css|scss|html|yaml|yml)$/.test(file),
 )
