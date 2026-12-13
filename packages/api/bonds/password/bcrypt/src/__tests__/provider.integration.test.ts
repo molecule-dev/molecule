@@ -64,26 +64,31 @@ describe('@molecule/api-password-bcrypt × REAL bcrypt', () => {
     expect(ticks).toBeGreaterThanOrEqual(10)
   })
 
-  it('CONSUMER PROPERTY: the native addon loads here, and both implementations write interchangeable hashes', async () => {
-    // If this fails the fallback is silently carrying every hash — correct, but
-    // ~1.2x slower and blocking, which is the whole thing this bond avoids.
-    const native = await loadNativeBcrypt()
-    expect(native, 'the native `bcrypt` addon must load on this platform').not.toBeNull()
+  // Six cost-12 bcrypt operations (native + pure-JS bcryptjs) legitimately take ~2–3s on shared CI CPUs.
+  it(
+    'CONSUMER PROPERTY: the native addon loads here, and both implementations write interchangeable hashes',
+    { timeout: 15_000 },
+    async () => {
+      // If this fails the fallback is silently carrying every hash — correct, but
+      // ~1.2x slower and blocking, which is the whole thing this bond avoids.
+      const native = await loadNativeBcrypt()
+      expect(native, 'the native `bcrypt` addon must load on this platform').not.toBeNull()
 
-    const ours = await provider.hash('correct horse battery staple')
-    expect(ours).toMatch(/^\$2b\$12\$/)
-    expect(costOf(ours)).toBe(12)
+      const ours = await provider.hash('correct horse battery staple')
+      expect(ours).toMatch(/^\$2b\$12\$/)
+      expect(costOf(ours)).toBe(12)
 
-    // A hash this bond wrote verifies under the pure-JS implementation…
-    await expect(bcryptjs.compare('correct horse battery staple', ours)).resolves.toBe(true)
-    await expect(bcryptjs.compare('wrong', ours)).resolves.toBe(false)
+      // A hash this bond wrote verifies under the pure-JS implementation…
+      await expect(bcryptjs.compare('correct horse battery staple', ours)).resolves.toBe(true)
+      await expect(bcryptjs.compare('wrong', ours)).resolves.toBe(false)
 
-    // …and one bcryptjs wrote verifies through this bond (what a project that
-    // stored hashes before this change already has in its users table).
-    const stored = await bcryptjs.hash('correct horse battery staple', 12)
-    await expect(provider.compare('correct horse battery staple', stored)).resolves.toBe(true)
-    await expect(provider.compare('wrong', stored)).resolves.toBe(false)
-  })
+      // …and one bcryptjs wrote verifies through this bond (what a project that
+      // stored hashes before this change already has in its users table).
+      const stored = await bcryptjs.hash('correct horse battery staple', 12)
+      await expect(provider.compare('correct horse battery staple', stored)).resolves.toBe(true)
+      await expect(provider.compare('wrong', stored)).resolves.toBe(false)
+    },
+  )
 
   it('verifies a $2a$-prefixed hash written by an OLDER bcryptjs (prefix compatibility)', async () => {
     // bcryptjs used to default to the `$2a$` prefix. Accounts hashed back then
