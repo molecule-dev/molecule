@@ -2710,9 +2710,22 @@
       "version": "1.1.4",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/Billing.kt",
+        "src/commonMain/kotlin/BillingStatus.kt",
+        "src/commonMain/kotlin/CardGrid.kt",
+        "src/commonMain/kotlin/Auth.kt",
+        "src/commonMain/kotlin/Core.kt",
         "src/commonMain/kotlin/FeatureAnalyticsBilling.kt"
       ],
       "evidence": [
+        {
+          "case": "billingPostsBeforeLoginAndRefreshesOnlyAfterSuccessfulCancellation",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+          "class": "dev.molecule.BillingTest"
+        },
         {
           "case": "billingHelpersStatusBadgeAndOverviewCancelUpgradeFlow",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -2726,9 +2739,22 @@
       "version": "4.2.3",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/Billing.kt",
+        "src/commonMain/kotlin/BillingStatus.kt",
+        "src/commonMain/kotlin/CardGrid.kt",
+        "src/commonMain/kotlin/Auth.kt",
+        "src/commonMain/kotlin/Core.kt",
         "src/commonMain/kotlin/FeatureAnalyticsBilling.kt"
       ],
       "evidence": [
+        {
+          "case": "billingPostsBeforeLoginAndRefreshesOnlyAfterSuccessfulCancellation",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+          "class": "dev.molecule.BillingTest"
+        },
         {
           "case": "billingHelpersStatusBadgeAndOverviewCancelUpgradeFlow",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -2742,9 +2768,22 @@
       "version": "1.1.3",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/Billing.kt",
+        "src/commonMain/kotlin/BillingStatus.kt",
+        "src/commonMain/kotlin/CardGrid.kt",
+        "src/commonMain/kotlin/Auth.kt",
+        "src/commonMain/kotlin/Core.kt",
         "src/commonMain/kotlin/FeatureAnalyticsBilling.kt"
       ],
       "evidence": [
+        {
+          "case": "billingPostsBeforeLoginAndRefreshesOnlyAfterSuccessfulCancellation",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+          "class": "dev.molecule.BillingTest"
+        },
         {
           "case": "billingHelpersStatusBadgeAndOverviewCancelUpgradeFlow",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -2758,9 +2797,22 @@
       "version": "1.1.4",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/Billing.kt",
+        "src/commonMain/kotlin/BillingStatus.kt",
+        "src/commonMain/kotlin/CardGrid.kt",
+        "src/commonMain/kotlin/Auth.kt",
+        "src/commonMain/kotlin/Core.kt",
         "src/commonMain/kotlin/FeatureAnalyticsBilling.kt"
       ],
       "evidence": [
+        {
+          "case": "billingPostsBeforeLoginAndRefreshesOnlyAfterSuccessfulCancellation",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+          "class": "dev.molecule.BillingTest"
+        },
         {
           "case": "billingHelpersStatusBadgeAndOverviewCancelUpgradeFlow",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -2774,9 +2826,22 @@
       "version": "1.1.3",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/Billing.kt",
+        "src/commonMain/kotlin/BillingStatus.kt",
+        "src/commonMain/kotlin/CardGrid.kt",
+        "src/commonMain/kotlin/Auth.kt",
+        "src/commonMain/kotlin/Core.kt",
         "src/commonMain/kotlin/FeatureAnalyticsBilling.kt"
       ],
       "evidence": [
+        {
+          "case": "billingPostsBeforeLoginAndRefreshesOnlyAfterSuccessfulCancellation",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+          "class": "dev.molecule.BillingTest"
+        },
         {
           "case": "billingHelpersStatusBadgeAndOverviewCancelUpgradeFlow",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -3417,9 +3482,18 @@
       "version": "1.1.3",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/CardGrid.kt",
         "src/commonMain/kotlin/FeatureCardsSearchColor.kt"
       ],
       "evidence": [
+        {
+          "case": "bentoHonorsNamedRegionsAndKeepsSpanningCardsOutOfLaterRows",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "cardGridCollapsesAtNarrowWidthsAndRestoresEqualColumns",
+          "class": "dev.molecule.ComponentsTest"
+        },
         {
           "case": "cardGridResponsiveLoadingEmptySelectionClickAndBentoGrid",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -3433,9 +3507,18 @@
       "version": "4.1.1",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/CardGrid.kt",
         "src/commonMain/kotlin/FeatureCardsSearchColor.kt"
       ],
       "evidence": [
+        {
+          "case": "bentoHonorsNamedRegionsAndKeepsSpanningCardsOutOfLaterRows",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "cardGridCollapsesAtNarrowWidthsAndRestoresEqualColumns",
+          "class": "dev.molecule.ComponentsTest"
+        },
         {
           "case": "cardGridResponsiveLoadingEmptySelectionClickAndBentoGrid",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -3449,9 +3532,18 @@
       "version": "1.1.1",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/CardGrid.kt",
         "src/commonMain/kotlin/FeatureCardsSearchColor.kt"
       ],
       "evidence": [
+        {
+          "case": "bentoHonorsNamedRegionsAndKeepsSpanningCardsOutOfLaterRows",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "cardGridCollapsesAtNarrowWidthsAndRestoresEqualColumns",
+          "class": "dev.molecule.ComponentsTest"
+        },
         {
           "case": "cardGridResponsiveLoadingEmptySelectionClickAndBentoGrid",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -3465,9 +3557,18 @@
       "version": "1.1.2",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/CardGrid.kt",
         "src/commonMain/kotlin/FeatureCardsSearchColor.kt"
       ],
       "evidence": [
+        {
+          "case": "bentoHonorsNamedRegionsAndKeepsSpanningCardsOutOfLaterRows",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "cardGridCollapsesAtNarrowWidthsAndRestoresEqualColumns",
+          "class": "dev.molecule.ComponentsTest"
+        },
         {
           "case": "cardGridResponsiveLoadingEmptySelectionClickAndBentoGrid",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -3481,9 +3582,18 @@
       "version": "1.1.1",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/CardGrid.kt",
         "src/commonMain/kotlin/FeatureCardsSearchColor.kt"
       ],
       "evidence": [
+        {
+          "case": "bentoHonorsNamedRegionsAndKeepsSpanningCardsOutOfLaterRows",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "cardGridCollapsesAtNarrowWidthsAndRestoresEqualColumns",
+          "class": "dev.molecule.ComponentsTest"
+        },
         {
           "case": "cardGridResponsiveLoadingEmptySelectionClickAndBentoGrid",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -10760,9 +10870,15 @@
       "version": "1.1.1",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/Billing.kt",
+        "src/commonMain/kotlin/Auth.kt",
         "src/commonMain/kotlin/FeatureAnalyticsBilling.kt"
       ],
       "evidence": [
+        {
+          "case": "homePrefersProfileNameThenEmailAndFinallyTheLocalizedWorld",
+          "class": "dev.molecule.ComponentsTest"
+        },
         {
           "case": "homePageGreetingHeroFeaturesTestimonialsAndCtas",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -10776,9 +10892,15 @@
       "version": "4.1.1",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/Billing.kt",
+        "src/commonMain/kotlin/Auth.kt",
         "src/commonMain/kotlin/FeatureAnalyticsBilling.kt"
       ],
       "evidence": [
+        {
+          "case": "homePrefersProfileNameThenEmailAndFinallyTheLocalizedWorld",
+          "class": "dev.molecule.ComponentsTest"
+        },
         {
           "case": "homePageGreetingHeroFeaturesTestimonialsAndCtas",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -10792,9 +10914,15 @@
       "version": "1.1.1",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/Billing.kt",
+        "src/commonMain/kotlin/Auth.kt",
         "src/commonMain/kotlin/FeatureAnalyticsBilling.kt"
       ],
       "evidence": [
+        {
+          "case": "homePrefersProfileNameThenEmailAndFinallyTheLocalizedWorld",
+          "class": "dev.molecule.ComponentsTest"
+        },
         {
           "case": "homePageGreetingHeroFeaturesTestimonialsAndCtas",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -10808,9 +10936,15 @@
       "version": "1.1.2",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/Billing.kt",
+        "src/commonMain/kotlin/Auth.kt",
         "src/commonMain/kotlin/FeatureAnalyticsBilling.kt"
       ],
       "evidence": [
+        {
+          "case": "homePrefersProfileNameThenEmailAndFinallyTheLocalizedWorld",
+          "class": "dev.molecule.ComponentsTest"
+        },
         {
           "case": "homePageGreetingHeroFeaturesTestimonialsAndCtas",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -10824,9 +10958,15 @@
       "version": "1.1.1",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/Billing.kt",
+        "src/commonMain/kotlin/Auth.kt",
         "src/commonMain/kotlin/FeatureAnalyticsBilling.kt"
       ],
       "evidence": [
+        {
+          "case": "homePrefersProfileNameThenEmailAndFinallyTheLocalizedWorld",
+          "class": "dev.molecule.ComponentsTest"
+        },
         {
           "case": "homePageGreetingHeroFeaturesTestimonialsAndCtas",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -19773,9 +19913,20 @@
       "version": "1.1.4",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/Billing.kt",
+        "src/commonMain/kotlin/CardGrid.kt",
+        "src/commonMain/kotlin/Plans.kt",
         "src/commonMain/kotlin/FeatureAnalyticsBilling.kt"
       ],
       "evidence": [
+        {
+          "case": "pricingPeriodChangesTheCheckoutAndReceiptActionPrefersHref",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+          "class": "dev.molecule.BillingTest"
+        },
         {
           "case": "pricingPageIntervalTogglePopularTierSelectionAndComparisonMatrix",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -19789,9 +19940,20 @@
       "version": "4.1.2",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/Billing.kt",
+        "src/commonMain/kotlin/CardGrid.kt",
+        "src/commonMain/kotlin/Plans.kt",
         "src/commonMain/kotlin/FeatureAnalyticsBilling.kt"
       ],
       "evidence": [
+        {
+          "case": "pricingPeriodChangesTheCheckoutAndReceiptActionPrefersHref",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+          "class": "dev.molecule.BillingTest"
+        },
         {
           "case": "pricingPageIntervalTogglePopularTierSelectionAndComparisonMatrix",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -19805,9 +19967,20 @@
       "version": "1.1.3",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/Billing.kt",
+        "src/commonMain/kotlin/CardGrid.kt",
+        "src/commonMain/kotlin/Plans.kt",
         "src/commonMain/kotlin/FeatureAnalyticsBilling.kt"
       ],
       "evidence": [
+        {
+          "case": "pricingPeriodChangesTheCheckoutAndReceiptActionPrefersHref",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+          "class": "dev.molecule.BillingTest"
+        },
         {
           "case": "pricingPageIntervalTogglePopularTierSelectionAndComparisonMatrix",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -19821,9 +19994,20 @@
       "version": "1.1.4",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/Billing.kt",
+        "src/commonMain/kotlin/CardGrid.kt",
+        "src/commonMain/kotlin/Plans.kt",
         "src/commonMain/kotlin/FeatureAnalyticsBilling.kt"
       ],
       "evidence": [
+        {
+          "case": "pricingPeriodChangesTheCheckoutAndReceiptActionPrefersHref",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+          "class": "dev.molecule.BillingTest"
+        },
         {
           "case": "pricingPageIntervalTogglePopularTierSelectionAndComparisonMatrix",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -19837,9 +20021,20 @@
       "version": "1.1.3",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/Billing.kt",
+        "src/commonMain/kotlin/CardGrid.kt",
+        "src/commonMain/kotlin/Plans.kt",
         "src/commonMain/kotlin/FeatureAnalyticsBilling.kt"
       ],
       "evidence": [
+        {
+          "case": "pricingPeriodChangesTheCheckoutAndReceiptActionPrefersHref",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "billingUsesApiBaseSessionAndExplicitCheckoutResult",
+          "class": "dev.molecule.BillingTest"
+        },
         {
           "case": "pricingPageIntervalTogglePopularTierSelectionAndComparisonMatrix",
           "class": "dev.molecule.Wave5GroupAPart1Test"
@@ -22317,9 +22512,22 @@
       "version": "4.0.0",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/App.kt",
+        "src/commonMain/kotlin/Auth.kt",
+        "src/commonMain/kotlin/RegisteredDevices.kt",
+        "src/commonMain/kotlin/DeviceInfo.kt",
+        "src/commonMain/kotlin/TwoFactor.kt",
         "src/commonMain/kotlin/FeatureQuerySettingsRules.kt"
       ],
       "evidence": [
+        {
+          "case": "deviceSettingsProtectCurrentSessionAndConfirmRemoteRevocation",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "liveAccountLifecycle",
+          "class": "dev.molecule.AuthContractTest"
+        },
         {
           "case": "settingsPanelSectionsDirtyTrackingFieldsSaveAndReset",
           "class": "dev.molecule.Wave5GroupAPart2Test"
@@ -22333,9 +22541,22 @@
       "version": "6.0.0",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/App.kt",
+        "src/commonMain/kotlin/Auth.kt",
+        "src/commonMain/kotlin/RegisteredDevices.kt",
+        "src/commonMain/kotlin/DeviceInfo.kt",
+        "src/commonMain/kotlin/TwoFactor.kt",
         "src/commonMain/kotlin/FeatureQuerySettingsRules.kt"
       ],
       "evidence": [
+        {
+          "case": "deviceSettingsProtectCurrentSessionAndConfirmRemoteRevocation",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "liveAccountLifecycle",
+          "class": "dev.molecule.AuthContractTest"
+        },
         {
           "case": "settingsPanelSectionsDirtyTrackingFieldsSaveAndReset",
           "class": "dev.molecule.Wave5GroupAPart2Test"
@@ -22349,9 +22570,22 @@
       "version": "3.0.0",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/App.kt",
+        "src/commonMain/kotlin/Auth.kt",
+        "src/commonMain/kotlin/RegisteredDevices.kt",
+        "src/commonMain/kotlin/DeviceInfo.kt",
+        "src/commonMain/kotlin/TwoFactor.kt",
         "src/commonMain/kotlin/FeatureQuerySettingsRules.kt"
       ],
       "evidence": [
+        {
+          "case": "deviceSettingsProtectCurrentSessionAndConfirmRemoteRevocation",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "liveAccountLifecycle",
+          "class": "dev.molecule.AuthContractTest"
+        },
         {
           "case": "settingsPanelSectionsDirtyTrackingFieldsSaveAndReset",
           "class": "dev.molecule.Wave5GroupAPart2Test"
@@ -22365,9 +22599,22 @@
       "version": "3.0.0",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/App.kt",
+        "src/commonMain/kotlin/Auth.kt",
+        "src/commonMain/kotlin/RegisteredDevices.kt",
+        "src/commonMain/kotlin/DeviceInfo.kt",
+        "src/commonMain/kotlin/TwoFactor.kt",
         "src/commonMain/kotlin/FeatureQuerySettingsRules.kt"
       ],
       "evidence": [
+        {
+          "case": "deviceSettingsProtectCurrentSessionAndConfirmRemoteRevocation",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "liveAccountLifecycle",
+          "class": "dev.molecule.AuthContractTest"
+        },
         {
           "case": "settingsPanelSectionsDirtyTrackingFieldsSaveAndReset",
           "class": "dev.molecule.Wave5GroupAPart2Test"
@@ -22381,9 +22628,22 @@
       "version": "3.0.0",
       "status": "verified",
       "implementation": [
+        "src/commonMain/kotlin/App.kt",
+        "src/commonMain/kotlin/Auth.kt",
+        "src/commonMain/kotlin/RegisteredDevices.kt",
+        "src/commonMain/kotlin/DeviceInfo.kt",
+        "src/commonMain/kotlin/TwoFactor.kt",
         "src/commonMain/kotlin/FeatureQuerySettingsRules.kt"
       ],
       "evidence": [
+        {
+          "case": "deviceSettingsProtectCurrentSessionAndConfirmRemoteRevocation",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "liveAccountLifecycle",
+          "class": "dev.molecule.AuthContractTest"
+        },
         {
           "case": "settingsPanelSectionsDirtyTrackingFieldsSaveAndReset",
           "class": "dev.molecule.Wave5GroupAPart2Test"

@@ -53,6 +53,7 @@ fun registry(
   bond(Services.logger, bundled(LOGGER_PROVIDER, "@molecule/app-logger-compose", LogProvider()))
   bond(Services.http, bundled(HTTP_PROVIDER, "@molecule/app-http-ktor", transport))
   bond(Services.auth, bundled(AUTH_PROVIDER, "@molecule/app-auth-ktor", AuthClient(getProvider(Services.http), cookies, session)))
+  bond(billingKey, getProvider(Services.auth).billingProvider())
   bond(Services.theme, isGlass())
   bond(Services.featureFlags, FeatureFlags(emptyMap(), getProvider(Services.storage)))
   bond(Services.notifications, notificationFactory())

@@ -168,9 +168,9 @@ class Wave5GroupAPart1Test {
 
     val tiers =
       listOf(
-        BillingTier("free", "Free", listOf(BillingTierPrice(BillingInterval.Monthly, "$0", null))),
-        BillingTier("starter", "Starter", listOf(BillingTierPrice(BillingInterval.Monthly, "$15", "p_s"))),
-        BillingTier("pro", "Pro", listOf(BillingTierPrice(BillingInterval.Monthly, "$49", "p_p"))),
+        PricingBillingTier("free", "Free", listOf(BillingTierPrice(BillingInterval.Monthly, "$0", null))),
+        PricingBillingTier("starter", "Starter", listOf(BillingTierPrice(BillingInterval.Monthly, "$15", "p_s"))),
+        PricingBillingTier("pro", "Pro", listOf(BillingTierPrice(BillingInterval.Monthly, "$49", "p_p"))),
       )
     assertEquals("pro", autoSelectPopularTierKey(tiers, BillingInterval.Monthly))
     assertEquals(listOf("free", "pro", "starter"), centerPopularBillingTier(tiers, "pro").map { it.key })
@@ -190,7 +190,7 @@ class Wave5GroupAPart1Test {
         autoRenews = true,
       )
     screen {
-      MoleculeBillingStatusBadge(status = status, showCancel = true, onCancel = { canceled++ })
+      MoleculeBillingSubscriptionBadge(status = status, showCancel = true, onCancel = { canceled++ })
       MoleculeBillingOverview(
         status = status,
         paymentMethod = BillingPaymentMethod("Visa", "4242", 8, 2028),
@@ -220,7 +220,7 @@ class Wave5GroupAPart1Test {
   fun pricingPageIntervalTogglePopularTierSelectionAndComparisonMatrix() {
     val tiers =
       listOf(
-        BillingTier(
+        PricingBillingTier(
           key = "free",
           name = "Free",
           prices =
@@ -230,7 +230,7 @@ class Wave5GroupAPart1Test {
             ),
           limits = mapOf("maxSeats" to 1),
         ),
-        BillingTier(
+        PricingBillingTier(
           key = "pro",
           name = "Pro",
           prices =
@@ -240,7 +240,7 @@ class Wave5GroupAPart1Test {
             ),
           limits = mapOf("maxSeats" to 999_999, "sso" to true),
         ),
-        BillingTier(
+        PricingBillingTier(
           key = "starter",
           name = "Starter",
           prices =
@@ -255,7 +255,7 @@ class Wave5GroupAPart1Test {
     var chosenPriceId: String? = null
     var updatedCardClicked = 0
     screen {
-      MoleculePricingPage(
+      MoleculePricingTierPage(
         tiers = tiers,
         onSelectTier = { tier, price ->
           chosenTier = tier.key
@@ -398,7 +398,7 @@ class Wave5GroupAPart1Test {
     var clickedItem: String? = null
 
     screen {
-      MoleculeCardGrid(
+      MoleculeResponsiveCardGrid(
         items = items,
         key = { it },
         columns = 2,
@@ -412,7 +412,7 @@ class Wave5GroupAPart1Test {
       ) { item, isSelected ->
         Text(if (isSelected) "$item (selected)" else item)
       }
-      MoleculeBentoGrid(
+      MoleculeResponsiveBentoGrid(
         items =
           listOf(
             BentoGridItem("b1", colSpan = 8, rowSpan = 1) { Text("Hero Bento") },

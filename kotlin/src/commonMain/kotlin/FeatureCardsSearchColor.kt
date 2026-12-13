@@ -94,7 +94,7 @@ data class BentoGridItem(
 )
 
 @Composable
-fun <T> MoleculeCardGrid(
+fun <T> MoleculeResponsiveCardGrid(
   items: List<T>,
   key: (T) -> String,
   columns: Int = 3,
@@ -196,7 +196,7 @@ fun <T> MoleculeCardGrid(
 }
 
 @Composable
-fun MoleculeBentoGrid(
+fun MoleculeResponsiveBentoGrid(
   items: List<BentoGridItem>,
   columns: Int = 12,
   gap: CardGridGap = CardGridGap.Md,

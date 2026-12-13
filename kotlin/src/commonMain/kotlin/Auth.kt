@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -33,6 +34,7 @@ class RequestFailure(
 class Reply(
   val data: JsonObject,
   val token: String? = null,
+  val payload: JsonElement = data,
 )
 
 fun interface Transport {
@@ -64,9 +66,10 @@ class KtorTransport(
         }
       }
     if (response.status.value !in 200..299) throw RequestFailure(response.status.value)
-    val body = Json.parseToJsonElement(response.bodyAsText().ifBlank { "{}" }).jsonObject
+    val payload = Json.parseToJsonElement(response.bodyAsText().ifBlank { "{}" })
+    val body = if (payload is kotlinx.serialization.json.JsonArray) JsonObject(emptyMap()) else payload.jsonObject
     val bearer = response.headers[HttpHeaders.Authorization]?.takeIf { it.startsWith("Bearer ", true) }?.substringAfter(' ')
-    return Reply(body, bearer ?: body.string("accessToken"))
+    return Reply(body, bearer ?: body.string("accessToken"), payload)
   }
 }
 
@@ -223,6 +226,10 @@ class AuthClient(
         snapshots.value = AuthSnapshot(AuthStatus.Unauthenticated, true, loading = false, sessionRevision = revision)
       }
     }
+
+  fun devices(): RegisteredDevices = HttpDevices(http) { jwt }
+
+  internal fun billingProvider(): BillingProvider = HttpBilling(http) { jwt }
 
   private fun clear() {
     if (jwt != null || account.value != null) revision++

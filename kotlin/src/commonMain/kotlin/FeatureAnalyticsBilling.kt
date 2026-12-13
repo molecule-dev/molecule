@@ -228,7 +228,7 @@ data class BillingTierPrice(
   val savings: String? = null,
 )
 
-data class BillingTier(
+data class PricingBillingTier(
   val key: String,
   val name: String,
   val prices: List<BillingTierPrice>,
@@ -325,7 +325,7 @@ fun parsePriceCents(price: String): Long {
 }
 
 fun autoSelectPopularTierKey(
-  tiers: List<BillingTier>,
+  tiers: List<PricingBillingTier>,
   interval: BillingInterval,
 ): String? {
   var bestKey: String? = null
@@ -343,9 +343,9 @@ fun autoSelectPopularTierKey(
 }
 
 fun centerPopularBillingTier(
-  tiers: List<BillingTier>,
+  tiers: List<PricingBillingTier>,
   popularKey: String?,
-): List<BillingTier> {
+): List<PricingBillingTier> {
   if (popularKey == null || tiers.size < 3) return tiers
   val index = tiers.indexOfFirst { it.key == popularKey }
   if (index < 0) return tiers
@@ -368,7 +368,7 @@ fun isSafeBillingRedirectUrl(url: String): Boolean {
 }
 
 @Composable
-fun MoleculeBillingStatusBadge(
+fun MoleculeBillingSubscriptionBadge(
   status: BillingSubscriptionStatus?,
   loading: Boolean = false,
   showCancel: Boolean = true,
@@ -559,9 +559,9 @@ data class PricingComparisonRow(
 )
 
 @Composable
-fun MoleculePricingPage(
-  tiers: List<BillingTier>,
-  onSelectTier: (BillingTier, BillingTierPrice) -> Unit,
+fun MoleculePricingTierPage(
+  tiers: List<PricingBillingTier>,
+  onSelectTier: (PricingBillingTier, BillingTierPrice) -> Unit,
   initialInterval: BillingInterval = BillingInterval.Monthly,
   showIntervalToggle: Boolean = true,
   popularTierKey: String? = null,

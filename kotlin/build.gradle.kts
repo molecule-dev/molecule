@@ -11,6 +11,10 @@ kotlin {
   jvm()
   @OptIn(ExperimentalWasmDsl::class)
   wasmJs {
+    // Keep private declaration identifiers independent of the scaffold checkout path.
+    compilerOptions {
+      freeCompilerArgs.add("-Xklib-relative-path-base=${project.projectDir.absolutePath}")
+    }
     browser {
       commonWebpackConfig {
         outputFileName = "molecule.js"
