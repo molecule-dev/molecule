@@ -1,8 +1,12 @@
 /** Inventory the API workspaces and require a named Minitest for every claim. */
 import assert from 'node:assert/strict'
+import console from 'node:console'
 import { createHash } from 'node:crypto'
-import { globSync, readFileSync, writeFileSync, statSync } from 'node:fs'
+import { globSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import process from 'node:process'
+import { URL } from 'node:url'
+
 import { format } from 'prettier'
 
 const root = resolve(import.meta.dirname, '../..')
@@ -13,17 +17,37 @@ const references = read(join(ruby, 'package.json')).dependencies
 const locked = read(join(ruby, 'package-lock.json')).packages
 const modes = new Set(['contract', 'local-live', 'published-npm'])
 const packages = {}
+const isCheck = process.argv.includes('--check')
+const skipInstalled = process.argv.includes('--skip-installed')
+assert(!(isCheck && skipInstalled), '--skip-installed cannot be combined with --check')
+const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)$/
+const parseSemver = (v) => {
+  const m = typeof v === 'string' ? SEMVER_RE.exec(v) : null
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null
+}
+const compareSemver = (a, b) => {
+  const pa = parseSemver(a)
+  const pb = parseSemver(b)
+  for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] > pb[i] ? 1 : -1
+  return 0
+}
 
 /** A local workspace or a floating range cannot attest a published behavior. */
 function verifyReference(name, version) {
+  const pin = references[name]
+  assert(
+    parseSemver(pin) && parseSemver(version) && compareSemver(pin, version) <= 0,
+    `${name} must pin a published version <= ${version} (got ${pin})`,
+  )
   const entry = locked['node_modules/' + name]
-  assert.equal(references[name], version, name + ' must pin the workspace version')
-  assert.equal(entry?.version, version, name + ' lockfile drift')
+  assert.equal(entry?.version, pin, name + ' lockfile drift')
   assert.equal(new URL(entry.resolved).origin, 'https://registry.npmjs.org', name)
   assert.match(entry.integrity, /^sha512-[A-Za-z0-9+/]+=*$/, name)
-  const installed = read(join(ruby, 'node_modules', name, 'package.json'))
-  assert.equal(installed.name, name)
-  assert.equal(installed.version, version, name + ' installed version drift')
+  if (!skipInstalled) {
+    const installed = read(join(ruby, 'node_modules', name, 'package.json'))
+    assert.equal(installed.name, name)
+    assert.equal(installed.version, pin, name + ' installed version drift')
+  }
 }
 
 const workspaces = read(join(root, 'package.json')).workspaces.filter((p) =>

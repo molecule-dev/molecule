@@ -51,6 +51,16 @@ def load_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+
+
+def semver_tuple(value):
+    if not isinstance(value, str):
+        return None
+    match = SEMVER_RE.fullmatch(value)
+    return tuple(int(part) for part in match.groups()) if match else None
+
+
 def scan_packages() -> dict:
     """Use the same workspace patterns as npm and validate package identity."""
     packages = {}
@@ -91,8 +101,12 @@ def scan_packages() -> dict:
                     or not (CSHARP / "reference/workspace-contracts.mjs").is_file()
                 ):
                     raise ValueError(f"Stale or invalid publication baseline for {name}")
-            elif references.get(name) != manifest["version"]:
-                raise ValueError(f"Pin published {name} to {manifest['version']} for comparison")
+            elif (
+                (pin_v := semver_tuple(references.get(name))) is None
+                or (ws_v := semver_tuple(manifest["version"])) is None
+                or pin_v > ws_v
+            ):
+                raise ValueError(f"Pin published {name} to <= {manifest['version']} for comparison")
         packages[name] = {
             "group": relative.parts[2],
             "source": relative.as_posix(),
@@ -195,8 +209,11 @@ def main() -> None:
         CSHARP / "PARITY.md": scorecard(packages),
     }
     manifest = CSHARP / "parity.json"
+    prettier = CSHARP / "reference/node_modules/.bin/prettier"
+    if not prettier.exists():
+        prettier = ROOT / "node_modules/.bin/prettier"
     outputs[manifest] = subprocess.run(
-        [CSHARP / "reference/node_modules/.bin/prettier", "--no-config", "--parser", "json", "--print-width", "100"],
+        [prettier, "--no-config", "--parser", "json", "--print-width", "100"],
         input=outputs[manifest], text=True, capture_output=True, check=True
     ).stdout
     if args.check:

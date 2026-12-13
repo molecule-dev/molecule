@@ -120,8 +120,8 @@
   "@molecule/api-agent-runtime-pi": {
     "group": "bonds",
     "source": "packages/api/bonds/agent-runtime/pi",
-    "version": "1.0.12",
-    "sha256": "5bc01cba12962b0dda3b758103e87f94f91664d5dcb87ddbc931bd0bf59455c1",
+    "version": "1.0.13",
+    "sha256": "90de7e774636ea286a6d159b8fc66ff12fec73707f18af08ca6112c309e2d60c",
     "dependencies": [
       "@molecule/api-agent-run",
       "@molecule/api-ai-tools",
@@ -4258,8 +4258,8 @@
   "@molecule/api-resource-ai-models": {
     "group": "resources",
     "source": "packages/api/resources/ai-models",
-    "version": "1.26.0",
-    "sha256": "33a0daff7a7ec9d663b6d163de9838d3aea1733ba763fa007f5c31288d1f4ce6",
+    "version": "1.27.0",
+    "sha256": "34bdd760b70ddc88f9ab352087cbdc279a8789ff2ae2a0c13f30b1fe096702ad",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
     "status": "verified"
   },

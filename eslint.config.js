@@ -849,7 +849,7 @@ export default tseslint.config(
     // scripts/precommit-secret-scan.mjs (the vendored secret scanner) reporting 3
     // unfixable warnings the moment it was first staged here. mlcl's config
     // already used `{mjs,js}`; this brings molecule in line with it.
-    files: ['scripts/**/*.{mjs,js}'],
+    files: ['scripts/**/*.{mjs,js}', '*/scripts/**/*.{mjs,js}'],
     // Runtime builtins that are not conventionally imported. console/process are
     // deliberately NOT here: scripts in this repo import them explicitly (see
     // check-feature-jsdocs.mjs), and declaring them would be a no-redeclare error.

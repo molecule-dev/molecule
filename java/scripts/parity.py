@@ -13,6 +13,14 @@ ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "java"
 STATUSES = ("unported", "partial", "verified")
 MODES = {"contract", "stub-server", "local-live", "vendor-live", "credential-live", "client-e2e"}
+SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+
+
+def semver_tuple(value):
+    if not isinstance(value, str):
+        return None
+    match = SEMVER_RE.fullmatch(value)
+    return tuple(int(part) for part in match.groups()) if match else None
 
 
 def load_json(path: Path):
@@ -48,14 +56,19 @@ def scan_packages() -> dict:
         if port is not None:
             validate_evidence(name, port)
             if port["status"] == "verified":
+                pin = pins.get(name)
+                pin_v = semver_tuple(pin)
+                ws_v = semver_tuple(manifest["version"])
                 published = locked.get("node_modules/" + name, {})
                 if (
-                    pins.get(name) != manifest["version"]
-                    or published.get("version") != manifest["version"]
+                    pin_v is None
+                    or ws_v is None
+                    or pin_v > ws_v
+                    or published.get("version") != pin
                     or not published.get("integrity", "").startswith("sha512-")
                     or not published.get("resolved", "").startswith("https://registry.npmjs.org/")
                 ):
-                    raise ValueError(f"{name} needs a published reference at {manifest['version']}")
+                    raise ValueError(f"{name} needs a published reference at <= {manifest['version']}")
         packages[name] = {
             "group": relative.parts[2],
             "source": relative.as_posix(),

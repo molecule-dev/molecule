@@ -45,7 +45,7 @@ pub const PI_PROVIDERS: [(&str, &str, &str); 8] = [
 ];
 
 /// Built-in Molecule catalog model id to Pi `provider/id` map.
-pub const DEFAULT_MODEL_MAP: [(&str, &str); 51] = [
+pub const DEFAULT_MODEL_MAP: [(&str, &str); 52] = [
     ("claude-fable-5-1", "anthropic/claude-fable-5-1"),
     ("claude-fable-5", "anthropic/claude-fable-5"),
     ("claude-opus-5-5", "anthropic/claude-opus-5-5"),
@@ -65,6 +65,10 @@ pub const DEFAULT_MODEL_MAP: [(&str, &str); 51] = [
     ("gpt-6.1-sol", "openai/gpt-6.1-sol"),
     ("gpt-6.1-terra", "openai/gpt-6.1-terra"),
     ("gpt-6.3-astra", "openai/gpt-6.3-astra"),
+    (
+        "gpt-6.3-astra-healthcare",
+        "openai/gpt-6.3-astra-healthcare",
+    ),
     ("gpt-6.2-sol", "openai/gpt-6.2-sol"),
     ("gpt-6.2-astra", "openai/gpt-6.2-astra"),
     ("gpt-6-sol", "openai/gpt-6-sol"),

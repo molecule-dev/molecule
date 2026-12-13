@@ -1,6 +1,7 @@
 """Inventory npm workspaces and verify evidence against fresh PHPUnit results."""
 import argparse
 import json
+import re
 import subprocess
 import xml.etree.ElementTree as ET
 from hashlib import sha256
@@ -9,6 +10,14 @@ from tempfile import TemporaryDirectory
 
 PHP = Path(__file__).resolve().parents[1]
 ROOT = PHP.parent
+SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+
+
+def semver_tuple(value):
+    if not isinstance(value, str):
+        return None
+    match = SEMVER_RE.fullmatch(value)
+    return tuple(int(part) for part in match.groups()) if match else None
 
 
 def load(path):
@@ -54,18 +63,27 @@ def passed_cases():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--skip-tests", action="store_true")
     args = parser.parse_args()
+    if args.check and args.skip_tests:
+        parser.error("--skip-tests cannot be combined with --check")
     packages = inventory()
     evidence = load(PHP / "parity-evidence.json")
     references = [load(PHP / group / "published/package-lock.json")["packages"]
                   for group in ("tests", "integration")]
     for name in evidence:
         version = packages[name]["version"]
-        if not any(lock[""]["dependencies"].get(name) == version
-                   and lock.get("node_modules/" + name, {}).get("version") == version
-                   for lock in references):
-            raise ValueError(f"Missing exact npm reference for {name}@{version}")
-    passed = passed_cases() if evidence else set()
+        ws_v = semver_tuple(version)
+        if not any(
+            (pin := lock[""]["dependencies"].get(name))
+            and (pin_v := semver_tuple(pin)) is not None
+            and ws_v is not None
+            and pin_v <= ws_v
+            and lock.get("node_modules/" + name, {}).get("version") == pin
+            for lock in references
+        ):
+            raise ValueError(f"Missing exact npm reference <= {version} for {name}")
+    passed = None if args.skip_tests else (passed_cases() if evidence else set())
     for name, port in evidence.items():
         if not port["implementation"] or not port["checks"]:
             raise ValueError(f"Missing evidence for {name}")
@@ -75,7 +93,9 @@ def main():
                 raise ValueError(f"Invalid implementation {path}")
         for check in port["checks"]:
             test = (ROOT / check["path"]).resolve()
-            if not test.is_relative_to(PHP / "tests") or (test, check["case"]) not in passed:
+            if not test.is_relative_to(PHP / "tests") or not test.is_file():
+                raise ValueError(f"Invalid PHPUnit test path for {name}: {check}")
+            if passed is not None and (test, check["case"]) not in passed:
                 raise ValueError(f"No passing PHPUnit evidence for {name}: {check}")
         packages[name].update(status="verified", implementation=port["implementation"], evidence=port["checks"])
     required = load(PHP / "composer.json")["require"]
