@@ -159,4 +159,46 @@ describe('SettingsActionsBar', () => {
     expect(markup).not.toContain('Saved')
     expect(markup).not.toContain('NaN')
   })
+
+  it('uses custom saveLabel, savingLabel, and cancelLabel when supplied', () => {
+    const idle = html(
+      createElement(SettingsActionsBar, {
+        onSave: () => {},
+        onCancel: () => {},
+        saveLabel: 'Publish',
+        cancelLabel: 'Discard',
+      }),
+    )
+    expect(idle).toContain('Publish')
+    expect(idle).toContain('Discard')
+    expect(idle).not.toContain('Save changes')
+    expect(idle).not.toContain('Cancel')
+
+    const busy = html(
+      createElement(SettingsActionsBar, {
+        onSave: () => {},
+        loading: true,
+        savingLabel: 'Publishing…',
+      }),
+    )
+    expect(busy).toContain('Publishing…')
+    expect(busy).not.toContain('Saving…')
+  })
+
+  it('omits sticky styling and surface chrome when variant is inline', () => {
+    const inline = html(
+      createElement(SettingsActionsBar, {
+        onSave: () => {},
+        variant: 'inline',
+        className: 'inline-cls',
+      }),
+    )
+    const rootClass = inline.match(/^<div[^>]*class="([^"]*)"/)?.[1] ?? ''
+    expect(rootClass).toMatch(/\bflex\b/)
+    expect(rootClass).toContain('inline-cls')
+    expect(rootClass).not.toMatch(/\bsurface\b/)
+    expect(rootClass).not.toMatch(/\bborderT\b/)
+    expect(rootClass).not.toMatch(/\bsp\b/)
+    expect(inline).not.toMatch(/position:\s*sticky/)
+  })
 })

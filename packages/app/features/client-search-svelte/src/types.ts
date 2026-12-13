@@ -74,6 +74,21 @@ export interface ClientSearchState<T extends ClientSearchDocument> {
   clear: () => void
 }
 
+/** Key names that drive {@link useListNavigation}. */
+export interface ListNavigationKeys {
+  /** Keys that move the active item forward. Defaults to `['ArrowDown']`. */
+  next?: readonly string[]
+
+  /** Keys that move the active item backward. Defaults to `['ArrowUp']`. */
+  prev?: readonly string[]
+
+  /** Keys that select the active item. Defaults to `['Enter']`. */
+  select?: readonly string[]
+
+  /** Keys that trigger `onEscape`. Defaults to `['Escape']`. */
+  escape?: readonly string[]
+}
+
 /** Options for {@link useListNavigation}. */
 export interface UseListNavigationOptions {
   /** How many items there are. The active index is clamped to it. */
@@ -107,6 +122,16 @@ export interface UseListNavigationOptions {
    * when `selectOnTab` is true) selects the first item (`0`). Defaults to `false`.
    */
   selectFirstOnEnter?: boolean
+
+  /** Custom key names for next, previous, select, and escape actions. */
+  keys?: ListNavigationKeys
+
+  /**
+   * When `true`, attach a `keydown` listener on `document` that forwards events
+   * to `onKeyDown` (skipping `defaultPrevented` events and non-Escape keys while
+   * focus is in an editable element) and remove it on cleanup. Defaults to `false`.
+   */
+  document?: boolean
 }
 
 /** What {@link useListNavigation}'s store holds. */

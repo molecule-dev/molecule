@@ -22,12 +22,16 @@ export const Highlight = defineComponent({
   props: {
     text: { type: String, required: true },
     terms: { type: Array as PropType<string[]>, required: true },
+    as: { type: String as PropType<'mark' | 'span'>, default: 'mark' },
+    className: { type: String, default: undefined },
   },
   setup(props) {
     return (): VNodeChild[] => {
       const cm = getClassMap()
+      const markClass = cm.cn(cm.resultMark, props.className)
+      const tag = props.as === 'span' ? 'span' : 'mark'
       return highlightMatches(props.text, props.terms).map((seg) =>
-        seg.hit ? h('mark', { class: cm.resultMark }, [seg.text]) : seg.text,
+        seg.hit ? h(tag, { class: markClass }, [seg.text]) : seg.text,
       )
     }
   },

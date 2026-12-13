@@ -35,6 +35,10 @@ export interface EmptyStateProps {
     /** The selected view's recovery element — a `TemplateRef` holding a router link or a button. */
     action: unknown
   }
+  /** Visual scale tier. Defaults to `'lg'`. */
+  size?: 'sm' | 'md' | 'lg'
+  /** Semantic heading level (`h2`–`h6`). Defaults to `3`. */
+  headingLevel?: 2 | 3 | 4 | 5 | 6
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
   /** Override outer wrapper classes (for per-app dashed-border, background, padding, etc.). */

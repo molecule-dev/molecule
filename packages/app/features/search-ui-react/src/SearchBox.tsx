@@ -49,6 +49,8 @@ export interface SearchBoxProps {
   afterField?: ReactNode
   /** `data-mol-id` prefix: `<molId>-input`, `-clear`, `-help`, `-filter`, `-count`. */
   molId?: string
+  /** Visual density: `'plain'` renders only the search field (icon, input, clear button). Defaults to `'default'`. */
+  variant?: 'default' | 'plain'
   /** Extra classes composed onto the field. */
   className?: string
 }
@@ -78,6 +80,7 @@ export function SearchBox({
   autoFocus,
   afterField,
   molId = 'search',
+  variant = 'default',
   className,
 }: SearchBoxProps): React.JSX.Element {
   const cm = getClassMap()
@@ -88,9 +91,10 @@ export function SearchBox({
     if (autoFocus) inputRef?.current?.focus()
   }, [autoFocus, inputRef])
 
-  const showCount = count !== undefined && value.trim().length > 0
-  const showHelp = Boolean(examples?.length)
-  const hasStatus = filters.length > 0 || showCount
+  const isPlain = variant === 'plain'
+  const showCount = !isPlain && count !== undefined && value.trim().length > 0
+  const showHelp = !isPlain && Boolean(examples?.length)
+  const hasStatus = !isPlain && (filters.length > 0 || showCount)
 
   const help = showHelp ? (
     // The tooltip's content class keeps short labels on one line; the tips
@@ -172,10 +176,10 @@ export function SearchBox({
               </Text>
             </Pressable>
           ) : null}
-          {shortcut && !value && !focused ? <Kbd>{shortcut}</Kbd> : null}
+          {!isPlain && shortcut && !value && !focused ? <Kbd>{shortcut}</Kbd> : null}
         </Box>
       </Box>
-      {afterField}
+      {isPlain ? null : afterField}
       {hasStatus ? (
         <Box as="div" className={cm.searchStatusRow}>
           {filters.map((f, i) => {

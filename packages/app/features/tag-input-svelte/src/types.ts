@@ -44,6 +44,16 @@ export interface TagListProps extends Omit<HTMLAttributes<HTMLUListElement>, 'ch
   renderTag?: Snippet<[string, number]>
 }
 
+/** Per-slot class overrides for {@link TagInput}. */
+export interface TagInputClassNames {
+  /** Extra classes on the outer wrapper (composed with `className`). */
+  root?: string
+  /** Extra classes on the text input. */
+  input?: string
+  /** Extra classes on each default {@link TagChip}. */
+  chip?: string
+}
+
 /** Props for the {@link TagInput} component. */
 export interface TagInputProps {
   /** Controlled list of tag values. */
@@ -61,6 +71,10 @@ export interface TagInputProps {
   maxTags?: number
   /** Extra classes on the outer wrapper. */
   className?: string
+  /** Per-slot class overrides for root, input, and chips. */
+  classNames?: TagInputClassNames
+  /** Optional custom tag renderer; receives the tag, its index, and a remove callback. */
+  renderTag?: Snippet<[string, number, () => void]>
 }
 
 /** Options for {@link useTagInput}. */

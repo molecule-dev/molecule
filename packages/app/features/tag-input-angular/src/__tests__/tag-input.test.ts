@@ -42,9 +42,11 @@ vi.mock('@molecule/app-angular', async (importOriginal) => ({
   }),
 }))
 
+// The compiler first: TagInput imports `@angular/common`, whose partially
+// compiled injectables need the JIT compiler at module-evaluation time.
+const { mountHost } = await import('./mount.js')
 const { TagChip } = await import('../tag-chip.component.js')
 const { TagInput } = await import('../tag-input.component.js')
-const { mountHost } = await import('./mount.js')
 
 const mounted: Array<Awaited<ReturnType<typeof mountHost>>> = []
 
@@ -201,5 +203,44 @@ describe('TagInput', () => {
       { value: [], onChange: () => {}, className: 'ti-cls' },
     )
     expect(markup).toContain('ti-cls')
+  })
+
+  it('applies classNames to root, input, and chips', async () => {
+    const markup = await render(
+      input(
+        `[value]="p['value']" [onChange]="p['onChange']" [className]="p['className']" [classNames]="p['classNames']"`,
+      ),
+      [TagInput],
+      {
+        value: ['react'],
+        onChange: () => {},
+        className: 'ti-cls',
+        classNames: { root: 'root-cls', input: 'input-cls', chip: 'chip-cls' },
+      },
+    )
+    const rootClass = markup.match(/^<div[^>]*class="([^"]*)"/)?.[1] ?? ''
+    expect(rootClass).toContain('ti-cls')
+    expect(rootClass).toContain('root-cls')
+    expect(markup).toMatch(/<input[^>]*class="[^"]*input-cls[^"]*"/)
+    expect(markup).toMatch(/<span[^>]*class="[^"]*chip-cls[^"]*"/)
+  })
+
+  it('uses renderTag to render custom tag markup and supports removal', async () => {
+    const onChange = vi.fn()
+    const item = await mountHost(
+      `<ng-template #customTag let-tag let-i="index" let-remove="remove"><b [attr.data-custom-tag]="i">#{{ tag }}<button type="button" [attr.data-rm]="i" (click)="remove()">x</button></b></ng-template><div mol-tag-input [value]="p['value']" [onChange]="p['onChange']" [renderTag]="customTag"></div>`,
+      [TagInput],
+      { value: ['alpha', 'beta'], onChange },
+    )
+    mounted.push(item)
+    expect(item.host.innerHTML).toContain('data-custom-tag="0"')
+    expect(item.host.innerHTML).toContain('#alpha')
+    expect(item.host.innerHTML).toContain('data-custom-tag="1"')
+    expect(item.host.innerHTML).toContain('#beta')
+    expect(item.host.innerHTML).not.toContain('aria-label="Remove"')
+    const removeBtn = item.host.querySelector<HTMLButtonElement>('button[data-rm="0"]')
+    expect(removeBtn).not.toBeNull()
+    removeBtn?.click()
+    expect(onChange).toHaveBeenCalledWith(['beta'])
   })
 })

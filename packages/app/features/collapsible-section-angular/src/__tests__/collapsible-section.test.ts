@@ -141,7 +141,7 @@ const renderSection = async (
   content = '<p data-body></p>',
 ): Promise<Mounted> => {
   const m = await mount(
-    `<section mol-collapsible-section [title]="p['title']" [badge]="p['badge']" [actions]="p['actions']" [expanded]="p['expanded']" [defaultExpanded]="p['defaultExpanded']" [level]="p['level']" [className]="p['className']">${content}</section>`,
+    `<section mol-collapsible-section [title]="p['title']" [badge]="p['badge']" [actions]="p['actions']" [expanded]="p['expanded']" [defaultExpanded]="p['defaultExpanded']" [level]="p['level']" [indicator]="p['indicator']" [renderIndicator]="p['renderIndicator']" [keepMounted]="p['keepMounted']" [className]="p['className']">${content}</section>`,
     CollapsibleSection as Type<unknown>,
     props,
   )
@@ -240,6 +240,58 @@ describe('CollapsibleSection', () => {
     expect(actions()?.parentElement?.isConnected).toBe(true)
     await m.setProps({ on: false })
     expect(actions()).toBeNull()
+  })
+
+  it('suppresses the default indicator when indicator is null and renders a custom indicator node', async () => {
+    const none = await renderSection({ title: 'T', indicator: null })
+    expect(none.innerHTML).not.toContain('▸')
+    expect(none.innerHTML).not.toContain('▾')
+
+    const custom = await mount(
+      `<ng-template #ind><span data-ind>+</span></ng-template><section mol-collapsible-section [title]="p['title']" [indicator]="ind"></section>`,
+      CollapsibleSection as Type<unknown>,
+      { title: 'T' },
+    )
+    mounted.push(custom)
+    expect(custom.innerHTML).toContain('data-ind=""')
+    expect(custom.innerHTML).toContain('+')
+    expect(custom.innerHTML).not.toContain('▸')
+  })
+
+  it('renders a custom indicator via renderIndicator with the current expanded state', async () => {
+    const tpl = `<ng-template #ind let-expanded><span [attr.data-custom-ind]="expanded ? 'open' : 'closed'">{{ expanded ? '-' : '+' }}</span></ng-template><section mol-collapsible-section [title]="p['title']" [expanded]="p['expanded']" [renderIndicator]="ind"></section>`
+    const collapsed = await mount(tpl, CollapsibleSection as Type<unknown>, {
+      title: 'T',
+      expanded: false,
+    })
+    mounted.push(collapsed)
+    expect(collapsed.innerHTML).toContain('data-custom-ind="closed"')
+    expect(collapsed.innerHTML).not.toContain('▸')
+
+    const expanded = await mount(tpl, CollapsibleSection as Type<unknown>, {
+      title: 'T',
+      expanded: true,
+    })
+    mounted.push(expanded)
+    expect(expanded.innerHTML).toContain('data-custom-ind="open"')
+    expect(expanded.innerHTML).not.toContain('▾')
+  })
+
+  it('keeps children mounted with the hidden attribute when keepMounted is true', async () => {
+    const collapsed = await renderSection(
+      { title: 'T', keepMounted: true },
+      '<p data-body>kept body</p>',
+    )
+    expect(collapsed.innerHTML).toContain('data-body=""')
+    expect(collapsed.innerHTML).toContain('kept body')
+    expect(collapsed.innerHTML).toContain('<div hidden="">')
+
+    const expanded = await renderSection(
+      { title: 'T', keepMounted: true, expanded: true },
+      '<p data-body>kept body</p>',
+    )
+    expect(expanded.innerHTML).toContain('data-body=""')
+    expect(expanded.innerHTML).not.toContain('hidden=""')
   })
 })
 

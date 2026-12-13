@@ -128,7 +128,7 @@ const rowOf = (m: Mounted): HTMLElement =>
 
 const render = async (props: Record<string, unknown> = {}): Promise<Mounted> => {
   const m = await mount(
-    `<div mol-list-item-row [title]="p['title']" [subtitle]="p['subtitle']" [metadata]="p['metadata']" [leading]="p['leading']" [actions]="p['actions']" [onClick]="p['onClick']" [selected]="p['selected']" [disabled]="p['disabled']" [density]="p['density']" [className]="p['className']"></div>`,
+    `<div mol-list-item-row [title]="p['title']" [subtitle]="p['subtitle']" [metadata]="p['metadata']" [leading]="p['leading']" [actions]="p['actions']" [onClick]="p['onClick']" [href]="p['href']" [selected]="p['selected']" [disabled]="p['disabled']" [density]="p['density']" [className]="p['className']" [classNames]="p['classNames']"></div>`,
     ListItemRow as Type<unknown>,
     props,
   )
@@ -274,6 +274,59 @@ describe('ListItemRow', () => {
   it('forwards className', async () => {
     const m = await render({ title: 'T', className: 'lir-cls' })
     expect(rowOf(m).getAttribute('class')).toContain('lir-cls')
+  })
+
+  it('renders a full-row anchor when href is supplied and omits it when disabled', async () => {
+    const onClick = vi.fn()
+    const m = await render({ title: 'Project Alpha', href: '#projects-alpha', onClick })
+    const link = m.host.querySelector<HTMLAnchorElement>('a[data-mol-id="list-item-row-open"]')
+    expect(link).not.toBeNull()
+    expect(link?.getAttribute('href')).toBe('#projects-alpha')
+    const labelId = link?.getAttribute('aria-labelledby')
+    expect(labelId).not.toBeNull()
+    expect(m.host.querySelector(`[id="${labelId}"]`)?.textContent?.trim()).toBe('Project Alpha')
+    expect(rowOf(m).getAttribute('class')).toContain('position')
+    link!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    expect(onClick).toHaveBeenCalledTimes(1)
+
+    const disabledM = await render({
+      title: 'Project Alpha',
+      href: '#projects-alpha',
+      disabled: true,
+    })
+    expect(disabledM.host.querySelector('a[data-mol-id="list-item-row-open"]')).toBeNull()
+    expect(rowOf(disabledM).getAttribute('class')).not.toContain('position')
+  })
+
+  it('composes classNames onto root, leading, title, subtitle, metadata, and actions', async () => {
+    const m = await mount(
+      `<div mol-list-item-row [title]="p['title']" [subtitle]="p['subtitle']" [metadata]="p['metadata']" [classNames]="p['classNames']"><span slot="leading" data-leading></span><span slot="actions" data-actions></span></div>`,
+      ListItemRow as Type<unknown>,
+      {
+        title: 'Title text',
+        subtitle: 'Sub text',
+        metadata: 'Meta text',
+        classNames: {
+          root: 'cn-root',
+          leading: 'cn-leading',
+          title: 'cn-title',
+          subtitle: 'cn-subtitle',
+          metadata: 'cn-metadata',
+          actions: 'cn-actions',
+        },
+      },
+    )
+    mounted.push(m)
+    expect(rowOf(m).getAttribute('class')).toContain('cn-root')
+    expect(m.host.querySelector('[data-leading]')?.parentElement?.getAttribute('class')).toContain(
+      'cn-leading',
+    )
+    expect(m.host.querySelector('.cn-title')?.textContent?.trim()).toBe('Title text')
+    expect(m.host.querySelector('.cn-subtitle')?.textContent?.trim()).toBe('Sub text')
+    expect(m.host.querySelector('.cn-metadata')?.textContent?.trim()).toBe('Meta text')
+    expect(m.host.querySelector('[data-actions]')?.parentElement?.getAttribute('class')).toContain(
+      'cn-actions',
+    )
   })
 
   it('shows and removes the leading wrapper in the pass where the consumer @if adds and removes its content', async () => {

@@ -28,6 +28,26 @@ export interface CollapsibleSectionProps {
   actions?: TemplateRef<unknown> | string | null
   /** Heading level — affects rendered tag, defaults to 3. */
   level?: 2 | 3 | 4 | 5 | 6
+  /**
+   * Custom disclosure indicator (text or a `<ng-template>` ref), or `null` to
+   * omit the default `▾`/`▸` caret completely. Overridden by `renderIndicator`
+   * when both are provided.
+   */
+  indicator?: TemplateRef<unknown> | string | null
+  /**
+   * Custom indicator renderer — a `<ng-template>` receiving `{ $implicit: boolean }`
+   * or a function `(expanded: boolean) => string | TemplateRef<unknown> | null | undefined`.
+   */
+  renderIndicator?:
+    | TemplateRef<{ $implicit: boolean }>
+    | ((expanded: boolean) => string | TemplateRef<unknown> | null | undefined)
+    | null
+  /**
+   * When `true`, keeps children mounted inside the body wrapper even while
+   * collapsed, toggling the HTML `hidden` attribute instead of detaching.
+   * Defaults to `false`.
+   */
+  keepMounted?: boolean
   /** Extra classes. */
   className?: string
 }

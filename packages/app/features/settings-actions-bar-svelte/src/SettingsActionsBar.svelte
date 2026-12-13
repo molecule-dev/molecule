@@ -29,12 +29,17 @@
     savedAt,
     error,
     sticky = true,
+    variant = 'sticky',
+    saveLabel,
+    savingLabel,
+    cancelLabel,
     leading,
     className,
   }: SettingsActionsBarProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
+  const isInline = $derived(variant === 'inline')
 
   /**
    * Formats an epoch-ms timestamp as a short human-readable relative string
@@ -71,18 +76,20 @@
 {/snippet}
 
 <div
-  class={cm.cn(
-    // A real theme surface + top border so the (sticky) bar is opaque and page
-    // content no longer shows through it while scrolling. Both are theme
-    // tokens, never hardcoded colors, so light/dark stay correct.
-    cm.surface,
-    cm.borderT,
-    cm.flex({ align: 'center', justify: 'between', gap: 'md', wrap: 'wrap' }),
-    cm.sp('px', 4),
-    cm.sp('py', 3),
-    className,
-  )}
-  style={sticky ? stickyStyle : undefined}
+  class={isInline
+    ? cm.cn(cm.flex({ align: 'center', justify: 'between', gap: 'md', wrap: 'wrap' }), className)
+    : cm.cn(
+        // A real theme surface + top border so the (sticky) bar is opaque and page
+        // content no longer shows through it while scrolling. Both are theme
+        // tokens, never hardcoded colors, so light/dark stay correct.
+        cm.surface,
+        cm.borderT,
+        cm.flex({ align: 'center', justify: 'between', gap: 'md', wrap: 'wrap' }),
+        cm.sp('px', 4),
+        cm.sp('py', 3),
+        className,
+      )}
+  style={!isInline && sticky ? stickyStyle : undefined}
 >
   <div class={cm.flex({ align: 'center', gap: 'sm' })}>
     {@render node(leading)}{#if savedText !== null}<span
@@ -96,15 +103,16 @@
     {#if onCancel}<Button
         variant="ghost"
         onClick={(event: MouseEvent) => onCancel?.(event)}
-        disabled={loading}>{t('settingsActions.cancel', {}, { defaultValue: 'Cancel' })}</Button
+        disabled={loading}
+        >{cancelLabel ?? t('settingsActions.cancel', {}, { defaultValue: 'Cancel' })}</Button
       >{/if}<Button
       variant="solid"
       color="primary"
       onClick={() => void onSave()}
       disabled={loading || disabled}
       >{loading
-        ? t('settingsActions.saving', {}, { defaultValue: 'Saving…' })
-        : t('settingsActions.save', {}, { defaultValue: 'Save changes' })}</Button
+        ? (savingLabel ?? t('settingsActions.saving', {}, { defaultValue: 'Saving…' }))
+        : (saveLabel ?? t('settingsActions.save', {}, { defaultValue: 'Save changes' }))}</Button
     >
   </div>
 </div>

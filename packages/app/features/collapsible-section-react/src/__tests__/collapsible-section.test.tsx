@@ -100,6 +100,79 @@ describe('CollapsibleSection', () => {
     )
     expect(markup).toContain('cs-cls')
   })
+
+  it('suppresses the default indicator when indicator is null and renders a custom indicator node', () => {
+    const none = html(
+      createElement(CollapsibleSection, { title: 'T', children: null, indicator: null }),
+    )
+    expect(none).not.toContain('▸')
+    expect(none).not.toContain('▾')
+
+    const custom = html(
+      createElement(CollapsibleSection, {
+        title: 'T',
+        children: null,
+        indicator: createElement('span', { 'data-ind': '' }, '+'),
+      }),
+    )
+    expect(custom).toContain('data-ind=""')
+    expect(custom).toContain('+')
+    expect(custom).not.toContain('▸')
+  })
+
+  it('renders a custom indicator via renderIndicator with the current expanded state', () => {
+    const renderIndicator = (expanded: boolean) =>
+      createElement(
+        'span',
+        { 'data-custom-ind': expanded ? 'open' : 'closed' },
+        expanded ? '-' : '+',
+      )
+    const collapsed = html(
+      createElement(CollapsibleSection, {
+        title: 'T',
+        children: null,
+        expanded: false,
+        renderIndicator,
+      }),
+    )
+    expect(collapsed).toContain('data-custom-ind="closed"')
+    expect(collapsed).not.toContain('▸')
+
+    const expanded = html(
+      createElement(CollapsibleSection, {
+        title: 'T',
+        children: null,
+        expanded: true,
+        renderIndicator,
+      }),
+    )
+    expect(expanded).toContain('data-custom-ind="open"')
+    expect(expanded).not.toContain('▾')
+  })
+
+  it('keeps children mounted with the hidden attribute when keepMounted is true', () => {
+    const collapsed = html(
+      createElement(CollapsibleSection, {
+        title: 'T',
+        keepMounted: true,
+        children: createElement('p', { 'data-body': '' }, 'kept body'),
+      }),
+    )
+    expect(collapsed).toContain('data-body=""')
+    expect(collapsed).toContain('kept body')
+    expect(collapsed).toContain('<div hidden="">')
+
+    const expanded = html(
+      createElement(CollapsibleSection, {
+        title: 'T',
+        keepMounted: true,
+        expanded: true,
+        children: createElement('p', { 'data-body': '' }, 'kept body'),
+      }),
+    )
+    expect(expanded).toContain('data-body=""')
+    expect(expanded).not.toContain('hidden=""')
+  })
 })
 
 describe('ShowMore', () => {

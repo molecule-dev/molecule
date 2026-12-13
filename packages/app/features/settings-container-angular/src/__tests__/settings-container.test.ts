@@ -206,6 +206,23 @@ describe('SettingsLayout', () => {
     expect(tag).toContain('data-mol-id="settings-x"')
     expect(tag).toContain('lay-cls')
   })
+
+  it('omits the aside column when sidebar is omitted', async () => {
+    const withoutSidebar = await render(
+      layoutTemplate(`<div data-content></div>`),
+      SettingsLayout as Type<unknown>,
+    )
+    expect(withoutSidebar.host.querySelector('aside')).toBeNull()
+    expect(withoutSidebar.host.querySelector('main')).not.toBeNull()
+    expect(withoutSidebar.host.innerHTML).toContain('data-content')
+
+    const withSidebar = await render(
+      layoutTemplate(`<div slot="sidebar" data-sidebar></div><div data-content></div>`),
+      SettingsLayout as Type<unknown>,
+    )
+    expect(withSidebar.host.querySelector('aside')).not.toBeNull()
+    expect(withSidebar.host.innerHTML).toContain('data-sidebar')
+  })
 })
 
 describe('SettingsSection', () => {
@@ -327,5 +344,36 @@ describe('SettingsSidebar', () => {
     const tag = openTag(m.host, '[mol-settings-sidebar]')
     expect(tag).toContain('aria-label="Settings"')
     expect(tag).toContain('sb-cls')
+  })
+
+  it('renders items with href as anchors and allows omitting onSelect', async () => {
+    const linkItems = [
+      { id: 'profile', label: 'Profile', href: '/settings/profile' },
+      { id: 'billing', label: 'Billing', href: '/settings/billing' },
+    ]
+    const m = await render(sidebarTemplate(), SettingsSidebar as Type<unknown>, {
+      items: linkItems,
+      activeId: 'profile',
+    })
+    expect(m.host.querySelector('a[href="/settings/profile"]')).not.toBeNull()
+    expect(m.host.querySelector('a[href="/settings/billing"]')).not.toBeNull()
+    expect(m.host.innerHTML.match(/aria-current="page"/g) ?? []).toHaveLength(1)
+    expect(m.host.querySelector('button')).toBeNull()
+  })
+
+  it('calls onSelect when clicking an item with href', async () => {
+    const onSelect = vi.fn()
+    const m = await render(sidebarTemplate(), SettingsSidebar as Type<unknown>, {
+      items: [
+        { id: 'profile', label: 'Profile', href: '#profile' },
+        { id: 'billing', label: 'Billing', href: '#billing' },
+      ],
+      activeId: 'profile',
+      onSelect,
+    })
+    const link = m.host.querySelector<HTMLAnchorElement>('a[href="#billing"]')
+    expect(link).not.toBeNull()
+    link?.click()
+    expect(onSelect).toHaveBeenCalledWith('billing')
   })
 })

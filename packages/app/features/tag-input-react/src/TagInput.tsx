@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import { Fragment, type JSX, type ReactNode } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
@@ -6,6 +6,16 @@ import { Box, TextField } from '@molecule/app-ui-react/elements'
 
 import { TagChip } from './TagChip.js'
 import { useTagInput } from './useTagInput.js'
+
+/** Per-slot class overrides for {@link TagInput}. */
+export interface TagInputClassNames {
+  /** Extra classes on the outer wrapper (composed with `className`). */
+  root?: string
+  /** Extra classes on the text input. */
+  input?: string
+  /** Extra classes on each default {@link TagChip}. */
+  chip?: string
+}
 
 /** Props for the {@link TagInput} component. */
 export interface TagInputProps {
@@ -24,6 +34,10 @@ export interface TagInputProps {
   maxTags?: number
   /** Extra classes on the outer wrapper. */
   className?: string
+  /** Optional per-slot class overrides (`root`, `input`, `chip`). */
+  classNames?: TagInputClassNames
+  /** Optional custom tag renderer; receives the tag, its index, and a callback to remove it. */
+  renderTag?: (tag: string, index: number, remove: () => void) => ReactNode
 }
 
 /**
@@ -47,6 +61,8 @@ export function TagInput({
   normalize,
   maxTags,
   className,
+  classNames,
+  renderTag,
 }: TagInputProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -59,19 +75,24 @@ export function TagInput({
         cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
         cm.sp('p', 2),
         className,
+        classNames?.root,
       )}
     >
-      {value.map((tag, i) => (
-        <TagChip key={`${tag}-${i}`} onRemove={() => remove(i)}>
-          {tag}
-        </TagChip>
-      ))}
+      {value.map((tag, i) =>
+        renderTag ? (
+          <Fragment key={`${tag}-${i}`}>{renderTag(tag, i, () => remove(i))}</Fragment>
+        ) : (
+          <TagChip key={`${tag}-${i}`} onRemove={() => remove(i)} className={classNames?.chip}>
+            {tag}
+          </TagChip>
+        ),
+      )}
       <TextField
         as="input"
         type="text"
         {...fieldProps}
         placeholder={placeholder ?? t('tagInput.placeholder', {}, { defaultValue: 'Add a tag…' })}
-        className={cm.cn(cm.flex1, cm.input())}
+        className={cm.cn(cm.flex1, cm.input(), classNames?.input)}
       />
     </Box>
   )

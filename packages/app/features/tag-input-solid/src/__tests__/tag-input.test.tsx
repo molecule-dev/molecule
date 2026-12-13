@@ -117,4 +117,38 @@ describe('TagInput', () => {
     ))
     expect(markup).toContain('ti-cls')
   })
+
+  it('applies classNames to root, input, and chips', () => {
+    const markup = renderMarkup(() => (
+      <TagInput
+        value={['react']}
+        onChange={() => {}}
+        className="ti-cls"
+        classNames={{ root: 'root-cls', input: 'input-cls', chip: 'chip-cls' }}
+      />
+    ))
+    expect(markup).toMatch(/^<div[^>]*class="[^"]*ti-cls[^"]*root-cls[^"]*"/)
+    expect(markup).toMatch(/<input[^>]*class="[^"]*input-cls[^"]*"/)
+    expect(markup).toMatch(/<span[^>]*class="[^"]*chip-cls[^"]*"/)
+  })
+
+  it('uses renderTag to render custom tag markup and supports removal', () => {
+    const onChange = vi.fn()
+    let removeFirst: (() => void) | undefined
+    const markup = renderMarkup(() => (
+      <TagInput
+        value={['alpha', 'beta']}
+        onChange={onChange}
+        renderTag={(tag, index, remove) => {
+          if (index === 0) removeFirst = remove
+          return <b data-custom-tag={String(index)}>#{tag}</b>
+        }}
+      />
+    ))
+    expect(markup).toContain('<b data-custom-tag="0">#alpha</b>')
+    expect(markup).toContain('<b data-custom-tag="1">#beta</b>')
+    expect(markup).not.toContain('aria-label="Remove"')
+    removeFirst?.()
+    expect(onChange).toHaveBeenCalledWith(['beta'])
+  })
 })

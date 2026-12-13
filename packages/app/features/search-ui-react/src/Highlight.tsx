@@ -10,22 +10,32 @@ export interface HighlightProps {
   text: string
   /** The matched terms to mark (a hit's `terms`). */
   terms: string[]
+  /** Element tag used for matched segments. Defaults to `'mark'`. */
+  as?: 'mark' | 'span'
+  /** Extra classes composed onto each matched segment. */
+  className?: string
 }
 
 /**
  * Text with the matched terms marked: each term is marked where it starts a
  * word, case-insensitively, through the ClassMap's `resultMark`.
  *
- * @param props - The text and the terms.
- * @returns The text with `<mark>` around each match.
+ * @param props - The text, terms, and optional element tag / class name.
+ * @returns The text with `<mark>` (or `<span>`) around each match.
  */
-export function Highlight({ text, terms }: HighlightProps): React.JSX.Element {
+export function Highlight({
+  text,
+  terms,
+  as = 'mark',
+  className,
+}: HighlightProps): React.JSX.Element {
   const cm = getClassMap()
+  const markClass = cm.cn(cm.resultMark, className)
   return (
     <>
       {highlightMatches(text, terms).map((seg, i) =>
         seg.hit ? (
-          <Text as="mark" key={i} className={cm.resultMark}>
+          <Text as={as} key={i} className={markClass}>
             {seg.text}
           </Text>
         ) : (

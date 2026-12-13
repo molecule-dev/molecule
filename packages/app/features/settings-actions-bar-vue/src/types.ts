@@ -35,6 +35,18 @@ export interface SettingsActionsBarProps {
    * last-edited info). Passed as a prop or as the `leading` slot.
    */
   leading?: VNodeChild
+  /** Custom label for the Save button (overrides the translated default `'Save changes'`). */
+  saveLabel?: string
+  /** Custom label for the Save button while `loading` is true (overrides `'Saving…'`). */
+  savingLabel?: string
+  /** Custom label for the Cancel button (overrides the translated default `'Cancel'`). */
+  cancelLabel?: string
+  /**
+   * Layout variant: `'sticky'` (default) renders a full-width sticky surface bar
+   * with top border and padding; `'inline'` omits the surface, border, padding,
+   * and sticky positioning so the bar fits inside cards or modals.
+   */
+  variant?: 'sticky' | 'inline'
   /** Extra classes. */
   className?: string
 }

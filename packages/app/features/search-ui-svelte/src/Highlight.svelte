@@ -9,11 +9,13 @@
 
   import type { HighlightProps } from './types.js'
 
-  let { text, terms }: HighlightProps = $props()
+  let { text, terms, as = 'mark', className }: HighlightProps = $props()
 
   const cm = $derived(getClassMap())
+  const markClass = $derived(cm.cn(cm.resultMark, className))
   const segments = $derived(highlightMatches(text, terms))
 </script>
 
-{#each segments as seg, i (i)}{#if seg.hit}<mark class={cm.resultMark}>{seg.text}</mark
-    >{:else}{seg.text}{/if}{/each}
+{#each segments as seg, i (i)}{#if seg.hit}{#if as === 'span'}<span class={markClass}
+        >{seg.text}</span
+      >{:else}<mark class={markClass}>{seg.text}</mark>{/if}{:else}{seg.text}{/if}{/each}

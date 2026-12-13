@@ -62,6 +62,8 @@ export const EmptyState = defineComponent({
     description: null,
     action: null,
     view: Object as PropType<SelectedView>,
+    size: String as PropType<'sm' | 'md' | 'lg'>,
+    headingLevel: Number as PropType<2 | 3 | 4 | 5 | 6>,
     dataMolId: String,
     className: String,
     iconWrapperClassName: String,
@@ -86,6 +88,17 @@ export const EmptyState = defineComponent({
       const title = pick('title', content.title)
       const description = pick('description', content.description)
       const action = pick('action', content.action)
+      const size = props.size ?? 'lg'
+      const headingTag =
+        props.headingLevel === 2
+          ? 'h2'
+          : props.headingLevel === 4
+            ? 'h4'
+            : props.headingLevel === 5
+              ? 'h5'
+              : props.headingLevel === 6
+                ? 'h6'
+                : 'h3'
       return h(
         'section',
         {
@@ -93,7 +106,7 @@ export const EmptyState = defineComponent({
           class: cm.cn(
             cm.flex({ direction: 'col', align: 'center', justify: 'center' }),
             cm.textCenter,
-            cm.sp('p', 12),
+            size === 'sm' ? cm.sp('p', 4) : size === 'md' ? cm.sp('p', 6) : cm.sp('p', 12),
             props.className,
           ),
         },
@@ -104,11 +117,15 @@ export const EmptyState = defineComponent({
                   'div',
                   {
                     class: cm.cn(
-                      cm.w(20),
-                      cm.h(20),
+                      size === 'sm' ? cm.w(8) : size === 'md' ? cm.w(12) : cm.w(20),
+                      size === 'sm' ? cm.h(8) : size === 'md' ? cm.h(12) : cm.h(20),
                       cm.roundedFull,
                       cm.flex({ align: 'center', justify: 'center' }),
-                      cm.sp('mb', 6),
+                      size === 'sm'
+                        ? cm.sp('mb', 2)
+                        : size === 'md'
+                          ? cm.sp('mb', 4)
+                          : cm.sp('mb', 6),
                       props.iconWrapperClassName,
                     ),
                   },
@@ -117,15 +134,36 @@ export const EmptyState = defineComponent({
               ]
             : []),
           h(
-            'h3',
-            { class: cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 2)) },
+            headingTag,
+            {
+              class: cm.cn(
+                size === 'sm'
+                  ? cm.textSize('sm')
+                  : size === 'md'
+                    ? cm.textSize('lg')
+                    : cm.textSize('2xl'),
+                size === 'sm' || size === 'md' ? cm.fontWeight('semibold') : cm.fontWeight('bold'),
+                size === 'sm' || size === 'md' ? cm.sp('mb', 1) : cm.sp('mb', 2),
+              ),
+            },
             title,
           ),
           ...(description.length > 0
             ? [
                 h(
                   'p',
-                  { class: cm.cn(cm.maxW('md'), cm.sp('mb', action.length > 0 ? 6 : 0)) },
+                  {
+                    class: cm.cn(
+                      cm.maxW('md'),
+                      action.length > 0
+                        ? size === 'sm'
+                          ? cm.sp('mb', 3)
+                          : size === 'md'
+                            ? cm.sp('mb', 4)
+                            : cm.sp('mb', 6)
+                        : cm.sp('mb', 0),
+                    ),
+                  },
                   description,
                 ),
               ]

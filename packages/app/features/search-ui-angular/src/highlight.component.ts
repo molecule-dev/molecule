@@ -32,15 +32,19 @@ import type { HighlightProps } from './types.js'
   selector: 'mol-highlight',
   standalone: true,
   hostDirectives: [MolPlacement],
-  inputs: ['text', 'terms'],
+  inputs: ['text', 'terms', 'as', 'className'],
   // prettier-ignore
-  template: `@for (seg of segments(); track $index) {@if (seg.hit) {<mark [class]="cm().cn(cm().resultMark)">{{ seg.text }}</mark>} @else {{{ seg.text }}}}`,
+  template: `@for (seg of segments(); track $index) {@if (seg.hit) {@if (isSpan()) {<span [class]="markClasses()">{{ seg.text }}</span>} @else {<mark [class]="markClasses()">{{ seg.text }}</mark>}} @else {{{ seg.text }}}}`,
 })
 export class Highlight implements HighlightProps {
   /** The text to show. */
   text = ''
   /** The matched terms to mark (a hit's `terms`). */
   terms: string[] = []
+  /** Element tag used for matched segments. Defaults to `'mark'`. */
+  as?: 'mark' | 'span'
+  /** Extra classes composed onto each matched segment. */
+  className?: string
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
 
@@ -58,6 +62,22 @@ export class Highlight implements HighlightProps {
    */
   cm(): UIClassMap {
     return getClassMap()
+  }
+
+  /**
+   * Whether matched segments render as `<span>` instead of `<mark>`.
+   * @returns True when `as === 'span'`.
+   */
+  isSpan(): boolean {
+    return this.as === 'span'
+  }
+
+  /**
+   * The matched segment's class list (`cm.resultMark` + `className`).
+   * @returns The class string.
+   */
+  markClasses(): string {
+    return this.cm().cn(this.cm().resultMark, this.className)
   }
 
   /**

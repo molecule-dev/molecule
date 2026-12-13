@@ -46,9 +46,30 @@ export const SettingsSidebar = defineComponent({
     const cm = getClassMap()
     const { t } = useTranslation()
 
-    /** One nav item's button (React's per-item classes and `aria-current`). */
+    /** One nav item's anchor or button (React's per-item classes and `aria-current`). */
     const item = (entry: SettingsSidebarItem): VNode => {
       const active = entry.id === props.activeId
+      const classes = cm.cn(
+        cm.flex({ align: 'center', gap: 'sm' }),
+        cm.sp('px', 3),
+        cm.sp('py', 2),
+        cm.textSize('sm'),
+        active ? cm.fontWeight('semibold') : cm.fontWeight('medium'),
+      )
+      const children = [entry.icon, h('span', null, [entry.label])]
+      if (entry.href) {
+        return h(
+          'a',
+          {
+            key: entry.id,
+            href: entry.href,
+            onClick: props.onSelect ? () => props.onSelect?.(entry.id) : undefined,
+            'aria-current': active ? 'page' : undefined,
+            class: classes,
+          },
+          children,
+        )
+      }
       return h(
         'button',
         {
@@ -58,15 +79,9 @@ export const SettingsSidebar = defineComponent({
           type: 'button',
           onClick: () => props.onSelect?.(entry.id),
           'aria-current': active ? 'page' : undefined,
-          class: cm.cn(
-            cm.flex({ align: 'center', gap: 'sm' }),
-            cm.sp('px', 3),
-            cm.sp('py', 2),
-            cm.textSize('sm'),
-            active ? cm.fontWeight('semibold') : cm.fontWeight('medium'),
-          ),
+          class: classes,
         },
-        [entry.icon, h('span', null, [entry.label])],
+        children,
       )
     }
 

@@ -24,6 +24,19 @@ export interface CollapsibleSectionProps {
   actions?: ReactNode
   /** Heading level — affects rendered tag, defaults to 3. */
   level?: 2 | 3 | 4 | 5 | 6
+  /**
+   * Custom disclosure indicator node, or `null` to omit the default `▾`/`▸`
+   * caret completely. Overridden by `renderIndicator` when both are provided.
+   */
+  indicator?: ReactNode | null
+  /** Render function receiving the current expanded state to render a custom indicator. */
+  renderIndicator?: (expanded: boolean) => ReactNode
+  /**
+   * When `true`, keeps children mounted inside the body wrapper even while
+   * collapsed, toggling the HTML `hidden` attribute instead of unmounting.
+   * Defaults to `false`.
+   */
+  keepMounted?: boolean
   /** Extra classes. */
   className?: string
 }
@@ -45,6 +58,9 @@ export function CollapsibleSection({
   badge,
   actions: actionsProp,
   level = 3,
+  indicator,
+  renderIndicator,
+  keepMounted = false,
   className,
 }: CollapsibleSectionProps): JSX.Element {
   const actions = slot(actionsProp)
@@ -89,9 +105,15 @@ export function CollapsibleSection({
             )}
             webStyle={{ textAlign: 'left', background: 'transparent', border: 'none' }}
           >
-            <Text as="span" aria-hidden>
-              {isOpen ? '▾' : '▸'}
-            </Text>
+            {renderIndicator ? (
+              renderIndicator(isOpen)
+            ) : indicator !== undefined ? (
+              indicator
+            ) : (
+              <Text as="span" aria-hidden>
+                {isOpen ? '▾' : '▸'}
+              </Text>
+            )}
             <Text as="span">{title}</Text>
             {badge}
           </Pressable>
@@ -102,7 +124,11 @@ export function CollapsibleSection({
           )}
         </Box>
       </Text>
-      {isOpen && <Box as="div">{children}</Box>}
+      {(isOpen || keepMounted) && (
+        <Box as="div" hidden={keepMounted && !isOpen ? true : undefined}>
+          {children}
+        </Box>
+      )}
     </Box>
   )
 }

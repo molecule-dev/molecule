@@ -20,6 +20,9 @@
     badge,
     actions,
     level = 3,
+    indicator,
+    renderIndicator,
+    keepMounted = false,
     className,
   }: CollapsibleSectionProps = $props()
 
@@ -61,7 +64,11 @@
           cm.cursorPointer,
         )}
         style="text-align: left; background: transparent; border: none"
-        ><span aria-hidden="true">{isOpen ? '▾' : '▸'}</span><span
+        >{#if renderIndicator}{@render renderIndicator?.(
+            isOpen,
+          )}{:else if indicator !== undefined}{#if indicator !== null}{#if typeof indicator === 'function'}{@render indicator?.()}{:else}{indicator}{/if}{/if}{:else}<span
+            aria-hidden="true">{isOpen ? '▾' : '▸'}</span
+          >{/if}<span
           >{#if typeof title === 'function'}{@render title?.()}{:else if title !== undefined}{title}{/if}</span
         >{#if badge}{#if typeof badge === 'function'}{@render badge?.()}{:else}{badge}{/if}{/if}</button
       >{#if actions}<PresentWhileContent tag="span" class={cm.shrink0}
@@ -69,7 +76,7 @@
         >{/if}</span
     ></svelte:element
   >
-  {#if isOpen}<div>
+  {#if isOpen || keepMounted}<div hidden={keepMounted && !isOpen ? true : undefined}>
       {#if children}{@render children?.()}{/if}
     </div>{/if}
 </section>

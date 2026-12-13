@@ -32,6 +32,8 @@
     selectionSlot,
     onClick,
     onToggleStar,
+    hideAvatar = false,
+    layout = 'two-line',
     className,
   }: InboxRowProps = $props()
 
@@ -113,29 +115,62 @@
 <!-- The row's label text: sender + labels, subject + preview. The sender and
   the subject carry the two ids that name the open button. -->
 {#snippet labelRows()}
-  <div class={cm.flex({ align: 'baseline', gap: 'sm' })}>
-    <span id={senderId} class={cm.textSize('sm')}>{@render field(sender)}</span>
+  {#if layout === 'single-line'}
+    <span id={senderId} class={cm.cn(cm.textSize('sm'), cm.shrink0)}>{@render field(sender)}</span>
     {#if labels}
       <PresentWhileContent
         tag="span"
         class={cm.cn(
           cm.flex({ align: 'center', gap: 'xs' }),
+          cm.shrink0,
           onClick ? cm.position('relative') : undefined,
         )}>{@render field(labels)}</PresentWhileContent
       >
     {/if}
-  </div>
-  <div use:reactStyle={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-    <span id={subjectId} class={cm.textSize('sm')}>{@render field(subject)}</span
-    >{#if preview}<PresentWhileContent
-        tag="span"
-        class={cm.cn(cm.textSize('sm'), cm.sp('ml', 2))}
-        style="opacity: 0.6;"
-        present={previewPresent}
-        >— <ContentOrElse bind:present={previewPresent}>{@render field(preview)}</ContentOrElse
-        ></PresentWhileContent
-      >{/if}
-  </div>
+    <div
+      class={cm.flex1}
+      use:reactStyle={{
+        minWidth: '0px',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      <span id={subjectId} class={cm.textSize('sm')}>{@render field(subject)}</span
+      >{#if preview}<PresentWhileContent
+          tag="span"
+          class={cm.cn(cm.textSize('sm'), cm.sp('ml', 2))}
+          style="opacity: 0.6;"
+          present={previewPresent}
+          >— <ContentOrElse bind:present={previewPresent}>{@render field(preview)}</ContentOrElse
+          ></PresentWhileContent
+        >{/if}
+    </div>
+  {:else}
+    <div class={cm.flex({ align: 'baseline', gap: 'sm' })}>
+      <span id={senderId} class={cm.textSize('sm')}>{@render field(sender)}</span>
+      {#if labels}
+        <PresentWhileContent
+          tag="span"
+          class={cm.cn(
+            cm.flex({ align: 'center', gap: 'xs' }),
+            onClick ? cm.position('relative') : undefined,
+          )}>{@render field(labels)}</PresentWhileContent
+        >
+      {/if}
+    </div>
+    <div use:reactStyle={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      <span id={subjectId} class={cm.textSize('sm')}>{@render field(subject)}</span
+      >{#if preview}<PresentWhileContent
+          tag="span"
+          class={cm.cn(cm.textSize('sm'), cm.sp('ml', 2))}
+          style="opacity: 0.6;"
+          present={previewPresent}
+          >— <ContentOrElse bind:present={previewPresent}>{@render field(preview)}</ContentOrElse
+          ></PresentWhileContent
+        >{/if}
+    </div>
+  {/if}
 {/snippet}
 
 <div
@@ -170,8 +205,16 @@
   {#if onToggleStar !== undefined}
     {@render starButton()}
   {/if}
-  <Avatar src={senderAvatarSrc} alt={senderName} name={senderName} size="sm" />
-  <div class={cm.cn(cm.flex1, cm.stack(0))} use:reactStyle={{ minWidth: '0px' }}>
+  {#if !hideAvatar}
+    <Avatar src={senderAvatarSrc} alt={senderName} name={senderName} size="sm" />
+  {/if}
+  <div
+    class={cm.cn(
+      cm.flex1,
+      layout === 'single-line' ? cm.flex({ align: 'baseline', gap: 'sm' }) : cm.stack(0),
+    )}
+    use:reactStyle={{ minWidth: '0px' }}
+  >
     {@render labelRows()}
   </div>
   {#if hasAttachment}

@@ -75,6 +75,9 @@ const textOf = (value: unknown): string =>
     'defaultExpanded',
     'onExpandedChange',
     'level',
+    'indicator',
+    'renderIndicator',
+    'keepMounted',
     'className',
   ],
   host: {
@@ -97,7 +100,9 @@ const textOf = (value: unknown): string =>
         <h3><ng-container [ngTemplateOutlet]="headingBody" /></h3>
       }
     }
-    <div #bodyWrap><ng-content></ng-content></div>
+    <div #bodyWrap [attr.hidden]="keepMounted && !isOpen() ? '' : null">
+      <ng-content></ng-content>
+    </div>
     <ng-template #headingBody>
       <!-- The header row is a container, not a button: a button may not
            contain other controls, and "actions" typically holds them. The
@@ -113,7 +118,26 @@ const textOf = (value: unknown): string =>
           [style.background]="'transparent'"
           [style.border]="'none'"
         >
-          <span aria-hidden="true">{{ isOpen() ? '▾' : '▸' }}</span>
+          @if (renderIndicatorTemplate(); as renderIndTpl) {
+            <ng-container
+              [ngTemplateOutlet]="renderIndTpl"
+              [ngTemplateOutletContext]="{ $implicit: isOpen() }"
+            />
+          } @else if (renderIndicator) {
+            @if (renderedIndicatorTemplate(); as fnIndTpl) {
+              <ng-container [ngTemplateOutlet]="fnIndTpl" />
+            } @else if (renderedIndicatorText()) {
+              {{ renderedIndicatorText() }}
+            }
+          } @else if (indicator !== undefined) {
+            @if (indicatorTemplate(); as indTpl) {
+              <ng-container [ngTemplateOutlet]="indTpl" />
+            } @else if (indicatorText()) {
+              {{ indicatorText() }}
+            }
+          } @else {
+            <span aria-hidden="true">{{ isOpen() ? '▾' : '▸' }}</span>
+          }
           <span
             ><ng-content select="[slot=title]"></ng-content>
             @if (titleTemplate(); as titleTpl) {
@@ -155,6 +179,15 @@ export class CollapsibleSection implements OnInit {
   onExpandedChange?: (expanded: boolean) => void
   /** Heading level (defaults to 3 at read time). */
   level?: 2 | 3 | 4 | 5 | 6
+  /** Custom disclosure indicator (text or template ref), or `null` to omit the default caret. */
+  indicator?: TemplateRef<unknown> | string | null
+  /** Custom indicator renderer (a template ref receiving `{ $implicit: boolean }` or a function). */
+  renderIndicator?:
+    | TemplateRef<{ $implicit: boolean }>
+    | ((expanded: boolean) => string | TemplateRef<unknown> | null | undefined)
+    | null
+  /** When `true`, keeps children mounted with the `hidden` attribute while collapsed. */
+  keepMounted?: boolean
   /** Extra classes. */
   className?: string
 
@@ -310,6 +343,54 @@ export class CollapsibleSection implements OnInit {
   }
 
   /**
+   * The `indicator` input as a template, when the caller passed a template ref.
+   * @returns The indicator template, or null.
+   */
+  indicatorTemplate(): TemplateRef<unknown> | null {
+    return isTemplate(this.indicator) ? this.indicator : null
+  }
+
+  /**
+   * The `indicator` input's text (when given a string or number).
+   * @returns The text, or `''`.
+   */
+  indicatorText(): string {
+    return typeof this.indicator === 'string' || typeof this.indicator === 'number'
+      ? textOf(this.indicator)
+      : ''
+  }
+
+  /**
+   * The `renderIndicator` input as a template, when the caller passed a `<ng-template>`.
+   * @returns The template, or null.
+   */
+  renderIndicatorTemplate(): TemplateRef<{ $implicit: boolean }> | null {
+    return isTemplate(this.renderIndicator)
+      ? (this.renderIndicator as TemplateRef<{ $implicit: boolean }>)
+      : null
+  }
+
+  /**
+   * The template returned by a function-valued `renderIndicator`, if any.
+   * @returns The template, or null.
+   */
+  renderedIndicatorTemplate(): TemplateRef<unknown> | null {
+    if (typeof this.renderIndicator !== 'function') return null
+    const out = this.renderIndicator(this.isOpen())
+    return isTemplate(out) ? out : null
+  }
+
+  /**
+   * The text returned by a function-valued `renderIndicator`, if any.
+   * @returns The text, or `''`.
+   */
+  renderedIndicatorText(): string {
+    if (typeof this.renderIndicator !== 'function') return ''
+    const out = this.renderIndicator(this.isOpen())
+    return typeof out === 'string' || typeof out === 'number' ? textOf(out) : ''
+  }
+
+  /**
    * Whether React's `actions && <span>…` branch renders: the input decides it
    * by its own truthiness when given, the `[slot=actions]` projection otherwise.
    * @returns True when the actions wrapper renders.
@@ -321,7 +402,7 @@ export class CollapsibleSection implements OnInit {
 
   /**
    * Applies React's conditions: the actions `<span>` renders only with actions,
-   * the body `<div>` only while expanded.
+   * the body `<div>` only while expanded (or always when `keepMounted` is true).
    *
    * @param hasContent - Reads whether a slot has content.
    */
@@ -329,6 +410,6 @@ export class CollapsibleSection implements OnInit {
     const actions = this.actionsWrap?.nativeElement
     if (actions) this.hasActionsSlot = hasContent(actions)
     setElementPresent(actions, this.actionsContent())
-    setElementPresent(this.bodyWrap?.nativeElement, this.isOpen())
+    setElementPresent(this.bodyWrap?.nativeElement, this.isOpen() || Boolean(this.keepMounted))
   }
 }

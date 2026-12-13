@@ -194,6 +194,52 @@ describe('ListItemRow', () => {
     const markup = render({ title: 'T', className: 'lir-cls' })
     expect(markup).toContain('lir-cls')
   })
+
+  it('renders a full-row anchor when href is supplied and omits it when disabled', () => {
+    const onClick = vi.fn()
+    const target = mountRow({ title: 'Project Alpha', href: '#projects-alpha', onClick })
+    const link = target.querySelector<HTMLAnchorElement>('a[data-mol-id="list-item-row-open"]')
+    expect(link).not.toBeNull()
+    expect(link?.getAttribute('href')).toBe('#projects-alpha')
+    const labelId = link?.getAttribute('aria-labelledby')
+    expect(labelId).not.toBeNull()
+    expect(target.querySelector(`[id="${labelId}"]`)?.textContent).toBe('Project Alpha')
+    expect(target.firstElementChild?.className).toContain('position')
+    link!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    expect(onClick).toHaveBeenCalledTimes(1)
+
+    const disabledTarget = mountRow({
+      title: 'Project Alpha',
+      href: '#projects-alpha',
+      disabled: true,
+    })
+    expect(disabledTarget.querySelector('a[data-mol-id="list-item-row-open"]')).toBeNull()
+    expect(disabledTarget.firstElementChild?.className).not.toContain('position')
+  })
+
+  it('composes classNames onto root, leading, title, subtitle, metadata, and actions', () => {
+    const target = mountRow({
+      title: 'Title text',
+      subtitle: 'Sub text',
+      metadata: 'Meta text',
+      leading: raw('<span data-leading=""></span>'),
+      actions: raw('<span data-actions=""></span>'),
+      classNames: {
+        root: 'cn-root',
+        leading: 'cn-leading',
+        title: 'cn-title',
+        subtitle: 'cn-subtitle',
+        metadata: 'cn-metadata',
+        actions: 'cn-actions',
+      },
+    })
+    expect(target.firstElementChild?.className).toContain('cn-root')
+    expect(target.querySelector('[data-leading]')?.parentElement?.className).toContain('cn-leading')
+    expect(target.querySelector('.cn-title')?.textContent).toBe('Title text')
+    expect(target.querySelector('.cn-subtitle')?.textContent).toBe('Sub text')
+    expect(target.querySelector('.cn-metadata')?.textContent).toBe('Meta text')
+    expect(target.querySelector('[data-actions]')?.parentElement?.className).toContain('cn-actions')
+  })
 })
 
 it('turns a loaded row toggle into its own button that persists the change', async () => {

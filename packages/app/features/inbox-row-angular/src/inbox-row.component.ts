@@ -9,6 +9,8 @@ import { Component, type ElementRef, type TemplateRef, ViewChild } from '@angula
 
 import {
   MolPlacement,
+  placeContent,
+  placeContentBefore,
   setElementPresent,
   type SlotReader,
   usePlacement,
@@ -93,6 +95,8 @@ const textOf = (value: unknown): string => {
     'selectionSlot',
     'onClick',
     'onToggleStar',
+    'hideAvatar',
+    'layout',
     'className',
   ],
   host: {
@@ -104,7 +108,7 @@ const textOf = (value: unknown): string => {
   // render. Everything is glued, and the preview's `— ` prefix is an explicit
   // interpolation.
   // prettier-ignore
-  template: `@if (onClick) {<button type="button" [attr.aria-labelledby]="openLabelledBy()" data-mol-id="inbox-row-open" (click)="handleClick()" [class]="openButtonClasses()" [style.background]="'transparent'" [style.border]="'none'" [style.padding]="'0px'"></button>}<span #selectionWrap [class]="selectionClasses()"><ng-content select="[slot=selectionSlot]"></ng-content>@if (selectionTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span>@if (onToggleStar !== undefined) {<button type="button" (click)="toggleStar($event)" [attr.aria-pressed]="starred ?? null" data-mol-id="inbox-row-star" [attr.aria-label]="starLabel()" [class]="starClasses()" [style.background]="'none'" [style.border]="'none'" [style.font-size]="'16px'">★</button>}<div mol-avatar [src]="senderAvatarSrc" [alt]="senderName()" [name]="senderName()" [size]="'sm'"></div><div [class]="stackClasses()" [style.min-width]="'0px'"><div [class]="senderRowClasses()"><span [attr.id]="senderId()" [class]="cm().textSize('sm')">{{ senderText() }}<ng-content select="[slot=sender]"></ng-content>@if (senderTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span><span #labelsWrap [class]="labelsClasses()"><ng-content select="[slot=labels]"></ng-content>@if (labelsTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ labelsText() }}</span></div><div [style.overflow]="'hidden'" [style.text-overflow]="'ellipsis'" [style.white-space]="'nowrap'"><span [attr.id]="subjectId()" [class]="cm().textSize('sm')">{{ subjectText() }}<ng-content select="[slot=subject]"></ng-content>@if (subjectTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span><span #previewWrap [class]="previewClasses()" [style.opacity]="'0.6'">{{ '— ' }}<ng-content select="[slot=preview]"></ng-content>@if (previewTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ previewText() }}</span></div></div>@if (hasAttachment) {<span [attr.aria-label]="attachmentLabel()">📎</span>}@if (unread) {<span aria-hidden="true" [class]="cm().bgTone('info')" [style.width]="'8px'" [style.height]="'8px'" [style.border-radius]="'50%'"></span>}<span #timestampWrap [class]="timestampClasses()"><ng-content select="[slot=timestamp]"></ng-content>@if (timestampTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ timestampText() }}</span>`,
+  template: `@if (onClick) {<button type="button" [attr.aria-labelledby]="openLabelledBy()" data-mol-id="inbox-row-open" (click)="handleClick()" [class]="openButtonClasses()" [style.background]="'transparent'" [style.border]="'none'" [style.padding]="'0px'"></button>}<span #selectionWrap [class]="selectionClasses()"><ng-content select="[slot=selectionSlot]"></ng-content>@if (selectionTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span>@if (onToggleStar !== undefined) {<button type="button" (click)="toggleStar($event)" [attr.aria-pressed]="starred ?? null" data-mol-id="inbox-row-star" [attr.aria-label]="starLabel()" [class]="starClasses()" [style.background]="'none'" [style.border]="'none'" [style.font-size]="'16px'">★</button>}@if (!hideAvatar) {<div mol-avatar [src]="senderAvatarSrc" [alt]="senderName()" [name]="senderName()" [size]="'sm'"></div>}<div [class]="stackClasses()" [style.min-width]="'0px'"><div #senderRow [class]="senderRowClasses()"><span [attr.id]="senderId()" [class]="senderSpanClasses()">{{ senderText() }}<ng-content select="[slot=sender]"></ng-content>@if (senderTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span><span #labelsWrap [class]="labelsClasses()"><ng-content select="[slot=labels]"></ng-content>@if (labelsTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ labelsText() }}</span></div><div [class]="subjectRowClasses()" [style.min-width]="subjectRowMinWidth()" [style.overflow]="'hidden'" [style.text-overflow]="'ellipsis'" [style.white-space]="'nowrap'"><span [attr.id]="subjectId()" [class]="cm().textSize('sm')">{{ subjectText() }}<ng-content select="[slot=subject]"></ng-content>@if (subjectTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span><span #previewWrap [class]="previewClasses()" [style.opacity]="'0.6'">{{ '— ' }}<ng-content select="[slot=preview]"></ng-content>@if (previewTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ previewText() }}</span></div></div>@if (hasAttachment) {<span [attr.aria-label]="attachmentLabel()">📎</span>}@if (unread) {<span aria-hidden="true" [class]="cm().bgTone('info')" [style.width]="'8px'" [style.height]="'8px'" [style.border-radius]="'50%'"></span>}<span #timestampWrap [class]="timestampClasses()"><ng-content select="[slot=timestamp]"></ng-content>@if (timestampTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ timestampText() }}</span>`,
 })
 export class InboxRow {
   /** Sender display (a `[slot=sender]` projection or a `TemplateRef`; a plain string names the avatar too). */
@@ -131,11 +135,18 @@ export class InboxRow {
   onClick?: () => void
   /** Star toggle (React's `onToggleStar`, takes no arguments). */
   onToggleStar?: () => void
+  /** Hide the sender avatar when true. */
+  hideAvatar?: boolean
+  /** Row layout mode (`'two-line'` default or `'single-line'`). */
+  layout?: 'two-line' | 'single-line'
   /** Extra classes. */
   className?: string
 
   /** This instance's row id (the open button's two naming ids' base). */
   private readonly rowId = rowId()
+
+  /** The sender+labels wrapper (unwrapped when `layout === 'single-line'`). */
+  @ViewChild('senderRow') senderRow?: ElementRef<HTMLElement>
 
   /**
    * The labels wrapper (React renders it only when `labels` is truthy).
@@ -218,11 +229,18 @@ export class InboxRow {
   }
 
   /**
-   * The text column's class list (`cm.cn(cm.flex1, cm.stack(0))`).
+   * The text container's class list (`cm.cn(cm.flex1, cm.stack(0))` for
+   * `'two-line'`, or `cm.cn(cm.flex1, cm.flex({ align: 'baseline', gap: 'sm' }))`
+   * for `'single-line'`).
    * @returns The class string.
    */
   stackClasses(): string {
-    return this.cm().cn(this.cm().flex1, this.cm().stack(0))
+    return this.cm().cn(
+      this.cm().flex1,
+      this.layout === 'single-line'
+        ? this.cm().flex({ align: 'baseline', gap: 'sm' })
+        : this.cm().stack(0),
+    )
   }
 
   /**
@@ -234,14 +252,42 @@ export class InboxRow {
   }
 
   /**
+   * The sender span's class (`cm.textSize('sm')`, plus `cm.shrink0` in `'single-line'`).
+   * @returns The class string.
+   */
+  senderSpanClasses(): string {
+    return this.layout === 'single-line'
+      ? this.cm().cn(this.cm().textSize('sm'), this.cm().shrink0)
+      : this.cm().textSize('sm')
+  }
+
+  /**
+   * The subject+preview wrapper's class (`cm.flex1` in `'single-line'`, none in `'two-line'`).
+   * @returns The class string, or null.
+   */
+  subjectRowClasses(): string | null {
+    return this.layout === 'single-line' ? this.cm().flex1 : null
+  }
+
+  /**
+   * The subject+preview wrapper's `min-width` (`'0px'` in `'single-line'`, none in `'two-line'`).
+   * @returns `'0px'` or null.
+   */
+  subjectRowMinWidth(): string | null {
+    return this.layout === 'single-line' ? '0px' : null
+  }
+
+  /**
    * The labels chip row's class (`cm.flex({ align: 'center', gap: 'xs' })`,
-   * plus `cm.position('relative')` while `onClick` is set — the wrapper paints
-   * above the open button and keeps the labels' clicks).
+   * plus `cm.shrink0` in `'single-line'` and `cm.position('relative')` while
+   * `onClick` is set — the wrapper paints above the open button and keeps the
+   * labels' clicks).
    * @returns The class string.
    */
   labelsClasses(): string {
     return this.cm().cn(
       this.cm().flex({ align: 'center', gap: 'xs' }),
+      this.layout === 'single-line' ? this.cm().shrink0 : undefined,
       this.onClick ? this.cm().position('relative') : undefined,
     )
   }
@@ -478,6 +524,16 @@ export class InboxRow {
     if (selection) setElementPresent(selection, this.selectionPresent(hasContent))
     const labels = this.labelsWrap?.nativeElement
     if (labels) setElementPresent(labels, this.present(this.labels, this.labelsWrap, hasContent))
+    const senderRow = this.senderRow?.nativeElement
+    if (senderRow) {
+      if (this.layout === 'single-line') {
+        setElementPresent(senderRow, false)
+        placeContentBefore(senderRow, senderRow)
+      } else {
+        placeContent(senderRow, null)
+        setElementPresent(senderRow, true)
+      }
+    }
     const preview = this.previewWrap?.nativeElement
     if (preview) setElementPresent(preview, this.previewPresent(hasContent))
     const timestamp = this.timestampWrap?.nativeElement

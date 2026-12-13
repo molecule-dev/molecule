@@ -104,4 +104,45 @@ describe('InboxRow', () => {
     expect(plain).not.toContain(cm.cursorPointer)
     expect(plain).toContain('ir-cls')
   })
+
+  it('omits the avatar when hideAvatar is true', () => {
+    const shown = render({
+      sender: 'Alice',
+      senderAvatarSrc: 'https://example.com/alice.jpg',
+      subject: 'Lunch?',
+    })
+    expect(shown.querySelector('img[src="https://example.com/alice.jpg"]')).not.toBeNull()
+    const hidden = render({
+      sender: 'Alice',
+      senderAvatarSrc: 'https://example.com/alice.jpg',
+      subject: 'Lunch?',
+      hideAvatar: true,
+    })
+    expect(hidden.querySelector('img[src="https://example.com/alice.jpg"]')).toBeNull()
+  })
+
+  it('renders sender, labels, subject, and preview in a single horizontal flex row when layout is single-line', () => {
+    const single = render({
+      sender: 'Alice',
+      subject: 'Lunch?',
+      preview: 'see you',
+      labels: raw('<span data-labels="">Work</span>'),
+      layout: 'single-line',
+    })
+    expect(single.textContent).toContain('Alice')
+    expect(single.textContent).toContain('Work')
+    expect(single.textContent).toContain('Lunch?')
+    expect(single.textContent).toContain('see you')
+    const singleRow = single.querySelector(`[style*="min-width"]`)
+    expect(singleRow?.getAttribute('class')).toContain(cm.flex({ align: 'baseline', gap: 'sm' }))
+    expect(singleRow?.children).toHaveLength(3)
+    const twoLine = render({
+      sender: 'Alice',
+      subject: 'Lunch?',
+      preview: 'see you',
+      labels: raw('<span data-labels="">Work</span>'),
+    })
+    const stacked = twoLine.querySelector(`[style*="min-width"]`)
+    expect(stacked?.children).toHaveLength(2)
+  })
 })

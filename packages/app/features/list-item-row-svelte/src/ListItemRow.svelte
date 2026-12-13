@@ -21,15 +21,18 @@
     actions,
     toggle,
     onClick,
+    href,
     selected,
     disabled,
     density = 'comfortable',
     className,
+    classNames,
   }: ListItemRowProps = $props()
 
   const cm = $derived(getClassMap())
   const nameId = $props.id()
-  const padY = $derived(density === 'compact' ? 2 : 3)
+  const isLink = $derived(Boolean(href && !disabled))
+  const hasOpenTarget = $derived(isLink || Boolean(onClick))
 </script>
 
 <div
@@ -38,13 +41,22 @@
   class={cm.cn(
     cm.flex({ align: 'center', gap: 'sm' }),
     cm.sp('px', 3),
-    cm.sp('py', padY),
-    onClick ? cm.position('relative') : undefined,
+    density === 'compact' ? cm.sp('py', 2) : cm.sp('py', 3),
+    hasOpenTarget ? cm.position('relative') : undefined,
+    classNames?.root,
     className,
   )}
   style:opacity={disabled ? 0.5 : undefined}
 >
-  {#if onClick}
+  {#if isLink}
+    <a
+      {href}
+      aria-labelledby={nameId}
+      data-mol-id="list-item-row-open"
+      onclick={onClick ? () => onClick?.() : undefined}
+      class={cm.cn(cm.position('absolute'), cm.inset0, cm.cursorPointer)}
+    ></a>
+  {:else if onClick}
     <!-- mol-bespoke-button: the whole row is the hit area, not a CTA — an
        empty, transparent button over the row; the inline background/border/
        padding are native resets. React writes the shorthand `border: 'none'`
@@ -64,30 +76,30 @@
     ></button>
   {/if}
   {#if leading}
-    <PresentWhileContent class={cm.shrink0}>
+    <PresentWhileContent class={cm.cn(cm.shrink0, classNames?.leading)}>
       {#if typeof leading === 'function'}{@render leading?.()}{:else}{leading}{/if}
     </PresentWhileContent>
   {/if}
   <div class={cm.cn(cm.flex1, cm.stack(0))}>
     <div
-      id={onClick ? nameId : undefined}
-      class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}
+      id={hasOpenTarget ? nameId : undefined}
+      class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), classNames?.title)}
     >
       {#if typeof title === 'function'}{@render title?.()}{:else}{title}{/if}
     </div>
     {#if subtitle}
-      <div class={cm.textSize('sm')}>
+      <div class={cm.cn(cm.textSize('sm'), classNames?.subtitle)}>
         {#if typeof subtitle === 'function'}{@render subtitle?.()}{:else}{subtitle}{/if}
       </div>
     {/if}
     {#if metadata}
-      <div class={cm.textSize('xs')}>
+      <div class={cm.cn(cm.textSize('xs'), classNames?.metadata)}>
         {#if typeof metadata === 'function'}{@render metadata?.()}{:else}{metadata}{/if}
       </div>
     {/if}
   </div>
   {#if toggle || actions}
-    <PresentWhileContent class={cm.cn(cm.shrink0, cm.position('relative'))}
+    <PresentWhileContent class={cm.cn(cm.shrink0, cm.position('relative'), classNames?.actions)}
       >{#if toggle}<OptimisticToggleButton
           {...toggle}
         />{/if}{#if actions}{#if typeof actions === 'function'}{@render actions?.()}{:else}{actions}{/if}{/if}</PresentWhileContent

@@ -64,21 +64,29 @@ export const SettingsActionsBar: Component<SettingsActionsBarProps> = (props) =>
   const { t } = useTranslation()
 
   const sticky = (): boolean => props.sticky ?? true
+  const isInline = (): boolean => props.variant === 'inline'
 
   return (
     <div
-      class={cm.cn(
-        // A real theme surface + top border so the (sticky) bar is opaque and
-        // page content no longer shows through it while scrolling. Both are
-        // theme tokens, never hardcoded colors, so light/dark stay correct.
-        cm.surface,
-        cm.borderT,
-        cm.flex({ align: 'center', justify: 'between', gap: 'md', wrap: 'wrap' }),
-        cm.sp('px', 4),
-        cm.sp('py', 3),
-        props.className,
-      )}
-      style={sticky() ? STICKY_STYLE : undefined}
+      class={
+        isInline()
+          ? cm.cn(
+              cm.flex({ align: 'center', justify: 'between', gap: 'md', wrap: 'wrap' }),
+              props.className,
+            )
+          : cm.cn(
+              // A real theme surface + top border so the (sticky) bar is opaque and
+              // page content no longer shows through it while scrolling. Both are
+              // theme tokens, never hardcoded colors, so light/dark stay correct.
+              cm.surface,
+              cm.borderT,
+              cm.flex({ align: 'center', justify: 'between', gap: 'md', wrap: 'wrap' }),
+              cm.sp('px', 4),
+              cm.sp('py', 3),
+              props.className,
+            )
+      }
+      style={!isInline() && sticky() ? STICKY_STYLE : undefined}
     >
       <div class={cm.flex({ align: 'center', gap: 'sm' })}>
         {props.leading}
@@ -100,7 +108,7 @@ export const SettingsActionsBar: Component<SettingsActionsBarProps> = (props) =>
             onClick={(event) => props.onCancel?.(event)}
             disabled={props.loading}
           >
-            {t('settingsActions.cancel', {}, { defaultValue: 'Cancel' })}
+            {props.cancelLabel ?? t('settingsActions.cancel', {}, { defaultValue: 'Cancel' })}
           </Button>
         </Show>
         <Button
@@ -110,8 +118,8 @@ export const SettingsActionsBar: Component<SettingsActionsBarProps> = (props) =>
           disabled={props.loading || props.disabled}
         >
           {props.loading
-            ? t('settingsActions.saving', {}, { defaultValue: 'Saving…' })
-            : t('settingsActions.save', {}, { defaultValue: 'Save changes' })}
+            ? (props.savingLabel ?? t('settingsActions.saving', {}, { defaultValue: 'Saving…' }))
+            : (props.saveLabel ?? t('settingsActions.save', {}, { defaultValue: 'Save changes' }))}
         </Button>
       </div>
     </div>

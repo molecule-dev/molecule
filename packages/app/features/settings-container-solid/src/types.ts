@@ -39,6 +39,8 @@ export interface SettingsSidebarItem {
   label: JSX.Element
   /** Optional leading icon. */
   icon?: JSX.Element
+  /** Optional URL; renders the item as an anchor instead of a button when set. */
+  href?: string
 }
 
 /** Props accepted by the {@link SettingsSidebar} component. */
@@ -48,7 +50,7 @@ export interface SettingsSidebarProps {
   /** The id of the active item (controlled — the caller owns it). */
   activeId: string
   /** Called with the clicked item's id. */
-  onSelect: (id: string) => void
+  onSelect?: (id: string) => void
   /** Optional footer inside the sidebar (sign-out, plan indicator). */
   footer?: JSX.Element
   /**

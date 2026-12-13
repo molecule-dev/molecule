@@ -29,6 +29,7 @@
     autoFocus = false,
     afterField,
     molId = 'search',
+    variant = 'default',
     className,
   }: SearchBoxProps = $props()
 
@@ -64,9 +65,10 @@
     if (inputEl) inputEl.setAttribute('value', value)
   })
 
-  const showCount = $derived(count !== undefined && value.trim().length > 0)
-  const showHelp = $derived(Boolean(examples?.length))
-  const hasStatus = $derived(filters.length > 0 || showCount)
+  const isPlain = $derived(variant === 'plain')
+  const showCount = $derived(!isPlain && count !== undefined && value.trim().length > 0)
+  const showHelp = $derived(!isPlain && Boolean(examples?.length))
+  const hasStatus = $derived(!isPlain && (filters.length > 0 || showCount))
   // The branch above only renders while a count was given, so the fallback
   // never shows; it satisfies the translation values' type.
   const countText = $derived(
@@ -176,10 +178,10 @@
           <span aria-hidden="true">×</span>
         </button>
       {/if}
-      {#if shortcut && !value && !focused}<Kbd>{shortcut}</Kbd>{/if}
+      {#if !isPlain && shortcut && !value && !focused}<Kbd>{shortcut}</Kbd>{/if}
     </span>
   </div>
-  {#if afterField}{@render afterField?.()}{/if}
+  {#if !isPlain && afterField}{@render afterField?.()}{/if}
   {#if hasStatus}
     <div class={cm.searchStatusRow}>
       {#each filters as f, i (`${f.field}:${f.values.join(',')}:${i}`)}

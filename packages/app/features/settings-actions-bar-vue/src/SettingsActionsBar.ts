@@ -104,6 +104,17 @@ export const SettingsActionsBar = defineComponent({
       type: Boolean as PropType<SettingsActionsBarProps['sticky']>,
       default: true,
     },
+    /** Layout variant: `'sticky'` (default) or `'inline'`. */
+    variant: {
+      type: String as PropType<SettingsActionsBarProps['variant']>,
+      default: 'sticky',
+    },
+    /** Custom label for the Save button, overriding the default translation. */
+    saveLabel: String as PropType<SettingsActionsBarProps['saveLabel']>,
+    /** Custom label for the Save button while loading, overriding the default translation. */
+    savingLabel: String as PropType<SettingsActionsBarProps['savingLabel']>,
+    /** Custom label for the Cancel button, overriding the default translation. */
+    cancelLabel: String as PropType<SettingsActionsBarProps['cancelLabel']>,
     /** Content before the buttons (or the `leading` slot). */
     leading: null,
     /** Extra classes. */
@@ -115,21 +126,27 @@ export const SettingsActionsBar = defineComponent({
 
     return (): VNode => {
       const errorNodes = slotOrProp(slots.error, props.error)
+      const isInline = props.variant === 'inline'
       return h(
         'div',
         {
           // A real theme surface + top border so the (sticky) bar is opaque and
           // page content no longer shows through it while scrolling. Both are
           // theme tokens, never hardcoded colors, so light/dark stay correct.
-          class: cm.cn(
-            cm.surface,
-            cm.borderT,
-            cm.flex({ align: 'center', justify: 'between', gap: 'md', wrap: 'wrap' }),
-            cm.sp('px', 4),
-            cm.sp('py', 3),
-            props.className,
-          ),
-          style: props.sticky ? STICKY_STYLE : undefined,
+          class: isInline
+            ? cm.cn(
+                cm.flex({ align: 'center', justify: 'between', gap: 'md', wrap: 'wrap' }),
+                props.className,
+              )
+            : cm.cn(
+                cm.surface,
+                cm.borderT,
+                cm.flex({ align: 'center', justify: 'between', gap: 'md', wrap: 'wrap' }),
+                cm.sp('px', 4),
+                cm.sp('py', 3),
+                props.className,
+              ),
+          style: !isInline && props.sticky ? STICKY_STYLE : undefined,
         },
         [
           h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
@@ -162,7 +179,10 @@ export const SettingsActionsBar = defineComponent({
                       disabled: props.loading,
                     },
                     {
-                      default: () => [t('settingsActions.cancel', {}, { defaultValue: 'Cancel' })],
+                      default: () => [
+                        props.cancelLabel ??
+                          t('settingsActions.cancel', {}, { defaultValue: 'Cancel' }),
+                      ],
                     },
                   ),
                 ]
@@ -178,8 +198,10 @@ export const SettingsActionsBar = defineComponent({
               {
                 default: () => [
                   props.loading
-                    ? t('settingsActions.saving', {}, { defaultValue: 'Saving…' })
-                    : t('settingsActions.save', {}, { defaultValue: 'Save changes' }),
+                    ? (props.savingLabel ??
+                      t('settingsActions.saving', {}, { defaultValue: 'Saving…' }))
+                    : (props.saveLabel ??
+                      t('settingsActions.save', {}, { defaultValue: 'Save changes' })),
                 ],
               },
             ),

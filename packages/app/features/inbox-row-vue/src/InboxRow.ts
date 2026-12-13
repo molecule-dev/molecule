@@ -58,6 +58,8 @@ export const InboxRow = defineComponent({
      */
     onClick: { type: Function as PropType<() => void>, default: undefined },
     onToggleStar: { type: Function as PropType<() => void>, default: undefined },
+    hideAvatar: { type: Boolean, default: undefined },
+    layout: { type: String as PropType<'two-line' | 'single-line'>, default: undefined },
     className: { type: String, default: undefined },
   },
   setup(props, { slots }) {
@@ -138,39 +140,19 @@ export const InboxRow = defineComponent({
         )
       }
 
-      children.push(
-        h(Avatar, {
-          src: props.senderAvatarSrc,
-          alt: senderName,
-          name: senderName,
-          size: 'sm',
-        }),
-      )
-
-      const senderRow: VNodeChild[] = [
-        // The id names the open button (React's two `aria-labelledby` ids).
-        h(
-          'span',
-          { id: senderId, class: cm.textSize('sm') },
-          nodeValue(props.sender, slots.sender),
-        ),
-      ]
-      const labels = nodeValue(props.labels, slots.labels)
-      if (labels.length > 0) {
-        senderRow.push(
-          h(
-            'span',
-            {
-              class: cm.cn(
-                cm.flex({ align: 'center', gap: 'xs' }),
-                props.onClick ? cm.position('relative') : undefined,
-              ),
-            },
-            labels,
-          ),
+      if (!props.hideAvatar) {
+        children.push(
+          h(Avatar, {
+            src: props.senderAvatarSrc,
+            alt: senderName,
+            name: senderName,
+            size: 'sm',
+          }),
         )
       }
 
+      const isSingleLine = props.layout === 'single-line'
+      const labels = nodeValue(props.labels, slots.labels)
       const subjectRow: VNodeChild[] = [
         h(
           'span',
@@ -192,19 +174,92 @@ export const InboxRow = defineComponent({
         )
       }
 
-      /** The row's label text: sender + labels, subject + preview. */
-      const labelRows: VNodeChild[] = [
-        h('div', { class: cm.flex({ align: 'baseline', gap: 'sm' }) }, senderRow),
-        h(
-          'div',
-          { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
-          subjectRow,
-        ),
-      ]
+      if (isSingleLine) {
+        const singleRow: VNodeChild[] = [
+          h(
+            'span',
+            { id: senderId, class: cm.cn(cm.textSize('sm'), cm.shrink0) },
+            nodeValue(props.sender, slots.sender),
+          ),
+        ]
+        if (labels.length > 0) {
+          singleRow.push(
+            h(
+              'span',
+              {
+                class: cm.cn(
+                  cm.flex({ align: 'center', gap: 'xs' }),
+                  cm.shrink0,
+                  props.onClick ? cm.position('relative') : undefined,
+                ),
+              },
+              labels,
+            ),
+          )
+        }
+        singleRow.push(
+          h(
+            'div',
+            {
+              class: cm.flex1,
+              style: {
+                minWidth: '0px',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              },
+            },
+            subjectRow,
+          ),
+        )
+        children.push(
+          h(
+            'div',
+            {
+              class: cm.cn(cm.flex1, cm.flex({ align: 'baseline', gap: 'sm' })),
+              style: { minWidth: '0px' },
+            },
+            singleRow,
+          ),
+        )
+      } else {
+        const senderRow: VNodeChild[] = [
+          // The id names the open button (React's two `aria-labelledby` ids).
+          h(
+            'span',
+            { id: senderId, class: cm.textSize('sm') },
+            nodeValue(props.sender, slots.sender),
+          ),
+        ]
+        if (labels.length > 0) {
+          senderRow.push(
+            h(
+              'span',
+              {
+                class: cm.cn(
+                  cm.flex({ align: 'center', gap: 'xs' }),
+                  props.onClick ? cm.position('relative') : undefined,
+                ),
+              },
+              labels,
+            ),
+          )
+        }
 
-      children.push(
-        h('div', { class: cm.cn(cm.flex1, cm.stack(0)), style: { minWidth: '0px' } }, labelRows),
-      )
+        /** The row's label text: sender + labels, subject + preview. */
+        const labelRows: VNodeChild[] = [
+          h('div', { class: cm.flex({ align: 'baseline', gap: 'sm' }) }, senderRow),
+          h(
+            'div',
+            { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+            subjectRow,
+          ),
+        ]
+
+        children.push(
+          h('div', { class: cm.cn(cm.flex1, cm.stack(0)), style: { minWidth: '0px' } }, labelRows),
+        )
+      }
 
       if (props.hasAttachment) {
         children.push(

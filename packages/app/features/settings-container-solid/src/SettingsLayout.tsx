@@ -11,6 +11,7 @@
 
 import type { Component } from 'solid-js'
 
+import { PresentWhileNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { SettingsLayoutProps } from './types.js'
@@ -28,7 +29,9 @@ export const SettingsLayout: Component<SettingsLayoutProps> = (props) => {
     <div data-mol-id={props.dataMolId} class={cm.cn(cm.stack(4), props.className)}>
       {props.header}
       <div class={cm.flex({ align: 'start', gap: 'lg' })}>
-        <aside class={cm.shrink0}>{props.sidebar}</aside>
+        <PresentWhileNode node={props.sidebar}>
+          {(sidebar) => <aside class={cm.shrink0}>{sidebar()}</aside>}
+        </PresentWhileNode>
         <main class={cm.flex1}>
           <div class={cm.stack(6)}>{props.children}</div>
         </main>

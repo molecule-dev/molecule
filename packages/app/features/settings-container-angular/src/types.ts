@@ -46,6 +46,8 @@ export interface SettingsSidebarItem {
   label: unknown
   /** Optional leading icon — a projected node template, or plain text. */
   icon?: unknown
+  /** Optional URL; renders the item as an anchor instead of a button when set. */
+  href?: string
 }
 
 /**
@@ -59,7 +61,7 @@ export interface SettingsSidebarProps {
   /** The id of the active item (controlled — the caller owns it). */
   activeId: string
   /** Called with the clicked item's id. */
-  onSelect: (id: string) => void
+  onSelect?: (id: string) => void
   /** Optional footer, projected as `[slot=footer]` content or passed as text. */
   footer?: unknown
   /**

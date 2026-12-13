@@ -398,6 +398,58 @@ describe('SearchBox', () => {
     await mountBox({ value: 'auth', onChange: vi.fn(), placeholder: 'Search', molId: 'cat' })
     expect(press({ key: 'Enter', keyCode: 229, isComposing: false })).toBe(true)
   })
+
+  it('omits help, shortcut cap, afterField, and status row when variant is plain while keeping clear', async () => {
+    const onChange = vi.fn()
+    const onClear = vi.fn()
+    const boxTemplate = `<div mol-search-box
+      [value]="p['value']"
+      [onChange]="p['onChange']"
+      [onClear]="p['onClear']"
+      [placeholder]="p['placeholder']"
+      [examples]="p['examples']"
+      [shortcut]="p['shortcut']"
+      [filters]="p['filters']"
+      [count]="p['count']"
+      [variant]="p['variant']"
+      [molId]="p['molId']"
+    ><nav ngProjectAs="[slot=afterField]" data-mol-id="cat-tabs">All</nav></div>`
+    mounted.push(
+      await mount(boxTemplate, SearchBox as Type<unknown>, {
+        value: '',
+        onChange,
+        onClear,
+        placeholder: 'Search packages',
+        examples: ['category:auth'],
+        shortcut: '/',
+        filters: [{ field: 'category', values: ['auth'] }],
+        count: 7,
+        variant: 'plain',
+        molId: 'cat',
+      }),
+    )
+    expect(q('[data-mol-id="cat-input"]')).not.toBeNull()
+    expect(q('[data-icon="search"]')).not.toBeNull()
+    expect(q('[data-mol-id="cat-help"]')).toBeNull()
+    expect(q('[data-tooltip]')).toBeNull()
+    expect(mounted[mounted.length - 1]!.host.querySelectorAll('kbd')).toHaveLength(0)
+    expect(q('[data-mol-id="cat-tabs"]')).toBeNull()
+    expect(q('[data-mol-id="cat-filter"]')).toBeNull()
+    expect(q('[data-mol-id="cat-count"]')).toBeNull()
+    expect(q('[data-mol-id="cat-clear"]')).toBeNull()
+
+    await mounted[mounted.length - 1]!.setProps({ value: 'auth' })
+    const clear = q('[data-mol-id="cat-clear"]') as HTMLButtonElement
+    expect(clear).not.toBeNull()
+    clear.click()
+    await mounted[mounted.length - 1]!.flush()
+    expect(onClear).toHaveBeenCalledTimes(1)
+    expect(q('[data-mol-id="cat-help"]')).toBeNull()
+    expect(mounted[mounted.length - 1]!.host.querySelectorAll('kbd')).toHaveLength(0)
+    expect(q('[data-mol-id="cat-tabs"]')).toBeNull()
+    expect(q('[data-mol-id="cat-filter"]')).toBeNull()
+    expect(q('[data-mol-id="cat-count"]')).toBeNull()
+  })
 })
 
 /** The document the result tests index (a type alias, so it is a `ClientSearchDocument`). */
@@ -822,6 +874,22 @@ describe('Highlight', () => {
     await m.setProps({ terms: [] })
     expect(tags()).toEqual(['i', 'i'])
     expect(m.host.querySelector('mol-highlight')).toBeNull()
+  })
+
+  it('renders matched words as span with custom className when requested', async () => {
+    const m = await mount(
+      `<mol-highlight text="User feedback" [terms]="p['terms']" [as]="p['as']" [className]="p['className']"></mol-highlight>`,
+      Highlight as Type<unknown>,
+      { terms: ['feedback'], as: 'span', className: 'custom-mark' },
+    )
+    mounted.push(m)
+    expect(m.host.querySelectorAll('mark')).toHaveLength(0)
+    const span = m.host.querySelector('span')
+    expect(span).not.toBeNull()
+    expect(span?.textContent).toBe('feedback')
+    expect(span?.getAttribute('class')).toContain('resultMark')
+    expect(span?.getAttribute('class')).toContain('custom-mark')
+    expect(m.host.textContent).toBe('User feedback')
   })
 })
 

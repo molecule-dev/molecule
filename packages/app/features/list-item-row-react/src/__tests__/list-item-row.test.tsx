@@ -188,6 +188,64 @@ describe('ListItemRow', () => {
     const markup = html(createElement(ListItemRow, { title: 'T', className: 'lir-cls' }))
     expect(markup).toContain('lir-cls')
   })
+
+  it('renders a full-row anchor when href is supplied and omits it when disabled', () => {
+    const onClick = vi.fn()
+    const container = mountEl(
+      createElement(ListItemRow, { title: 'Project Alpha', href: '#projects-alpha', onClick }),
+    )
+    const link = container.querySelector<HTMLAnchorElement>('a[data-mol-id="list-item-row-open"]')
+    expect(link).not.toBeNull()
+    expect(link?.getAttribute('href')).toBe('#projects-alpha')
+    const labelId = link?.getAttribute('aria-labelledby')
+    expect(labelId).not.toBeNull()
+    expect(container.querySelector(`[id="${labelId}"]`)?.textContent).toBe('Project Alpha')
+    expect(container.firstElementChild?.className).toContain('position')
+    act(() => {
+      link!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    })
+    expect(onClick).toHaveBeenCalledTimes(1)
+
+    const disabledContainer = mountEl(
+      createElement(ListItemRow, {
+        title: 'Project Alpha',
+        href: '#projects-alpha',
+        disabled: true,
+      }),
+    )
+    expect(disabledContainer.querySelector('a[data-mol-id="list-item-row-open"]')).toBeNull()
+    expect(disabledContainer.firstElementChild?.className).not.toContain('position')
+  })
+
+  it('composes classNames onto root, leading, title, subtitle, metadata, and actions', () => {
+    const container = mountEl(
+      createElement(ListItemRow, {
+        title: 'Title text',
+        subtitle: 'Sub text',
+        metadata: 'Meta text',
+        leading: createElement('span', { 'data-leading': '' }),
+        actions: createElement('span', { 'data-actions': '' }),
+        classNames: {
+          root: 'cn-root',
+          leading: 'cn-leading',
+          title: 'cn-title',
+          subtitle: 'cn-subtitle',
+          metadata: 'cn-metadata',
+          actions: 'cn-actions',
+        },
+      }),
+    )
+    expect(container.firstElementChild?.className).toContain('cn-root')
+    expect(container.querySelector('[data-leading]')?.parentElement?.className).toContain(
+      'cn-leading',
+    )
+    expect(container.querySelector('.cn-title')?.textContent).toBe('Title text')
+    expect(container.querySelector('.cn-subtitle')?.textContent).toBe('Sub text')
+    expect(container.querySelector('.cn-metadata')?.textContent).toBe('Meta text')
+    expect(container.querySelector('[data-actions]')?.parentElement?.className).toContain(
+      'cn-actions',
+    )
+  })
 })
 
 it('turns a loaded row toggle into its own button that persists the change', async () => {

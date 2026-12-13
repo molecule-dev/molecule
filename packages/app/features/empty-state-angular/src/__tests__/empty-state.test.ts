@@ -42,7 +42,10 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .join(' ')
         }
         const token = String(prop)
-        return (..._args: unknown[]) => token
+        return (...args: unknown[]) =>
+          args.length > 0 && args.every((a) => typeof a === 'string' || typeof a === 'number')
+            ? `${token}(${args.join(',')})`
+            : token
       },
     }
     return new Proxy({}, handler)
@@ -138,7 +141,7 @@ afterEach(async () => {
 
 describe('EmptyState', () => {
   const emptyState = (content = ''): string =>
-    `<section mol-empty-state [title]="p['title']" [description]="p['description']" [icon]="p['icon']" [action]="p['action']" [dataMolId]="p['dataMolId']" [className]="p['className']" [iconWrapperClassName]="p['iconWrapperClassName']">${content}</section>`
+    `<section mol-empty-state [title]="p['title']" [description]="p['description']" [icon]="p['icon']" [action]="p['action']" [size]="p['size']" [headingLevel]="p['headingLevel']" [dataMolId]="p['dataMolId']" [className]="p['className']" [iconWrapperClassName]="p['iconWrapperClassName']">${content}</section>`
 
   it('renders the title inside an <h3>', async () => {
     const m = await render(emptyState(), EmptyState, { title: 'No comments yet' })
@@ -246,6 +249,69 @@ describe('EmptyState', () => {
     await m.setProps({ description: 'desc-x' })
     expect(children()).toEqual(['i', 'section', 'i'])
     expect(section.querySelector('p')).not.toBeNull()
+  })
+
+  it('applies compact spacing and typography for size="sm"', async () => {
+    const m = await render(
+      emptyState('<i slot="icon" data-icon></i><button slot="action">Add</button>'),
+      EmptyState,
+      {
+        title: 'Small empty',
+        description: 'No items here',
+        size: 'sm',
+      },
+    )
+    const markup = m.host.innerHTML
+    expect(markup).toContain('sp(p,4)')
+    expect(markup).toContain('w(8)')
+    expect(markup).toContain('h(8)')
+    expect(markup).toContain('sp(mb,2)')
+    expect(markup).toContain('textSize(sm)')
+    expect(markup).toContain('fontWeight(semibold)')
+    expect(markup).toContain('sp(mb,1)')
+    expect(markup).toContain('sp(mb,3)')
+    const withoutAction = await render(emptyState(), EmptyState, {
+      title: 'Small',
+      description: 'No items',
+      size: 'sm',
+    })
+    expect(withoutAction.host.innerHTML).toContain('sp(mb,0)')
+  })
+
+  it('applies medium spacing and typography for size="md"', async () => {
+    const m = await render(
+      emptyState('<i slot="icon" data-icon></i><button slot="action">Add</button>'),
+      EmptyState,
+      {
+        title: 'Medium empty',
+        description: 'No items here',
+        size: 'md',
+      },
+    )
+    const markup = m.host.innerHTML
+    expect(markup).toContain('sp(p,6)')
+    expect(markup).toContain('w(12)')
+    expect(markup).toContain('h(12)')
+    expect(markup).toContain('sp(mb,4)')
+    expect(markup).toContain('textSize(lg)')
+    expect(markup).toContain('fontWeight(semibold)')
+    expect(markup).toContain('sp(mb,1)')
+    const withoutAction = await render(emptyState(), EmptyState, {
+      title: 'Medium',
+      description: 'No items',
+      size: 'md',
+    })
+    expect(withoutAction.host.innerHTML).toContain('sp(mb,0)')
+  })
+
+  it('renders the requested heading element when headingLevel is set', async () => {
+    const m = await render(emptyState(), EmptyState, {
+      title: 'Section empty',
+      headingLevel: 2,
+    })
+    expect(m.host.innerHTML).toContain('<h2')
+    expect(m.host.innerHTML).toContain('Section empty')
+    expect(m.host.innerHTML).not.toContain('<h3')
   })
 })
 

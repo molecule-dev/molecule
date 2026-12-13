@@ -118,10 +118,13 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
    * @param sender - The sender node, resolved once by the caller.
    * @returns The label rows.
    */
-  const labelRows = (sender: Accessor<ResolvedChildren>): JSX.Element => (
-    <>
-      <div class={cm.flex({ align: 'baseline', gap: 'sm' })}>
-        <span id={props.onClick ? `${nameId}-sender` : undefined} class={cm.textSize('sm')}>
+  const labelRows = (sender: Accessor<ResolvedChildren>): JSX.Element =>
+    props.layout === 'single-line' ? (
+      <>
+        <span
+          id={props.onClick ? `${nameId}-sender` : undefined}
+          class={cm.cn(cm.textSize('sm'), cm.shrink0)}
+        >
           {sender()}
         </span>
         <PresentWhileNode node={props.labels}>
@@ -129,6 +132,7 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
             <span
               class={cm.cn(
                 cm.flex({ align: 'center', gap: 'xs' }),
+                cm.shrink0,
                 props.onClick ? cm.position('relative') : undefined,
               )}
             >
@@ -136,21 +140,60 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
             </span>
           )}
         </PresentWhileNode>
-      </div>
-      <div style={{ overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' }}>
-        <span id={props.onClick ? `${nameId}-subject` : undefined} class={cm.textSize('sm')}>
-          {props.subject}
-        </span>
-        <PresentWhileNode node={props.preview}>
-          {(preview) => (
-            <span class={cm.cn(cm.textSize('sm'), cm.sp('ml', 2))} style={{ opacity: '0.6' }}>
-              — {preview()}
-            </span>
-          )}
-        </PresentWhileNode>
-      </div>
-    </>
-  )
+        <div
+          class={cm.flex1}
+          style={{
+            'min-width': '0px',
+            overflow: 'hidden',
+            'text-overflow': 'ellipsis',
+            'white-space': 'nowrap',
+          }}
+        >
+          <span id={props.onClick ? `${nameId}-subject` : undefined} class={cm.textSize('sm')}>
+            {props.subject}
+          </span>
+          <PresentWhileNode node={props.preview}>
+            {(preview) => (
+              <span class={cm.cn(cm.textSize('sm'), cm.sp('ml', 2))} style={{ opacity: '0.6' }}>
+                — {preview()}
+              </span>
+            )}
+          </PresentWhileNode>
+        </div>
+      </>
+    ) : (
+      <>
+        <div class={cm.flex({ align: 'baseline', gap: 'sm' })}>
+          <span id={props.onClick ? `${nameId}-sender` : undefined} class={cm.textSize('sm')}>
+            {sender()}
+          </span>
+          <PresentWhileNode node={props.labels}>
+            {(labels) => (
+              <span
+                class={cm.cn(
+                  cm.flex({ align: 'center', gap: 'xs' }),
+                  props.onClick ? cm.position('relative') : undefined,
+                )}
+              >
+                {labels()}
+              </span>
+            )}
+          </PresentWhileNode>
+        </div>
+        <div style={{ overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' }}>
+          <span id={props.onClick ? `${nameId}-subject` : undefined} class={cm.textSize('sm')}>
+            {props.subject}
+          </span>
+          <PresentWhileNode node={props.preview}>
+            {(preview) => (
+              <span class={cm.cn(cm.textSize('sm'), cm.sp('ml', 2))} style={{ opacity: '0.6' }}>
+                — {preview()}
+              </span>
+            )}
+          </PresentWhileNode>
+        </div>
+      </>
+    )
 
   return (
     <div
@@ -179,13 +222,23 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
               : t('inboxRow.sender', undefined, { defaultValue: 'Sender' })
           return (
             <>
-              <Avatar
-                src={props.senderAvatarSrc}
-                alt={senderName()}
-                name={senderName()}
-                size="sm"
-              />
-              <div class={cm.cn(cm.flex1, cm.stack(0))} style={{ 'min-width': '0px' }}>
+              {!props.hideAvatar ? (
+                <Avatar
+                  src={props.senderAvatarSrc}
+                  alt={senderName()}
+                  name={senderName()}
+                  size="sm"
+                />
+              ) : undefined}
+              <div
+                class={cm.cn(
+                  cm.flex1,
+                  props.layout === 'single-line'
+                    ? cm.flex({ align: 'baseline', gap: 'sm' })
+                    : cm.stack(0),
+                )}
+                style={{ 'min-width': '0px' }}
+              >
                 {labelRows(sender)}
               </div>
             </>

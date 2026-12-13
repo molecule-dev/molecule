@@ -24,7 +24,15 @@ export const Highlight = (props: HighlightProps): JSX.Element => {
   return (
     <>
       {highlightMatches(props.text, props.terms).map((seg) =>
-        seg.hit ? <mark class={cm.resultMark}>{seg.text}</mark> : seg.text,
+        seg.hit ? (
+          props.as === 'span' ? (
+            <span class={cm.cn(cm.resultMark, props.className)}>{seg.text}</span>
+          ) : (
+            <mark class={cm.cn(cm.resultMark, props.className)}>{seg.text}</mark>
+          )
+        ) : (
+          seg.text
+        ),
       )}
     </>
   )

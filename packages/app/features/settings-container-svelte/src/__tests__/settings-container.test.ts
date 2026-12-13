@@ -10,7 +10,7 @@
 
 import '@molecule/app-framework-conformance/ui/setup'
 import { type Component, createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import SettingsContent from '../SettingsContent.svelte'
 import SettingsLayout from '../SettingsLayout.svelte'
@@ -86,6 +86,21 @@ describe('SettingsLayout', () => {
     const wrapper = body.querySelector('[data-mol-id="settings-x"]')
     expect(wrapper).not.toBeNull()
     expect(wrapper?.getAttribute('class')).toContain('lay-cls')
+  })
+
+  it('omits the aside column when sidebar is omitted', () => {
+    const withoutSidebar = render(SettingsLayout, { children: raw('<div data-content></div>') })
+    expect(withoutSidebar.querySelector('aside')).toBeNull()
+    expect(withoutSidebar.querySelector('main')).not.toBeNull()
+    expect(withoutSidebar.innerHTML).toContain('data-content')
+
+    document.body.innerHTML = ''
+    const withSidebar = render(SettingsLayout, {
+      sidebar: raw('<div data-sidebar></div>'),
+      children: raw('<div data-content></div>'),
+    })
+    expect(withSidebar.querySelector('aside')).not.toBeNull()
+    expect(withSidebar.innerHTML).toContain('data-sidebar')
   })
 })
 
@@ -176,5 +191,33 @@ describe('SettingsSidebar', () => {
     const nav = body.querySelector('nav')
     expect(nav?.getAttribute('aria-label')).toBe('Settings')
     expect(nav?.getAttribute('class')).toContain('sb-cls')
+  })
+
+  it('renders items with href as anchors and allows omitting onSelect', () => {
+    const linkItems: SettingsSidebarItem[] = [
+      { id: 'profile', label: 'Profile', href: '/settings/profile' },
+      { id: 'billing', label: 'Billing', href: '/settings/billing' },
+    ]
+    const body = render(SettingsSidebar, { items: linkItems, activeId: 'profile' })
+    expect(body.querySelector('a[href="/settings/profile"]')).not.toBeNull()
+    expect(body.querySelector('a[href="/settings/billing"]')).not.toBeNull()
+    expect(body.innerHTML.match(/aria-current="page"/g) ?? []).toHaveLength(1)
+    expect(body.querySelector('button')).toBeNull()
+  })
+
+  it('calls onSelect when clicking an item with href', () => {
+    const onSelect = vi.fn()
+    const body = render(SettingsSidebar, {
+      items: [
+        { id: 'profile', label: 'Profile', href: '#profile' },
+        { id: 'billing', label: 'Billing', href: '#billing' },
+      ],
+      activeId: 'profile',
+      onSelect,
+    })
+    const link = body.querySelector<HTMLAnchorElement>('a[href="#billing"]')
+    expect(link).not.toBeNull()
+    link?.click()
+    expect(onSelect).toHaveBeenCalledWith('billing')
   })
 })

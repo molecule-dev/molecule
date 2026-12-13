@@ -12,6 +12,8 @@ import '@molecule/app-framework-conformance/ui/setup'
 import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { getClassMap } from '@molecule/app-ui'
+
 import CtaCard from '../CtaCard.svelte'
 import EmptyState from '../EmptyState.svelte'
 import type { EmptyStateComponentProps } from '../props.js'
@@ -92,6 +94,62 @@ describe('EmptyState', () => {
     expect(markup).toContain('data-mol-id="empty-x"')
     expect(markup).toContain('es-cls')
     expect(markup).toContain('icon-cls')
+  })
+
+  it('applies compact spacing and typography for size="sm"', () => {
+    const cm = getClassMap()
+    const markup = renderEmptyState({
+      title: 'Small empty',
+      description: 'No items here',
+      icon: raw('<i data-icon></i>'),
+      action: raw('<button>Add</button>'),
+      size: 'sm',
+    })
+    expect(markup).toContain(cm.sp('p', 4))
+    expect(markup).toContain(cm.w(8))
+    expect(markup).toContain(cm.h(8))
+    expect(markup).toContain(cm.sp('mb', 2))
+    expect(markup).toContain(cm.textSize('sm'))
+    expect(markup).toContain(cm.fontWeight('semibold'))
+    expect(markup).toContain(cm.sp('mb', 1))
+    expect(markup).toContain(cm.sp('mb', 3))
+    const withoutAction = renderEmptyState({
+      title: 'Small',
+      description: 'No items',
+      size: 'sm',
+    })
+    expect(withoutAction).toContain(cm.sp('mb', 0))
+  })
+
+  it('applies medium spacing and typography for size="md"', () => {
+    const cm = getClassMap()
+    const markup = renderEmptyState({
+      title: 'Medium empty',
+      description: 'No items here',
+      icon: raw('<i data-icon></i>'),
+      action: raw('<button>Add</button>'),
+      size: 'md',
+    })
+    expect(markup).toContain(cm.sp('p', 6))
+    expect(markup).toContain(cm.w(12))
+    expect(markup).toContain(cm.h(12))
+    expect(markup).toContain(cm.sp('mb', 4))
+    expect(markup).toContain(cm.textSize('lg'))
+    expect(markup).toContain(cm.fontWeight('semibold'))
+    expect(markup).toContain(cm.sp('mb', 1))
+    const withoutAction = renderEmptyState({
+      title: 'Medium',
+      description: 'No items',
+      size: 'md',
+    })
+    expect(withoutAction).toContain(cm.sp('mb', 0))
+  })
+
+  it('renders the requested heading element when headingLevel is set', () => {
+    const markup = renderEmptyState({ title: 'Section empty', headingLevel: 2 })
+    expect(markup).toContain('<h2')
+    expect(markup).toContain('Section empty')
+    expect(markup).not.toContain('<h3')
   })
 })
 

@@ -1,7 +1,11 @@
+// @vitest-environment jsdom
 import type { ReactNode } from 'react'
-import { createElement } from 'react'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 // `getClassMap()` → a Proxy: every access yields its key as a token — callable
 // for method-style props (`cm.stack(6)`) and also usable bare (`cm.flex1`).
@@ -109,6 +113,26 @@ describe('SettingsLayout', () => {
     )
     expect(markup).toContain('data-mol-id="settings-x"')
     expect(markup).toContain('lay-cls')
+  })
+
+  it('omits the aside column when sidebar is omitted', () => {
+    const withoutSidebar = html(
+      createElement(SettingsLayout, {
+        children: createElement('div', { 'data-content': '' }),
+      }),
+    )
+    expect(withoutSidebar).not.toContain('<aside')
+    expect(withoutSidebar).toContain('<main')
+    expect(withoutSidebar).toContain('data-content=""')
+
+    const withSidebar = html(
+      createElement(SettingsLayout, {
+        sidebar: createElement('div', { 'data-sidebar': '' }),
+        children: createElement('div', { 'data-content': '' }),
+      }),
+    )
+    expect(withSidebar).toContain('<aside')
+    expect(withSidebar).toContain('data-sidebar=""')
   })
 })
 
@@ -221,5 +245,50 @@ describe('SettingsSidebar', () => {
     )
     expect(markup).toContain('aria-label="Settings"')
     expect(markup).toContain('sb-cls')
+  })
+
+  it('renders items with href as anchors and allows omitting onSelect', () => {
+    const linkItems: SettingsSidebarItem[] = [
+      { id: 'profile', label: 'Profile', href: '/settings/profile' },
+      { id: 'billing', label: 'Billing', href: '/settings/billing' },
+    ]
+    const markup = html(
+      createElement(SettingsSidebar, {
+        items: linkItems,
+        activeId: 'profile',
+      }),
+    )
+    expect(markup).toContain('<a ')
+    expect(markup).toContain('href="/settings/profile"')
+    expect(markup).toContain('href="/settings/billing"')
+    expect(markup.match(/aria-current="page"/g) ?? []).toHaveLength(1)
+    expect(markup).not.toContain('<button')
+  })
+
+  it('calls onSelect when clicking an item with href', async () => {
+    const onSelect = vi.fn()
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(
+        createElement(SettingsSidebar, {
+          items: [
+            { id: 'profile', label: 'Profile', href: '#profile' },
+            { id: 'billing', label: 'Billing', href: '#billing' },
+          ],
+          activeId: 'profile',
+          onSelect,
+        }),
+      )
+    })
+    const link = host.querySelector<HTMLAnchorElement>('a[href="#billing"]')
+    expect(link).not.toBeNull()
+    await act(async () => {
+      link?.click()
+    })
+    expect(onSelect).toHaveBeenCalledWith('billing')
+    await act(async () => root.unmount())
+    host.remove()
   })
 })

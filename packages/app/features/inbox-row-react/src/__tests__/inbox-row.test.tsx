@@ -97,4 +97,51 @@ describe('InboxRow', () => {
     expect(plain).not.toContain('cursorPointer')
     expect(plain).toContain('ir-cls')
   })
+
+  it('omits the avatar when hideAvatar is true', () => {
+    const shown = html(
+      createElement(InboxRow, {
+        sender: 'Alice',
+        senderAvatarSrc: 'https://example.com/alice.jpg',
+        subject: 'Lunch?',
+      }),
+    )
+    expect(shown).toContain('data-avatar="https://example.com/alice.jpg"')
+    const hidden = html(
+      createElement(InboxRow, {
+        sender: 'Alice',
+        senderAvatarSrc: 'https://example.com/alice.jpg',
+        subject: 'Lunch?',
+        hideAvatar: true,
+      }),
+    )
+    expect(hidden).not.toContain('data-avatar')
+  })
+
+  it('renders sender, labels, subject, and preview in a single horizontal flex row when layout is single-line', () => {
+    const single = html(
+      createElement(InboxRow, {
+        sender: 'Alice',
+        subject: 'Lunch?',
+        preview: 'see you',
+        labels: createElement('span', { 'data-labels': '' }, 'Work'),
+        layout: 'single-line',
+      }),
+    )
+    expect(single).toContain('Alice')
+    expect(single).toContain('Work')
+    expect(single).toContain('Lunch?')
+    expect(single).toContain('see you')
+    expect(single).toContain('flex1 flex')
+    expect(single).not.toContain('stack')
+    const twoLine = html(
+      createElement(InboxRow, {
+        sender: 'Alice',
+        subject: 'Lunch?',
+        preview: 'see you',
+        labels: createElement('span', { 'data-labels': '' }, 'Work'),
+      }),
+    )
+    expect(twoLine).toContain('flex1 stack')
+  })
 })

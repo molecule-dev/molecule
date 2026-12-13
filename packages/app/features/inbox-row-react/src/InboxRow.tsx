@@ -39,6 +39,13 @@ export interface InboxRowProps {
   onClick?: () => void
   /** Star toggle. */
   onToggleStar?: () => void
+  /** Hide the sender avatar when true. */
+  hideAvatar?: boolean
+  /**
+   * Row layout mode: `'two-line'` stacks sender+labels above subject+preview
+   * (default); `'single-line'` places them in one horizontal flex row.
+   */
+  layout?: 'two-line' | 'single-line'
   /** Extra classes. */
   className?: string
 }
@@ -62,6 +69,8 @@ export function InboxRow({
   selectionSlot: selectionSlotProp,
   onClick,
   onToggleStar,
+  hideAvatar = false,
+  layout = 'two-line',
   className,
 }: InboxRowProps): React.JSX.Element {
   const preview = slot(previewProp)
@@ -150,7 +159,45 @@ export function InboxRow({
    * The row's label text: sender + labels, subject + preview. The sender and
    * the subject carry the two ids that name the open button.
    */
-  const labelRows = (
+  const isSingleLine = layout === 'single-line'
+  const labelRows = isSingleLine ? (
+    <>
+      <Box as="span" id={senderId} className={cm.cn(cm.textSize('sm'), cm.shrink0)}>
+        {sender}
+      </Box>
+      {labels && (
+        <Box
+          as="span"
+          className={cm.cn(
+            cm.flex({ align: 'center', gap: 'xs' }),
+            cm.shrink0,
+            onClick ? cm.position('relative') : undefined,
+          )}
+        >
+          {labels}
+        </Box>
+      )}
+      <Box
+        as="div"
+        className={cm.flex1}
+        style={{ minWidth: 0, overflow: 'hidden' }}
+        webStyle={{ textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+      >
+        <Box as="span" id={subjectId} className={cm.textSize('sm')}>
+          {subject}
+        </Box>
+        {preview && (
+          <Box
+            as="span"
+            className={cm.cn(cm.textSize('sm'), cm.sp('ml', 2))}
+            style={{ opacity: 0.6 }}
+          >
+            — {preview}
+          </Box>
+        )}
+      </Box>
+    </>
+  ) : (
     <>
       <Box as="div" className={cm.flex({ align: 'baseline', gap: 'sm' })}>
         <Box as="span" id={senderId} className={cm.textSize('sm')}>
@@ -204,8 +251,15 @@ export function InboxRow({
       {openButton}
       {selectionControl}
       {starControl}
-      <Avatar src={senderAvatarSrc} alt={senderName} name={senderName} size="sm" />
-      <Box as="div" className={cm.cn(cm.flex1, cm.stack(0 as const))} style={{ minWidth: 0 }}>
+      {!hideAvatar && <Avatar src={senderAvatarSrc} alt={senderName} name={senderName} size="sm" />}
+      <Box
+        as="div"
+        className={cm.cn(
+          cm.flex1,
+          isSingleLine ? cm.flex({ align: 'baseline', gap: 'sm' }) : cm.stack(0 as const),
+        )}
+        style={{ minWidth: 0 }}
+      >
         {labelRows}
       </Box>
       {hasAttachment && (

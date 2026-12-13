@@ -22,23 +22,43 @@
 
 <nav class={cm.cn(cm.stack(1), className)} aria-label={navLabel}>
   {#each items as item (item.id)}
-    <button
-      type="button"
-      onclick={() => onSelect(item.id)}
-      aria-current={item.id === activeId ? 'page' : undefined}
-      class={cm.cn(
-        cm.flex({ align: 'center', gap: 'sm' }),
-        cm.sp('px', 3),
-        cm.sp('py', 2),
-        cm.textSize('sm'),
-        item.id === activeId ? cm.fontWeight('semibold') : cm.fontWeight('medium'),
-      )}
-    >
-      {#if typeof item.icon === 'function'}{@render item.icon?.()}{:else if item.icon != null}{item.icon}{/if}
-      <span>
-        {#if typeof item.label === 'function'}{@render item.label?.()}{:else}{item.label}{/if}
-      </span>
-    </button>
+    {#if item.href}
+      <a
+        href={item.href}
+        onclick={() => onSelect?.(item.id)}
+        aria-current={item.id === activeId ? 'page' : undefined}
+        class={cm.cn(
+          cm.flex({ align: 'center', gap: 'sm' }),
+          cm.sp('px', 3),
+          cm.sp('py', 2),
+          cm.textSize('sm'),
+          item.id === activeId ? cm.fontWeight('semibold') : cm.fontWeight('medium'),
+        )}
+      >
+        {#if typeof item.icon === 'function'}{@render item.icon?.()}{:else if item.icon != null}{item.icon}{/if}
+        <span>
+          {#if typeof item.label === 'function'}{@render item.label?.()}{:else}{item.label}{/if}
+        </span>
+      </a>
+    {:else}
+      <button
+        type="button"
+        onclick={() => onSelect?.(item.id)}
+        aria-current={item.id === activeId ? 'page' : undefined}
+        class={cm.cn(
+          cm.flex({ align: 'center', gap: 'sm' }),
+          cm.sp('px', 3),
+          cm.sp('py', 2),
+          cm.textSize('sm'),
+          item.id === activeId ? cm.fontWeight('semibold') : cm.fontWeight('medium'),
+        )}
+      >
+        {#if typeof item.icon === 'function'}{@render item.icon?.()}{:else if item.icon != null}{item.icon}{/if}
+        <span>
+          {#if typeof item.label === 'function'}{@render item.label?.()}{:else}{item.label}{/if}
+        </span>
+      </button>
+    {/if}
   {/each}
   {#if footer}
     <PresentWhileContent class={cm.sp('mt', 4)}>

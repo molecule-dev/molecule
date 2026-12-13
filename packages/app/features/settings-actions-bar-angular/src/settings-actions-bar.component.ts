@@ -71,6 +71,10 @@ function formatRelativeShort(epochMs: number): string {
     'savedAt',
     'error',
     'sticky',
+    'variant',
+    'saveLabel',
+    'savingLabel',
+    'cancelLabel',
     'leading',
     'className',
   ],
@@ -95,7 +99,7 @@ function formatRelativeShort(epochMs: number): string {
           [disabled]="loading === true"
           (click)="handleCancel($event)"
         >
-          {{ t('settingsActions.cancel', {}, { defaultValue: 'Cancel' }) }}
+          {{ resolvedCancelLabel() }}
         </button>
       }
       <button
@@ -105,7 +109,7 @@ function formatRelativeShort(epochMs: number): string {
         [disabled]="isSaveDisabled()"
         (click)="handleSave()"
       >
-        {{ saveLabel() }}
+        {{ resolvedSaveLabel() }}
       </button>
     </div>`,
 })
@@ -124,6 +128,14 @@ export class SettingsActionsBar {
   error?: unknown
   /** Sticky-to-bottom (React's default `true`). */
   sticky?: boolean
+  /** Layout variant: `'sticky'` (default) or `'inline'`. */
+  variant?: 'sticky' | 'inline'
+  /** Custom label for the Save button, overriding the default translation. */
+  saveLabel?: string
+  /** Custom label for the Save button while loading, overriding the default translation. */
+  savingLabel?: string
+  /** Custom label for the Cancel button, overriding the default translation. */
+  cancelLabel?: string
   /** Content before the buttons (projected as `[slot=leading]`). */
   leading?: unknown
   /** Extra classes. */
@@ -156,6 +168,12 @@ export class SettingsActionsBar {
    * @returns The class string.
    */
   classes(): string {
+    if (this.variant === 'inline') {
+      return this.cm().cn(
+        this.cm().flex({ align: 'center', justify: 'between', gap: 'md', wrap: 'wrap' }),
+        this.className,
+      )
+    }
     return this.cm().cn(
       // A real theme surface + top border so the (sticky) bar is opaque and
       // page content no longer shows through it while scrolling. Both are
@@ -170,12 +188,12 @@ export class SettingsActionsBar {
   }
 
   /**
-   * The bar's inline style text (React's `style={sticky ? {…} : undefined}`);
-   * null when `sticky` is false, so no `style` attribute renders.
+   * The bar's inline style text (React's `style={!isInline && sticky ? {…} : undefined}`);
+   * null when `variant` is `'inline'` or `sticky` is false, so no `style` attribute renders.
    * @returns The style text, or null.
    */
   inlineStyleText(): string | null {
-    return this.sticky === false ? null : STICKY_STYLE
+    return this.variant === 'inline' || this.sticky === false ? null : STICKY_STYLE
   }
 
   /**
@@ -233,13 +251,21 @@ export class SettingsActionsBar {
   }
 
   /**
-   * The Save button's label (React's `loading ? 'Saving…' : 'Save changes'`).
-   * @returns The translated label.
+   * The Cancel button's label (`cancelLabel` override, else translated `'Cancel'`).
+   * @returns The resolved label.
    */
-  saveLabel(): string {
+  resolvedCancelLabel(): string {
+    return this.cancelLabel ?? this.t('settingsActions.cancel', {}, { defaultValue: 'Cancel' })
+  }
+
+  /**
+   * The Save button's label (React's `loading ? (savingLabel ?? 'Saving…') : (saveLabel ?? 'Save changes')`).
+   * @returns The resolved label.
+   */
+  resolvedSaveLabel(): string {
     return this.loading
-      ? this.t('settingsActions.saving', {}, { defaultValue: 'Saving…' })
-      : this.t('settingsActions.save', {}, { defaultValue: 'Save changes' })
+      ? (this.savingLabel ?? this.t('settingsActions.saving', {}, { defaultValue: 'Saving…' }))
+      : (this.saveLabel ?? this.t('settingsActions.save', {}, { defaultValue: 'Save changes' }))
   }
 
   /**

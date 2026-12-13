@@ -16,7 +16,7 @@ import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { OptimisticToggleButton } from '@molecule/app-ui-angular'
 
-import type { ListItemRowProps } from './types.js'
+import type { ListItemRowClassNames, ListItemRowProps } from './types.js'
 
 /**
  * ListItemRow component.
@@ -57,10 +57,12 @@ import type { ListItemRowProps } from './types.js'
     'actions',
     'toggle',
     'onClick',
+    'href',
     'selected',
     'disabled',
     'density',
     'className',
+    'classNames',
   ],
   host: {
     '[class]': 'classes()',
@@ -68,7 +70,15 @@ import type { ListItemRowProps } from './types.js'
     '[attr.aria-disabled]': 'this.disabled ?? null',
     '[style.opacity]': 'this.disabled ? 0.5 : null',
   },
-  template: `@if (onClick) {
+  template: `@if (isLink()) {
+      <a
+        [attr.href]="href"
+        [attr.aria-labelledby]="nameId"
+        data-mol-id="list-item-row-open"
+        (click)="handleLinkClick()"
+        [class]="openLinkClasses()"
+      ></a>
+    } @else if (onClick) {
       <button
         type="button"
         [attr.aria-labelledby]="nameId"
@@ -86,7 +96,7 @@ import type { ListItemRowProps } from './types.js'
       <ng-content select="[slot=leading]"></ng-content>
     </div>
     <div [class]="stackClass()">
-      <div [attr.id]="onClick ? nameId : null" [class]="titleClass()">
+      <div [attr.id]="hasOpenAction() ? nameId : null" [class]="titleClass()">
         @if (titleText()) {
           {{ titleText() }}
         }
@@ -149,6 +159,8 @@ export class ListItemRow {
    * by the title; the inner controls sit above it and keep their own clicks.
    */
   onClick?: () => void
+  /** Destination URL. When set and not `disabled`, renders the full-row hit target as an `<a>`. */
+  href?: string
   /** When true, sets `aria-current="true"` on the row — no built-in visual highlight. */
   selected?: boolean
   /** When true, renders in a disabled visual state and disables the open button. */
@@ -157,6 +169,8 @@ export class ListItemRow {
   density?: 'comfortable' | 'compact'
   /** Extra classes. */
   className?: string
+  /** Per-slot class name overrides. */
+  classNames?: ListItemRowClassNames
 
   /** Next value of the module-wide instance counter (React `useId()`'s counterpart). */
   private static nextNameId = 0
@@ -196,10 +210,20 @@ export class ListItemRow {
     return this.cm().cn(
       this.cm().flex({ align: 'center', gap: 'sm' }),
       this.cm().sp('px', 3),
-      this.cm().sp('py', this.padY()),
+      this.density === 'compact' ? this.cm().sp('py', 2) : this.cm().sp('py', 3),
       this.hasOpenAction() ? this.cm().position('relative') : undefined,
+      this.classNames?.root,
       this.className,
     )
+  }
+
+  /**
+   * Computes the full-row anchor's class (`cm.position('absolute')` +
+   * `cm.inset0` + `cm.cursorPointer`).
+   * @returns The class string.
+   */
+  openLinkClasses(): string {
+    return this.cm().cn(this.cm().position('absolute'), this.cm().inset0, this.cm().cursorPointer)
   }
 
   /**
@@ -225,63 +249,73 @@ export class ListItemRow {
   }
 
   /**
-   * The leading wrapper's class (`cm.shrink0`).
+   * The leading wrapper's class (`cm.shrink0` + `classNames?.leading`).
    * @returns The class string.
    */
   leadingClass(): string {
-    return this.cm().cn(this.cm().shrink0)
+    return this.cm().cn(this.cm().shrink0, this.classNames?.leading)
   }
 
   /**
-   * The subtitle line's class (`cm.textSize('sm')`).
+   * The subtitle line's class (`cm.textSize('sm')` + `classNames?.subtitle`).
    * @returns The class string.
    */
   subtitleClass(): string {
-    return this.cm().cn(this.cm().textSize('sm'))
+    return this.cm().cn(this.cm().textSize('sm'), this.classNames?.subtitle)
   }
 
   /**
-   * The metadata line's class (`cm.textSize('xs')`).
+   * The metadata line's class (`cm.textSize('xs')` + `classNames?.metadata`).
    * @returns The class string.
    */
   metadataClass(): string {
-    return this.cm().cn(this.cm().textSize('xs'))
+    return this.cm().cn(this.cm().textSize('xs'), this.classNames?.metadata)
   }
 
   /**
-   * The actions wrapper's class (`cm.shrink0` + `cm.position('relative')` —
-   * the actions sit above the open button and keep their own clicks).
+   * The actions wrapper's class (`cm.shrink0` + `cm.position('relative')` +
+   * `classNames?.actions` — the actions sit above the open button and keep
+   * their own clicks).
    * @returns The class string.
    */
   actionsClass(): string {
-    return this.cm().cn(this.cm().shrink0, this.cm().position('relative'))
+    return this.cm().cn(this.cm().shrink0, this.cm().position('relative'), this.classNames?.actions)
   }
 
   /**
-   * Computes the title line's class (`cm.textSize('sm')` + `cm.fontWeight('semibold')`).
+   * Computes the title line's class (`cm.textSize('sm')` +
+   * `cm.fontWeight('semibold')` + `classNames?.title`).
    * @returns The class string.
    */
   titleClass(): string {
-    return this.cm().cn(this.cm().textSize('sm'), this.cm().fontWeight('semibold'))
+    return this.cm().cn(
+      this.cm().textSize('sm'),
+      this.cm().fontWeight('semibold'),
+      this.classNames?.title,
+    )
   }
 
   /**
-   * Whether the row has an open action: an `onClick` (React renders the open
-   * button and the root's `position: relative` while it does — `disabled`
-   * only disables the button, it does not remove it).
-   * @returns True when the row renders the open button.
+   * Whether the row renders a full-row anchor (`href` is set and not `disabled`).
+   * @returns True when the row renders an `<a>`.
+   */
+  isLink(): boolean {
+    return Boolean(this.href && !this.disabled)
+  }
+
+  /**
+   * Whether the row has an open action: an active `href` link or an `onClick`.
+   * @returns True when the row renders an open hit target.
    */
   hasOpenAction(): boolean {
-    return Boolean(this.onClick)
+    return this.isLink() || Boolean(this.onClick)
   }
 
   /**
-   * The vertical padding token argument (`2` for `'compact'`, else `3` —
-   * React's default parameter).
-   * @returns The padding step.
+   * Invokes `onClick` when the full-row anchor is clicked (if supplied).
    */
-  padY(): 2 | 3 {
-    return this.density === 'compact' ? 2 : 3
+  handleLinkClick(): void {
+    this.onClick?.()
   }
 
   /**

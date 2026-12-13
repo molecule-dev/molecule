@@ -5,35 +5,40 @@
  */
 
 import { NgTemplateOutlet } from '@angular/common'
-import { Component, type TemplateRef } from '@angular/core'
+import { Component, type ElementRef, signal, type TemplateRef, ViewChild } from '@angular/core'
 
+import { MolPlacement, setElementPresent, usePlacement } from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
-import { isTemplate } from './slots.js'
+import { hasText, isTemplate } from './slots.js'
 
 /**
  * Two-column settings-page scaffold.
  *
- * Sidebar on the left, content on the right, optional (non-sticky) header
- * above both. The host IS the outer `<div>` (`div[mol-settings-layout]`),
+ * Optional sidebar on the left, content on the right, optional (non-sticky)
+ * header above both. The host IS the outer `<div>` (`div[mol-settings-layout]`),
  * matching React's root exactly. Node props are projected content:
  * `[slot=header]` lands above the columns, `[slot=sidebar]` inside the
- * `<aside>`, and everything else in the main content column.
+ * `<aside>` (omitted when no sidebar content is supplied), and everything else
+ * in the main content column.
  */
 @Component({
   selector: 'div[mol-settings-layout]',
   standalone: true,
+  hostDirectives: [MolPlacement],
   imports: [NgTemplateOutlet],
-  inputs: ['header', 'className', 'dataMolId'],
+  inputs: ['sidebar', 'header', 'className', 'dataMolId'],
   host: {
     '[class]': 'classes()',
     '[attr.data-mol-id]': 'dataMolId ?? null',
   },
   // prettier-ignore
-  template: `<ng-content select="[slot=header]"></ng-content>@if (headerTemplate(); as headerTpl) {<ng-container [ngTemplateOutlet]="headerTpl" />}<div [class]="rowClasses()"><aside [class]="asideClasses()"><ng-content select="[slot=sidebar]"></ng-content></aside><main [class]="mainClasses()"><div [class]="contentClasses()"><ng-content></ng-content></div></main></div>`,
+  template: `<ng-content select="[slot=header]"></ng-content>@if (headerTemplate(); as headerTpl) {<ng-container [ngTemplateOutlet]="headerTpl" />}<div [class]="rowClasses()"><aside #asideEl [class]="asideClasses()">@if (sidebarTemplate(); as sidebarTpl) {<ng-container [ngTemplateOutlet]="sidebarTpl" />}@else if (hasSidebarText()) {<ng-container>{{ textOf(sidebar) }}</ng-container>}<ng-content select="[slot=sidebar]"></ng-content></aside><main [class]="mainClasses()"><div [class]="contentClasses()"><ng-content></ng-content></div></main></div>`,
 })
 export class SettingsLayout {
+  /** Optional left-side navigation — a template, `[slot=sidebar]` content, or plain text. */
+  sidebar?: unknown
   /** Optional header (breadcrumb, title, save button) — a template or projected `[slot=header]` content. */
   header?: unknown
   /** Extra classes on the outer wrapper. */
@@ -41,12 +46,41 @@ export class SettingsLayout {
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 
+  /** The optional sidebar container (its projected nodes decide whether it shows). */
+  @ViewChild('asideEl', { static: true }) private asideEl?: ElementRef<HTMLElement>
+
+  /** Whether a `[slot=sidebar]` projection landed (placement decides). */
+  private readonly sidebarShown = signal(false)
+
+  /**
+   * Keeps the `<aside>` column in the DOM only while sidebar content is
+   * provided (text input, template, or projected `[slot=sidebar]` content).
+   */
+  constructor() {
+    usePlacement((hasContent) => {
+      const asideEl = this.asideEl?.nativeElement
+      const showAside =
+        this.hasSidebarText() || isTemplate(this.sidebar) || (asideEl ? hasContent(asideEl) : false)
+      this.sidebarShown.set(showAside)
+      setElementPresent(asideEl, showAside)
+    })
+  }
+
   /**
    * The current class map.
    * @returns The UIClassMap.
    */
   cm(): UIClassMap {
     return getClassMap()
+  }
+
+  /**
+   * Renders a text value the way React renders a node string.
+   * @param value - The prop value.
+   * @returns The text to render, or `''` when there is nothing.
+   */
+  textOf(value: unknown): string {
+    return value === null || value === undefined ? '' : String(value)
   }
 
   /**
@@ -64,6 +98,31 @@ export class SettingsLayout {
    */
   headerTemplate(): TemplateRef<unknown> | null {
     return isTemplate(this.header) ? this.header : null
+  }
+
+  /**
+   * The sidebar as a template, when the caller passed a node rather than
+   * projected content.
+   * @returns The sidebar template, or null.
+   */
+  sidebarTemplate(): TemplateRef<unknown> | null {
+    return isTemplate(this.sidebar) ? this.sidebar : null
+  }
+
+  /**
+   * Whether the sidebar input renders as truthy text (React's `sidebar && …`).
+   * @returns True when the sidebar text renders.
+   */
+  hasSidebarText(): boolean {
+    return hasText(this.sidebar)
+  }
+
+  /**
+   * Whether the `<aside>` column renders.
+   * @returns True when the sidebar shows.
+   */
+  showSidebar(): boolean {
+    return this.hasSidebarText() || isTemplate(this.sidebar) || this.sidebarShown()
   }
 
   /**

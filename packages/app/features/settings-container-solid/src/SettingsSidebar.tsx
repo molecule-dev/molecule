@@ -8,7 +8,7 @@
  * @module
  */
 
-import { type Component, For } from 'solid-js'
+import { type Component, For, Show } from 'solid-js'
 
 import { PresentWhileNode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
@@ -85,15 +85,32 @@ export const SettingsSidebar: Component<SettingsSidebarProps> = (props) => {
     >
       <For each={keyedRows()}>
         {(row) => (
-          <button
-            type="button"
-            onClick={() => props.onSelect?.(row.id)}
-            aria-current={row.id === props.activeId ? 'page' : undefined}
-            class={itemClasses(itemFor(row.id))}
+          <Show
+            when={itemFor(row.id).href}
+            fallback={
+              <button
+                type="button"
+                onClick={() => props.onSelect?.(row.id)}
+                aria-current={row.id === props.activeId ? 'page' : undefined}
+                class={itemClasses(itemFor(row.id))}
+              >
+                {itemFor(row.id).icon}
+                <span>{itemFor(row.id).label}</span>
+              </button>
+            }
           >
-            {itemFor(row.id).icon}
-            <span>{itemFor(row.id).label}</span>
-          </button>
+            {(href) => (
+              <a
+                href={href()}
+                onClick={() => props.onSelect?.(row.id)}
+                aria-current={row.id === props.activeId ? 'page' : undefined}
+                class={itemClasses(itemFor(row.id))}
+              >
+                {itemFor(row.id).icon}
+                <span>{itemFor(row.id).label}</span>
+              </a>
+            )}
+          </Show>
         )}
       </For>
       <PresentWhileNode node={props.footer}>

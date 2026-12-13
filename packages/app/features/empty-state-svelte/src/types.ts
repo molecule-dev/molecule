@@ -18,6 +18,10 @@ export interface EmptyStateProps {
   action?: Snippet | string
   /** Selected views use the component's view-owned props instead. */
   view?: never
+  /** Visual scale tier. Defaults to `'lg'`. */
+  size?: 'sm' | 'md' | 'lg'
+  /** Semantic heading level (`h2`–`h6`). Defaults to `3`. */
+  headingLevel?: 2 | 3 | 4 | 5 | 6
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
   /** Override outer wrapper classes (for per-app dashed-border, background, padding, etc.). */

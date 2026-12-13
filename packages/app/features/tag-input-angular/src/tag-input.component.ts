@@ -4,13 +4,15 @@
  * @module
  */
 
-import { Component } from '@angular/core'
+import { NgTemplateOutlet } from '@angular/common'
+import { Component, type TemplateRef } from '@angular/core'
 
 import { useTranslation } from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import { TagChip } from './tag-chip.component.js'
+import type { TagInputClassNames } from './types.js'
 import { useTagInput } from './use-tag-input.js'
 
 /**
@@ -29,22 +31,20 @@ import { useTagInput } from './use-tag-input.js'
 @Component({
   selector: 'div[mol-tag-input]',
   standalone: true,
-  imports: [TagChip],
-  inputs: ['value', 'onChange', 'placeholder', 'normalize', 'maxTags', 'className'],
+  imports: [NgTemplateOutlet, TagChip],
+  inputs: [
+    'value',
+    'onChange',
+    'placeholder',
+    'normalize',
+    'maxTags',
+    'className',
+    'classNames',
+    'renderTag',
+  ],
   host: { '[class]': 'classes()' },
-  template: `@for (tag of value; track tag + '-' + $index) {
-      <span mol-tag-chip [onRemove]="remover($index)">{{ tag }}</span>
-    }
-    <input
-      type="text"
-      [value]="input.draft()"
-      [attr.value]="input.draft()"
-      (input)="handleInput($event)"
-      (keydown)="handleKeyDown($event)"
-      (focusout)="handleBlur()"
-      [attr.placeholder]="placeholderText()"
-      [class]="inputClasses()"
-    />`,
+  // prettier-ignore
+  template: `@for (tag of value; track tag + '-' + $index) {@if (renderTag) {<ng-container [ngTemplateOutlet]="renderTag" [ngTemplateOutletContext]="tagContext(tag, $index)"></ng-container>}@else {<span mol-tag-chip [onRemove]="remover($index)" [className]="classNames?.chip">{{ tag }}</span>}}<input type="text" [value]="input.draft()" [attr.value]="input.draft()" (input)="handleInput($event)" (keydown)="handleKeyDown($event)" (focusout)="handleBlur()" [attr.placeholder]="placeholderText()" [class]="inputClasses()" />`,
 })
 export class TagInput {
   /** Controlled list of tag values. */
@@ -59,6 +59,17 @@ export class TagInput {
   maxTags?: number
   /** Extra classes on the outer wrapper. */
   className?: string
+  /** Per-slot class overrides for root, input, and chips. */
+  classNames?: TagInputClassNames
+  /** Optional custom tag template receiving tag, index, and a remove callback. */
+  renderTag?: TemplateRef<{
+    $implicit: string
+    a0: string
+    a1: number
+    a2: () => void
+    index: number
+    remove: () => void
+  }>
 
   /** The translation service (i18n provider). */
   readonly i18n = useTranslation()
@@ -89,6 +100,7 @@ export class TagInput {
       cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
       cm.sp('p', 2),
       this.className,
+      this.classNames?.root,
     )
   }
 
@@ -98,7 +110,29 @@ export class TagInput {
    */
   inputClasses(): string {
     const cm = this.cm()
-    return cm.cn(cm.flex1, cm.input())
+    return cm.cn(cm.flex1, cm.input(), this.classNames?.input)
+  }
+
+  /**
+   * The context a `renderTag` template renders with (React calls
+   * `renderTag(tag, index, remove)`).
+   * @param tag - The item's tag.
+   * @param index - The item's index.
+   * @returns The template context.
+   */
+  tagContext(
+    tag: string,
+    index: number,
+  ): {
+    $implicit: string
+    a0: string
+    a1: number
+    a2: () => void
+    index: number
+    remove: () => void
+  } {
+    const remove = this.remover(index)
+    return { $implicit: tag, a0: tag, a1: index, a2: remove, index, remove }
   }
 
   /**

@@ -18,6 +18,8 @@
     description,
     action,
     view,
+    size = 'lg',
+    headingLevel = 3,
     dataMolId,
     className,
     iconWrapperClassName,
@@ -62,7 +64,7 @@
   class={cm.cn(
     cm.flex({ direction: 'col', align: 'center', justify: 'center' }),
     cm.textCenter,
-    cm.sp('p', 12),
+    size === 'sm' ? cm.sp('p', 4) : size === 'md' ? cm.sp('p', 6) : cm.sp('p', 12),
     className,
   )}
 >
@@ -70,22 +72,41 @@
     <PresentWhileContent
       tag="div"
       class={cm.cn(
-        cm.w(20),
-        cm.h(20),
+        size === 'sm' ? cm.w(8) : size === 'md' ? cm.w(12) : cm.w(20),
+        size === 'sm' ? cm.h(8) : size === 'md' ? cm.h(12) : cm.h(20),
         cm.roundedFull,
         cm.flex({ align: 'center', justify: 'center' }),
-        cm.sp('mb', 6),
+        size === 'sm' ? cm.sp('mb', 2) : size === 'md' ? cm.sp('mb', 4) : cm.sp('mb', 6),
         iconWrapperClassName,
       )}
     >
       {#if typeof icon === 'function'}{@render icon?.()}{:else}{icon}{/if}
     </PresentWhileContent>
   {/if}
-  <h3 class={cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 2))}>
+  <svelte:element
+    this={`h${headingLevel}`}
+    class={cm.cn(
+      size === 'sm' ? cm.textSize('sm') : size === 'md' ? cm.textSize('lg') : cm.textSize('2xl'),
+      size === 'sm' || size === 'md' ? cm.fontWeight('semibold') : cm.fontWeight('bold'),
+      size === 'sm' || size === 'md' ? cm.sp('mb', 1) : cm.sp('mb', 2),
+    )}
+  >
     {#if typeof content.title === 'function'}{@render content.title?.()}{:else}{content.title}{/if}
-  </h3>
+  </svelte:element>
   {#if content.description}
-    <PresentWhileContent tag="p" class={cm.cn(cm.maxW('md'), cm.sp('mb', actionRenders ? 6 : 0))}>
+    <PresentWhileContent
+      tag="p"
+      class={cm.cn(
+        cm.maxW('md'),
+        actionRenders
+          ? size === 'sm'
+            ? cm.sp('mb', 3)
+            : size === 'md'
+              ? cm.sp('mb', 4)
+              : cm.sp('mb', 6)
+          : cm.sp('mb', 0),
+      )}
+    >
       {#if typeof content.description === 'function'}{@render content.description?.()}{:else}{content.description}{/if}
     </PresentWhileContent>
   {/if}

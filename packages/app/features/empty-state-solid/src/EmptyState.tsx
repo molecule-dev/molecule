@@ -1,4 +1,4 @@
-import { type Component, Show } from 'solid-js'
+import { type Component, type JSX, Match, Show, Switch } from 'solid-js'
 
 import { PresentWhileNode, ResolveNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
@@ -44,13 +44,34 @@ type SelectedViewEmptyStateProps = Omit<
  */
 export const EmptyState: Component<EmptyStateProps | SelectedViewEmptyStateProps> = (props) => {
   const cm = getClassMap()
+  const headingClasses = (): string =>
+    cm.cn(
+      props.size === 'sm'
+        ? cm.textSize('sm')
+        : props.size === 'md'
+          ? cm.textSize('lg')
+          : cm.textSize('2xl'),
+      props.size === 'sm' || props.size === 'md'
+        ? cm.fontWeight('semibold')
+        : cm.fontWeight('bold'),
+      props.size === 'sm' || props.size === 'md' ? cm.sp('mb', 1) : cm.sp('mb', 2),
+    )
+  const descriptionMb = (hasAction: boolean): string =>
+    hasAction
+      ? props.size === 'sm'
+        ? cm.sp('mb', 3)
+        : props.size === 'md'
+          ? cm.sp('mb', 4)
+          : cm.sp('mb', 6)
+      : cm.sp('mb', 0)
+  const titleContent = (): JSX.Element => (props.view ? props.view.title : props.title)
   return (
     <section
       data-mol-id={props.dataMolId}
       class={cm.cn(
         cm.flex({ direction: 'col', align: 'center', justify: 'center' }),
         cm.textCenter,
-        cm.sp('p', 12),
+        props.size === 'sm' ? cm.sp('p', 4) : props.size === 'md' ? cm.sp('p', 6) : cm.sp('p', 12),
         props.className,
       )}
     >
@@ -58,11 +79,15 @@ export const EmptyState: Component<EmptyStateProps | SelectedViewEmptyStateProps
         {(icon) => (
           <div
             class={cm.cn(
-              cm.w(20),
-              cm.h(20),
+              props.size === 'sm' ? cm.w(8) : props.size === 'md' ? cm.w(12) : cm.w(20),
+              props.size === 'sm' ? cm.h(8) : props.size === 'md' ? cm.h(12) : cm.h(20),
               cm.roundedFull,
               cm.flex({ align: 'center', justify: 'center' }),
-              cm.sp('mb', 6),
+              props.size === 'sm'
+                ? cm.sp('mb', 2)
+                : props.size === 'md'
+                  ? cm.sp('mb', 4)
+                  : cm.sp('mb', 6),
               props.iconWrapperClassName,
             )}
           >
@@ -70,13 +95,24 @@ export const EmptyState: Component<EmptyStateProps | SelectedViewEmptyStateProps
           </div>
         )}
       </PresentWhileNode>
-      <h3 class={cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 2))}>
-        {props.view ? props.view.title : props.title}
-      </h3>
+      <Switch fallback={<h3 class={headingClasses()}>{titleContent()}</h3>}>
+        <Match when={props.headingLevel === 2}>
+          <h2 class={headingClasses()}>{titleContent()}</h2>
+        </Match>
+        <Match when={props.headingLevel === 4}>
+          <h4 class={headingClasses()}>{titleContent()}</h4>
+        </Match>
+        <Match when={props.headingLevel === 5}>
+          <h5 class={headingClasses()}>{titleContent()}</h5>
+        </Match>
+        <Match when={props.headingLevel === 6}>
+          <h6 class={headingClasses()}>{titleContent()}</h6>
+        </Match>
+      </Switch>
       {props.view ? (
         <>
           {props.view.description && (
-            <p class={cm.cn(cm.maxW('md'), cm.sp('mb', props.view.action ? 6 : 0))}>
+            <p class={cm.cn(cm.maxW('md'), descriptionMb(Boolean(props.view.action)))}>
               {props.view.description}
             </p>
           )}
@@ -89,9 +125,7 @@ export const EmptyState: Component<EmptyStateProps | SelectedViewEmptyStateProps
               {(action, hasAction) => (
                 <>
                   <Show when={hasDescription()}>
-                    <p class={cm.cn(cm.maxW('md'), cm.sp('mb', hasAction() ? 6 : 0))}>
-                      {description()}
-                    </p>
+                    <p class={cm.cn(cm.maxW('md'), descriptionMb(hasAction()))}>{description()}</p>
                   </Show>
                   {action()}
                 </>

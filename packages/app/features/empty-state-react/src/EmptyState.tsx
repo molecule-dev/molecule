@@ -16,6 +16,10 @@ export interface EmptyStateProps {
   action?: ReactNode
   /** Selected views use the component's view-owned props instead. */
   view?: never
+  /** Visual scale tier. Defaults to `'lg'`. */
+  size?: 'sm' | 'md' | 'lg'
+  /** Semantic heading level (`h2`–`h6`). Defaults to `3`. */
+  headingLevel?: 2 | 3 | 4 | 5 | 6
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
   /** Override outer wrapper classes (for per-app dashed-border, background, padding, etc.). */
@@ -65,6 +69,8 @@ export function EmptyState({
   description: descriptionProp,
   action: actionProp,
   view,
+  size = 'lg',
+  headingLevel = 3,
   dataMolId,
   className,
   iconWrapperClassName,
@@ -74,6 +80,7 @@ export function EmptyState({
   const action = slot(actionProp)
   const cm = getClassMap()
   const content = view ?? { title, description, action }
+  const headingTag = `h${headingLevel}` as 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
   return (
     <Box
       as="section"
@@ -81,7 +88,7 @@ export function EmptyState({
       className={cm.cn(
         cm.flex({ direction: 'col', align: 'center', justify: 'center' }),
         cm.textCenter,
-        cm.sp('p', 12),
+        size === 'sm' ? cm.sp('p', 4) : size === 'md' ? cm.sp('p', 6) : cm.sp('p', 12),
         className,
       )}
     >
@@ -89,22 +96,45 @@ export function EmptyState({
         <Box
           as="div"
           className={cm.cn(
-            cm.w(20),
-            cm.h(20),
+            size === 'sm' ? cm.w(8) : size === 'md' ? cm.w(12) : cm.w(20),
+            size === 'sm' ? cm.h(8) : size === 'md' ? cm.h(12) : cm.h(20),
             cm.roundedFull,
             cm.flex({ align: 'center', justify: 'center' }),
-            cm.sp('mb', 6),
+            size === 'sm' ? cm.sp('mb', 2) : size === 'md' ? cm.sp('mb', 4) : cm.sp('mb', 6),
             iconWrapperClassName,
           )}
         >
           {icon}
         </Box>
       )}
-      <Text as="h3" className={cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 2))}>
+      <Text
+        as={headingTag}
+        className={cm.cn(
+          size === 'sm'
+            ? cm.textSize('sm')
+            : size === 'md'
+              ? cm.textSize('lg')
+              : cm.textSize('2xl'),
+          size === 'sm' || size === 'md' ? cm.fontWeight('semibold') : cm.fontWeight('bold'),
+          size === 'sm' || size === 'md' ? cm.sp('mb', 1) : cm.sp('mb', 2),
+        )}
+      >
         {content.title}
       </Text>
       {content.description && (
-        <Text as="p" className={cm.cn(cm.maxW('md'), cm.sp('mb', content.action ? 6 : 0))}>
+        <Text
+          as="p"
+          className={cm.cn(
+            cm.maxW('md'),
+            content.action
+              ? size === 'sm'
+                ? cm.sp('mb', 3)
+                : size === 'md'
+                  ? cm.sp('mb', 4)
+                  : cm.sp('mb', 6)
+              : cm.sp('mb', 0),
+          )}
+        >
           {content.description}
         </Text>
       )}

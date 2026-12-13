@@ -41,6 +41,13 @@ export interface InboxRowProps {
   onClick?: () => void
   /** Star toggle. */
   onToggleStar?: () => void
+  /** Hide the sender avatar when true. */
+  hideAvatar?: boolean
+  /**
+   * Row layout mode: `'two-line'` stacks sender+labels above subject+preview
+   * (default); `'single-line'` places them in one horizontal flex row.
+   */
+  layout?: 'two-line' | 'single-line'
   /** Extra classes. */
   className?: string
 }

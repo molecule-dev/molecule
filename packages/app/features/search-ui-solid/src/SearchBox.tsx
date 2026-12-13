@@ -128,8 +128,10 @@ export const SearchBox = (props: SearchBoxProps): JSX.Element => {
     for (const key of [...chipRecords.keys()]) if (!seen.has(key)) chipRecords.delete(key)
     return chips
   }
-  const showCount = (): boolean => props.count !== undefined && props.value.trim().length > 0
-  const showHelp = (): boolean => Boolean(props.examples?.length)
+  const isPlain = (): boolean => props.variant === 'plain'
+  const showCount = (): boolean =>
+    !isPlain() && props.count !== undefined && props.value.trim().length > 0
+  const showHelp = (): boolean => !isPlain() && Boolean(props.examples?.length)
   const filters = (): ClientSearchFilter[] => props.filters ?? []
 
   /** The hit count text, or null while the text is blank or no count was given. */
@@ -215,11 +217,11 @@ export const SearchBox = (props: SearchBoxProps): JSX.Element => {
               <span aria-hidden="true">×</span>
             </button>
           ) : null}
-          {shortcut() && !props.value && !focused() ? <Kbd>{shortcut()}</Kbd> : null}
+          {!isPlain() && shortcut() && !props.value && !focused() ? <Kbd>{shortcut()}</Kbd> : null}
         </span>
       </div>
-      {props.afterField}
-      {filters().length > 0 || showCount() ? (
+      {isPlain() ? null : props.afterField}
+      {!isPlain() && (filters().length > 0 || showCount()) ? (
         <div class={cm.searchStatusRow}>
           <For each={keyedChips()}>
             {(_chip, i) => {

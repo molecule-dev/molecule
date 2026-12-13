@@ -65,6 +65,7 @@ interface ChipRecord {
     'shortcut',
     'autoFocus',
     'molId',
+    'variant',
     'className',
   ],
   host: {
@@ -133,7 +134,9 @@ interface ChipRecord {
         }
       </span>
     </div>
-    <ng-content select="[slot=afterField]"></ng-content>
+    @if (!isPlain()) {
+      <ng-content select="[slot=afterField]"></ng-content>
+    }
     @if (hasStatus()) {
       <div [class]="cm().cn(cm().searchStatusRow)">
         @for (chip of chipRecords(); track chip) {
@@ -189,6 +192,8 @@ export class SearchBox implements AfterViewInit, OnChanges {
   autoFocus?: boolean
   /** `data-mol-id` prefix: `<molId>-input`, `-clear`, `-help`, `-filter`, `-count`. */
   molId?: string
+  /** Visual density: `'plain'` renders only the search field (icon, input, clear button). Defaults to `'default'`. */
+  variant?: 'default' | 'plain'
   /** Extra classes composed onto the field. */
   className?: string
 
@@ -253,11 +258,19 @@ export class SearchBox implements AfterViewInit, OnChanges {
   }
 
   /**
+   * Whether the box uses the plain variant (field only).
+   * @returns True when `variant === 'plain'`.
+   */
+  isPlain(): boolean {
+    return this.variant === 'plain'
+  }
+
+  /**
    * Whether the count shows: a count was given and the text is not blank.
    * @returns True to show the count.
    */
   showCount(): boolean {
-    return this.count !== undefined && this.hasText()
+    return !this.isPlain() && this.count !== undefined && this.hasText()
   }
 
   /**
@@ -265,7 +278,7 @@ export class SearchBox implements AfterViewInit, OnChanges {
    * @returns True when a chip or the count renders.
    */
   hasStatus(): boolean {
-    return this.filterList().length > 0 || this.showCount()
+    return !this.isPlain() && (this.filterList().length > 0 || this.showCount())
   }
 
   /**
@@ -273,7 +286,7 @@ export class SearchBox implements AfterViewInit, OnChanges {
    * @returns True to show the help icon.
    */
   showHelp(): boolean {
-    return Boolean(this.examples?.length)
+    return !this.isPlain() && Boolean(this.examples?.length)
   }
 
   /**
@@ -309,7 +322,7 @@ export class SearchBox implements AfterViewInit, OnChanges {
    * @returns True to show the cap.
    */
   showCap(): boolean {
-    return Boolean(this.capKey()) && !this.value && !this.focused()
+    return !this.isPlain() && Boolean(this.capKey()) && !this.value && !this.focused()
   }
 
   /**

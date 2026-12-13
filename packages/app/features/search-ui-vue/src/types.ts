@@ -29,6 +29,10 @@ export interface HighlightProps {
   text: string
   /** The matched terms to mark (a hit's `terms`). */
   terms: string[]
+  /** Element tag used for matched segments. Defaults to `'mark'`. */
+  as?: 'mark' | 'span'
+  /** Extra classes composed onto each matched segment. */
+  className?: string
 }
 
 /** Props accepted by {@link SearchBox}. */
@@ -71,6 +75,8 @@ export interface SearchBoxProps {
   afterField?: VNodeChild
   /** `data-mol-id` prefix: `<molId>-input`, `-clear`, `-help`, `-filter`, `-count`. */
   molId?: string
+  /** Visual density: `'plain'` renders only the search field (icon, input, clear button). Defaults to `'default'`. */
+  variant?: 'default' | 'plain'
   /** Extra classes composed onto the field. */
   className?: string
 }

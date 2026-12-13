@@ -176,6 +176,8 @@ const bindings = [
   '[selectionSlot]="p[\'selectionSlot\']"',
   '[onClick]="p[\'onClick\']"',
   '[onToggleStar]="p[\'onToggleStar\']"',
+  '[hideAvatar]="p[\'hideAvatar\']"',
+  '[layout]="p[\'layout\']"',
   '[className]="p[\'className\']"',
 ].join(' ')
 
@@ -300,5 +302,53 @@ describe('InboxRow', () => {
     await m.setProps({ onToggleStar: undefined })
     // React renders the star only while onToggleStar exists.
     expect(star()).toBeNull()
+  })
+
+  it('omits the avatar when hideAvatar is true', async () => {
+    const shown = await render({
+      sender: 'Alice',
+      senderAvatarSrc: 'https://example.com/alice.jpg',
+      subject: 'Lunch?',
+    })
+    expect(rowEl(shown.host).querySelector('[data-avatar]')).not.toBeNull()
+    const hidden = await render({
+      sender: 'Alice',
+      senderAvatarSrc: 'https://example.com/alice.jpg',
+      subject: 'Lunch?',
+      hideAvatar: true,
+    })
+    expect(rowEl(hidden.host).querySelector('[data-avatar]')).toBeNull()
+  })
+
+  it('renders sender, labels, subject, and preview in a single horizontal flex row when layout is single-line', async () => {
+    const single = await render(
+      {
+        sender: 'Alice',
+        subject: 'Lunch?',
+        preview: 'see you',
+        layout: 'single-line',
+      },
+      `<span slot="labels" data-labels>Work</span>`,
+    )
+    const singleEl = rowEl(single.host)
+    expect(singleEl.textContent).toContain('Alice')
+    expect(singleEl.textContent).toContain('Work')
+    expect(singleEl.textContent).toContain('Lunch?')
+    expect(singleEl.textContent).toContain('see you')
+    const singleRow = singleEl.querySelector<HTMLElement>('[style*="min-width"]')
+    expect(singleRow?.classList.contains('cm-flex1')).toBe(true)
+    expect(singleRow?.classList.contains('cm-flex')).toBe(true)
+    expect(singleEl.innerHTML).not.toContain('cm-stack')
+    const twoLine = await render(
+      {
+        sender: 'Alice',
+        subject: 'Lunch?',
+        preview: 'see you',
+      },
+      `<span slot="labels" data-labels>Work</span>`,
+    )
+    const stackedRow = rowEl(twoLine.host).querySelector<HTMLElement>('[style*="min-width"]')
+    expect(stackedRow?.classList.contains('cm-flex1')).toBe(true)
+    expect(stackedRow?.classList.contains('cm-stack')).toBe(true)
   })
 })

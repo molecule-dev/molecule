@@ -24,6 +24,19 @@ export interface CollapsibleSectionProps {
   actions?: Snippet | string
   /** Heading level — affects rendered tag, defaults to 3. */
   level?: 2 | 3 | 4 | 5 | 6
+  /**
+   * Custom disclosure indicator snippet/text, or `null` to omit the default
+   * `▾`/`▸` caret completely. Overridden by `renderIndicator` when both are provided.
+   */
+  indicator?: Snippet | string | null
+  /** Snippet receiving the current expanded state to render a custom indicator. */
+  renderIndicator?: Snippet<[expanded: boolean]>
+  /**
+   * When `true`, keeps children mounted inside the body wrapper even while
+   * collapsed, toggling the HTML `hidden` attribute instead of unmounting.
+   * Defaults to `false`.
+   */
+  keepMounted?: boolean
   /** Extra classes. */
   className?: string
 }

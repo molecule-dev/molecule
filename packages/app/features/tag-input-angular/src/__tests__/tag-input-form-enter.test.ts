@@ -40,10 +40,12 @@ vi.mock('@molecule/app-angular', async (importOriginal) => ({
   }),
 }))
 
-const { TagInput } = await import('../tag-input.component.js')
+// The compiler first: TagInput imports `@angular/common`, whose partially
+// compiled injectables need the JIT compiler at module-evaluation time.
 import type { Mounted } from './mount.js'
 
 const { mountInstance } = await import('./mount.js')
+const { TagInput } = await import('../tag-input.component.js')
 
 /**
  * A real `<TagInput>` inside a real `<form>` with a submit button, like the

@@ -122,6 +122,59 @@ describe('CollapsibleSection', () => {
     const markup = render(CollapsibleSection, { title: 'T', className: 'cs-cls' })
     expect(markup).toContain('cs-cls')
   })
+
+  it('suppresses the default indicator when indicator is null and renders a custom indicator node', () => {
+    const none = render(CollapsibleSection, { title: 'T', indicator: null })
+    expect(none).not.toContain('▸')
+    expect(none).not.toContain('▾')
+
+    const custom = render(CollapsibleSection, {
+      title: 'T',
+      indicator: h('span', { 'data-ind': '' }, '+'),
+    })
+    expect(custom).toContain('data-ind=""')
+    expect(custom).toContain('+')
+    expect(custom).not.toContain('▸')
+  })
+
+  it('renders a custom indicator via renderIndicator with the current expanded state', () => {
+    const renderIndicator = (expanded: boolean): VNodeChild =>
+      h('span', { 'data-custom-ind': expanded ? 'open' : 'closed' }, expanded ? '-' : '+')
+    const collapsed = render(CollapsibleSection, {
+      title: 'T',
+      expanded: false,
+      renderIndicator,
+    })
+    expect(collapsed).toContain('data-custom-ind="closed"')
+    expect(collapsed).not.toContain('▸')
+
+    const expanded = render(CollapsibleSection, {
+      title: 'T',
+      expanded: true,
+      renderIndicator,
+    })
+    expect(expanded).toContain('data-custom-ind="open"')
+    expect(expanded).not.toContain('▾')
+  })
+
+  it('keeps children mounted with the hidden attribute when keepMounted is true', () => {
+    const collapsed = render(
+      CollapsibleSection,
+      { title: 'T', keepMounted: true },
+      { default: () => [h('p', { 'data-body': '' }, 'kept body')] },
+    )
+    expect(collapsed).toContain('data-body=""')
+    expect(collapsed).toContain('kept body')
+    expect(collapsed).toContain('<div hidden="">')
+
+    const expanded = render(
+      CollapsibleSection,
+      { title: 'T', keepMounted: true, expanded: true },
+      { default: () => [h('p', { 'data-body': '' }, 'kept body')] },
+    )
+    expect(expanded).toContain('data-body=""')
+    expect(expanded).not.toContain('hidden=""')
+  })
 })
 
 describe('ShowMore', () => {

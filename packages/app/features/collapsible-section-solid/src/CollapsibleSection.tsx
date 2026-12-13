@@ -83,7 +83,13 @@ export const CollapsibleSection: Component<CollapsibleSectionProps> = (props) =>
             )}
             style={toggleButtonStyle}
           >
-            <span aria-hidden="true">{isOpen() ? '▾' : '▸'}</span>
+            {props.renderIndicator ? (
+              props.renderIndicator(isOpen())
+            ) : props.indicator !== undefined ? (
+              props.indicator
+            ) : (
+              <span aria-hidden="true">{isOpen() ? '▾' : '▸'}</span>
+            )}
             <span>{props.title}</span>
             {props.badge}
           </button>
@@ -92,8 +98,8 @@ export const CollapsibleSection: Component<CollapsibleSectionProps> = (props) =>
           </PresentWhileNode>
         </span>
       </Dynamic>
-      <Show when={isOpen()}>
-        <div>{props.children}</div>
+      <Show when={isOpen() || props.keepMounted}>
+        <div hidden={props.keepMounted && !isOpen() ? true : undefined}>{props.children}</div>
       </Show>
     </section>
   )

@@ -143,6 +143,28 @@ describe('SettingsLayout', () => {
     expect(markup).toContain('data-mol-id="settings-x"')
     expect(markup).toContain('lay-cls')
   })
+
+  it('omits the aside column when sidebar is omitted', () => {
+    const withoutSidebar = render(
+      SettingsLayout,
+      {},
+      { default: () => [h('div', { 'data-content': '' })] },
+    )
+    expect(withoutSidebar).not.toContain('<aside')
+    expect(withoutSidebar).toContain('<main')
+    expect(withoutSidebar).toContain('data-content=""')
+
+    const withSidebar = render(
+      SettingsLayout,
+      {},
+      {
+        sidebar: () => [h('div', { 'data-sidebar': '' })],
+        default: () => [h('div', { 'data-content': '' })],
+      },
+    )
+    expect(withSidebar).toContain('<aside')
+    expect(withSidebar).toContain('data-sidebar=""')
+  })
 })
 
 describe('SettingsSection', () => {
@@ -234,5 +256,44 @@ describe('SettingsSidebar', () => {
     })
     expect(markup).toContain('aria-label="Settings"')
     expect(markup).toContain('sb-cls')
+  })
+
+  it('renders items with href as anchors and allows omitting onSelect', () => {
+    const linkItems: SettingsSidebarItem[] = [
+      { id: 'profile', label: 'Profile', href: '/settings/profile' },
+      { id: 'billing', label: 'Billing', href: '/settings/billing' },
+    ]
+    const markup = render(SettingsSidebar, { items: linkItems, activeId: 'profile' })
+    expect(markup).toContain('<a ')
+    expect(markup).toContain('href="/settings/profile"')
+    expect(markup).toContain('href="/settings/billing"')
+    expect(markup.match(/aria-current="page"/g) ?? []).toHaveLength(1)
+    expect(markup).not.toContain('<button')
+  })
+
+  it('calls onSelect when clicking an item with href', () => {
+    const onSelect = vi.fn()
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(SettingsSidebar, {
+            items: [
+              { id: 'profile', label: 'Profile', href: '#profile' },
+              { id: 'billing', label: 'Billing', href: '#billing' },
+            ],
+            activeId: 'profile',
+            onSelect,
+          }),
+      }),
+    )
+    app.mount(host)
+    const link = host.querySelector<HTMLAnchorElement>('a[href="#billing"]')
+    expect(link).not.toBeNull()
+    link?.click()
+    expect(onSelect).toHaveBeenCalledWith('billing')
+    app.unmount()
+    host.remove()
   })
 })

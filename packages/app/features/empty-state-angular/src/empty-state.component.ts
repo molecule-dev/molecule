@@ -76,6 +76,8 @@ const textOf = (value: unknown): string | null =>
     'description',
     'action',
     'view',
+    'size',
+    'headingLevel',
     'dataMolId',
     'className',
     'iconWrapperClassName',
@@ -85,7 +87,7 @@ const textOf = (value: unknown): string | null =>
     '[attr.data-mol-id]': 'dataMolId ?? null',
   },
   // prettier-ignore
-  template: `<div #iconEl [class]="iconWrapperClasses()">@if (templateOf(icon); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (textOf(icon); as t) {{{ t }}}<ng-content select="[slot=icon]"></ng-content></div><h3 [class]="titleClasses()">@if (templateOf(content().title); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (textOf(content().title); as t) {{{ t }}}<ng-content select="[slot=title]"></ng-content></h3><p #descriptionEl [class]="descriptionClasses()">@if (templateOf(content().description); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (textOf(content().description); as t) {{{ t }}}<ng-content select="[slot=description]"></ng-content></p><div #actionEl>@if (templateOf(content().action); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (textOf(content().action); as t) {{{ t }}}<ng-content select="[slot=action]"></ng-content></div>`,
+  template: `<ng-template #titleContent>@if (templateOf(content().title); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (textOf(content().title); as t) {{{ t }}}<ng-content select="[slot=title]"></ng-content></ng-template><div #iconEl [class]="iconWrapperClasses()">@if (templateOf(icon); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (textOf(icon); as t) {{{ t }}}<ng-content select="[slot=icon]"></ng-content></div>@switch (headingLevel) {@case (2) {<h2 [class]="titleClasses()"><ng-container [ngTemplateOutlet]="titleContent" /></h2>}@case (4) {<h4 [class]="titleClasses()"><ng-container [ngTemplateOutlet]="titleContent" /></h4>}@case (5) {<h5 [class]="titleClasses()"><ng-container [ngTemplateOutlet]="titleContent" /></h5>}@case (6) {<h6 [class]="titleClasses()"><ng-container [ngTemplateOutlet]="titleContent" /></h6>}@default {<h3 [class]="titleClasses()"><ng-container [ngTemplateOutlet]="titleContent" /></h3>}}<p #descriptionEl [class]="descriptionClasses()">@if (templateOf(content().description); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (textOf(content().description); as t) {{{ t }}}<ng-content select="[slot=description]"></ng-content></p><div #actionEl>@if (templateOf(content().action); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (textOf(content().action); as t) {{{ t }}}<ng-content select="[slot=action]"></ng-content></div>`,
 })
 export class EmptyState {
   /** Visual — an icon node as a `TemplateRef`, a string, or `[slot=icon]` content. */
@@ -98,6 +100,10 @@ export class EmptyState {
   action?: unknown
   /** The selected view's translated message and required recovery element. */
   view?: EmptyStateProps['view']
+  /** Visual scale tier. Defaults to `'lg'`. */
+  size?: 'sm' | 'md' | 'lg'
+  /** Semantic heading level (`h2`–`h6`). Defaults to `3`. */
+  headingLevel?: 2 | 3 | 4 | 5 | 6
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
   /** Override outer wrapper classes (for per-app dashed-border, background, padding, etc.). */
@@ -140,7 +146,7 @@ export class EmptyState {
     return cm.cn(
       cm.flex({ direction: 'col', align: 'center', justify: 'center' }),
       cm.textCenter,
-      cm.sp('p', 12),
+      this.size === 'sm' ? cm.sp('p', 4) : this.size === 'md' ? cm.sp('p', 6) : cm.sp('p', 12),
       this.className,
     )
   }
@@ -152,11 +158,11 @@ export class EmptyState {
   iconWrapperClasses(): string {
     const cm = this.cm()
     return cm.cn(
-      cm.w(20),
-      cm.h(20),
+      this.size === 'sm' ? cm.w(8) : this.size === 'md' ? cm.w(12) : cm.w(20),
+      this.size === 'sm' ? cm.h(8) : this.size === 'md' ? cm.h(12) : cm.h(20),
       cm.roundedFull,
       cm.flex({ align: 'center', justify: 'center' }),
-      cm.sp('mb', 6),
+      this.size === 'sm' ? cm.sp('mb', 2) : this.size === 'md' ? cm.sp('mb', 4) : cm.sp('mb', 6),
       this.iconWrapperClassName,
     )
   }
@@ -167,7 +173,15 @@ export class EmptyState {
    */
   titleClasses(): string {
     const cm = this.cm()
-    return cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 2))
+    return cm.cn(
+      this.size === 'sm'
+        ? cm.textSize('sm')
+        : this.size === 'md'
+          ? cm.textSize('lg')
+          : cm.textSize('2xl'),
+      this.size === 'sm' || this.size === 'md' ? cm.fontWeight('semibold') : cm.fontWeight('bold'),
+      this.size === 'sm' || this.size === 'md' ? cm.sp('mb', 1) : cm.sp('mb', 2),
+    )
   }
 
   /**
@@ -176,7 +190,16 @@ export class EmptyState {
    */
   descriptionClasses(): string {
     const cm = this.cm()
-    return cm.cn(cm.maxW('md'), cm.sp('mb', this.showAction() ? 6 : 0))
+    return cm.cn(
+      cm.maxW('md'),
+      this.showAction()
+        ? this.size === 'sm'
+          ? cm.sp('mb', 3)
+          : this.size === 'md'
+            ? cm.sp('mb', 4)
+            : cm.sp('mb', 6)
+        : cm.sp('mb', 0),
+    )
   }
 
   /**

@@ -27,6 +27,16 @@ export interface TagChipProps {
   className?: string
 }
 
+/** Per-slot class overrides for {@link TagInput}. */
+export interface TagInputClassNames {
+  /** Extra classes on the outer wrapper (composed with `className`). */
+  root?: string
+  /** Extra classes on the text input. */
+  input?: string
+  /** Extra classes on each default {@link TagChip}. */
+  chip?: string
+}
+
 /** Props for the {@link TagInput} component (React names). */
 export interface TagInputProps {
   /** Controlled list of tag values. */
@@ -44,6 +54,20 @@ export interface TagInputProps {
   maxTags?: number
   /** Extra classes on the outer wrapper. */
   className?: string
+  /** Per-slot class overrides for root, input, and chips. */
+  classNames?: TagInputClassNames
+  /**
+   * Optional custom tag template; receives the tag (`$implicit`/`a0`), its
+   * index (`a1`/`index`), and a remove callback (`a2`/`remove`).
+   */
+  renderTag?: TemplateRef<{
+    $implicit: string
+    a0: string
+    a1: number
+    a2: () => void
+    index: number
+    remove: () => void
+  }>
 }
 
 /**

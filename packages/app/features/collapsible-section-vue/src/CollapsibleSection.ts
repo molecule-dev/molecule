@@ -71,6 +71,12 @@ export const CollapsibleSection = defineComponent({
     badge: null,
     actions: null,
     level: null,
+    indicator: { type: null, default: undefined },
+    renderIndicator: {
+      type: Function as PropType<(expanded: boolean) => VNodeChild>,
+      default: undefined,
+    },
+    keepMounted: { type: Boolean, default: false },
     className: String,
   },
   setup(props, { slots }) {
@@ -86,8 +92,18 @@ export const CollapsibleSection = defineComponent({
       props.onExpandedChange?.(next)
     }
 
-    return (): VNode =>
-      h('section', { class: cm.cn(cm.stack(2), props.className) }, [
+    return (): VNode => {
+      const indicatorNodes: VNodeChild[] = props.renderIndicator
+        ? toChildArray(props.renderIndicator(isOpen.value))
+        : props.indicator !== undefined
+          ? props.indicator === null
+            ? []
+            : toChildArray(props.indicator)
+          : slots.indicator
+            ? toChildArray(slots.indicator())
+            : [h('span', { 'aria-hidden': 'true' }, isOpen.value ? '▾' : '▸')]
+
+      return h('section', { class: cm.cn(cm.stack(2), props.className) }, [
         h(heading.value, [
           // The header row is a container, not a button: a button may not
           // contain other controls, and `actions` typically holds them. The
@@ -119,7 +135,7 @@ export const CollapsibleSection = defineComponent({
                   style: { textAlign: 'left', background: 'transparent', border: 'none' },
                 },
                 [
-                  h('span', { 'aria-hidden': 'true' }, isOpen.value ? '▾' : '▸'),
+                  ...indicatorNodes,
                   h('span', nodeValue(props.title, slots.title)),
                   ...nodeValue(props.badge, slots.badge),
                 ],
@@ -130,8 +146,15 @@ export const CollapsibleSection = defineComponent({
             ],
           ),
         ]),
-        isOpen.value ? h('div', nodeValue(props.children, slots.default)) : null,
+        isOpen.value || props.keepMounted
+          ? h(
+              'div',
+              props.keepMounted && !isOpen.value ? { hidden: true } : {},
+              nodeValue(props.children, slots.default),
+            )
+          : null,
       ])
+    }
   },
 })
 

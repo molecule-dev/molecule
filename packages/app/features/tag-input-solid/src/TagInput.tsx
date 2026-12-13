@@ -9,7 +9,7 @@
  * @module
  */
 
-import { type Component, createEffect, For } from 'solid-js'
+import { type Component, createEffect, For, Show } from 'solid-js'
 
 import { useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
@@ -60,10 +60,22 @@ export const TagInput: Component<TagInputProps> = (props) => {
         cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
         cm.sp('p', 2),
         props.className,
+        props.classNames?.root,
       )}
     >
       <For each={props.value}>
-        {(tag, i) => <TagChip onRemove={() => input.remove(i())}>{tag}</TagChip>}
+        {(tag, i) => (
+          <Show
+            when={props.renderTag}
+            fallback={
+              <TagChip onRemove={() => input.remove(i())} className={props.classNames?.chip}>
+                {tag}
+              </TagChip>
+            }
+          >
+            {(render) => render()(tag, i(), () => input.remove(i()))}
+          </Show>
+        )}
       </For>
       <input
         type="text"
@@ -79,7 +91,7 @@ export const TagInput: Component<TagInputProps> = (props) => {
         placeholder={
           props.placeholder ?? t('tagInput.placeholder', {}, { defaultValue: 'Add a tag…' })
         }
-        class={cm.cn(cm.flex1, cm.input())}
+        class={cm.cn(cm.flex1, cm.input(), props.classNames?.input)}
       />
     </div>
   )

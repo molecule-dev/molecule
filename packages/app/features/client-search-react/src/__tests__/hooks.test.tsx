@@ -34,7 +34,11 @@ afterEach(() => {
 })
 
 /** Renders a hook and returns a getter for its latest value plus a rerender. */
-function renderHook<R>(use: () => R): { value: () => R; rerender: () => void } {
+function renderHook<R>(use: () => R): {
+  value: () => R
+  rerender: () => void
+  unmount: () => void
+} {
   let latest: R
   let force = () => {}
   function Probe() {
@@ -44,9 +48,17 @@ function renderHook<R>(use: () => R): { value: () => R; rerender: () => void } {
     return null
   }
   const container = document.createElement('div')
-  root = createRoot(container)
-  act(() => root!.render(createElement(Probe)))
-  return { value: () => latest, rerender: () => act(() => force()) }
+  const ownRoot = createRoot(container)
+  root = ownRoot
+  act(() => ownRoot.render(createElement(Probe)))
+  return {
+    value: () => latest,
+    rerender: () => act(() => force()),
+    unmount: () => {
+      act(() => ownRoot.unmount())
+      if (root === ownRoot) root = null
+    },
+  }
 }
 
 const key = (k: string, extra: Partial<ReactKeyboardEvent> = {}) =>
@@ -194,5 +206,137 @@ describe('useListNavigation', () => {
     act(() => hNoHomeEnd.value().onKeyDown(homeEv))
     expect(hNoHomeEnd.value().activeIndex).toBe(-1)
     expect(homeEv.preventDefault).not.toHaveBeenCalled()
+  })
+
+  it('supports custom navigation keys', () => {
+    const onSelect = vi.fn()
+    const onEscape = vi.fn()
+    const h = renderHook(() =>
+      useListNavigation({
+        count: 3,
+        onSelect,
+        onEscape,
+        keys: {
+          next: ['ArrowDown', 'j'],
+          prev: ['ArrowUp', 'k'],
+          select: ['Enter', 'o'],
+          escape: ['Escape', 'q'],
+        },
+      }),
+    )
+    const jDown = key('j')
+    act(() => h.value().onKeyDown(jDown))
+    expect(h.value().activeIndex).toBe(0)
+    expect(jDown.preventDefault).toHaveBeenCalled()
+
+    act(() => h.value().onKeyDown(key('j')))
+    expect(h.value().activeIndex).toBe(1)
+
+    act(() => h.value().onKeyDown(key('k')))
+    expect(h.value().activeIndex).toBe(0)
+
+    const oSelect = key('o')
+    act(() => h.value().onKeyDown(oSelect))
+    expect(onSelect).toHaveBeenCalledWith(0)
+    expect(oSelect.preventDefault).toHaveBeenCalled()
+
+    act(() => h.value().onKeyDown(key('ArrowDown')))
+    expect(h.value().activeIndex).toBe(1)
+
+    const qEsc = key('q')
+    act(() => h.value().onKeyDown(qEsc))
+    expect(onEscape).toHaveBeenCalledTimes(1)
+    expect(qEsc.preventDefault).toHaveBeenCalled()
+
+    // Replacing a key list stops matching the omitted default.
+    h.unmount()
+    const hCustomOnly = renderHook(() => useListNavigation({ count: 3, keys: { next: ['n'] } }))
+    const arrowEv = key('ArrowDown')
+    act(() => hCustomOnly.value().onKeyDown(arrowEv))
+    expect(hCustomOnly.value().activeIndex).toBe(-1)
+    expect(arrowEv.preventDefault).not.toHaveBeenCalled()
+    act(() => hCustomOnly.value().onKeyDown(key('n')))
+    expect(hCustomOnly.value().activeIndex).toBe(0)
+  })
+
+  it('listens on document when enabled, skips editable inputs, and cleans up on unmount', () => {
+    const onSelect = vi.fn()
+    const onEscape = vi.fn()
+    const h = renderHook(() =>
+      useListNavigation({
+        count: 3,
+        onSelect,
+        onEscape,
+        keys: { next: ['ArrowDown', 'j'], prev: ['ArrowUp', 'k'], select: ['Enter', 'o'] },
+        document: true,
+      }),
+    )
+
+    const dispatchDoc = (k: string, extra: KeyboardEventInit = {}): KeyboardEvent => {
+      const ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra })
+      act(() => {
+        document.dispatchEvent(ev)
+      })
+      return ev
+    }
+
+    expect(dispatchDoc('j').defaultPrevented).toBe(true)
+    expect(h.value().activeIndex).toBe(0)
+    expect(dispatchDoc('j').defaultPrevented).toBe(true)
+    expect(h.value().activeIndex).toBe(1)
+    expect(dispatchDoc('k').defaultPrevented).toBe(true)
+    expect(h.value().activeIndex).toBe(0)
+    expect(dispatchDoc('o').defaultPrevented).toBe(true)
+    expect(onSelect).toHaveBeenCalledWith(0)
+
+    // Already-prevented events are skipped.
+    const prevented = new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true })
+    prevented.preventDefault()
+    act(() => {
+      document.dispatchEvent(prevented)
+    })
+    expect(h.value().activeIndex).toBe(0)
+
+    // Editable targets (INPUT, TEXTAREA, SELECT, contentEditable) suppress non-Escape keys.
+    const input = document.createElement('input')
+    const textarea = document.createElement('textarea')
+    const select = document.createElement('select')
+    const editable = document.createElement('div')
+    editable.setAttribute('contenteditable', 'true')
+    document.body.append(input, textarea, select, editable)
+    try {
+      for (const el of [input, textarea, select, editable]) {
+        const ev = new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true })
+        act(() => {
+          el.dispatchEvent(ev)
+        })
+        expect(ev.defaultPrevented).toBe(false)
+        expect(h.value().activeIndex).toBe(0)
+      }
+
+      // Escape still fires while focus is inside an editable element.
+      const escInInput = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      })
+      act(() => {
+        input.dispatchEvent(escInInput)
+      })
+      expect(escInInput.defaultPrevented).toBe(true)
+      expect(onEscape).toHaveBeenCalledTimes(1)
+    } finally {
+      input.remove()
+      textarea.remove()
+      select.remove()
+      editable.remove()
+    }
+
+    // Unmounting removes the document listener.
+    h.unmount()
+    const afterUnmount = dispatchDoc('j')
+    expect(afterUnmount.defaultPrevented).toBe(false)
+    expect(dispatchDoc('o').defaultPrevented).toBe(false)
+    expect(onSelect).toHaveBeenCalledTimes(1)
   })
 })

@@ -24,6 +24,18 @@ export interface SettingsActionsBarProps {
   sticky?: boolean
   /** Additional content rendered before the buttons (status indicator, last-edited info). */
   leading?: ReactNode
+  /** Custom label for the Save button (overrides the translated default `'Save changes'`). */
+  saveLabel?: string
+  /** Custom label for the Save button while `loading` is true (overrides `'Saving…'`). */
+  savingLabel?: string
+  /** Custom label for the Cancel button (overrides the translated default `'Cancel'`). */
+  cancelLabel?: string
+  /**
+   * Layout variant: `'sticky'` (default) renders a full-width sticky surface bar
+   * with top border and padding; `'inline'` omits the surface, border, padding,
+   * and sticky positioning so the bar fits inside cards or modals.
+   */
+  variant?: 'sticky' | 'inline'
   /** Extra classes. */
   className?: string
 }
@@ -62,26 +74,38 @@ export function SettingsActionsBar({
   error: errorProp,
   sticky = true,
   leading,
+  saveLabel,
+  savingLabel,
+  cancelLabel,
+  variant = 'sticky',
   className,
 }: SettingsActionsBarProps): JSX.Element {
   const error = slot(errorProp)
   const cm = getClassMap()
   const { t } = useTranslation()
+  const isInline = variant === 'inline'
   return (
     <Box
       as="div"
-      className={cm.cn(
-        // A real theme surface + top border so the (sticky) bar is opaque and
-        // page content no longer shows through it while scrolling. Both are
-        // theme tokens, never hardcoded colors, so light/dark stay correct.
-        cm.surface,
-        cm.borderT,
-        cm.flex({ align: 'center', justify: 'between', gap: 'md', wrap: 'wrap' }),
-        cm.sp('px', 4),
-        cm.sp('py', 3),
-        className,
-      )}
-      webStyle={sticky ? { position: 'sticky', bottom: 0, zIndex: 5 } : undefined}
+      className={
+        isInline
+          ? cm.cn(
+              cm.flex({ align: 'center', justify: 'between', gap: 'md', wrap: 'wrap' }),
+              className,
+            )
+          : cm.cn(
+              // A real theme surface + top border so the (sticky) bar is opaque and
+              // page content no longer shows through it while scrolling. Both are
+              // theme tokens, never hardcoded colors, so light/dark stay correct.
+              cm.surface,
+              cm.borderT,
+              cm.flex({ align: 'center', justify: 'between', gap: 'md', wrap: 'wrap' }),
+              cm.sp('px', 4),
+              cm.sp('py', 3),
+              className,
+            )
+      }
+      webStyle={!isInline && sticky ? { position: 'sticky', bottom: 0, zIndex: 5 } : undefined}
     >
       <Box as="div" className={cm.flex({ align: 'center', gap: 'sm' })}>
         {leading}
@@ -103,7 +127,7 @@ export function SettingsActionsBar({
       <Box as="div" className={cm.flex({ align: 'center', gap: 'sm' })}>
         {onCancel && (
           <Button variant="ghost" onClick={onCancel} disabled={loading}>
-            {t('settingsActions.cancel', {}, { defaultValue: 'Cancel' })}
+            {cancelLabel ?? t('settingsActions.cancel', {}, { defaultValue: 'Cancel' })}
           </Button>
         )}
         <Button
@@ -113,8 +137,8 @@ export function SettingsActionsBar({
           disabled={loading || disabled}
         >
           {loading
-            ? t('settingsActions.saving', {}, { defaultValue: 'Saving…' })
-            : t('settingsActions.save', {}, { defaultValue: 'Save changes' })}
+            ? (savingLabel ?? t('settingsActions.saving', {}, { defaultValue: 'Saving…' }))
+            : (saveLabel ?? t('settingsActions.save', {}, { defaultValue: 'Save changes' }))}
         </Button>
       </Box>
     </Box>

@@ -13,7 +13,7 @@ import { defineComponent, h, type PropType, type VNode } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 
-import { nodeValue } from './nodes.js'
+import { hasNode, nodeValue } from './nodes.js'
 import type { SettingsLayoutProps } from './types.js'
 
 /**
@@ -46,7 +46,9 @@ export const SettingsLayout = defineComponent({
         [
           ...nodeValue(props.header, slots.header),
           h('div', { class: cm.flex({ align: 'start', gap: 'lg' }) }, [
-            h('aside', { class: cm.shrink0 }, nodeValue(props.sidebar, slots.sidebar)),
+            hasNode(props.sidebar, slots.sidebar)
+              ? h('aside', { class: cm.shrink0 }, nodeValue(props.sidebar, slots.sidebar))
+              : null,
             h('main', { class: cm.flex1 }, [
               h('div', { class: cm.stack(6) }, nodeValue(undefined, slots.default)),
             ]),

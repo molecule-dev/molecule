@@ -101,7 +101,7 @@
    },
    "no header and no sidebar node": {
     "snapshots": [
-     "<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c42740ba6 c9166dbd0 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<aside class=\"ca596e575\">\n</aside>\n<main class=\"cb5823274\">\n<div class=\"c2cbb8333 c9166dbd0 cbaac6b89 ccae02ff2\">\n<p data-body>\nForm fields\n</p>\n</div>\n</main>\n</div>\n</div>\n@route /"
+     "<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c42740ba6 c9166dbd0 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<main class=\"cb5823274\">\n<div class=\"c2cbb8333 c9166dbd0 cbaac6b89 ccae02ff2\">\n<p data-body>\nForm fields\n</p>\n</div>\n</main>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -137,8 +137,8 @@
    "sidebar and content, then sidebar emptied and refilled": {
     "snapshots": [
      "<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c42740ba6 c9166dbd0 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<aside class=\"ca596e575\">\n<nav data-sidebar>\nProfile\n</nav>\n</aside>\n<main class=\"cb5823274\">\n<div class=\"c2cbb8333 c9166dbd0 cbaac6b89 ccae02ff2\">\n<p data-body>\nForm fields\n</p>\n</div>\n</main>\n</div>\n</div>\n@route /",
-     "<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c42740ba6 c9166dbd0 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<aside class=\"ca596e575\">\n</aside>\n<main class=\"cb5823274\">\n<div class=\"c2cbb8333 c9166dbd0 cbaac6b89 ccae02ff2\">\n<p data-body>\nForm fields\n</p>\n</div>\n</main>\n</div>\n</div>\n@route /",
-     "<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c42740ba6 c9166dbd0 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<aside class=\"ca596e575\">\n</aside>\n<main class=\"cb5823274\">\n<div class=\"c2cbb8333 c9166dbd0 cbaac6b89 ccae02ff2\">\n<p data-body>\nForm fields\n</p>\n</div>\n</main>\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c42740ba6 c9166dbd0 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<main class=\"cb5823274\">\n<div class=\"c2cbb8333 c9166dbd0 cbaac6b89 ccae02ff2\">\n<p data-body>\nForm fields\n</p>\n</div>\n</main>\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c42740ba6 c9166dbd0 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<main class=\"cb5823274\">\n<div class=\"c2cbb8333 c9166dbd0 cbaac6b89 ccae02ff2\">\n<p data-body>\nForm fields\n</p>\n</div>\n</main>\n</div>\n</div>\n@route /",
      "<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c42740ba6 c9166dbd0 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<aside class=\"ca596e575\">\n<nav data-sidebar>\nProfile\n</nav>\n</aside>\n<main class=\"cb5823274\">\n<div class=\"c2cbb8333 c9166dbd0 cbaac6b89 ccae02ff2\">\n<p data-body>\nForm fields\n</p>\n</div>\n</main>\n</div>\n</div>\n@route /"
     ],
     "calls": []
@@ -203,8 +203,8 @@
    },
    "no header and no sidebar node, with a stateful children": {
     "snapshots": [
-     "<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c42740ba6 c9166dbd0 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<aside class=\"ca596e575\">\n</aside>\n<main class=\"cb5823274\">\n<div class=\"c2cbb8333 c9166dbd0 cbaac6b89 ccae02ff2\">\n<p data-body>\nForm fields\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</p>\n</div>\n</main>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
-     "<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c42740ba6 c9166dbd0 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<aside class=\"ca596e575\">\n</aside>\n<main class=\"cb5823274\">\n<div class=\"c2cbb8333 c9166dbd0 cbaac6b89 ccae02ff2\">\n<p data-body>\nForm fields\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</p>\n</div>\n</main>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+     "<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c42740ba6 c9166dbd0 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<main class=\"cb5823274\">\n<div class=\"c2cbb8333 c9166dbd0 cbaac6b89 ccae02ff2\">\n<p data-body>\nForm fields\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</p>\n</div>\n</main>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c42740ba6 c9166dbd0 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<main class=\"cb5823274\">\n<div class=\"c2cbb8333 c9166dbd0 cbaac6b89 ccae02ff2\">\n<p data-body>\nForm fields\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</p>\n</div>\n</main>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
     ],
     "calls": []
    },

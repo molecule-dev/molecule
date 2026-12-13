@@ -77,6 +77,7 @@ export const SearchBox = defineComponent({
     autoFocus: { type: Boolean, default: false },
     afterField: null,
     molId: { type: String, default: 'search' },
+    variant: { type: String as PropType<SearchBoxProps['variant']>, default: 'default' },
     className: String,
   },
   setup(props, { slots }) {
@@ -140,9 +141,10 @@ export const SearchBox = defineComponent({
 
     return (): VNode => {
       const value = props.value
-      const showCount = props.count !== undefined && value.trim().length > 0
-      const showHelp = Boolean(props.examples?.length)
-      const hasStatus = props.filters.length > 0 || showCount
+      const isPlain = props.variant === 'plain'
+      const showCount = !isPlain && props.count !== undefined && value.trim().length > 0
+      const showHelp = !isPlain && Boolean(props.examples?.length)
+      const hasStatus = !isPlain && (props.filters.length > 0 || showCount)
 
       // The tooltip's content class keeps short labels on one line; the tips
       // are a sentence or two, so the inner block wraps on its own.
@@ -227,7 +229,9 @@ export const SearchBox = defineComponent({
               [h('span', { 'aria-hidden': 'true' }, ['×'])],
             )
           : null,
-        props.shortcut && !value && !focused.value ? h(Kbd, () => [props.shortcut]) : null,
+        !isPlain && props.shortcut && !value && !focused.value
+          ? h(Kbd, () => [props.shortcut])
+          : null,
       ]
 
       const statusRow = hasStatus
@@ -275,7 +279,7 @@ export const SearchBox = defineComponent({
           input,
           h('span', { class: cm.searchFieldActions }, actions),
         ]),
-        ...nodeOrSlot(slots.afterField, props.afterField),
+        ...(isPlain ? [] : nodeOrSlot(slots.afterField, props.afterField)),
         statusRow,
       ])
     }

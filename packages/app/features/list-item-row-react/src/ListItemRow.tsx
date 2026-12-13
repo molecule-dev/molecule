@@ -3,7 +3,23 @@ import { type JSX, type ReactNode, useId } from 'react'
 import { slot } from '@molecule/app-react/render'
 import { getClassMap } from '@molecule/app-ui'
 import { OptimisticToggleButton, type OptimisticToggleButtonProps } from '@molecule/app-ui-react'
-import { Box, Pressable } from '@molecule/app-ui-react/elements'
+import { Anchor, Box, Pressable } from '@molecule/app-ui-react/elements'
+
+/** Per-slot class name overrides for {@link ListItemRow}. */
+export interface ListItemRowClassNames {
+  /** Extra classes for the outer row wrapper. */
+  root?: string
+  /** Extra classes for the title line. */
+  title?: string
+  /** Extra classes for the subtitle line. */
+  subtitle?: string
+  /** Extra classes for the metadata line. */
+  metadata?: string
+  /** Extra classes for the leading slot wrapper. */
+  leading?: string
+  /** Extra classes for the actions wrapper. */
+  actions?: string
+}
 
 /** Props for {@link ListItemRow}. */
 export interface ListItemRowProps {
@@ -25,6 +41,12 @@ export interface ListItemRowProps {
    * (the `actions` slot) sit above it and keep their own clicks.
    */
   onClick?: () => void
+  /**
+   * Destination URL. When set and not `disabled`, renders the full-row hit
+   * target as a native `<a>` named by the title (also invoking `onClick` if
+   * given).
+   */
+  href?: string
   /** When true, sets `aria-current="true"` on the row — no built-in visual highlight; style it via `className` or host CSS. */
   selected?: boolean
   /** When true, renders in a disabled visual state and disables the open button. */
@@ -33,6 +55,8 @@ export interface ListItemRowProps {
   density?: 'comfortable' | 'compact'
   /** Extra classes. */
   className?: string
+  /** Per-slot class name overrides. */
+  classNames?: ListItemRowClassNames
 }
 
 /**
@@ -61,16 +85,19 @@ export function ListItemRow({
   actions: actionsProp,
   toggle,
   onClick,
+  href,
   selected,
   disabled,
   density = 'comfortable',
   className,
+  classNames,
 }: ListItemRowProps): JSX.Element {
   const leading = slot(leadingProp)
   const actions = slot(actionsProp)
   const cm = getClassMap()
   const nameId = useId()
-  const padY = density === 'compact' ? 2 : 3
+  const isLink = Boolean(href && !disabled)
+  const hasOpenTarget = isLink || Boolean(onClick)
 
   return (
     <Box
@@ -80,59 +107,70 @@ export function ListItemRow({
       className={cm.cn(
         cm.flex({ align: 'center', gap: 'sm' }),
         cm.sp('px', 3),
-        cm.sp('py', padY as 2 | 3),
-        onClick ? cm.position('relative') : undefined,
+        density === 'compact' ? cm.sp('py', 2) : cm.sp('py', 3),
+        hasOpenTarget ? cm.position('relative') : undefined,
+        classNames?.root,
         className,
       )}
       style={disabled ? { opacity: 0.5 } : undefined}
     >
-      {onClick && (
-        <Pressable
-          as="button"
-          type="button"
+      {isLink ? (
+        <Anchor
+          href={href!}
           aria-labelledby={nameId}
           data-mol-id="list-item-row-open"
-          disabled={disabled}
-          onClick={() => {
-            if (!disabled) onClick()
-          }}
-          /* mol-bespoke-button: the whole row is the hit area, not a CTA — an
-             empty, transparent button over the row; the inline background/
-             border/padding are native resets. */
-          className={cm.cn(
-            cm.position('absolute'),
-            cm.inset0,
-            disabled ? undefined : cm.cursorPointer,
-          )}
-          webStyle={{ background: 'transparent', border: 'none', padding: 0 }}
+          onClick={onClick ? () => onClick() : undefined}
+          className={cm.cn(cm.position('absolute'), cm.inset0, cm.cursorPointer)}
         />
+      ) : (
+        onClick && (
+          <Pressable
+            as="button"
+            type="button"
+            aria-labelledby={nameId}
+            data-mol-id="list-item-row-open"
+            disabled={disabled}
+            onClick={() => {
+              if (!disabled) onClick()
+            }}
+            /* mol-bespoke-button: the whole row is the hit area, not a CTA — an
+               empty, transparent button over the row; the inline background/
+               border/padding are native resets. */
+            className={cm.cn(
+              cm.position('absolute'),
+              cm.inset0,
+              disabled ? undefined : cm.cursorPointer,
+            )}
+            webStyle={{ background: 'transparent', border: 'none', padding: 0 }}
+          />
+        )
       )}
       {leading && (
-        <Box as="div" className={cm.shrink0}>
+        <Box as="div" className={cm.cn(cm.shrink0, classNames?.leading)}>
           {leading}
         </Box>
       )}
       <Box as="div" className={cm.cn(cm.flex1, cm.stack(0 as const))}>
         <Box
           as="div"
-          id={onClick ? nameId : undefined}
-          className={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}
+          id={hasOpenTarget ? nameId : undefined}
+          className={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), classNames?.title)}
         >
           {title}
         </Box>
         {subtitle && (
-          <Box as="div" className={cm.textSize('sm')}>
+          <Box as="div" className={cm.cn(cm.textSize('sm'), classNames?.subtitle)}>
             {subtitle}
           </Box>
         )}
         {metadata && (
-          <Box as="div" className={cm.textSize('xs')}>
+          <Box as="div" className={cm.cn(cm.textSize('xs'), classNames?.metadata)}>
             {metadata}
           </Box>
         )}
       </Box>
       {(toggle || actions) && (
-        <Box as="div" className={cm.cn(cm.shrink0, cm.position('relative'))}>
+        <Box as="div" className={cm.cn(cm.shrink0, cm.position('relative'), classNames?.actions)}>
           {toggle && <OptimisticToggleButton {...toggle} />}
           {actions}
         </Box>

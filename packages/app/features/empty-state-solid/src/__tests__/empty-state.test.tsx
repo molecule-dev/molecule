@@ -28,7 +28,10 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .join(' ')
         }
         const token = String(prop)
-        return (..._args: unknown[]) => token
+        return (...args: unknown[]) =>
+          args.length > 0 && args.every((a) => typeof a === 'string' || typeof a === 'number')
+            ? `${token}(${args.join(',')})`
+            : token
       },
     }
     return new Proxy({}, handler)
@@ -95,6 +98,60 @@ describe('EmptyState', () => {
     expect(markup).toContain('data-mol-id="empty-x"')
     expect(markup).toContain('es-cls')
     expect(markup).toContain('icon-cls')
+  })
+
+  it('applies compact spacing and typography for size="sm"', () => {
+    const markup = mount(() => (
+      <EmptyState
+        title="Small empty"
+        description="No items here"
+        icon={<i data-icon="" />}
+        action={<button>Add</button>}
+        size="sm"
+      />
+    )).innerHTML
+    expect(markup).toContain('sp(p,4)')
+    expect(markup).toContain('w(8)')
+    expect(markup).toContain('h(8)')
+    expect(markup).toContain('sp(mb,2)')
+    expect(markup).toContain('textSize(sm)')
+    expect(markup).toContain('fontWeight(semibold)')
+    expect(markup).toContain('sp(mb,1)')
+    expect(markup).toContain('sp(mb,3)')
+    const withoutAction = mount(() => (
+      <EmptyState title="Small" description="No items" size="sm" />
+    )).innerHTML
+    expect(withoutAction).toContain('sp(mb,0)')
+  })
+
+  it('applies medium spacing and typography for size="md"', () => {
+    const markup = mount(() => (
+      <EmptyState
+        title="Medium empty"
+        description="No items here"
+        icon={<i data-icon="" />}
+        action={<button>Add</button>}
+        size="md"
+      />
+    )).innerHTML
+    expect(markup).toContain('sp(p,6)')
+    expect(markup).toContain('w(12)')
+    expect(markup).toContain('h(12)')
+    expect(markup).toContain('sp(mb,4)')
+    expect(markup).toContain('textSize(lg)')
+    expect(markup).toContain('fontWeight(semibold)')
+    expect(markup).toContain('sp(mb,1)')
+    const withoutAction = mount(() => (
+      <EmptyState title="Medium" description="No items" size="md" />
+    )).innerHTML
+    expect(withoutAction).toContain('sp(mb,0)')
+  })
+
+  it('renders the requested heading element when headingLevel is set', () => {
+    const markup = mount(() => <EmptyState title="Section empty" headingLevel={2} />).innerHTML
+    expect(markup).toContain('<h2')
+    expect(markup).toContain('Section empty')
+    expect(markup).not.toContain('<h3')
   })
 })
 

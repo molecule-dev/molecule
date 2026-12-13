@@ -15,6 +15,7 @@ import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
 import { TagChip } from './TagChip.js'
+import type { TagInputClassNames } from './types.js'
 import { useTagInput } from './useTagInput.js'
 
 /**
@@ -43,6 +44,8 @@ export const TagInput = defineComponent({
     normalize: Function as PropType<(raw: string, current: string[]) => string | null>,
     maxTags: Number,
     className: String,
+    classNames: Object as PropType<TagInputClassNames>,
+    renderTag: Function as PropType<(tag: string, index: number, remove: () => void) => VNodeChild>,
   },
   setup(props) {
     const cm = getClassMap()
@@ -62,11 +65,22 @@ export const TagInput = defineComponent({
             cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
             cm.sp('p', 2),
             props.className,
+            props.classNames?.root,
           ),
         },
         [
           ...props.value.map((tag, i) =>
-            h(TagChip, { key: `${tag}-${i}`, onRemove: () => remove(i) }, { default: () => tag }),
+            props.renderTag
+              ? props.renderTag(tag, i, () => remove(i))
+              : h(
+                  TagChip,
+                  {
+                    key: `${tag}-${i}`,
+                    onRemove: () => remove(i),
+                    className: props.classNames?.chip,
+                  },
+                  { default: () => tag },
+                ),
           ),
           h('input', {
             type: 'text',
@@ -78,7 +92,7 @@ export const TagInput = defineComponent({
             onFocusout: inputProps.value.onBlur,
             placeholder:
               props.placeholder ?? t('tagInput.placeholder', {}, { defaultValue: 'Add a tag…' }),
-            class: cm.cn(cm.flex1, cm.input()),
+            class: cm.cn(cm.flex1, cm.input(), props.classNames?.input),
           }),
         ],
       )

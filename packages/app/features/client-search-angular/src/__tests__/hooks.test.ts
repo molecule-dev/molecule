@@ -52,6 +52,8 @@ interface Mounted<R> {
   readonly value: R
   /** Runs change detection, so the hook's effects catch up. */
   tick(): Promise<void>
+  /** Destroys the mounted Angular app immediately. */
+  destroy(): void
 }
 
 const mounted: Array<() => void> = []
@@ -87,7 +89,13 @@ async function mount<R>(use: () => R): Promise<Mounted<R>> {
   const ref = createComponent(Host, { environmentInjector: appRef.injector })
   appRef.attachView(ref.hostView)
   appRef.tick()
-  mounted.push(() => appRef.destroy())
+  let destroyed = false
+  const destroy = (): void => {
+    if (destroyed) return
+    destroyed = true
+    appRef.destroy()
+  }
+  mounted.push(destroy)
   return {
     get value(): R {
       return value
@@ -97,6 +105,7 @@ async function mount<R>(use: () => R): Promise<Mounted<R>> {
       await appRef.whenStable()
       appRef.tick()
     },
+    destroy,
   }
 }
 
@@ -236,5 +245,124 @@ describe('useListNavigation', () => {
     noHomeEnd.value.onKeyDown(homeEv)
     expect(noHomeEnd.value.activeIndex()).toBe(-1)
     expect(homeEv.defaultPrevented).toBe(false)
+  })
+
+  it('supports custom navigation keys', async () => {
+    const onSelect = vi.fn()
+    const onEscape = vi.fn()
+    const m = await mount(() =>
+      useListNavigation(() => ({
+        count: 3,
+        onSelect,
+        onEscape,
+        keys: {
+          next: ['ArrowDown', 'j'],
+          prev: ['ArrowUp', 'k'],
+          select: ['Enter', 'o'],
+          escape: ['Escape', 'q'],
+        },
+      })),
+    )
+    const jDown = key('j')
+    m.value.onKeyDown(jDown)
+    expect(m.value.activeIndex()).toBe(0)
+    expect(jDown.defaultPrevented).toBe(true)
+
+    m.value.onKeyDown(key('j'))
+    expect(m.value.activeIndex()).toBe(1)
+
+    m.value.onKeyDown(key('k'))
+    expect(m.value.activeIndex()).toBe(0)
+
+    const oSelect = key('o')
+    m.value.onKeyDown(oSelect)
+    expect(onSelect).toHaveBeenCalledWith(0)
+    expect(oSelect.defaultPrevented).toBe(true)
+
+    m.value.onKeyDown(key('ArrowDown'))
+    expect(m.value.activeIndex()).toBe(1)
+
+    const qEsc = key('q')
+    m.value.onKeyDown(qEsc)
+    expect(onEscape).toHaveBeenCalledTimes(1)
+    expect(qEsc.defaultPrevented).toBe(true)
+
+    const customOnly = await mount(() =>
+      useListNavigation(() => ({ count: 3, keys: { next: ['n'] } })),
+    )
+    const arrowEv = key('ArrowDown')
+    customOnly.value.onKeyDown(arrowEv)
+    expect(customOnly.value.activeIndex()).toBe(-1)
+    expect(arrowEv.defaultPrevented).toBe(false)
+    customOnly.value.onKeyDown(key('n'))
+    expect(customOnly.value.activeIndex()).toBe(0)
+  })
+
+  it('listens on document when enabled, skips editable inputs, and cleans up on unmount', async () => {
+    const onSelect = vi.fn()
+    const onEscape = vi.fn()
+    const m = await mount(() =>
+      useListNavigation(() => ({
+        count: 3,
+        onSelect,
+        onEscape,
+        keys: { next: ['ArrowDown', 'j'], prev: ['ArrowUp', 'k'], select: ['Enter', 'o'] },
+        document: true,
+      })),
+    )
+
+    const dispatchDoc = (k: string, extra: KeyboardEventInit = {}): KeyboardEvent => {
+      const ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra })
+      document.dispatchEvent(ev)
+      return ev
+    }
+
+    expect(dispatchDoc('j').defaultPrevented).toBe(true)
+    expect(m.value.activeIndex()).toBe(0)
+    expect(dispatchDoc('j').defaultPrevented).toBe(true)
+    expect(m.value.activeIndex()).toBe(1)
+    expect(dispatchDoc('k').defaultPrevented).toBe(true)
+    expect(m.value.activeIndex()).toBe(0)
+    expect(dispatchDoc('o').defaultPrevented).toBe(true)
+    expect(onSelect).toHaveBeenCalledWith(0)
+
+    const prevented = new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true })
+    prevented.preventDefault()
+    document.dispatchEvent(prevented)
+    expect(m.value.activeIndex()).toBe(0)
+
+    const input = document.createElement('input')
+    const textarea = document.createElement('textarea')
+    const select = document.createElement('select')
+    const editable = document.createElement('div')
+    editable.setAttribute('contenteditable', 'true')
+    document.body.append(input, textarea, select, editable)
+    try {
+      for (const el of [input, textarea, select, editable]) {
+        const ev = new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true })
+        el.dispatchEvent(ev)
+        expect(ev.defaultPrevented).toBe(false)
+        expect(m.value.activeIndex()).toBe(0)
+      }
+
+      const escInInput = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      })
+      input.dispatchEvent(escInInput)
+      expect(escInInput.defaultPrevented).toBe(true)
+      expect(onEscape).toHaveBeenCalledTimes(1)
+    } finally {
+      input.remove()
+      textarea.remove()
+      select.remove()
+      editable.remove()
+    }
+
+    m.destroy()
+    expect(dispatchDoc('j').defaultPrevented).toBe(false)
+    expect(dispatchDoc('o').defaultPrevented).toBe(false)
+    expect(onSelect).toHaveBeenCalledTimes(1)
   })
 })

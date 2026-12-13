@@ -188,4 +188,123 @@ describe('useListNavigation', () => {
     expect(noHomeEnd.activeIndex.value).toBe(-1)
     expect(homeEv.defaultPrevented).toBe(false)
   })
+
+  it('supports custom navigation keys', () => {
+    const onSelect = vi.fn()
+    const onEscape = vi.fn()
+    const nav = run(() =>
+      useListNavigation(() => ({
+        count: 3,
+        onSelect,
+        onEscape,
+        keys: {
+          next: ['ArrowDown', 'j'],
+          prev: ['ArrowUp', 'k'],
+          select: ['Enter', 'o'],
+          escape: ['Escape', 'q'],
+        },
+      })),
+    )
+    const jDown = key('j')
+    nav.onKeyDown(jDown)
+    expect(nav.activeIndex.value).toBe(0)
+    expect(jDown.defaultPrevented).toBe(true)
+
+    nav.onKeyDown(key('j'))
+    expect(nav.activeIndex.value).toBe(1)
+
+    nav.onKeyDown(key('k'))
+    expect(nav.activeIndex.value).toBe(0)
+
+    const oSelect = key('o')
+    nav.onKeyDown(oSelect)
+    expect(onSelect).toHaveBeenCalledWith(0)
+    expect(oSelect.defaultPrevented).toBe(true)
+
+    nav.onKeyDown(key('ArrowDown'))
+    expect(nav.activeIndex.value).toBe(1)
+
+    const qEsc = key('q')
+    nav.onKeyDown(qEsc)
+    expect(onEscape).toHaveBeenCalledTimes(1)
+    expect(qEsc.defaultPrevented).toBe(true)
+
+    scope?.stop()
+    const customOnly = run(() => useListNavigation(() => ({ count: 3, keys: { next: ['n'] } })))
+    const arrowEv = key('ArrowDown')
+    customOnly.onKeyDown(arrowEv)
+    expect(customOnly.activeIndex.value).toBe(-1)
+    expect(arrowEv.defaultPrevented).toBe(false)
+    customOnly.onKeyDown(key('n'))
+    expect(customOnly.activeIndex.value).toBe(0)
+  })
+
+  it('listens on document when enabled, skips editable inputs, and cleans up on unmount', () => {
+    const onSelect = vi.fn()
+    const onEscape = vi.fn()
+    const nav = run(() =>
+      useListNavigation(() => ({
+        count: 3,
+        onSelect,
+        onEscape,
+        keys: { next: ['ArrowDown', 'j'], prev: ['ArrowUp', 'k'], select: ['Enter', 'o'] },
+        document: true,
+      })),
+    )
+
+    const dispatchDoc = (k: string, extra: KeyboardEventInit = {}): KeyboardEvent => {
+      const ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra })
+      document.dispatchEvent(ev)
+      return ev
+    }
+
+    expect(dispatchDoc('j').defaultPrevented).toBe(true)
+    expect(nav.activeIndex.value).toBe(0)
+    expect(dispatchDoc('j').defaultPrevented).toBe(true)
+    expect(nav.activeIndex.value).toBe(1)
+    expect(dispatchDoc('k').defaultPrevented).toBe(true)
+    expect(nav.activeIndex.value).toBe(0)
+    expect(dispatchDoc('o').defaultPrevented).toBe(true)
+    expect(onSelect).toHaveBeenCalledWith(0)
+
+    const prevented = new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true })
+    prevented.preventDefault()
+    document.dispatchEvent(prevented)
+    expect(nav.activeIndex.value).toBe(0)
+
+    const input = document.createElement('input')
+    const textarea = document.createElement('textarea')
+    const select = document.createElement('select')
+    const editable = document.createElement('div')
+    editable.setAttribute('contenteditable', 'true')
+    document.body.append(input, textarea, select, editable)
+    try {
+      for (const el of [input, textarea, select, editable]) {
+        const ev = new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true })
+        el.dispatchEvent(ev)
+        expect(ev.defaultPrevented).toBe(false)
+        expect(nav.activeIndex.value).toBe(0)
+      }
+
+      const escInInput = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      })
+      input.dispatchEvent(escInInput)
+      expect(escInInput.defaultPrevented).toBe(true)
+      expect(onEscape).toHaveBeenCalledTimes(1)
+    } finally {
+      input.remove()
+      textarea.remove()
+      select.remove()
+      editable.remove()
+    }
+
+    scope?.stop()
+    scope = null
+    expect(dispatchDoc('j').defaultPrevented).toBe(false)
+    expect(dispatchDoc('o').defaultPrevented).toBe(false)
+    expect(onSelect).toHaveBeenCalledTimes(1)
+  })
 })

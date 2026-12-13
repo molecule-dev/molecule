@@ -12,7 +12,16 @@
   import type { TagInputProps } from './types.js'
   import { useTagInput } from './useTagInput.js'
 
-  let { value, onChange, placeholder, normalize, maxTags, className }: TagInputProps = $props()
+  let {
+    value,
+    onChange,
+    placeholder,
+    normalize,
+    maxTags,
+    className,
+    classNames,
+    renderTag,
+  }: TagInputProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -26,9 +35,14 @@
   }))
 
   const wrapperClass = $derived(
-    cm.cn(cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }), cm.sp('p', 2), className),
+    cm.cn(
+      cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
+      cm.sp('p', 2),
+      className,
+      classNames?.root,
+    ),
   )
-  const inputClass = $derived(cm.cn(cm.flex1, cm.input()))
+  const inputClass = $derived(cm.cn(cm.flex1, cm.input(), classNames?.input))
   const placeholderText = $derived(
     placeholder ?? t('tagInput.placeholder', {}, { defaultValue: 'Add a tag…' }),
   )
@@ -46,7 +60,11 @@
 
 <div class={wrapperClass}>
   {#each value as tag, i (`${tag}-${i}`)}
-    <TagChip onRemove={() => remove(i)}>{tag}</TagChip>
+    {#if renderTag}
+      {@render renderTag?.(tag, i, () => remove(i))}
+    {:else}
+      <TagChip onRemove={() => remove(i)} className={classNames?.chip}>{tag}</TagChip>
+    {/if}
   {/each}
   <input
     bind:this={field}

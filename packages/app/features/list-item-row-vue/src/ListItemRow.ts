@@ -13,7 +13,7 @@ import { getClassMap } from '@molecule/app-ui'
 import { OptimisticToggleButton } from '@molecule/app-ui-vue'
 import { toChildArray } from '@molecule/app-vue'
 
-import type { ListItemRowProps } from './types.js'
+import type { ListItemRowClassNames, ListItemRowProps } from './types.js'
 
 /**
  * Resolves a node-valued prop that may also arrive as a same-named slot, with
@@ -65,6 +65,10 @@ export const ListItemRow = defineComponent({
       type: Function as PropType<() => void>,
       default: undefined,
     },
+    href: {
+      type: String,
+      default: undefined,
+    },
     selected: {
       type: Boolean,
       default: undefined,
@@ -78,61 +82,81 @@ export const ListItemRow = defineComponent({
       default: undefined,
     },
     className: { type: String, default: undefined },
+    classNames: {
+      type: Object as PropType<ListItemRowClassNames>,
+      default: undefined,
+    },
   },
   setup(props, { slots }) {
     const cm = getClassMap()
     const nameId = useId()
 
     return (): VNode => {
-      const padY = props.density === 'compact' ? 2 : 3
       const leading = slotOrProp(slots.leading, props.leading as VNodeChild | null | undefined)
       const subtitle = slotOrProp(slots.subtitle, props.subtitle as VNodeChild | null | undefined)
       const metadata = slotOrProp(slots.metadata, props.metadata as VNodeChild | null | undefined)
       const actions = slotOrProp(slots.actions, props.actions as VNodeChild | null | undefined)
       const toggle = props.toggle
+      const isLink = Boolean(props.href && !props.disabled)
+      const hasOpenTarget = isLink || Boolean(props.onClick)
 
       // The row's open control, rendered first like React's: an empty,
-      // transparent native button stretched over the whole row (Enter / Space
-      // activate it natively), under the content and under the actions slot.
-      const openButton: VNodeChild | undefined = props.onClick
-        ? h('button', {
-            type: 'button',
+      // transparent anchor (when `href` is set and enabled) or native button
+      // stretched over the whole row, under the content and under the actions slot.
+      const openControl: VNodeChild | undefined = isLink
+        ? h('a', {
+            href: props.href,
             'aria-labelledby': nameId,
             'data-mol-id': 'list-item-row-open',
-            disabled: props.disabled,
-            onClick: () => {
-              if (!props.disabled) props.onClick?.()
-            },
-            class: cm.cn(
-              cm.position('absolute'),
-              cm.inset0,
-              props.disabled ? undefined : cm.cursorPointer,
-            ),
-            style: { background: 'transparent', border: 'none', padding: 0 },
+            onClick: props.onClick ? () => props.onClick?.() : undefined,
+            class: cm.cn(cm.position('absolute'), cm.inset0, cm.cursorPointer),
           })
-        : undefined
+        : props.onClick
+          ? h('button', {
+              type: 'button',
+              'aria-labelledby': nameId,
+              'data-mol-id': 'list-item-row-open',
+              disabled: props.disabled,
+              onClick: () => {
+                if (!props.disabled) props.onClick?.()
+              },
+              class: cm.cn(
+                cm.position('absolute'),
+                cm.inset0,
+                props.disabled ? undefined : cm.cursorPointer,
+              ),
+              style: { background: 'transparent', border: 'none', padding: 0 },
+            })
+          : undefined
 
       const children: VNodeChild[] = [
-        ...(openButton ? [openButton] : []),
-        ...(leading.length > 0 ? [h('div', { class: cm.shrink0 }, leading)] : []),
+        ...(openControl ? [openControl] : []),
+        ...(leading.length > 0
+          ? [h('div', { class: cm.cn(cm.shrink0, props.classNames?.leading) }, leading)]
+          : []),
         h('div', { class: cm.cn(cm.flex1, cm.stack(0)) }, [
           h(
             'div',
             {
-              id: props.onClick ? nameId : undefined,
-              class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')),
+              id: hasOpenTarget ? nameId : undefined,
+              class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), props.classNames?.title),
             },
             slotOrProp(slots.title, props.title as VNodeChild | null | undefined),
           ),
-          ...(subtitle.length > 0 ? [h('div', { class: cm.textSize('sm') }, subtitle)] : []),
-          ...(metadata.length > 0 ? [h('div', { class: cm.textSize('xs') }, metadata)] : []),
+          ...(subtitle.length > 0
+            ? [h('div', { class: cm.cn(cm.textSize('sm'), props.classNames?.subtitle) }, subtitle)]
+            : []),
+          ...(metadata.length > 0
+            ? [h('div', { class: cm.cn(cm.textSize('xs'), props.classNames?.metadata) }, metadata)]
+            : []),
         ]),
         ...(toggle || actions.length > 0
           ? [
-              h('div', { class: cm.cn(cm.shrink0, cm.position('relative')) }, [
-                ...(toggle ? [h(OptimisticToggleButton, { ...toggle })] : []),
-                ...actions,
-              ]),
+              h(
+                'div',
+                { class: cm.cn(cm.shrink0, cm.position('relative'), props.classNames?.actions) },
+                [...(toggle ? [h(OptimisticToggleButton, { ...toggle })] : []), ...actions],
+              ),
             ]
           : []),
       ]
@@ -145,8 +169,9 @@ export const ListItemRow = defineComponent({
           class: cm.cn(
             cm.flex({ align: 'center', gap: 'sm' }),
             cm.sp('px', 3),
-            cm.sp('py', padY),
-            props.onClick ? cm.position('relative') : undefined,
+            props.density === 'compact' ? cm.sp('py', 2) : cm.sp('py', 3),
+            hasOpenTarget ? cm.position('relative') : undefined,
+            props.classNames?.root,
             props.className,
           ),
           style: props.disabled ? { opacity: 0.5 } : undefined,
