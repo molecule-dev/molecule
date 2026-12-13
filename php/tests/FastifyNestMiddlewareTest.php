@@ -29,6 +29,9 @@ final class FastifyNestMiddlewareTest extends TestCase
     /** @return array<string,mixed> */
     private static function reference(): array
     {
+        if (! is_dir(__DIR__.'/../../packages/api')) {
+            self::markTestSkipped('Requires monorepo workspace sources for unpublished Fastify/NestJS packages');
+        }
         static $ref;
 
         return $ref ??= json_decode(

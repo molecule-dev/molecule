@@ -25,6 +25,9 @@ final class ResourceWave6ACommerceTest extends TestCase
     /** @return array<string,mixed> */
     private function runNode(string $target): array
     {
+        if (! is_dir(__DIR__.'/../integration/published/node_modules')) {
+            self::markTestSkipped('Requires published SQLite contracts');
+        }
         $node = new Process(['node', __DIR__.'/../integration/published/resource-wave6a-commerce.mjs', $target], null, ['LOG_LEVEL' => 'silent']);
         $out = $node->mustRun()->getOutput();
 
