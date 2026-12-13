@@ -12996,7 +12996,7 @@
     "@molecule/api-entitlements": {
       "group": "core",
       "source": "packages/api/core/entitlements",
-      "sourceSha256": "219e3a5ff900a2779ba34f66725146aa1ea13be6ccda8160396e0c780ce4dac8",
+      "sourceSha256": "4c2559ff90e60baa9dfd002f70dffb080893cb44faeaad75e01104df06c1d6b5",
       "version": "1.1.5",
       "dependencies": [
         "@molecule/api-bond",
@@ -34140,7 +34140,7 @@
     "@molecule/api-testing": {
       "group": "testing",
       "source": "packages/api/testing",
-      "sourceSha256": "1e2254d46b754054c127b6d66ca99c395353c6e6ec1059e81dc2c9c6d72a68f8",
+      "sourceSha256": "a4a82034321fb2f3c0f5f5ac020bf8444ccdf31223d18bd4ffd4b25de20757d5",
       "version": "1.0.4",
       "dependencies": [
         "@molecule/api-cache",
