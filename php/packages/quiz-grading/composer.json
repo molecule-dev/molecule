@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-quiz-grading",
+  "description": "Multi-question-type grading engine: multi-choice, true-false, type-answer, fill-blank, numeric, matching with optional partial credit and speed bonus.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "ext-mbstring": "*",
+    "molecule/api-utilities-validation": "^0.1",
+    "symfony/polyfill-intl-normalizer": "^1.33"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

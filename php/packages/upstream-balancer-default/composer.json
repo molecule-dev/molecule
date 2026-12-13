@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-upstream-balancer-default",
+  "description": "Default upstream-balancer provider for molecule.dev: per-host round-robin with a passive failure cooldown, retry elsewhere and drain-awareness.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-upstream-balancer": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

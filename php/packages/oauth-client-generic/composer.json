@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-oauth-client-generic",
+  "description": "Generic OAuth 2.0 client provider for molecule.dev \u2014 standard authorization code flow with PKCE support",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-oauth-client": "^0.1",
+    "guzzlehttp/guzzle": "^7.9 || ^8.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

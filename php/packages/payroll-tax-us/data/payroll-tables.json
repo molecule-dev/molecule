@@ -1,0 +1,307 @@
+{
+  "FEDERAL_BRACKETS": {
+    "2024": {
+      "single": [
+        {
+          "thresholdCents": 0,
+          "rate": 0
+        },
+        {
+          "thresholdCents": 600000,
+          "rate": 0.1
+        },
+        {
+          "thresholdCents": 1760000,
+          "rate": 0.12
+        },
+        {
+          "thresholdCents": 5315000,
+          "rate": 0.22
+        },
+        {
+          "thresholdCents": 10652500,
+          "rate": 0.24
+        },
+        {
+          "thresholdCents": 19795000,
+          "rate": 0.32
+        },
+        {
+          "thresholdCents": 24972500,
+          "rate": 0.35
+        },
+        {
+          "thresholdCents": 61535000,
+          "rate": 0.37
+        }
+      ],
+      "married-jointly": [
+        {
+          "thresholdCents": 0,
+          "rate": 0
+        },
+        {
+          "thresholdCents": 1630000,
+          "rate": 0.1
+        },
+        {
+          "thresholdCents": 3950000,
+          "rate": 0.12
+        },
+        {
+          "thresholdCents": 11060000,
+          "rate": 0.22
+        },
+        {
+          "thresholdCents": 21735000,
+          "rate": 0.24
+        },
+        {
+          "thresholdCents": 40020000,
+          "rate": 0.32
+        },
+        {
+          "thresholdCents": 50375000,
+          "rate": 0.35
+        },
+        {
+          "thresholdCents": 74750000,
+          "rate": 0.37
+        }
+      ],
+      "married-separately": [
+        {
+          "thresholdCents": 0,
+          "rate": 0
+        },
+        {
+          "thresholdCents": 600000,
+          "rate": 0.1
+        },
+        {
+          "thresholdCents": 1760000,
+          "rate": 0.12
+        },
+        {
+          "thresholdCents": 5315000,
+          "rate": 0.22
+        },
+        {
+          "thresholdCents": 10652500,
+          "rate": 0.24
+        },
+        {
+          "thresholdCents": 19795000,
+          "rate": 0.32
+        },
+        {
+          "thresholdCents": 24972500,
+          "rate": 0.35
+        },
+        {
+          "thresholdCents": 61535000,
+          "rate": 0.37
+        }
+      ],
+      "head-of-household": [
+        {
+          "thresholdCents": 0,
+          "rate": 0
+        },
+        {
+          "thresholdCents": 1330000,
+          "rate": 0.1
+        },
+        {
+          "thresholdCents": 2985000,
+          "rate": 0.12
+        },
+        {
+          "thresholdCents": 7640000,
+          "rate": 0.22
+        },
+        {
+          "thresholdCents": 11380000,
+          "rate": 0.24
+        },
+        {
+          "thresholdCents": 20525000,
+          "rate": 0.32
+        },
+        {
+          "thresholdCents": 25700000,
+          "rate": 0.35
+        },
+        {
+          "thresholdCents": 62265000,
+          "rate": 0.37
+        }
+      ]
+    },
+    "2025": {
+      "single": [
+        {
+          "thresholdCents": 0,
+          "rate": 0
+        },
+        {
+          "thresholdCents": 640000,
+          "rate": 0.1
+        },
+        {
+          "thresholdCents": 1832500,
+          "rate": 0.12
+        },
+        {
+          "thresholdCents": 5487500,
+          "rate": 0.22
+        },
+        {
+          "thresholdCents": 10975000,
+          "rate": 0.24
+        },
+        {
+          "thresholdCents": 20370000,
+          "rate": 0.32
+        },
+        {
+          "thresholdCents": 25692500,
+          "rate": 0.35
+        },
+        {
+          "thresholdCents": 63275000,
+          "rate": 0.37
+        }
+      ],
+      "married-jointly": [
+        {
+          "thresholdCents": 0,
+          "rate": 0
+        },
+        {
+          "thresholdCents": 1710000,
+          "rate": 0.1
+        },
+        {
+          "thresholdCents": 4095000,
+          "rate": 0.12
+        },
+        {
+          "thresholdCents": 11405000,
+          "rate": 0.22
+        },
+        {
+          "thresholdCents": 22380000,
+          "rate": 0.24
+        },
+        {
+          "thresholdCents": 41170000,
+          "rate": 0.32
+        },
+        {
+          "thresholdCents": 51815000,
+          "rate": 0.35
+        },
+        {
+          "thresholdCents": 76870000,
+          "rate": 0.37
+        }
+      ],
+      "married-separately": [
+        {
+          "thresholdCents": 0,
+          "rate": 0
+        },
+        {
+          "thresholdCents": 640000,
+          "rate": 0.1
+        },
+        {
+          "thresholdCents": 1832500,
+          "rate": 0.12
+        },
+        {
+          "thresholdCents": 5487500,
+          "rate": 0.22
+        },
+        {
+          "thresholdCents": 10975000,
+          "rate": 0.24
+        },
+        {
+          "thresholdCents": 20370000,
+          "rate": 0.32
+        },
+        {
+          "thresholdCents": 25692500,
+          "rate": 0.35
+        },
+        {
+          "thresholdCents": 63275000,
+          "rate": 0.37
+        }
+      ],
+      "head-of-household": [
+        {
+          "thresholdCents": 0,
+          "rate": 0
+        },
+        {
+          "thresholdCents": 1390000,
+          "rate": 0.1
+        },
+        {
+          "thresholdCents": 3090000,
+          "rate": 0.12
+        },
+        {
+          "thresholdCents": 7875000,
+          "rate": 0.22
+        },
+        {
+          "thresholdCents": 11725000,
+          "rate": 0.24
+        },
+        {
+          "thresholdCents": 21120000,
+          "rate": 0.32
+        },
+        {
+          "thresholdCents": 26440000,
+          "rate": 0.35
+        },
+        {
+          "thresholdCents": 64025000,
+          "rate": 0.37
+        }
+      ]
+    }
+  },
+  "FEDERAL_STANDARD_DEDUCTION": {
+    "2024": {
+      "single": 1460000,
+      "married-jointly": 2920000,
+      "married-separately": 1460000,
+      "head-of-household": 2190000
+    },
+    "2025": {
+      "single": 1500000,
+      "married-jointly": 3000000,
+      "married-separately": 1500000,
+      "head-of-household": 2250000
+    }
+  },
+  "PERIODS_PER_YEAR": {
+    "weekly": 52,
+    "biweekly": 26,
+    "semimonthly": 24,
+    "monthly": 12,
+    "annual": 1
+  },
+  "ADDITIONAL_MEDICARE_FILING_THRESHOLD_CENTS": {
+    "single": 20000000,
+    "married-jointly": 25000000,
+    "married-separately": 12500000,
+    "head-of-household": 20000000
+  }
+}

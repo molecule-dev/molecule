@@ -1,0 +1,19 @@
+{
+  "name": "molecule/api-resource-payment-method",
+  "description": "Saved payment-method resource with SetupIntent flow, per-user default selection, and provider detach.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "illuminate/database": "^13.0",
+    "molecule/api-bond": "^0.1",
+    "molecule/api-database": "^0.1",
+    "molecule/api-i18n": "^0.1",
+    "ramsey/uuid": "^4.7"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

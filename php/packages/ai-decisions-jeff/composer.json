@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-ai-decisions-jeff",
+  "description": "Jeff self-hosted AI decisions provider for molecule.dev",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "guzzlehttp/guzzle": "^8.0",
+    "molecule/api-ai-decisions": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

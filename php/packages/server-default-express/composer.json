@@ -1,0 +1,23 @@
+{
+  "name": "molecule/api-server-default-express",
+  "description": "Default Express server factory for molecule.dev APIs",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "illuminate/http": "^13.0",
+    "molecule/api-bond": "^0.1",
+    "molecule/api-error-tracking": "^0.1",
+    "molecule/api-logger": "^0.1",
+    "molecule/api-middleware-body-parser": "^0.1",
+    "molecule/api-middleware-cookie-parser": "^0.1",
+    "molecule/api-middleware-cors": "^0.1",
+    "molecule/api-secrets": "^0.1",
+    "symfony/http-foundation": "^7.3 || ^8.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

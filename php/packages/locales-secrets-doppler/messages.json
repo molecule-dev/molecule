@@ -1,0 +1,555 @@
+{
+  "af": {
+    "export": "af",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler-teken nie gekonfigureer nie. Stel DOPPLER_TOKEN of gee teken-opsie.",
+      "secrets.doppler.error.apiError": "Doppler API-fout: {{status}} {{error}}"
+    }
+  },
+  "am": {
+    "export": "am",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "የDoppler ተለዋጭ አልተዋቀረም። DOPPLER_TOKEN ያዘጋጁ ወይም ተለዋጭ አማራጭ ያስተላልፉ።",
+      "secrets.doppler.error.apiError": "Doppler API ስህተት: {{status}} {{error}}"
+    }
+  },
+  "ar": {
+    "export": "ar",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "لم يتم تكوين رمز Doppler. قم بتعيين DOPPLER_TOKEN أو تمرير خيار الرمز.",
+      "secrets.doppler.error.apiError": "خطأ في Doppler API: {{status}} {{error}}"
+    }
+  },
+  "az": {
+    "export": "az",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler tokeni konfiqurasiya edilməyib. DOPPLER_TOKEN təyin edin və ya token seçimi ötürün.",
+      "secrets.doppler.error.apiError": "Doppler API xətası: {{status}} {{error}}"
+    }
+  },
+  "be": {
+    "export": "be",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Токен Doppler не сканфігураваны. Усталюйце DOPPLER_TOKEN або перадайце параметр токена.",
+      "secrets.doppler.error.apiError": "Памылка Doppler API: {{status}} {{error}}"
+    }
+  },
+  "bg": {
+    "export": "bg",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler токенът не е конфигуриран. Задайте DOPPLER_TOKEN или предайте опция за токен.",
+      "secrets.doppler.error.apiError": "Грешка в Doppler API: {{status}} {{error}}"
+    }
+  },
+  "bn": {
+    "export": "bn",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler টোকেন কনফিগার করা হয়নি। DOPPLER_TOKEN সেট করুন বা টোকেন বিকল্প পাস করুন।",
+      "secrets.doppler.error.apiError": "Doppler API ত্রুটি: {{status}} {{error}}"
+    }
+  },
+  "bs": {
+    "export": "bs",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler token nije konfigurisan. Postavite DOPPLER_TOKEN ili proslijedite opciju tokena.",
+      "secrets.doppler.error.apiError": "Doppler API greška: {{status}} {{error}}"
+    }
+  },
+  "ca": {
+    "export": "ca",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Token de Doppler no configurat. Establiu DOPPLER_TOKEN o passeu l'opció de token.",
+      "secrets.doppler.error.apiError": "Error de l'API de Doppler: {{status}} {{error}}"
+    }
+  },
+  "cs": {
+    "export": "cs",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Token Doppler není nakonfigurován. Nastavte DOPPLER_TOKEN nebo předejte možnost tokenu.",
+      "secrets.doppler.error.apiError": "Chyba Doppler API: {{status}} {{error}}"
+    }
+  },
+  "cy": {
+    "export": "cy",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Nid yw tocyn Doppler wedi'i ffurfweddu. Gosodwch DOPPLER_TOKEN neu basiwch opsiwn tocyn.",
+      "secrets.doppler.error.apiError": "Gwall API Doppler: {{status}} {{error}}"
+    }
+  },
+  "da": {
+    "export": "da",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler-token ikke konfigureret. Indstil DOPPLER_TOKEN eller send token-indstilling.",
+      "secrets.doppler.error.apiError": "Doppler API-fejl: {{status}} {{error}}"
+    }
+  },
+  "de": {
+    "export": "de",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler-Token nicht konfiguriert. Setzen Sie DOPPLER_TOKEN oder übergeben Sie die Token-Option.",
+      "secrets.doppler.error.apiError": "Doppler API-Fehler: {{status}} {{error}}"
+    }
+  },
+  "el": {
+    "export": "el",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Το διακριτικό Doppler δεν έχει ρυθμιστεί. Ορίστε DOPPLER_TOKEN ή περάστε επιλογή διακριτικού.",
+      "secrets.doppler.error.apiError": "Σφάλμα API Doppler: {{status}} {{error}}"
+    }
+  },
+  "en": {
+    "export": "en",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler token not configured. Set DOPPLER_TOKEN or pass token option.",
+      "secrets.doppler.error.apiError": "Doppler API error: {{status}} {{error}}"
+    }
+  },
+  "es": {
+    "export": "es",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Token de Doppler no configurado. Establezca DOPPLER_TOKEN o pase la opción de token.",
+      "secrets.doppler.error.apiError": "Error de API de Doppler: {{status}} {{error}}"
+    }
+  },
+  "et": {
+    "export": "et",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler token pole konfigureeritud. Määrake DOPPLER_TOKEN või edastage tokeni valik.",
+      "secrets.doppler.error.apiError": "Doppler API viga: {{status}} {{error}}"
+    }
+  },
+  "eu": {
+    "export": "eu",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler tokena ez dago konfiguratuta. Ezarri DOPPLER_TOKEN edo pasa token aukera.",
+      "secrets.doppler.error.apiError": "Doppler API errorea: {{status}} {{error}}"
+    }
+  },
+  "fa": {
+    "export": "fa",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "توکن Doppler پیکربندی نشده است. DOPPLER_TOKEN را تنظیم کنید یا گزینه توکن را ارسال کنید.",
+      "secrets.doppler.error.apiError": "خطای API Doppler: {{status}} {{error}}"
+    }
+  },
+  "fi": {
+    "export": "fi",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler-tunnusta ei ole määritetty. Aseta DOPPLER_TOKEN tai välitä token-vaihtoehto.",
+      "secrets.doppler.error.apiError": "Doppler API -virhe: {{status}} {{error}}"
+    }
+  },
+  "fil": {
+    "export": "fil",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Hindi na-configure ang Doppler token. Itakda ang DOPPLER_TOKEN o ipasa ang token option.",
+      "secrets.doppler.error.apiError": "Error sa Doppler API: {{status}} {{error}}"
+    }
+  },
+  "fr": {
+    "export": "fr",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Jeton Doppler non configuré. Définissez DOPPLER_TOKEN ou passez l'option de jeton.",
+      "secrets.doppler.error.apiError": "Erreur de l'API Doppler : {{status}} {{error}}"
+    }
+  },
+  "ga": {
+    "export": "ga",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Comhartha Doppler gan chumrú. Socraigh DOPPLER_TOKEN nó pas rogha comhartha.",
+      "secrets.doppler.error.apiError": "Earráid API Doppler: {{status}} {{error}}"
+    }
+  },
+  "gl": {
+    "export": "gl",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Token de Doppler non configurado. Estableza DOPPLER_TOKEN ou pase a opción de token.",
+      "secrets.doppler.error.apiError": "Erro da API de Doppler: {{status}} {{error}}"
+    }
+  },
+  "gu": {
+    "export": "gu",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler ટોકન ગોઠવેલ નથી. DOPPLER_TOKEN સેટ કરો અથવા ટોકન વિકલ્પ પાસ કરો.",
+      "secrets.doppler.error.apiError": "Doppler API ભૂલ: {{status}} {{error}}"
+    }
+  },
+  "ha": {
+    "export": "ha",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Ba a saita alamar Doppler ba. Saita DOPPLER_TOKEN ko kuma wuce zabin alama.",
+      "secrets.doppler.error.apiError": "Kuskuren Doppler API: {{status}} {{error}}"
+    }
+  },
+  "he": {
+    "export": "he",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "אסימון Doppler לא מוגדר. הגדר DOPPLER_TOKEN או העבר אפשרות אסימון.",
+      "secrets.doppler.error.apiError": "שגיאת API של Doppler: {{status}} {{error}}"
+    }
+  },
+  "hi": {
+    "export": "hi",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler टोकन कॉन्फ़िगर नहीं किया गया है। DOPPLER_TOKEN सेट करें या टोकन विकल्प पास करें।",
+      "secrets.doppler.error.apiError": "Doppler API त्रुटि: {{status}} {{error}}"
+    }
+  },
+  "hr": {
+    "export": "hr",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler token nije konfiguriran. Postavite DOPPLER_TOKEN ili proslijedite opciju tokena.",
+      "secrets.doppler.error.apiError": "Doppler API greška: {{status}} {{error}}"
+    }
+  },
+  "hu": {
+    "export": "hu",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler token nincs konfigurálva. Állítsa be a DOPPLER_TOKEN-t vagy adja át a token opciót.",
+      "secrets.doppler.error.apiError": "Doppler API hiba: {{status}} {{error}}"
+    }
+  },
+  "hy": {
+    "export": "hy",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler նշանը կարգավորված չէ: Սահմանեք DOPPLER_TOKEN կամ փոխանցեք նշանի տարբերակ:",
+      "secrets.doppler.error.apiError": "Doppler API սխալ՝ {{status}} {{error}}"
+    }
+  },
+  "id": {
+    "export": "id",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Token Doppler tidak dikonfigurasi. Atur DOPPLER_TOKEN atau berikan opsi token.",
+      "secrets.doppler.error.apiError": "Kesalahan API Doppler: {{status}} {{error}}"
+    }
+  },
+  "ig": {
+    "export": "ig",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "A hazibeghị token Doppler. Tọọ DOPPLER_TOKEN ma ọ bụ nyefee nhọrọ token.",
+      "secrets.doppler.error.apiError": "Njehie Doppler API: {{status}} {{error}}"
+    }
+  },
+  "is": {
+    "export": "is",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler tákn ekki stillt. Stilltu DOPPLER_TOKEN eða sendu tákn valkost.",
+      "secrets.doppler.error.apiError": "Doppler API villa: {{status}} {{error}}"
+    }
+  },
+  "it": {
+    "export": "it",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Token Doppler non configurato. Imposta DOPPLER_TOKEN o passa l'opzione token.",
+      "secrets.doppler.error.apiError": "Errore API Doppler: {{status}} {{error}}"
+    }
+  },
+  "ja": {
+    "export": "ja",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Dopplerトークンが設定されていません。DOPPLER_TOKENを設定するか、トークンオプションを渡してください。",
+      "secrets.doppler.error.apiError": "Doppler APIエラー: {{status}} {{error}}"
+    }
+  },
+  "ka": {
+    "export": "ka",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler ტოკენი არ არის კონფიგურირებული. დააყენეთ DOPPLER_TOKEN ან გადასცეთ ტოკენის ოფცია.",
+      "secrets.doppler.error.apiError": "Doppler API შეცდომა: {{status}} {{error}}"
+    }
+  },
+  "kk": {
+    "export": "kk",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler токені конфигурацияланбаған. DOPPLER_TOKEN орнатыңыз немесе токен опциясын беріңіз.",
+      "secrets.doppler.error.apiError": "Doppler API қатесі: {{status}} {{error}}"
+    }
+  },
+  "km": {
+    "export": "km",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "និមិត្តសញ្ញា Doppler មិនត្រូវបានកំណត់រចនាសម្ព័ន្ធទេ។ កំណត់ DOPPLER_TOKEN ឬបញ្ជូនជម្រើសនិមិត្តសញ្ញា។",
+      "secrets.doppler.error.apiError": "កំហុស Doppler API: {{status}} {{error}}"
+    }
+  },
+  "kn": {
+    "export": "kn",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler ಟೋಕನ್ ಕಾನ್ಫಿಗರ್ ಮಾಡಲಾಗಿಲ್ಲ. DOPPLER_TOKEN ಅನ್ನು ಹೊಂದಿಸಿ ಅಥವಾ ಟೋಕನ್ ಆಯ್ಕೆಯನ್ನು ರವಾನಿಸಿ.",
+      "secrets.doppler.error.apiError": "Doppler API ದೋಷ: {{status}} {{error}}"
+    }
+  },
+  "ko": {
+    "export": "ko",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler 토큰이 구성되지 않았습니다. DOPPLER_TOKEN을 설정하거나 토큰 옵션을 전달하세요.",
+      "secrets.doppler.error.apiError": "Doppler API 오류: {{status}} {{error}}"
+    }
+  },
+  "ky": {
+    "export": "ky",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler токени конфигурацияланган эмес. DOPPLER_TOKEN коюңуз же токен опциясын өткөрүңүз.",
+      "secrets.doppler.error.apiError": "Doppler API катасы: {{status}} {{error}}"
+    }
+  },
+  "lo": {
+    "export": "lo",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "ໂທເຄນ Doppler ບໍ່ໄດ້ຖືກກຳນົດຄ່າ. ກຳນົດ DOPPLER_TOKEN ຫຼື ສົ່ງຕົວເລືອກໂທເຄນ.",
+      "secrets.doppler.error.apiError": "ຂໍ້ຜິດພາດ Doppler API: {{status}} {{error}}"
+    }
+  },
+  "lt": {
+    "export": "lt",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler prieigos raktas nesukonfigūruotas. Nustatykite DOPPLER_TOKEN arba perduokite prieigos rakto parinktį.",
+      "secrets.doppler.error.apiError": "Doppler API klaida: {{status}} {{error}}"
+    }
+  },
+  "lv": {
+    "export": "lv",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler marķieris nav konfigurēts. Iestatiet DOPPLER_TOKEN vai nododiet marķiera opciju.",
+      "secrets.doppler.error.apiError": "Doppler API kļūda: {{status}} {{error}}"
+    }
+  },
+  "mk": {
+    "export": "mk",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler токенот не е конфигуриран. Поставете DOPPLER_TOKEN или проследете опција за токен.",
+      "secrets.doppler.error.apiError": "Грешка на Doppler API: {{status}} {{error}}"
+    }
+  },
+  "ml": {
+    "export": "ml",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler ടോക്കൺ കോൺഫിഗർ ചെയ്തിട്ടില്ല. DOPPLER_TOKEN സജ്ജമാക്കുക അല്ലെങ്കിൽ ടോക്കൺ ഓപ്ഷൻ കൈമാറുക.",
+      "secrets.doppler.error.apiError": "Doppler API പിശക്: {{status}} {{error}}"
+    }
+  },
+  "mn": {
+    "export": "mn",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler токен тохируулаагүй байна. DOPPLER_TOKEN тохируулах эсвэл токен сонголтыг дамжуулна уу.",
+      "secrets.doppler.error.apiError": "Doppler API алдаа: {{status}} {{error}}"
+    }
+  },
+  "mr": {
+    "export": "mr",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler टोकन कॉन्फिगर केलेले नाही. DOPPLER_TOKEN सेट करा किंवा टोकन पर्याय पास करा.",
+      "secrets.doppler.error.apiError": "Doppler API त्रुटी: {{status}} {{error}}"
+    }
+  },
+  "ms": {
+    "export": "ms",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Token Doppler tidak dikonfigurasi. Tetapkan DOPPLER_TOKEN atau berikan pilihan token.",
+      "secrets.doppler.error.apiError": "Ralat API Doppler: {{status}} {{error}}"
+    }
+  },
+  "mt": {
+    "export": "mt",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "It-token ta' Doppler mhux ikkonfigurat. Issettja DOPPLER_TOKEN jew ghaddilha l-ghazla tat-token.",
+      "secrets.doppler.error.apiError": "Zball fl-API ta' Doppler: {{status}} {{error}}"
+    }
+  },
+  "my": {
+    "export": "my",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler တိုကင်ကို ပြင်ဆင်သတ်မှတ်ထားခြင်းမရှိပါ။ DOPPLER_TOKEN ကို သတ်မှတ်ပါ သို့မဟုတ် တိုကင် ရွေးချယ်မှုကို ပေးပို့ပါ။",
+      "secrets.doppler.error.apiError": "Doppler API အမှား: {{status}} {{error}}"
+    }
+  },
+  "nb": {
+    "export": "nb",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler-token ikke konfigurert. Angi DOPPLER_TOKEN eller send token-alternativ.",
+      "secrets.doppler.error.apiError": "Doppler API-feil: {{status}} {{error}}"
+    }
+  },
+  "ne": {
+    "export": "ne",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler टोकन कन्फिगर गरिएको छैन। DOPPLER_TOKEN सेट गर्नुहोस् वा टोकन विकल्प पास गर्नुहोस्।",
+      "secrets.doppler.error.apiError": "Doppler API त्रुटि: {{status}} {{error}}"
+    }
+  },
+  "nl": {
+    "export": "nl",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler-token niet geconfigureerd. Stel DOPPLER_TOKEN in of geef token-optie door.",
+      "secrets.doppler.error.apiError": "Doppler API-fout: {{status}} {{error}}"
+    }
+  },
+  "pa": {
+    "export": "pa",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler ਟੋਕਨ ਸੰਰਚਿਤ ਨਹੀਂ ਹੈ। DOPPLER_TOKEN ਸੈੱਟ ਕਰੋ ਜਾਂ ਟੋਕਨ ਵਿਕਲਪ ਪਾਸ ਕਰੋ।",
+      "secrets.doppler.error.apiError": "Doppler API ਗਲਤੀ: {{status}} {{error}}"
+    }
+  },
+  "pl": {
+    "export": "pl",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Token Doppler nie jest skonfigurowany. Ustaw DOPPLER_TOKEN lub przekaż opcję tokena.",
+      "secrets.doppler.error.apiError": "Błąd API Doppler: {{status}} {{error}}"
+    }
+  },
+  "pt": {
+    "export": "pt",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Token Doppler não configurado. Defina DOPPLER_TOKEN ou passe a opção de token.",
+      "secrets.doppler.error.apiError": "Erro da API Doppler: {{status}} {{error}}"
+    }
+  },
+  "ro": {
+    "export": "ro",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Token Doppler neconfigurat. Setați DOPPLER_TOKEN sau transmiteți opțiunea de token.",
+      "secrets.doppler.error.apiError": "Eroare API Doppler: {{status}} {{error}}"
+    }
+  },
+  "ru": {
+    "export": "ru",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Токен Doppler не настроен. Установите DOPPLER_TOKEN или передайте параметр токена.",
+      "secrets.doppler.error.apiError": "Ошибка API Doppler: {{status}} {{error}}"
+    }
+  },
+  "si": {
+    "export": "si",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler ටෝකනය වින්‍යාස කර නොමැත. DOPPLER_TOKEN සකසන්න හෝ ටෝකන් විකල්පය ලබා දෙන්න.",
+      "secrets.doppler.error.apiError": "Doppler API දෝෂය: {{status}} {{error}}"
+    }
+  },
+  "sk": {
+    "export": "sk",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Token Doppler nie je nakonfigurovaný. Nastavte DOPPLER_TOKEN alebo odovzdajte možnosť tokena.",
+      "secrets.doppler.error.apiError": "Chyba API Doppler: {{status}} {{error}}"
+    }
+  },
+  "sl": {
+    "export": "sl",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler žeton ni konfiguriran. Nastavite DOPPLER_TOKEN ali posredujte možnost žetona.",
+      "secrets.doppler.error.apiError": "Napaka API Doppler: {{status}} {{error}}"
+    }
+  },
+  "sq": {
+    "export": "sq",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Tokeni Doppler nuk është konfiguruar. Vendosni DOPPLER_TOKEN ose kaloni opsionin e tokenit.",
+      "secrets.doppler.error.apiError": "Gabim i API Doppler: {{status}} {{error}}"
+    }
+  },
+  "sr": {
+    "export": "sr",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler token nije konfigurisan. Postavite DOPPLER_TOKEN ili prosledite opciju tokena.",
+      "secrets.doppler.error.apiError": "Doppler API greška: {{status}} {{error}}"
+    }
+  },
+  "sv": {
+    "export": "sv",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler-token inte konfigurerad. Ange DOPPLER_TOKEN eller skicka tokenalternativ.",
+      "secrets.doppler.error.apiError": "Doppler API-fel: {{status}} {{error}}"
+    }
+  },
+  "sw": {
+    "export": "sw",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Tokeni ya Doppler haijasanidiwa. Weka DOPPLER_TOKEN au pita chaguo la tokeni.",
+      "secrets.doppler.error.apiError": "Hitilafu ya API ya Doppler: {{status}} {{error}}"
+    }
+  },
+  "ta": {
+    "export": "ta",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler டோக்கன் கட்டமைக்கப்படவில்லை. DOPPLER_TOKEN ஐ அமைக்கவும் அல்லது டோக்கன் விருப்பத்தை அனுப்பவும்.",
+      "secrets.doppler.error.apiError": "Doppler API பிழை: {{status}} {{error}}"
+    }
+  },
+  "te": {
+    "export": "te",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler టోకెన్ కాన్ఫిగర్ చేయలేదు. DOPPLER_TOKEN ని సెట్ చేయండి లేదా టోకెన్ ఆప్షన్‌ను పాస్ చేయండి.",
+      "secrets.doppler.error.apiError": "Doppler API లోపం: {{status}} {{error}}"
+    }
+  },
+  "th": {
+    "export": "th",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "โทเคน Doppler ยังไม่ได้กำหนดค่า ตั้งค่า DOPPLER_TOKEN หรือส่งตัวเลือกโทเคน",
+      "secrets.doppler.error.apiError": "ข้อผิดพลาด Doppler API: {{status}} {{error}}"
+    }
+  },
+  "tr": {
+    "export": "tr",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler token yapılandırılmamış. DOPPLER_TOKEN ayarlayın veya token seçeneğini geçirin.",
+      "secrets.doppler.error.apiError": "Doppler API hatası: {{status}} {{error}}"
+    }
+  },
+  "uk": {
+    "export": "uk",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Токен Doppler не налаштовано. Встановіть DOPPLER_TOKEN або передайте параметр токена.",
+      "secrets.doppler.error.apiError": "Помилка API Doppler: {{status}} {{error}}"
+    }
+  },
+  "ur": {
+    "export": "ur",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler ٹوکن ترتیب نہیں دیا گیا۔ DOPPLER_TOKEN سیٹ کریں یا ٹوکن آپشن پاس کریں۔",
+      "secrets.doppler.error.apiError": "Doppler API خرابی: {{status}} {{error}}"
+    }
+  },
+  "uz": {
+    "export": "uz",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler tokeni sozlanmagan. DOPPLER_TOKEN o'rnating yoki token variantini o'tkazing.",
+      "secrets.doppler.error.apiError": "Doppler API xatosi: {{status}} {{error}}"
+    }
+  },
+  "vi": {
+    "export": "vi",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Token Doppler chưa được cấu hình. Đặt DOPPLER_TOKEN hoặc chuyển tùy chọn token.",
+      "secrets.doppler.error.apiError": "Lỗi API Doppler: {{status}} {{error}}"
+    }
+  },
+  "yo": {
+    "export": "yo",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "A ko ṣètò àmì Doppler. Ṣètò DOPPLER_TOKEN tabi kọja aṣayan àmì.",
+      "secrets.doppler.error.apiError": "Aṣìṣe API Doppler: {{status}} {{error}}"
+    }
+  },
+  "zh": {
+    "export": "zh",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler 令牌未配置。请设置 DOPPLER_TOKEN 或传递令牌选项。",
+      "secrets.doppler.error.apiError": "Doppler API 错误：{{status}} {{error}}"
+    }
+  },
+  "zh-TW": {
+    "export": "zhTW",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Doppler 權杖未設定。請設定 DOPPLER_TOKEN 或傳遞權杖選項。",
+      "secrets.doppler.error.apiError": "Doppler API 錯誤：{{status}} {{error}}"
+    }
+  },
+  "zu": {
+    "export": "zu",
+    "messages": {
+      "secrets.doppler.error.tokenNotConfigured": "Ithokheni ye-Doppler ayilungiselelwe. Misa i-DOPPLER_TOKEN noma dlulisela inketho yethokheni.",
+      "secrets.doppler.error.apiError": "Iphutha le-API ye-Doppler: {{status}} {{error}}"
+    }
+  }
+}

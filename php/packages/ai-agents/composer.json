@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-ai-agents",
+  "description": "AI agents core interface — the swappable tool-calling agent contract (AIAgentsProvider + bond accessor); the default loop ships in @molecule/api-ai-agents-llm",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

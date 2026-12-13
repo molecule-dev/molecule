@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-middleware-validation",
+  "description": "Zod-based request validation middleware (body, params, query) with structured 400 error responses.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "illuminate/http": "^13.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

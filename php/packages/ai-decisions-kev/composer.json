@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-ai-decisions-kev",
+  "version": "0.1.0",
+  "description": "Kev AI decisions provider for Molecule PHP.",
+  "license": "Apache-2.0",
+  "type": "library",
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  },
+  "require": {
+    "php": "^8.4",
+    "guzzlehttp/guzzle": "^7.9 || ^8.0",
+    "molecule/api-ai-decisions": "^0.1"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-error-tracking-sentry",
+  "description": "Sentry error tracking provider for molecule.dev.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-error-tracking": "^0.1",
+    "sentry/sentry": "^4.40"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

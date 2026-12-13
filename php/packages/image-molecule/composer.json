@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-image-molecule",
+  "description": "molecule.dev hosted image transformation \u2014 resize/crop/rotate/optimize/convert billed to your molecule project",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-image": "^0.1",
+    "molecule/api-http": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

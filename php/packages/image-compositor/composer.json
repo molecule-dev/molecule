@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-image-compositor",
+  "description": "Pure-PHP layered RGBA image compositor with CSS colors, blend modes, gradients, masks, and HTTP handler.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1",
+    "ext-zlib": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

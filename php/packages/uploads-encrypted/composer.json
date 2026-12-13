@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-uploads-encrypted",
+  "description": "Encrypting upload provider for molecule.dev \u2014 encrypts every file before another upload provider stores it, decrypts on read.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-uploads": "^0.1",
+    "molecule/api-encryption": "^0.1",
+    "guzzlehttp/psr7": "^2.7 || ^3.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

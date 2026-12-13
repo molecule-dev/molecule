@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-audit-file",
+  "description": "File-based audit trail provider for molecule.dev \u2014 NDJSON storage with rotation",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-audit": "^0.1",
+    "ramsey/uuid": "^4.7"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

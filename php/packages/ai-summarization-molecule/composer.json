@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-ai-summarization-molecule",
+  "description": "molecule.dev hosted AI summarization — summaries with hard word caps enforced in code, billed to your molecule project",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai-summarization": "^0.1",
+    "molecule/api-http": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

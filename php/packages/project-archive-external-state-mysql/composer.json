@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-project-archive-external-state-mysql",
+  "description": "MySQL external-state capture for project archives — mysqldump (routines, triggers, events) out, mysql client back in; refuses truncated dumps; env-only credentials.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-project-archive": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

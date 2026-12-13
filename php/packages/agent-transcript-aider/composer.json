@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-agent-transcript-aider",
+  "description": "Reads Aider's chat history file (.aider.chat.history.md) into a normalized agent session",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-agent-transcript": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

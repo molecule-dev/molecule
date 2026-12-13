@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-ai-summarization-llm",
+  "description": "LLM-backed summarization for molecule.dev over the swappable ai chat bond: one-sentence TL;DRs with a word cap enforced in code (whole sentences, re-asks when long) and a hashed file cache",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai-summarization": "^0.1",
+    "molecule/api-ai": "^0.1",
+    "molecule/api-i18n": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

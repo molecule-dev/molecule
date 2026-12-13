@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-audio-render",
+  "description": "Queue-driven offline multi-track audio mixdown renderer (WAV/MP3/FLAC) with safe ffmpeg argv builder and HTTP routes.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1",
+    "molecule/api-queue": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

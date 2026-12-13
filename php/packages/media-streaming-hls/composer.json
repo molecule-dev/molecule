@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-media-streaming-hls",
+  "description": "HLS media streaming and M3U8 playlist provider for molecule.dev",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-media-streaming": "^0.1",
+    "symfony/process": "^7.0 || ^8.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

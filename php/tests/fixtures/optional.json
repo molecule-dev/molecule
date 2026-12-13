@@ -1,0 +1,12 @@
+{
+  "agent-run": ["AgentRun", "agent-runtime"],
+  "ai-embeddings": ["AIEmbeddings", "ai-embeddings"],
+  "ai-image-generation": ["AIImageGeneration", "ai-image-generation"],
+  "ai-speech": ["AISpeech", "ai-speech"],
+  "ai-translation": ["AITranslation", "ai-translation"],
+  "ai-vector-store": ["AIVectorStore", "ai-vector-store"],
+  "ai-video-generation": ["AIVideoGeneration", "ai-video-generation"],
+  "code-sandbox": ["CodeSandbox", "code-sandbox"],
+  "ocr": ["Ocr", "ocr"],
+  "web-search": ["WebSearch", "web-search"]
+}

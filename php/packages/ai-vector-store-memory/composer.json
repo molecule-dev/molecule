@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-ai-vector-store-memory",
+  "description": "In-memory vector store provider for molecule.dev — brute-force cosine similarity, zero external dependencies",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai-vector-store": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

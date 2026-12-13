@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-geolocation-mapbox",
+  "description": "Mapbox geolocation provider for molecule.dev",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-geolocation": "^0.1",
+    "guzzlehttp/guzzle": "^7.9 || ^8.0",
+    "ext-mbstring": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

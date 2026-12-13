@@ -1,0 +1,19 @@
+{
+  "name": "molecule/api-project-archive-object-storage",
+  "description": "Object-storage implementation of ProjectArchiveProvider for molecule.dev",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "ext-intl": "*",
+    "ext-zlib": "*",
+    "molecule/api-bond": "^0.1",
+    "molecule/api-project-archive": "^0.1",
+    "molecule/api-uploads": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

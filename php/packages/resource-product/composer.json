@@ -1,0 +1,19 @@
+{
+  "name": "molecule/api-resource-product",
+  "description": "Product catalog resource handlers with CRUD, soft-delete, and variant sub-resources",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1",
+    "laravel/framework": "^13.0",
+    "molecule/api-resource-user": "^0.1",
+    "molecule/api-slug": "^0.1",
+    "molecule/api-permissions": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

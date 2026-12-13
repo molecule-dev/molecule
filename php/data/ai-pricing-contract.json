@@ -1,0 +1,899 @@
+{
+  "model": {
+    "id": "php-pricing-fixture",
+    "provider": "anthropic",
+    "rejectsTemperature": true,
+    "label": "Claude Fable 5.1",
+    "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "supportsThinking": true,
+    "thinkingBudgetTokens": 16000,
+    "thinkingConfigurable": true,
+    "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"],
+    "defaultEffortLevel": "high",
+    "rejectsForcedToolChoice": true,
+    "supportsVision": true,
+    "supportsPromptCaching": true,
+    "supportsTools": true,
+    "webSearchToolType": "web_search_20260209",
+    "webSearchPricePer1k": 10,
+    "codeExecutionToolType": "code_execution_20260521",
+    "webFetchToolType": "web_fetch_20260209",
+    "inputPricePerMTok": 1,
+    "outputPricePerMTok": 2,
+    "cacheReadPricePerMTok": 0.1,
+    "cacheWritePricePerMTok": 1.5,
+    "knowledgeCutoff": "2026-06-01",
+    "regions": ["cn", "us"],
+    "regionPricing": {
+      "us": {
+        "inputPricePerMTok": 3,
+        "outputPricePerMTok": 4
+      }
+    },
+    "longContextPricing": {
+      "aboveInputTokens": 1100,
+      "inputPricePerMTok": 2,
+      "outputPricePerMTok": 4,
+      "cacheReadPricePerMTok": 0.2,
+      "cacheWritePricePerMTok": 3
+    },
+    "peakPricing": {
+      "windows": [
+        {
+          "startMinuteUtc": 1380,
+          "endMinuteUtc": 120,
+          "daysOfWeekUtc": [5]
+        }
+      ],
+      "multiplier": 2,
+      "excludedDatesUtc": ["2026-03-20"]
+    },
+    "scheduledPricing": {
+      "effectiveFrom": "2026-04-01T10:00:00Z",
+      "inputPricePerMTok": 0.5,
+      "outputPricePerMTok": 1,
+      "cacheReadPricePerMTok": 0.05,
+      "cacheWritePricePerMTok": 0.75,
+      "peakPricing": {
+        "windows": [],
+        "multiplier": 1
+      },
+      "longContextPricing": {
+        "aboveInputTokens": 1300,
+        "inputPricePerMTok": 1,
+        "outputPricePerMTok": 2,
+        "cacheReadPricePerMTok": 0.1,
+        "cacheWritePricePerMTok": 1.5
+      }
+    }
+  },
+  "pricing": [
+    {
+      "time": "2026-03-21T00:30:00Z",
+      "region": "cn",
+      "promptTokens": 1101,
+      "rates": {
+        "inputPricePerMTok": 2,
+        "outputPricePerMTok": 4,
+        "cacheReadPricePerMTok": 0.2,
+        "cacheWritePricePerMTok": 3
+      },
+      "multiplier": 1,
+      "projection": {
+        "id": "php-pricing-fixture",
+        "provider": "anthropic",
+        "rejectsTemperature": true,
+        "label": "Claude Fable 5.1",
+        "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "supportsThinking": true,
+        "thinkingBudgetTokens": 16000,
+        "thinkingConfigurable": true,
+        "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"],
+        "defaultEffortLevel": "high",
+        "rejectsForcedToolChoice": true,
+        "supportsVision": true,
+        "supportsPromptCaching": true,
+        "supportsTools": true,
+        "webSearchToolType": "web_search_20260209",
+        "webSearchPricePer1k": 10,
+        "codeExecutionToolType": "code_execution_20260521",
+        "webFetchToolType": "web_fetch_20260209",
+        "inputPricePerMTok": 1,
+        "outputPricePerMTok": 2,
+        "cacheReadPricePerMTok": 0.1,
+        "cacheWritePricePerMTok": 1.5,
+        "knowledgeCutoff": "2026-06-01",
+        "regions": ["cn", "us"],
+        "regionPricing": {
+          "us": {
+            "inputPricePerMTok": 3,
+            "outputPricePerMTok": 4
+          }
+        },
+        "longContextPricing": {
+          "aboveInputTokens": 1100,
+          "inputPricePerMTok": 2,
+          "outputPricePerMTok": 4,
+          "cacheReadPricePerMTok": 0.2,
+          "cacheWritePricePerMTok": 3
+        },
+        "peakPricing": {
+          "windows": [
+            {
+              "startMinuteUtc": 1380,
+              "endMinuteUtc": 120,
+              "daysOfWeekUtc": [5]
+            }
+          ],
+          "multiplier": 2,
+          "excludedDatesUtc": ["2026-03-20"]
+        }
+      }
+    },
+    {
+      "time": "2026-03-27T23:00:00Z",
+      "region": "cn",
+      "promptTokens": 1100,
+      "rates": {
+        "inputPricePerMTok": 1,
+        "outputPricePerMTok": 2,
+        "cacheReadPricePerMTok": 0.1,
+        "cacheWritePricePerMTok": 1.5
+      },
+      "multiplier": 2,
+      "projection": {
+        "id": "php-pricing-fixture",
+        "provider": "anthropic",
+        "rejectsTemperature": true,
+        "label": "Claude Fable 5.1",
+        "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "supportsThinking": true,
+        "thinkingBudgetTokens": 16000,
+        "thinkingConfigurable": true,
+        "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"],
+        "defaultEffortLevel": "high",
+        "rejectsForcedToolChoice": true,
+        "supportsVision": true,
+        "supportsPromptCaching": true,
+        "supportsTools": true,
+        "webSearchToolType": "web_search_20260209",
+        "webSearchPricePer1k": 10,
+        "codeExecutionToolType": "code_execution_20260521",
+        "webFetchToolType": "web_fetch_20260209",
+        "inputPricePerMTok": 1,
+        "outputPricePerMTok": 2,
+        "cacheReadPricePerMTok": 0.1,
+        "cacheWritePricePerMTok": 1.5,
+        "knowledgeCutoff": "2026-06-01",
+        "regions": ["cn", "us"],
+        "regionPricing": {
+          "us": {
+            "inputPricePerMTok": 3,
+            "outputPricePerMTok": 4
+          }
+        },
+        "longContextPricing": {
+          "aboveInputTokens": 1100,
+          "inputPricePerMTok": 2,
+          "outputPricePerMTok": 4,
+          "cacheReadPricePerMTok": 0.2,
+          "cacheWritePricePerMTok": 3
+        },
+        "peakPricing": {
+          "windows": [
+            {
+              "startMinuteUtc": 1380,
+              "endMinuteUtc": 120,
+              "daysOfWeekUtc": [5]
+            }
+          ],
+          "multiplier": 2,
+          "excludedDatesUtc": ["2026-03-20"]
+        }
+      }
+    },
+    {
+      "time": "2026-03-28T01:59:59Z",
+      "region": "cn",
+      "promptTokens": 1101,
+      "rates": {
+        "inputPricePerMTok": 2,
+        "outputPricePerMTok": 4,
+        "cacheReadPricePerMTok": 0.2,
+        "cacheWritePricePerMTok": 3
+      },
+      "multiplier": 2,
+      "projection": {
+        "id": "php-pricing-fixture",
+        "provider": "anthropic",
+        "rejectsTemperature": true,
+        "label": "Claude Fable 5.1",
+        "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "supportsThinking": true,
+        "thinkingBudgetTokens": 16000,
+        "thinkingConfigurable": true,
+        "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"],
+        "defaultEffortLevel": "high",
+        "rejectsForcedToolChoice": true,
+        "supportsVision": true,
+        "supportsPromptCaching": true,
+        "supportsTools": true,
+        "webSearchToolType": "web_search_20260209",
+        "webSearchPricePer1k": 10,
+        "codeExecutionToolType": "code_execution_20260521",
+        "webFetchToolType": "web_fetch_20260209",
+        "inputPricePerMTok": 1,
+        "outputPricePerMTok": 2,
+        "cacheReadPricePerMTok": 0.1,
+        "cacheWritePricePerMTok": 1.5,
+        "knowledgeCutoff": "2026-06-01",
+        "regions": ["cn", "us"],
+        "regionPricing": {
+          "us": {
+            "inputPricePerMTok": 3,
+            "outputPricePerMTok": 4
+          }
+        },
+        "longContextPricing": {
+          "aboveInputTokens": 1100,
+          "inputPricePerMTok": 2,
+          "outputPricePerMTok": 4,
+          "cacheReadPricePerMTok": 0.2,
+          "cacheWritePricePerMTok": 3
+        },
+        "peakPricing": {
+          "windows": [
+            {
+              "startMinuteUtc": 1380,
+              "endMinuteUtc": 120,
+              "daysOfWeekUtc": [5]
+            }
+          ],
+          "multiplier": 2,
+          "excludedDatesUtc": ["2026-03-20"]
+        }
+      }
+    },
+    {
+      "time": "2026-03-28T02:00:00Z",
+      "region": "cn",
+      "promptTokens": 1101,
+      "rates": {
+        "inputPricePerMTok": 2,
+        "outputPricePerMTok": 4,
+        "cacheReadPricePerMTok": 0.2,
+        "cacheWritePricePerMTok": 3
+      },
+      "multiplier": 1,
+      "projection": {
+        "id": "php-pricing-fixture",
+        "provider": "anthropic",
+        "rejectsTemperature": true,
+        "label": "Claude Fable 5.1",
+        "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "supportsThinking": true,
+        "thinkingBudgetTokens": 16000,
+        "thinkingConfigurable": true,
+        "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"],
+        "defaultEffortLevel": "high",
+        "rejectsForcedToolChoice": true,
+        "supportsVision": true,
+        "supportsPromptCaching": true,
+        "supportsTools": true,
+        "webSearchToolType": "web_search_20260209",
+        "webSearchPricePer1k": 10,
+        "codeExecutionToolType": "code_execution_20260521",
+        "webFetchToolType": "web_fetch_20260209",
+        "inputPricePerMTok": 1,
+        "outputPricePerMTok": 2,
+        "cacheReadPricePerMTok": 0.1,
+        "cacheWritePricePerMTok": 1.5,
+        "knowledgeCutoff": "2026-06-01",
+        "regions": ["cn", "us"],
+        "regionPricing": {
+          "us": {
+            "inputPricePerMTok": 3,
+            "outputPricePerMTok": 4
+          }
+        },
+        "longContextPricing": {
+          "aboveInputTokens": 1100,
+          "inputPricePerMTok": 2,
+          "outputPricePerMTok": 4,
+          "cacheReadPricePerMTok": 0.2,
+          "cacheWritePricePerMTok": 3
+        },
+        "peakPricing": {
+          "windows": [
+            {
+              "startMinuteUtc": 1380,
+              "endMinuteUtc": 120,
+              "daysOfWeekUtc": [5]
+            }
+          ],
+          "multiplier": 2,
+          "excludedDatesUtc": ["2026-03-20"]
+        }
+      }
+    },
+    {
+      "time": "2026-03-28T01:59:59Z",
+      "region": "us",
+      "promptTokens": 9999,
+      "rates": {
+        "inputPricePerMTok": 3,
+        "outputPricePerMTok": 4,
+        "cacheReadPricePerMTok": 3,
+        "cacheWritePricePerMTok": 3
+      },
+      "multiplier": 1,
+      "projection": {
+        "id": "php-pricing-fixture",
+        "provider": "anthropic",
+        "rejectsTemperature": true,
+        "label": "Claude Fable 5.1",
+        "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "supportsThinking": true,
+        "thinkingBudgetTokens": 16000,
+        "thinkingConfigurable": true,
+        "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"],
+        "defaultEffortLevel": "high",
+        "rejectsForcedToolChoice": true,
+        "supportsVision": true,
+        "supportsPromptCaching": true,
+        "supportsTools": true,
+        "webSearchToolType": "web_search_20260209",
+        "webSearchPricePer1k": 10,
+        "codeExecutionToolType": "code_execution_20260521",
+        "webFetchToolType": "web_fetch_20260209",
+        "inputPricePerMTok": 1,
+        "outputPricePerMTok": 2,
+        "cacheReadPricePerMTok": 0.1,
+        "cacheWritePricePerMTok": 1.5,
+        "knowledgeCutoff": "2026-06-01",
+        "regions": ["cn", "us"],
+        "regionPricing": {
+          "us": {
+            "inputPricePerMTok": 3,
+            "outputPricePerMTok": 4
+          }
+        },
+        "longContextPricing": {
+          "aboveInputTokens": 1100,
+          "inputPricePerMTok": 2,
+          "outputPricePerMTok": 4,
+          "cacheReadPricePerMTok": 0.2,
+          "cacheWritePricePerMTok": 3
+        },
+        "peakPricing": {
+          "windows": [
+            {
+              "startMinuteUtc": 1380,
+              "endMinuteUtc": 120,
+              "daysOfWeekUtc": [5]
+            }
+          ],
+          "multiplier": 2,
+          "excludedDatesUtc": ["2026-03-20"]
+        }
+      }
+    },
+    {
+      "time": "2026-04-01T09:59:59Z",
+      "region": "invalid",
+      "promptTokens": 1400,
+      "rates": {
+        "inputPricePerMTok": 2,
+        "outputPricePerMTok": 4,
+        "cacheReadPricePerMTok": 0.2,
+        "cacheWritePricePerMTok": 3
+      },
+      "multiplier": 1,
+      "projection": {
+        "id": "php-pricing-fixture",
+        "provider": "anthropic",
+        "rejectsTemperature": true,
+        "label": "Claude Fable 5.1",
+        "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "supportsThinking": true,
+        "thinkingBudgetTokens": 16000,
+        "thinkingConfigurable": true,
+        "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"],
+        "defaultEffortLevel": "high",
+        "rejectsForcedToolChoice": true,
+        "supportsVision": true,
+        "supportsPromptCaching": true,
+        "supportsTools": true,
+        "webSearchToolType": "web_search_20260209",
+        "webSearchPricePer1k": 10,
+        "codeExecutionToolType": "code_execution_20260521",
+        "webFetchToolType": "web_fetch_20260209",
+        "inputPricePerMTok": 1,
+        "outputPricePerMTok": 2,
+        "cacheReadPricePerMTok": 0.1,
+        "cacheWritePricePerMTok": 1.5,
+        "knowledgeCutoff": "2026-06-01",
+        "regions": ["cn", "us"],
+        "regionPricing": {
+          "us": {
+            "inputPricePerMTok": 3,
+            "outputPricePerMTok": 4
+          }
+        },
+        "longContextPricing": {
+          "aboveInputTokens": 1100,
+          "inputPricePerMTok": 2,
+          "outputPricePerMTok": 4,
+          "cacheReadPricePerMTok": 0.2,
+          "cacheWritePricePerMTok": 3
+        },
+        "peakPricing": {
+          "windows": [
+            {
+              "startMinuteUtc": 1380,
+              "endMinuteUtc": 120,
+              "daysOfWeekUtc": [5]
+            }
+          ],
+          "multiplier": 2,
+          "excludedDatesUtc": ["2026-03-20"]
+        }
+      }
+    },
+    {
+      "time": "2026-04-01T10:00:00Z",
+      "region": "cn",
+      "promptTokens": 1200,
+      "rates": {
+        "inputPricePerMTok": 0.5,
+        "outputPricePerMTok": 1,
+        "cacheReadPricePerMTok": 0.05,
+        "cacheWritePricePerMTok": 0.75
+      },
+      "multiplier": 1,
+      "projection": {
+        "id": "php-pricing-fixture",
+        "provider": "anthropic",
+        "rejectsTemperature": true,
+        "label": "Claude Fable 5.1",
+        "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "supportsThinking": true,
+        "thinkingBudgetTokens": 16000,
+        "thinkingConfigurable": true,
+        "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"],
+        "defaultEffortLevel": "high",
+        "rejectsForcedToolChoice": true,
+        "supportsVision": true,
+        "supportsPromptCaching": true,
+        "supportsTools": true,
+        "webSearchToolType": "web_search_20260209",
+        "webSearchPricePer1k": 10,
+        "codeExecutionToolType": "code_execution_20260521",
+        "webFetchToolType": "web_fetch_20260209",
+        "inputPricePerMTok": 0.5,
+        "outputPricePerMTok": 1,
+        "cacheReadPricePerMTok": 0.05,
+        "cacheWritePricePerMTok": 0.75,
+        "knowledgeCutoff": "2026-06-01",
+        "regions": ["cn", "us"],
+        "regionPricing": {
+          "us": {
+            "inputPricePerMTok": 3,
+            "outputPricePerMTok": 4
+          }
+        },
+        "longContextPricing": {
+          "aboveInputTokens": 1300,
+          "inputPricePerMTok": 1,
+          "outputPricePerMTok": 2,
+          "cacheReadPricePerMTok": 0.1,
+          "cacheWritePricePerMTok": 1.5
+        },
+        "peakPricing": {
+          "windows": [],
+          "multiplier": 1
+        }
+      }
+    },
+    {
+      "time": "2026-04-01T10:00:00Z",
+      "region": "cn",
+      "promptTokens": 1400,
+      "rates": {
+        "inputPricePerMTok": 1,
+        "outputPricePerMTok": 2,
+        "cacheReadPricePerMTok": 0.1,
+        "cacheWritePricePerMTok": 1.5
+      },
+      "multiplier": 1,
+      "projection": {
+        "id": "php-pricing-fixture",
+        "provider": "anthropic",
+        "rejectsTemperature": true,
+        "label": "Claude Fable 5.1",
+        "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "supportsThinking": true,
+        "thinkingBudgetTokens": 16000,
+        "thinkingConfigurable": true,
+        "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"],
+        "defaultEffortLevel": "high",
+        "rejectsForcedToolChoice": true,
+        "supportsVision": true,
+        "supportsPromptCaching": true,
+        "supportsTools": true,
+        "webSearchToolType": "web_search_20260209",
+        "webSearchPricePer1k": 10,
+        "codeExecutionToolType": "code_execution_20260521",
+        "webFetchToolType": "web_fetch_20260209",
+        "inputPricePerMTok": 0.5,
+        "outputPricePerMTok": 1,
+        "cacheReadPricePerMTok": 0.05,
+        "cacheWritePricePerMTok": 0.75,
+        "knowledgeCutoff": "2026-06-01",
+        "regions": ["cn", "us"],
+        "regionPricing": {
+          "us": {
+            "inputPricePerMTok": 3,
+            "outputPricePerMTok": 4
+          }
+        },
+        "longContextPricing": {
+          "aboveInputTokens": 1300,
+          "inputPricePerMTok": 1,
+          "outputPricePerMTok": 2,
+          "cacheReadPricePerMTok": 0.1,
+          "cacheWritePricePerMTok": 1.5
+        },
+        "peakPricing": {
+          "windows": [],
+          "multiplier": 1
+        }
+      }
+    },
+    {
+      "time": "2026-04-01T10:00:00Z",
+      "region": "us",
+      "promptTokens": 1400,
+      "rates": {
+        "inputPricePerMTok": 3,
+        "outputPricePerMTok": 4,
+        "cacheReadPricePerMTok": 3,
+        "cacheWritePricePerMTok": 3
+      },
+      "multiplier": 1,
+      "projection": {
+        "id": "php-pricing-fixture",
+        "provider": "anthropic",
+        "rejectsTemperature": true,
+        "label": "Claude Fable 5.1",
+        "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "supportsThinking": true,
+        "thinkingBudgetTokens": 16000,
+        "thinkingConfigurable": true,
+        "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"],
+        "defaultEffortLevel": "high",
+        "rejectsForcedToolChoice": true,
+        "supportsVision": true,
+        "supportsPromptCaching": true,
+        "supportsTools": true,
+        "webSearchToolType": "web_search_20260209",
+        "webSearchPricePer1k": 10,
+        "codeExecutionToolType": "code_execution_20260521",
+        "webFetchToolType": "web_fetch_20260209",
+        "inputPricePerMTok": 0.5,
+        "outputPricePerMTok": 1,
+        "cacheReadPricePerMTok": 0.05,
+        "cacheWritePricePerMTok": 0.75,
+        "knowledgeCutoff": "2026-06-01",
+        "regions": ["cn", "us"],
+        "regionPricing": {
+          "us": {
+            "inputPricePerMTok": 3,
+            "outputPricePerMTok": 4
+          }
+        },
+        "longContextPricing": {
+          "aboveInputTokens": 1300,
+          "inputPricePerMTok": 1,
+          "outputPricePerMTok": 2,
+          "cacheReadPricePerMTok": 0.1,
+          "cacheWritePricePerMTok": 1.5
+        },
+        "peakPricing": {
+          "windows": [],
+          "multiplier": 1
+        }
+      }
+    }
+  ],
+  "successors": [
+    {
+      "id": "claude-fable-5-1",
+      "replacement": "claude-fable-5-1"
+    },
+    {
+      "id": "claude-fable-5",
+      "replacement": "claude-fable-5-1"
+    },
+    {
+      "id": "claude-opus-5-5",
+      "replacement": "claude-opus-5-5"
+    },
+    {
+      "id": "claude-opus-5",
+      "replacement": "claude-opus-5-5"
+    },
+    {
+      "id": "claude-opus-4-8",
+      "replacement": "claude-opus-5-5"
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "replacement": "claude-sonnet-5-5"
+    },
+    {
+      "id": "claude-sonnet-5",
+      "replacement": "claude-sonnet-5-5"
+    },
+    {
+      "id": "claude-opus-4-7",
+      "replacement": "claude-opus-5-5"
+    },
+    {
+      "id": "claude-opus-4-6",
+      "replacement": "claude-opus-5-5"
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "replacement": "claude-sonnet-5-5"
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "replacement": "claude-haiku-5-5"
+    },
+    {
+      "id": "claude-haiku-4-5-20251001",
+      "replacement": "claude-haiku-5-5"
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "replacement": "gpt-6.3-astra"
+    },
+    {
+      "id": "gpt-6.2-astra",
+      "replacement": "gpt-6.3-astra"
+    },
+    {
+      "id": "gpt-6-astra",
+      "replacement": "gpt-6.3-astra"
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "replacement": "gpt-6.2-sol"
+    },
+    {
+      "id": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol"
+    },
+    {
+      "id": "gpt-6.1-terra",
+      "replacement": "gpt-6.1-terra"
+    },
+    {
+      "id": "gpt-6-sol",
+      "replacement": "gpt-6.2-sol"
+    },
+    {
+      "id": "gpt-6-luna",
+      "replacement": "gpt-6-luna"
+    },
+    {
+      "id": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol"
+    },
+    {
+      "id": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra"
+    },
+    {
+      "id": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna"
+    },
+    {
+      "id": "gpt-5.5",
+      "replacement": "gpt-6.2-sol"
+    },
+    {
+      "id": "gpt-5.4",
+      "replacement": "gpt-6.2-sol"
+    },
+    {
+      "id": "gpt-5.4-mini",
+      "replacement": "gpt-6-luna"
+    },
+    {
+      "id": "gemini-4-neon",
+      "replacement": "gemini-4-neon"
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "replacement": "gemini-4-hydrogen"
+    },
+    {
+      "id": "gemini-4-argon",
+      "replacement": "gemini-4-argon"
+    },
+    {
+      "id": "gemini-3.8-flash",
+      "replacement": "gemini-4-hydrogen"
+    },
+    {
+      "id": "gemini-3.7-flash",
+      "replacement": "gemini-4-hydrogen"
+    },
+    {
+      "id": "gemini-3.6-flash",
+      "replacement": "gemini-4-hydrogen"
+    },
+    {
+      "id": "gemini-3.5-flash",
+      "replacement": "gemini-4-hydrogen"
+    },
+    {
+      "id": "gemini-3.1-pro-preview",
+      "replacement": "gemini-3.1-pro-preview"
+    },
+    {
+      "id": "grok-4.7",
+      "replacement": "grok-4.7"
+    },
+    {
+      "id": "grok-4.6",
+      "replacement": "grok-4.7"
+    },
+    {
+      "id": "grok-4.5",
+      "replacement": "grok-4.7"
+    },
+    {
+      "id": "grok-4.3",
+      "replacement": "grok-4.7"
+    },
+    {
+      "id": "grok-build-0.1",
+      "replacement": null
+    },
+    {
+      "id": "grok-4.20-multi-agent-beta-0309",
+      "replacement": null
+    },
+    {
+      "id": "grok-code-fast-1",
+      "replacement": null
+    },
+    {
+      "id": "deepseek-v4-pro",
+      "replacement": "deepseek-v4-pro"
+    },
+    {
+      "id": "deepseek-v4-flash",
+      "replacement": "deepseek-v4-flash"
+    },
+    {
+      "id": "deepseek-flash",
+      "replacement": "deepseek-flash"
+    },
+    {
+      "id": "deepseek-v4-flash-vision-exp",
+      "replacement": "deepseek-v4-flash-vision-exp"
+    },
+    {
+      "id": "kimi-k3.1-pro",
+      "replacement": "kimi-k3.1-pro"
+    },
+    {
+      "id": "kimi-k3.1-pro-highspeed",
+      "replacement": "kimi-k3.1-pro-highspeed"
+    },
+    {
+      "id": "kimi-k3",
+      "replacement": "kimi-k3.1-pro"
+    },
+    {
+      "id": "kimi-k2.7-code",
+      "replacement": "kimi-k2.7-code"
+    },
+    {
+      "id": "kimi-k2.6",
+      "replacement": "kimi-k3.1-pro"
+    },
+    {
+      "id": "kimi-k2.5",
+      "replacement": "kimi-k3.1-pro"
+    },
+    {
+      "id": "minimax-m4",
+      "replacement": "minimax-m4"
+    },
+    {
+      "id": "minimax-m3.1-flash",
+      "replacement": "minimax-m3.1-flash"
+    },
+    {
+      "id": "minimax-m3",
+      "replacement": "minimax-m4"
+    },
+    {
+      "id": "minimax-m2.7",
+      "replacement": "minimax-m3.1-flash"
+    },
+    {
+      "id": "minimax-m2.5",
+      "replacement": "minimax-m3.1-flash"
+    },
+    {
+      "id": "qwen4-max",
+      "replacement": "qwen4-max"
+    },
+    {
+      "id": "qwen3.8-max",
+      "replacement": "qwen4-max"
+    },
+    {
+      "id": "qwen3.8-flash",
+      "replacement": "qwen3.8-flash"
+    },
+    {
+      "id": "qwen3.7-max",
+      "replacement": "qwen4-max"
+    },
+    {
+      "id": "qwen3-coder-plus",
+      "replacement": "qwen3-coder-plus"
+    },
+    {
+      "id": "glm-5.4",
+      "replacement": "glm-5.4"
+    },
+    {
+      "id": "glm-5.3",
+      "replacement": "glm-5.4"
+    },
+    {
+      "id": "glm-5.3-flashx",
+      "replacement": "glm-5.3-flashx"
+    },
+    {
+      "id": "glm-5.3-flash",
+      "replacement": "glm-5.3-flash"
+    },
+    {
+      "id": "glm-5.2",
+      "replacement": "glm-5.4"
+    },
+    {
+      "id": "glm-5",
+      "replacement": "glm-5.4"
+    }
+  ]
+}
