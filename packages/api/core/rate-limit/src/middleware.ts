@@ -19,7 +19,10 @@ const logger = getLogger()
 /** Express-compatible request object (minimal shape). */
 export interface RateLimitRequest {
   ip?: string
-  [key: string]: unknown
+  method?: string
+  path?: string
+  url?: string
+  body?: unknown
 }
 
 /** Express-compatible response object (minimal shape). */

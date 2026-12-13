@@ -4,7 +4,7 @@
 
 ### Minor Changes
 
-- Add atomic multi-bucket `reserveBuckets()` helper and customizable `key`, `buckets`, `buildError`, and `failOpen` middleware options.
+- Add atomic multi-bucket `reserveBuckets()` helper and customizable `key`, `buckets`, `buildError`, and `failOpen` middleware options while keeping `RateLimitRequest` directly assignable from Express 5 `Request`.
 
 ## 1.1.1
 
