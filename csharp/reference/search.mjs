@@ -92,7 +92,7 @@ const schema = {
   },
   searchableFields: ['title'],
   filterableFields: ['group', 'price', 'active'],
-  sortableFields: ['price', 'createdAt'],
+  sortableFields: ['price', 'createdAt', 'location'],
 }
 const docs = [
   {

@@ -182,7 +182,7 @@ public sealed class Tesseract(TesseractOptions? options = null) : IOcr, IAsyncDi
       };
       start.Environment.Clear();
       start.Environment["OMP_THREAD_LIMIT"] = "1";
-      foreach (var arg in new[] { imagePath, outBase, "--oem", "1", "-l", language, "-c", "tessedit_create_txt=1", "-c", "tessedit_create_tsv=1", "-c", "page_separator=" })
+      foreach (var arg in new[] { imagePath, outBase, "--oem", "1", "--psm", "6", "-l", language, "-c", "tessedit_create_txt=1", "-c", "tessedit_create_tsv=1", "-c", "page_separator=" })
         start.ArgumentList.Add(arg);
       if (tessdataDir is not null)
       {
