@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-proxy-agent",
+  "description": "CONNECT-capable HTTP/HTTPS proxy resolver and memoized agent config from standard proxy environment variables (HTTPS_PROXY, HTTP_PROXY, ALL_PROXY, NO_PROXY).",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "guzzlehttp/guzzle": "^7.9 || ^8.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

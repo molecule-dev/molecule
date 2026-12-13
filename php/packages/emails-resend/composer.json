@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-emails-resend",
+  "description": "Resend transactional email provider",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-emails": "^0.1",
+    "ext-mbstring": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

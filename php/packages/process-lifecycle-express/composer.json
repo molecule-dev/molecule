@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-process-lifecycle-express",
+  "description": "Express/HTTP provider for @molecule/api-process-lifecycle — /health/live, /health/ready, request drain, and SIGTERM/SIGINT graceful shutdown",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "laravel/framework": "^13.0",
+    "molecule/api-bond": "^0.1",
+    "molecule/api-process-lifecycle": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

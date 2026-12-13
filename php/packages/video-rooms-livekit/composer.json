@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-video-rooms-livekit",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "firebase/php-jwt": "^7.0",
+    "guzzlehttp/guzzle": "^7.9 || ^8.0",
+    "molecule/api-video-rooms": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\Providers\\": "src/Providers/"
+    }
+  }
+}

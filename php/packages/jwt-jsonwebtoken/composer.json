@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-jwt-jsonwebtoken",
+  "description": "JWT provider using jsonwebtoken for molecule.dev",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-jwt": "^0.1",
+    "phpseclib/phpseclib": "^4.0.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-agent-transcript-claude-code",
+  "description": "Reads Claude Code sessions — the /export text and the session .jsonl — into a normalized agent session",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "ext-mbstring": "*",
+    "molecule/api-agent-transcript": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

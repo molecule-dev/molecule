@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-ai-translation-amazon",
+  "description": "Amazon Translate provider for molecule.dev — text translation via AWS Translate",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai-translation": "^0.1",
+    "aws/aws-sdk-php": "^3.350"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

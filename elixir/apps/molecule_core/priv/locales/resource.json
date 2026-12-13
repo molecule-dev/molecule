@@ -1,0 +1,1108 @@
+{
+  "af": {
+    "export": "af",
+    "messages": {
+      "resource.error.unknownError": "Onbekende fout.",
+      "resource.error.unableToCreate": "Kan nie {{name}} skep nie.",
+      "resource.error.unableToUpdate": "Kan nie {{name}} opdateer nie.",
+      "resource.error.unableToDelete": "Kan nie {{name}} verwyder nie.",
+      "resource.error.notFound": "Nie gevind nie.",
+      "resource.error.badRequest": "Ongeldige versoek.",
+      "resource.error.invalidPageParent": "Ongeldige ouerbladsy vir die wiki",
+      "resource.error.pageSlugConflict": "’n Bladsy gebruik reeds hierdie slug",
+      "resource.error.unauthorized": "Ongemagtig."
+    }
+  },
+  "am": {
+    "export": "am",
+    "messages": {
+      "resource.error.unknownError": "ያልታወቀ ስህተት።",
+      "resource.error.unableToCreate": "{{name}}ን መፍጠር አልተቻለም።",
+      "resource.error.unableToUpdate": "{{name}}ን ማዘመን አልተቻለም።",
+      "resource.error.unableToDelete": "{{name}}ን መሰረዝ አልተቻለም።",
+      "resource.error.notFound": "አልተገኘም።",
+      "resource.error.badRequest": "ልክ ያልሆነ ጥያቄ።",
+      "resource.error.invalidPageParent": "የዊኪ ወላጅ ገጽ ልክ አይደለም",
+      "resource.error.pageSlugConflict": "አንድ ገጽ ይህን የዩአርኤል መለያ አስቀድሞ ይጠቀማል",
+      "resource.error.unauthorized": "ያልተፈቀደ።"
+    }
+  },
+  "ar": {
+    "export": "ar",
+    "messages": {
+      "resource.error.unknownError": "خطأ غير معروف.",
+      "resource.error.unableToCreate": "تعذر إنشاء {{name}}.",
+      "resource.error.unableToUpdate": "تعذر تحديث {{name}}.",
+      "resource.error.unableToDelete": "تعذر حذف {{name}}.",
+      "resource.error.notFound": "غير موجود.",
+      "resource.error.badRequest": "طلب غير صالح.",
+      "resource.error.invalidPageParent": "الصفحة الأصل في الويكي غير صالحة",
+      "resource.error.pageSlugConflict": "تستخدم إحدى الصفحات معرّف الرابط هذا بالفعل",
+      "resource.error.unauthorized": "غير مصرح."
+    }
+  },
+  "az": {
+    "export": "az",
+    "messages": {
+      "resource.error.unknownError": "Naməlum xəta.",
+      "resource.error.unableToCreate": "{{name}} yaradıla bilmədi.",
+      "resource.error.unableToUpdate": "{{name}} yenilənə bilmədi.",
+      "resource.error.unableToDelete": "{{name}} silinə bilmədi.",
+      "resource.error.notFound": "Tapılmadı.",
+      "resource.error.badRequest": "Yanlış sorğu.",
+      "resource.error.invalidPageParent": "Vikinin ana səhifəsi etibarsızdır",
+      "resource.error.pageSlugConflict": "Bir səhifə artıq bu URL identifikatorundan istifadə edir",
+      "resource.error.unauthorized": "İcazəsiz."
+    }
+  },
+  "be": {
+    "export": "be",
+    "messages": {
+      "resource.error.unknownError": "Невядомая памылка.",
+      "resource.error.unableToCreate": "Не ўдалося стварыць {{name}}.",
+      "resource.error.unableToUpdate": "Не ўдалося абнавіць {{name}}.",
+      "resource.error.unableToDelete": "Не ўдалося выдаліць {{name}}.",
+      "resource.error.notFound": "Не знойдзена.",
+      "resource.error.badRequest": "Няправільны запыт.",
+      "resource.error.invalidPageParent": "Несапраўдная бацькоўская старонка вікі",
+      "resource.error.pageSlugConflict": "Старонка ўжо выкарыстоўвае гэты URL-ідэнтыфікатар",
+      "resource.error.unauthorized": "Неаўтарызавана."
+    }
+  },
+  "bg": {
+    "export": "bg",
+    "messages": {
+      "resource.error.unknownError": "Неизвестна грешка.",
+      "resource.error.unableToCreate": "Не може да се създаде {{name}}.",
+      "resource.error.unableToUpdate": "Не може да се актуализира {{name}}.",
+      "resource.error.unableToDelete": "Не може да се изтрие {{name}}.",
+      "resource.error.notFound": "Не е намерено.",
+      "resource.error.badRequest": "Невалидна заявка.",
+      "resource.error.invalidPageParent": "Невалидна родителска страница в уикито",
+      "resource.error.pageSlugConflict": "Страница вече използва този идентификатор за URL адрес",
+      "resource.error.unauthorized": "Неоторизиран."
+    }
+  },
+  "bn": {
+    "export": "bn",
+    "messages": {
+      "resource.error.unknownError": "অজানা ত্রুটি।",
+      "resource.error.unableToCreate": "{{name}} তৈরি করতে অক্ষম।",
+      "resource.error.unableToUpdate": "{{name}} আপডেট করতে অক্ষম।",
+      "resource.error.unableToDelete": "{{name}} মুছতে অক্ষম।",
+      "resource.error.notFound": "পাওয়া যায়নি।",
+      "resource.error.badRequest": "অবৈধ অনুরোধ।",
+      "resource.error.invalidPageParent": "উইকির মূল পাতাটি বৈধ নয়",
+      "resource.error.pageSlugConflict": "একটি পাতা ইতিমধ্যে এই URL শনাক্তকারীটি ব্যবহার করছে",
+      "resource.error.unauthorized": "অননুমোদিত।"
+    }
+  },
+  "bs": {
+    "export": "bs",
+    "messages": {
+      "resource.error.unknownError": "Nepoznata greška.",
+      "resource.error.unableToCreate": "Nije moguće kreirati {{name}}.",
+      "resource.error.unableToUpdate": "Nije moguće ažurirati {{name}}.",
+      "resource.error.unableToDelete": "Nije moguće obrisati {{name}}.",
+      "resource.error.notFound": "Nije pronađeno.",
+      "resource.error.badRequest": "Nevažeći zahtjev.",
+      "resource.error.invalidPageParent": "Nevažeća nadređena wiki stranica",
+      "resource.error.pageSlugConflict": "Jedna stranica već koristi ovaj URL identifikator",
+      "resource.error.unauthorized": "Neovlašteno."
+    }
+  },
+  "ca": {
+    "export": "ca",
+    "messages": {
+      "resource.error.unknownError": "Error desconegut.",
+      "resource.error.unableToCreate": "No s'ha pogut crear {{name}}.",
+      "resource.error.unableToUpdate": "No s'ha pogut actualitzar {{name}}.",
+      "resource.error.unableToDelete": "No s'ha pogut eliminar {{name}}.",
+      "resource.error.notFound": "No trobat.",
+      "resource.error.badRequest": "Sol·licitud incorrecta.",
+      "resource.error.invalidPageParent": "La pàgina superior del wiki no és vàlida",
+      "resource.error.pageSlugConflict": "Ja hi ha una pàgina que fa servir aquest identificador d’URL",
+      "resource.error.unauthorized": "No autoritzat."
+    }
+  },
+  "cs": {
+    "export": "cs",
+    "messages": {
+      "resource.error.unknownError": "Neznámá chyba.",
+      "resource.error.unableToCreate": "Nelze vytvořit {{name}}.",
+      "resource.error.unableToUpdate": "Nelze aktualizovat {{name}}.",
+      "resource.error.unableToDelete": "Nelze smazat {{name}}.",
+      "resource.error.notFound": "Nenalezeno.",
+      "resource.error.badRequest": "Chybný požadavek.",
+      "resource.error.invalidPageParent": "Neplatná nadřazená stránka wiki",
+      "resource.error.pageSlugConflict": "Tento identifikátor URL už používá jiná stránka",
+      "resource.error.unauthorized": "Neautorizováno."
+    }
+  },
+  "cy": {
+    "export": "cy",
+    "messages": {
+      "resource.error.unknownError": "Gwall anhysbys.",
+      "resource.error.unableToCreate": "Methu creu {{name}}.",
+      "resource.error.unableToUpdate": "Methu diweddaru {{name}}.",
+      "resource.error.unableToDelete": "Methu dileu {{name}}.",
+      "resource.error.notFound": "Heb ei ganfod.",
+      "resource.error.badRequest": "Cais gwael.",
+      "resource.error.invalidPageParent": "Tudalen riant wici annilys",
+      "resource.error.pageSlugConflict": "Mae tudalen eisoes yn defnyddio’r dynodwr URL hwn",
+      "resource.error.unauthorized": "Heb awdurdod."
+    }
+  },
+  "da": {
+    "export": "da",
+    "messages": {
+      "resource.error.unknownError": "Ukendt fejl.",
+      "resource.error.unableToCreate": "Kan ikke oprette {{name}}.",
+      "resource.error.unableToUpdate": "Kan ikke opdatere {{name}}.",
+      "resource.error.unableToDelete": "Kan ikke slette {{name}}.",
+      "resource.error.notFound": "Ikke fundet.",
+      "resource.error.badRequest": "Ugyldig forespørgsel.",
+      "resource.error.invalidPageParent": "Ugyldig overordnet wikiside",
+      "resource.error.pageSlugConflict": "En side bruger allerede dette URL-id",
+      "resource.error.unauthorized": "Uautoriseret."
+    }
+  },
+  "de": {
+    "export": "de",
+    "messages": {
+      "resource.error.unknownError": "Unbekannter Fehler.",
+      "resource.error.unableToCreate": "{{name}} konnte nicht erstellt werden.",
+      "resource.error.unableToUpdate": "{{name}} konnte nicht aktualisiert werden.",
+      "resource.error.unableToDelete": "{{name}} konnte nicht gelöscht werden.",
+      "resource.error.notFound": "Nicht gefunden.",
+      "resource.error.badRequest": "Ungültige Anfrage.",
+      "resource.error.invalidPageParent": "Ungültige übergeordnete Wiki-Seite",
+      "resource.error.pageSlugConflict": "Eine Seite verwendet bereits diese URL-Kennung",
+      "resource.error.unauthorized": "Nicht autorisiert."
+    }
+  },
+  "el": {
+    "export": "el",
+    "messages": {
+      "resource.error.unknownError": "Άγνωστο σφάλμα.",
+      "resource.error.unableToCreate": "Αδυναμία δημιουργίας {{name}}.",
+      "resource.error.unableToUpdate": "Αδυναμία ενημέρωσης {{name}}.",
+      "resource.error.unableToDelete": "Αδυναμία διαγραφής {{name}}.",
+      "resource.error.notFound": "Δεν βρέθηκε.",
+      "resource.error.badRequest": "Κακό αίτημα.",
+      "resource.error.invalidPageParent": "Μη έγκυρη γονική σελίδα του wiki",
+      "resource.error.pageSlugConflict": "Μια σελίδα χρησιμοποιεί ήδη αυτό το αναγνωριστικό URL",
+      "resource.error.unauthorized": "Μη εξουσιοδοτημένο."
+    }
+  },
+  "en": {
+    "export": "en",
+    "messages": {
+      "resource.error.unknownError": "Unknown error.",
+      "resource.error.unableToCreate": "Unable to create {{name}}.",
+      "resource.error.unableToUpdate": "Unable to update {{name}}.",
+      "resource.error.unableToDelete": "Unable to delete {{name}}.",
+      "resource.error.notFound": "Not found.",
+      "resource.error.badRequest": "Bad request.",
+      "resource.error.invalidPageParent": "Invalid wiki page parent",
+      "resource.error.pageSlugConflict": "A page already uses this slug",
+      "resource.error.unauthorized": "Unauthorized."
+    }
+  },
+  "es": {
+    "export": "es",
+    "messages": {
+      "resource.error.unknownError": "Error desconocido.",
+      "resource.error.unableToCreate": "No se pudo crear {{name}}.",
+      "resource.error.unableToUpdate": "No se pudo actualizar {{name}}.",
+      "resource.error.unableToDelete": "No se pudo eliminar {{name}}.",
+      "resource.error.notFound": "No encontrado.",
+      "resource.error.badRequest": "Solicitud incorrecta.",
+      "resource.error.invalidPageParent": "Página superior del wiki no válida",
+      "resource.error.pageSlugConflict": "Una página ya usa este identificador de URL",
+      "resource.error.unauthorized": "No autorizado."
+    }
+  },
+  "et": {
+    "export": "et",
+    "messages": {
+      "resource.error.unknownError": "Tundmatu viga.",
+      "resource.error.unableToCreate": "Ei saa luua {{name}}.",
+      "resource.error.unableToUpdate": "Ei saa uuendada {{name}}.",
+      "resource.error.unableToDelete": "Ei saa kustutada {{name}}.",
+      "resource.error.notFound": "Ei leitud.",
+      "resource.error.badRequest": "Vigane päring.",
+      "resource.error.invalidPageParent": "Viki ülemleht ei sobi",
+      "resource.error.pageSlugConflict": "Üks leht juba kasutab seda URL-i tunnust",
+      "resource.error.unauthorized": "Volitamata."
+    }
+  },
+  "eu": {
+    "export": "eu",
+    "messages": {
+      "resource.error.unknownError": "Errore ezezaguna.",
+      "resource.error.unableToCreate": "Ezin izan da {{name}} sortu.",
+      "resource.error.unableToUpdate": "Ezin izan da {{name}} eguneratu.",
+      "resource.error.unableToDelete": "Ezin izan da {{name}} ezabatu.",
+      "resource.error.notFound": "Ez da aurkitu.",
+      "resource.error.badRequest": "Eskaera okerra.",
+      "resource.error.invalidPageParent": "Wikiko orri nagusia ez da baliozkoa",
+      "resource.error.pageSlugConflict": "Orri batek URL-identifikatzaile hau erabiltzen du dagoeneko",
+      "resource.error.unauthorized": "Baimenik gabe."
+    }
+  },
+  "fa": {
+    "export": "fa",
+    "messages": {
+      "resource.error.unknownError": "خطای نامشخص.",
+      "resource.error.unableToCreate": "ایجاد {{name}} امکان‌پذیر نبود.",
+      "resource.error.unableToUpdate": "به‌روزرسانی {{name}} امکان‌پذیر نبود.",
+      "resource.error.unableToDelete": "حذف {{name}} امکان‌پذیر نبود.",
+      "resource.error.notFound": "یافت نشد.",
+      "resource.error.badRequest": "درخواست نامعتبر.",
+      "resource.error.invalidPageParent": "صفحهٔ والد ویکی نامعتبر است",
+      "resource.error.pageSlugConflict": "صفحه‌ای از قبل از این شناسهٔ نشانی استفاده می‌کند",
+      "resource.error.unauthorized": "غیرمجاز."
+    }
+  },
+  "fi": {
+    "export": "fi",
+    "messages": {
+      "resource.error.unknownError": "Tuntematon virhe.",
+      "resource.error.unableToCreate": "Ei voitu luoda {{name}}.",
+      "resource.error.unableToUpdate": "Ei voitu päivittää {{name}}.",
+      "resource.error.unableToDelete": "Ei voitu poistaa {{name}}.",
+      "resource.error.notFound": "Ei löytynyt.",
+      "resource.error.badRequest": "Virheellinen pyyntö.",
+      "resource.error.invalidPageParent": "Wikin yläsivu on virheellinen",
+      "resource.error.pageSlugConflict": "Jokin sivu käyttää jo tätä URL-tunnistetta",
+      "resource.error.unauthorized": "Luvaton."
+    }
+  },
+  "fil": {
+    "export": "fil",
+    "messages": {
+      "resource.error.unknownError": "Hindi kilalang error.",
+      "resource.error.unableToCreate": "Hindi malikha ang {{name}}.",
+      "resource.error.unableToUpdate": "Hindi ma-update ang {{name}}.",
+      "resource.error.unableToDelete": "Hindi mabura ang {{name}}.",
+      "resource.error.notFound": "Hindi nahanap.",
+      "resource.error.badRequest": "Hindi valid na request.",
+      "resource.error.invalidPageParent": "Hindi wasto ang nakatataas na pahina ng wiki",
+      "resource.error.pageSlugConflict": "Ginagamit na ng isang pahina ang pagkakakilanlang ito sa URL",
+      "resource.error.unauthorized": "Hindi awtorisado."
+    }
+  },
+  "fr": {
+    "export": "fr",
+    "messages": {
+      "resource.error.unknownError": "Erreur inconnue.",
+      "resource.error.unableToCreate": "Impossible de créer {{name}}.",
+      "resource.error.unableToUpdate": "Impossible de mettre à jour {{name}}.",
+      "resource.error.unableToDelete": "Impossible de supprimer {{name}}.",
+      "resource.error.notFound": "Non trouvé.",
+      "resource.error.badRequest": "Requête incorrecte.",
+      "resource.error.invalidPageParent": "Page parente du wiki non valide",
+      "resource.error.pageSlugConflict": "Une page utilise déjà cet identifiant d’URL",
+      "resource.error.unauthorized": "Non autorisé."
+    }
+  },
+  "ga": {
+    "export": "ga",
+    "messages": {
+      "resource.error.unknownError": "Earráid anaithnid.",
+      "resource.error.unableToCreate": "Ní féidir {{name}} a chruthú.",
+      "resource.error.unableToUpdate": "Ní féidir {{name}} a nuashonrú.",
+      "resource.error.unableToDelete": "Ní féidir {{name}} a scriosadh.",
+      "resource.error.notFound": "Gan aimsiú.",
+      "resource.error.badRequest": "Droch-iarratas.",
+      "resource.error.invalidPageParent": "Tá an máthairleathanach vicí neamhbhailí",
+      "resource.error.pageSlugConflict": "Tá an t-aitheantóir URL seo in úsáid cheana ag leathanach",
+      "resource.error.unauthorized": "Neamhúdaraithe."
+    }
+  },
+  "gl": {
+    "export": "gl",
+    "messages": {
+      "resource.error.unknownError": "Erro descoñecido.",
+      "resource.error.unableToCreate": "Non se puido crear {{name}}.",
+      "resource.error.unableToUpdate": "Non se puido actualizar {{name}}.",
+      "resource.error.unableToDelete": "Non se puido eliminar {{name}}.",
+      "resource.error.notFound": "Non atopado.",
+      "resource.error.badRequest": "Solicitude incorrecta.",
+      "resource.error.invalidPageParent": "A páxina superior da wiki non é válida",
+      "resource.error.pageSlugConflict": "Xa hai unha páxina que usa este identificador de URL",
+      "resource.error.unauthorized": "Non autorizado."
+    }
+  },
+  "gu": {
+    "export": "gu",
+    "messages": {
+      "resource.error.unknownError": "અજ્ઞાત ભૂલ.",
+      "resource.error.unableToCreate": "{{name}} બનાવવામાં અસમર્થ.",
+      "resource.error.unableToUpdate": "{{name}} અપડેટ કરવામાં અસમર્થ.",
+      "resource.error.unableToDelete": "{{name}} કાઢી નાખવામાં અસમર્થ.",
+      "resource.error.notFound": "મળ્યું નથી.",
+      "resource.error.badRequest": "ખરાબ વિનંતી.",
+      "resource.error.invalidPageParent": "વિકિનું પેરેન્ટ પૃષ્ઠ માન્ય નથી",
+      "resource.error.pageSlugConflict": "એક પૃષ્ઠ પહેલેથી આ URL ઓળખકર્તાનો ઉપયોગ કરે છે",
+      "resource.error.unauthorized": "અનધિકૃત."
+    }
+  },
+  "ha": {
+    "export": "ha",
+    "messages": {
+      "resource.error.unknownError": "Kuskure da ba a sani ba.",
+      "resource.error.unableToCreate": "Ba a iya ƙirƙirar {{name}} ba.",
+      "resource.error.unableToUpdate": "Ba a iya sabunta {{name}} ba.",
+      "resource.error.unableToDelete": "Ba a iya share {{name}} ba.",
+      "resource.error.notFound": "Ba a samu ba.",
+      "resource.error.badRequest": "Buƙatar da ba ta dace ba.",
+      "resource.error.invalidPageParent": "Shafin iyaye na wiki bai dace ba",
+      "resource.error.pageSlugConflict": "Wani shafi ya riga ya yi amfani da wannan mai gano URL",
+      "resource.error.unauthorized": "Ba a ba da izini ba."
+    }
+  },
+  "he": {
+    "export": "he",
+    "messages": {
+      "resource.error.unknownError": "שגיאה לא ידועה.",
+      "resource.error.unableToCreate": "לא ניתן ליצור את {{name}}.",
+      "resource.error.unableToUpdate": "לא ניתן לעדכן את {{name}}.",
+      "resource.error.unableToDelete": "לא ניתן למחוק את {{name}}.",
+      "resource.error.notFound": "לא נמצא.",
+      "resource.error.badRequest": "בקשה שגויה.",
+      "resource.error.invalidPageParent": "דף האב בוויקי אינו תקין",
+      "resource.error.pageSlugConflict": "דף כבר משתמש במזהה כתובת זה",
+      "resource.error.unauthorized": "לא מורשה."
+    }
+  },
+  "hi": {
+    "export": "hi",
+    "messages": {
+      "resource.error.unknownError": "अज्ञात त्रुटि।",
+      "resource.error.unableToCreate": "{{name}} बनाने में असमर्थ।",
+      "resource.error.unableToUpdate": "{{name}} अपडेट करने में असमर्थ।",
+      "resource.error.unableToDelete": "{{name}} हटाने में असमर्थ।",
+      "resource.error.notFound": "नहीं मिला।",
+      "resource.error.badRequest": "खराब अनुरोध।",
+      "resource.error.invalidPageParent": "विकी का मूल पृष्ठ अमान्य है",
+      "resource.error.pageSlugConflict": "एक पृष्ठ पहले से इस URL पहचानकर्ता का उपयोग कर रहा है",
+      "resource.error.unauthorized": "अनधिकृत।"
+    }
+  },
+  "hr": {
+    "export": "hr",
+    "messages": {
+      "resource.error.unknownError": "Nepoznata pogreška.",
+      "resource.error.unableToCreate": "Nije moguće stvoriti {{name}}.",
+      "resource.error.unableToUpdate": "Nije moguće ažurirati {{name}}.",
+      "resource.error.unableToDelete": "Nije moguće obrisati {{name}}.",
+      "resource.error.notFound": "Nije pronađeno.",
+      "resource.error.badRequest": "Nevažeći zahtjev.",
+      "resource.error.invalidPageParent": "Nevažeća nadređena wiki stranica",
+      "resource.error.pageSlugConflict": "Jedna stranica već upotrebljava ovaj URL identifikator",
+      "resource.error.unauthorized": "Neovlašteno."
+    }
+  },
+  "hu": {
+    "export": "hu",
+    "messages": {
+      "resource.error.unknownError": "Ismeretlen hiba.",
+      "resource.error.unableToCreate": "Nem sikerült létrehozni: {{name}}.",
+      "resource.error.unableToUpdate": "Nem sikerült frissíteni: {{name}}.",
+      "resource.error.unableToDelete": "Nem sikerült törölni: {{name}}.",
+      "resource.error.notFound": "Nem található.",
+      "resource.error.badRequest": "Hibás kérés.",
+      "resource.error.invalidPageParent": "Érvénytelen szülőoldal a wikiben",
+      "resource.error.pageSlugConflict": "Egy oldal már használja ezt az URL-azonosítót",
+      "resource.error.unauthorized": "Jogosulatlan."
+    }
+  },
+  "hy": {
+    "export": "hy",
+    "messages": {
+      "resource.error.unknownError": "Anhayt skhalmunk.",
+      "resource.error.unableToCreate": "Chhajoghvec steghcel {{name}}.",
+      "resource.error.unableToUpdate": "Chhajoghvec tarmacnel {{name}}.",
+      "resource.error.unableToDelete": "Chhajoghvec jnjel {{name}}.",
+      "resource.error.notFound": "Chi gtnvel.",
+      "resource.error.badRequest": "Skhalmunk harc.",
+      "resource.error.invalidPageParent": "Վիքիի վերադաս էջն անվավեր է",
+      "resource.error.pageSlugConflict": "Մի էջ արդեն օգտագործում է այս URL նույնացուցիչը",
+      "resource.error.unauthorized": "Chliazorvatsvats."
+    }
+  },
+  "id": {
+    "export": "id",
+    "messages": {
+      "resource.error.unknownError": "Kesalahan tidak diketahui.",
+      "resource.error.unableToCreate": "Tidak dapat membuat {{name}}.",
+      "resource.error.unableToUpdate": "Tidak dapat memperbarui {{name}}.",
+      "resource.error.unableToDelete": "Tidak dapat menghapus {{name}}.",
+      "resource.error.notFound": "Tidak ditemukan.",
+      "resource.error.badRequest": "Permintaan tidak valid.",
+      "resource.error.invalidPageParent": "Halaman induk wiki tidak valid",
+      "resource.error.pageSlugConflict": "Sebuah halaman sudah menggunakan pengenal URL ini",
+      "resource.error.unauthorized": "Tidak sah."
+    }
+  },
+  "ig": {
+    "export": "ig",
+    "messages": {
+      "resource.error.unknownError": "Njehie amaghị.",
+      "resource.error.unableToCreate": "Enweghị ike ịmepụta {{name}}.",
+      "resource.error.unableToUpdate": "Enweghị ike imelite {{name}}.",
+      "resource.error.unableToDelete": "Enweghị ike ihichapụ {{name}}.",
+      "resource.error.notFound": "Ahụghị ya.",
+      "resource.error.badRequest": "Arịrịọ ọjọọ.",
+      "resource.error.invalidPageParent": "Nne peeji wiki ezighị ezi",
+      "resource.error.pageSlugConflict": "Otu peeji ejirila njirimara URL a",
+      "resource.error.unauthorized": "Enweghị ikike."
+    }
+  },
+  "is": {
+    "export": "is",
+    "messages": {
+      "resource.error.unknownError": "Óþekkt villa.",
+      "resource.error.unableToCreate": "Ekki tókst að búa til {{name}}.",
+      "resource.error.unableToUpdate": "Ekki tókst að uppfæra {{name}}.",
+      "resource.error.unableToDelete": "Ekki tókst að eyða {{name}}.",
+      "resource.error.notFound": "Fannst ekki.",
+      "resource.error.badRequest": "Ógild beiðni.",
+      "resource.error.invalidPageParent": "Ógild yfirsiða í wiki",
+      "resource.error.pageSlugConflict": "Síða notar nú þegar þetta vefslóðarauðkenni",
+      "resource.error.unauthorized": "Óheimilt."
+    }
+  },
+  "it": {
+    "export": "it",
+    "messages": {
+      "resource.error.unknownError": "Errore sconosciuto.",
+      "resource.error.unableToCreate": "Impossibile creare {{name}}.",
+      "resource.error.unableToUpdate": "Impossibile aggiornare {{name}}.",
+      "resource.error.unableToDelete": "Impossibile eliminare {{name}}.",
+      "resource.error.notFound": "Non trovato.",
+      "resource.error.badRequest": "Richiesta non valida.",
+      "resource.error.invalidPageParent": "Pagina superiore del wiki non valida",
+      "resource.error.pageSlugConflict": "Una pagina usa già questo identificatore URL",
+      "resource.error.unauthorized": "Non autorizzato."
+    }
+  },
+  "ja": {
+    "export": "ja",
+    "messages": {
+      "resource.error.unknownError": "不明なエラーです。",
+      "resource.error.unableToCreate": "{{name}}を作成できません。",
+      "resource.error.unableToUpdate": "{{name}}を更新できません。",
+      "resource.error.unableToDelete": "{{name}}を削除できません。",
+      "resource.error.notFound": "見つかりません。",
+      "resource.error.badRequest": "不正なリクエストです。",
+      "resource.error.invalidPageParent": "ウィキの親ページが無効です",
+      "resource.error.pageSlugConflict": "この URL 識別子は既に別のページで使われています",
+      "resource.error.unauthorized": "認証されていません。"
+    }
+  },
+  "ka": {
+    "export": "ka",
+    "messages": {
+      "resource.error.unknownError": "Uchnobi shetsdoma.",
+      "resource.error.unableToCreate": "{{name}} shektsra ver mokherkhda.",
+      "resource.error.unableToUpdate": "{{name}} ganakhlieba ver mokherkhda.",
+      "resource.error.unableToDelete": "{{name}} tsashla ver mokherkhda.",
+      "resource.error.notFound": "Ver moidzebna.",
+      "resource.error.badRequest": "Tsudi motkhovna.",
+      "resource.error.invalidPageParent": "ვიკის მშობელი გვერდი არასწორია",
+      "resource.error.pageSlugConflict": "ეს URL იდენტიფიკატორი უკვე გამოიყენება ერთ-ერთ გვერდზე",
+      "resource.error.unauthorized": "Araautorisebuli."
+    }
+  },
+  "kk": {
+    "export": "kk",
+    "messages": {
+      "resource.error.unknownError": "Белгісіз қате.",
+      "resource.error.unableToCreate": "{{name}} жасау мүмкін болмады.",
+      "resource.error.unableToUpdate": "{{name}} жаңарту мүмкін болмады.",
+      "resource.error.unableToDelete": "{{name}} жою мүмкін болмады.",
+      "resource.error.notFound": "Табылмады.",
+      "resource.error.badRequest": "Жарамсыз сұраныс.",
+      "resource.error.invalidPageParent": "Викидің жоғарғы беті жарамсыз",
+      "resource.error.pageSlugConflict": "Бір бет бұл URL идентификаторын пайдаланып жатыр",
+      "resource.error.unauthorized": "Рұқсат етілмеген."
+    }
+  },
+  "km": {
+    "export": "km",
+    "messages": {
+      "resource.error.unknownError": "កំហុសមិនស្គាល់។",
+      "resource.error.unableToCreate": "មិនអាចបង្កើត {{name}} បាន។",
+      "resource.error.unableToUpdate": "មិនអាចធ្វើបច្ចុប្បន្នភាព {{name}} បាន។",
+      "resource.error.unableToDelete": "មិនអាចលុប {{name}} បាន។",
+      "resource.error.notFound": "រកមិនឃើញ។",
+      "resource.error.badRequest": "សំណើមិនត្រឹមត្រូវ។",
+      "resource.error.invalidPageParent": "ទំព័រមេរបស់វិគីមិនត្រឹមត្រូវទេ",
+      "resource.error.pageSlugConflict": "មានទំព័រមួយកំពុងប្រើឧបករណ៍សម្គាល់ URL នេះរួចហើយ",
+      "resource.error.unauthorized": "គ្មានការអនុញ្ញាត។"
+    }
+  },
+  "kn": {
+    "export": "kn",
+    "messages": {
+      "resource.error.unknownError": "ಅಜ್ಞಾತ ದೋಷ.",
+      "resource.error.unableToCreate": "{{name}} ರಚಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+      "resource.error.unableToUpdate": "{{name}} ನವೀಕರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+      "resource.error.unableToDelete": "{{name}} ಅಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+      "resource.error.notFound": "ಕಂಡುಬಂದಿಲ್ಲ.",
+      "resource.error.badRequest": "ಕೆಟ್ಟ ವಿನಂತಿ.",
+      "resource.error.invalidPageParent": "ವಿಕಿಯ ಮೂಲ ಪುಟ ಅಮಾನ್ಯವಾಗಿದೆ",
+      "resource.error.pageSlugConflict": "ಒಂದು ಪುಟ ಈಗಾಗಲೇ ಈ URL ಗುರುತಿಸುವಿಕೆಯನ್ನು ಬಳಸುತ್ತಿದೆ",
+      "resource.error.unauthorized": "ಅನಧಿಕೃತ."
+    }
+  },
+  "ko": {
+    "export": "ko",
+    "messages": {
+      "resource.error.unknownError": "알 수 없는 오류입니다.",
+      "resource.error.unableToCreate": "{{name}}을(를) 생성할 수 없습니다.",
+      "resource.error.unableToUpdate": "{{name}}을(를) 업데이트할 수 없습니다.",
+      "resource.error.unableToDelete": "{{name}}을(를) 삭제할 수 없습니다.",
+      "resource.error.notFound": "찾을 수 없습니다.",
+      "resource.error.badRequest": "잘못된 요청입니다.",
+      "resource.error.invalidPageParent": "위키의 상위 페이지가 유효하지 않습니다",
+      "resource.error.pageSlugConflict": "이미 다른 페이지에서 이 URL 식별자를 사용하고 있습니다",
+      "resource.error.unauthorized": "인증되지 않았습니다."
+    }
+  },
+  "ky": {
+    "export": "ky",
+    "messages": {
+      "resource.error.unknownError": "Белгисиз ката.",
+      "resource.error.unableToCreate": "{{name}} түзүү мүмкүн эмес.",
+      "resource.error.unableToUpdate": "{{name}} жаңыртуу мүмкүн эмес.",
+      "resource.error.unableToDelete": "{{name}} өчүрүү мүмкүн эмес.",
+      "resource.error.notFound": "Табылган жок.",
+      "resource.error.badRequest": "Жаман суроо.",
+      "resource.error.invalidPageParent": "Викинин жогорку барагы жараксыз",
+      "resource.error.pageSlugConflict": "Бир барак бул URL идентификаторун колдонуп жатат",
+      "resource.error.unauthorized": "Уруксатсыз."
+    }
+  },
+  "lo": {
+    "export": "lo",
+    "messages": {
+      "resource.error.unknownError": "ຂໍ້ຜິດພາດບໍ່ຮູ້ສາເຫດ.",
+      "resource.error.unableToCreate": "ບໍ່ສາມາດສ້າງ {{name}} ໄດ້.",
+      "resource.error.unableToUpdate": "ບໍ່ສາມາດອັບເດດ {{name}} ໄດ້.",
+      "resource.error.unableToDelete": "ບໍ່ສາມາດລຶບ {{name}} ໄດ້.",
+      "resource.error.notFound": "ບໍ່ພົບ.",
+      "resource.error.badRequest": "ຄຳຂໍບໍ່ຖືກຕ້ອງ.",
+      "resource.error.invalidPageParent": "ໜ້າແມ່ຂອງວິກິບໍ່ຖືກຕ້ອງ",
+      "resource.error.pageSlugConflict": "ມີໜ້າໜຶ່ງໃຊ້ຕົວລະບຸ URL ນີ້ແລ້ວ",
+      "resource.error.unauthorized": "ບໍ່ໄດ້ຮັບອະນຸຍາດ."
+    }
+  },
+  "lt": {
+    "export": "lt",
+    "messages": {
+      "resource.error.unknownError": "Nežinoma klaida.",
+      "resource.error.unableToCreate": "Nepavyko sukurti {{name}}.",
+      "resource.error.unableToUpdate": "Nepavyko atnaujinti {{name}}.",
+      "resource.error.unableToDelete": "Nepavyko ištrinti {{name}}.",
+      "resource.error.notFound": "Nerasta.",
+      "resource.error.badRequest": "Bloga užklausa.",
+      "resource.error.invalidPageParent": "Netinkamas pagrindinis vikio puslapis",
+      "resource.error.pageSlugConflict": "Vienas puslapis jau naudoja šį URL identifikatorių",
+      "resource.error.unauthorized": "Neautorizuota."
+    }
+  },
+  "lv": {
+    "export": "lv",
+    "messages": {
+      "resource.error.unknownError": "Nezināma kļūda.",
+      "resource.error.unableToCreate": "Nevar izveidot {{name}}.",
+      "resource.error.unableToUpdate": "Nevar atjaunināt {{name}}.",
+      "resource.error.unableToDelete": "Nevar dzēst {{name}}.",
+      "resource.error.notFound": "Nav atrasts.",
+      "resource.error.badRequest": "Slikts pieprasījums.",
+      "resource.error.invalidPageParent": "Nederīga vikivietnes virslapa",
+      "resource.error.pageSlugConflict": "Kāda lapa jau izmanto šo URL identifikatoru",
+      "resource.error.unauthorized": "Nav autorizēts."
+    }
+  },
+  "mk": {
+    "export": "mk",
+    "messages": {
+      "resource.error.unknownError": "Непозната грешка.",
+      "resource.error.unableToCreate": "Не може да се создаде {{name}}.",
+      "resource.error.unableToUpdate": "Не може да се ажурира {{name}}.",
+      "resource.error.unableToDelete": "Не може да се избрише {{name}}.",
+      "resource.error.notFound": "Не е пронајдено.",
+      "resource.error.badRequest": "Невалидно барање.",
+      "resource.error.invalidPageParent": "Неважечка надредена вики-страница",
+      "resource.error.pageSlugConflict": "Една страница веќе го користи овој URL идентификатор",
+      "resource.error.unauthorized": "Неовластено."
+    }
+  },
+  "ml": {
+    "export": "ml",
+    "messages": {
+      "resource.error.unknownError": "അജ്ഞാത പിശക്.",
+      "resource.error.unableToCreate": "{{name}} സൃഷ്‌ടിക്കാൻ കഴിയുന്നില്ല.",
+      "resource.error.unableToUpdate": "{{name}} അപ്‌ഡേറ്റ് ചെയ്യാൻ കഴിയുന്നില്ല.",
+      "resource.error.unableToDelete": "{{name}} ഇല്ലാതാക്കാൻ കഴിയുന്നില്ല.",
+      "resource.error.notFound": "കണ്ടെത്തിയില്ല.",
+      "resource.error.badRequest": "മോശം അഭ്യർത്ഥന.",
+      "resource.error.invalidPageParent": "വിക്കിയുടെ മാതൃപേജ് അസാധുവാണ്",
+      "resource.error.pageSlugConflict": "ഒരു പേജ് ഇതിനകം ഈ URL ഐഡന്റിഫയർ ഉപയോഗിക്കുന്നു",
+      "resource.error.unauthorized": "അനധികൃതം."
+    }
+  },
+  "mn": {
+    "export": "mn",
+    "messages": {
+      "resource.error.unknownError": "Тодорхойгүй алдаа.",
+      "resource.error.unableToCreate": "{{name}} үүсгэх боломжгүй.",
+      "resource.error.unableToUpdate": "{{name}} шинэчлэх боломжгүй.",
+      "resource.error.unableToDelete": "{{name}} устгах боломжгүй.",
+      "resource.error.notFound": "Олдсонгүй.",
+      "resource.error.badRequest": "Буруу хүсэлт.",
+      "resource.error.invalidPageParent": "Викигийн дээд түвшний хуудас хүчингүй байна",
+      "resource.error.pageSlugConflict": "Энэ URL танигчийг нэг хуудас аль хэдийн ашиглаж байна",
+      "resource.error.unauthorized": "Зөвшөөрөлгүй."
+    }
+  },
+  "mr": {
+    "export": "mr",
+    "messages": {
+      "resource.error.unknownError": "अज्ञात त्रुटी.",
+      "resource.error.unableToCreate": "{{name}} तयार करण्यात अक्षम.",
+      "resource.error.unableToUpdate": "{{name}} अपडेट करण्यात अक्षम.",
+      "resource.error.unableToDelete": "{{name}} हटवण्यात अक्षम.",
+      "resource.error.notFound": "सापडले नाही.",
+      "resource.error.badRequest": "चुकीची विनंती.",
+      "resource.error.invalidPageParent": "विकीचे मूळ पृष्ठ अवैध आहे",
+      "resource.error.pageSlugConflict": "एका पृष्ठावर हा URL ओळखकर्ता आधीपासून वापरला जात आहे",
+      "resource.error.unauthorized": "अनधिकृत."
+    }
+  },
+  "ms": {
+    "export": "ms",
+    "messages": {
+      "resource.error.unknownError": "Ralat tidak diketahui.",
+      "resource.error.unableToCreate": "Tidak dapat mencipta {{name}}.",
+      "resource.error.unableToUpdate": "Tidak dapat mengemas kini {{name}}.",
+      "resource.error.unableToDelete": "Tidak dapat memadamkan {{name}}.",
+      "resource.error.notFound": "Tidak dijumpai.",
+      "resource.error.badRequest": "Permintaan tidak sah.",
+      "resource.error.invalidPageParent": "Halaman induk wiki tidak sah",
+      "resource.error.pageSlugConflict": "Satu halaman sudah menggunakan pengecam URL ini",
+      "resource.error.unauthorized": "Tidak dibenarkan."
+    }
+  },
+  "mt": {
+    "export": "mt",
+    "messages": {
+      "resource.error.unknownError": "Zball mhux maghruf.",
+      "resource.error.unableToCreate": "Ma setghetx tohlok {{name}}.",
+      "resource.error.unableToUpdate": "Ma setghetx taggorna {{name}}.",
+      "resource.error.unableToDelete": "Ma setghetx thasssar {{name}}.",
+      "resource.error.notFound": "Ma nstabx.",
+      "resource.error.badRequest": "Talba hazina.",
+      "resource.error.invalidPageParent": "Il-paġna ġenitur tal-wiki mhijiex valida",
+      "resource.error.pageSlugConflict": "Paġna diġà tuża dan l-identifikatur tal-URL",
+      "resource.error.unauthorized": "Mhux awtorizzat."
+    }
+  },
+  "my": {
+    "export": "my",
+    "messages": {
+      "resource.error.unknownError": "မသိသော အမှား။",
+      "resource.error.unableToCreate": "{{name}} ဖန်တီးရန် မအောင်မြင်ပါ။",
+      "resource.error.unableToUpdate": "{{name}} အပ်ဒိတ်လုပ်ရန် မအောင်မြင်ပါ။",
+      "resource.error.unableToDelete": "{{name}} ဖျက်ရန် မအောင်မြင်ပါ။",
+      "resource.error.notFound": "ရှာမတွေ့ပါ။",
+      "resource.error.badRequest": "တောင်းဆိုမှု မမှန်ကန်ပါ။",
+      "resource.error.invalidPageParent": "ဝီကီ၏ မိခင်စာမျက်နှာ မမှန်ကန်ပါ",
+      "resource.error.pageSlugConflict": "စာမျက်နှာတစ်ခုက ဤ URL သတ်မှတ်ချက်ကို အသုံးပြုနေပြီးဖြစ်သည်",
+      "resource.error.unauthorized": "ခွင့်ပြုချက်မရှိပါ။"
+    }
+  },
+  "nb": {
+    "export": "nb",
+    "messages": {
+      "resource.error.unknownError": "Ukjent feil.",
+      "resource.error.unableToCreate": "Kan ikke opprette {{name}}.",
+      "resource.error.unableToUpdate": "Kan ikke oppdatere {{name}}.",
+      "resource.error.unableToDelete": "Kan ikke slette {{name}}.",
+      "resource.error.notFound": "Ikke funnet.",
+      "resource.error.badRequest": "Ugyldig forespørsel.",
+      "resource.error.invalidPageParent": "Ugyldig overordnet wikiside",
+      "resource.error.pageSlugConflict": "En side bruker allerede denne URL-identifikatoren",
+      "resource.error.unauthorized": "Uautorisert."
+    }
+  },
+  "ne": {
+    "export": "ne",
+    "messages": {
+      "resource.error.unknownError": "अज्ञात त्रुटि।",
+      "resource.error.unableToCreate": "{{name}} सिर्जना गर्न असमर्थ।",
+      "resource.error.unableToUpdate": "{{name}} अपडेट गर्न असमर्थ।",
+      "resource.error.unableToDelete": "{{name}} मेटाउन असमर्थ।",
+      "resource.error.notFound": "फेला परेन।",
+      "resource.error.badRequest": "खराब अनुरोध।",
+      "resource.error.invalidPageParent": "विकीको मूल पृष्ठ अमान्य छ",
+      "resource.error.pageSlugConflict": "एउटा पृष्ठले यो URL पहिचानकर्ता पहिले नै प्रयोग गरिरहेको छ",
+      "resource.error.unauthorized": "अनधिकृत।"
+    }
+  },
+  "nl": {
+    "export": "nl",
+    "messages": {
+      "resource.error.unknownError": "Onbekende fout.",
+      "resource.error.unableToCreate": "Kan {{name}} niet aanmaken.",
+      "resource.error.unableToUpdate": "Kan {{name}} niet bijwerken.",
+      "resource.error.unableToDelete": "Kan {{name}} niet verwijderen.",
+      "resource.error.notFound": "Niet gevonden.",
+      "resource.error.badRequest": "Ongeldig verzoek.",
+      "resource.error.invalidPageParent": "Ongeldige bovenliggende wikipagina",
+      "resource.error.pageSlugConflict": "Een pagina gebruikt deze URL-identificatie al",
+      "resource.error.unauthorized": "Niet geautoriseerd."
+    }
+  },
+  "pa": {
+    "export": "pa",
+    "messages": {
+      "resource.error.unknownError": "ਅਣਜਾਣ ਗਲਤੀ।",
+      "resource.error.unableToCreate": "{{name}} ਬਣਾਉਣ ਵਿੱਚ ਅਸਮਰੱਥ।",
+      "resource.error.unableToUpdate": "{{name}} ਅੱਪਡੇਟ ਕਰਨ ਵਿੱਚ ਅਸਮਰੱਥ।",
+      "resource.error.unableToDelete": "{{name}} ਮਿਟਾਉਣ ਵਿੱਚ ਅਸਮਰੱਥ।",
+      "resource.error.notFound": "ਨਹੀਂ ਮਿਲਿਆ।",
+      "resource.error.badRequest": "ਖ਼ਰਾਬ ਬੇਨਤੀ।",
+      "resource.error.invalidPageParent": "ਵਿਕੀ ਦਾ ਮੂਲ ਪੰਨਾ ਅਵੈਧ ਹੈ",
+      "resource.error.pageSlugConflict": "ਇੱਕ ਪੰਨਾ ਪਹਿਲਾਂ ਹੀ ਇਸ URL ਪਛਾਣਕਰਤਾ ਦੀ ਵਰਤੋਂ ਕਰ ਰਿਹਾ ਹੈ",
+      "resource.error.unauthorized": "ਅਣਅਧਿਕਾਰਤ।"
+    }
+  },
+  "pl": {
+    "export": "pl",
+    "messages": {
+      "resource.error.unknownError": "Nieznany błąd.",
+      "resource.error.unableToCreate": "Nie można utworzyć {{name}}.",
+      "resource.error.unableToUpdate": "Nie można zaktualizować {{name}}.",
+      "resource.error.unableToDelete": "Nie można usunąć {{name}}.",
+      "resource.error.notFound": "Nie znaleziono.",
+      "resource.error.badRequest": "Nieprawidłowe żądanie.",
+      "resource.error.invalidPageParent": "Nieprawidłowa strona nadrzędna wiki",
+      "resource.error.pageSlugConflict": "Jedna ze stron już używa tego identyfikatora URL",
+      "resource.error.unauthorized": "Nieautoryzowany."
+    }
+  },
+  "pt": {
+    "export": "pt",
+    "messages": {
+      "resource.error.unknownError": "Erro desconhecido.",
+      "resource.error.unableToCreate": "Não foi possível criar {{name}}.",
+      "resource.error.unableToUpdate": "Não foi possível atualizar {{name}}.",
+      "resource.error.unableToDelete": "Não foi possível eliminar {{name}}.",
+      "resource.error.notFound": "Não encontrado.",
+      "resource.error.badRequest": "Pedido inválido.",
+      "resource.error.invalidPageParent": "Página superior da wiki inválida",
+      "resource.error.pageSlugConflict": "Uma página já usa este identificador de URL",
+      "resource.error.unauthorized": "Não autorizado."
+    }
+  },
+  "ro": {
+    "export": "ro",
+    "messages": {
+      "resource.error.unknownError": "Eroare necunoscută.",
+      "resource.error.unableToCreate": "Nu s-a putut crea {{name}}.",
+      "resource.error.unableToUpdate": "Nu s-a putut actualiza {{name}}.",
+      "resource.error.unableToDelete": "Nu s-a putut șterge {{name}}.",
+      "resource.error.notFound": "Nu a fost găsit.",
+      "resource.error.badRequest": "Cerere invalidă.",
+      "resource.error.invalidPageParent": "Pagina părinte din wiki nu este validă",
+      "resource.error.pageSlugConflict": "O pagină utilizează deja acest identificator URL",
+      "resource.error.unauthorized": "Neautorizat."
+    }
+  },
+  "ru": {
+    "export": "ru",
+    "messages": {
+      "resource.error.unknownError": "Неизвестная ошибка.",
+      "resource.error.unableToCreate": "Не удалось создать {{name}}.",
+      "resource.error.unableToUpdate": "Не удалось обновить {{name}}.",
+      "resource.error.unableToDelete": "Не удалось удалить {{name}}.",
+      "resource.error.notFound": "Не найдено.",
+      "resource.error.badRequest": "Некорректный запрос.",
+      "resource.error.invalidPageParent": "Недопустимая родительская страница вики",
+      "resource.error.pageSlugConflict": "Одна из страниц уже использует этот идентификатор URL",
+      "resource.error.unauthorized": "Не авторизован."
+    }
+  },
+  "si": {
+    "export": "si",
+    "messages": {
+      "resource.error.unknownError": "නොදන්නා දෝෂයක්.",
+      "resource.error.unableToCreate": "{{name}} සෑදීමට නොහැක.",
+      "resource.error.unableToUpdate": "{{name}} යාවත්කාලීන කිරීමට නොහැක.",
+      "resource.error.unableToDelete": "{{name}} මකා දැමීමට නොහැක.",
+      "resource.error.notFound": "හමු නොවීය.",
+      "resource.error.badRequest": "නරක ඉල්ලීමක්.",
+      "resource.error.invalidPageParent": "විකියේ මව් පිටුව වලංගු නොවේ",
+      "resource.error.pageSlugConflict": "පිටුවක් දැනටමත් මෙම URL හඳුනාගැනීම භාවිත කරයි",
+      "resource.error.unauthorized": "අනවසර."
+    }
+  },
+  "sk": {
+    "export": "sk",
+    "messages": {
+      "resource.error.unknownError": "Neznáma chyba.",
+      "resource.error.unableToCreate": "Nepodarilo sa vytvoriť {{name}}.",
+      "resource.error.unableToUpdate": "Nepodarilo sa aktualizovať {{name}}.",
+      "resource.error.unableToDelete": "Nepodarilo sa odstrániť {{name}}.",
+      "resource.error.notFound": "Nenájdené.",
+      "resource.error.badRequest": "Chybná požiadavka.",
+      "resource.error.invalidPageParent": "Neplatná nadradená stránka wiki",
+      "resource.error.pageSlugConflict": "Tento identifikátor URL už používa iná stránka",
+      "resource.error.unauthorized": "Neautorizované."
+    }
+  },
+  "sl": {
+    "export": "sl",
+    "messages": {
+      "resource.error.unknownError": "Neznana napaka.",
+      "resource.error.unableToCreate": "Ni mogoče ustvariti {{name}}.",
+      "resource.error.unableToUpdate": "Ni mogoče posodobiti {{name}}.",
+      "resource.error.unableToDelete": "Ni mogoče izbrisati {{name}}.",
+      "resource.error.notFound": "Ni najdeno.",
+      "resource.error.badRequest": "Napačna zahteva.",
+      "resource.error.invalidPageParent": "Neveljavna nadrejena stran wikija",
+      "resource.error.pageSlugConflict": "Ta identifikator URL že uporablja druga stran",
+      "resource.error.unauthorized": "Nepooblaščeno."
+    }
+  },
+  "sq": {
+    "export": "sq",
+    "messages": {
+      "resource.error.unknownError": "Gabim i panjohur.",
+      "resource.error.unableToCreate": "Nuk mund te krijohet {{name}}.",
+      "resource.error.unableToUpdate": "Nuk mund te perditësohet {{name}}.",
+      "resource.error.unableToDelete": "Nuk mund te fshihet {{name}}.",
+      "resource.error.notFound": "Nuk u gjet.",
+      "resource.error.badRequest": "Kerkese e keqe.",
+      "resource.error.invalidPageParent": "Faqja mëmë e wiki-t është e pavlefshme",
+      "resource.error.pageSlugConflict": "Një faqe e përdor tashmë këtë identifikues URL-je",
+      "resource.error.unauthorized": "I paautorizuar."
+    }
+  },
+  "sr": {
+    "export": "sr",
+    "messages": {
+      "resource.error.unknownError": "Непозната грешка.",
+      "resource.error.unableToCreate": "Није могуће креирати {{name}}.",
+      "resource.error.unableToUpdate": "Није могуће ажурирати {{name}}.",
+      "resource.error.unableToDelete": "Није могуће обрисати {{name}}.",
+      "resource.error.notFound": "Није пронађено.",
+      "resource.error.badRequest": "Неважећи захтев.",
+      "resource.error.invalidPageParent": "Неважећа надређена вики страница",
+      "resource.error.pageSlugConflict": "Једна страница већ користи овај URL идентификатор",
+      "resource.error.unauthorized": "Неовлашћено."
+    }
+  },
+  "sv": {
+    "export": "sv",
+    "messages": {
+      "resource.error.unknownError": "Okänt fel.",
+      "resource.error.unableToCreate": "Kan inte skapa {{name}}.",
+      "resource.error.unableToUpdate": "Kan inte uppdatera {{name}}.",
+      "resource.error.unableToDelete": "Kan inte ta bort {{name}}.",
+      "resource.error.notFound": "Hittades inte.",
+      "resource.error.badRequest": "Ogiltig begäran.",
+      "resource.error.invalidPageParent": "Ogiltig överordnad wikisida",
+      "resource.error.pageSlugConflict": "En sida använder redan denna URL-identifierare",
+      "resource.error.unauthorized": "Obehörig."
+    }
+  },
+  "sw": {
+    "export": "sw",
+    "messages": {
+      "resource.error.unknownError": "Hitilafu isiyojulikana.",
+      "resource.error.unableToCreate": "Haiwezi kuunda {{name}}.",
+      "resource.error.unableToUpdate": "Haiwezi kusasisha {{name}}.",
+      "resource.error.unableToDelete": "Haiwezi kufuta {{name}}.",
+      "resource.error.notFound": "Haijapatikana.",
+      "resource.error.badRequest": "Ombi batili.",
+      "resource.error.invalidPageParent": "Ukurasa mzazi wa wiki si halali",
+      "resource.error.pageSlugConflict": "Ukurasa mmoja tayari unatumia kitambulisho hiki cha URL",
+      "resource.error.unauthorized": "Haijaidhinishwa."
+    }
+  },
+  "ta": {
+    "export": "ta",
+    "messages": {
+      "resource.error.unknownError": "தெரியாத பிழை.",
+      "resource.error.unableToCreate": "{{name}} உருவாக்க இயலவில்லை.",
+      "resource.error.unableToUpdate": "{{name}} புதுப்பிக்க இயலவில்லை.",
+      "resource.error.unableToDelete": "{{name}} நீக்க இயலவில்லை.",
+      "resource.error.notFound": "கிடைக்கவில்லை.",
+      "resource.error.badRequest": "தவறான கோரிக்கை.",
+      "resource.error.invalidPageParent": "விக்கியின் தாய்ப் பக்கம் செல்லாது",
+      "resource.error.pageSlugConflict": "ஒரு பக்கம் ஏற்கெனவே இந்த URL அடையாளங்காட்டியைப் பயன்படுத்துகிறது",
+      "resource.error.unauthorized": "அங்கீகரிக்கப்படவில்லை."
+    }
+  },
+  "te": {
+    "export": "te",
+    "messages": {
+      "resource.error.unknownError": "తెలియని లోపం.",
+      "resource.error.unableToCreate": "{{name}} సృష్టించలేకపోయింది.",
+      "resource.error.unableToUpdate": "{{name}} అప్‌డేట్ చేయలేకపోయింది.",
+      "resource.error.unableToDelete": "{{name}} తొలగించలేకపోయింది.",
+      "resource.error.notFound": "కనుగొనబడలేదు.",
+      "resource.error.badRequest": "చెడ్డ అభ్యర్థన.",
+      "resource.error.invalidPageParent": "వికీ మాతృ పేజీ చెల్లదు",
+      "resource.error.pageSlugConflict": "ఒక పేజీ ఇప్పటికే ఈ URL గుర్తింపును వాడుతోంది",
+      "resource.error.unauthorized": "అనధికారం."
+    }
+  },
+  "th": {
+    "export": "th",
+    "messages": {
+      "resource.error.unknownError": "ข้อผิดพลาดที่ไม่ทราบสาเหตุ",
+      "resource.error.unableToCreate": "ไม่สามารถสร้าง {{name}} ได้",
+      "resource.error.unableToUpdate": "ไม่สามารถอัปเดต {{name}} ได้",
+      "resource.error.unableToDelete": "ไม่สามารถลบ {{name}} ได้",
+      "resource.error.notFound": "ไม่พบ",
+      "resource.error.badRequest": "คำขอไม่ถูกต้อง",
+      "resource.error.invalidPageParent": "หน้าหลักของหน้านี้ในวิกิไม่ถูกต้อง",
+      "resource.error.pageSlugConflict": "มีหน้าอื่นใช้ตัวระบุ URL นี้อยู่แล้ว",
+      "resource.error.unauthorized": "ไม่ได้รับอนุญาต"
+    }
+  },
+  "tr": {
+    "export": "tr",
+    "messages": {
+      "resource.error.unknownError": "Bilinmeyen hata.",
+      "resource.error.unableToCreate": "{{name}} oluşturulamadı.",
+      "resource.error.unableToUpdate": "{{name}} güncellenemedi.",
+      "resource.error.unableToDelete": "{{name}} silinemedi.",
+      "resource.error.notFound": "Bulunamadı.",
+      "resource.error.badRequest": "Geçersiz istek.",
+      "resource.error.invalidPageParent": "Geçersiz üst wiki sayfası",
+      "resource.error.pageSlugConflict": "Bir sayfa bu URL tanımlayıcısını zaten kullanıyor",
+      "resource.error.unauthorized": "Yetkisiz."
+    }
+  },
+  "uk": {
+    "export": "uk",
+    "messages": {
+      "resource.error.unknownError": "Невідома помилка.",
+      "resource.error.unableToCreate": "Не вдалося створити {{name}}.",
+      "resource.error.unableToUpdate": "Не вдалося оновити {{name}}.",
+      "resource.error.unableToDelete": "Не вдалося видалити {{name}}.",
+      "resource.error.notFound": "Не знайдено.",
+      "resource.error.badRequest": "Некоректний запит.",
+      "resource.error.invalidPageParent": "Неприпустима батьківська сторінка вікі",
+      "resource.error.pageSlugConflict": "Одна зі сторінок уже використовує цей ідентифікатор URL",
+      "resource.error.unauthorized": "Не авторизовано."
+    }
+  },
+  "ur": {
+    "export": "ur",
+    "messages": {
+      "resource.error.unknownError": "نامعلوم خرابی۔",
+      "resource.error.unableToCreate": "{{name}} بنانے سے قاصر۔",
+      "resource.error.unableToUpdate": "{{name}} اپ ڈیٹ کرنے سے قاصر۔",
+      "resource.error.unableToDelete": "{{name}} حذف کرنے سے قاصر۔",
+      "resource.error.notFound": "نہیں ملا۔",
+      "resource.error.badRequest": "خراب درخواست۔",
+      "resource.error.invalidPageParent": "ویکی کا بالائی صفحہ درست نہیں ہے",
+      "resource.error.pageSlugConflict": "ایک صفحہ پہلے ہی یہ URL شناخت کنندہ استعمال کر رہا ہے",
+      "resource.error.unauthorized": "غیر مجاز۔"
+    }
+  },
+  "uz": {
+    "export": "uz",
+    "messages": {
+      "resource.error.unknownError": "Noma'lum xatolik.",
+      "resource.error.unableToCreate": "{{name}} yaratib bo'lmadi.",
+      "resource.error.unableToUpdate": "{{name}} yangilab bo'lmadi.",
+      "resource.error.unableToDelete": "{{name}} o'chirib bo'lmadi.",
+      "resource.error.notFound": "Topilmadi.",
+      "resource.error.badRequest": "Noto'g'ri so'rov.",
+      "resource.error.invalidPageParent": "Vikining yuqori darajadagi sahifasi yaroqsiz",
+      "resource.error.pageSlugConflict": "Bir sahifa bu URL identifikatoridan allaqachon foydalanmoqda",
+      "resource.error.unauthorized": "Ruxsat berilmagan."
+    }
+  },
+  "vi": {
+    "export": "vi",
+    "messages": {
+      "resource.error.unknownError": "Lỗi không xác định.",
+      "resource.error.unableToCreate": "Không thể tạo {{name}}.",
+      "resource.error.unableToUpdate": "Không thể cập nhật {{name}}.",
+      "resource.error.unableToDelete": "Không thể xóa {{name}}.",
+      "resource.error.notFound": "Không tìm thấy.",
+      "resource.error.badRequest": "Yêu cầu không hợp lệ.",
+      "resource.error.invalidPageParent": "Trang cha của wiki không hợp lệ",
+      "resource.error.pageSlugConflict": "Một trang đã sử dụng mã định danh URL này",
+      "resource.error.unauthorized": "Không được phép."
+    }
+  },
+  "yo": {
+    "export": "yo",
+    "messages": {
+      "resource.error.unknownError": "Aṣiṣe ti a ko mọ.",
+      "resource.error.unableToCreate": "Ko le ṣẹda {{name}}.",
+      "resource.error.unableToUpdate": "Ko le ṣe imudojuiwọn {{name}}.",
+      "resource.error.unableToDelete": "Ko le pa {{name}} rẹ.",
+      "resource.error.notFound": "Ko ri.",
+      "resource.error.badRequest": "Ibeere ti ko dara.",
+      "resource.error.invalidPageParent": "Ojú ìwé òbí wiki kò fẹsẹ̀ múlẹ̀",
+      "resource.error.pageSlugConflict": "Ojú ìwé kan ti ń lo ìdánimọ̀ URL yìí",
+      "resource.error.unauthorized": "Ko ni aṣẹ."
+    }
+  },
+  "zh": {
+    "export": "zh",
+    "messages": {
+      "resource.error.unknownError": "未知错误。",
+      "resource.error.unableToCreate": "无法创建 {{name}}。",
+      "resource.error.unableToUpdate": "无法更新 {{name}}。",
+      "resource.error.unableToDelete": "无法删除 {{name}}。",
+      "resource.error.notFound": "未找到。",
+      "resource.error.badRequest": "错误的请求。",
+      "resource.error.invalidPageParent": "Wiki 的父页面无效",
+      "resource.error.pageSlugConflict": "已有页面使用此网址标识符",
+      "resource.error.unauthorized": "未授权。"
+    }
+  },
+  "zh-TW": {
+    "export": "zhTW",
+    "messages": {
+      "resource.error.unknownError": "未知錯誤。",
+      "resource.error.unableToCreate": "無法建立 {{name}}。",
+      "resource.error.unableToUpdate": "無法更新 {{name}}。",
+      "resource.error.unableToDelete": "無法刪除 {{name}}。",
+      "resource.error.notFound": "找不到。",
+      "resource.error.badRequest": "錯誤的請求。",
+      "resource.error.invalidPageParent": "無效的 Wiki 上層頁面",
+      "resource.error.pageSlugConflict": "已有頁面使用這個網址識別碼",
+      "resource.error.unauthorized": "未授權。"
+    }
+  },
+  "zu": {
+    "export": "zu",
+    "messages": {
+      "resource.error.unknownError": "Iphutha elingaziwa.",
+      "resource.error.unableToCreate": "Ayikwazi ukwakha i-{{name}}.",
+      "resource.error.unableToUpdate": "Ayikwazi ukubuyekeza i-{{name}}.",
+      "resource.error.unableToDelete": "Ayikwazi ukususa i-{{name}}.",
+      "resource.error.notFound": "Ayitholakali.",
+      "resource.error.badRequest": "Isicelo esingalungile.",
+      "resource.error.invalidPageParent": "Ikhasi elingumzali le-wiki alivumelekile",
+      "resource.error.pageSlugConflict": "Ikhasi selivele lisebenzisa lesi sikhombi se-URL",
+      "resource.error.unauthorized": "Akuvunyelwe."
+    }
+  }
+}

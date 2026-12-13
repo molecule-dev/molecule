@@ -1,0 +1,16 @@
+{
+    "name": "molecule/api-code-sandbox-flyio-sprites",
+    "version": "0.1.0",
+    "description": "Fly Sprites code sandbox provider for Molecule PHP",
+    "license": "Apache-2.0",
+    "type": "library",
+    "require": {
+        "php": "^8.4",
+        "guzzlehttp/guzzle": "^7.9 || ^8.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Molecule\\": "src/"
+        }
+    }
+}

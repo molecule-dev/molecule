@@ -42,6 +42,365 @@ env:
   ONNXRUNTIME_NODE_INSTALL: skip
 
 jobs:
+  elixir-parity:
+    env:
+      MOLECULE_LIVE: '1'
+      SALT_ROUNDS: '10'
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: mysql
+          MYSQL_DATABASE: elixir_contracts
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+      meilisearch:
+        image: getmeili/meilisearch:v1.13
+        env:
+          MEILI_NO_ANALYTICS: 'true'
+        ports: ['7700:7700']
+      typesense:
+        image: typesense/typesense:28.0
+        env:
+          TYPESENSE_API_KEY: localtest
+          TYPESENSE_DATA_DIR: /tmp
+        ports: ['8108:8108']
+      chroma:
+        image: chromadb/chroma:1.0.20
+        env:
+          ANONYMIZED_TELEMETRY: 'false'
+        ports: ['8100:8000']
+      minio:
+        image: bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c
+        env:
+          MINIO_ROOT_USER: localtest
+          MINIO_ROOT_PASSWORD: localtest
+        ports: ['9010:9000']
+      rabbitmq:
+        image: rabbitmq:3-alpine
+        ports: ['5672:5672']
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s
+          --health-timeout 5s --health-retries 12
+      mailpit:
+        image: axllent/mailpit:v1.24.0
+        ports: ['1025:1025', '8025:8025']
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+      memcached:
+        image: memcached:1.6-alpine
+        ports: ['11211:11211']
+      memcached-secondary:
+        image: memcached:1.6-alpine
+        ports: ['11212:11211']
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: elixir
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: '27'
+          elixir-version: '1.18.4'
+      - name: Install local PDF metadata reader
+        run: command -v pdfinfo || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Check native formatting dependencies
+        run: pkg-config --atleast-version=67 icu-i18n || (sudo apt-get update && sudo apt-get install -y pkg-config libicu-dev)
+      - run: npm ci --prefix reference --ignore-scripts
+      - run: mix deps.get --check-locked
+      - run: mix format --check-formatted
+      - run: mix compile --warnings-as-errors
+      - name: Exercise Phoenix sessions on MySQL
+        run: mix test apps/molecule_core/test/slug_test.exs apps/molecule_core/test/realtime_rooms_test.exs apps/molecule_core/test/entitlements_test.exs apps/molecule_core/test/audit_test.exs apps/molecule_core/test/flags_notifications_test.exs apps/molecule_core/test/moderation_test.exs apps/molecule_core/test/leaderboard_test.exs apps/molecule_core/test/csv_test.exs apps/molecule_core/test/resource_test.exs apps/molecule_web/test/bookmark_test.exs apps/molecule_web/test/address_test.exs apps/molecule_web/test/comment_test.exs apps/molecule_web/test/reaction_test.exs apps/molecule_web/test/review_test.exs apps/molecule_web/test/tag_test.exs apps/molecule_web/test/device_test.exs apps/molecule_web/test/streak_test.exs apps/molecule_web/test/preferences_test.exs apps/molecule_web/test/notification_test.exs apps/molecule_web/test/account_test.exs apps/molecule_web/test/recovery_test.exs apps/molecule_web/test/oauth_test.exs
+        env:
+          MOLECULE_DATABASE: mysql
+          MYSQL_URL: mysql://root:mysql@127.0.0.1:3306/elixir_contracts
+      - name: Exercise Phoenix sessions on PostgreSQL
+        run: mix test apps/molecule_core/test/slug_test.exs apps/molecule_core/test/realtime_rooms_test.exs apps/molecule_core/test/entitlements_test.exs apps/molecule_core/test/audit_test.exs apps/molecule_core/test/flags_notifications_test.exs apps/molecule_core/test/moderation_test.exs apps/molecule_core/test/leaderboard_test.exs apps/molecule_core/test/csv_test.exs apps/molecule_core/test/resource_test.exs apps/molecule_web/test/bookmark_test.exs apps/molecule_web/test/address_test.exs apps/molecule_web/test/comment_test.exs apps/molecule_web/test/reaction_test.exs apps/molecule_web/test/review_test.exs apps/molecule_web/test/tag_test.exs apps/molecule_web/test/device_test.exs apps/molecule_web/test/streak_test.exs apps/molecule_web/test/preferences_test.exs apps/molecule_web/test/notification_test.exs apps/molecule_web/test/account_test.exs apps/molecule_web/test/recovery_test.exs apps/molecule_web/test/oauth_test.exs
+        env:
+          MOLECULE_DATABASE: postgresql
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+      - name: Check generated data and run ExUnit with published npm contracts
+        run: |
+          for script in scripts/*.mjs; do
+            node "$script" --check
+          done
+
+  java-parity:
+    runs-on: ubuntu-latest
+    env:
+      MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
+      MVNW_VERBOSE: 'true'
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211/tcp
+      mailpit:
+        image: axllent/mailpit:v1.24.0
+        ports:
+          - 1025/tcp
+          - 8025/tcp
+      rabbitmq:
+        image: rabbitmq:3-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: java_ci
+          RABBITMQ_DEFAULT_PASS: java-conformance
+        ports:
+          - 5672/tcp
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: java-conformance
+          MYSQL_USER: java_ci
+          MYSQL_PASSWORD: java-conformance
+          MYSQL_DATABASE: java-conformance
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+      meilisearch:
+        image: getmeili/meilisearch:v1.13
+        env:
+          MEILI_MASTER_KEY: java-conformance
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700/tcp
+      typesense:
+        image: typesense/typesense:28.0
+        env:
+          TYPESENSE_API_KEY: java-conformance
+          TYPESENSE_DATA_DIR: /tmp
+        ports:
+          - 8108/tcp
+      chroma:
+        image: chromadb/chroma:1.0.20
+        ports:
+          - 8000/tcp
+      minio:
+        image: bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c
+        env:
+          MINIO_ROOT_USER: java_ci
+          MINIO_ROOT_PASSWORD: java-conformance
+        ports:
+          - 9000/tcp
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: molecule_ci
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Configure the Maven Central mirror
+        run: |
+          cat > "$RUNNER_TEMP/maven-settings.xml" <<'XML'
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>central-google</id>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          XML
+          echo "MAVEN_ARGS=-s $RUNNER_TEMP/maven-settings.xml" >> "$GITHUB_ENV"
+      - name: Install published reference packages and formatting tools
+        run: |
+          npm ci --prefix java/reference --ignore-scripts --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/format" --ignore-scripts --no-audit --no-fund prettier@3.9.10 prettier-plugin-svelte@4.1.1
+          ln -s "$RUNNER_TEMP/format/node_modules" node_modules
+      - name: Check Java catalogs, parity evidence and formatting
+        run: |
+          python3 java/scripts/parity.py --check
+          for script in java/scripts/*.mjs; do node "$script" --check; done
+          node_modules/.bin/prettier --ignore-path /dev/null --check 'java/**/*.{json,mjs,md}'
+      - name: Run Spotless, strict compilation and JUnit contracts against npm
+        working-directory: java
+        env:
+          MOLECULE_JAVA_POSTGRES: 'true'
+          MOLECULE_JAVA_SERVICES: 'true'
+          REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
+          MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
+          RABBITMQ_URL: amqp://java_ci:java-conformance@127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}/
+          MYSQL_URL: mysql://java_ci:java-conformance@127.0.0.1:${{ job.services.mysql.ports[3306] }}/java-conformance
+          MEILISEARCH_URL: http://127.0.0.1:${{ job.services.meilisearch.ports[7700] }}
+          MEILISEARCH_API_KEY: java-conformance
+          TYPESENSE_PROTOCOL: http
+          TYPESENSE_HOST: 127.0.0.1
+          TYPESENSE_PORT: ${{ job.services.typesense.ports[8108] }}
+          TYPESENSE_API_KEY: java-conformance
+          CHROMA_URL: http://127.0.0.1:${{ job.services.chroma.ports[8000] }}
+          MAILPIT_SMTP_PORT: ${{ job.services.mailpit.ports[1025] }}
+          MAILPIT_HTTP_PORT: ${{ job.services.mailpit.ports[8025] }}
+          DEPLOY_TARGET_S3_ENDPOINT: http://127.0.0.1:${{ job.services.minio.ports[9000] }}
+          DEPLOY_TARGET_S3_ACCESS_KEY_ID: java_ci
+          DEPLOY_TARGET_S3_SECRET_ACCESS_KEY: java-conformance
+          DATABASE_URL: postgresql://postgres:molecule_ci@127.0.0.1:${{ job.services.postgres.ports[5432] }}/postgres
+        run: ./mvnw -B clean verify
+      - name: Require passing JUnit evidence for every verified package
+        run: python3 java/scripts/parity.py --check --reports
+
+  ruby-parity:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ruby
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211/tcp
+      mailpit:
+        image: axllent/mailpit:v1.24.0
+        ports:
+          - 1025/tcp
+          - 8025/tcp
+      rabbitmq:
+        image: rabbitmq:4.2-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: ruby
+          RABBITMQ_DEFAULT_PASS: ruby-conformance
+        ports:
+          - 5672/tcp
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: ruby-conformance
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+      meilisearch:
+        image: getmeili/meilisearch:v1.13
+        env:
+          MEILI_MASTER_KEY: ruby-conformance
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700/tcp
+      typesense:
+        image: typesense/typesense:28.0
+        env:
+          TYPESENSE_API_KEY: ruby-conformance
+          TYPESENSE_DATA_DIR: /tmp
+        ports:
+          - 8108/tcp
+      chroma:
+        image: chromadb/chroma:1.0.20
+        ports:
+          - 8000/tcp
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: ruby-conformance
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - name: Install Ruby native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libffi-dev libicu-dev libpq-dev libsqlite3-dev libyaml-dev default-libmysqlclient-dev
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          working-directory: ruby
+          bundler-cache: true
+      - run: npm ci --ignore-scripts
+      - run: for script in scripts/*.mjs; do node "$script" --check; done
+      - run: bundle exec rubocop
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.24.8'
+          cache: false
+      - name: Build the pinned MinIO server and run it inside Docker
+        run: |
+          go install github.com/minio/minio@RELEASE.2025-09-07T16-13-09Z
+          export MINIO_ROOT_USER="ruby-test-$(openssl rand -hex 6)"
+          export MINIO_ROOT_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$MINIO_ROOT_PASSWORD"
+          echo "DEPLOY_TARGET_S3_ACCESS_KEY_ID=$MINIO_ROOT_USER" >> "$GITHUB_ENV"
+          echo "DEPLOY_TARGET_S3_SECRET_ACCESS_KEY=$MINIO_ROOT_PASSWORD" >> "$GITHUB_ENV"
+          docker run -d --name ruby-minio -p 127.0.0.1:9000:9000 \
+            -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
+            -v "$(go env GOPATH)/bin/minio:/bin/minio:ro" \
+            --entrypoint /bin/minio debian:trixie-slim server /data
+          curl --retry 30 --retry-all-errors --retry-delay 1 --max-time 3 -fsS http://127.0.0.1:9000/minio/health/live
+      - name: Run Minitest contracts against npm and Docker
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/ruby-conformance
+          MOLECULE_TEST_MYSQL_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/ruby-conformance
+          REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
+          MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
+          SMTP_PORT: ${{ job.services.mailpit.ports[1025] }}
+          MAILPIT_PORT: ${{ job.services.mailpit.ports[8025] }}
+          RABBITMQ_URL: amqp://ruby:ruby-conformance@127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}/%2F
+          MEILISEARCH_URL: http://127.0.0.1:${{ job.services.meilisearch.ports[7700] }}
+          MEILISEARCH_API_KEY: ruby-conformance
+          TYPESENSE_HOST: 127.0.0.1
+          TYPESENSE_PORT: ${{ job.services.typesense.ports[8108] }}
+          TYPESENSE_API_KEY: ruby-conformance
+          CHROMA_URL: http://127.0.0.1:${{ job.services.chroma.ports[8000] }}
+          DEPLOY_TARGET_S3_ENDPOINT: http://127.0.0.1:9000
+        run: bundle exec ruby test/run.rb
+
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -758,6 +1117,143 @@ jobs:
         run: >-
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest
           detect --source=/repo --no-git --redact --verbose
+
+  csharp-parity:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: csharp
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: csharp_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379/tcp
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211/tcp
+      rabbitmq:
+        image: rabbitmq:3-alpine
+        ports:
+          - 5672/tcp
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: csharp_test
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      meilisearch:
+        image: getmeili/meilisearch:v1.13
+        env:
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700/tcp
+      typesense:
+        image: typesense/typesense:28.0
+        env:
+          TYPESENSE_API_KEY: csharp-conformance
+          TYPESENSE_DATA_DIR: /tmp
+        ports:
+          - 8108/tcp
+      chroma:
+        image: chromadb/chroma:1.0.20
+        ports:
+          - 8000/tcp
+      mailpit:
+        image: axllent/mailpit:v1.24.0
+        ports:
+          - 1025/tcp
+          - 8025/tcp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Use the PostgreSQL 16 and MySQL 8.4 service clients for archive tests
+        run: |
+          fixture="$RUNNER_TEMP/csharp-archive-clients"
+          mkdir -p "$fixture"
+          for tool in mysql mysqldump pg_dump pg_restore; do
+            install -m755 Molecule.Tests/fixtures/archive-client "$fixture/$tool"
+          done
+          echo "$fixture" >> "$GITHUB_PATH"
+          echo "MOLECULE_TEST_MYSQL_CONTAINER=${{ job.services.mysql.id }}" >> "$GITHUB_ENV"
+          echo "MOLECULE_TEST_PG_CONTAINER=${{ job.services.postgres.id }}" >> "$GITHUB_ENV"
+      - name: Install the pinned SQLite archive CLI
+        run: |
+          fixture="$RUNNER_TEMP/csharp-sqlite-archive"
+          mkdir -p "$fixture"
+          curl --fail --silent --show-error --location --retry 4 --retry-all-errors --max-time 60 \
+            --output "$fixture/sqlite.zip" https://sqlite.org/2025/sqlite-tools-linux-x64-3500400.zip
+          printf '%s  %s\n' 2c61fe3f6bfcf4ab0cad6c4edf1fa1cae93bbb816b744bef52a4bdde5bf7bf38 \
+            "$fixture/sqlite.zip" | sha256sum --check --status
+          unzip -q "$fixture/sqlite.zip" sqlite3 -d "$fixture"
+          chmod +x "$fixture/sqlite3"
+          echo "$fixture" >> "$GITHUB_PATH"
+      - name: Install native Tesseract and the English OCR model
+        run: |
+          if ! command -v tesseract >/dev/null || ! test -r /usr/share/tesseract-ocr/5/tessdata/eng.traineddata; then
+            sudo apt-get -o APT::Update::Error-Mode=any update
+            sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
+          fi
+      - run: npm ci --prefix reference --ignore-scripts
+      - run: python3 scripts/parity.py --check
+      - run: python3 scripts/sync-providers.py --check
+      - run: node scripts/sync-secret-definitions.mjs --check
+      - run: node scripts/sync-ai-prompts.mjs --check
+      - run: node scripts/sync-plurals.mjs --check
+      - run: node scripts/sync-catalogs.mjs --check
+      - run: dotnet format --verify-no-changes
+      - run: dotnet build -warnaserror
+      - name: Run SQLite account contracts
+        run: dotnet test --no-build --filter FullyQualifiedName~UserTests
+      - name: Run all contracts with live backing services
+        env:
+          MOLECULE_LIVE_SERVICES: '1'
+          MOLECULE_TEST_POSTGRES: Host=127.0.0.1;Port=${{ job.services.postgres.ports[5432] }};Database=csharp_test;Username=postgres
+          MOLECULE_TEST_MYSQL: Server=127.0.0.1;Port=${{ job.services.mysql.ports[3306] }};Database=csharp_test;User ID=root
+          MOLECULE_TEST_MEMCACHED_PORT: ${{ job.services.memcached.ports[11211] }}
+          MOLECULE_TEST_REDIS: 127.0.0.1:${{ job.services.redis.ports[6379] }}
+          MOLECULE_TEST_RABBITMQ: amqp://127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}
+          MOLECULE_TEST_MEILISEARCH: http://127.0.0.1:${{ job.services.meilisearch.ports[7700] }}
+          MOLECULE_TEST_TYPESENSE: http://127.0.0.1:${{ job.services.typesense.ports[8108] }}
+          MOLECULE_TEST_TYPESENSE_KEY: csharp-conformance
+          MOLECULE_TEST_CHROMA: http://127.0.0.1:${{ job.services.chroma.ports[8000] }}
+          MOLECULE_TEST_MAILPIT: http://127.0.0.1:${{ job.services.mailpit.ports[8025] }}
+          MOLECULE_TEST_SMTP_PORT: ${{ job.services.mailpit.ports[1025] }}
+          MOLECULE_TEST_MINIO: http://127.0.0.1:19000
+        run: |
+          export MINIO_ROOT_USER=csharp-conformance
+          MINIO_ROOT_PASSWORD=$(openssl rand -hex 32)
+          export MINIO_ROOT_PASSWORD
+          export MOLECULE_TEST_S3_USER="$MINIO_ROOT_USER" MOLECULE_TEST_S3_PASSWORD="$MINIO_ROOT_PASSWORD"
+          docker run --detach --rm --name csharp-minio -p 127.0.0.1:19000:9000 \
+            -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
+            bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c
+          trap 'docker stop csharp-minio' EXIT
+          curl -fsS --retry 30 --retry-all-errors --max-time 5 --retry-delay 1 "$MOLECULE_TEST_MINIO/minio/health/ready"
+          dotnet test --no-build --logger "trx;LogFileName=contracts.trx" --results-directory TestResults
+          python3 scripts/parity.py --check --results TestResults/contracts.trx
 
   rust-parity:
     runs-on: ubuntu-latest
@@ -3156,3 +3652,328 @@ jobs:
           name: swift-apple-tests
           path: ${{ runner.temp }}/swift-apple-tests.log
           if-no-files-found: error
+
+  flutter-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: flutter
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze --fatal-infos --no-pub
+      - run: node scripts/sync-theme.mjs --check
+      - run: node scripts/sync-icons.mjs --check
+      - run: node scripts/sync-oauth.mjs --check
+      - run: node scripts/sync-badges.mjs --check
+      - run: node scripts/sync-effects.mjs --check
+      - run: node scripts/sync-margin-notes.mjs --check
+      - run: node scripts/sync-e2e.mjs --check
+      - run: node scripts/sync-showcase.mjs --check
+      - run: node scripts/sync-bindings.mjs --check
+      - run: node scripts/sync-fonts.mjs --check
+      - run: node scripts/sync-locales.mjs --check
+      - run: node scripts/sync-formats.mjs --check
+      - name: Test every package and match evidence to passing cases
+        run: |
+          set -eo pipefail
+          reports="$(mktemp -d)"
+          for package in packages/*; do
+            (cd "$package" && flutter test --no-pub --reporter json) |
+              tee "$reports/${package##*/}.jsonl"
+          done
+          python3 scripts/parity.py --check --reports "$reports"
+          mkdir -p "$RUNNER_TEMP/browser-reports"
+      - name: Verify browser cookie restoration and sign-out persistence
+        working-directory: flutter/packages/molecule_auth
+        run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/auth.jsonl" --platform chrome
+      - name: Verify browser storage, voice, PWA, overlay, pointer and push providers in Chrome
+        working-directory: flutter/packages/molecule_providers
+        run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/providers.jsonl" --platform chrome test/blob_portable_test.dart test/blob_web_chrome.dart test/web_push_chrome.dart test/version_chrome.dart test/pwa_chrome.dart test/local_storage_chrome.dart test/voice_chrome.dart test/voice_engines_chrome.dart test/whistle_chrome.dart test/style_chrome.dart test/overlay_chrome.dart test/pointer_chrome.dart
+      - name: Exercise Mixpanel, PostHog and Socket.IO web providers in Chrome
+        working-directory: flutter/packages/molecule_providers
+        run: |
+          tmp=$(mktemp -d)
+          mixpanel=$(node -p "require('../../../packages/app/bonds/analytics/mixpanel/package.json').dependencies['mixpanel-browser']")
+          posthog=$(node -p "require('../../../packages/app/bonds/analytics/posthog/package.json').dependencies['posthog-js']")
+          sio_client=$(node -p "require('../../../packages/app/bonds/realtime/socketio/package.json').dependencies['socket.io-client']")
+          sio_server=$(node -p "require('../../../packages/app/bonds/realtime/socketio/package.json').devDependencies['socket.io']")
+          npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "mixpanel-browser@$mixpanel" "posthog-js@$posthog" "socket.io-client@$sio_client" "socket.io@$sio_server"
+          node test/analytics_web.mjs "$tmp/node_modules" "$RUNNER_TEMP/browser-reports/analytics.jsonl"
+          node test/realtime.mjs "$tmp/node_modules" "$RUNNER_TEMP/browser-reports/realtime.jsonl"
+      - name: Run the client search contract against MiniSearch in Chrome
+        working-directory: flutter/packages/molecule_providers
+        run: |
+          tmp=$(mktemp -d)
+          version=$(node -p "require('../../../packages/app/bonds/client-search/minisearch/package.json').dependencies.minisearch")
+          npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "minisearch@$version"
+          node test/minisearch.mjs "$tmp/node_modules" "$RUNNER_TEMP/browser-reports/minisearch.jsonl"
+      - name: Test service worker upgrades and cache isolation in Chromium
+        working-directory: flutter/packages/molecule_providers
+        run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/worker.jsonl" test/service_worker_chromium.dart
+      - name: Check preview sizing and isolation in the compiled web application
+        working-directory: flutter/packages/molecule_providers
+        run: |
+          flutter build web --no-pub --no-web-resources-cdn --no-wasm-dry-run --target test/live_preview_chrome.dart
+          flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/preview.jsonl" test/live_preview_chromium.dart
+      - name: Check adaptive video, audio playback and recording in Chrome
+        working-directory: flutter/packages/molecule_features
+        run: |
+          version=$(node -p "require('../../../packages/app/bonds/video/hls/package.json').dependencies['hls.js']")
+          i18next=$(node -p "require('../../../packages/app/bonds/i18n/i18next/package.json').dependencies['i18next']")
+          detector=$(node -p "require('../../../packages/app/bonds/i18n/i18next/package.json').dependencies['i18next-browser-languagedetector']")
+          charts=$(node -p "require('../../../packages/app/bonds/charts/chartjs/package.json').dependencies['chart.js']")
+          howler=$(node -p "require('../../../packages/app/bonds/audio/howler/package.json').dependencies.howler")
+          npm install --prefix "$RUNNER_TEMP/hls" --ignore-scripts --no-audit --no-fund "hls.js@$version" "howler@$howler" "chart.js@$charts" "i18next@$i18next" "i18next-browser-languagedetector@$detector"
+          MEDIA_REPORT="$RUNNER_TEMP/browser-reports/media.jsonl" node test/media.mjs "$RUNNER_TEMP/hls/node_modules/hls.js" "$RUNNER_TEMP/hls/node_modules/howler" "$RUNNER_TEMP/hls/node_modules/chart.js" "$RUNNER_TEMP/hls/node_modules/i18next" "$RUNNER_TEMP/hls/node_modules/i18next-browser-languagedetector"
+          marked=$(node -p "require('../../../packages/app/bonds/markdown/marked/package.json').dependencies.marked")
+          footnote=$(node -p "require('../../../packages/app/bonds/markdown/marked/package.json').dependencies['marked-footnote']")
+          npm install --prefix "$RUNNER_TEMP/hls" --ignore-scripts --no-audit --no-fund "marked@$marked" "marked-footnote@$footnote"
+          node test/marked.mjs "$RUNNER_TEMP/hls/node_modules" "$RUNNER_TEMP/browser-reports/marked.jsonl"
+          leaflet=$(node -p "require('../../../packages/app/bonds/maps/leaflet/package.json').dependencies.leaflet")
+          npm install --prefix "$RUNNER_TEMP/hls" --ignore-scripts --no-audit --no-fund "leaflet@$leaflet"
+          node test/leaflet.mjs "$RUNNER_TEMP/hls/node_modules" "$RUNNER_TEMP/browser-reports/leaflet.jsonl"
+          tanstack=$(node -p "require('../../../packages/app/bonds/data-table/tanstack/package.json').dependencies['@tanstack/table-core']")
+          photoswipe=$(node -p "require('../../../packages/app/bonds/gallery/photoswipe/package.json').dependencies.photoswipe")
+          cropperjs=$(node -p "require('../../../packages/app/bonds/image-crop/cropperjs/package.json').dependencies.cropperjs")
+          quill=$(node -p "require('../../../packages/app/bonds/rich-text/quill/package.json').dependencies.quill")
+          dompurify=$(node -p "require('../../../packages/app/bonds/rich-text/quill/package.json').dependencies.dompurify")
+          monaco=$(node -p "require('../../../packages/app/bonds/code-editor/monaco/package.json').devDependencies['monaco-editor']")
+          npm install --prefix "$RUNNER_TEMP/web-bonds" --ignore-scripts --no-audit --no-fund "@tanstack/table-core@$tanstack" "photoswipe@$photoswipe" "cropperjs@$cropperjs" "quill@$quill" "dompurify@$dompurify" "monaco-editor@$monaco"
+          node test/web_bonds.mjs "$RUNNER_TEMP/web-bonds/node_modules" "$RUNNER_TEMP/browser-reports/web_bonds.jsonl"
+      - name: Exercise exported margin note controls and Shepherd tour in Chrome
+        working-directory: flutter/packages/molecule_ui
+        run: |
+          flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/ui.jsonl" --platform chrome test/margin_chrome.dart
+          shepherd=$(node -p "require('../../../packages/app/bonds/tour/shepherd/package.json').dependencies['shepherd.js']")
+          npm install --prefix "$RUNNER_TEMP/shepherd" --ignore-scripts --no-audit --no-fund "shepherd.js@$shepherd"
+          node test/shepherd.mjs "$RUNNER_TEMP/shepherd/node_modules" "$RUNNER_TEMP/browser-reports/shepherd.jsonl"
+      - name: Verify browser device, clipboard, biometrics and camera contracts in Chrome
+        working-directory: flutter/packages/molecule_device
+        run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/device.jsonl" --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart test/capacitor_chrome.dart test/lifecycle_chrome.dart test/biometrics_chrome.dart test/camera_chrome.dart
+      - name: Drive Playwright Chromium from Dart
+        working-directory: flutter/packages/molecule_providers
+        run: |
+          tmp=$(mktemp -d)
+          ws=$(node -p "require('../../../packages/app/bonds/e2e/preview/package.json').dependencies.ws")
+          version=$(node -p "require('../../../packages/app/bonds/e2e/playwright/package.json').devDependencies['@playwright/test']")
+          npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "playwright@$version" "ws@$ws"
+          "$tmp/node_modules/.bin/playwright" install chromium --only-shell
+          NODE_PATH="$tmp/node_modules" flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/playwright.jsonl" test/playwright_chromium.dart test/fixtures_chromium.dart test/preview_driver_chromium.dart
+      - name: Exercise Fetch and Axios HTTP transports in Chrome
+        working-directory: flutter/packages/molecule_http
+        run: |
+          node test/http.mjs "$RUNNER_TEMP/browser-reports/http.jsonl"
+          tmp=$(mktemp -d)
+          version=$(node -p "require('../../../packages/app/bonds/http/axios/package.json').devDependencies.axios")
+          npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "axios@$version"
+          node test/axios.mjs "$tmp/node_modules/axios" "$RUNNER_TEMP/browser-reports/axios.jsonl"
+      - name: Verify SQLite WASM OPFS, IndexedDB and Web Locks coordination in Chrome
+        working-directory: flutter/packages/molecule_sqlite
+        run: |
+          tmp=$(mktemp -d)
+          version=$(node -p "require('../../../packages/app/bonds/local-database/sqlite-wasm/package.json').dependencies['@sqlite.org/sqlite-wasm']")
+          npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "@sqlite.org/sqlite-wasm@$version"
+          node test/sqlite_wasm.mjs "$tmp/node_modules/@sqlite.org/sqlite-wasm" "$RUNNER_TEMP/browser-reports/sqlite_wasm.jsonl"
+      - run: python3 scripts/parity.py --check --browser-reports "$RUNNER_TEMP/browser-reports"
+
+  kotlin-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: kotlin
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Check Kotlin style and generated resources
+        run: |
+          curl -fsSL https://repo.maven.apache.org/maven2/com/pinterest/ktlint/ktlint-cli/1.7.1/ktlint-cli-1.7.1-all.jar -o "$RUNNER_TEMP/ktlint"
+          echo "5f3de4ee4014137b05c72ed68eb46fe686aeb11fbdef27faf77f55d51c1b2536  $RUNNER_TEMP/ktlint" | sha256sum -c
+          java -jar "$RUNNER_TEMP/ktlint" 'src/**/*.kt' '*.gradle.kts' 'android/src/**/*.kt' 'android/*.gradle.kts'
+          node scripts/sync-theme.mjs --check
+          node scripts/sync-fonts.mjs --check
+          python3 -B -m unittest discover -s tests
+          node scripts/sync-locales.mjs --check
+      - name: Build the unchanged Molecule API and test Desktop and Web
+        env:
+          MOLECULE_TEST_API: http://127.0.0.1:4124/api
+          PORT: '4124'
+          SQLITE_PATH: ${{ runner.temp }}/contract.sqlite
+        run: |
+          (
+            cd "$RUNNER_TEMP"
+            npx -y mlcl@2.3.0 create api-kotlin --type api --packages @molecule/api-database-sqlite,@molecule/api-resource-user,@molecule/api-resource-device --no-interactive --json
+            cd api-kotlin
+            npm run db:setup
+            npm run build
+          )
+          (cd "$RUNNER_TEMP/api-kotlin" && exec node --env-file-if-exists=.env dist/server.js) &
+          api=$!
+          trap 'kill "$api"' EXIT
+          curl --retry 30 --retry-connrefused --retry-delay 1 -sS -o /dev/null "$MOLECULE_TEST_API"
+          ./gradlew check wasmJsBrowserDistribution
+          python3 scripts/parity.py --check --reports build/test-results/jvmTest
+      - name: Assemble Android host against the shared UI
+        run: ./gradlew -p android assembleDebug
+
+  php-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: php
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: molecule_php
+          POSTGRES_PASSWORD: molecule_php_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U molecule_php"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: molecule_php_ci
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli PING"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211:11211
+      rabbitmq:
+        image: rabbitmq:3-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: molecule_php
+          RABBITMQ_DEFAULT_PASS: molecule_php_ci
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      chroma:
+        image: chromadb/chroma:1.5.5@sha256:0771874eaffc80fb4a66ba4de41a8fadf0447240b08d92353450e26ee43c9355
+        ports:
+          - 8010:8000
+      meilisearch:
+        image: getmeili/meilisearch:v1.36@sha256:203a0854738be101bfdada825ac3cbf95e5681bc849757b6bc199e4cfae98faa
+        env:
+          MEILI_MASTER_KEY: php-ci-meili-test-only
+        ports:
+          - 7700:7700
+      typesense:
+        image: typesense/typesense:30.0@sha256:297dc401dc19d634726b1191b20d4d2adb7cbf1435273fff71f6b69691f6548f
+        env:
+          TYPESENSE_API_KEY: php-ci-typesense-test-only
+          TYPESENSE_DATA_DIR: /data
+        ports:
+          - 8108:8108
+        options: --tmpfs /data
+      mailpit:
+        image: axllent/mailpit:v1.29@sha256:757f22b56c1da03570afdb3d259effe5091018008a81bbedc8158cee7e16fdbc
+        ports:
+          - 1025:1025
+          - 8025:8025
+    env:
+      MOLECULE_TEST_POSTGRESQL_URL: postgresql://molecule_php:molecule_php_ci@127.0.0.1:5432/postgres
+      MOLECULE_TEST_MYSQL_URL: mysql://root:molecule_php_ci@127.0.0.1:3306/mysql
+      MOLECULE_TEST_CHROMA_URL: http://127.0.0.1:8010
+      REDIS_URL: redis://127.0.0.1:6379/0
+      MEMCACHED_SERVERS: 127.0.0.1:11211
+      RABBITMQ_URL: amqp://molecule_php:molecule_php_ci@127.0.0.1:5672/
+      MEILISEARCH_API_KEY: php-ci-meili-test-only
+      TYPESENSE_API_KEY: php-ci-typesense-test-only
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, pdo_pgsql, pdo_mysql, redis, memcached, sockets, mbstring, curl, bcmath, xml, zip, pcntl, intl
+          tools: composer:v2
+          coverage: none
+      - name: Install archive clients matching the database services
+        run: |
+          fixture=$(mktemp -d "$RUNNER_TEMP/php-archive.XXXXXX")
+          curl --fail --silent --show-error --location --retry 4 --retry-all-errors --max-time 60 \
+            --output "$fixture/sqlite.zip" https://sqlite.org/2025/sqlite-tools-linux-x64-3500400.zip
+          echo "2c61fe3f6bfcf4ab0cad6c4edf1fa1cae93bbb816b744bef52a4bdde5bf7bf38  $fixture/sqlite.zip" | sha256sum --check
+          unzip -q "$fixture/sqlite.zip" sqlite3 -d "$fixture"
+          chmod +x "$fixture/sqlite3"
+          bash integration/archive-tools.sh "$fixture"
+          echo "$fixture" >> "$GITHUB_PATH"
+          echo "MOLECULE_PG_CONTAINER=${{ job.services.postgres.id }}" >> "$GITHUB_ENV"
+          echo "MOLECULE_MYSQL_CONTAINER=${{ job.services.mysql.id }}" >> "$GITHUB_ENV"
+      - name: Install runtime and published npm references
+        run: |
+          composer validate --strict
+          composer install --prefer-dist --no-interaction
+          npm ci --prefix tests/published --ignore-scripts
+          npm ci --prefix integration/published --ignore-scripts
+          npm rebuild --prefix integration/published better-sqlite3
+      - name: Check PHP formatting and static types
+        run: |
+          composer lint
+          composer typecheck
+          vendor/bin/phpstan analyse --memory-limit=1G integration
+      - name: Check PHP catalogs
+        run: |
+          for script in scripts/*.mjs; do node "$script" --check; done
+      - name: Execute PHPUnit with parity evidence and live backing services including MinIO
+        run: |
+          fixture=$(mktemp -d "$RUNNER_TEMP/php-minio.XXXXXX")
+          curl --fail --silent --show-error --location --retry 3 https://github.com/minio/minio/releases/download/RELEASE.2025-09-07T16-13-09Z/minio.linux-amd64.RELEASE.2025-09-07T16-13-09Z -o "$fixture/minio"
+          echo "7c5bd8512c6e966455b1d198209358b2d191c77a83ab377c4073281065fb855f  $fixture/minio" | sha256sum --check
+          chmod +x "$fixture/minio"
+          printf 'FROM scratch\nCOPY minio /minio\nENTRYPOINT ["/minio"]\n' > "$fixture/Dockerfile"
+          docker build -t php-minio "$fixture"
+          export MINIO_ROOT_USER=php-conformance
+          MINIO_ROOT_PASSWORD=$(openssl rand -hex 32)
+          export MINIO_ROOT_PASSWORD
+          docker run -d --name php-minio -p 127.0.0.1:9000:9000 -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD php-minio server /data
+          trap 'docker stop php-minio' EXIT
+          curl --retry 15 --retry-connrefused --retry-all-errors --retry-delay 1 --fail http://127.0.0.1:9000/minio/health/ready
+          export DEPLOY_TARGET_S3_ACCESS_KEY_ID="$MINIO_ROOT_USER" DEPLOY_TARGET_S3_SECRET_ACCESS_KEY="$MINIO_ROOT_PASSWORD"
+          python3 scripts/parity.py --check
+          vendor/bin/phpunit integration

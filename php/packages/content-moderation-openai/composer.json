@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-content-moderation-openai",
+  "description": "OpenAI content classifier for molecule.dev — text and image moderation with omni-moderation",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-content-moderation": "^0.1",
+    "molecule/api-http": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

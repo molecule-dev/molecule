@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-ai-moderation-pipeline",
+  "description": "Classify + policy match + action + audit log",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai": "^0.1",
+    "molecule/api-database": "^0.1",
+    "molecule/api-logger": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

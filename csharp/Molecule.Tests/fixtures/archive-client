@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Run only the matching backing service's native client against its own loopback.
+set -euo pipefail
+tool="${0##*/}"
+case "$tool" in
+  pg_dump|pg_restore)
+    exec docker exec -i -e PGHOST -e PGPORT -e PGUSER -e PGDATABASE -e PGPASSWORD \
+      "${MOLECULE_TEST_PG_CONTAINER:?}" "$tool" "$@"
+    ;;
+  mysql|mysqldump)
+    exec docker exec -i -e MYSQL_PWD "${MOLECULE_TEST_MYSQL_CONTAINER:?}" "$tool" "$@"
+    ;;
+  *) exit 2 ;;
+esac

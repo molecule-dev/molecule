@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-feature-flags",
+  "description": "Feature flag management core interface for molecule.dev — flag evaluation, targeting rules, and percentage rollouts",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

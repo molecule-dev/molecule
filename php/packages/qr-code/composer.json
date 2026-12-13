@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-qr-code",
+  "description": "Server-side QR code generator producing SVG, pure-PHP PNG, and data URLs plus HTTP handler.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "ext-mbstring": "*",
+    "ext-zlib": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

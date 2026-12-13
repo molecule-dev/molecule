@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-encryption-webcrypto",
+  "description": "AES-256-GCM field encryption through Web Crypto.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-encryption": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

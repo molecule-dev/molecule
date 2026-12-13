@@ -1,0 +1,18 @@
+{
+  "name": "molecule/api-resource-ai-models",
+  "description": "Server-side AI model catalog plus GET /ai/models endpoint",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "illuminate/http": "^13.0",
+    "molecule/api-bond": "^0.1",
+    "molecule/api-locales-resource": "^0.1",
+    "molecule/api-i18n": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

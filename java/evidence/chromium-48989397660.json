@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "apiServer": "spring-boot",
+  "appServer": "vite",
+  "framework": "react",
+  "cliCommit": "41aa4d4c19ca2e983a43c43afe3700b52d93be25",
+  "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
+  "playwrightVersion": "1.64.1",
+  "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
+  "cases": [
+    {
+      "database": "sqlite",
+      "jwtAlgorithm": "RS256",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 1,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "authJourney": "passed",
+      "twoFactor": "passed",
+      "oauthFixture": "passed",
+      "sessionRenewal": "passed",
+      "realtimePresence": "passed",
+      "bookmarkAndReaction": "passed",
+      "commentCrud": "passed"
+    },
+    {
+      "database": "postgresql",
+      "jwtAlgorithm": "HS256",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 1,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "authJourney": "passed",
+      "twoFactor": "passed",
+      "oauthFixture": "passed",
+      "sessionRenewal": "passed",
+      "realtimePresence": "passed",
+      "bookmarkAndReaction": "passed",
+      "commentCrud": "passed"
+    }
+  ],
+  "artifact": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660/artifacts/16626350200",
+  "archiveSha256": "fe439cf1d385e829a0602e29d3f3258958cde05eb97316c3b8ec15d8c0237f70",
+  "independentCloudReportSha256": "9301c6cd4823355b372a0b857f19d958d57f20bcd6e0b0b8d45255a0fbbea7cf"
+}

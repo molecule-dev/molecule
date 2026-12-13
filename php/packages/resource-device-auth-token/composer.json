@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-resource-device-auth-token",
+  "description": "Per-device hashed bearer token resource with scopes, masking, constant-time verification, rotation, revocation, listing, and last-used IP tracking.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "laravel/framework": "^13.0",
+    "molecule/api-bond": "^0.1",
+    "molecule/api-database": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

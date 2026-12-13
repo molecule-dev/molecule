@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-equity-prices-alpha-vantage",
+  "description": "Alpha Vantage equity-prices provider — quotes, historical bars, symbol search, and fundamentals from alphavantage.co.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "guzzlehttp/guzzle": "^7.9 || ^8.0",
+    "molecule/api-equity-prices": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\Providers\\": "src/Providers/"
+    }
+  }
+}

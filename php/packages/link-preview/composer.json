@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-link-preview",
+  "description": "URL link preview and Open Graph / Twitter Card / oEmbed metadata scraper with DNS-aware SSRF guard and manual redirect checks.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "guzzlehttp/guzzle": "^7.9 || ^8.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

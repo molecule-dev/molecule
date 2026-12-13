@@ -1,0 +1,871 @@
+{
+  "af": {
+    "export": "af",
+    "messages": {
+      "ai.error.noProvider": "KI-verskaffer is nie gekonfigureer nie. Bind eers 'n KI-verskaffer.",
+      "ai.error.ambiguousProvider": "Verskeie benoemde KI-verskaffers is gebind en geen verstek is gestel nie. Gebruik getProviderByName(name) om een te kies.",
+      "ai.error.responseIncomplete": "KI-reaksie het voor voltooiing geëindig. Probeer asseblief weer.",
+      "ai.error.responseTokenLimit": "KI-reaksie het die uitvoertokenlimiet voor voltooiing bereik.",
+      "ai.error.apiError": "KI-diensfout. Probeer asseblief weer.",
+      "ai.error.noResponseBody": "Geen reaksie van KI-diens nie."
+    }
+  },
+  "am": {
+    "export": "am",
+    "messages": {
+      "ai.error.noProvider": "የ AI አቅራቢ አልተዋቀረም። መጀመሪያ የ AI አቅራቢ ያገናኙ።",
+      "ai.error.ambiguousProvider": "ብዙ የተሰየሙ የ AI አቅራቢዎች ተያይዘዋል እና ነባሪ አልተዋቀረም። አንዱን ለመምረጥ getProviderByName(name)ን ይጠቀሙ።",
+      "ai.error.responseIncomplete": "የAI ምላሽ ከመጠናቀቁ በፊት አብቅቷል። እባክዎ እንደገና ይሞክሩ።",
+      "ai.error.responseTokenLimit": "የAI ምላሽ ከመጠናቀቁ በፊት የውጤት ቶከን ገደብ ላይ ደርሷል።",
+      "ai.error.apiError": "የAI አገልግሎት ስህተት። እባክዎ እንደገና ይሞክሩ።",
+      "ai.error.noResponseBody": "ከ AI አገልግሎት ምንም ምላሽ የለም።"
+    }
+  },
+  "ar": {
+    "export": "ar",
+    "messages": {
+      "ai.error.noProvider": "لم يتم تكوين مزود الذكاء الاصطناعي. قم بربط مزود ذكاء اصطناعي أولاً.",
+      "ai.error.ambiguousProvider": "تم ربط عدة مزودي ذكاء اصطناعي مسمّين ولم يتم تعيين مزود افتراضي. استخدم getProviderByName(name) لاختيار واحد.",
+      "ai.error.responseIncomplete": "انتهت استجابة الذكاء الاصطناعي قبل اكتمالها. يرجى المحاولة مرة أخرى.",
+      "ai.error.responseTokenLimit": "وصل رد الذكاء الاصطناعي إلى الحد الأقصى لعدد الرموز المميزة قبل اكتماله.",
+      "ai.error.apiError": "حدث خطأ في خدمة الذكاء الاصطناعي. يرجى المحاولة مرة أخرى.",
+      "ai.error.noResponseBody": "لم يتم تلقي أي رد من خدمة الذكاء الاصطناعي."
+    }
+  },
+  "az": {
+    "export": "az",
+    "messages": {
+      "ai.error.noProvider": "AI provayderi konfiqurasiya edilməyib. Əvvəlcə AI provayderi bağlayın.",
+      "ai.error.ambiguousProvider": "Bir neçə adlandırılmış AI provayderi bağlanıb və defolt təyin edilməyib. Birini seçmək üçün getProviderByName(name) istifadə edin.",
+      "ai.error.responseIncomplete": "Süni intellekt cavabı tamamlanmadan bitdi. Zəhmət olmasa, yenidən cəhd edin.",
+      "ai.error.responseTokenLimit": "Süni intellekt cavabı tamamlanmadan əvvəl çıxış token həddinə çatdı.",
+      "ai.error.apiError": "Süni intellekt xidmət xətası. Zəhmət olmasa, yenidən cəhd edin.",
+      "ai.error.noResponseBody": "Süni intellekt xidmətindən cavab yoxdur."
+    }
+  },
+  "be": {
+    "export": "be",
+    "messages": {
+      "ai.error.noProvider": "Пастаўшчык ШІ не наладжаны. Спачатку злучыце пастаўшчыка ШІ.",
+      "ai.error.ambiguousProvider": "Злучана некалькі найменаваных пастаўшчыкоў ШІ, прадвызначаны не ўстаноўлены. Выкарыстайце getProviderByName(name), каб выбраць аднаго.",
+      "ai.error.responseIncomplete": "Адказ штучнага інтэлекту скончыўся раней за завяршэнне. Паўтарыце спробу.",
+      "ai.error.responseTokenLimit": "Адказ штучнага інтэлекту дасягнуў ліміту выходных токенаў да завяршэння.",
+      "ai.error.apiError": "Памылка службы штучнага інтэлекту. Паўтарыце спробу.",
+      "ai.error.noResponseBody": "Няма адказу ад службы штучнага інтэлекту."
+    }
+  },
+  "bg": {
+    "export": "bg",
+    "messages": {
+      "ai.error.noProvider": "AI доставчикът не е конфигуриран. Първо свържете AI доставчик.",
+      "ai.error.ambiguousProvider": "Свързани са няколко именувани AI доставчици и не е зададен доставчик по подразбиране. Използвайте getProviderByName(name), за да изберете един.",
+      "ai.error.responseIncomplete": "Отговорът на изкуствения интелект приключи преди завършване. Моля, опитайте отново.",
+      "ai.error.responseTokenLimit": "Отговорът на ИИ достигна лимита на изходните токени преди завършване.",
+      "ai.error.apiError": "Грешка в услугата за изкуствен интелект. Моля, опитайте отново.",
+      "ai.error.noResponseBody": "Няма отговор от услугата за изкуствен интелект."
+    }
+  },
+  "bn": {
+    "export": "bn",
+    "messages": {
+      "ai.error.noProvider": "AI প্রদানকারী কনফিগার করা হয়নি। প্রথমে একটি AI প্রদানকারী বন্ড করুন।",
+      "ai.error.ambiguousProvider": "একাধিক নামযুক্ত AI প্রদানকারী বন্ড করা হয়েছে এবং কোনো ডিফল্ট সেট করা হয়নি। একটি নির্বাচন করতে getProviderByName(name) ব্যবহার করুন।",
+      "ai.error.responseIncomplete": "এআই প্রতিক্রিয়া সম্পূর্ণ হওয়ার আগেই শেষ হয়ে গেছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
+      "ai.error.responseTokenLimit": "সম্পূর্ণ হওয়ার আগেই এআই প্রতিক্রিয়া আউটপুট টোকেন সীমাতে পৌঁছে গেছে।",
+      "ai.error.apiError": "এআই পরিষেবা ত্রুটি। অনুগ্রহ করে আবার চেষ্টা করুন।",
+      "ai.error.noResponseBody": "এআই পরিষেবা থেকে কোনো সাড়া পাওয়া যায়নি।"
+    }
+  },
+  "bs": {
+    "export": "bs",
+    "messages": {
+      "ai.error.noProvider": "AI provajder nije konfigurisan. Prvo povežite AI provajdera.",
+      "ai.error.ambiguousProvider": "Povezano je više imenovanih AI provajdera i nije postavljen podrazumijevani. Koristite getProviderByName(name) da odaberete jednog.",
+      "ai.error.responseIncomplete": "Odgovor umjetne inteligencije je završen prije završetka. Molimo pokušajte ponovo.",
+      "ai.error.responseTokenLimit": "Odgovor umjetne inteligencije je dostigao ograničenje izlaznih tokena prije završetka.",
+      "ai.error.apiError": "Greška AI servisa. Pokušajte ponovo.",
+      "ai.error.noResponseBody": "Nema odgovora od AI servisa."
+    }
+  },
+  "ca": {
+    "export": "ca",
+    "messages": {
+      "ai.error.noProvider": "El proveïdor d'IA no està configurat. Vinculeu primer un proveïdor d'IA.",
+      "ai.error.ambiguousProvider": "S'han vinculat diversos proveïdors d'IA amb nom i no s'ha establert cap per defecte. Utilitzeu getProviderByName(name) per seleccionar-ne un.",
+      "ai.error.responseIncomplete": "La resposta de la IA ha finalitzat abans de la finalització. Torna-ho a provar.",
+      "ai.error.responseTokenLimit": "La resposta de la IA ha arribat al límit de tokens de sortida abans de la finalització.",
+      "ai.error.apiError": "Error del servei d'IA. Si us plau, torneu-ho a provar.",
+      "ai.error.noResponseBody": "Cap resposta del servei d'IA."
+    }
+  },
+  "cs": {
+    "export": "cs",
+    "messages": {
+      "ai.error.noProvider": "AI poskytovatel není nakonfigurován. Nejprve připojte AI poskytovatele.",
+      "ai.error.ambiguousProvider": "Je připojeno více pojmenovaných AI poskytovatelů a není nastaven žádný výchozí. Použijte getProviderByName(name) k výběru jednoho.",
+      "ai.error.responseIncomplete": "Odpověď umělé inteligence skončila před dokončením. Zkuste to prosím znovu.",
+      "ai.error.responseTokenLimit": "Odpověď umělé inteligence dosáhla limitu výstupních tokenů před dokončením.",
+      "ai.error.apiError": "Chyba služby umělé inteligence. Zkuste to prosím znovu.",
+      "ai.error.noResponseBody": "Žádná odpověď od služby AI."
+    }
+  },
+  "cy": {
+    "export": "cy",
+    "messages": {
+      "ai.error.noProvider": "Nid yw darparwr AI wedi'i ffurfweddu. Bondiwch ddarparwr AI yn gyntaf.",
+      "ai.error.ambiguousProvider": "Mae sawl darparwr AI wedi'u henwi wedi'u bondio ac ni osodwyd unrhyw un diofyn. Defnyddiwch getProviderByName(name) i ddewis un.",
+      "ai.error.responseIncomplete": "Daeth yr ymateb AI i ben cyn ei gwblhau. Rhowch gynnig arall arni.",
+      "ai.error.responseTokenLimit": "Cyrhaeddodd ymateb AI y terfyn tocyn allbwn cyn ei gwblhau.",
+      "ai.error.apiError": "Gwall gwasanaeth AI. Rhowch gynnig arall arni.",
+      "ai.error.noResponseBody": "Dim ymateb gan y gwasanaeth AI."
+    }
+  },
+  "da": {
+    "export": "da",
+    "messages": {
+      "ai.error.noProvider": "AI-udbyder er ikke konfigureret. Tilknyt en AI-udbyder først.",
+      "ai.error.ambiguousProvider": "Flere navngivne AI-udbydere er tilknyttet, og der er ikke angivet nogen standard. Brug getProviderByName(name) til at vælge en.",
+      "ai.error.responseIncomplete": "AI-svaret blev afsluttet før færdiggørelse. Prøv igen.",
+      "ai.error.responseTokenLimit": "AI-svaret nåede outputtokengrænsen før færdiggørelse.",
+      "ai.error.apiError": "Fejl i AI-tjenesten. Prøv igen.",
+      "ai.error.noResponseBody": "Intet svar fra AI-tjenesten."
+    }
+  },
+  "de": {
+    "export": "de",
+    "messages": {
+      "ai.error.noProvider": "KI-Anbieter nicht konfiguriert. Binden Sie zuerst einen KI-Anbieter.",
+      "ai.error.ambiguousProvider": "Mehrere benannte KI-Anbieter sind gebunden und es wurde kein Standard festgelegt. Verwenden Sie getProviderByName(name), um einen auszuwählen.",
+      "ai.error.responseIncomplete": "Die KI-Antwort wurde vorzeitig abgebrochen. Bitte versuchen Sie es erneut.",
+      "ai.error.responseTokenLimit": "Die KI-Antwort erreichte das Ausgabetoken-Limit vor Abschluss.",
+      "ai.error.apiError": "Fehler im KI-Dienst. Bitte versuchen Sie es erneut.",
+      "ai.error.noResponseBody": "Keine Antwort vom KI-Dienst."
+    }
+  },
+  "el": {
+    "export": "el",
+    "messages": {
+      "ai.error.noProvider": "Ο πάροχος AI δεν έχει ρυθμιστεί. Συνδέστε πρώτα έναν πάροχο AI.",
+      "ai.error.ambiguousProvider": "Έχουν συνδεθεί πολλοί κατονομασμένοι πάροχοι AI και δεν έχει οριστεί προεπιλογή. Χρησιμοποιήστε το getProviderByName(name) για να επιλέξετε έναν.",
+      "ai.error.responseIncomplete": "Η απόκριση της τεχνητής νοημοσύνης έληξε πριν ολοκληρωθεί. Δοκιμάστε ξανά.",
+      "ai.error.responseTokenLimit": "Η απόκριση της τεχνητής νοημοσύνης έφτασε το όριο διακριτικών εξόδου πριν από την ολοκλήρωσή της.",
+      "ai.error.apiError": "Σφάλμα υπηρεσίας τεχνητής νοημοσύνης. Δοκιμάστε ξανά.",
+      "ai.error.noResponseBody": "Δεν υπάρχει απάντηση από την υπηρεσία τεχνητής νοημοσύνης."
+    }
+  },
+  "en": {
+    "export": "en",
+    "messages": {
+      "ai.error.noProvider": "AI provider not configured. Bond an AI provider first.",
+      "ai.error.apiError": "AI service error. Please try again.",
+      "ai.error.noResponseBody": "No response from AI service.",
+      "ai.error.ambiguousProvider": "Multiple named AI providers are bonded and no default was set. Use getProviderByName(name) to select one.",
+      "ai.error.responseIncomplete": "AI response ended before completion. Please try again.",
+      "ai.error.responseTokenLimit": "AI response reached the output token limit before completion."
+    }
+  },
+  "es": {
+    "export": "es",
+    "messages": {
+      "ai.error.noProvider": "Proveedor de IA no configurado. Vincule primero un proveedor de IA.",
+      "ai.error.ambiguousProvider": "Se han vinculado varios proveedores de IA con nombre y no se estableció ninguno predeterminado. Use getProviderByName(name) para seleccionar uno.",
+      "ai.error.responseIncomplete": "La respuesta de la IA finalizó antes de completarse. Inténtelo de nuevo.",
+      "ai.error.responseTokenLimit": "La respuesta de la IA alcanzó el límite de tokens de salida antes de completarse.",
+      "ai.error.apiError": "Error del servicio de IA. Por favor, inténtelo de nuevo.",
+      "ai.error.noResponseBody": "El servicio de IA no ha respondido."
+    }
+  },
+  "et": {
+    "export": "et",
+    "messages": {
+      "ai.error.noProvider": "AI pakkuja pole seadistatud. Ühendage esmalt AI pakkuja.",
+      "ai.error.ambiguousProvider": "Mitu nimega AI pakkujat on ühendatud ja vaikepakkujat pole määratud. Kasutage ühe valimiseks getProviderByName(name).",
+      "ai.error.responseIncomplete": "Tehisintellekti vastus lõppes enne lõppu. Palun proovige uuesti.",
+      "ai.error.responseTokenLimit": "Tehisintellekti vastus saavutas väljundtokenite limiidi enne lõpetamist.",
+      "ai.error.apiError": "Tehisintellekti teenuse viga. Palun proovige uuesti.",
+      "ai.error.noResponseBody": "Tehisintellekti teenuselt pole vastust."
+    }
+  },
+  "eu": {
+    "export": "eu",
+    "messages": {
+      "ai.error.noProvider": "AA hornitzailea ez dago konfiguratuta. Lotu AA hornitzaile bat lehenik.",
+      "ai.error.ambiguousProvider": "Izendatutako AA hornitzaile bat baino gehiago lotuta daude eta ez da lehenetsirik ezarri. Erabili getProviderByName(name) bat aukeratzeko.",
+      "ai.error.responseIncomplete": "IA erantzuna amaitu baino lehen amaitu da. Saiatu berriro.",
+      "ai.error.responseTokenLimit": "AI erantzunak irteerako token mugara iritsi zen amaitu baino lehen.",
+      "ai.error.apiError": "AI zerbitzuaren errorea. Saiatu berriro.",
+      "ai.error.noResponseBody": "Ez dago erantzunik IA zerbitzutik."
+    }
+  },
+  "fa": {
+    "export": "fa",
+    "messages": {
+      "ai.error.noProvider": "ارائه‌دهنده هوش مصنوعی پیکربندی نشده است. ابتدا یک ارائه‌دهنده هوش مصنوعی را متصل کنید.",
+      "ai.error.ambiguousProvider": "چندین ارائه‌دهنده هوش مصنوعی نام‌گذاری‌شده متصل شده‌اند و هیچ پیش‌فرضی تنظیم نشده است. برای انتخاب یکی از getProviderByName(name) استفاده کنید.",
+      "ai.error.responseIncomplete": "پاسخ هوش مصنوعی قبل از تکمیل شدن، متوقف شد. لطفاً دوباره امتحان کنید.",
+      "ai.error.responseTokenLimit": "پاسخ هوش مصنوعی قبل از تکمیل به حد مجاز توکن خروجی رسید.",
+      "ai.error.apiError": "خطای سرویس هوش مصنوعی. لطفا دوباره امتحان کنید.",
+      "ai.error.noResponseBody": "هیچ پاسخی از سرویس هوش مصنوعی دریافت نشد."
+    }
+  },
+  "fi": {
+    "export": "fi",
+    "messages": {
+      "ai.error.noProvider": "AI-palveluntarjoajaa ei ole määritetty. Yhdistä ensin AI-palveluntarjoaja.",
+      "ai.error.ambiguousProvider": "Useita nimettyjä AI-palveluntarjoajia on yhdistetty eikä oletusta ole asetettu. Käytä getProviderByName(name) valitaksesi yhden.",
+      "ai.error.responseIncomplete": "Tekoälyn vastaus päättyi ennen valmistumista. Yritä uudelleen.",
+      "ai.error.responseTokenLimit": "Tekoälyn vastaus saavutti lähtötokenien rajan ennen valmistumista.",
+      "ai.error.apiError": "Tekoälypalveluvirhe. Yritä uudelleen.",
+      "ai.error.noResponseBody": "Ei vastausta tekoälypalvelulta."
+    }
+  },
+  "fil": {
+    "export": "fil",
+    "messages": {
+      "ai.error.noProvider": "Hindi naka-configure ang AI provider. Mag-bond muna ng AI provider.",
+      "ai.error.ambiguousProvider": "Maraming pinangalanang AI provider ang naka-bond at walang default na naitakda. Gamitin ang getProviderByName(name) upang pumili ng isa.",
+      "ai.error.responseIncomplete": "Natapos ang tugon ng AI bago pa man makumpleto. Pakisubukang muli.",
+      "ai.error.responseTokenLimit": "Naabot na ng tugon ng AI ang limitasyon ng output token bago pa man makumpleto.",
+      "ai.error.apiError": "May error sa serbisyo ng AI. Pakisubukang muli.",
+      "ai.error.noResponseBody": "Walang tugon mula sa serbisyo ng AI."
+    }
+  },
+  "fr": {
+    "export": "fr",
+    "messages": {
+      "ai.error.noProvider": "Le fournisseur d'IA n'est pas configuré. Liez d'abord un fournisseur d'IA.",
+      "ai.error.ambiguousProvider": "Plusieurs fournisseurs d'IA nommés sont liés et aucun n'a été défini par défaut. Utilisez getProviderByName(name) pour en sélectionner un.",
+      "ai.error.responseIncomplete": "La réponse de l'IA s'est interrompue avant la fin. Veuillez réessayer.",
+      "ai.error.responseTokenLimit": "La réponse de l'IA a atteint la limite de jetons de sortie avant la fin.",
+      "ai.error.apiError": "Erreur du service d'IA. Veuillez réessayer.",
+      "ai.error.noResponseBody": "Aucune réponse du service d'IA."
+    }
+  },
+  "ga": {
+    "export": "ga",
+    "messages": {
+      "ai.error.noProvider": "Níl soláthraí AI cumraithe. Ceangail soláthraí AI ar dtús.",
+      "ai.error.ambiguousProvider": "Tá roinnt soláthraithe AI ainmnithe ceangailte agus níor socraíodh réamhshocrú ar bith. Bain úsáid as getProviderByName(name) chun ceann a roghnú.",
+      "ai.error.responseIncomplete": "Críochnaíodh an freagra AI roimh chríochnú. Déan iarracht arís.",
+      "ai.error.responseTokenLimit": "Shroich freagra na hintleachta saorga an teorainn aschuir comharthaí roimh chríochnú.",
+      "ai.error.apiError": "Earráid seirbhíse AI. Déan iarracht arís.",
+      "ai.error.noResponseBody": "Gan freagra ó sheirbhís AI."
+    }
+  },
+  "gl": {
+    "export": "gl",
+    "messages": {
+      "ai.error.noProvider": "O provedor de IA non está configurado. Vincule primeiro un provedor de IA.",
+      "ai.error.ambiguousProvider": "Hai varios provedores de IA con nome vinculados e non se estableceu ningún por defecto. Use getProviderByName(name) para seleccionar un.",
+      "ai.error.responseIncomplete": "A resposta da IA rematou antes de que se completase. Téntao de novo.",
+      "ai.error.responseTokenLimit": "A resposta da IA alcanzou o límite de tokens de saída antes de completarse.",
+      "ai.error.apiError": "Erro do servizo de IA. Téntao de novo.",
+      "ai.error.noResponseBody": "Sen resposta do servizo de IA."
+    }
+  },
+  "gu": {
+    "export": "gu",
+    "messages": {
+      "ai.error.noProvider": "AI પ્રદાતા ગોઠવાયેલ નથી. પહેલા AI પ્રદાતાને બોન્ડ કરો.",
+      "ai.error.ambiguousProvider": "એકથી વધુ નામાંકિત AI પ્રદાતાઓ બોન્ડ કરેલા છે અને કોઈ ડિફોલ્ટ સેટ કરેલ નથી. એક પસંદ કરવા માટે getProviderByName(name) નો ઉપયોગ કરો.",
+      "ai.error.responseIncomplete": "AI પ્રતિભાવ પૂર્ણ થાય તે પહેલાં જ સમાપ્ત થઈ ગયો. કૃપા કરીને ફરી પ્રયાસ કરો.",
+      "ai.error.responseTokenLimit": "પૂર્ણ થાય તે પહેલાં AI પ્રતિભાવ આઉટપુટ ટોકન મર્યાદા સુધી પહોંચી ગયો.",
+      "ai.error.apiError": "AI સેવા ભૂલ. કૃપા કરીને ફરી પ્રયાસ કરો.",
+      "ai.error.noResponseBody": "AI સેવા તરફથી કોઈ પ્રતિભાવ નથી."
+    }
+  },
+  "ha": {
+    "export": "ha",
+    "messages": {
+      "ai.error.noProvider": "Ba a saita mai ba da AI ba. Da fari a haɗa mai ba da AI.",
+      "ai.error.ambiguousProvider": "An haɗa masu ba da AI masu suna da yawa kuma ba a saita wanda ake amfani da shi ba tare da bata lokaci ba. Yi amfani da getProviderByName(name) don zaɓar ɗaya.",
+      "ai.error.responseIncomplete": "Amsar AI ta ƙare kafin a kammala. Da fatan za a sake gwadawa.",
+      "ai.error.responseTokenLimit": "Amsar AI ta kai ga iyakar alamar fitarwa kafin a kammala.",
+      "ai.error.apiError": "Kuskuren sabis na AI. Da fatan za a sake gwadawa.",
+      "ai.error.noResponseBody": "Babu amsa daga sabis na AI."
+    }
+  },
+  "he": {
+    "export": "he",
+    "messages": {
+      "ai.error.noProvider": "ספק AI לא מוגדר. חבר ספק AI תחילה.",
+      "ai.error.ambiguousProvider": "מספר ספקי AI בעלי שם מחוברים ולא הוגדר ספק ברירת מחדל. השתמש ב-getProviderByName(name) כדי לבחור אחד.",
+      "ai.error.responseIncomplete": "תגובת הבינה המלאכותית הסתיימה לפני השלמתה. אנא נסה שוב.",
+      "ai.error.responseTokenLimit": "תגובת הבינה המלאכותית הגיעה למגבלת אסימון הפלט לפני השלמתה.",
+      "ai.error.apiError": "שגיאת שירות בינה מלאכותית. אנא נסה שוב.",
+      "ai.error.noResponseBody": "אין תגובה משירות הבינה המלאכותית."
+    }
+  },
+  "hi": {
+    "export": "hi",
+    "messages": {
+      "ai.error.noProvider": "AI प्रदाता कॉन्फ़िगर नहीं है। पहले AI प्रदाता को बॉन्ड करें।",
+      "ai.error.ambiguousProvider": "कई नामित AI प्रदाता बॉन्ड किए गए हैं और कोई डिफ़ॉल्ट सेट नहीं किया गया है। एक चुनने के लिए getProviderByName(name) का उपयोग करें।",
+      "ai.error.responseIncomplete": "एआई प्रतिक्रिया पूर्ण होने से पहले ही समाप्त हो गई। कृपया पुनः प्रयास करें।",
+      "ai.error.responseTokenLimit": "AI की प्रतिक्रिया पूरी होने से पहले ही आउटपुट टोकन सीमा तक पहुंच गई।",
+      "ai.error.apiError": "एआई सेवा में त्रुटि आ गई है। कृपया पुनः प्रयास करें।",
+      "ai.error.noResponseBody": "एआई सेवा से कोई प्रतिक्रिया नहीं मिली।"
+    }
+  },
+  "hr": {
+    "export": "hr",
+    "messages": {
+      "ai.error.noProvider": "AI pružatelj nije konfiguriran. Prvo povežite AI pružatelja.",
+      "ai.error.ambiguousProvider": "Povezano je više imenovanih AI pružatelja, a zadani nije postavljen. Upotrijebite getProviderByName(name) za odabir jednog.",
+      "ai.error.responseIncomplete": "Odgovor umjetne inteligencije završio je prije završetka. Pokušajte ponovno.",
+      "ai.error.responseTokenLimit": "Odgovor umjetne inteligencije dosegao je ograničenje izlaznih tokena prije završetka.",
+      "ai.error.apiError": "Pogreška AI usluge. Pokušajte ponovno.",
+      "ai.error.noResponseBody": "Nema odgovora od AI servisa."
+    }
+  },
+  "hu": {
+    "export": "hu",
+    "messages": {
+      "ai.error.noProvider": "Az AI szolgáltató nincs konfigurálva. Először kössön be egy AI szolgáltatót.",
+      "ai.error.ambiguousProvider": "Több elnevezett AI szolgáltató van bekötve, és nincs beállítva alapértelmezett. Használja a getProviderByName(name) függvényt egy kiválasztásához.",
+      "ai.error.responseIncomplete": "A mesterséges intelligencia válasza a befejezés előtt véget ért. Próbáld újra.",
+      "ai.error.responseTokenLimit": "A mesterséges intelligencia válasza elérte a kimeneti token korlátot a befejezés előtt.",
+      "ai.error.apiError": "AI szolgáltatáshiba. Kérjük, próbáld újra.",
+      "ai.error.noResponseBody": "Nincs válasz a mesterséges intelligencia szolgáltatástól."
+    }
+  },
+  "hy": {
+    "export": "hy",
+    "messages": {
+      "ai.error.noProvider": "AI մատակարարը կազմաձևված չէ։ Նախ կապեք AI մատակարարը։",
+      "ai.error.ambiguousProvider": "Կապակցված են մի քանի անվանված AI մատակարարներ, և լռելյայն մատակարար սահմանված չէ։ Օգտագործեք getProviderByName(name)՝ մեկը ընտրելու համար։",
+      "ai.error.responseIncomplete": "Արհեստական բանականության պատասխանն ավարտվեց ավարտից առաջ։ Խնդրում ենք կրկին փորձել։",
+      "ai.error.responseTokenLimit": "Արհեստական բանականության պատասխանը հասավ ելքային տոկենների սահմանաչափին՝ ավարտից առաջ։",
+      "ai.error.apiError": "Արհեստական բանականության ծառայության սխալ։ Խնդրում ենք կրկին փորձել։",
+      "ai.error.noResponseBody": "Արհեստական բանականության ծառայությունից պատասխան չկա։"
+    }
+  },
+  "id": {
+    "export": "id",
+    "messages": {
+      "ai.error.noProvider": "Penyedia AI belum dikonfigurasi. Hubungkan penyedia AI terlebih dahulu.",
+      "ai.error.ambiguousProvider": "Beberapa penyedia AI bernama telah dihubungkan dan tidak ada default yang ditetapkan. Gunakan getProviderByName(name) untuk memilih salah satu.",
+      "ai.error.responseIncomplete": "Respons AI berakhir sebelum selesai. Silakan coba lagi.",
+      "ai.error.responseTokenLimit": "Respons AI mencapai batas token keluaran sebelum selesai.",
+      "ai.error.apiError": "Terjadi kesalahan pada layanan AI. Silakan coba lagi.",
+      "ai.error.noResponseBody": "Tidak ada respons dari layanan AI."
+    }
+  },
+  "ig": {
+    "export": "ig",
+    "messages": {
+      "ai.error.noProvider": "Ahazighị onye na-enye AI. Jikọọ onye na-enye AI na mbụ.",
+      "ai.error.ambiguousProvider": "Ejikọtala ọtụtụ ndị na-enye AI enwere aha ma ọ dịghị nke ndabara emere. Jiri getProviderByName(name) họrọ otu.",
+      "ai.error.responseIncomplete": "Nzaghachi AI kwụsịrị tupu emechaa. Biko nwaa ọzọ.",
+      "ai.error.responseTokenLimit": "Nzaghachi AI ruru oke akara ngosipụta tupu emechaa ya.",
+      "ai.error.apiError": "Njehie ọrụ AI. Biko nwaa ọzọ.",
+      "ai.error.noResponseBody": "Ọ dịghị nzaghachi sitere na ọrụ AI."
+    }
+  },
+  "is": {
+    "export": "is",
+    "messages": {
+      "ai.error.noProvider": "AI-þjónustuaðili er ekki stilltur. Tengdu AI-þjónustuaðila fyrst.",
+      "ai.error.ambiguousProvider": "Margir nafngreindir AI-þjónustuaðilar eru tengdir og engin sjálfgefin var stillt. Notaðu getProviderByName(name) til að velja einn.",
+      "ai.error.responseIncomplete": "Svar við gervigreind lauk áður en það var lokið. Reyndu aftur.",
+      "ai.error.responseTokenLimit": "Svar gervigreindar náði takmörkunum á úttakstákni áður en það var lokið.",
+      "ai.error.apiError": "Villa í gervigreindarþjónustu. Reyndu aftur.",
+      "ai.error.noResponseBody": "Ekkert svar frá gervigreindarþjónustu."
+    }
+  },
+  "it": {
+    "export": "it",
+    "messages": {
+      "ai.error.noProvider": "Provider AI non configurato. Collegare prima un provider AI.",
+      "ai.error.ambiguousProvider": "Sono collegati più provider AI denominati e non è stato impostato alcun predefinito. Usa getProviderByName(name) per selezionarne uno.",
+      "ai.error.responseIncomplete": "La risposta dell'IA si è interrotta prima del completamento. Riprova.",
+      "ai.error.responseTokenLimit": "La risposta dell'IA ha raggiunto il limite di token di output prima del completamento.",
+      "ai.error.apiError": "Errore del servizio AI. Riprova.",
+      "ai.error.noResponseBody": "Nessuna risposta dal servizio di intelligenza artificiale."
+    }
+  },
+  "ja": {
+    "export": "ja",
+    "messages": {
+      "ai.error.noProvider": "AIプロバイダーが設定されていません。先にAIプロバイダーをボンドしてください。",
+      "ai.error.ambiguousProvider": "複数の名前付きAIプロバイダーがボンドされており、デフォルトが設定されていません。getProviderByName(name)を使用して1つを選択してください。",
+      "ai.error.responseIncomplete": "AIの応答が完了する前に終了しました。もう一度お試しください。",
+      "ai.error.responseTokenLimit": "AIの応答が完了する前に、出力トークンの上限に達しました。",
+      "ai.error.apiError": "AIサービスでエラーが発生しました。もう一度お試しください。",
+      "ai.error.noResponseBody": "AIサービスからの応答なし。"
+    }
+  },
+  "ka": {
+    "export": "ka",
+    "messages": {
+      "ai.error.noProvider": "AI პროვაიდერი არ არის კონფიგურირებული. ჯერ დააკავშირეთ AI პროვაიდერი.",
+      "ai.error.ambiguousProvider": "დაკავშირებულია რამდენიმე სახელდებული AI პროვაიდერი და ნაგულისხმევი არ არის დაყენებული. გამოიყენეთ getProviderByName(name) ერთის ასარჩევად.",
+      "ai.error.responseIncomplete": "ხელოვნური ინტელექტის პასუხი დასრულებამდე დასრულდა. გთხოვთ, სცადოთ ხელახლა.",
+      "ai.error.responseTokenLimit": "ხელოვნური ინტელექტის პასუხმა დასრულებამდე მიაღწია გამომავალი ტოკენების ლიმიტს.",
+      "ai.error.apiError": "ხელოვნური ინტელექტის სერვისის შეცდომა. გთხოვთ, სცადოთ ხელახლა.",
+      "ai.error.noResponseBody": "ხელოვნური ინტელექტის სერვისიდან პასუხი არ არის."
+    }
+  },
+  "kk": {
+    "export": "kk",
+    "messages": {
+      "ai.error.noProvider": "AI провайдері конфигурацияланбаған. Алдымен AI провайдерін байланыстырыңыз.",
+      "ai.error.ambiguousProvider": "Бірнеше аталған AI провайдері байланыстырылған және әдепкі орнатылмаған. Біреуін таңдау үшін getProviderByName(name) пайдаланыңыз.",
+      "ai.error.responseIncomplete": "Жасанды интеллект жауабы аяқталмай тұрып аяқталды. Қайталап көріңіз.",
+      "ai.error.responseTokenLimit": "Жасанды интеллект жауабы аяқталмай тұрып шығыс токенінің шегіне жетті.",
+      "ai.error.apiError": "Жасанды интеллект қызметіндегі қате. Қайталап көріңіз.",
+      "ai.error.noResponseBody": "Жасанды интеллект қызметінен жауап жоқ."
+    }
+  },
+  "km": {
+    "export": "km",
+    "messages": {
+      "ai.error.noProvider": "អ្នកផ្តល់ AI មិនត្រូវបានកំណត់រចនាសម្ព័ន្ធទេ។ ភ្ជាប់អ្នកផ្តល់ AI មុនសិន។",
+      "ai.error.ambiguousProvider": "អ្នកផ្តល់ AI ដែលមានឈ្មោះជាច្រើនត្រូវបានភ្ជាប់ ហើយគ្មានលំនាំដើមត្រូវបានកំណត់ទេ។ ប្រើ getProviderByName(name) ដើម្បីជ្រើសរើសមួយ។",
+      "ai.error.responseIncomplete": "ការឆ្លើយតបរបស់ AI បានបញ្ចប់មុនពេលបញ្ចប់។ សូមព្យាយាមម្តងទៀត។",
+      "ai.error.responseTokenLimit": "ការឆ្លើយតបរបស់ AI បានឈានដល់ដែនកំណត់សញ្ញាសម្ងាត់ទិន្នផលមុនពេលបញ្ចប់។",
+      "ai.error.apiError": "កំហុសសេវាកម្ម AI។ សូមព្យាយាមម្តងទៀត។",
+      "ai.error.noResponseBody": "គ្មានការឆ្លើយតបពីសេវាកម្ម AI ទេ។"
+    }
+  },
+  "kn": {
+    "export": "kn",
+    "messages": {
+      "ai.error.noProvider": "AI ಒದಗಿಸುವವರನ್ನು ಕಾನ್ಫಿಗರ್ ಮಾಡಲಾಗಿಲ್ಲ. ಮೊದಲು AI ಒದಗಿಸುವವರನ್ನು ಬಾಂಡ್ ಮಾಡಿ.",
+      "ai.error.ambiguousProvider": "ಅನೇಕ ಹೆಸರಿಸಲಾದ AI ಒದಗಿಸುವವರನ್ನು ಬಾಂಡ್ ಮಾಡಲಾಗಿದೆ ಮತ್ತು ಯಾವುದೇ ಡೀಫಾಲ್ಟ್ ಅನ್ನು ಹೊಂದಿಸಲಾಗಿಲ್ಲ. ಒಂದನ್ನು ಆಯ್ಕೆ ಮಾಡಲು getProviderByName(name) ಬಳಸಿ.",
+      "ai.error.responseIncomplete": "AI ಪ್ರತಿಕ್ರಿಯೆ ಪೂರ್ಣಗೊಳ್ಳುವ ಮೊದಲೇ ಕೊನೆಗೊಂಡಿತು. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      "ai.error.responseTokenLimit": "AI ಪ್ರತಿಕ್ರಿಯೆ ಪೂರ್ಣಗೊಳ್ಳುವ ಮೊದಲೇ ಔಟ್‌ಪುಟ್ ಟೋಕನ್ ಮಿತಿಯನ್ನು ತಲುಪಿದೆ.",
+      "ai.error.apiError": "AI ಸೇವಾ ದೋಷ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      "ai.error.noResponseBody": "AI ಸೇವೆಯಿಂದ ಯಾವುದೇ ಪ್ರತಿಕ್ರಿಯೆ ಬಂದಿಲ್ಲ."
+    }
+  },
+  "ko": {
+    "export": "ko",
+    "messages": {
+      "ai.error.noProvider": "AI 제공자가 구성되지 않았습니다. 먼저 AI 제공자를 바인딩하세요.",
+      "ai.error.ambiguousProvider": "이름이 지정된 여러 AI 제공자가 바인딩되어 있으며 기본값이 설정되지 않았습니다. getProviderByName(name)을 사용하여 하나를 선택하세요.",
+      "ai.error.responseIncomplete": "AI 응답이 완료되기 전에 종료되었습니다. 다시 시도해 주세요.",
+      "ai.error.responseTokenLimit": "AI 응답이 완료되기 전에 출력 토큰 제한에 도달했습니다.",
+      "ai.error.apiError": "AI 서비스 오류입니다. 다시 시도해 주세요.",
+      "ai.error.noResponseBody": "AI 서비스에서 응답이 없습니다."
+    }
+  },
+  "ky": {
+    "export": "ky",
+    "messages": {
+      "ai.error.noProvider": "AI провайдери конфигурацияланган эмес. Адегенде AI провайдерин байланыштырыңыз.",
+      "ai.error.ambiguousProvider": "Бир нече аталган AI провайдери байланыштырылган жана демейки орнотулган эмес. Бирөөнү тандоо үчүн getProviderByName(name) колдонуңуз.",
+      "ai.error.responseIncomplete": "Жасалма интеллекттин жообу аягына чыга электе бүттү. Кайра аракет кылып көрүңүз.",
+      "ai.error.responseTokenLimit": "Жасалма интеллекттин жообу аягына чыга электе чыгаруу токенинин чегине жетти.",
+      "ai.error.apiError": "Жасалма интеллект кызматынын катасы. Кайра аракет кылып көрүңүз.",
+      "ai.error.noResponseBody": "Жасалма интеллект кызматынан жооп жок."
+    }
+  },
+  "lo": {
+    "export": "lo",
+    "messages": {
+      "ai.error.noProvider": "ຜູ້ໃຫ້ບໍລິການ AI ຍັງບໍ່ໄດ້ຕັ້ງຄ່າ. ເຊື່ອມຕໍ່ຜູ້ໃຫ້ບໍລິການ AI ກ່ອນ.",
+      "ai.error.ambiguousProvider": "ຜູ້ໃຫ້ບໍລິການ AI ທີ່ມີຊື່ຫຼາຍລາຍໄດ້ຖືກເຊື່ອມຕໍ່ ແລະ ບໍ່ໄດ້ຕັ້ງຄ່າເລີ່ມຕົ້ນ. ໃຊ້ getProviderByName(name) ເພື່ອເລືອກໜຶ່ງ.",
+      "ai.error.responseIncomplete": "ການຕອບສະໜອງຂອງ AI ສິ້ນສຸດລົງກ່ອນທີ່ຈະສຳເລັດ. ກະລຸນາລອງໃໝ່ອີກຄັ້ງ.",
+      "ai.error.responseTokenLimit": "ການຕອບສະໜອງຂອງ AI ໄດ້ຮອດຂີດຈຳກັດຂອງໂທເຄັນຜົນຜະລິດກ່ອນທີ່ຈະສຳເລັດ.",
+      "ai.error.apiError": "ການບໍລິການ AI ຜິດພາດ. ກະລຸນາລອງໃໝ່ອີກຄັ້ງ.",
+      "ai.error.noResponseBody": "ບໍ່ມີການຕອບສະໜອງຈາກບໍລິການ AI."
+    }
+  },
+  "lt": {
+    "export": "lt",
+    "messages": {
+      "ai.error.noProvider": "AI tiekėjas nesukonfigūruotas. Pirmiausia susiekite AI tiekėją.",
+      "ai.error.ambiguousProvider": "Susieta kelis pavadintus AI tiekėjus, o numatytasis nenustatytas. Naudokite getProviderByName(name), kad pasirinktumėte vieną.",
+      "ai.error.responseIncomplete": "DI atsakymas nutrūko prieš užbaigimą. Bandykite dar kartą.",
+      "ai.error.responseTokenLimit": "Dirbtinio intelekto atsakas pasiekė išvesties žetonų limitą prieš užbaigimą.",
+      "ai.error.apiError": "Dirbtinio intelekto paslaugos klaida. Bandykite dar kartą.",
+      "ai.error.noResponseBody": "Nėra atsakymo iš DI paslaugos."
+    }
+  },
+  "lv": {
+    "export": "lv",
+    "messages": {
+      "ai.error.noProvider": "AI pakalpojumu sniedzējs nav konfigurēts. Vispirms pievienojiet AI pakalpojumu sniedzēju.",
+      "ai.error.ambiguousProvider": "Ir pievienoti vairāki nosaukti AI pakalpojumu sniedzēji, un noklusējuma nav iestatīts. Izmantojiet getProviderByName(name), lai izvēlētos vienu.",
+      "ai.error.responseIncomplete": "Mākslīgā intelekta atbilde tika pārtraukta pirms pabeigšanas. Lūdzu, mēģiniet vēlreiz.",
+      "ai.error.responseTokenLimit": "Mākslīgā intelekta atbilde sasniedza izvades marķiera ierobežojumu pirms pabeigšanas.",
+      "ai.error.apiError": "Mākslīgā intelekta pakalpojuma kļūda. Lūdzu, mēģiniet vēlreiz.",
+      "ai.error.noResponseBody": "Nav atbildes no AI pakalpojuma."
+    }
+  },
+  "mk": {
+    "export": "mk",
+    "messages": {
+      "ai.error.noProvider": "AI провајдерот не е конфигуриран. Прво поврзете AI провајдер.",
+      "ai.error.ambiguousProvider": "Поврзани се повеќе именувани AI провајдери и не е поставен стандарден. Користете getProviderByName(name) за да изберете еден.",
+      "ai.error.responseIncomplete": "Одговорот на вештачката интелигенција заврши пред да се заврши. Обидете се повторно.",
+      "ai.error.responseTokenLimit": "Одговорот на вештачката интелигенција го достигна ограничувањето на излезните токени пред да се заврши.",
+      "ai.error.apiError": "Грешка во услугата за вештачка интелигенција. Обидете се повторно.",
+      "ai.error.noResponseBody": "Нема одговор од услугата за вештачка интелигенција."
+    }
+  },
+  "ml": {
+    "export": "ml",
+    "messages": {
+      "ai.error.noProvider": "AI ദാതാവ് കോൺഫിഗർ ചെയ്തിട്ടില്ല. ആദ്യം ഒരു AI ദാതാവിനെ ബോണ്ട് ചെയ്യുക.",
+      "ai.error.ambiguousProvider": "ഒന്നിലധികം പേരുള്ള AI ദാതാക്കൾ ബോണ്ട് ചെയ്തിരിക്കുന്നു, ഡിഫോൾട്ട് സജ്ജീകരിച്ചിട്ടില്ല. ഒന്ന് തിരഞ്ഞെടുക്കാൻ getProviderByName(name) ഉപയോഗിക്കുക.",
+      "ai.error.responseIncomplete": "AI പ്രതികരണം പൂർത്തിയാകുന്നതിന് മുമ്പ് അവസാനിച്ചു. വീണ്ടും ശ്രമിക്കുക.",
+      "ai.error.responseTokenLimit": "പൂർത്തിയാകുന്നതിന് മുമ്പ് AI പ്രതികരണം ഔട്ട്‌പുട്ട് ടോക്കൺ പരിധിയിലെത്തി.",
+      "ai.error.apiError": "AI സേവന പിശക്. വീണ്ടും ശ്രമിക്കുക.",
+      "ai.error.noResponseBody": "AI സേവനത്തിൽ നിന്ന് പ്രതികരണമൊന്നുമില്ല."
+    }
+  },
+  "mn": {
+    "export": "mn",
+    "messages": {
+      "ai.error.noProvider": "AI нийлүүлэгч тохируулагдаагүй байна. Эхлээд AI нийлүүлэгчийг холбоно уу.",
+      "ai.error.ambiguousProvider": "Нэртэй олон AI нийлүүлэгч холбогдсон бөгөөд өгөгдмөл тохируулаагүй байна. Нэгийг сонгохын тулд getProviderByName(name)-г ашиглана уу.",
+      "ai.error.responseIncomplete": "Хиймэл оюун ухааны хариу үйлдэл дуусахаас өмнө дууссан. Дахин оролдоно уу.",
+      "ai.error.responseTokenLimit": "Хиймэл оюун ухааны хариу үйлдэл дуусахаас өмнө гаралтын токенийн хязгаарт хүрсэн.",
+      "ai.error.apiError": "Хиймэл оюун ухааны үйлчилгээний алдаа. Дахин оролдоно уу.",
+      "ai.error.noResponseBody": "Хиймэл оюун ухааны үйлчилгээнээс хариу ирээгүй байна."
+    }
+  },
+  "mr": {
+    "export": "mr",
+    "messages": {
+      "ai.error.noProvider": "AI प्रदाता कॉन्फिगर केलेला नाही. प्रथम AI प्रदाता बॉन्ड करा.",
+      "ai.error.ambiguousProvider": "अनेक नामांकित AI प्रदाता बॉन्ड केलेले आहेत आणि कोणतेही डीफॉल्ट सेट केलेले नाही. एक निवडण्यासाठी getProviderByName(name) वापरा.",
+      "ai.error.responseIncomplete": "एआयचा प्रतिसाद पूर्ण होण्यापूर्वीच थांबला. कृपया पुन्हा प्रयत्न करा.",
+      "ai.error.responseTokenLimit": "एआयचा प्रतिसाद पूर्ण होण्यापूर्वीच आउटपुट टोकन मर्यादेपर्यंत पोहोचला.",
+      "ai.error.apiError": "एआय सेवेमध्ये त्रुटी आहे. कृपया पुन्हा प्रयत्न करा.",
+      "ai.error.noResponseBody": "एआय सेवेकडून कोणताही प्रतिसाद मिळाला नाही."
+    }
+  },
+  "ms": {
+    "export": "ms",
+    "messages": {
+      "ai.error.noProvider": "Pembekal AI tidak dikonfigurasi. Ikat pembekal AI terlebih dahulu.",
+      "ai.error.ambiguousProvider": "Beberapa pembekal AI bernama telah diikat dan tiada lalai ditetapkan. Gunakan getProviderByName(name) untuk memilih satu.",
+      "ai.error.responseIncomplete": "Respons AI tamat sebelum selesai. Sila cuba lagi.",
+      "ai.error.responseTokenLimit": "Respons AI mencapai had token output sebelum selesai.",
+      "ai.error.apiError": "Ralat perkhidmatan AI. Sila cuba lagi.",
+      "ai.error.noResponseBody": "Tiada respons daripada perkhidmatan AI."
+    }
+  },
+  "mt": {
+    "export": "mt",
+    "messages": {
+      "ai.error.noProvider": "Il-fornitur tal-AI mhux ikkonfigurat. Qabbad fornitur tal-AI l-ewwel.",
+      "ai.error.ambiguousProvider": "Diversi fornituri tal-AI msemmija huma mqabbda u ma ġie stabbilit l-ebda default. Uża getProviderByName(name) biex tagħżel wieħed.",
+      "ai.error.responseIncomplete": "Ir-risposta tal-AI ntemmet qabel ma tlestiet. Jekk jogħġbok erġa' pprova.",
+      "ai.error.responseTokenLimit": "Ir-rispons tal-AI laħaq il-limitu tat-token tal-output qabel it-tlestija.",
+      "ai.error.apiError": "Żball fis-servizz tal-AI. Jekk jogħġbok erġa' pprova.",
+      "ai.error.noResponseBody": "L-ebda tweġiba mis-servizz tal-AI."
+    }
+  },
+  "my": {
+    "export": "my",
+    "messages": {
+      "ai.error.noProvider": "AI ပံ့ပိုးသူ ပြင်ဆင်သတ်မှတ်ထားခြင်းမရှိပါ။ AI ပံ့ပိုးသူကို အရင်ချိတ်ဆက်ပါ။",
+      "ai.error.ambiguousProvider": "အမည်ရှိ AI ပံ့ပိုးသူ များစွာ ချိတ်ဆက်ထားပြီး မူရင်းတစ်ခု သတ်မှတ်မထားပါ။ တစ်ခုရွေးရန် getProviderByName(name) ကို သုံးပါ။",
+      "ai.error.responseIncomplete": "AI တုံ့ပြန်မှုသည် ပြီးစီးမှုမတိုင်မီ ပြီးဆုံးသွားခဲ့သည်။ ထပ်မံကြိုးစားပါ။",
+      "ai.error.responseTokenLimit": "AI တုံ့ပြန်မှုသည် ပြီးစီးမှုမတိုင်မီ output token ကန့်သတ်ချက်သို့ ရောက်ရှိခဲ့သည်။",
+      "ai.error.apiError": "AI ဝန်ဆောင်မှု အမှားအယွင်း။ ထပ်ကြိုးစားပါ။",
+      "ai.error.noResponseBody": "AI ဝန်ဆောင်မှုမှ တုံ့ပြန်မှု မရှိပါ။"
+    }
+  },
+  "nb": {
+    "export": "nb",
+    "messages": {
+      "ai.error.noProvider": "AI-leverandør er ikke konfigurert. Koble til en AI-leverandør først.",
+      "ai.error.ambiguousProvider": "Flere navngitte AI-leverandører er tilkoblet, og ingen standard er angitt. Bruk getProviderByName(name) for å velge en.",
+      "ai.error.responseIncomplete": "AI-svaret ble avsluttet før fullføring. Prøv på nytt.",
+      "ai.error.responseTokenLimit": "AI-responsen nådde grensen for utdatatoken før fullføring.",
+      "ai.error.apiError": "Feil med AI-tjenesten. Prøv på nytt.",
+      "ai.error.noResponseBody": "Ingen respons fra AI-tjenesten."
+    }
+  },
+  "ne": {
+    "export": "ne",
+    "messages": {
+      "ai.error.noProvider": "AI प्रदायक कन्फिगर गरिएको छैन। पहिले AI प्रदायक बन्ड गर्नुहोस्।",
+      "ai.error.ambiguousProvider": "धेरै नामाकरण गरिएका AI प्रदायकहरू बन्ड गरिएका छन् र कुनै पूर्वनिर्धारित सेट गरिएको छैन। एउटा छनोट गर्न getProviderByName(name) प्रयोग गर्नुहोस्।",
+      "ai.error.responseIncomplete": "AI प्रतिक्रिया पूरा हुनुभन्दा पहिले नै समाप्त भयो। कृपया फेरि प्रयास गर्नुहोस्।",
+      "ai.error.responseTokenLimit": "पूरा हुनुभन्दा पहिले नै एआई प्रतिक्रिया आउटपुट टोकन सीमामा पुग्यो।",
+      "ai.error.apiError": "AI सेवा त्रुटि। कृपया फेरि प्रयास गर्नुहोस्।",
+      "ai.error.noResponseBody": "एआई सेवाबाट कुनै प्रतिक्रिया आएन।"
+    }
+  },
+  "nl": {
+    "export": "nl",
+    "messages": {
+      "ai.error.noProvider": "AI-provider is niet geconfigureerd. Koppel eerst een AI-provider.",
+      "ai.error.ambiguousProvider": "Er zijn meerdere benoemde AI-providers gebonden en er is geen standaard ingesteld. Gebruik getProviderByName(name) om er een te selecteren.",
+      "ai.error.responseIncomplete": "Het AI-antwoord is voortijdig beëindigd. Probeer het opnieuw.",
+      "ai.error.responseTokenLimit": "De AI-respons bereikte de limiet voor uitvoertokens voordat deze voltooid was.",
+      "ai.error.apiError": "Fout in de AI-service. Probeer het opnieuw.",
+      "ai.error.noResponseBody": "Geen reactie van de AI-service."
+    }
+  },
+  "pa": {
+    "export": "pa",
+    "messages": {
+      "ai.error.noProvider": "AI ਪ੍ਰਦਾਤਾ ਕੌਂਫਿਗਰ ਨਹੀਂ ਕੀਤਾ ਗਿਆ। ਪਹਿਲਾਂ AI ਪ੍ਰਦਾਤਾ ਨੂੰ ਬੌਂਡ ਕਰੋ।",
+      "ai.error.ambiguousProvider": "ਕਈ ਨਾਮਿਤ AI ਪ੍ਰਦਾਤਾ ਬੌਂਡ ਕੀਤੇ ਗਏ ਹਨ ਅਤੇ ਕੋਈ ਡਿਫੌਲਟ ਸੈੱਟ ਨਹੀਂ ਕੀਤਾ ਗਿਆ। ਇੱਕ ਚੁਣਨ ਲਈ getProviderByName(name) ਵਰਤੋ।",
+      "ai.error.responseIncomplete": "AI ਜਵਾਬ ਪੂਰਾ ਹੋਣ ਤੋਂ ਪਹਿਲਾਂ ਹੀ ਖਤਮ ਹੋ ਗਿਆ। ਕਿਰਪਾ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+      "ai.error.responseTokenLimit": "AI ਜਵਾਬ ਪੂਰਾ ਹੋਣ ਤੋਂ ਪਹਿਲਾਂ ਆਉਟਪੁੱਟ ਟੋਕਨ ਸੀਮਾ 'ਤੇ ਪਹੁੰਚ ਗਿਆ।",
+      "ai.error.apiError": "AI ਸੇਵਾ ਗਲਤੀ। ਕਿਰਪਾ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+      "ai.error.noResponseBody": "AI ਸੇਵਾ ਤੋਂ ਕੋਈ ਜਵਾਬ ਨਹੀਂ।"
+    }
+  },
+  "pl": {
+    "export": "pl",
+    "messages": {
+      "ai.error.noProvider": "Dostawca AI nie jest skonfigurowany. Najpierw podłącz dostawcę AI.",
+      "ai.error.ambiguousProvider": "Podłączono wielu nazwanych dostawców AI i nie ustawiono domyślnego. Użyj getProviderByName(name), aby wybrać jednego.",
+      "ai.error.responseIncomplete": "Odpowiedź AI zakończyła się przed zakończeniem. Spróbuj ponownie.",
+      "ai.error.responseTokenLimit": "Odpowiedź AI osiągnęła limit tokenów wyjściowych przed zakończeniem.",
+      "ai.error.apiError": "Błąd usługi AI. Spróbuj ponownie.",
+      "ai.error.noResponseBody": "Brak odpowiedzi od serwisu AI."
+    }
+  },
+  "pt": {
+    "export": "pt",
+    "messages": {
+      "ai.error.noProvider": "Provedor de IA não configurado. Vincule um provedor de IA primeiro.",
+      "ai.error.ambiguousProvider": "Vários provedores de IA nomeados estão vinculados e nenhum padrão foi definido. Use getProviderByName(name) para selecionar um.",
+      "ai.error.responseIncomplete": "A resposta da IA foi interrompida antes da conclusão. Tente novamente.",
+      "ai.error.responseTokenLimit": "A resposta da IA atingiu o limite de tokens de saída antes de ser concluída.",
+      "ai.error.apiError": "Erro no serviço de IA. Tente novamente.",
+      "ai.error.noResponseBody": "Nenhuma resposta do serviço de IA."
+    }
+  },
+  "ro": {
+    "export": "ro",
+    "messages": {
+      "ai.error.noProvider": "Furnizorul AI nu este configurat. Conectați mai întâi un furnizor AI.",
+      "ai.error.ambiguousProvider": "Sunt conectați mai mulți furnizori AI numiți și nu a fost setat niciun implicit. Utilizați getProviderByName(name) pentru a selecta unul.",
+      "ai.error.responseIncomplete": "Răspunsul AI s-a încheiat înainte de finalizare. Vă rugăm să încercați din nou.",
+      "ai.error.responseTokenLimit": "Răspunsul AI a atins limita de token-uri de ieșire înainte de finalizare.",
+      "ai.error.apiError": "Eroare serviciu AI. Vă rugăm să încercați din nou.",
+      "ai.error.noResponseBody": "Niciun răspuns de la serviciul de inteligență artificială."
+    }
+  },
+  "ru": {
+    "export": "ru",
+    "messages": {
+      "ai.error.noProvider": "Провайдер ИИ не настроен. Сначала привяжите провайдера ИИ.",
+      "ai.error.ambiguousProvider": "Привязано несколько именованных провайдеров ИИ, и провайдер по умолчанию не задан. Используйте getProviderByName(name), чтобы выбрать один.",
+      "ai.error.responseIncomplete": "Ответ ИИ завершился досрочно. Пожалуйста, попробуйте еще раз.",
+      "ai.error.responseTokenLimit": "Ответ ИИ достиг лимита выходных токенов до завершения.",
+      "ai.error.apiError": "Ошибка сервиса ИИ. Пожалуйста, попробуйте еще раз.",
+      "ai.error.noResponseBody": "От службы искусственного интеллекта ответа нет."
+    }
+  },
+  "si": {
+    "export": "si",
+    "messages": {
+      "ai.error.noProvider": "AI සැපයුම්කරු වින්‍යාස කර නැත. පළමුව AI සැපයුම්කරුවෙකු බැඳ තබන්න.",
+      "ai.error.ambiguousProvider": "නම් කළ AI සැපයුම්කරුවන් කිහිපයක් බැඳ ඇති අතර පෙරනිමියක් සකසා නැත. එකක් තෝරාගැනීමට getProviderByName(name) භාවිත කරන්න.",
+      "ai.error.responseIncomplete": "AI ප්‍රතිචාරය සම්පූර්ණ කිරීමට පෙර අවසන් විය. කරුණාකර නැවත උත්සාහ කරන්න.",
+      "ai.error.responseTokenLimit": "AI ප්‍රතිචාරය සම්පූර්ණ වීමට පෙර ප්‍රතිදාන ටෝකන් සීමාවට ළඟා විය.",
+      "ai.error.apiError": "AI සේවා දෝෂයක්. කරුණාකර නැවත උත්සාහ කරන්න.",
+      "ai.error.noResponseBody": "AI සේවාවෙන් ප්‍රතිචාරයක් නොමැත."
+    }
+  },
+  "sk": {
+    "export": "sk",
+    "messages": {
+      "ai.error.noProvider": "AI poskytovateľ nie je nakonfigurovaný. Najprv pripojte AI poskytovateľa.",
+      "ai.error.ambiguousProvider": "Je pripojených viacero pomenovaných AI poskytovateľov a nebol nastavený žiadny predvolený. Použite getProviderByName(name) na výber jedného.",
+      "ai.error.responseIncomplete": "Odpoveď umelej inteligencie sa skončila pred dokončením. Skúste to znova.",
+      "ai.error.responseTokenLimit": "Odpoveď umelej inteligencie dosiahla limit výstupných tokenov pred dokončením.",
+      "ai.error.apiError": "Chyba služby AI. Skúste to znova.",
+      "ai.error.noResponseBody": "Žiadna odpoveď od služby AI."
+    }
+  },
+  "sl": {
+    "export": "sl",
+    "messages": {
+      "ai.error.noProvider": "Ponudnik AI ni konfiguriran. Najprej povežite ponudnika AI.",
+      "ai.error.ambiguousProvider": "Povezanih je več poimenovanih ponudnikov AI in privzeti ni nastavljen. Uporabite getProviderByName(name), da izberete enega.",
+      "ai.error.responseIncomplete": "Odziv umetne inteligence se je končal pred dokončanjem. Poskusite znova.",
+      "ai.error.responseTokenLimit": "Odgovor umetne inteligence je dosegel omejitev izhodnih žetonov pred zaključkom.",
+      "ai.error.apiError": "Napaka storitve umetne inteligence. Poskusite znova.",
+      "ai.error.noResponseBody": "Storitev umetne inteligence se ni odzvala."
+    }
+  },
+  "sq": {
+    "export": "sq",
+    "messages": {
+      "ai.error.noProvider": "Ofruesi i AI nuk është konfiguruar. Lidhni një ofrues AI fillimisht.",
+      "ai.error.ambiguousProvider": "Disa ofrues AI të emërtuar janë lidhur dhe nuk është vendosur asnjë i parazgjedhur. Përdorni getProviderByName(name) për të zgjedhur njërin.",
+      "ai.error.responseIncomplete": "Përgjigja e inteligjencës artificiale përfundoi para përfundimit. Ju lutemi provoni përsëri.",
+      "ai.error.responseTokenLimit": "Përgjigja e IA-së arriti limitin e tokenit të daljes para përfundimit.",
+      "ai.error.apiError": "Gabim në shërbimin e inteligjencës artificiale. Ju lutemi provoni përsëri.",
+      "ai.error.noResponseBody": "Asnjë përgjigje nga shërbimi i IA-së."
+    }
+  },
+  "sr": {
+    "export": "sr",
+    "messages": {
+      "ai.error.noProvider": "AI провајдер није конфигурисан. Прво повежите AI провајдера.",
+      "ai.error.ambiguousProvider": "Повезано је више именованих AI провајдера и није постављен подразумевани. Користите getProviderByName(name) да изаберете једног.",
+      "ai.error.responseIncomplete": "Одговор вештачке интелигенције је завршен пре завршетка. Молимо покушајте поново.",
+      "ai.error.responseTokenLimit": "Одговор вештачке интелигенције је достигао ограничење излазних токена пре завршетка.",
+      "ai.error.apiError": "Грешка AI сервиса. Молимо покушајте поново.",
+      "ai.error.noResponseBody": "Нема одговора од AI сервиса."
+    }
+  },
+  "sv": {
+    "export": "sv",
+    "messages": {
+      "ai.error.noProvider": "AI-leverantör är inte konfigurerad. Anslut en AI-leverantör först.",
+      "ai.error.ambiguousProvider": "Flera namngivna AI-leverantörer är anslutna och ingen standard har angetts. Använd getProviderByName(name) för att välja en.",
+      "ai.error.responseIncomplete": "AI-svaret avslutades innan det slutfördes. Försök igen.",
+      "ai.error.responseTokenLimit": "AI-svaret nådde gränsen för utdatatoken innan det slutfördes.",
+      "ai.error.apiError": "Fel i AI-tjänsten. Försök igen.",
+      "ai.error.noResponseBody": "Inget svar från AI-tjänsten."
+    }
+  },
+  "sw": {
+    "export": "sw",
+    "messages": {
+      "ai.error.noProvider": "Mtoa huduma wa AI hajasanidiwa. Unganisha mtoa huduma wa AI kwanza.",
+      "ai.error.ambiguousProvider": "Watoa huduma wengi wa AI wenye majina wameunganishwa na hakuna chaguo-msingi lililowekwa. Tumia getProviderByName(name) kuchagua mmoja.",
+      "ai.error.responseIncomplete": "Jibu la AI liliisha kabla ya kukamilika. Tafadhali jaribu tena.",
+      "ai.error.responseTokenLimit": "Jibu la AI lilifikia kikomo cha tokeni ya matokeo kabla ya kukamilika.",
+      "ai.error.apiError": "Hitilafu ya huduma ya akili bandia. Tafadhali jaribu tena.",
+      "ai.error.noResponseBody": "Hakuna jibu kutoka kwa huduma ya AI."
+    }
+  },
+  "ta": {
+    "export": "ta",
+    "messages": {
+      "ai.error.noProvider": "AI வழங்குநர் கட்டமைக்கப்படவில்லை. முதலில் AI வழங்குநரை இணைக்கவும்.",
+      "ai.error.ambiguousProvider": "பல பெயரிடப்பட்ட AI வழங்குநர்கள் இணைக்கப்பட்டுள்ளன, இயல்புநிலை எதுவும் அமைக்கப்படவில்லை. ஒன்றைத் தேர்ந்தெடுக்க getProviderByName(name) ஐப் பயன்படுத்தவும்.",
+      "ai.error.responseIncomplete": "செயற்கை நுண்ணறிவின் பதில் முழுமையடைவதற்குள் நின்றுவிட்டது. தயவுசெய்து மீண்டும் முயற்சிக்கவும்.",
+      "ai.error.responseTokenLimit": "AI பதில் நிறைவடைவதற்கு முன்பே வெளியீட்டு டோக்கன் வரம்பை எட்டியது.",
+      "ai.error.apiError": "AI சேவைப் பிழை. மீண்டும் முயற்சிக்கவும்.",
+      "ai.error.noResponseBody": "AI சேவையிடமிருந்து எந்தப் பதிலும் வரவில்லை."
+    }
+  },
+  "te": {
+    "export": "te",
+    "messages": {
+      "ai.error.noProvider": "AI ప్రొవైడర్ కాన్ఫిగర్ చేయబడలేదు. ముందుగా AI ప్రొవైడర్‌ను బాండ్ చేయండి.",
+      "ai.error.ambiguousProvider": "బహుళ పేరు గల AI ప్రొవైడర్‌లు బాండ్ చేయబడ్డాయి మరియు డిఫాల్ట్ సెట్ చేయబడలేదు. ఒకదాన్ని ఎంచుకోవడానికి getProviderByName(name) ఉపయోగించండి.",
+      "ai.error.responseIncomplete": "AI ప్రతిస్పందన పూర్తికాకముందే ముగిసింది. దయచేసి మళ్ళీ ప్రయత్నించండి.",
+      "ai.error.responseTokenLimit": "పూర్తికాకముందే AI ప్రతిస్పందన అవుట్‌పుట్ టోకెన్ పరిమితికి చేరుకుంది.",
+      "ai.error.apiError": "AI సేవలో లోపం. దయచేసి మళ్ళీ ప్రయత్నించండి.",
+      "ai.error.noResponseBody": "AI సేవ నుండి ఎటువంటి స్పందన లేదు."
+    }
+  },
+  "th": {
+    "export": "th",
+    "messages": {
+      "ai.error.noProvider": "ยังไม่ได้กำหนดค่าผู้ให้บริการ AI เชื่อมต่อผู้ให้บริการ AI ก่อน",
+      "ai.error.ambiguousProvider": "มีผู้ให้บริการ AI ที่มีชื่อหลายรายเชื่อมต่ออยู่และไม่ได้ตั้งค่าเริ่มต้น ใช้ getProviderByName(name) เพื่อเลือกหนึ่งราย",
+      "ai.error.responseIncomplete": "ระบบ AI ตอบสนองก่อนที่จะเสร็จสมบูรณ์ โปรดลองอีกครั้ง",
+      "ai.error.responseTokenLimit": "ระบบ AI ตอบสนองถึงขีดจำกัดจำนวนโทเค็นเอาต์พุตก่อนที่จะเสร็จสมบูรณ์",
+      "ai.error.apiError": "เกิดข้อผิดพลาดในการให้บริการ AI โปรดลองใหม่อีกครั้ง",
+      "ai.error.noResponseBody": "ไม่มีการตอบสนองจากบริการ AI"
+    }
+  },
+  "tr": {
+    "export": "tr",
+    "messages": {
+      "ai.error.noProvider": "AI sağlayıcı yapılandırılmamış. Önce bir AI sağlayıcı bağlayın.",
+      "ai.error.ambiguousProvider": "Birden fazla adlandırılmış AI sağlayıcı bağlı ve varsayılan ayarlanmamış. Birini seçmek için getProviderByName(name) kullanın.",
+      "ai.error.responseIncomplete": "Yapay zeka yanıtı tamamlanmadan sona erdi. Lütfen tekrar deneyin.",
+      "ai.error.responseTokenLimit": "Yapay zeka yanıtı, tamamlanmadan önce çıktı belirteci sınırına ulaştı.",
+      "ai.error.apiError": "Yapay zeka hizmetinde hata oluştu. Lütfen tekrar deneyin.",
+      "ai.error.noResponseBody": "Yapay zeka servisinden yanıt gelmedi."
+    }
+  },
+  "uk": {
+    "export": "uk",
+    "messages": {
+      "ai.error.noProvider": "Постачальник ШІ не налаштований. Спочатку прив'яжіть постачальника ШІ.",
+      "ai.error.ambiguousProvider": "Прив'язано кілька іменованих постачальників ШІ, а типовий не встановлено. Використайте getProviderByName(name), щоб вибрати одного.",
+      "ai.error.responseIncomplete": "Відповідь ШІ завершилася до завершення. Будь ласка, спробуйте ще раз.",
+      "ai.error.responseTokenLimit": "Відповідь ШІ досягла ліміту вихідних токенів до завершення.",
+      "ai.error.apiError": "Помилка служби штучного інтелекту. Спробуйте ще раз.",
+      "ai.error.noResponseBody": "Жодної відповіді від служби штучного інтелекту."
+    }
+  },
+  "ur": {
+    "export": "ur",
+    "messages": {
+      "ai.error.noProvider": "AI فراہم کنندہ ترتیب نہیں دیا گیا۔ پہلے AI فراہم کنندہ کو بانڈ کریں۔",
+      "ai.error.ambiguousProvider": "متعدد نامزد AI فراہم کنندگان بانڈ کیے گئے ہیں اور کوئی ڈیفالٹ سیٹ نہیں کیا گیا۔ ایک منتخب کرنے کے لیے getProviderByName(name) استعمال کریں۔",
+      "ai.error.responseIncomplete": "AI جواب مکمل ہونے سے پہلے ختم ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔",
+      "ai.error.responseTokenLimit": "AI جواب مکمل ہونے سے پہلے آؤٹ پٹ ٹوکن کی حد تک پہنچ گیا۔",
+      "ai.error.apiError": "AI سروس کی خرابی۔ براہ کرم دوبارہ کوشش کریں۔",
+      "ai.error.noResponseBody": "AI سروس سے کوئی جواب نہیں آیا۔"
+    }
+  },
+  "uz": {
+    "export": "uz",
+    "messages": {
+      "ai.error.noProvider": "AI provayder sozlanmagan. Avval AI provayderini ulang.",
+      "ai.error.ambiguousProvider": "Bir nechta nomlangan AI provayderi ulangan va standart o‘rnatilmagan. Birini tanlash uchun getProviderByName(name) dan foydalaning.",
+      "ai.error.responseIncomplete": "Sun'iy intellekt javobi tugallanmasdan oldin tugadi. Qaytadan urinib ko'ring.",
+      "ai.error.responseTokenLimit": "Sun'iy intellekt javobi tugallanishidan oldin chiqish tokenining chegarasiga yetdi.",
+      "ai.error.apiError": "Sun'iy intellekt xizmatida xatolik. Qaytadan urinib ko'ring.",
+      "ai.error.noResponseBody": "Sun'iy intellekt xizmatidan javob yo'q."
+    }
+  },
+  "vi": {
+    "export": "vi",
+    "messages": {
+      "ai.error.noProvider": "Nhà cung cấp AI chưa được cấu hình. Hãy liên kết nhà cung cấp AI trước.",
+      "ai.error.ambiguousProvider": "Nhiều nhà cung cấp AI có tên đã được liên kết và chưa thiết lập mặc định. Sử dụng getProviderByName(name) để chọn một.",
+      "ai.error.responseIncomplete": "Phản hồi của AI kết thúc trước khi hoàn tất. Vui lòng thử lại.",
+      "ai.error.responseTokenLimit": "Phản hồi của AI đã đạt đến giới hạn số lượng token đầu ra trước khi hoàn thành.",
+      "ai.error.apiError": "Lỗi dịch vụ AI. Vui lòng thử lại.",
+      "ai.error.noResponseBody": "Không nhận được phản hồi từ dịch vụ AI."
+    }
+  },
+  "yo": {
+    "export": "yo",
+    "messages": {
+      "ai.error.noProvider": "A ko tunto olupese AI. So olupese AI ni akọkọ.",
+      "ai.error.ambiguousProvider": "Ọpọlọpọ awọn olupese AI onísàmì ni a ti so, ko si aiyipada ti a ti ṣeto. Lo getProviderByName(name) lati yan ọkan.",
+      "ai.error.responseIncomplete": "Ìdáhùn AI ti parí kí ó tó parí. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan síi.",
+      "ai.error.responseTokenLimit": "Ìdáhùn AI dé ààlà àmì ìdásílẹ̀ kí ó tó parí.",
+      "ai.error.apiError": "Àṣìṣe iṣẹ́ AI. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan síi.",
+      "ai.error.noResponseBody": "Ko si idahun lati ọdọ iṣẹ AI."
+    }
+  },
+  "zh": {
+    "export": "zh",
+    "messages": {
+      "ai.error.noProvider": "AI 提供者未配置。请先绑定 AI 提供者。",
+      "ai.error.ambiguousProvider": "已绑定多个命名的 AI 提供者，且未设置默认值。使用 getProviderByName(name) 选择一个。",
+      "ai.error.responseIncomplete": "AI响应尚未完成即结束，请重试。",
+      "ai.error.responseTokenLimit": "AI响应在完成前已达到输出令牌限制。",
+      "ai.error.apiError": "AI服务出错，请重试。",
+      "ai.error.noResponseBody": "人工智能服务没有响应。"
+    }
+  },
+  "zh-TW": {
+    "export": "zhTW",
+    "messages": {
+      "ai.error.noProvider": "AI 提供者未設定。請先綁定 AI 提供者。",
+      "ai.error.ambiguousProvider": "已綁定多個具名的 AI 提供者，且未設定預設值。請使用 getProviderByName(name) 選擇一個。",
+      "ai.error.responseIncomplete": "AI回應尚未完成即結束，請重試。",
+      "ai.error.responseTokenLimit": "AI響應在完成前已達到輸出令牌限制。",
+      "ai.error.apiError": "AI服務出錯，請重試。",
+      "ai.error.noResponseBody": "人工智慧服務沒有響應。"
+    }
+  },
+  "zu": {
+    "export": "zu",
+    "messages": {
+      "ai.error.noProvider": "Umhlinzeki we-AI akasetwanga. Xhumanisa umhlinzeki we-AI kuqala.",
+      "ai.error.ambiguousProvider": "Baningi abahlinzeki be-AI abaqanjiwe abaxhunyiwe futhi akukho okuzenzakalelayo okusethiwe. Sebenzisa i-getProviderByName(name) ukukhetha oyedwa.",
+      "ai.error.responseIncomplete": "Impendulo ye-AI iphele ngaphambi kokuqedwa. Sicela uzame futhi.",
+      "ai.error.responseTokenLimit": "Impendulo ye-AI ifinyelele umkhawulo wethokheni yokukhipha ngaphambi kokuqedwa.",
+      "ai.error.apiError": "Iphutha lesevisi ye-AI. Sicela uzame futhi.",
+      "ai.error.noResponseBody": "Akukho mpendulo evela kusevisi ye-AI."
+    }
+  }
+}
