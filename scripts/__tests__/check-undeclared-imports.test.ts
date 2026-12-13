@@ -602,10 +602,10 @@ describe('scanFleet', () => {
 })
 
 describe('the fleet', () => {
-  // Parses every source file of ~1000 packages: seconds locally, longer on a loaded CI runner.
+  // Parses every source file across ~2,000 packages (~60s on a loaded CI runner; sized with 4x headroom).
   it(
     "declares every package its shipped source imports, loads no optional peer, and tests import only what molecule's lock installs",
-    { timeout: 120_000 },
+    { timeout: 240_000 },
     () => {
       expect(scanFleet()).toEqual([])
     },

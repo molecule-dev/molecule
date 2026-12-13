@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest'
  */
 
 const ROOT = resolve(import.meta.dirname, '..', '..')
+const eslint = new ESLint({ cwd: ROOT })
 const ANGULAR = 'molecule-local/no-dom-events-in-angular-check-hooks'
 const VUE = 'molecule-local/no-camel-case-native-events-in-vue-h'
 const PLACED = 'molecule-local/no-hand-placed-nodes'
@@ -28,7 +29,7 @@ const CHANGE_DETECTION = 'molecule-local/angular-test-host-change-detection'
  */
 const rulesFor = async (file: string): Promise<Record<string, unknown>> =>
   (
-    (await new ESLint({ cwd: ROOT }).calculateConfigForFile(resolve(ROOT, file))) as {
+    (await eslint.calculateConfigForFile(resolve(ROOT, file))) as {
       rules: Record<string, unknown>
     }
   ).rules
@@ -45,7 +46,8 @@ const isError = (level: unknown): boolean => {
 }
 
 describe('the framework event rules in eslint.config.js', () => {
-  it('reports Angular check-hook DOM events in Angular packages', async () => {
+  // First calculateConfigForFile cold-loads eslint.config.js + plugins (~2.5s on a loaded CI runner).
+  it('reports Angular check-hook DOM events in Angular packages', { timeout: 15_000 }, async () => {
     for (const file of [
       'packages/app/frameworks/angular-ui/src/components/modal.component.ts',
       'packages/app/frameworks/angular/src/providers.ts',
