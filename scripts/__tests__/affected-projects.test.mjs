@@ -199,6 +199,28 @@ describe('trust-only affected scope', { timeout: 30000 }, () => {
     expect(f.select().stdout).toBe('packages/api/core/a packages/api/core/b scripts/__tests__')
   })
 
+  it('scopes non-TS runtime-only commits to repository guards without running unrelated TS packages', () => {
+    const f = fixture()
+    f.change({
+      'csharp/scripts/parity.py': '# parity fix\n',
+      'php/scripts/parity.py': '# parity fix\n',
+    })
+    expect(f.select().stdout).toBe('scripts/__tests__')
+    const actual = f.consume()
+    expect(actual.status, actual.stdout + actual.stderr).toBe(0)
+    expect(actual.stdout).toMatch(/1 passed/)
+    expect(actual.stdout + actual.stderr).not.toContain('unrelated package')
+  }, 30000)
+
+  it('retains affected TS packages when a non-TS runtime edit is combined with a TS package edit', () => {
+    const f = fixture()
+    f.change({
+      'go/parity.json': '{}\n',
+      'packages/api/core/a/src/index.ts': 'export const value=2\n',
+    })
+    expect(f.select().stdout).toBe('packages/api/core/a packages/api/core/b scripts/__tests__')
+  })
+
   it('fails a real source regression while retaining its dependents', () => {
     const f = fixture()
     f.change({

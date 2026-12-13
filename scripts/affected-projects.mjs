@@ -125,9 +125,13 @@ if (!changed.length) full('empty diff')
 if (changed.some((f) => f === '.' || GLOBAL.some((re) => re.test(f))))
   full('a global build/test file changed')
 
-// Trust publication metadata does not change package/runtime/test source. Keep repo-meta guards.
-if (changed.every((file) => file === '.trust-state.json')) {
-  console.error('affected: META — trust ledger only; repository tooling tests')
+// Trust publication metadata and non-TypeScript runtime trees do not change
+// package/runtime/test source under packages/ (each non-TS runtime has its own
+// CI job via ci-language-scope.mjs). Keep repo-meta guards (`scripts/__tests__`).
+const NON_TS_RUNTIME_OR_META =
+  /^(?:\.trust-state\.json|(?:rust|python|go|elixir|java|ruby|csharp|php|swift|flutter|kotlin)\/)/
+if (changed.every((file) => NON_TS_RUNTIME_OR_META.test(file))) {
+  console.error('affected: META — non-TS runtime or trust metadata only; repository tooling tests')
   emit(GUARDS)
   process.exit(0)
 }
