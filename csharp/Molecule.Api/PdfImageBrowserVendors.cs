@@ -143,7 +143,12 @@ public static class NativePdfWriter
 
   public static readonly Dictionary<string, int> HeadingSizes = new(StringComparer.OrdinalIgnoreCase)
   {
-    ["h1"] = 28, ["h2"] = 24, ["h3"] = 20, ["h4"] = 16, ["h5"] = 14, ["h6"] = 12,
+    ["h1"] = 28,
+    ["h2"] = 24,
+    ["h3"] = 20,
+    ["h4"] = 16,
+    ["h5"] = 14,
+    ["h6"] = 12,
   };
 
   public static double ParseUnits(string value)

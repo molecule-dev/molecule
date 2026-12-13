@@ -862,52 +862,52 @@ public static class PiEvents
           settled = true;
           break;
         case "message_end":
-        {
-          if (ev["message"] is not JsonObject message || AgentRuntimeSupport.ReadString(message["role"]) != "assistant")
           {
-            break;
-          }
-          usage = AddUsage(usage, message["usage"] as JsonObject);
-          lastStopReason = AgentRuntimeSupport.ReadString(message["stopReason"]);
-          lastErrorMessage = AgentRuntimeSupport.ReadString(message["errorMessage"]);
-          var textParts = new List<string>();
-          if (message["content"] is JsonArray contentArr)
-          {
-            foreach (var item in contentArr)
+            if (ev["message"] is not JsonObject message || AgentRuntimeSupport.ReadString(message["role"]) != "assistant")
             {
-              if (item is JsonObject block &&
-                  AgentRuntimeSupport.ReadString(block["type"]) == "text" &&
-                  AgentRuntimeSupport.ReadString(block["text"]) is { } text)
+              break;
+            }
+            usage = AddUsage(usage, message["usage"] as JsonObject);
+            lastStopReason = AgentRuntimeSupport.ReadString(message["stopReason"]);
+            lastErrorMessage = AgentRuntimeSupport.ReadString(message["errorMessage"]);
+            var textParts = new List<string>();
+            if (message["content"] is JsonArray contentArr)
+            {
+              foreach (var item in contentArr)
               {
-                textParts.Add(text);
+                if (item is JsonObject block &&
+                    AgentRuntimeSupport.ReadString(block["type"]) == "text" &&
+                    AgentRuntimeSupport.ReadString(block["text"]) is { } text)
+                {
+                  textParts.Add(text);
+                }
               }
             }
+            lastText = string.Join("\n\n", textParts);
+            var msgProvider = AgentRuntimeSupport.ReadString(message["provider"]);
+            var msgModel = AgentRuntimeSupport.ReadString(message["model"]);
+            if (!string.IsNullOrEmpty(msgProvider) && !string.IsNullOrEmpty(msgModel))
+            {
+              var who = $"{msgProvider}/{msgModel}";
+              if (!answeredBy.Contains(who, StringComparer.Ordinal)) answeredBy.Add(who);
+            }
+            if (lastStopReason is "error" or "aborted")
+            {
+              lines.Add($"[pi] assistant {lastStopReason}: {lastErrorMessage ?? ""}");
+            }
+            break;
           }
-          lastText = string.Join("\n\n", textParts);
-          var msgProvider = AgentRuntimeSupport.ReadString(message["provider"]);
-          var msgModel = AgentRuntimeSupport.ReadString(message["model"]);
-          if (!string.IsNullOrEmpty(msgProvider) && !string.IsNullOrEmpty(msgModel))
-          {
-            var who = $"{msgProvider}/{msgModel}";
-            if (!answeredBy.Contains(who, StringComparer.Ordinal)) answeredBy.Add(who);
-          }
-          if (lastStopReason is "error" or "aborted")
-          {
-            lines.Add($"[pi] assistant {lastStopReason}: {lastErrorMessage ?? ""}");
-          }
-          break;
-        }
         case "tool_execution_start":
-        {
-          var args = ev["args"] as JsonObject;
-          var detail = AgentRuntimeSupport.ReadString(args?["command"])
-            ?? AgentRuntimeSupport.ReadString(args?["path"])
-            ?? "";
-          var line = $"[pi] {AgentRuntimeSupport.JsString(ev["toolName"])} {detail}".TrimEnd();
-          if (line.Length > 300) line = line[..300];
-          lines.Add(line);
-          break;
-        }
+          {
+            var args = ev["args"] as JsonObject;
+            var detail = AgentRuntimeSupport.ReadString(args?["command"])
+              ?? AgentRuntimeSupport.ReadString(args?["path"])
+              ?? "";
+            var line = $"[pi] {AgentRuntimeSupport.JsString(ev["toolName"])} {detail}".TrimEnd();
+            if (line.Length > 300) line = line[..300];
+            lines.Add(line);
+            break;
+          }
         case "tool_execution_end":
           if (AgentRuntimeSupport.ReadBool(ev["isError"]) == true)
           {
@@ -915,20 +915,20 @@ public static class PiEvents
           }
           break;
         case "compaction_end":
-        {
-          var result = ev["result"] as JsonObject;
-          usage = AddUsage(usage, result?["usage"] as JsonObject);
-          lines.Add($"[pi] context compacted ({AgentRuntimeSupport.JsString(ev["reason"])})");
-          break;
-        }
+          {
+            var result = ev["result"] as JsonObject;
+            usage = AddUsage(usage, result?["usage"] as JsonObject);
+            lines.Add($"[pi] context compacted ({AgentRuntimeSupport.JsString(ev["reason"])})");
+            break;
+          }
         case "auto_retry_start":
-        {
-          var errMsg = ev["errorMessage"] is not null && ev["errorMessage"]!.GetValueKind() != JsonValueKind.Null
-            ? AgentRuntimeSupport.JsString(ev["errorMessage"])
-            : "";
-          lines.Add($"[pi] retry {AgentRuntimeSupport.JsString(ev["attempt"])}/{AgentRuntimeSupport.JsString(ev["maxAttempts"])}: {errMsg}");
-          break;
-        }
+          {
+            var errMsg = ev["errorMessage"] is not null && ev["errorMessage"]!.GetValueKind() != JsonValueKind.Null
+              ? AgentRuntimeSupport.JsString(ev["errorMessage"])
+              : "";
+            lines.Add($"[pi] retry {AgentRuntimeSupport.JsString(ev["attempt"])}/{AgentRuntimeSupport.JsString(ev["maxAttempts"])}: {errMsg}");
+            break;
+          }
         case "auto_retry_end":
           if (AgentRuntimeSupport.ReadBool(ev["success"]) == false)
           {

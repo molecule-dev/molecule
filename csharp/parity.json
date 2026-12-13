@@ -1397,7 +1397,18 @@
       "version": "2.2.4",
       "sourceSha256": "c976dfa4beaed65987dd6a46945c5c3c62239727143e6f17b79bcbc938ba1a90",
       "dependencies": ["@molecule/api-ai"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "AiToolsMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/AiToolsTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/AiTools.cs",
+        "csharp/Molecule.Core/AiToolsBuiltins.cs"
+      ]
     },
     "@molecule/api-ai-translation": {
       "group": "core",
@@ -2537,7 +2548,15 @@
       "version": "1.3.3",
       "sourceSha256": "129304cdd764c4e882f47166ff07f024bc43b29727064ade0e028b637020b61e",
       "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "DockerCodeSandboxMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/CodeSandboxDockerE2bTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CodeSandboxDockerE2b.cs"]
     },
     "@molecule/api-code-sandbox-e2b": {
       "group": "bonds",
@@ -2545,7 +2564,15 @@
       "version": "1.4.6",
       "sourceSha256": "2da0b392f22462d2d87866ca1dfb5a3d80ade0dacc04ca0650d07ebdb004b42f",
       "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "E2bCodeSandboxMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/CodeSandboxDockerE2bTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CodeSandboxDockerE2b.cs"]
     },
     "@molecule/api-code-sandbox-flyio": {
       "group": "bonds",
@@ -2558,7 +2585,15 @@
         "@molecule/api-i18n",
         "@molecule/api-proxy-agent"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "FlyioCodeSandboxMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/CodeSandboxFlyioTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CodeSandboxFlyio.cs"]
     },
     "@molecule/api-code-sandbox-flyio-sprites": {
       "group": "bonds",
@@ -2566,7 +2601,15 @@
       "version": "1.0.12",
       "sourceSha256": "7721c36cd027e8707a1a67490d000f8b07847c8fdbd745b0ba017f1dd00dd637",
       "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "FlyioSpritesCodeSandboxMatchesPublishedContract",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/CodeSandboxFlyioTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CodeSandboxFlyio.cs"]
     },
     "@molecule/api-compliance": {
       "group": "core",
@@ -2894,7 +2937,15 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "DuckDbDatabaseMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/EmbeddedDatabaseBondTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/EmbeddedDatabaseBonds.cs"]
     },
     "@molecule/api-database-motherduck": {
       "group": "bonds",
@@ -2907,7 +2958,15 @@
         "@molecule/api-database-duckdb",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "MotherDuckDatabaseMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/EmbeddedDatabaseBondTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/EmbeddedDatabaseBonds.cs"]
     },
     "@molecule/api-database-mysql": {
       "group": "bonds",
@@ -2958,7 +3017,15 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PgliteDatabaseMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/EmbeddedDatabaseBondTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/EmbeddedDatabaseBonds.cs"]
     },
     "@molecule/api-database-postgresql": {
       "group": "bonds",
@@ -7073,7 +7140,15 @@
       "version": "1.0.6",
       "sourceSha256": "fd6b2f7acc92b3a05ac39e9d14dd409d92751a91765e02defced9674146eea3d",
       "dependencies": ["@molecule/api-project-archive"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "D1ExternalStateMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ProjectArchiveVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/ProjectArchiveVendors.cs"]
     },
     "@molecule/api-project-archive-external-state-duckdb": {
       "group": "bonds",
@@ -7101,7 +7176,15 @@
       "version": "1.1.1",
       "sourceSha256": "329ac0f77d432e01f76825e3e183201a991a5db6201d16400eed3c6e4fad9a7c",
       "dependencies": ["@molecule/api-project-archive"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "MotherDuckExternalStateMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ProjectArchiveVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/ProjectArchiveVendors.cs"]
     },
     "@molecule/api-project-archive-external-state-mysql": {
       "group": "bonds",
@@ -7130,7 +7213,15 @@
       "version": "1.0.3",
       "sourceSha256": "fd6c5a0ddc17bd225cfb85ac00ce06c7eedd02d10652919c44845888d9c0b95d",
       "dependencies": ["@molecule/api-database-pglite", "@molecule/api-project-archive"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PgliteExternalStateMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ProjectArchiveVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/ProjectArchiveVendors.cs"]
     },
     "@molecule/api-project-archive-external-state-postgresql": {
       "group": "bonds",
@@ -7183,7 +7274,15 @@
         "@molecule/api-project-archive",
         "@molecule/api-uploads"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ObjectStorageArchiveMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ProjectArchiveVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/ProjectArchiveVendors.cs"]
     },
     "@molecule/api-proxy-agent": {
       "group": "utilities",
@@ -7730,7 +7829,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ActivityFeedResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesCTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesC.cs"]
     },
     "@molecule/api-resource-address": {
       "group": "resources",
@@ -7743,7 +7850,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "AddressResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesCTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesC.cs"]
     },
     "@molecule/api-resource-ai-conversation": {
       "group": "resources",
@@ -7759,7 +7874,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "AiConversationResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesCTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesC.cs"]
     },
     "@molecule/api-resource-ai-models": {
       "group": "resources",
@@ -7820,7 +7943,15 @@
         "@molecule/api-search",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ArticleResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ResourcesWaveATests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ResourcesWaveA.cs"]
     },
     "@molecule/api-resource-booking": {
       "group": "resources",
@@ -7833,7 +7964,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "BookingResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ResourcesWaveATests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ResourcesWaveA.cs"]
     },
     "@molecule/api-resource-bookmark": {
       "group": "resources",
@@ -7871,7 +8010,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "CartResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ResourcesWaveATests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ResourcesWaveA.cs"]
     },
     "@molecule/api-resource-comment": {
       "group": "resources",
@@ -7980,7 +8127,15 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "EventTypeResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesATests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesA.cs"]
     },
     "@molecule/api-resource-feature-flag": {
       "group": "resources",
@@ -7993,7 +8148,15 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "FeatureFlagResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesATests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesA.cs"]
     },
     "@molecule/api-resource-firmware": {
       "group": "resources",
@@ -8008,7 +8171,15 @@
         "@molecule/api-realtime",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "FirmwareResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesBTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesB.cs"]
     },
     "@molecule/api-resource-follow": {
       "group": "resources",
@@ -8047,7 +8218,15 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ForumThreadResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesBTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesB.cs"]
     },
     "@molecule/api-resource-grade": {
       "group": "resources",
@@ -8062,7 +8241,15 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "GradeResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ResourcesWaveATests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ResourcesWaveA.cs"]
     },
     "@molecule/api-resource-inventory": {
       "group": "resources",
@@ -8075,7 +8262,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "InventoryResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ResourcesWaveATests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ResourcesWaveA.cs"]
     },
     "@molecule/api-resource-invoice": {
       "group": "resources",
@@ -8088,7 +8283,15 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "InvoiceResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesBTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesB.cs"]
     },
     "@molecule/api-resource-journal-entry": {
       "group": "resources",
@@ -8103,7 +8306,15 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "JournalEntryResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesBTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesB.cs"]
     },
     "@molecule/api-resource-medication": {
       "group": "resources",
@@ -8116,7 +8327,15 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "MedicationResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesBTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesB.cs"]
     },
     "@molecule/api-resource-meeting": {
       "group": "resources",
@@ -8129,7 +8348,15 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "MeetingResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesATests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesA.cs"]
     },
     "@molecule/api-resource-message": {
       "group": "resources",
@@ -8144,7 +8371,15 @@
         "@molecule/api-realtime",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "MessageResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ResourcesWaveATests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ResourcesWaveA.cs"]
     },
     "@molecule/api-resource-notification": {
       "group": "resources",
@@ -8176,7 +8411,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "OrderResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ResourcesWaveATests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ResourcesWaveA.cs"]
     },
     "@molecule/api-resource-payment": {
       "group": "resources",
@@ -8191,7 +8434,15 @@
         "@molecule/api-payments",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PaymentResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesATests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesA.cs"]
     },
     "@molecule/api-resource-payment-method": {
       "group": "resources",
@@ -8207,7 +8458,15 @@
         "@molecule/api-resource",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PaymentMethodResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesCTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesC.cs"]
     },
     "@molecule/api-resource-product": {
       "group": "resources",
@@ -8223,7 +8482,15 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ProductResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesCTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesC.cs"]
     },
     "@molecule/api-resource-project": {
       "group": "resources",
@@ -8265,7 +8532,15 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PropertyResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ResourcesWaveATests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ResourcesWaveA.cs"]
     },
     "@molecule/api-resource-reaction": {
       "group": "resources",
@@ -8302,7 +8577,15 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ReadingsResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesATests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesA.cs"]
     },
     "@molecule/api-resource-review": {
       "group": "resources",
@@ -8315,7 +8598,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ReviewResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesCTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesC.cs"]
     },
     "@molecule/api-resource-room-type": {
       "group": "resources",
@@ -8330,7 +8621,15 @@
         "@molecule/api-resource",
         "@molecule/api-resource-property"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "RoomTypeResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesCTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesC.cs"]
     },
     "@molecule/api-resource-share": {
       "group": "resources",
@@ -8343,7 +8642,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ShareResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesDTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesD.cs"]
     },
     "@molecule/api-resource-status-page": {
       "group": "resources",
@@ -8358,7 +8665,15 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "StatusPageResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesETests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesE.cs"]
     },
     "@molecule/api-resource-subscriber": {
       "group": "resources",
@@ -8372,7 +8687,15 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "SubscriberResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesDTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesD.cs"]
     },
     "@molecule/api-resource-tag": {
       "group": "resources",
@@ -8388,7 +8711,15 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "TagResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesCTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesC.cs"]
     },
     "@molecule/api-resource-task": {
       "group": "resources",
@@ -8425,7 +8756,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "TemplateResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesDTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesD.cs"]
     },
     "@molecule/api-resource-thread": {
       "group": "resources",
@@ -8438,7 +8777,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "ThreadResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesETests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesE.cs"]
     },
     "@molecule/api-resource-user": {
       "group": "resources",
@@ -8551,7 +8898,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "VersionHistoryResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesETests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesE.cs"]
     },
     "@molecule/api-resource-wiki-page": {
       "group": "resources",
@@ -8566,7 +8921,15 @@
         "@molecule/api-search",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "WikiPageResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesBTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesB.cs"]
     },
     "@molecule/api-resource-workspace": {
       "group": "resources",
@@ -8580,7 +8943,15 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "WorkspaceResourceMatchesPublishedContract",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CompactResourcesETests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CompactResourcesE.cs"]
     },
     "@molecule/api-scheduler": {
       "group": "core",

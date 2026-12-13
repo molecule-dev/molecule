@@ -21,15 +21,15 @@ public sealed record ResourceHttpContext(
   ResourceSession? Session = null,
   bool TrashAdmin = false);
 
-internal static class ResourceJsonHelper
+public static class ResourceJsonHelper
 {
-  internal static JsonElement ToElement(object? value) =>
+  public static JsonElement ToElement(object? value) =>
     JsonSerializer.SerializeToElement(value, JsonSerializerOptions.Web);
 
-  internal static string IsoUtc(DateTimeOffset value) =>
+  public static string IsoUtc(DateTimeOffset value) =>
     value.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
-  internal static DateTimeOffset ParseDate(JsonNode? node, DateTimeOffset fallback)
+  public static DateTimeOffset ParseDate(JsonNode? node, DateTimeOffset fallback)
   {
     if (node is JsonValue jv && jv.TryGetValue<string>(out var s) &&
         DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dt))
@@ -37,7 +37,7 @@ internal static class ResourceJsonHelper
     return fallback;
   }
 
-  internal static DateTimeOffset? ParseNullableDate(JsonNode? node)
+  public static DateTimeOffset? ParseNullableDate(JsonNode? node)
   {
     if (node is null) return null;
     if (node is JsonValue jv && jv.TryGetValue<string>(out var s) &&
@@ -46,7 +46,7 @@ internal static class ResourceJsonHelper
     return null;
   }
 
-  internal static int ReadInt(JsonNode? node, int fallback = 0)
+  public static int ReadInt(JsonNode? node, int fallback = 0)
   {
     if (node is JsonValue jv)
     {
@@ -57,7 +57,18 @@ internal static class ResourceJsonHelper
     return fallback;
   }
 
-  internal static ResourceHttpResponse Error(int status, string error, string errorKey) =>
+  public static long ReadLong(JsonNode? node, long fallback = 0)
+  {
+    if (node is JsonValue jv)
+    {
+      if (jv.TryGetValue<long>(out var l)) return l;
+      if (jv.TryGetValue<int>(out var i)) return i;
+      if (jv.TryGetValue<double>(out var d)) return (long)d;
+    }
+    return fallback;
+  }
+
+  public static ResourceHttpResponse Error(int status, string error, string errorKey) =>
     new(status, new JsonObject { ["error"] = error, ["errorKey"] = errorKey });
 }
 

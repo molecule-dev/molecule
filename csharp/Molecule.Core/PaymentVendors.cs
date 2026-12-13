@@ -410,21 +410,21 @@ public sealed class ApplePayments : IReceiptPayments, IPaymentNotifications
         case "1.2.840.10045.4.3.2": // ecdsa-with-SHA256
         case "1.2.840.10045.4.3.3": // ecdsa-with-SHA384
         case "1.2.840.10045.4.3.4": // ecdsa-with-SHA512
-        {
-          using var ec = issuer.GetECDsaPublicKey();
-          if (ec == null) return false;
-          var hash = algOid[^1] switch { '2' => HashAlgorithmName.SHA256, '3' => HashAlgorithmName.SHA384, _ => HashAlgorithmName.SHA512 };
-          return ec.VerifyData(tbsBytes, sigBytes, hash, DSASignatureFormat.Rfc3279DerSequence);
-        }
+          {
+            using var ec = issuer.GetECDsaPublicKey();
+            if (ec == null) return false;
+            var hash = algOid[^1] switch { '2' => HashAlgorithmName.SHA256, '3' => HashAlgorithmName.SHA384, _ => HashAlgorithmName.SHA512 };
+            return ec.VerifyData(tbsBytes, sigBytes, hash, DSASignatureFormat.Rfc3279DerSequence);
+          }
         case "1.2.840.113549.1.1.11": // sha256WithRSAEncryption
         case "1.2.840.113549.1.1.12": // sha384WithRSAEncryption
         case "1.2.840.113549.1.1.13": // sha512WithRSAEncryption
-        {
-          using var rsa = issuer.GetRSAPublicKey();
-          if (rsa == null) return false;
-          var hash = algOid[^2..] switch { "11" => HashAlgorithmName.SHA256, "12" => HashAlgorithmName.SHA384, _ => HashAlgorithmName.SHA512 };
-          return rsa.VerifyData(tbsBytes, sigBytes, hash, RSASignaturePadding.Pkcs1);
-        }
+          {
+            using var rsa = issuer.GetRSAPublicKey();
+            if (rsa == null) return false;
+            var hash = algOid[^2..] switch { "11" => HashAlgorithmName.SHA256, "12" => HashAlgorithmName.SHA384, _ => HashAlgorithmName.SHA512 };
+            return rsa.VerifyData(tbsBytes, sigBytes, hash, RSASignaturePadding.Pkcs1);
+          }
         default:
           return false;
       }

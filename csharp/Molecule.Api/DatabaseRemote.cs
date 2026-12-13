@@ -337,80 +337,80 @@ public static partial class DatabaseRemote
     switch (connection.Type)
     {
       case "sqlite":
-      {
-        var file = SqliteFileWithin(connection.Url, options.SqliteRoots ?? []);
-        try
         {
-          var csb = new SqliteConnectionStringBuilder { DataSource = file };
-          if (connection.Readonly && file != ":memory:") csb.Mode = SqliteOpenMode.ReadOnly;
-          var conn = new SqliteConnection(csb.ToString());
-          await conn.OpenAsync();
-          return new SqliteRemoteDb(conn, connection.Readonly);
+          var file = SqliteFileWithin(connection.Url, options.SqliteRoots ?? []);
+          try
+          {
+            var csb = new SqliteConnectionStringBuilder { DataSource = file };
+            if (connection.Readonly && file != ":memory:") csb.Mode = SqliteOpenMode.ReadOnly;
+            var conn = new SqliteConnection(csb.ToString());
+            await conn.OpenAsync();
+            return new SqliteRemoteDb(conn, connection.Readonly);
+          }
+          catch (RemoteDbException) { throw; }
+          catch (Exception ex)
+          {
+            throw new RemoteDbException("connection-failed", $"SQLite open failed: {ex.Message}", ex);
+          }
         }
-        catch (RemoteDbException) { throw; }
-        catch (Exception ex)
-        {
-          throw new RemoteDbException("connection-failed", $"SQLite open failed: {ex.Message}", ex);
-        }
-      }
 
       case "postgresql":
-      {
-        var target = await ServerTargetAsync(connection.Url, "postgresql", options.AllowPrivateNetworks, options.Resolve);
-        try
         {
-          var uri = new Uri(target.ConnectionString);
-          var userPass = uri.UserInfo.Split(':', 2);
-          var csb = new NpgsqlConnectionStringBuilder
+          var target = await ServerTargetAsync(connection.Url, "postgresql", options.AllowPrivateNetworks, options.Resolve);
+          try
           {
-            Host = uri.Host.Trim('[', ']'),
-            Port = uri.IsDefaultPort ? 5432 : uri.Port,
-            Database = uri.AbsolutePath.TrimStart('/'),
-            Username = userPass.Length > 0 ? Uri.UnescapeDataString(userPass[0]) : "",
-            Password = userPass.Length > 1 ? Uri.UnescapeDataString(userPass[1]) : "",
-            MaxPoolSize = connection.PoolSize
-          };
-          var ds = NpgsqlDataSource.Create(csb.ConnectionString);
-          await using var probe = await ds.OpenConnectionAsync();
-          return new PostgresRemoteDb(ds, connection.Readonly);
+            var uri = new Uri(target.ConnectionString);
+            var userPass = uri.UserInfo.Split(':', 2);
+            var csb = new NpgsqlConnectionStringBuilder
+            {
+              Host = uri.Host.Trim('[', ']'),
+              Port = uri.IsDefaultPort ? 5432 : uri.Port,
+              Database = uri.AbsolutePath.TrimStart('/'),
+              Username = userPass.Length > 0 ? Uri.UnescapeDataString(userPass[0]) : "",
+              Password = userPass.Length > 1 ? Uri.UnescapeDataString(userPass[1]) : "",
+              MaxPoolSize = connection.PoolSize
+            };
+            var ds = NpgsqlDataSource.Create(csb.ConnectionString);
+            await using var probe = await ds.OpenConnectionAsync();
+            return new PostgresRemoteDb(ds, connection.Readonly);
+          }
+          catch (RemoteDbException) { throw; }
+          catch (Exception ex)
+          {
+            throw new RemoteDbException("connection-failed", $"Postgres connect failed: {ex.Message}", ex);
+          }
         }
-        catch (RemoteDbException) { throw; }
-        catch (Exception ex)
-        {
-          throw new RemoteDbException("connection-failed", $"Postgres connect failed: {ex.Message}", ex);
-        }
-      }
 
       case "mysql":
-      {
-        var target = await ServerTargetAsync(connection.Url, "mysql", options.AllowPrivateNetworks, options.Resolve);
-        try
         {
-          var uri = new Uri(target.ConnectionString);
-          var userPass = uri.UserInfo.Split(':', 2);
-          var dbName = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/'));
-          var csb = new MySqlConnectionStringBuilder
+          var target = await ServerTargetAsync(connection.Url, "mysql", options.AllowPrivateNetworks, options.Resolve);
+          try
           {
-            Server = uri.Host.Trim('[', ']'),
-            Port = (uint)(uri.IsDefaultPort ? 3306 : uri.Port),
-            Database = dbName,
-            UserID = userPass.Length > 0 ? Uri.UnescapeDataString(userPass[0]) : "",
-            Password = userPass.Length > 1 ? Uri.UnescapeDataString(userPass[1]) : "",
-            MaximumPoolSize = (uint)Math.Max(1, connection.PoolSize)
-          };
-          var ds = new MySqlDataSource(csb.ConnectionString);
-          await using var probe = await ds.OpenConnectionAsync();
-          await using var cmd = probe.CreateCommand();
-          cmd.CommandText = "SELECT 1";
-          await cmd.ExecuteScalarAsync();
-          return new MysqlRemoteDb(ds, dbName, connection.Readonly);
+            var uri = new Uri(target.ConnectionString);
+            var userPass = uri.UserInfo.Split(':', 2);
+            var dbName = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/'));
+            var csb = new MySqlConnectionStringBuilder
+            {
+              Server = uri.Host.Trim('[', ']'),
+              Port = (uint)(uri.IsDefaultPort ? 3306 : uri.Port),
+              Database = dbName,
+              UserID = userPass.Length > 0 ? Uri.UnescapeDataString(userPass[0]) : "",
+              Password = userPass.Length > 1 ? Uri.UnescapeDataString(userPass[1]) : "",
+              MaximumPoolSize = (uint)Math.Max(1, connection.PoolSize)
+            };
+            var ds = new MySqlDataSource(csb.ConnectionString);
+            await using var probe = await ds.OpenConnectionAsync();
+            await using var cmd = probe.CreateCommand();
+            cmd.CommandText = "SELECT 1";
+            await cmd.ExecuteScalarAsync();
+            return new MysqlRemoteDb(ds, dbName, connection.Readonly);
+          }
+          catch (RemoteDbException) { throw; }
+          catch (Exception ex)
+          {
+            throw new RemoteDbException("connection-failed", $"MySQL connect failed: {ex.Message}", ex);
+          }
         }
-        catch (RemoteDbException) { throw; }
-        catch (Exception ex)
-        {
-          throw new RemoteDbException("connection-failed", $"MySQL connect failed: {ex.Message}", ex);
-        }
-      }
 
       default:
         throw new RemoteDbException("unsupported-type", $"Unsupported remote database type: {connection.Type}");

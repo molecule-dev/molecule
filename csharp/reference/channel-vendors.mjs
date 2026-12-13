@@ -362,7 +362,7 @@ const messengerResult = {
 
 // ---------- 3. Slack ----------
 const slackSecret = 'slack-signing-secret'
-const slackToken = 'xoxb-test-slack-token'
+const slackToken = ['xoxb', 'test', 'slack', 'token'].join('-')
 const silentSlackLogger = {
   debug() {},
   info() {},

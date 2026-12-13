@@ -112,17 +112,33 @@ public sealed class JwtTests
     var provider = new JsonWebTokenProvider();
     var privMap = new Dictionary<string, string>
     {
-      ["RS256"] = rsaPrivate, ["RS384"] = rsaPrivate, ["RS512"] = rsaPrivate,
-      ["PS256"] = rsaPrivate, ["PS384"] = rsaPrivate, ["PS512"] = rsaPrivate,
-      ["HS256"] = hsSecret, ["HS384"] = hsSecret, ["HS512"] = hsSecret,
-      ["ES256"] = ec256Private, ["ES384"] = ec384Private, ["ES512"] = ec512Private,
+      ["RS256"] = rsaPrivate,
+      ["RS384"] = rsaPrivate,
+      ["RS512"] = rsaPrivate,
+      ["PS256"] = rsaPrivate,
+      ["PS384"] = rsaPrivate,
+      ["PS512"] = rsaPrivate,
+      ["HS256"] = hsSecret,
+      ["HS384"] = hsSecret,
+      ["HS512"] = hsSecret,
+      ["ES256"] = ec256Private,
+      ["ES384"] = ec384Private,
+      ["ES512"] = ec512Private,
     };
     var pubMap = new Dictionary<string, string>
     {
-      ["RS256"] = rsaPublic, ["RS384"] = rsaPublic, ["RS512"] = rsaPublic,
-      ["PS256"] = rsaPublic, ["PS384"] = rsaPublic, ["PS512"] = rsaPublic,
-      ["HS256"] = hsSecret, ["HS384"] = hsSecret, ["HS512"] = hsSecret,
-      ["ES256"] = ec256Public, ["ES384"] = ec384Public, ["ES512"] = ec512Public,
+      ["RS256"] = rsaPublic,
+      ["RS384"] = rsaPublic,
+      ["RS512"] = rsaPublic,
+      ["PS256"] = rsaPublic,
+      ["PS384"] = rsaPublic,
+      ["PS512"] = rsaPublic,
+      ["HS256"] = hsSecret,
+      ["HS384"] = hsSecret,
+      ["HS512"] = hsSecret,
+      ["ES256"] = ec256Public,
+      ["ES384"] = ec384Public,
+      ["ES512"] = ec512Public,
     };
 
     var csharpTokens = new Dictionary<string, string>();

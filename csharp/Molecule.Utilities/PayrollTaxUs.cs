@@ -93,11 +93,17 @@ public static class PayrollTaxUs
     {
       [2024] = new Dictionary<string, long>(StringComparer.Ordinal)
       {
-        ["single"] = 14_600_00, ["married-jointly"] = 29_200_00, ["married-separately"] = 14_600_00, ["head-of-household"] = 21_900_00,
+        ["single"] = 14_600_00,
+        ["married-jointly"] = 29_200_00,
+        ["married-separately"] = 14_600_00,
+        ["head-of-household"] = 21_900_00,
       },
       [2025] = new Dictionary<string, long>(StringComparer.Ordinal)
       {
-        ["single"] = 15_000_00, ["married-jointly"] = 30_000_00, ["married-separately"] = 15_000_00, ["head-of-household"] = 22_500_00,
+        ["single"] = 15_000_00,
+        ["married-jointly"] = 30_000_00,
+        ["married-separately"] = 15_000_00,
+        ["head-of-household"] = 22_500_00,
       },
     };
 
@@ -119,7 +125,10 @@ public static class PayrollTaxUs
   private static readonly IReadOnlyDictionary<string, long> CaStandardDeduction =
     new Dictionary<string, long>(StringComparer.Ordinal)
     {
-      ["single"] = 5_540_00, ["married-jointly"] = 11_080_00, ["married-separately"] = 5_540_00, ["head-of-household"] = 11_080_00,
+      ["single"] = 5_540_00,
+      ["married-jointly"] = 11_080_00,
+      ["married-separately"] = 5_540_00,
+      ["head-of-household"] = 11_080_00,
     };
 
   private static readonly TaxBracket[] CaBracketsSingle =

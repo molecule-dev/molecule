@@ -660,6 +660,92 @@ public static class ProviderRegistration
             new YjsRealtimeConfig(Transport: sp.GetService<IYjsTransport>()),
             clock: sp.GetService<TimeProvider>()));
           break;
+        case "@molecule/api-database-duckdb":
+          services.AddBondFactory<ISqlPool>("database", sp => new DuckDbPool(
+            new DuckDbConfig(Path: config["DUCKDB_PATH"], MemoryLimit: config["DUCKDB_MEMORY_LIMIT"]),
+            sp.GetService<DatabaseApi>(),
+            k => config[k],
+            new AnalyticsApi(sp.GetRequiredService<Bonds>())));
+          services.AddBondFactory<IDataStore>("datastore", sp => new DuckDbStore(
+            sp.GetRequiredService<Bonds>().Require<ISqlPool>("database"),
+            sp.GetService<DatabaseApi>(),
+            sp.GetRequiredService<Bonds>().GetLogger()));
+          break;
+        case "@molecule/api-database-motherduck":
+          services.AddBondFactory<ISqlPool>("database", sp => new MotherDuckPool(
+            new MotherDuckConfig(ConnectionString: config["MOTHERDUCK_DATABASE"], Token: config["MOTHERDUCK_TOKEN"]),
+            sp.GetService<DatabaseApi>(),
+            k => config[k],
+            sp.GetService<Secrets>(),
+            new AnalyticsApi(sp.GetRequiredService<Bonds>())));
+          services.AddBondFactory<IDataStore>("datastore", sp => MotherDuckStore.CreateStore(
+            sp.GetRequiredService<Bonds>().Require<ISqlPool>("database"),
+            sp.GetService<DatabaseApi>(),
+            sp.GetRequiredService<Bonds>().GetLogger()));
+          break;
+        case "@molecule/api-database-pglite":
+          services.AddBondFactory<ISqlPool>("database", sp => new PglitePool(
+            new PgliteConfig(DataDir: config["PGLITE_DATA_DIR"]),
+            sp.GetService<DatabaseApi>(),
+            k => config[k],
+            new AnalyticsApi(sp.GetRequiredService<Bonds>()),
+            sp.GetRequiredService<Bonds>().GetLogger()));
+          services.AddBondFactory<IDataStore>("datastore", sp => new PgliteStore(
+            sp.GetRequiredService<Bonds>().Require<ISqlPool>("database"),
+            sp.GetService<DatabaseApi>()));
+          break;
+        case "@molecule/api-project-archive-external-state-d1":
+          services.AddBondFactory<IProjectExternalStateProvider>("project-archive-external-state", sp => new D1ExternalStateArchive(new(
+            project => (sp.GetKeyedService<Func<string, Task<string[]?>>>("archive-d1")
+              ?? throw new InvalidOperationException("No D1 database name resolver was registered for project archive."))(project),
+            WranglerPath: config["WRANGLER_PATH"] ?? "wrangler")), "d1");
+          break;
+        case "@molecule/api-project-archive-external-state-motherduck":
+          services.AddBondFactory<IProjectExternalStateProvider>("project-archive-external-state", sp => new MotherDuckExternalStateArchive(new(
+            project => (sp.GetKeyedService<Func<string, Task<string[]?>>>("archive-motherduck")
+              ?? throw new InvalidOperationException("No MotherDuck database resolver was registered for project archive."))(project),
+            Token: config["MOTHERDUCK_TOKEN"],
+            Env: k => config[k])), "motherduck");
+          break;
+        case "@molecule/api-project-archive-external-state-pglite":
+          services.AddBondFactory<IProjectExternalStateProvider>("project-archive-external-state", sp => new PgliteExternalStateArchive(new(
+            project => (sp.GetKeyedService<Func<string, Task<string[]?>>>("archive-pglite")
+              ?? throw new InvalidOperationException("No PGlite dataDir resolver was registered for project archive."))(project))), "pglite");
+          break;
+        case "@molecule/api-project-archive-object-storage":
+          services.AddBondFactory<IProjectArchiveProvider>("project-archive", sp => new ObjectStorageProjectArchive(new(
+            Bonds: sp.GetRequiredService<Bonds>(),
+            Clock: sp.GetService<TimeProvider>(),
+            Logger: sp.GetRequiredService<Bonds>().GetLogger())));
+          break;
+        case "@molecule/api-code-sandbox-docker":
+          services.AddBondFactory<ICodeSandboxProvider>("code-sandbox", sp => new DockerCodeSandboxProvider(
+            configuration: config,
+            logger: sp.GetRequiredService<Bonds>().GetLogger(),
+            translator: sp.GetRequiredService<Bonds>().Get<ITranslator>("i18n")), "docker");
+          break;
+        case "@molecule/api-code-sandbox-e2b":
+          services.AddBondFactory<ICodeSandboxProvider>("code-sandbox", sp => new E2bCodeSandboxProvider(
+            httpClient: sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"),
+            configuration: config,
+            clock: sp.GetService<TimeProvider>()), "e2b");
+          break;
+        case "@molecule/api-code-sandbox-flyio":
+          services.AddBondFactory<ICodeSandboxProvider>("code-sandbox", sp => new FlyioCodeSandboxProvider(
+            httpClient: sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"),
+            configuration: config,
+            logger: sp.GetRequiredService<Bonds>().GetLogger(),
+            translator: sp.GetRequiredService<Bonds>().Get<ITranslator>("i18n"),
+            clock: sp.GetService<TimeProvider>()), "flyio");
+          break;
+        case "@molecule/api-code-sandbox-flyio-sprites":
+          services.AddBondFactory<ICodeSandboxProvider>("code-sandbox", sp => new FlyioSpritesCodeSandboxProvider(
+            httpClient: sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"),
+            configuration: config,
+            logger: sp.GetRequiredService<Bonds>().GetLogger(),
+            translator: sp.GetRequiredService<Bonds>().Get<ITranslator>("i18n"),
+            clock: sp.GetService<TimeProvider>()), "sprites");
+          break;
         case "@molecule/api-rate-limit-memory":
           services.AddBondFactory<IRateLimit>("rate-limit", sp => new MemoryRateLimit(sp.GetService<TimeProvider>()));
           break;

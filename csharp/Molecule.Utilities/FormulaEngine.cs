@@ -507,45 +507,45 @@ public static partial class FormulaEngine
         case "error":
           return new ErrorLiteralAst(t.ErrorCode!);
         case "reference":
-        {
-          var coord = ParseCellReference(t.Value)
-            ?? throw new InvalidOperationException($"Invalid reference '{t.Value}' at position {t.Position}");
-          return new ReferenceAst(coord, t.Value);
-        }
-        case "range":
-        {
-          var range = ParseCellRange(t.Value)
-            ?? throw new InvalidOperationException($"Invalid range '{t.Value}' at position {t.Position}");
-          return new RangeAst(range, t.Value);
-        }
-        case "identifier":
-        {
-          if (Peek is { Kind: "lparen" })
           {
-            Consume();
-            List<FormulaAst> args = [];
-            if (Peek is not { Kind: "rparen" })
+            var coord = ParseCellReference(t.Value)
+              ?? throw new InvalidOperationException($"Invalid reference '{t.Value}' at position {t.Position}");
+            return new ReferenceAst(coord, t.Value);
+          }
+        case "range":
+          {
+            var range = ParseCellRange(t.Value)
+              ?? throw new InvalidOperationException($"Invalid range '{t.Value}' at position {t.Position}");
+            return new RangeAst(range, t.Value);
+          }
+        case "identifier":
+          {
+            if (Peek is { Kind: "lparen" })
             {
-              args.Add(ParseExpression());
-              while (Peek is { Kind: "comma" })
+              Consume();
+              List<FormulaAst> args = [];
+              if (Peek is not { Kind: "rparen" })
               {
-                Consume();
                 args.Add(ParseExpression());
+                while (Peek is { Kind: "comma" })
+                {
+                  Consume();
+                  args.Add(ParseExpression());
+                }
               }
+              var close = Consume();
+              if (close.Kind != "rparen") throw new InvalidOperationException($"Expected ')' at position {close.Position}");
+              return new FunctionCallAst(t.Value.ToUpperInvariant(), args);
             }
+            return new FunctionCallAst(t.Value.ToUpperInvariant(), []);
+          }
+        case "lparen":
+          {
+            var inner = ParseExpression();
             var close = Consume();
             if (close.Kind != "rparen") throw new InvalidOperationException($"Expected ')' at position {close.Position}");
-            return new FunctionCallAst(t.Value.ToUpperInvariant(), args);
+            return inner;
           }
-          return new FunctionCallAst(t.Value.ToUpperInvariant(), []);
-        }
-        case "lparen":
-        {
-          var inner = ParseExpression();
-          var close = Consume();
-          if (close.Kind != "rparen") throw new InvalidOperationException($"Expected ')' at position {close.Position}");
-          return inner;
-        }
         default:
           throw new InvalidOperationException($"Unexpected token '{t.Value}' at position {t.Position}");
       }

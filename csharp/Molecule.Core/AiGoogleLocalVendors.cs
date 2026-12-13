@@ -254,30 +254,30 @@ public sealed class GoogleAiProvider : IChatProvider
           },
         };
       case "tool_use":
-      {
-        var sig = block["signature"]?.GetValueKind() == JsonValueKind.String ? block["signature"]!.GetValue<string>() : null;
-        return new JsonObject
         {
-          ["functionCall"] = new JsonObject
+          var sig = block["signature"]?.GetValueKind() == JsonValueKind.String ? block["signature"]!.GetValue<string>() : null;
+          return new JsonObject
           {
-            ["name"] = block["name"]?.DeepClone(),
-            ["args"] = block["input"]?.DeepClone() ?? new JsonObject(),
-          },
-          ["thoughtSignature"] = IsGeminiSignature(sig) ? sig : ForeignCallThoughtSignature,
-        };
-      }
+            ["functionCall"] = new JsonObject
+            {
+              ["name"] = block["name"]?.DeepClone(),
+              ["args"] = block["input"]?.DeepClone() ?? new JsonObject(),
+            },
+            ["thoughtSignature"] = IsGeminiSignature(sig) ? sig : ForeignCallThoughtSignature,
+          };
+        }
       case "tool_result":
-      {
-        var toolUseId = block["tool_use_id"]?.GetValue<string>() ?? "";
-        return new JsonObject
         {
-          ["functionResponse"] = new JsonObject
+          var toolUseId = block["tool_use_id"]?.GetValue<string>() ?? "";
+          return new JsonObject
           {
-            ["name"] = toolNameMap.GetValueOrDefault(toolUseId) ?? toolUseId,
-            ["response"] = NormalizeToolResponse(block["content"]),
-          },
-        };
-      }
+            ["functionResponse"] = new JsonObject
+            {
+              ["name"] = toolNameMap.GetValueOrDefault(toolUseId) ?? toolUseId,
+              ["response"] = NormalizeToolResponse(block["content"]),
+            },
+          };
+        }
       default:
         return block.DeepClone().AsObject();
     }

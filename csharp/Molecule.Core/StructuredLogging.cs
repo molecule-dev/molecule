@@ -103,34 +103,34 @@ public sealed class StructuredLogger : ILogSink
     switch (config.Type)
     {
       case "stream":
-      {
-        var stream = config.Stream
-          ?? (config.Options?.TryGetValue("stream", out var raw) == true ? raw as TextWriter : null);
-        if (stream is null)
-          throw new ArgumentException("winston 'stream' transport requires options.stream (a writable stream with a write() method).");
-        return new(stream, config.Level);
-      }
-      case "file":
-      {
-        var filename = config.Filename
-          ?? (config.Options?.TryGetValue("filename", out var raw) == true ? raw as string : null);
-        if (string.IsNullOrWhiteSpace(filename))
-          throw new ArgumentException("winston 'file' transport requires a filename.");
-        return new(new FileLineWriter(filename), config.Level);
-      }
-      case "http":
-      {
-        var uri = config.HttpEndpoint;
-        if (uri is null && config.Options is not null)
         {
-          var ssl = config.Options.TryGetValue("ssl", out var sslRaw) && sslRaw is true;
-          var host = config.Options.TryGetValue("host", out var hostRaw) ? hostRaw?.ToString() ?? "localhost" : "localhost";
-          var port = config.Options.TryGetValue("port", out var portRaw) && portRaw is not null ? ":" + portRaw : "";
-          var path = config.Options.TryGetValue("path", out var pathRaw) ? pathRaw?.ToString() ?? "" : "";
-          uri = new Uri($"{(ssl ? "https" : "http")}://{host}{port}/{(path.TrimStart('/'))}");
+          var stream = config.Stream
+            ?? (config.Options?.TryGetValue("stream", out var raw) == true ? raw as TextWriter : null);
+          if (stream is null)
+            throw new ArgumentException("winston 'stream' transport requires options.stream (a writable stream with a write() method).");
+          return new(stream, config.Level);
         }
-        return new(new HttpLineWriter(httpClient, uri), config.Level);
-      }
+      case "file":
+        {
+          var filename = config.Filename
+            ?? (config.Options?.TryGetValue("filename", out var raw) == true ? raw as string : null);
+          if (string.IsNullOrWhiteSpace(filename))
+            throw new ArgumentException("winston 'file' transport requires a filename.");
+          return new(new FileLineWriter(filename), config.Level);
+        }
+      case "http":
+        {
+          var uri = config.HttpEndpoint;
+          if (uri is null && config.Options is not null)
+          {
+            var ssl = config.Options.TryGetValue("ssl", out var sslRaw) && sslRaw is true;
+            var host = config.Options.TryGetValue("host", out var hostRaw) ? hostRaw?.ToString() ?? "localhost" : "localhost";
+            var port = config.Options.TryGetValue("port", out var portRaw) && portRaw is not null ? ":" + portRaw : "";
+            var path = config.Options.TryGetValue("path", out var pathRaw) ? pathRaw?.ToString() ?? "" : "";
+            uri = new Uri($"{(ssl ? "https" : "http")}://{host}{port}/{(path.TrimStart('/'))}");
+          }
+          return new(new HttpLineWriter(httpClient, uri), config.Level);
+        }
       case "console":
       default:
         return new(config.Stream ?? Console.Out, config.Level);

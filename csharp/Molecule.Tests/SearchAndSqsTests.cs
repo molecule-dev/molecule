@@ -41,7 +41,8 @@ public sealed class SearchAndSqsTests
     {
       await app.StopAsync();
       await app.DisposeAsync();
-    });
+    }
+    );
   }
 
   [Fact]

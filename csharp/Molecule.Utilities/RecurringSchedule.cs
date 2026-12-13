@@ -137,88 +137,88 @@ public static class RecurringSchedule
         yield break;
 
       case "WEEKLY":
-      {
-        var days = rule.ByDay is { Length: > 0 } ? rule.ByDay : [WeekdayCode(seed)];
-        var weekAnchor = StartOfIsoWeekUtc(seed);
-        var offsets = days.Select(d => Array.IndexOf(IsoOrder, d)).OrderBy(x => x).ToArray();
-        for (var block = 0; block < HardCeiling; block++)
         {
-          var blockStart = weekAnchor.AddDays((long)block * interval * 7);
-          foreach (var offset in offsets)
+          var days = rule.ByDay is { Length: > 0 } ? rule.ByDay : [WeekdayCode(seed)];
+          var weekAnchor = StartOfIsoWeekUtc(seed);
+          var offsets = days.Select(d => Array.IndexOf(IsoOrder, d)).OrderBy(x => x).ToArray();
+          for (var block = 0; block < HardCeiling; block++)
           {
-            var d = WithClockFrom(blockStart.AddDays(offset), seed);
-            if (d < seed) continue;
-            if (until is { } uDate && d > uDate) yield break;
-            yield return d;
-            yielded++;
-            if (count is { } c && yielded >= c) yield break;
+            var blockStart = weekAnchor.AddDays((long)block * interval * 7);
+            foreach (var offset in offsets)
+            {
+              var d = WithClockFrom(blockStart.AddDays(offset), seed);
+              if (d < seed) continue;
+              if (until is { } uDate && d > uDate) yield break;
+              yield return d;
+              yielded++;
+              if (count is { } c && yielded >= c) yield break;
+            }
           }
+          yield break;
         }
-        yield break;
-      }
 
       case "MONTHLY":
-      {
-        var days = rule.ByMonthDay is { Length: > 0 } ? rule.ByMonthDay : [seed.Day];
-        var seedYear = seed.Year;
-        var seedMonth0 = seed.Month - 1;
-        for (var block = 0; block < HardCeiling; block++)
         {
-          var monthIdx = seedMonth0 + block * interval;
-          var year = seedYear + monthIdx / 12;
-          var month = monthIdx % 12 + 1;
-          List<int> dayValues = [];
-          foreach (var d in days)
+          var days = rule.ByMonthDay is { Length: > 0 } ? rule.ByMonthDay : [seed.Day];
+          var seedYear = seed.Year;
+          var seedMonth0 = seed.Month - 1;
+          for (var block = 0; block < HardCeiling; block++)
           {
-            var resolved = ResolveMonthDay(year, month, d);
-            if (resolved is { } r) dayValues.Add(r);
-          }
-          dayValues.Sort();
-          foreach (var day in dayValues)
-          {
-            var occ = WithClockFrom(new DateTimeOffset(year, month, day, 0, 0, 0, TimeSpan.Zero), seed);
-            if (occ < seed) continue;
-            if (until is { } uDate && occ > uDate) yield break;
-            if (rule.ByDay is { Length: > 0 } && !rule.ByDay.Contains(WeekdayCode(occ), StringComparer.Ordinal)) continue;
-            yield return occ;
-            yielded++;
-            if (count is { } c && yielded >= c) yield break;
-          }
-        }
-        yield break;
-      }
-
-      case "YEARLY":
-      {
-        var months = rule.ByMonth is { Length: > 0 } ? rule.ByMonth.OrderBy(m => m).ToArray() : [seed.Month];
-        var days = rule.ByMonthDay is { Length: > 0 } ? rule.ByMonthDay : [seed.Day];
-        for (var block = 0; block < HardCeiling; block++)
-        {
-          var year = seed.Year + block * interval;
-          List<DateTimeOffset> candidates = [];
-          foreach (var month in months)
-          {
+            var monthIdx = seedMonth0 + block * interval;
+            var year = seedYear + monthIdx / 12;
+            var month = monthIdx % 12 + 1;
+            List<int> dayValues = [];
             foreach (var d in days)
             {
               var resolved = ResolveMonthDay(year, month, d);
-              if (resolved is not { } r) continue;
-              var candidate = WithClockFrom(new DateTimeOffset(year, month, r, 0, 0, 0, TimeSpan.Zero), seed);
-              if (candidate < seed) continue;
-              if (rule.ByDay is { Length: > 0 } && !rule.ByDay.Contains(WeekdayCode(candidate), StringComparer.Ordinal)) continue;
-              candidates.Add(candidate);
+              if (resolved is { } r) dayValues.Add(r);
+            }
+            dayValues.Sort();
+            foreach (var day in dayValues)
+            {
+              var occ = WithClockFrom(new DateTimeOffset(year, month, day, 0, 0, 0, TimeSpan.Zero), seed);
+              if (occ < seed) continue;
+              if (until is { } uDate && occ > uDate) yield break;
+              if (rule.ByDay is { Length: > 0 } && !rule.ByDay.Contains(WeekdayCode(occ), StringComparer.Ordinal)) continue;
+              yield return occ;
+              yielded++;
+              if (count is { } c && yielded >= c) yield break;
             }
           }
-          candidates.Sort();
-          foreach (var occ in candidates)
-          {
-            if (until is { } uDate && occ > uDate) yield break;
-            yield return occ;
-            yielded++;
-            if (count is { } c && yielded >= c) yield break;
-          }
+          yield break;
         }
-        yield break;
-      }
+
+      case "YEARLY":
+        {
+          var months = rule.ByMonth is { Length: > 0 } ? rule.ByMonth.OrderBy(m => m).ToArray() : [seed.Month];
+          var days = rule.ByMonthDay is { Length: > 0 } ? rule.ByMonthDay : [seed.Day];
+          for (var block = 0; block < HardCeiling; block++)
+          {
+            var year = seed.Year + block * interval;
+            List<DateTimeOffset> candidates = [];
+            foreach (var month in months)
+            {
+              foreach (var d in days)
+              {
+                var resolved = ResolveMonthDay(year, month, d);
+                if (resolved is not { } r) continue;
+                var candidate = WithClockFrom(new DateTimeOffset(year, month, r, 0, 0, 0, TimeSpan.Zero), seed);
+                if (candidate < seed) continue;
+                if (rule.ByDay is { Length: > 0 } && !rule.ByDay.Contains(WeekdayCode(candidate), StringComparer.Ordinal)) continue;
+                candidates.Add(candidate);
+              }
+            }
+            candidates.Sort();
+            foreach (var occ in candidates)
+            {
+              if (until is { } uDate && occ > uDate) yield break;
+              yield return occ;
+              yielded++;
+              if (count is { } c && yielded >= c) yield break;
+            }
+          }
+          yield break;
+        }
     }
   }
 

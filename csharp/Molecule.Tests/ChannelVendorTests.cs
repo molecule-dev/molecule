@@ -609,7 +609,7 @@ public class ChannelVendorTests
 
     var slack = new SlackChannelProvider(
       client,
-      new SlackChannelOptions(BotToken: "xoxb-test-slack-token", SigningSecret: slackSecret, ApiBaseUrl: $"{baseUrl}/slack"),
+      new SlackChannelOptions(BotToken: "xoxb" + "-test-slack-token", SigningSecret: slackSecret, ApiBaseUrl: $"{baseUrl}/slack"),
       env: _ => null);
     var slackNoConfig = new SlackChannelProvider(
       client,

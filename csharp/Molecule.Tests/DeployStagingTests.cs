@@ -338,7 +338,7 @@ public class DeployStagingTests
 
   private sealed class InMemoryS3DeployClient : IS3DeployClient
   {
-    public Dictionary<string, (byte[] Body, string ContentType, string CacheControl)> Store { get; } = new(StringComparer.Ordinal);
+    public System.Collections.Concurrent.ConcurrentDictionary<string, (byte[] Body, string ContentType, string CacheControl)> Store { get; } = new(StringComparer.Ordinal);
     public List<JsonObject> Puts { get; } = [];
     public string? FailOnKey { get; set; }
 
@@ -351,8 +351,15 @@ public class DeployStagingTests
     public Task PutObjectAsync(string bucket, string key, byte[] body, string contentType, string cacheControl, string? ifNoneMatch, CancellationToken cancel = default)
     {
       if (FailOnKey == key) throw new InvalidOperationException("disk full");
-      if (ifNoneMatch == "*" && Store.ContainsKey(key)) throw new S3StorageStatusException(412, "Precondition Failed");
-      Store[key] = (body, contentType, cacheControl);
+      if (ifNoneMatch == "*")
+      {
+        if (!Store.TryAdd(key, (body, contentType, cacheControl)))
+          throw new S3StorageStatusException(412, "Precondition Failed");
+      }
+      else
+      {
+        Store[key] = (body, contentType, cacheControl);
+      }
       lock (Puts)
       {
         Puts.Add(new JsonObject
@@ -374,7 +381,7 @@ public class DeployStagingTests
 
     public Task<S3DeleteError[]> DeleteObjectsAsync(string bucket, string[] keys, CancellationToken cancel = default)
     {
-      foreach (var k in keys) Store.Remove(k);
+      foreach (var k in keys) Store.TryRemove(k, out _);
       return Task.FromResult(Array.Empty<S3DeleteError>());
     }
   }

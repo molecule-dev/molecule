@@ -1893,12 +1893,12 @@ public static class WhistleWav
               sum += BinaryPrimitives.ReadInt16LittleEndian(data.Slice(pos, 2)) / 32768.0;
               break;
             case 24:
-            {
-              int v = data[pos] | (data[pos + 1] << 8) | (data[pos + 2] << 16);
-              if (v >= 0x800000) v -= 0x1000000;
-              sum += v / 8388608.0;
-              break;
-            }
+              {
+                int v = data[pos] | (data[pos + 1] << 8) | (data[pos + 2] << 16);
+                if (v >= 0x800000) v -= 0x1000000;
+                sum += v / 8388608.0;
+                break;
+              }
             default:
               sum += BinaryPrimitives.ReadInt32LittleEndian(data.Slice(pos, 4)) / 2147483648.0;
               break;
