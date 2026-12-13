@@ -17020,7 +17020,7 @@
     "@molecule/api-middleware-body-parser-express": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-express",
-      "sourceSha256": "b3644abe153046dae215a25b314dc4d1b583a547ad10326145e17fd16775ee8f",
+      "sourceSha256": "ab634598610443830ac58e7fa7ddddd31ca9fcb7b94f42d3f42f5a439f693314",
       "version": "2.2.0",
       "dependencies": [
         "@molecule/api-analytics",

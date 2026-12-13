@@ -4,18 +4,24 @@
  * Native backend tests (`java`, `csharp`, `elixir`, `php`, `ruby`) run small
  * `.mjs` reference scripts against published `@molecule/api-*` tarballs
  * installed in `<lang>/reference/node_modules/`. During a pre-publish window
- * (after `chore: version packages` bumps a workspace package ahead of npm,
- * before OIDC publish completes), those tarballs still hold the previous
+ * (after `chore: version packages` bumps a synced data/catalog package ahead of
+ * npm, before OIDC publish completes), those tarballs still hold the previous
  * published version while the backend's synced catalogs already carry the new
  * workspace version.
  *
  * When this loader is active (`NODE_OPTIONS="--import=.../workspace-reference-loader.mjs"`),
- * any `@molecule/api-*` package whose committed workspace `package.json` version
- * is strictly greater than the installed `reference/node_modules/` tarball is
- * resolved from the workspace's `src/` via Node's native TypeScript execution,
- * while its bare dependencies still resolve from the caller's `reference/node_modules/`
- * so singletons like `@molecule/api-bond` remain shared. Every package whose
- * workspace version matches npm resolves from the untouched published tarball.
+ * ONLY synced catalog `@molecule/api-*` packages (e.g. `@molecule/api-resource-ai-models`,
+ * `@molecule/api-agent-runtime-pi`, `@molecule/api-locales-*`, etc.) whose committed
+ * workspace `package.json` version is strictly greater than the installed
+ * `reference/node_modules/` tarball (or carrying an unconsumed changeset) are resolved
+ * from the workspace's `src/` via Node's native TypeScript execution, while bare
+ * dependencies resolve first from the caller's `reference/node_modules/` (preserving
+ * shared singletons like `@molecule/api-bond`) and fall back to workspace resolution.
+ *
+ * Behavioral runtime packages (such as `@molecule/api-resource-device`, `@molecule/api-resource`,
+ * `@molecule/api-utilities-validation`, `@molecule/api-middleware-body-parser-express`) are NOT
+ * overlaid: each backend explicitly pins and implements the published npm version declared in its
+ * `<lang>/reference/package.json` until that backend ports the newer behavioral release.
  *
  * @module
  */
@@ -28,6 +34,34 @@ import { fileURLToPath, pathToFileURL, URL } from 'node:url'
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)$/
 const CHANGESET_PKG_RE = /^['"]?(@molecule\/api-[a-z0-9-]+)['"]?\s*:\s*(?:major|minor|patch)\s*$/gm
+
+/**
+ * Synced data/catalog `@molecule/api-*` packages whose static data is mirrored directly from
+ * workspace `packages/api/**` into native backends by `<lang>/scripts/sync-*.mjs`.
+ */
+export const SYNCED_CATALOG_PACKAGES = new Set([
+  '@molecule/api-resource-ai-models',
+  '@molecule/api-agent-runtime-pi',
+  '@molecule/api-secrets',
+  '@molecule/api-ci-github-actions',
+  '@molecule/api-email-templates',
+  '@molecule/api-utilities-payroll-tax-us',
+  '@molecule/api-translation-llm',
+])
+
+/**
+ * Whether `pkgName` is eligible for pre-publish workspace overlay during native backend tests.
+ *
+ * @param pkgName - Scoped `@molecule/api-*` package name.
+ * @param [extraPackages] - Optional additional package names (e.g. from env override).
+ * @returns True if the package is a synced catalog package eligible for overlay.
+ */
+export function isOverlayEligiblePackage(pkgName, extraPackages = null) {
+  if (SYNCED_CATALOG_PACKAGES.has(pkgName) || pkgName.startsWith('@molecule/api-locales-')) {
+    return true
+  }
+  return Boolean(extraPackages && extraPackages.has(pkgName))
+}
 
 /**
  * Collect `@molecule/api-*` packages that currently have an unconsumed `.changeset/*.md` entry.
@@ -205,9 +239,15 @@ function resolveRelativeTs(specifier, parentURL) {
  * @param options - Optional repository root override for tests.
  * @returns Hook callbacks suitable for `module.registerHooks`.
  */
-export function createWorkspaceOverlayHooks({ root = ROOT } = {}) {
+export function createWorkspaceOverlayHooks({ root = ROOT, extraPackages = null } = {}) {
   const packages = scanWorkspacePackages(root)
   const pendingChangesets = scanPendingChangesetPackages(root)
+  const envExtra = (process.env.MOLECULE_WORKSPACE_OVERLAY_PACKAGES ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+  const extraSet =
+    extraPackages || envExtra.length ? new Set([...(extraPackages ?? []), ...envExtra]) : null
   const rootUrl = pathToFileURL(resolve(root)).href.replace(/\/?$/, '/')
   const packagesUrl = `${rootUrl}packages/`
   /** Maps overlaid workspace `dirUrl` -> original caller `parentURL` inside `<lang>/reference/`. */
@@ -227,7 +267,7 @@ export function createWorkspaceOverlayHooks({ root = ROOT } = {}) {
   }
 
   /**
-   * Resolve a module specifier, overlaying workspace-ahead `@molecule/api-*` packages.
+   * Resolve a module specifier, overlaying workspace-ahead synced catalog `@molecule/api-*` packages.
    *
    * @param specifier - Requested module specifier.
    * @param context - Node resolution context.
@@ -250,8 +290,17 @@ export function createWorkspaceOverlayHooks({ root = ROOT } = {}) {
       }
       // Re-resolve bare dependencies from the reference caller's `node_modules`
       // (preserving singletons such as `@molecule/api-bond`), recursively overlaying
-      // if that dependency is also bumped ahead of npm.
-      return resolveHook(specifier, { ...context, parentURL: refParentURL }, next)
+      // if that dependency is also an eligible synced catalog package. Fall back to
+      // the workspace package's own `node_modules` if a newly added third-party
+      // dependency is not yet installed in `<lang>/reference/node_modules`.
+      try {
+        return resolveHook(specifier, { ...context, parentURL: refParentURL }, next)
+      } catch (error) {
+        if (error && typeof error === 'object' && error.code === 'ERR_MODULE_NOT_FOUND') {
+          return next(specifier, context)
+        }
+        throw error
+      }
     }
 
     // Never alter resolution inside `packages/` itself (only backend reference trees).
@@ -261,7 +310,9 @@ export function createWorkspaceOverlayHooks({ root = ROOT } = {}) {
 
     // Case 2: Backend reference script importing `@molecule/api-*`.
     const parsed = parseApiSpecifier(specifier)
-    if (!parsed) return next(specifier, context)
+    if (!parsed || !isOverlayEligiblePackage(parsed.pkgName, extraSet)) {
+      return next(specifier, context)
+    }
     const workspace = packages.get(parsed.pkgName)
     if (!workspace) return next(specifier, context)
 

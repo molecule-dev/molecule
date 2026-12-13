@@ -100,16 +100,16 @@ const URL_ENCODED_ANSWER = {
  * could not read it (400), or the client went away before it arrived (nobody is left to answer).
  */
 class UrlEncodedBodyError extends Error {
+  readonly stop: UrlEncodedBodyStop
+
   /**
    * A body that was not parsed whole.
    * @param stop - What stopped it.
    * @param options - The busboy error as `cause`, when busboy could not read the body.
    */
-  constructor(
-    readonly stop: UrlEncodedBodyStop,
-    options?: ErrorOptions,
-  ) {
+  constructor(stop: UrlEncodedBodyStop, options?: ErrorOptions) {
     super(URL_ENCODED_STOP_MESSAGE[stop], options)
+    this.stop = stop
     this.name = 'UrlEncodedBodyError'
   }
 

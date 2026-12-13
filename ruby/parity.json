@@ -1551,7 +1551,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/middleware/body-parser-express",
     "version": "2.2.0",
-    "sha256": "ba1b1d830f8a97078ca60969d296384b58fe702363b26b7b819ee873872295b2",
+    "sha256": "852122aa6b38e123f152ba0f1fa4c510878809c1e76e9c8b473bca29aa3c58f3",
     "dependencies": [
       "@molecule/api-analytics",
       "@molecule/api-bond",
@@ -1993,7 +1993,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/password/bcrypt",
     "version": "1.1.3",
-    "sha256": "7aae8c790999b32b60981e073a85648a634e8c2f3044e4839003d96577f5a55d",
+    "sha256": "3f1bf8b84487296a7f6da300dac850a0dddb1bb447e99473bef6ded2cf3e9ab5",
     "dependencies": ["@molecule/api-analytics", "@molecule/api-password"],
     "status": "verified"
   },
