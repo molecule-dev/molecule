@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "runtimeCommit": "2090b6f183c1ab997241dcf49dc809332ddfa6ce",
+  "mode": "vendor-live",
+  "case": "alibabaModels",
+  "result": "passed",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

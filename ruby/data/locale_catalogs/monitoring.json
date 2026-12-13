@@ -1,0 +1,1187 @@
+{
+  "af": {
+    "export": "af",
+    "messages": {
+      "monitoring.error.noProvider": "Moniteringsverskaffer is nie gekonfigureer nie. Roep eers setProvider() aan.",
+      "monitoring.check.database.notBonded": "Databasisverbinding is nie gekonfigureer nie.",
+      "monitoring.check.database.poolUnavailable": "Databasispoel onbeskikbaar.",
+      "monitoring.check.cache.notBonded": "Kasverbinding is nie gekonfigureer nie.",
+      "monitoring.check.cache.providerUnavailable": "Kasverskaffer onbeskikbaar.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} antwoord.",
+      "monitoring.check.http.timeout": "Versoek het uitgetel.",
+      "monitoring.check.http.degraded": "Responstyd {{latencyMs}}ms het drempel {{thresholdMs}}ms oorskry.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' is nie geregistreer nie.",
+      "monitoring.check.timedOut": "Kontrole het uitgetel na {{timeoutMs}}ms."
+    }
+  },
+  "am": {
+    "export": "am",
+    "messages": {
+      "monitoring.error.noProvider": "የክትትል አቅራቢ አልተዋቀረም። መጀመሪያ setProvider() ይደውሉ።",
+      "monitoring.check.database.notBonded": "የዳታቤዝ ቦንድ አልተዋቀረም።",
+      "monitoring.check.database.poolUnavailable": "የዳታቤዝ ፑል አይገኝም።",
+      "monitoring.check.cache.notBonded": "የካሽ ቦንድ አልተዋቀረም።",
+      "monitoring.check.cache.providerUnavailable": "የካሽ አቅራቢ አይገኝም።",
+      "monitoring.check.http.badStatus": "HTTP {{status}} ምላሽ።",
+      "monitoring.check.http.timeout": "ጥያቄው ጊዜው አልፏል።",
+      "monitoring.check.http.degraded": "የምላሽ ጊዜ {{latencyMs}}ms ከገደብ {{thresholdMs}}ms አልፏል።",
+      "monitoring.check.bond.notBonded": "ቦንድ '{{bondType}}' አልተመዘገበም።",
+      "monitoring.check.timedOut": "ፍተሻ ከ{{timeoutMs}}ms በኋላ ጊዜው አልፏል።"
+    }
+  },
+  "ar": {
+    "export": "ar",
+    "messages": {
+      "monitoring.error.noProvider": "لم يتم تكوين مزود المراقبة. استدعِ setProvider() أولاً.",
+      "monitoring.check.database.notBonded": "لم يتم تكوين رابط قاعدة البيانات.",
+      "monitoring.check.database.poolUnavailable": "تجمع قاعدة البيانات غير متاح.",
+      "monitoring.check.cache.notBonded": "لم يتم تكوين رابط التخزين المؤقت.",
+      "monitoring.check.cache.providerUnavailable": "مزود التخزين المؤقت غير متاح.",
+      "monitoring.check.http.badStatus": "استجابة HTTP {{status}}.",
+      "monitoring.check.http.timeout": "انتهت مهلة الطلب.",
+      "monitoring.check.http.degraded": "زمن الاستجابة {{latencyMs}}مللي ثانية تجاوز الحد {{thresholdMs}}مللي ثانية.",
+      "monitoring.check.bond.notBonded": "الرابط '{{bondType}}' غير مسجل.",
+      "monitoring.check.timedOut": "انتهت مهلة الفحص بعد {{timeoutMs}}مللي ثانية."
+    }
+  },
+  "az": {
+    "export": "az",
+    "messages": {
+      "monitoring.error.noProvider": "Monitorinq provayderi konfiqurasiya edilməyib. Əvvəlcə setProvider() çağırın.",
+      "monitoring.check.database.notBonded": "Verilənlər bazası bağlantısı konfiqurasiya edilməyib.",
+      "monitoring.check.database.poolUnavailable": "Verilənlər bazası hovuzu əlçatan deyil.",
+      "monitoring.check.cache.notBonded": "Keş bağlantısı konfiqurasiya edilməyib.",
+      "monitoring.check.cache.providerUnavailable": "Keş provayderi əlçatan deyil.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} cavabı.",
+      "monitoring.check.http.timeout": "Sorğu vaxtı bitdi.",
+      "monitoring.check.http.degraded": "Cavab müddəti {{latencyMs}}ms həddi {{thresholdMs}}ms aşdı.",
+      "monitoring.check.bond.notBonded": "'{{bondType}}' bağlantısı qeydiyyatdan keçməyib.",
+      "monitoring.check.timedOut": "Yoxlama {{timeoutMs}}ms sonra vaxtı keçdi."
+    }
+  },
+  "be": {
+    "export": "be",
+    "messages": {
+      "monitoring.error.noProvider": "Правайдар маніторынгу не наладжаны. Спачатку выклічце setProvider().",
+      "monitoring.check.database.notBonded": "Злучэнне з базай даных не наладжана.",
+      "monitoring.check.database.poolUnavailable": "Пул базы дадзеных недаступны.",
+      "monitoring.check.cache.notBonded": "Злучэнне з кэшам не наладжана.",
+      "monitoring.check.cache.providerUnavailable": "Правайдар кэша недаступны.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} адказ.",
+      "monitoring.check.http.timeout": "Час запыту скончыўся.",
+      "monitoring.check.http.degraded": "Час адказу {{latencyMs}}мс перавысіў парог {{thresholdMs}}мс.",
+      "monitoring.check.bond.notBonded": "Злучэнне '{{bondType}}' не зарэгістравана.",
+      "monitoring.check.timedOut": "Праверка завяршылася па тайм-аўце праз {{timeoutMs}}мс."
+    }
+  },
+  "bg": {
+    "export": "bg",
+    "messages": {
+      "monitoring.error.noProvider": "Доставчикът за мониторинг не е конфигуриран. Извикайте първо setProvider().",
+      "monitoring.check.database.notBonded": "Връзката с базата данни не е конфигурирана.",
+      "monitoring.check.database.poolUnavailable": "Пулът на базата данни е недостъпен.",
+      "monitoring.check.cache.notBonded": "Връзката с кеша не е конфигурирана.",
+      "monitoring.check.cache.providerUnavailable": "Доставчикът на кеш е недостъпен.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} отговор.",
+      "monitoring.check.http.timeout": "Времето за заявката изтече.",
+      "monitoring.check.http.degraded": "Времето за отговор {{latencyMs}}ms надхвърли прага {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Връзката '{{bondType}}' не е регистрирана.",
+      "monitoring.check.timedOut": "Проверката изтече след {{timeoutMs}}ms."
+    }
+  },
+  "bn": {
+    "export": "bn",
+    "messages": {
+      "monitoring.error.noProvider": "মনিটরিং প্রদানকারী কনফিগার করা হয়নি। প্রথমে setProvider() কল করুন।",
+      "monitoring.check.database.notBonded": "ডেটাবেস বন্ড কনফিগার করা হয়নি।",
+      "monitoring.check.database.poolUnavailable": "ডেটাবেস পুল অনুপলব্ধ।",
+      "monitoring.check.cache.notBonded": "ক্যাশ বন্ড কনফিগার করা হয়নি।",
+      "monitoring.check.cache.providerUnavailable": "ক্যাশ প্রদানকারী অনুপলব্ধ।",
+      "monitoring.check.http.badStatus": "HTTP {{status}} প্রতিক্রিয়া।",
+      "monitoring.check.http.timeout": "অনুরোধের সময় শেষ হয়েছে।",
+      "monitoring.check.http.degraded": "প্রতিক্রিয়া সময় {{latencyMs}}ms সীমা {{thresholdMs}}ms অতিক্রম করেছে।",
+      "monitoring.check.bond.notBonded": "বন্ড '{{bondType}}' নিবন্ধিত নয়।",
+      "monitoring.check.timedOut": "{{timeoutMs}}ms পরে পরীক্ষার সময় শেষ হয়েছে।"
+    }
+  },
+  "bs": {
+    "export": "bs",
+    "messages": {
+      "monitoring.error.noProvider": "Provajder za monitoring nije konfigurisan. Prvo pozovite setProvider().",
+      "monitoring.check.database.notBonded": "Veza s bazom podataka nije konfigurisana.",
+      "monitoring.check.database.poolUnavailable": "Baza podataka pool nije dostupan.",
+      "monitoring.check.cache.notBonded": "Veza s kešom nije konfigurisana.",
+      "monitoring.check.cache.providerUnavailable": "Keš provajder nije dostupan.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} odgovor.",
+      "monitoring.check.http.timeout": "Zahtjev je istekao.",
+      "monitoring.check.http.degraded": "Vrijeme odgovora {{latencyMs}}ms premašilo prag {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Veza '{{bondType}}' nije registrovana.",
+      "monitoring.check.timedOut": "Provjera je istekla nakon {{timeoutMs}}ms."
+    }
+  },
+  "ca": {
+    "export": "ca",
+    "messages": {
+      "monitoring.error.noProvider": "El proveïdor de monitoratge no està configurat. Crida setProvider() primer.",
+      "monitoring.check.database.notBonded": "L'enllaç de base de dades no està configurat.",
+      "monitoring.check.database.poolUnavailable": "El pool de base de dades no està disponible.",
+      "monitoring.check.cache.notBonded": "L'enllaç de memòria cau no està configurat.",
+      "monitoring.check.cache.providerUnavailable": "El proveïdor de memòria cau no està disponible.",
+      "monitoring.check.http.badStatus": "Resposta HTTP {{status}}.",
+      "monitoring.check.http.timeout": "La sol·licitud ha exhaurit el temps d'espera.",
+      "monitoring.check.http.degraded": "El temps de resposta {{latencyMs}}ms ha superat el llindar {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "L'enllaç '{{bondType}}' no està registrat.",
+      "monitoring.check.timedOut": "La comprovació ha expirat després de {{timeoutMs}}ms."
+    }
+  },
+  "cs": {
+    "export": "cs",
+    "messages": {
+      "monitoring.error.noProvider": "Poskytovatel monitoringu není nakonfigurován. Nejprve zavolejte setProvider().",
+      "monitoring.check.database.notBonded": "Připojení k databázi není nakonfigurováno.",
+      "monitoring.check.database.poolUnavailable": "Fond databáze není dostupný.",
+      "monitoring.check.cache.notBonded": "Připojení ke cache není nakonfigurováno.",
+      "monitoring.check.cache.providerUnavailable": "Poskytovatel vyrovnávací paměti není dostupný.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} odpověď.",
+      "monitoring.check.http.timeout": "Časový limit požadavku vypršel.",
+      "monitoring.check.http.degraded": "Doba odezvy {{latencyMs}}ms překročila práh {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Vazba '{{bondType}}' není zaregistrována.",
+      "monitoring.check.timedOut": "Kontrola vypršela po {{timeoutMs}}ms."
+    }
+  },
+  "cy": {
+    "export": "cy",
+    "messages": {
+      "monitoring.error.noProvider": "Darparwr monitro heb ei ffurfweddu. Galwch setProvider() yn gyntaf.",
+      "monitoring.check.database.notBonded": "Bond cronfa ddata heb ei ffurfweddu.",
+      "monitoring.check.database.poolUnavailable": "Cronfa ddata ddim ar gael.",
+      "monitoring.check.cache.notBonded": "Bond storfa heb ei ffurfweddu.",
+      "monitoring.check.cache.providerUnavailable": "Darparwr storfa ddim ar gael.",
+      "monitoring.check.http.badStatus": "Ymateb HTTP {{status}}.",
+      "monitoring.check.http.timeout": "Cais wedi amseru allan.",
+      "monitoring.check.http.degraded": "Amser ymateb {{latencyMs}}ms wedi rhagori ar y trothwy {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Nid yw bond '{{bondType}}' wedi'i gofrestru.",
+      "monitoring.check.timedOut": "Gwiriad wedi amseru allan ar ôl {{timeoutMs}}ms."
+    }
+  },
+  "da": {
+    "export": "da",
+    "messages": {
+      "monitoring.error.noProvider": "Overvågningsudbyder ikke konfigureret. Kald setProvider() først.",
+      "monitoring.check.database.notBonded": "Databaseforbindelse ikke konfigureret.",
+      "monitoring.check.database.poolUnavailable": "Databasepool utilgængelig.",
+      "monitoring.check.cache.notBonded": "Cacheforbindelse ikke konfigureret.",
+      "monitoring.check.cache.providerUnavailable": "Cache-udbyder utilgængelig.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} svar.",
+      "monitoring.check.http.timeout": "Anmodningen fik timeout.",
+      "monitoring.check.http.degraded": "Svartid {{latencyMs}}ms overskred tærsklen {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Forbindelsen '{{bondType}}' er ikke registreret.",
+      "monitoring.check.timedOut": "Kontrol fik timeout efter {{timeoutMs}}ms."
+    }
+  },
+  "de": {
+    "export": "de",
+    "messages": {
+      "monitoring.error.noProvider": "Monitoring-Anbieter nicht konfiguriert. Rufen Sie zuerst setProvider() auf.",
+      "monitoring.check.database.notBonded": "Datenbankverbindung nicht konfiguriert.",
+      "monitoring.check.database.poolUnavailable": "Datenbankpool nicht verfügbar.",
+      "monitoring.check.cache.notBonded": "Cache-Verbindung nicht konfiguriert.",
+      "monitoring.check.cache.providerUnavailable": "Cache-Anbieter nicht verfügbar.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} Antwort.",
+      "monitoring.check.http.timeout": "Zeitüberschreitung der Anfrage.",
+      "monitoring.check.http.degraded": "Antwortzeit {{latencyMs}}ms überschritt Schwellenwert {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' ist nicht registriert.",
+      "monitoring.check.timedOut": "Prüfung nach {{timeoutMs}}ms abgelaufen."
+    }
+  },
+  "el": {
+    "export": "el",
+    "messages": {
+      "monitoring.error.noProvider": "Ο πάροχος παρακολούθησης δεν έχει ρυθμιστεί. Καλέστε πρώτα setProvider().",
+      "monitoring.check.database.notBonded": "Η σύνδεση βάσης δεδομένων δεν έχει ρυθμιστεί.",
+      "monitoring.check.database.poolUnavailable": "Η ομάδα βάσης δεδομένων δεν είναι διαθέσιμη.",
+      "monitoring.check.cache.notBonded": "Η σύνδεση cache δεν έχει ρυθμιστεί.",
+      "monitoring.check.cache.providerUnavailable": "Ο πάροχος κρυφής μνήμης δεν είναι διαθέσιμος.",
+      "monitoring.check.http.badStatus": "Απόκριση HTTP {{status}}.",
+      "monitoring.check.http.timeout": "Το αίτημα έληξε.",
+      "monitoring.check.http.degraded": "Ο χρόνος απόκρισης {{latencyMs}}ms υπερέβη το όριο {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Η σύνδεση '{{bondType}}' δεν είναι καταχωρημένη.",
+      "monitoring.check.timedOut": "Ο έλεγχος έληξε μετά από {{timeoutMs}}ms."
+    }
+  },
+  "en": {
+    "export": "en",
+    "messages": {
+      "monitoring.error.noProvider": "Monitoring provider not configured. Call setProvider() first.",
+      "monitoring.check.database.notBonded": "Database bond not configured.",
+      "monitoring.check.database.poolUnavailable": "Database pool unavailable.",
+      "monitoring.check.cache.notBonded": "Cache bond not configured.",
+      "monitoring.check.cache.providerUnavailable": "Cache provider unavailable.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} response.",
+      "monitoring.check.http.timeout": "Request timed out.",
+      "monitoring.check.http.degraded": "Response time {{latencyMs}}ms exceeded threshold {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' is not registered.",
+      "monitoring.check.timedOut": "Check timed out after {{timeoutMs}}ms."
+    }
+  },
+  "es": {
+    "export": "es",
+    "messages": {
+      "monitoring.error.noProvider": "Proveedor de monitoreo no configurado. Llame a setProvider() primero.",
+      "monitoring.check.database.notBonded": "Enlace de base de datos no configurado.",
+      "monitoring.check.database.poolUnavailable": "Pool de base de datos no disponible.",
+      "monitoring.check.cache.notBonded": "Enlace de caché no configurado.",
+      "monitoring.check.cache.providerUnavailable": "Proveedor de caché no disponible.",
+      "monitoring.check.http.badStatus": "Respuesta HTTP {{status}}.",
+      "monitoring.check.http.timeout": "La solicitud ha expirado.",
+      "monitoring.check.http.degraded": "Tiempo de respuesta {{latencyMs}}ms superó el umbral {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "El enlace '{{bondType}}' no está registrado.",
+      "monitoring.check.timedOut": "La verificación expiró después de {{timeoutMs}}ms."
+    }
+  },
+  "et": {
+    "export": "et",
+    "messages": {
+      "monitoring.error.noProvider": "Seire pakkuja pole seadistatud. Kutsuge esmalt setProvider().",
+      "monitoring.check.database.notBonded": "Andmebaasi ühendus pole seadistatud.",
+      "monitoring.check.database.poolUnavailable": "Andmebaasi kogum pole saadaval.",
+      "monitoring.check.cache.notBonded": "Vahemälu ühendus pole seadistatud.",
+      "monitoring.check.cache.providerUnavailable": "Vahemälu pakkuja pole saadaval.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} vastus.",
+      "monitoring.check.http.timeout": "Päringu aeg on läbi.",
+      "monitoring.check.http.degraded": "Vastuse aeg {{latencyMs}}ms ületas läve {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Ühendus '{{bondType}}' pole registreeritud.",
+      "monitoring.check.timedOut": "Kontroll aegus pärast {{timeoutMs}}ms."
+    }
+  },
+  "eu": {
+    "export": "eu",
+    "messages": {
+      "monitoring.error.noProvider": "Monitorizazio-hornitzailea ez dago konfiguratuta. Lehenik setProvider() deitu.",
+      "monitoring.check.database.notBonded": "Datu-basearen bond-a ez dago konfiguratuta.",
+      "monitoring.check.database.poolUnavailable": "Datu-basearen pool-a ez dago eskuragarri.",
+      "monitoring.check.cache.notBonded": "Cache bond-a ez dago konfiguratuta.",
+      "monitoring.check.cache.providerUnavailable": "Cache hornitzailea ez dago eskuragarri.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} erantzuna.",
+      "monitoring.check.http.timeout": "Eskaerak denbora-muga gainditu du.",
+      "monitoring.check.http.degraded": "Erantzun-denbora {{latencyMs}}ms atalasea {{thresholdMs}}ms gainditu du.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' ez dago erregistratuta.",
+      "monitoring.check.timedOut": "Egiaztapenak denbora-muga gainditu du {{timeoutMs}}ms ondoren."
+    }
+  },
+  "fa": {
+    "export": "fa",
+    "messages": {
+      "monitoring.error.noProvider": "ارائه‌دهنده مانیتورینگ پیکربندی نشده است. ابتدا setProvider() را فراخوانی کنید.",
+      "monitoring.check.database.notBonded": "اتصال پایگاه داده پیکربندی نشده است.",
+      "monitoring.check.database.poolUnavailable": "استخر پایگاه داده در دسترس نیست.",
+      "monitoring.check.cache.notBonded": "اتصال کش پیکربندی نشده است.",
+      "monitoring.check.cache.providerUnavailable": "ارائه‌دهنده حافظه پنهان در دسترس نیست.",
+      "monitoring.check.http.badStatus": "پاسخ HTTP {{status}}.",
+      "monitoring.check.http.timeout": "مهلت درخواست به پایان رسید.",
+      "monitoring.check.http.degraded": "زمان پاسخ {{latencyMs}}ms از آستانه {{thresholdMs}}ms فراتر رفت.",
+      "monitoring.check.bond.notBonded": "اتصال '{{bondType}}' ثبت نشده است.",
+      "monitoring.check.timedOut": "بررسی پس از {{timeoutMs}}ms منقضی شد."
+    }
+  },
+  "fi": {
+    "export": "fi",
+    "messages": {
+      "monitoring.error.noProvider": "Valvontatarjoajaa ei ole määritetty. Kutsu ensin setProvider().",
+      "monitoring.check.database.notBonded": "Tietokantayhteyttä ei ole määritetty.",
+      "monitoring.check.database.poolUnavailable": "Tietokantapooli ei ole käytettävissä.",
+      "monitoring.check.cache.notBonded": "Välimuistiyhteyttä ei ole määritetty.",
+      "monitoring.check.cache.providerUnavailable": "Välimuistin tarjoaja ei ole käytettävissä.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} -vastaus.",
+      "monitoring.check.http.timeout": "Pyyntö aikakatkaistiin.",
+      "monitoring.check.http.degraded": "Vasteaika {{latencyMs}}ms ylitti kynnyksen {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Yhteys '{{bondType}}' ei ole rekisteröity.",
+      "monitoring.check.timedOut": "Tarkistus aikakatkaistiin {{timeoutMs}}ms jälkeen."
+    }
+  },
+  "fil": {
+    "export": "fil",
+    "messages": {
+      "monitoring.error.noProvider": "Hindi naka-configure ang monitoring provider. Tumawag muna ng setProvider().",
+      "monitoring.check.database.notBonded": "Hindi naka-configure ang database bond.",
+      "monitoring.check.database.poolUnavailable": "Hindi available ang database pool.",
+      "monitoring.check.cache.notBonded": "Hindi naka-configure ang cache bond.",
+      "monitoring.check.cache.providerUnavailable": "Hindi available ang cache provider.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} na tugon.",
+      "monitoring.check.http.timeout": "Nag-timeout ang kahilingan.",
+      "monitoring.check.http.degraded": "Ang response time na {{latencyMs}}ms ay lumampas sa threshold na {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Ang bond na '{{bondType}}' ay hindi nakarehistro.",
+      "monitoring.check.timedOut": "Nag-timeout ang check pagkatapos ng {{timeoutMs}}ms."
+    }
+  },
+  "fr": {
+    "export": "fr",
+    "messages": {
+      "monitoring.error.noProvider": "Le fournisseur de surveillance n'est pas configuré. Appelez d'abord setProvider().",
+      "monitoring.check.database.notBonded": "La liaison de base de données n'est pas configurée.",
+      "monitoring.check.database.poolUnavailable": "Pool de base de données indisponible.",
+      "monitoring.check.cache.notBonded": "La liaison de cache n'est pas configurée.",
+      "monitoring.check.cache.providerUnavailable": "Fournisseur de cache indisponible.",
+      "monitoring.check.http.badStatus": "Réponse HTTP {{status}}.",
+      "monitoring.check.http.timeout": "La requête a expiré.",
+      "monitoring.check.http.degraded": "Le temps de réponse {{latencyMs}}ms a dépassé le seuil {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "La liaison '{{bondType}}' n'est pas enregistrée.",
+      "monitoring.check.timedOut": "La vérification a expiré après {{timeoutMs}}ms."
+    }
+  },
+  "ga": {
+    "export": "ga",
+    "messages": {
+      "monitoring.error.noProvider": "Soláthraí monatóireachta gan cumrú. Glaoigh ar setProvider() ar dtús.",
+      "monitoring.check.database.notBonded": "Nasc bunachar sonraí gan cumrú.",
+      "monitoring.check.database.poolUnavailable": "Linn bunachar sonraí gan fáil.",
+      "monitoring.check.cache.notBonded": "Nasc taisce gan cumrú.",
+      "monitoring.check.cache.providerUnavailable": "Soláthraí taisce gan fáil.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} freagra.",
+      "monitoring.check.http.timeout": "Rinne an iarratas am istigh.",
+      "monitoring.check.http.degraded": "Tháinig am freagartha {{latencyMs}}ms thar an tairseach {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Níl bond '{{bondType}}' cláraithe.",
+      "monitoring.check.timedOut": "Rinne an tseiceáil am istigh tar éis {{timeoutMs}}ms."
+    }
+  },
+  "gl": {
+    "export": "gl",
+    "messages": {
+      "monitoring.error.noProvider": "O provedor de monitorización non está configurado. Chame a setProvider() primeiro.",
+      "monitoring.check.database.notBonded": "O enlace de base de datos non está configurado.",
+      "monitoring.check.database.poolUnavailable": "O pool de base de datos non está dispoñible.",
+      "monitoring.check.cache.notBonded": "O enlace de caché non está configurado.",
+      "monitoring.check.cache.providerUnavailable": "O provedor de caché non está dispoñible.",
+      "monitoring.check.http.badStatus": "Resposta HTTP {{status}}.",
+      "monitoring.check.http.timeout": "A solicitude expirou.",
+      "monitoring.check.http.degraded": "O tempo de resposta {{latencyMs}}ms superou o limiar {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "O enlace '{{bondType}}' non está rexistrado.",
+      "monitoring.check.timedOut": "A verificación expirou despois de {{timeoutMs}}ms."
+    }
+  },
+  "gu": {
+    "export": "gu",
+    "messages": {
+      "monitoring.error.noProvider": "મોનિટરિંગ પ્રદાતા કોન્ફિગર કરેલ નથી. પહેલાં setProvider() કોલ કરો.",
+      "monitoring.check.database.notBonded": "ડેટાબેઝ બોન્ડ કોન્ફિગર કરેલ નથી.",
+      "monitoring.check.database.poolUnavailable": "ડેટાબેઝ પૂલ અનુપલબ્ધ.",
+      "monitoring.check.cache.notBonded": "કેશ બોન્ડ કોન્ફિગર કરેલ નથી.",
+      "monitoring.check.cache.providerUnavailable": "કેશ પ્રદાતા અનુપલબ્ધ.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} પ્રતિસાદ.",
+      "monitoring.check.http.timeout": "વિનંતીનો સમય સમાપ્ત થયો.",
+      "monitoring.check.http.degraded": "પ્રતિસાદ સમય {{latencyMs}}ms થ્રેશોલ્ડ {{thresholdMs}}ms કરતાં વધી ગયો.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' નોંધાયેલ નથી.",
+      "monitoring.check.timedOut": "{{timeoutMs}}ms પછી ચકાસણી સમયસમાપ્ત થઈ."
+    }
+  },
+  "ha": {
+    "export": "ha",
+    "messages": {
+      "monitoring.error.noProvider": "Ba a saita mai ba da sabis na sa ido ba. Fara kira setProvider().",
+      "monitoring.check.database.notBonded": "Ba a saita haɗin bayanai ba.",
+      "monitoring.check.database.poolUnavailable": "Tafkin bayanai ba ya samuwa.",
+      "monitoring.check.cache.notBonded": "Ba a saita haɗin cache ba.",
+      "monitoring.check.cache.providerUnavailable": "Mai ba da cache ba ya samuwa.",
+      "monitoring.check.http.badStatus": "Amsar HTTP {{status}}.",
+      "monitoring.check.http.timeout": "Buƙatar ta ƙare lokaci.",
+      "monitoring.check.http.degraded": "Lokacin amsa {{latencyMs}}ms ya wuce iyaka {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' ba a yi rajista ba.",
+      "monitoring.check.timedOut": "Dubawa ta ƙare bayan {{timeoutMs}}ms."
+    }
+  },
+  "he": {
+    "export": "he",
+    "messages": {
+      "monitoring.error.noProvider": "ספק ניטור לא מוגדר. קראו ל-setProvider() תחילה.",
+      "monitoring.check.database.notBonded": "חיבור מסד נתונים לא מוגדר.",
+      "monitoring.check.database.poolUnavailable": "מאגר מסד הנתונים אינו זמין.",
+      "monitoring.check.cache.notBonded": "חיבור מטמון לא מוגדר.",
+      "monitoring.check.cache.providerUnavailable": "ספק המטמון אינו זמין.",
+      "monitoring.check.http.badStatus": "תגובת HTTP {{status}}.",
+      "monitoring.check.http.timeout": "הבקשה עברה את הזמן המוקצב.",
+      "monitoring.check.http.degraded": "זמן תגובה {{latencyMs}}ms חרג מהסף {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "החיבור '{{bondType}}' אינו רשום.",
+      "monitoring.check.timedOut": "הבדיקה פגה לאחר {{timeoutMs}}ms."
+    }
+  },
+  "hi": {
+    "export": "hi",
+    "messages": {
+      "monitoring.error.noProvider": "मॉनिटरिंग प्रदाता कॉन्फ़िगर नहीं है। पहले setProvider() कॉल करें।",
+      "monitoring.check.database.notBonded": "डेटाबेस बॉन्ड कॉन्फ़िगर नहीं है।",
+      "monitoring.check.database.poolUnavailable": "डेटाबेस पूल अनुपलब्ध।",
+      "monitoring.check.cache.notBonded": "कैश बॉन्ड कॉन्फ़िगर नहीं है।",
+      "monitoring.check.cache.providerUnavailable": "कैश प्रदाता अनुपलब्ध।",
+      "monitoring.check.http.badStatus": "HTTP {{status}} प्रतिक्रिया।",
+      "monitoring.check.http.timeout": "अनुरोध का समय समाप्त हो गया।",
+      "monitoring.check.http.degraded": "प्रतिक्रिया समय {{latencyMs}}ms ने सीमा {{thresholdMs}}ms को पार किया।",
+      "monitoring.check.bond.notBonded": "बॉन्ड '{{bondType}}' पंजीकृत नहीं है।",
+      "monitoring.check.timedOut": "{{timeoutMs}}ms के बाद जाँच का समय समाप्त हो गया।"
+    }
+  },
+  "hr": {
+    "export": "hr",
+    "messages": {
+      "monitoring.error.noProvider": "Pružatelj nadzora nije konfiguriran. Prvo pozovite setProvider().",
+      "monitoring.check.database.notBonded": "Veza s bazom podataka nije konfigurirana.",
+      "monitoring.check.database.poolUnavailable": "Baza podataka pool nije dostupan.",
+      "monitoring.check.cache.notBonded": "Veza s predmemorijom nije konfigurirana.",
+      "monitoring.check.cache.providerUnavailable": "Pružatelj predmemorije nije dostupan.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} odgovor.",
+      "monitoring.check.http.timeout": "Zahtjev je istekao.",
+      "monitoring.check.http.degraded": "Vrijeme odgovora {{latencyMs}}ms premašilo prag {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Veza '{{bondType}}' nije registrirana.",
+      "monitoring.check.timedOut": "Provjera je istekla nakon {{timeoutMs}}ms."
+    }
+  },
+  "hu": {
+    "export": "hu",
+    "messages": {
+      "monitoring.error.noProvider": "A figyelési szolgáltató nincs konfigurálva. Először hívja meg a setProvider() függvényt.",
+      "monitoring.check.database.notBonded": "Az adatbázis-kapcsolat nincs konfigurálva.",
+      "monitoring.check.database.poolUnavailable": "Az adatbázis pool nem elérhető.",
+      "monitoring.check.cache.notBonded": "A gyorsítótár-kapcsolat nincs konfigurálva.",
+      "monitoring.check.cache.providerUnavailable": "A gyorsítótár szolgáltató nem elérhető.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} válasz.",
+      "monitoring.check.http.timeout": "A kérés időtúllépés miatt megszakadt.",
+      "monitoring.check.http.degraded": "A válaszidő {{latencyMs}}ms meghaladta a küszöbértéket {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "A '{{bondType}}' kapcsolat nincs regisztrálva.",
+      "monitoring.check.timedOut": "Az ellenőrzés időtúllépés {{timeoutMs}}ms után."
+    }
+  },
+  "hy": {
+    "export": "hy",
+    "messages": {
+      "monitoring.error.noProvider": "Մոնիթորինգի պրովայդերը կարգավորված չէ. Նախ setProvider() կանչեք.",
+      "monitoring.check.database.notBonded": "Տվյալների բազայի bond-ը կարգավորված չէ.",
+      "monitoring.check.database.poolUnavailable": "Տվյալների բազայի փուլը անհասանելի է.",
+      "monitoring.check.cache.notBonded": "Քեշի bond-ը կարգավորված չէ.",
+      "monitoring.check.cache.providerUnavailable": "Քեշի մատակարարը անհասանելի է.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} պատասխան.",
+      "monitoring.check.http.timeout": "Հարցումը ժամկետանց է.",
+      "monitoring.check.http.degraded": "Պատասխանի ժամանակը {{latencyMs}}ms գերազանցել է շեմը {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}'-ը գրանցված չէ.",
+      "monitoring.check.timedOut": "Ստուգումը ժամկետանց է {{timeoutMs}}ms հետո."
+    }
+  },
+  "id": {
+    "export": "id",
+    "messages": {
+      "monitoring.error.noProvider": "Penyedia pemantauan belum dikonfigurasi. Panggil setProvider() terlebih dahulu.",
+      "monitoring.check.database.notBonded": "Ikatan database belum dikonfigurasi.",
+      "monitoring.check.database.poolUnavailable": "Pool database tidak tersedia.",
+      "monitoring.check.cache.notBonded": "Ikatan cache belum dikonfigurasi.",
+      "monitoring.check.cache.providerUnavailable": "Penyedia cache tidak tersedia.",
+      "monitoring.check.http.badStatus": "Respons HTTP {{status}}.",
+      "monitoring.check.http.timeout": "Permintaan habis waktu.",
+      "monitoring.check.http.degraded": "Waktu respons {{latencyMs}}ms melebihi ambang batas {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Ikatan '{{bondType}}' belum terdaftar.",
+      "monitoring.check.timedOut": "Pemeriksaan habis waktu setelah {{timeoutMs}}ms."
+    }
+  },
+  "ig": {
+    "export": "ig",
+    "messages": {
+      "monitoring.error.noProvider": "Onye na-enye nlele adịghị ahazi. Kpọọ setProvider() mbụ.",
+      "monitoring.check.database.notBonded": "Njikọ ọnụ data adịghị ahazi.",
+      "monitoring.check.database.poolUnavailable": "Ogba data adịghị.",
+      "monitoring.check.cache.notBonded": "Njikọ cache adịghị ahazi.",
+      "monitoring.check.cache.providerUnavailable": "Onye na-enye cache adịghị.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} nzaghachi.",
+      "monitoring.check.http.timeout": "Arịrịọ ahụ gara oge.",
+      "monitoring.check.http.degraded": "Oge nzaghachi {{latencyMs}}ms gafere oke {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' adịghị edekọ aha.",
+      "monitoring.check.timedOut": "Nlele kwụsịrị mgbe {{timeoutMs}}ms gasịrị."
+    }
+  },
+  "is": {
+    "export": "is",
+    "messages": {
+      "monitoring.error.noProvider": "Eftirlitsveita ekki stillt. Kallu á setProvider() fyrst.",
+      "monitoring.check.database.notBonded": "Gagnagrunnsbinding ekki stillt.",
+      "monitoring.check.database.poolUnavailable": "Gagnagrunnshópur ekki tiltækur.",
+      "monitoring.check.cache.notBonded": "Skyndiminnisbinding ekki stillt.",
+      "monitoring.check.cache.providerUnavailable": "Skyndiminnisveitandi ekki tiltækur.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} svar.",
+      "monitoring.check.http.timeout": "Beiðni rann út.",
+      "monitoring.check.http.degraded": "Svartími {{latencyMs}}ms fór yfir þröskuld {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Binding '{{bondType}}' er ekki skráð.",
+      "monitoring.check.timedOut": "Athugun rann út eftir {{timeoutMs}}ms."
+    }
+  },
+  "it": {
+    "export": "it",
+    "messages": {
+      "monitoring.error.noProvider": "Provider di monitoraggio non configurato. Chiamare prima setProvider().",
+      "monitoring.check.database.notBonded": "Collegamento al database non configurato.",
+      "monitoring.check.database.poolUnavailable": "Pool del database non disponibile.",
+      "monitoring.check.cache.notBonded": "Collegamento alla cache non configurato.",
+      "monitoring.check.cache.providerUnavailable": "Provider della cache non disponibile.",
+      "monitoring.check.http.badStatus": "Risposta HTTP {{status}}.",
+      "monitoring.check.http.timeout": "Richiesta scaduta.",
+      "monitoring.check.http.degraded": "Tempo di risposta {{latencyMs}}ms ha superato la soglia {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Il collegamento '{{bondType}}' non è registrato.",
+      "monitoring.check.timedOut": "Il controllo è scaduto dopo {{timeoutMs}}ms."
+    }
+  },
+  "ja": {
+    "export": "ja",
+    "messages": {
+      "monitoring.error.noProvider": "モニタリングプロバイダーが設定されていません。先にsetProvider()を呼び出してください。",
+      "monitoring.check.database.notBonded": "データベースボンドが設定されていません。",
+      "monitoring.check.database.poolUnavailable": "データベースプールが利用できません。",
+      "monitoring.check.cache.notBonded": "キャッシュボンドが設定されていません。",
+      "monitoring.check.cache.providerUnavailable": "キャッシュプロバイダーが利用できません。",
+      "monitoring.check.http.badStatus": "HTTP {{status}} レスポンス。",
+      "monitoring.check.http.timeout": "リクエストがタイムアウトしました。",
+      "monitoring.check.http.degraded": "応答時間{{latencyMs}}msがしきい値{{thresholdMs}}msを超えました。",
+      "monitoring.check.bond.notBonded": "ボンド '{{bondType}}' は登録されていません。",
+      "monitoring.check.timedOut": "チェックが{{timeoutMs}}ms後にタイムアウトしました。"
+    }
+  },
+  "ka": {
+    "export": "ka",
+    "messages": {
+      "monitoring.error.noProvider": "მონიტორინგის პროვაიდერი არ არის კონფიგურირებული. ჯერ გამოიძახეთ setProvider().",
+      "monitoring.check.database.notBonded": "მონაცემთა ბაზის bond არ არის კონფიგურირებული.",
+      "monitoring.check.database.poolUnavailable": "მონაცემთა ბაზის პული მიუწვდომელია.",
+      "monitoring.check.cache.notBonded": "ქეშის bond არ არის კონფიგურირებული.",
+      "monitoring.check.cache.providerUnavailable": "ქეშის პროვაიდერი მიუწვდომელია.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} პასუხი.",
+      "monitoring.check.http.timeout": "მოთხოვნას დრო ამოიწურა.",
+      "monitoring.check.http.degraded": "პასუხის დრო {{latencyMs}}ms გადააჭარბა ზღვარს {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' არ არის რეგისტრირებული.",
+      "monitoring.check.timedOut": "შემოწმება დროში ამოიწურა {{timeoutMs}}ms შემდეგ."
+    }
+  },
+  "kk": {
+    "export": "kk",
+    "messages": {
+      "monitoring.error.noProvider": "Мониторинг провайдері конфигурацияланбаған. Алдымен setProvider() шақырыңыз.",
+      "monitoring.check.database.notBonded": "Деректер қоры байланысы конфигурацияланбаған.",
+      "monitoring.check.database.poolUnavailable": "Деректер қоры пулы қолжетімсіз.",
+      "monitoring.check.cache.notBonded": "Кэш байланысы конфигурацияланбаған.",
+      "monitoring.check.cache.providerUnavailable": "Кэш провайдері қолжетімсіз.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} жауабы.",
+      "monitoring.check.http.timeout": "Сұрау уақыты аяқталды.",
+      "monitoring.check.http.degraded": "Жауап уақыты {{latencyMs}}мс шекті {{thresholdMs}}мс асып кетті.",
+      "monitoring.check.bond.notBonded": "'{{bondType}}' байланысы тіркелмеген.",
+      "monitoring.check.timedOut": "Тексеру {{timeoutMs}}мс кейін уақыты бітті."
+    }
+  },
+  "km": {
+    "export": "km",
+    "messages": {
+      "monitoring.error.noProvider": "អ្នកផ្តល់ការតិតតាមមិនត្រូវបានកំណត់រចនាសម្ព័ន្ធ។ សូមហៅ setProvider() មុន។",
+      "monitoring.check.database.notBonded": "Bond មូលដ្ឋានទិន្នន័យមិនត្រូវបានកំណត់រចនាសម្ព័ន្ធ។",
+      "monitoring.check.database.poolUnavailable": "ក្រុមទិន្នន័យមិនអាចប្រើបាន។",
+      "monitoring.check.cache.notBonded": "Bond cache មិនត្រូវបានកំណត់រចនាសម្ព័ន្ធ។",
+      "monitoring.check.cache.providerUnavailable": "អ្នកផ្តល់ cache មិនអាចប្រើបាន។",
+      "monitoring.check.http.badStatus": "HTTP {{status}} ការតាប់។",
+      "monitoring.check.http.timeout": "សំណើអស់ពេល។",
+      "monitoring.check.http.degraded": "ពេលវេលាឆ្លើយតប {{latencyMs}}ms លើសពីកម្រិត {{thresholdMs}}ms។",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' មិនត្រូវបានកត់ត្រា។",
+      "monitoring.check.timedOut": "ការត្រួតពិនិត្យអស់ពេលបន្ទាប់ពី {{timeoutMs}}ms។"
+    }
+  },
+  "kn": {
+    "export": "kn",
+    "messages": {
+      "monitoring.error.noProvider": "ಮಾನಿಟರಿಂಗ್ ಪೋರೈಕೆದಾರರು ಕಾನ್ಫಿಗರ್ ಆಗಿಲ್ಲ. ಮೊದಲು setProvider() ಕರೆ ಮಾಡಿ.",
+      "monitoring.check.database.notBonded": "ಡೇಟಾಬೇಸ್ ಬಾಂಡ್ ಕಾನ್ಫಿಗರ್ ಆಗಿಲ್ಲ.",
+      "monitoring.check.database.poolUnavailable": "ಡೇಟಾಬೇಸ್ ಪೂಲ್ ಲಭ್ಯವಿಲ್ಲ.",
+      "monitoring.check.cache.notBonded": "ಕ್ಯಾಶ್ ಬಾಂಡ್ ಕಾನ್ಫಿಗರ್ ಆಗಿಲ್ಲ.",
+      "monitoring.check.cache.providerUnavailable": "ಕ್ಯಾಶ್ ಒದಗಿಸುವವರು ಲಭ್ಯವಿಲ್ಲ.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} ಪ್ರತಿಕ್ರಿಯೆ.",
+      "monitoring.check.http.timeout": "ವಿನಂತಿ ಸಮಯ ಮೀರಿದೆ.",
+      "monitoring.check.http.degraded": "ಪ್ರತಿಕ್ರಿಯೆ ಸಮಯ {{latencyMs}}ms ಮಿತಿ {{thresholdMs}}ms ಅನ್ನು ಮೀರಿದೆ.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' ನೋಂದಾಯಿಸಲಾಗಿಲ್ಲ.",
+      "monitoring.check.timedOut": "{{timeoutMs}}ms ನಂತರ ಪರಿಶೀಲನೆ ಸಮಯ ಮೀರಿದೆ."
+    }
+  },
+  "ko": {
+    "export": "ko",
+    "messages": {
+      "monitoring.error.noProvider": "모니터링 프로바이더가 구성되지 않았습니다. 먼저 setProvider()를 호출하세요.",
+      "monitoring.check.database.notBonded": "데이터베이스 본드가 구성되지 않았습니다.",
+      "monitoring.check.database.poolUnavailable": "데이터베이스 풀을 사용할 수 없습니다.",
+      "monitoring.check.cache.notBonded": "캐시 본드가 구성되지 않았습니다.",
+      "monitoring.check.cache.providerUnavailable": "캐시 공급자를 사용할 수 없습니다.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} 응답.",
+      "monitoring.check.http.timeout": "요청 시간이 초과되었습니다.",
+      "monitoring.check.http.degraded": "응답 시간 {{latencyMs}}ms가 임계값 {{thresholdMs}}ms를 초과했습니다.",
+      "monitoring.check.bond.notBonded": "'{{bondType}}' 본드가 등록되지 않았습니다.",
+      "monitoring.check.timedOut": "{{timeoutMs}}ms 후 검사 시간이 초과되었습니다."
+    }
+  },
+  "ky": {
+    "export": "ky",
+    "messages": {
+      "monitoring.error.noProvider": "Мониторинг провайдери конфигурацияланган эмес. Алгач setProvider() чакырыңыз.",
+      "monitoring.check.database.notBonded": "Маалымат базасынын бонду конфигурацияланган эмес.",
+      "monitoring.check.database.poolUnavailable": "Маалымат базасынын пулу жеткиликсиз.",
+      "monitoring.check.cache.notBonded": "Кэш бонду конфигурацияланган эмес.",
+      "monitoring.check.cache.providerUnavailable": "Кэш провайдери жеткиликсиз.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} жообу.",
+      "monitoring.check.http.timeout": "Суранычтын убактысы бүттү.",
+      "monitoring.check.http.degraded": "Жооп убактысы {{latencyMs}}мс чекти {{thresholdMs}}мс ашып кетти.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' катталган эмес.",
+      "monitoring.check.timedOut": "Текшерүү {{timeoutMs}}мс кийин убактысы бүттү."
+    }
+  },
+  "lo": {
+    "export": "lo",
+    "messages": {
+      "monitoring.error.noProvider": "ຜູ້ໃຫ້ບໍລິການການຕິດຕາມບໍ່ໄດ້ຕັ້ງຄ່າ. ເຊີຍ setProvider() ກ່ອນ.",
+      "monitoring.check.database.notBonded": "ບອນຖານຂໍ້ມູນບໍ່ໄດ້ຕັ້ງຄ່າ.",
+      "monitoring.check.database.poolUnavailable": "ພູລຖານຂໍ້ມູນບໍ່ພ້ອມໃຊ້.",
+      "monitoring.check.cache.notBonded": "ບອນແຄດບໍ່ໄດ້ຕັ້ງຄ່າ.",
+      "monitoring.check.cache.providerUnavailable": "ຜູ້ໃຫ້ບໍລິການແຄດບໍ່ພ້ອມໃຊ້.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} ການຕອບກັບ.",
+      "monitoring.check.http.timeout": "ຄໝຂໍເມົດເວລາ.",
+      "monitoring.check.http.degraded": "ເວລາຕອບສະໜອງ {{latencyMs}}ms ເກີນເກນ {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' ບໍ່ໄດ້ລົງທະບຽນ.",
+      "monitoring.check.timedOut": "ການກວດສອບໝົດເວລາຫຼັງຈາກ {{timeoutMs}}ms."
+    }
+  },
+  "lt": {
+    "export": "lt",
+    "messages": {
+      "monitoring.error.noProvider": "Stebėjimo teikėjas nesukonfigūruotas. Pirmiausia iškvieskite setProvider().",
+      "monitoring.check.database.notBonded": "Duomenų bazės ryšys nesukonfigūruotas.",
+      "monitoring.check.database.poolUnavailable": "Duomenų bazės telkinys nepasiekiamas.",
+      "monitoring.check.cache.notBonded": "Podėlio ryšys nesukonfigūruotas.",
+      "monitoring.check.cache.providerUnavailable": "Podėlio tiekėjas nepasiekiamas.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} atsakymas.",
+      "monitoring.check.http.timeout": "Užklausos laikas baigėsi.",
+      "monitoring.check.http.degraded": "Atsako laikas {{latencyMs}}ms viršijo slenkstį {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Ryšys '{{bondType}}' neregistruotas.",
+      "monitoring.check.timedOut": "Patikrinimas baigėsi po {{timeoutMs}}ms."
+    }
+  },
+  "lv": {
+    "export": "lv",
+    "messages": {
+      "monitoring.error.noProvider": "Uzraudzības nodrošinātājs nav konfigurēts. Vispirms izsauciet setProvider().",
+      "monitoring.check.database.notBonded": "Datu bāzes savienojums nav konfigurēts.",
+      "monitoring.check.database.poolUnavailable": "Datubāzes pūls nav pieejams.",
+      "monitoring.check.cache.notBonded": "Kešatmiņas savienojums nav konfigurēts.",
+      "monitoring.check.cache.providerUnavailable": "Kešatmiņas nodrošinātājs nav pieejams.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} atbilde.",
+      "monitoring.check.http.timeout": "Pieprasījuma laiks beidzās.",
+      "monitoring.check.http.degraded": "Atbildes laiks {{latencyMs}}ms pārsniedza slieksni {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Savienojums '{{bondType}}' nav reģistrēts.",
+      "monitoring.check.timedOut": "Pārbaude iztecēja pēc {{timeoutMs}}ms."
+    }
+  },
+  "mk": {
+    "export": "mk",
+    "messages": {
+      "monitoring.error.noProvider": "Провајдерот за мониторинг не е конфигуриран. Прво повикајте setProvider().",
+      "monitoring.check.database.notBonded": "Врската со базата на податоци не е конфигурирана.",
+      "monitoring.check.database.poolUnavailable": "Базата на податоци не е достапна.",
+      "monitoring.check.cache.notBonded": "Врската со кешот не е конфигурирана.",
+      "monitoring.check.cache.providerUnavailable": "Провајдерот на кеш не е достапен.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} одговор.",
+      "monitoring.check.http.timeout": "Барањето истече.",
+      "monitoring.check.http.degraded": "Времето на одговор {{latencyMs}}ms го надмина прагот {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Врската '{{bondType}}' не е регистрирана.",
+      "monitoring.check.timedOut": "Проверката истече по {{timeoutMs}}ms."
+    }
+  },
+  "ml": {
+    "export": "ml",
+    "messages": {
+      "monitoring.error.noProvider": "മോണിട്ടറിംഗ് പ്രൊവൈഡർ കോൺഫിഗർ ചെയ്തിട്ടില്ല. ആദ്യം setProvider() വിളിക്കുക.",
+      "monitoring.check.database.notBonded": "ഡേറ്റാബേസ് ബോണ്ട് കോൺഫിഗർ ചെയ്തിട്ടില്ല.",
+      "monitoring.check.database.poolUnavailable": "ഡാറ്റാബേസ് പൂൾ ലഭ്യമല്ല.",
+      "monitoring.check.cache.notBonded": "കാഷ് ബോണ്ട് കോൺഫിഗർ ചെയ്തിട്ടില്ല.",
+      "monitoring.check.cache.providerUnavailable": "കാഷ് പ്രൊവൈഡർ ലഭ്യമല്ല.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} പ്രതികരണം.",
+      "monitoring.check.http.timeout": "അഭ്യർത്ഥന സമയം കഴിഞ്ഞു.",
+      "monitoring.check.http.degraded": "പ്രതികരണ സമയം {{latencyMs}}ms പരിധി {{thresholdMs}}ms കടന്നു.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' രജിസ്റ്റർ ചെയ്തിട്ടില്ല.",
+      "monitoring.check.timedOut": "{{timeoutMs}}ms കഴിഞ്ഞ് പരിശോധന കാലഹരണപ്പെട്ടു."
+    }
+  },
+  "mn": {
+    "export": "mn",
+    "messages": {
+      "monitoring.error.noProvider": "Мониторинг нийлүүлэгч тохируулагдаагүй. Эхлээд setProvider() дуудна уу.",
+      "monitoring.check.database.notBonded": "Мэдээллийн сангийн бонд тохируулагдаагүй.",
+      "monitoring.check.database.poolUnavailable": "Мэдээллийн сангийн пул боломжгүй.",
+      "monitoring.check.cache.notBonded": "Кэш бонд тохируулагдаагүй.",
+      "monitoring.check.cache.providerUnavailable": "Кэш нийлүүлэгч боломжгүй.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} хариу.",
+      "monitoring.check.http.timeout": "Хүсэлтийн хугацаа дууссан.",
+      "monitoring.check.http.degraded": "Хариу хугацаа {{latencyMs}}мс босго {{thresholdMs}}мс-ийг давсан.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' бүртгэгдээгүй.",
+      "monitoring.check.timedOut": "Шалгалт {{timeoutMs}}мс-ийн дараа хугацаа дууссан."
+    }
+  },
+  "mr": {
+    "export": "mr",
+    "messages": {
+      "monitoring.error.noProvider": "मॉनिटरिंग प्रदाता कॉन्फिगर केलेला नाही. आधी setProvider() कॉल करा.",
+      "monitoring.check.database.notBonded": "डेटाबेस बॉन्ड कॉन्फिगर केलेले नाही.",
+      "monitoring.check.database.poolUnavailable": "डेटाबेस पूल अनुपलब्ध.",
+      "monitoring.check.cache.notBonded": "कॅशे बॉन्ड कॉन्फिगर केलेले नाही.",
+      "monitoring.check.cache.providerUnavailable": "कॅशे प्रदाता अनुपलब्ध.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} प्रतिसाद.",
+      "monitoring.check.http.timeout": "विनंतीआ कालबाह्य झाली.",
+      "monitoring.check.http.degraded": "प्रतिसाद वेळ {{latencyMs}}ms ने सीमा {{thresholdMs}}ms ओलांडली.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' नोंदणीकृत नाही.",
+      "monitoring.check.timedOut": "{{timeoutMs}}ms नंतर तपासणी कालबाह्य झाली."
+    }
+  },
+  "ms": {
+    "export": "ms",
+    "messages": {
+      "monitoring.error.noProvider": "Penyedia pemantauan tidak dikonfigurasi. Panggil setProvider() dahulu.",
+      "monitoring.check.database.notBonded": "Ikatan pangkalan data tidak dikonfigurasi.",
+      "monitoring.check.database.poolUnavailable": "Pool pangkalan data tidak tersedia.",
+      "monitoring.check.cache.notBonded": "Ikatan cache tidak dikonfigurasi.",
+      "monitoring.check.cache.providerUnavailable": "Pembekal cache tidak tersedia.",
+      "monitoring.check.http.badStatus": "Respons HTTP {{status}}.",
+      "monitoring.check.http.timeout": "Permintaan tamat masa.",
+      "monitoring.check.http.degraded": "Masa respons {{latencyMs}}ms melebihi ambang {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Ikatan '{{bondType}}' tidak didaftarkan.",
+      "monitoring.check.timedOut": "Semakan tamat masa selepas {{timeoutMs}}ms."
+    }
+  },
+  "mt": {
+    "export": "mt",
+    "messages": {
+      "monitoring.error.noProvider": "Il-fornitur tal-monitoraġġ mhux konfigurat. Sejjaħ setProvider() l-ewwel.",
+      "monitoring.check.database.notBonded": "Il-bond tad-database mhux konfigurat.",
+      "monitoring.check.database.poolUnavailable": "Il-pool tad-database mhux disponibbli.",
+      "monitoring.check.cache.notBonded": "Il-bond tal-cache mhux konfigurat.",
+      "monitoring.check.cache.providerUnavailable": "Il-fornitur tal-cache mhux disponibbli.",
+      "monitoring.check.http.badStatus": "Risposta HTTP {{status}}.",
+      "monitoring.check.http.timeout": "It-talba skadiet.",
+      "monitoring.check.http.degraded": "Il-ħin ta' risposta {{latencyMs}}ms qabeż il-limitu {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Il-bond '{{bondType}}' mhux irreġistrat.",
+      "monitoring.check.timedOut": "Il-kontroll skada wara {{timeoutMs}}ms."
+    }
+  },
+  "my": {
+    "export": "my",
+    "messages": {
+      "monitoring.error.noProvider": "မောနီတာနာ ပံ့ပိုးသူ ကွန်ဖီဂယူရေးမလုပ်ရက်ပါ။ အရင် setProvider() ကို ခေါ်ယုပါ။",
+      "monitoring.check.database.notBonded": "ဒေတာဘေ့စ် ဘော်န် ကွန်ဖီဂယူရေးမလုပ်ရက်ပါ။",
+      "monitoring.check.database.poolUnavailable": "ဒေတာဘေ့စ်ပူးလ်မရရှိနိုင်ပါ။",
+      "monitoring.check.cache.notBonded": "ကက်ရှ် ဘော်န် ကွန်ဖီဂယူရေးမလုပ်ရက်ပါ။",
+      "monitoring.check.cache.providerUnavailable": "ကက်ရှ်ပံ့ပိုးသူမရရှိနိုင်ပါ။",
+      "monitoring.check.http.badStatus": "HTTP {{status}} တုံ့ပြန်ချက်။",
+      "monitoring.check.http.timeout": "တောင်းဆိုချိန်ကုန်သွားပါပြီ။",
+      "monitoring.check.http.degraded": "တုံ့ပြန်ချိန် {{latencyMs}}ms သည် {{thresholdMs}}ms အတားအဆီးကိုကျော်လွန်သွားပါပြီ။",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' မှတ်ပုံတင်ရက်ပါ။",
+      "monitoring.check.timedOut": "{{timeoutMs}}ms ပြီးနောက်စစ်ဆေးချိန်ကုန်သွားပါပြီ။"
+    }
+  },
+  "nb": {
+    "export": "nb",
+    "messages": {
+      "monitoring.error.noProvider": "Overvåkingsleverandør ikke konfigurert. Kall setProvider() først.",
+      "monitoring.check.database.notBonded": "Databaseforbindelse ikke konfigurert.",
+      "monitoring.check.database.poolUnavailable": "Databasepool utilgjengelig.",
+      "monitoring.check.cache.notBonded": "Bufferforbindelse ikke konfigurert.",
+      "monitoring.check.cache.providerUnavailable": "Cache-leverandør utilgjengelig.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} svar.",
+      "monitoring.check.http.timeout": "Forespørselen fikk tidsavbrudd.",
+      "monitoring.check.http.degraded": "Responstid {{latencyMs}}ms overskred terskelen {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Forbindelsen '{{bondType}}' er ikke registrert.",
+      "monitoring.check.timedOut": "Sjekken fikk tidsavbrudd etter {{timeoutMs}}ms."
+    }
+  },
+  "ne": {
+    "export": "ne",
+    "messages": {
+      "monitoring.error.noProvider": "मोनिटरिङ प्रदायक कन्फिगर गरिएको छैन। पहिले setProvider() कल गर्नुहोस्।",
+      "monitoring.check.database.notBonded": "डाटाबेस बन्ड कन्फिगर गरिएको छैन।",
+      "monitoring.check.database.poolUnavailable": "डाटाबेस पूल उपलब्ध छैन।",
+      "monitoring.check.cache.notBonded": "क्यास बन्ड कन्फिगर गरिएको छैन।",
+      "monitoring.check.cache.providerUnavailable": "क्यास प्रदायक उपलब्ध छैन।",
+      "monitoring.check.http.badStatus": "HTTP {{status}} प्रतिक्रिया।",
+      "monitoring.check.http.timeout": "अनुरोधको समय सकियो।",
+      "monitoring.check.http.degraded": "प्रतिक्रिया समय {{latencyMs}}ms ले सीमा {{thresholdMs}}ms नाघ्यो।",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' दर्ता गरिएको छैन।",
+      "monitoring.check.timedOut": "{{timeoutMs}}ms पछि जाँच समय सकियो।"
+    }
+  },
+  "nl": {
+    "export": "nl",
+    "messages": {
+      "monitoring.error.noProvider": "Monitoringprovider niet geconfigureerd. Roep eerst setProvider() aan.",
+      "monitoring.check.database.notBonded": "Databaseverbinding niet geconfigureerd.",
+      "monitoring.check.database.poolUnavailable": "Databasepool niet beschikbaar.",
+      "monitoring.check.cache.notBonded": "Cacheverbinding niet geconfigureerd.",
+      "monitoring.check.cache.providerUnavailable": "Cacheprovider niet beschikbaar.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} antwoord.",
+      "monitoring.check.http.timeout": "Verzoek verlopen.",
+      "monitoring.check.http.degraded": "Responstijd {{latencyMs}}ms overschreed drempel {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Verbinding '{{bondType}}' is niet geregistreerd.",
+      "monitoring.check.timedOut": "Controle verlopen na {{timeoutMs}}ms."
+    }
+  },
+  "pa": {
+    "export": "pa",
+    "messages": {
+      "monitoring.error.noProvider": "ਮੋਨਿਟਰਿੰਗ ਪ੍ਰਦਾਤਾ ਕਨ੍ਫਿਗਰ ਨਹੀਂ ਹੈ। ਪਹਿਲਾਂ setProvider() ਕਾਲ ਕਰੋ।",
+      "monitoring.check.database.notBonded": "ਡੇਟਾਬੇਸ ਬਾਂਡ ਕਨ੍ਫਿਗਰ ਨਹੀਂ ਹੈ।",
+      "monitoring.check.database.poolUnavailable": "ਡੇਟਾਬੇਸ ਪੂਲ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।",
+      "monitoring.check.cache.notBonded": "ਕੈਸ਼ ਬਾਂਡ ਕਨ੍ਫਿਗਰ ਨਹੀਂ ਹੈ।",
+      "monitoring.check.cache.providerUnavailable": "ਕੈਸ਼ ਪ੍ਰਦਾਤਾ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।",
+      "monitoring.check.http.badStatus": "HTTP {{status}} ਜਵਾਬ।",
+      "monitoring.check.http.timeout": "ਬੇਨਤੀ ਦਾ ਸਮਾਂ ਸਮਾਪਤ ਹੋ ਗਿਆ।",
+      "monitoring.check.http.degraded": "ਜਵਾਬ ਸਮਾਂ {{latencyMs}}ms ਸੀਮਾ {{thresholdMs}}ms ਤੋਂ ਵੱਧ ਗਿਆ।",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' ਰਜਿਸਟਰਡ ਨਹੀਂ ਹੈ।",
+      "monitoring.check.timedOut": "{{timeoutMs}}ms ਤੋਂ ਬਾਅਦ ਜਾਂਚ ਦਾ ਸਮਾਂ ਸਮਾਪਤ ਹੋ ਗਿਆ।"
+    }
+  },
+  "pl": {
+    "export": "pl",
+    "messages": {
+      "monitoring.error.noProvider": "Dostawca monitorowania nie jest skonfigurowany. Najpierw wywołaj setProvider().",
+      "monitoring.check.database.notBonded": "Połączenie z bazą danych nie jest skonfigurowane.",
+      "monitoring.check.database.poolUnavailable": "Pula bazy danych niedostępna.",
+      "monitoring.check.cache.notBonded": "Połączenie z pamięcią podręczną nie jest skonfigurowane.",
+      "monitoring.check.cache.providerUnavailable": "Dostawca pamięci podręcznej niedostępny.",
+      "monitoring.check.http.badStatus": "Odpowiedź HTTP {{status}}.",
+      "monitoring.check.http.timeout": "Przekroczono limit czasu żądania.",
+      "monitoring.check.http.degraded": "Czas odpowiedzi {{latencyMs}}ms przekroczył próg {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Połączenie '{{bondType}}' nie jest zarejestrowane.",
+      "monitoring.check.timedOut": "Sprawdzenie przekroczyło limit czasu po {{timeoutMs}}ms."
+    }
+  },
+  "pt": {
+    "export": "pt",
+    "messages": {
+      "monitoring.error.noProvider": "Provedor de monitoramento não configurado. Chame setProvider() primeiro.",
+      "monitoring.check.database.notBonded": "Vínculo de banco de dados não configurado.",
+      "monitoring.check.database.poolUnavailable": "Pool de banco de dados indisponível.",
+      "monitoring.check.cache.notBonded": "Vínculo de cache não configurado.",
+      "monitoring.check.cache.providerUnavailable": "Provedor de cache indisponível.",
+      "monitoring.check.http.badStatus": "Resposta HTTP {{status}}.",
+      "monitoring.check.http.timeout": "A solicitação expirou.",
+      "monitoring.check.http.degraded": "Tempo de resposta {{latencyMs}}ms excedeu o limiar {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "O vínculo '{{bondType}}' não está registrado.",
+      "monitoring.check.timedOut": "Verificação expirou após {{timeoutMs}}ms."
+    }
+  },
+  "ro": {
+    "export": "ro",
+    "messages": {
+      "monitoring.error.noProvider": "Furnizorul de monitorizare nu este configurat. Apelați mai întâi setProvider().",
+      "monitoring.check.database.notBonded": "Conexiunea la baza de date nu este configurată.",
+      "monitoring.check.database.poolUnavailable": "Pool-ul bazei de date indisponibil.",
+      "monitoring.check.cache.notBonded": "Conexiunea cache nu este configurată.",
+      "monitoring.check.cache.providerUnavailable": "Furnizorul de cache indisponibil.",
+      "monitoring.check.http.badStatus": "Răspuns HTTP {{status}}.",
+      "monitoring.check.http.timeout": "Cererea a expirat.",
+      "monitoring.check.http.degraded": "Timpul de răspuns {{latencyMs}}ms a depășit pragul {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Conexiunea '{{bondType}}' nu este înregistrată.",
+      "monitoring.check.timedOut": "Verificarea a expirat după {{timeoutMs}}ms."
+    }
+  },
+  "ru": {
+    "export": "ru",
+    "messages": {
+      "monitoring.error.noProvider": "Провайдер мониторинга не настроен. Сначала вызовите setProvider().",
+      "monitoring.check.database.notBonded": "Подключение к базе данных не настроено.",
+      "monitoring.check.database.poolUnavailable": "Пул базы данных недоступен.",
+      "monitoring.check.cache.notBonded": "Подключение к кешу не настроено.",
+      "monitoring.check.cache.providerUnavailable": "Провайдер кеша недоступен.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} ответ.",
+      "monitoring.check.http.timeout": "Время запроса истекло.",
+      "monitoring.check.http.degraded": "Время ответа {{latencyMs}}мс превысило порог {{thresholdMs}}мс.",
+      "monitoring.check.bond.notBonded": "Связь '{{bondType}}' не зарегистрирована.",
+      "monitoring.check.timedOut": "Проверка завершилась по тайм-ауту через {{timeoutMs}}мс."
+    }
+  },
+  "si": {
+    "export": "si",
+    "messages": {
+      "monitoring.error.noProvider": "මිනිටරිං සපයුම්කරු සැකසීම නැත. පළමුව setProvider() කියන්න.",
+      "monitoring.check.database.notBonded": "දත්ත සමුදාය බෙන්ඩය සැකසීම නැත.",
+      "monitoring.check.database.poolUnavailable": "දත්ත සමුදාය සංචිතය ලබා ගත නොහැක.",
+      "monitoring.check.cache.notBonded": "හැඹිලි බෙන්ඩය සැකසීම නැත.",
+      "monitoring.check.cache.providerUnavailable": "හැඹිලි සැපයුම්කරු ලබා ගත නොහැක.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} ප්‍රතිචාරය.",
+      "monitoring.check.http.timeout": "ඉල්ලීම කාල ඉකුත් විය.",
+      "monitoring.check.http.degraded": "ප්‍රතිචාර කාලය {{latencyMs}}ms සීමාව {{thresholdMs}}ms ඉක්මවා ඇත.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' නෙජිස්ටර් නැත.",
+      "monitoring.check.timedOut": "{{timeoutMs}}ms පසු පරීක්ෂාව කල් ඉකුත් විය."
+    }
+  },
+  "sk": {
+    "export": "sk",
+    "messages": {
+      "monitoring.error.noProvider": "Poskytovateľ monitorovania nie je nakonfigurovaný. Najprv zavolajte setProvider().",
+      "monitoring.check.database.notBonded": "Pripojenie k databáze nie je nakonfigurované.",
+      "monitoring.check.database.poolUnavailable": "Fond databázy nie je dostupný.",
+      "monitoring.check.cache.notBonded": "Pripojenie ku cache nie je nakonfigurované.",
+      "monitoring.check.cache.providerUnavailable": "Poskytovateľ vyrovnávacej pamäte nie je dostupný.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} odpoveď.",
+      "monitoring.check.http.timeout": "Časový limit požiadavky vypršal.",
+      "monitoring.check.http.degraded": "Doba odozvy {{latencyMs}}ms prekročila prah {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Väzba '{{bondType}}' nie je zaregistrovaná.",
+      "monitoring.check.timedOut": "Kontrola vypršala po {{timeoutMs}}ms."
+    }
+  },
+  "sl": {
+    "export": "sl",
+    "messages": {
+      "monitoring.error.noProvider": "Ponudnik nadzora ni konfiguriran. Najprej pokličite setProvider().",
+      "monitoring.check.database.notBonded": "Povezava s podatkovno bazo ni konfigurirana.",
+      "monitoring.check.database.poolUnavailable": "Bazen podatkovne baze ni na voljo.",
+      "monitoring.check.cache.notBonded": "Povezava s predpomnilnikom ni konfigurirana.",
+      "monitoring.check.cache.providerUnavailable": "Ponudnik predpomnilnika ni na voljo.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} odgovor.",
+      "monitoring.check.http.timeout": "Zahteva je potekla.",
+      "monitoring.check.http.degraded": "Odzivni čas {{latencyMs}}ms je presegel prag {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Povezava '{{bondType}}' ni registrirana.",
+      "monitoring.check.timedOut": "Preverjanje je poteklo po {{timeoutMs}}ms."
+    }
+  },
+  "sq": {
+    "export": "sq",
+    "messages": {
+      "monitoring.error.noProvider": "Ofruesi i monitorimit nuk është konfiguruar. Thirrisni setProvider() fillimisht.",
+      "monitoring.check.database.notBonded": "Lidhja e bazës së të dhënave nuk është konfiguruar.",
+      "monitoring.check.database.poolUnavailable": "Grupi i bazës së të dhënave nuk është i disponueshëm.",
+      "monitoring.check.cache.notBonded": "Lidhja e cache nuk është konfiguruar.",
+      "monitoring.check.cache.providerUnavailable": "Ofruesi i cache nuk është i disponueshëm.",
+      "monitoring.check.http.badStatus": "Përgjigje HTTP {{status}}.",
+      "monitoring.check.http.timeout": "Kërkesa ka skaduar.",
+      "monitoring.check.http.degraded": "Koha e përgjigjes {{latencyMs}}ms tejkaloi pragun {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Lidhja '{{bondType}}' nuk është e regjistruar.",
+      "monitoring.check.timedOut": "Kontrolli skadoi pas {{timeoutMs}}ms."
+    }
+  },
+  "sr": {
+    "export": "sr",
+    "messages": {
+      "monitoring.error.noProvider": "Провајдер за надгледање није конфигурисан. Прво позовите setProvider().",
+      "monitoring.check.database.notBonded": "Веза са базом података није конфигурисана.",
+      "monitoring.check.database.poolUnavailable": "Пул базе података није доступан.",
+      "monitoring.check.cache.notBonded": "Веза са кешом није конфигурисана.",
+      "monitoring.check.cache.providerUnavailable": "Провајдер кеша није доступан.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} одговор.",
+      "monitoring.check.http.timeout": "Захтев је истекао.",
+      "monitoring.check.http.degraded": "Време одговора {{latencyMs}}ms прекорачило праг {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Веза '{{bondType}}' није регистрована.",
+      "monitoring.check.timedOut": "Провера је истекла након {{timeoutMs}}ms."
+    }
+  },
+  "sv": {
+    "export": "sv",
+    "messages": {
+      "monitoring.error.noProvider": "Övervakningsleverantör inte konfigurerad. Anropa setProvider() först.",
+      "monitoring.check.database.notBonded": "Databasanslutning inte konfigurerad.",
+      "monitoring.check.database.poolUnavailable": "Databaspool otillgänglig.",
+      "monitoring.check.cache.notBonded": "Cacheanslutning inte konfigurerad.",
+      "monitoring.check.cache.providerUnavailable": "Cacheleverantör otillgänglig.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} svar.",
+      "monitoring.check.http.timeout": "Begäran fick timeout.",
+      "monitoring.check.http.degraded": "Svarstid {{latencyMs}}ms överskred tröskeln {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Anslutningen '{{bondType}}' är inte registrerad.",
+      "monitoring.check.timedOut": "Kontrollen fick timeout efter {{timeoutMs}}ms."
+    }
+  },
+  "sw": {
+    "export": "sw",
+    "messages": {
+      "monitoring.error.noProvider": "Mtoa huduma wa ufuatiliaji haijasanidiwa. Piga setProvider() kwanza.",
+      "monitoring.check.database.notBonded": "Muunganisho wa hifadhidata haijasanidiwa.",
+      "monitoring.check.database.poolUnavailable": "Dimbwi la hifadhidata halipatikani.",
+      "monitoring.check.cache.notBonded": "Muunganisho wa cache haijasanidiwa.",
+      "monitoring.check.cache.providerUnavailable": "Mtoa huduma wa kashe hapatikani.",
+      "monitoring.check.http.badStatus": "Jibu la HTTP {{status}}.",
+      "monitoring.check.http.timeout": "Ombi limekwisha muda.",
+      "monitoring.check.http.degraded": "Muda wa majibu {{latencyMs}}ms ulizidi kiwango {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Muunganisho '{{bondType}}' haujasajiliwa.",
+      "monitoring.check.timedOut": "Ukaguzi uliisha muda baada ya {{timeoutMs}}ms."
+    }
+  },
+  "ta": {
+    "export": "ta",
+    "messages": {
+      "monitoring.error.noProvider": "மானிட்டரிஂக் வழங்குநர் கான்பிகர் செய்யப்படவில்லை. முதலில் setProvider() அழைக்கவும்.",
+      "monitoring.check.database.notBonded": "தரவுத்தள பாண்ட் கான்பிகர் செய்யப்படவில்லை.",
+      "monitoring.check.database.poolUnavailable": "தரவுத்தள குளம் கிடைக்கவில்லை.",
+      "monitoring.check.cache.notBonded": "கேச் பாண்ட் கான்பிகர் செய்யப்படவில்லை.",
+      "monitoring.check.cache.providerUnavailable": "கேச் வழங்குநர் கிடைக்கவில்லை.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} பதில்.",
+      "monitoring.check.http.timeout": "கோரிக்கை காலாவதியானது.",
+      "monitoring.check.http.degraded": "பதில் நேரம் {{latencyMs}}ms வரம்பு {{thresholdMs}}ms-ஐ மீறியது.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' பதிவு செய்யப்படவில்லை.",
+      "monitoring.check.timedOut": "{{timeoutMs}}ms-க்குப் பிறகு சோதனை காலாவதியானது."
+    }
+  },
+  "te": {
+    "export": "te",
+    "messages": {
+      "monitoring.error.noProvider": "మానిటరింగ్ ప్రొవైడర్ కాన్ఫిగర్ చేయలేదు. ముందుగా setProvider() కాల్ చేయండి.",
+      "monitoring.check.database.notBonded": "డేటాబేస్ బాండ్ కాన్ఫిగర్ చేయలేదు.",
+      "monitoring.check.database.poolUnavailable": "డేటాబేస్ పూల్ అందుబాటులో లేదు.",
+      "monitoring.check.cache.notBonded": "క్యాష్ బాండ్ కాన్ఫిగర్ చేయలేదు.",
+      "monitoring.check.cache.providerUnavailable": "కాష్ ప్రొవైడర్ అందుబాటులో లేదు.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} ప్రతిస్పందన.",
+      "monitoring.check.http.timeout": "అభ్యర్థన సమయం ముగిసింది.",
+      "monitoring.check.http.degraded": "ప్రతిస్పందన సమయం {{latencyMs}}ms పరిమితి {{thresholdMs}}ms-ను మించిపోయింది.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' నోందణీ చేయలేదు.",
+      "monitoring.check.timedOut": "{{timeoutMs}}ms తర్వాత తనిఖీ సమయం ముగిసింది."
+    }
+  },
+  "th": {
+    "export": "th",
+    "messages": {
+      "monitoring.error.noProvider": "ยังไม่ได้กำหนดค่าผู้ให้บริการการตรวจสอบ เรียก setProvider() ก่อน",
+      "monitoring.check.database.notBonded": "ยังไม่ได้กำหนดค่าการเชื่อมต่อฐานข้อมูล",
+      "monitoring.check.database.poolUnavailable": "พูลฐานข้อมูลไม่พร้อมใช้งาน",
+      "monitoring.check.cache.notBonded": "ยังไม่ได้กำหนดค่าการเชื่อมต่อแคช",
+      "monitoring.check.cache.providerUnavailable": "ผู้ให้บริการแคชไม่พร้อมใช้งาน",
+      "monitoring.check.http.badStatus": "การตอบกลับ HTTP {{status}}",
+      "monitoring.check.http.timeout": "คำขอหมดเวลา",
+      "monitoring.check.http.degraded": "เวลาตอบสนอง {{latencyMs}}ms เกินเกณฑ์ {{thresholdMs}}ms",
+      "monitoring.check.bond.notBonded": "การเชื่อมต่อ '{{bondType}}' ไม่ได้ลงทะเบียน",
+      "monitoring.check.timedOut": "การตรวจสอบหมดเวลาหลังจาก {{timeoutMs}}ms"
+    }
+  },
+  "tr": {
+    "export": "tr",
+    "messages": {
+      "monitoring.error.noProvider": "İzleme sağlayıcısı yapılandırılmamış. Önce setProvider() çağırın.",
+      "monitoring.check.database.notBonded": "Veritabanı bağlantısı yapılandırılmamış.",
+      "monitoring.check.database.poolUnavailable": "Veritabanı havuzu kullanılamıyor.",
+      "monitoring.check.cache.notBonded": "Önbellek bağlantısı yapılandırılmamış.",
+      "monitoring.check.cache.providerUnavailable": "Önbellek sağlayıcı kullanılamıyor.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} yanıtı.",
+      "monitoring.check.http.timeout": "İstek zaman aşımına uğradı.",
+      "monitoring.check.http.degraded": "Yanıt süresi {{latencyMs}}ms eşik değeri {{thresholdMs}}ms aştı.",
+      "monitoring.check.bond.notBonded": "'{{bondType}}' bağlantısı kayıtlı değil.",
+      "monitoring.check.timedOut": "Kontrol {{timeoutMs}}ms sonra zaman aşımına uğradı."
+    }
+  },
+  "uk": {
+    "export": "uk",
+    "messages": {
+      "monitoring.error.noProvider": "Провайдер моніторингу не налаштований. Спочатку викличте setProvider().",
+      "monitoring.check.database.notBonded": "З'єднання з базою даних не налаштоване.",
+      "monitoring.check.database.poolUnavailable": "Пул бази даних недоступний.",
+      "monitoring.check.cache.notBonded": "З'єднання з кешем не налаштоване.",
+      "monitoring.check.cache.providerUnavailable": "Провайдер кешу недоступний.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} відповідь.",
+      "monitoring.check.http.timeout": "Час запиту вичерпано.",
+      "monitoring.check.http.degraded": "Час відповіді {{latencyMs}}мс перевищив поріг {{thresholdMs}}мс.",
+      "monitoring.check.bond.notBonded": "З'єднання '{{bondType}}' не зареєстроване.",
+      "monitoring.check.timedOut": "Перевірка завершилася по тайм-ауту через {{timeoutMs}}мс."
+    }
+  },
+  "ur": {
+    "export": "ur",
+    "messages": {
+      "monitoring.error.noProvider": "مانیٹرنگ فراہم کنندہ تشکیل نہیں دیا گیا۔ پہلے setProvider() کال کریں۔",
+      "monitoring.check.database.notBonded": "ڈیٹابیس بانڈ تشکیل نہیں دیا گیا۔",
+      "monitoring.check.database.poolUnavailable": "ڈیٹابیس پول دستیاب نہیں ہے۔",
+      "monitoring.check.cache.notBonded": "کیش بانڈ تشکیل نہیں دیا گیا۔",
+      "monitoring.check.cache.providerUnavailable": "کیش فراہم کنندہ دستیاب نہیں ہے۔",
+      "monitoring.check.http.badStatus": "HTTP {{status}} جواب۔",
+      "monitoring.check.http.timeout": "درخواست کا وقت ختم ہو گیا۔",
+      "monitoring.check.http.degraded": "جوابی وقت {{latencyMs}}ms حد {{thresholdMs}}ms سے تجاوز کر گیا۔",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' رجسٹرڈ نہیں ہے۔",
+      "monitoring.check.timedOut": "{{timeoutMs}}ms کے بعد جانچ کا وقت ختم ہو گیا۔"
+    }
+  },
+  "uz": {
+    "export": "uz",
+    "messages": {
+      "monitoring.error.noProvider": "Monitoring provayderi sozlanmagan. Avval setProvider() ni chaqiring.",
+      "monitoring.check.database.notBonded": "Ma'lumotlar bazasi aloqasi sozlanmagan.",
+      "monitoring.check.database.poolUnavailable": "Ma'lumotlar bazasi hovuzi mavjud emas.",
+      "monitoring.check.cache.notBonded": "Kesh aloqasi sozlanmagan.",
+      "monitoring.check.cache.providerUnavailable": "Kesh provayderi mavjud emas.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} javobi.",
+      "monitoring.check.http.timeout": "So'rov vaqti tugadi.",
+      "monitoring.check.http.degraded": "Javob vaqti {{latencyMs}}ms chegarani {{thresholdMs}}ms oshib o'tdi.",
+      "monitoring.check.bond.notBonded": "'{{bondType}}' aloqasi ro'yxatdan o'tmagan.",
+      "monitoring.check.timedOut": "Tekshirish {{timeoutMs}}ms dan so'ng vaqti tugadi."
+    }
+  },
+  "vi": {
+    "export": "vi",
+    "messages": {
+      "monitoring.error.noProvider": "Nhà cung cấp giám sát chưa được cấu hình. Gọi setProvider() trước.",
+      "monitoring.check.database.notBonded": "Liên kết cơ sở dữ liệu chưa được cấu hình.",
+      "monitoring.check.database.poolUnavailable": "Pool cơ sở dữ liệu không khả dụng.",
+      "monitoring.check.cache.notBonded": "Liên kết bộ nhớ đệm chưa được cấu hình.",
+      "monitoring.check.cache.providerUnavailable": "Nhà cung cấp bộ nhớ đệm không khả dụng.",
+      "monitoring.check.http.badStatus": "Phản hồi HTTP {{status}}.",
+      "monitoring.check.http.timeout": "Yêu cầu đã hết thời gian.",
+      "monitoring.check.http.degraded": "Thời gian phản hồi {{latencyMs}}ms vượt ngưỡng {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Liên kết '{{bondType}}' chưa được đăng ký.",
+      "monitoring.check.timedOut": "Kiểm tra hết thời gian sau {{timeoutMs}}ms."
+    }
+  },
+  "yo": {
+    "export": "yo",
+    "messages": {
+      "monitoring.error.noProvider": "Olùpèsè àmójútó kò tí ṣètò. Pe setProvider() ní àkọ́kọ́.",
+      "monitoring.check.database.notBonded": "Ìsopọ̀ dátà kò tí ṣètò.",
+      "monitoring.check.database.poolUnavailable": "Adágún àkójọpọ̀ dátà kò sí.",
+      "monitoring.check.cache.notBonded": "Ìsopọ̀ cache kò tí ṣètò.",
+      "monitoring.check.cache.providerUnavailable": "Olùpèsè cache kò sí.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} ìdáhùn.",
+      "monitoring.check.http.timeout": "Ìbéèrè ti parí àkókò.",
+      "monitoring.check.http.degraded": "Àkókò ìdáhùn {{latencyMs}}ms kọjá ààlà {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Bond '{{bondType}}' kò tí forúkọsílẹ̀.",
+      "monitoring.check.timedOut": "Àyẹ̀wò parí lẹ́yìn {{timeoutMs}}ms."
+    }
+  },
+  "zh": {
+    "export": "zh",
+    "messages": {
+      "monitoring.error.noProvider": "监控提供者未配置。请先调用 setProvider()。",
+      "monitoring.check.database.notBonded": "数据库连接未配置。",
+      "monitoring.check.database.poolUnavailable": "数据库连接池不可用。",
+      "monitoring.check.cache.notBonded": "缓存连接未配置。",
+      "monitoring.check.cache.providerUnavailable": "缓存提供者不可用。",
+      "monitoring.check.http.badStatus": "HTTP {{status}} 响应。",
+      "monitoring.check.http.timeout": "请求超时。",
+      "monitoring.check.http.degraded": "响应时间{{latencyMs}}ms超过阈值{{thresholdMs}}ms。",
+      "monitoring.check.bond.notBonded": "连接 '{{bondType}}' 未注册。",
+      "monitoring.check.timedOut": "检查在{{timeoutMs}}ms后超时。"
+    }
+  },
+  "zh-TW": {
+    "export": "zhTW",
+    "messages": {
+      "monitoring.error.noProvider": "監控提供者未設定。請先呼叫 setProvider()。",
+      "monitoring.check.database.notBonded": "資料庫連結未設定。",
+      "monitoring.check.database.poolUnavailable": "資料庫連線池無法使用。",
+      "monitoring.check.cache.notBonded": "快取連結未設定。",
+      "monitoring.check.cache.providerUnavailable": "快取提供者無法使用。",
+      "monitoring.check.http.badStatus": "HTTP {{status}} 回應。",
+      "monitoring.check.http.timeout": "請求逾時。",
+      "monitoring.check.http.degraded": "回應時間{{latencyMs}}ms超過閾值{{thresholdMs}}ms。",
+      "monitoring.check.bond.notBonded": "連結 '{{bondType}}' 未註冊。",
+      "monitoring.check.timedOut": "檢查在{{timeoutMs}}ms後逾時。"
+    }
+  },
+  "zu": {
+    "export": "zu",
+    "messages": {
+      "monitoring.error.noProvider": "Umhlinzeki wokuhlola awulungisiwe. Shayela setProvider() kuqala.",
+      "monitoring.check.database.notBonded": "Ibhondi yedathabheyisi ayilungisiwe.",
+      "monitoring.check.database.poolUnavailable": "Iqoqo ledathabheyisi alitholakali.",
+      "monitoring.check.cache.notBonded": "Ibhondi ye-cache ayilungisiwe.",
+      "monitoring.check.cache.providerUnavailable": "Umhlinzeki we-cache akatholakali.",
+      "monitoring.check.http.badStatus": "HTTP {{status}} impendulo.",
+      "monitoring.check.http.timeout": "Isicelo siphelelwe yisikhathi.",
+      "monitoring.check.http.degraded": "Isikhathi sokuphendula {{latencyMs}}ms sidlule umkhawulo {{thresholdMs}}ms.",
+      "monitoring.check.bond.notBonded": "Ibhondi '{{bondType}}' ayibhaliswe.",
+      "monitoring.check.timedOut": "Ukuhlola kuphelelwe yisikhathi ngemuva kwe-{{timeoutMs}}ms."
+    }
+  }
+}

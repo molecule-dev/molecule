@@ -1,0 +1,1345 @@
+{
+  "af": {
+    "export": "af",
+    "messages": {
+      "conversation.error.messageRequired": "boodskap word vereis",
+      "conversation.error.aiNotConfigured": "KI-verskaffer nie opgestel nie",
+      "conversation.error.unknownAiError": "Onbekende KI-fout",
+      "conversation.error.notFound": "Geen gesprek gevind nie",
+      "conversation.error.streamError": "KI-stroomfout",
+      "conversation.error.forbidden": "Toegang geweier",
+      "conversation.error.unauthorized": "Ongemagtig",
+      "conversation.error.clearFailed": "Kon nie gesprek uitvee nie",
+      "conversation.error.idRequired": "gesprek-ID word vereis wanneer die projek meer as een gesprek het",
+      "conversation.error.historyFailed": "Kon nie gesprekgeskiedenis laai nie",
+      "conversation.error.readFailed": "Kon nie gesprek lees nie",
+      "conversation.error.updateFailed": "Kon nie gesprek opdateer nie"
+    }
+  },
+  "am": {
+    "export": "am",
+    "messages": {
+      "conversation.error.messageRequired": "መልእክት ያስፈልጋል",
+      "conversation.error.aiNotConfigured": "የAI አቅራቢ አልተዋቀረም",
+      "conversation.error.unknownAiError": "ያልታወቀ የAI ስህተት",
+      "conversation.error.notFound": "ምንም ውይይት አልተገኘም",
+      "conversation.error.streamError": "የAI ዥረት ስህተት",
+      "conversation.error.forbidden": "መዳረሻ ተከልክሏል",
+      "conversation.error.unauthorized": "ያልተፈቀደ",
+      "conversation.error.clearFailed": "ውይይቱን ማጽዳት አልተሳካም",
+      "conversation.error.idRequired": "ፕሮጀክቱ ከአንድ በላይ ውይይት ሲኖረው conversationId ያስፈልጋል",
+      "conversation.error.historyFailed": "የውይይት ታሪክን መጫን አልተሳካም",
+      "conversation.error.readFailed": "ውይይቱን ማንበብ አልተሳካም",
+      "conversation.error.updateFailed": "ውይይቱን ማዘመን አልተሳካም"
+    }
+  },
+  "ar": {
+    "export": "ar",
+    "messages": {
+      "conversation.error.messageRequired": "الرسالة مطلوبة",
+      "conversation.error.aiNotConfigured": "لم يتم تكوين مزود الذكاء الاصطناعي",
+      "conversation.error.unknownAiError": "خطأ غير معروف في الذكاء الاصطناعي",
+      "conversation.error.notFound": "لم يتم العثور على محادثة",
+      "conversation.error.streamError": "خطأ في بث الذكاء الاصطناعي",
+      "conversation.error.forbidden": "تم الرفض",
+      "conversation.error.unauthorized": "غير مصرح به",
+      "conversation.error.clearFailed": "فشل في مسح المحادثة",
+      "conversation.error.idRequired": "يُعدّ معرّف المحادثة مطلوبًا عندما يحتوي المشروع على أكثر من محادثة واحدة.",
+      "conversation.error.historyFailed": "فشل تحميل سجل المحادثة",
+      "conversation.error.readFailed": "فشل في قراءة المحادثة",
+      "conversation.error.updateFailed": "فشل تحديث المحادثة"
+    }
+  },
+  "az": {
+    "export": "az",
+    "messages": {
+      "conversation.error.messageRequired": "mesaj tələb olunur",
+      "conversation.error.aiNotConfigured": "AI provayderi konfiqurasiya edilməyib",
+      "conversation.error.unknownAiError": "Naməlum AI xətası",
+      "conversation.error.notFound": "Söhbət tapılmadı",
+      "conversation.error.streamError": "AI axın xətası",
+      "conversation.error.forbidden": "Giriş rədd edildi",
+      "conversation.error.unauthorized": "İcazəsiz",
+      "conversation.error.clearFailed": "Söhbəti silmək alınmadı",
+      "conversation.error.idRequired": "Layihədə birdən çox söhbət olduqda conversationId tələb olunur",
+      "conversation.error.historyFailed": "Söhbət tarixçəsi yüklənmədi",
+      "conversation.error.readFailed": "Söhbəti oxumaq alınmadı",
+      "conversation.error.updateFailed": "Söhbəti yeniləmək alınmadı"
+    }
+  },
+  "be": {
+    "export": "be",
+    "messages": {
+      "conversation.error.messageRequired": "паведамленне абавязковае",
+      "conversation.error.aiNotConfigured": "Пастаўшчык ШІ не настроены",
+      "conversation.error.unknownAiError": "Невядомая памылка ШІ",
+      "conversation.error.notFound": "Размова не знойдзена",
+      "conversation.error.streamError": "Памылка стрымінгу ШІ",
+      "conversation.error.forbidden": "Доступ забаронены",
+      "conversation.error.unauthorized": "Несанкцыянаваны",
+      "conversation.error.clearFailed": "Не атрымалася ачысціць размову",
+      "conversation.error.idRequired": "Ідэнтыфікатар размовы патрабуецца, калі ў праекце больш за адну размову.",
+      "conversation.error.historyFailed": "Не атрымалася загрузіць гісторыю размовы",
+      "conversation.error.readFailed": "Не атрымалася прачытаць размову",
+      "conversation.error.updateFailed": "Не атрымалася абнавіць размову"
+    }
+  },
+  "bg": {
+    "export": "bg",
+    "messages": {
+      "conversation.error.messageRequired": "message е задължително",
+      "conversation.error.aiNotConfigured": "AI доставчикът не е конфигуриран",
+      "conversation.error.unknownAiError": "Неизвестна AI грешка",
+      "conversation.error.notFound": "Не е намерен разговор",
+      "conversation.error.streamError": "Грешка при AI поточно предаване",
+      "conversation.error.forbidden": "Достъпът е отказан",
+      "conversation.error.unauthorized": "Неоторизирано",
+      "conversation.error.clearFailed": "Изчистването на разговора не бе успешно",
+      "conversation.error.idRequired": "conversationId е необходим, когато проектът има повече от един разговор",
+      "conversation.error.historyFailed": "Зареждането на историята на разговорите не бе успешно",
+      "conversation.error.readFailed": "Прочитането на разговора не бе успешно",
+      "conversation.error.updateFailed": "Актуализирането на разговора не бе успешно"
+    }
+  },
+  "bn": {
+    "export": "bn",
+    "messages": {
+      "conversation.error.messageRequired": "message প্রয়োজন",
+      "conversation.error.aiNotConfigured": "AI প্রোভাইডার কনফিগার করা হয়নি",
+      "conversation.error.unknownAiError": "অজানা AI ত্রুটি",
+      "conversation.error.notFound": "কোনো কথোপকথন পাওয়া যায়নি",
+      "conversation.error.streamError": "AI স্ট্রিমিং ত্রুটি",
+      "conversation.error.forbidden": "প্রবেশাধিকার অস্বীকার করা হয়েছে",
+      "conversation.error.unauthorized": "অননুমোদিত",
+      "conversation.error.clearFailed": "কথোপকথন পরিষ্কার করতে ব্যর্থ হয়েছে",
+      "conversation.error.idRequired": "প্রজেক্টে একাধিক কথোপকথন থাকলে conversationId প্রয়োজন হয়।",
+      "conversation.error.historyFailed": "কথোপকথনের ইতিহাস লোড করতে ব্যর্থ হয়েছে",
+      "conversation.error.readFailed": "কথোপকথন পড়তে ব্যর্থ",
+      "conversation.error.updateFailed": "কথোপকথন আপডেট করতে ব্যর্থ হয়েছে"
+    }
+  },
+  "bs": {
+    "export": "bs",
+    "messages": {
+      "conversation.error.messageRequired": "message je obavezan",
+      "conversation.error.aiNotConfigured": "AI provider nije konfigurisan",
+      "conversation.error.unknownAiError": "Nepoznata AI greška",
+      "conversation.error.notFound": "Razgovor nije pronađen",
+      "conversation.error.streamError": "Greška AI streaminga",
+      "conversation.error.forbidden": "Pristup odbijen",
+      "conversation.error.unauthorized": "Neovlašteno",
+      "conversation.error.clearFailed": "Brisanje razgovora nije uspjelo",
+      "conversation.error.idRequired": "ID razgovora je potreban kada projekat ima više od jednog razgovora",
+      "conversation.error.historyFailed": "Nije uspjelo učitavanje historije razgovora",
+      "conversation.error.readFailed": "Nije moguće pročitati razgovor",
+      "conversation.error.updateFailed": "Ažuriranje razgovora nije uspjelo"
+    }
+  },
+  "ca": {
+    "export": "ca",
+    "messages": {
+      "conversation.error.messageRequired": "Es requereix un missatge",
+      "conversation.error.aiNotConfigured": "Proveïdor d'IA no configurat",
+      "conversation.error.unknownAiError": "Error d'IA desconegut",
+      "conversation.error.notFound": "No s'ha trobat cap conversa",
+      "conversation.error.streamError": "Error de transmissió d'IA",
+      "conversation.error.forbidden": "Accés denegat",
+      "conversation.error.unauthorized": "No autoritzat",
+      "conversation.error.clearFailed": "No s'ha pogut esborrar la conversa",
+      "conversation.error.idRequired": "conversationId és obligatori quan el projecte té més d'una conversa.",
+      "conversation.error.historyFailed": "No s'ha pogut carregar l'historial de converses",
+      "conversation.error.readFailed": "No s'ha pogut llegir la conversa",
+      "conversation.error.updateFailed": "No s'ha pogut actualitzar la conversa"
+    }
+  },
+  "cs": {
+    "export": "cs",
+    "messages": {
+      "conversation.error.messageRequired": "message je povinný",
+      "conversation.error.aiNotConfigured": "AI poskytovatel není nakonfigurován",
+      "conversation.error.unknownAiError": "Neznámá AI chyba",
+      "conversation.error.notFound": "Konverzace nenalezena",
+      "conversation.error.streamError": "Chyba AI streamování",
+      "conversation.error.forbidden": "Přístup odepřen",
+      "conversation.error.unauthorized": "Neoprávněný",
+      "conversation.error.clearFailed": "Nepodařilo se vymazat konverzaci",
+      "conversation.error.idRequired": "conversationId je povinné, pokud má projekt více než jednu konverzaci.",
+      "conversation.error.historyFailed": "Nepodařilo se načíst historii konverzace",
+      "conversation.error.readFailed": "Nepodařilo se přečíst konverzaci",
+      "conversation.error.updateFailed": "Nepodařilo se aktualizovat konverzaci"
+    }
+  },
+  "cy": {
+    "export": "cy",
+    "messages": {
+      "conversation.error.messageRequired": "Mae angen neges",
+      "conversation.error.aiNotConfigured": "Darparwr AI heb ei ffurfweddu",
+      "conversation.error.unknownAiError": "Gwall AI anhysbys",
+      "conversation.error.notFound": "Dim sgwrs wedi'i chanfod",
+      "conversation.error.streamError": "Gwall ffrydio AI",
+      "conversation.error.forbidden": "Mynediad wedi'i wrthod",
+      "conversation.error.unauthorized": "Heb awdurdod",
+      "conversation.error.clearFailed": "Methwyd clirio'r sgwrs",
+      "conversation.error.idRequired": "Mae angen conversationId pan fydd gan y prosiect fwy nag un sgwrs",
+      "conversation.error.historyFailed": "Methwyd llwytho hanes sgwrs",
+      "conversation.error.readFailed": "Methwyd darllen y sgwrs",
+      "conversation.error.updateFailed": "Methwyd diweddaru'r sgwrs"
+    }
+  },
+  "da": {
+    "export": "da",
+    "messages": {
+      "conversation.error.messageRequired": "besked er påkrævet",
+      "conversation.error.aiNotConfigured": "AI-udbyder ikke konfigureret",
+      "conversation.error.unknownAiError": "Ukendt AI-fejl",
+      "conversation.error.notFound": "Ingen samtale fundet",
+      "conversation.error.streamError": "AI-streamingfejl",
+      "conversation.error.forbidden": "Adgang nægtet",
+      "conversation.error.unauthorized": "Uberettiget",
+      "conversation.error.clearFailed": "Samtalen kunne ikke ryddes",
+      "conversation.error.idRequired": "conversationId er påkrævet, når projektet har mere end én samtale",
+      "conversation.error.historyFailed": "Konversationshistorikken kunne ikke indlæses",
+      "conversation.error.readFailed": "Kunne ikke læse samtalen",
+      "conversation.error.updateFailed": "Samtalen kunne ikke opdateres"
+    }
+  },
+  "de": {
+    "export": "de",
+    "messages": {
+      "conversation.error.messageRequired": "Nachricht ist erforderlich",
+      "conversation.error.aiNotConfigured": "KI-Anbieter nicht konfiguriert",
+      "conversation.error.unknownAiError": "Unbekannter KI-Fehler",
+      "conversation.error.notFound": "Keine Konversation gefunden",
+      "conversation.error.streamError": "KI-Streaming-Fehler",
+      "conversation.error.forbidden": "Zugriff verweigert",
+      "conversation.error.unauthorized": "Nicht autorisiert",
+      "conversation.error.clearFailed": "Gespräch konnte nicht abgeschlossen werden",
+      "conversation.error.idRequired": "conversationId ist erforderlich, wenn das Projekt mehr als eine Konversation enthält.",
+      "conversation.error.historyFailed": "Konversationsverlauf konnte nicht geladen werden",
+      "conversation.error.readFailed": "Konversation konnte nicht gelesen werden",
+      "conversation.error.updateFailed": "Konversation konnte nicht aktualisiert werden"
+    }
+  },
+  "el": {
+    "export": "el",
+    "messages": {
+      "conversation.error.messageRequired": "Απαιτείται μήνυμα",
+      "conversation.error.aiNotConfigured": "Ο πάροχος AI δεν έχει ρυθμιστεί",
+      "conversation.error.unknownAiError": "Άγνωστο σφάλμα AI",
+      "conversation.error.notFound": "Δεν βρέθηκε συνομιλία",
+      "conversation.error.streamError": "Σφάλμα ροής AI",
+      "conversation.error.forbidden": "Δεν επιτρέπεται η πρόσβαση",
+      "conversation.error.unauthorized": "Ανεξουσιοδότητος",
+      "conversation.error.clearFailed": "Η εκκαθάριση της συνομιλίας απέτυχε",
+      "conversation.error.idRequired": "Το conversationId απαιτείται όταν το έργο έχει περισσότερες από μία συνομιλίες",
+      "conversation.error.historyFailed": "Αποτυχία φόρτωσης ιστορικού συνομιλίας",
+      "conversation.error.readFailed": "Αποτυχία ανάγνωσης συνομιλίας",
+      "conversation.error.updateFailed": "Η ενημέρωση της συνομιλίας απέτυχε"
+    }
+  },
+  "en": {
+    "export": "en",
+    "messages": {
+      "conversation.error.messageRequired": "message is required",
+      "conversation.error.aiNotConfigured": "AI provider not configured",
+      "conversation.error.unknownAiError": "Unknown AI error",
+      "conversation.error.notFound": "No conversation found",
+      "conversation.error.streamError": "AI streaming error",
+      "conversation.error.forbidden": "Access denied",
+      "conversation.error.unauthorized": "Unauthorized",
+      "conversation.error.clearFailed": "Failed to clear conversation",
+      "conversation.error.idRequired": "conversationId is required when the project has more than one conversation",
+      "conversation.error.historyFailed": "Failed to load conversation history",
+      "conversation.error.readFailed": "Failed to read conversation",
+      "conversation.error.updateFailed": "Failed to update conversation"
+    }
+  },
+  "es": {
+    "export": "es",
+    "messages": {
+      "conversation.error.messageRequired": "Se requiere un mensaje",
+      "conversation.error.aiNotConfigured": "Proveedor de IA no configurado",
+      "conversation.error.unknownAiError": "Error de IA desconocido",
+      "conversation.error.notFound": "No se encontró ninguna conversación",
+      "conversation.error.streamError": "Error de transmisión de IA",
+      "conversation.error.forbidden": "Acceso denegado",
+      "conversation.error.unauthorized": "No autorizado",
+      "conversation.error.clearFailed": "No se logró aclarar la conversación.",
+      "conversation.error.idRequired": "El ID de conversación es obligatorio cuando el proyecto tiene más de una conversación.",
+      "conversation.error.historyFailed": "No se pudo cargar el historial de conversaciones.",
+      "conversation.error.readFailed": "No pudo leer la conversación",
+      "conversation.error.updateFailed": "No se pudo actualizar la conversación"
+    }
+  },
+  "et": {
+    "export": "et",
+    "messages": {
+      "conversation.error.messageRequired": "Sõnum on nõutav",
+      "conversation.error.aiNotConfigured": "AI pakkuja pole seadistatud",
+      "conversation.error.unknownAiError": "Tundmatu AI viga",
+      "conversation.error.notFound": "Vestlust ei leitud",
+      "conversation.error.streamError": "AI voogesituse viga",
+      "conversation.error.forbidden": "Juurdepääs keelatud",
+      "conversation.error.unauthorized": "Volitamata",
+      "conversation.error.clearFailed": "Vestluse kustutamine ebaõnnestus",
+      "conversation.error.idRequired": "vestluse ID on kohustuslik, kui projektil on rohkem kui üks vestlus",
+      "conversation.error.historyFailed": "Vestluste ajaloo laadimine ebaõnnestus",
+      "conversation.error.readFailed": "Vestluse lugemine ebaõnnestus",
+      "conversation.error.updateFailed": "Vestluse värskendamine ebaõnnestus"
+    }
+  },
+  "eu": {
+    "export": "eu",
+    "messages": {
+      "conversation.error.messageRequired": "Mezua beharrezkoa da",
+      "conversation.error.aiNotConfigured": "AA hornitzailea ez dago konfiguratuta",
+      "conversation.error.unknownAiError": "AA errore ezezaguna",
+      "conversation.error.notFound": "Ez da elkarrizketarik aurkitu",
+      "conversation.error.streamError": "AA streaming errorea",
+      "conversation.error.forbidden": "Sarbidea ukatuta",
+      "conversation.error.unauthorized": "Baimenik gabe",
+      "conversation.error.clearFailed": "Elkarrizketa ez da garbitu",
+      "conversation.error.idRequired": "elkarrizketaId beharrezkoa da proiektuak elkarrizketa bat baino gehiago dituenean",
+      "conversation.error.historyFailed": "Elkarrizketa-historia kargatzea huts egin da",
+      "conversation.error.readFailed": "Elkarrizketa irakurtzea huts egin da",
+      "conversation.error.updateFailed": "Elkarrizketa eguneratzea huts egin da"
+    }
+  },
+  "fa": {
+    "export": "fa",
+    "messages": {
+      "conversation.error.messageRequired": "پیام الزامی است",
+      "conversation.error.aiNotConfigured": "ارائه‌دهنده هوش مصنوعی پیکربندی نشده",
+      "conversation.error.unknownAiError": "خطای نامشخص هوش مصنوعی",
+      "conversation.error.notFound": "مکالمه‌ای یافت نشد",
+      "conversation.error.streamError": "خطای جریان هوش مصنوعی",
+      "conversation.error.forbidden": "دسترسی رد شد",
+      "conversation.error.unauthorized": "غیرمجاز",
+      "conversation.error.clearFailed": "مکالمه پاک نشد",
+      "conversation.error.idRequired": "وقتی پروژه بیش از یک مکالمه دارد، conversationId لازم است.",
+      "conversation.error.historyFailed": "بارگیری سابقه مکالمه ناموفق بود",
+      "conversation.error.readFailed": "مکالمه خوانده نشد",
+      "conversation.error.updateFailed": "به‌روزرسانی مکالمه انجام نشد"
+    }
+  },
+  "fi": {
+    "export": "fi",
+    "messages": {
+      "conversation.error.messageRequired": "Viesti vaaditaan",
+      "conversation.error.aiNotConfigured": "AI-palveluntarjoajaa ei ole määritetty",
+      "conversation.error.unknownAiError": "Tuntematon AI-virhe",
+      "conversation.error.notFound": "Keskustelua ei löytynyt",
+      "conversation.error.streamError": "AI-suoratoistovirhe",
+      "conversation.error.forbidden": "Käyttö estetty",
+      "conversation.error.unauthorized": "Luvaton",
+      "conversation.error.clearFailed": "Keskustelun tyhjentäminen epäonnistui",
+      "conversation.error.idRequired": "conversationId on pakollinen, kun projektissa on useampi kuin yksi keskustelu",
+      "conversation.error.historyFailed": "Keskusteluhistorian lataaminen epäonnistui",
+      "conversation.error.readFailed": "Keskustelun lukeminen epäonnistui",
+      "conversation.error.updateFailed": "Keskustelun päivittäminen epäonnistui"
+    }
+  },
+  "fil": {
+    "export": "fil",
+    "messages": {
+      "conversation.error.messageRequired": "Kailangan ang message",
+      "conversation.error.aiNotConfigured": "Hindi naka-configure ang AI provider",
+      "conversation.error.unknownAiError": "Hindi kilalang AI error",
+      "conversation.error.notFound": "Walang nahanap na conversation",
+      "conversation.error.streamError": "May error sa AI streaming",
+      "conversation.error.forbidden": "Tinanggihan ang pag-access",
+      "conversation.error.unauthorized": "Hindi awtorisado",
+      "conversation.error.clearFailed": "Hindi na-clear ang pag-uusap",
+      "conversation.error.idRequired": "Kinakailangan ang conversationId kapag ang proyekto ay mayroong higit sa isang pag-uusap",
+      "conversation.error.historyFailed": "Nabigong i-load ang history ng pag-uusap",
+      "conversation.error.readFailed": "Hindi nabasa ang pag-uusap",
+      "conversation.error.updateFailed": "Nabigong i-update ang pag-uusap"
+    }
+  },
+  "fr": {
+    "export": "fr",
+    "messages": {
+      "conversation.error.messageRequired": "Un message est requis",
+      "conversation.error.aiNotConfigured": "Fournisseur d'IA non configuré",
+      "conversation.error.unknownAiError": "Erreur d'IA inconnue",
+      "conversation.error.notFound": "Aucune conversation trouvée",
+      "conversation.error.streamError": "Erreur de diffusion IA",
+      "conversation.error.forbidden": "Accès refusé",
+      "conversation.error.unauthorized": "Non autorisé",
+      "conversation.error.clearFailed": "Échec de la conversation",
+      "conversation.error.idRequired": "L'identifiant de conversation est requis lorsque le projet comporte plusieurs conversations.",
+      "conversation.error.historyFailed": "Impossible de charger l'historique de la conversation",
+      "conversation.error.readFailed": "Échec de la lecture de la conversation",
+      "conversation.error.updateFailed": "Échec de la mise à jour de la conversation"
+    }
+  },
+  "ga": {
+    "export": "ga",
+    "messages": {
+      "conversation.error.messageRequired": "Tá teachtaireacht ag teastáil",
+      "conversation.error.aiNotConfigured": "Soláthraí AI gan chumrú",
+      "conversation.error.unknownAiError": "Earráid AI anaithnid",
+      "conversation.error.notFound": "Níor aimsíodh comhrá",
+      "conversation.error.streamError": "Earráid sruthaithe AI",
+      "conversation.error.forbidden": "Rochtain diúltaithe",
+      "conversation.error.unauthorized": "Neamhúdaraithe",
+      "conversation.error.clearFailed": "Theip ar an gcomhrá a ghlanadh",
+      "conversation.error.idRequired": "Tá conversationId ag teastáil nuair a bhíonn níos mó ná comhrá amháin sa tionscadal",
+      "conversation.error.historyFailed": "Theip ar stair an chomhrá a lódáil",
+      "conversation.error.readFailed": "Theip ar an gcomhrá a léamh",
+      "conversation.error.updateFailed": "Theip ar an gcomhrá a nuashonrú"
+    }
+  },
+  "gl": {
+    "export": "gl",
+    "messages": {
+      "conversation.error.messageRequired": "Requírese unha mensaxe",
+      "conversation.error.aiNotConfigured": "Provedor de IA non configurado",
+      "conversation.error.unknownAiError": "Erro de IA descoñecido",
+      "conversation.error.notFound": "Non se atopou ningunha conversa",
+      "conversation.error.streamError": "Erro de transmisión de IA",
+      "conversation.error.forbidden": "Acceso denegado",
+      "conversation.error.unauthorized": "Non autorizado",
+      "conversation.error.clearFailed": "Non se puido borrar a conversa",
+      "conversation.error.idRequired": "conversationId é obrigatorio cando o proxecto ten máis dunha conversa",
+      "conversation.error.historyFailed": "Non se puido cargar o historial de conversas",
+      "conversation.error.readFailed": "Non se puido ler a conversa",
+      "conversation.error.updateFailed": "Non se puido actualizar a conversa"
+    }
+  },
+  "gu": {
+    "export": "gu",
+    "messages": {
+      "conversation.error.messageRequired": "message જરૂરી છે",
+      "conversation.error.aiNotConfigured": "AI પ્રોવાઇડર ગોઠવાયેલ નથી",
+      "conversation.error.unknownAiError": "અજ્ઞાત AI ભૂલ",
+      "conversation.error.notFound": "કોઈ વાતચીત મળી નથી",
+      "conversation.error.streamError": "AI સ્ટ્રીમિંગ ભૂલ",
+      "conversation.error.forbidden": "ઍક્સેસ નકારાઈ",
+      "conversation.error.unauthorized": "અનધિકૃત",
+      "conversation.error.clearFailed": "વાતચીત સાફ કરવામાં નિષ્ફળ થયાં",
+      "conversation.error.idRequired": "જ્યારે પ્રોજેક્ટમાં એક કરતાં વધુ વાતચીત હોય ત્યારે વાતચીત આઈડી જરૂરી છે",
+      "conversation.error.historyFailed": "વાતચીત ઇતિહાસ લોડ કરવામાં નિષ્ફળ થયાં",
+      "conversation.error.readFailed": "વાતચીત વાંચવામાં નિષ્ફળ",
+      "conversation.error.updateFailed": "વાતચીત અપડેટ કરવામાં નિષ્ફળ થયાં"
+    }
+  },
+  "ha": {
+    "export": "ha",
+    "messages": {
+      "conversation.error.messageRequired": "saƙo ya zama dole",
+      "conversation.error.aiNotConfigured": "Ba a saita mai ba da AI ba",
+      "conversation.error.unknownAiError": "Kuskuren AI da ba a sani ba",
+      "conversation.error.notFound": "Ba a sami tattaunawa ba",
+      "conversation.error.streamError": "Kuskuren yawo na AI",
+      "conversation.error.forbidden": "An hana shiga",
+      "conversation.error.unauthorized": "Ba a ba da izini ba",
+      "conversation.error.clearFailed": "An kasa share tattaunawar",
+      "conversation.error.idRequired": "Ana buƙatar conversationId idan aikin yana da tattaunawa fiye da ɗaya",
+      "conversation.error.historyFailed": "An kasa loda tarihin tattaunawa",
+      "conversation.error.readFailed": "An kasa karanta tattaunawar",
+      "conversation.error.updateFailed": "An kasa sabunta tattaunawa"
+    }
+  },
+  "he": {
+    "export": "he",
+    "messages": {
+      "conversation.error.messageRequired": "נדרשת הודעה",
+      "conversation.error.aiNotConfigured": "ספק AI לא הוגדר",
+      "conversation.error.unknownAiError": "שגיאת AI לא ידועה",
+      "conversation.error.notFound": "לא נמצאה שיחה",
+      "conversation.error.streamError": "שגיאת הזרמת AI",
+      "conversation.error.forbidden": "הגִישָׁה נִדחֲתָה",
+      "conversation.error.unauthorized": "לא מורשה",
+      "conversation.error.clearFailed": "נכשלה ניקוי השיחה",
+      "conversation.error.idRequired": "נדרש conversationId כאשר בפרויקט יש יותר משיחה אחת",
+      "conversation.error.historyFailed": "טעינת היסטוריית השיחות נכשלה",
+      "conversation.error.readFailed": "נכשלה קריאת השיחה",
+      "conversation.error.updateFailed": "עדכון השיחה נכשל"
+    }
+  },
+  "hi": {
+    "export": "hi",
+    "messages": {
+      "conversation.error.messageRequired": "message आवश्यक है",
+      "conversation.error.aiNotConfigured": "AI प्रोवाइडर कॉन्फ़िगर नहीं है",
+      "conversation.error.unknownAiError": "अज्ञात AI त्रुटि",
+      "conversation.error.notFound": "कोई वार्तालाप नहीं मिला",
+      "conversation.error.streamError": "AI स्ट्रीमिंग त्रुटि",
+      "conversation.error.forbidden": "पहुंच अस्वीकृत",
+      "conversation.error.unauthorized": "अनधिकृत",
+      "conversation.error.clearFailed": "बातचीत को स्पष्ट करने में असफल रहे",
+      "conversation.error.idRequired": "यदि प्रोजेक्ट में एक से अधिक वार्तालाप हैं तो conversationId आवश्यक है।",
+      "conversation.error.historyFailed": "वार्तालाप इतिहास लोड करने में विफल",
+      "conversation.error.readFailed": "बातचीत को समझने में विफल रहा",
+      "conversation.error.updateFailed": "वार्तालाप को अपडेट करने में विफल"
+    }
+  },
+  "hr": {
+    "export": "hr",
+    "messages": {
+      "conversation.error.messageRequired": "message je obavezan",
+      "conversation.error.aiNotConfigured": "AI pružatelj nije konfiguriran",
+      "conversation.error.unknownAiError": "Nepoznata AI pogreška",
+      "conversation.error.notFound": "Razgovor nije pronađen",
+      "conversation.error.streamError": "Pogreška AI strujanja",
+      "conversation.error.forbidden": "Pristup odbijen",
+      "conversation.error.unauthorized": "Neovlašteno",
+      "conversation.error.clearFailed": "Brisanje razgovora nije uspjelo",
+      "conversation.error.idRequired": "ID razgovora je potreban kada projekt ima više od jednog razgovora",
+      "conversation.error.historyFailed": "Nije uspjelo učitavanje povijesti razgovora",
+      "conversation.error.readFailed": "Nije moguće pročitati razgovor",
+      "conversation.error.updateFailed": "Nije uspjelo ažuriranje razgovora"
+    }
+  },
+  "hu": {
+    "export": "hu",
+    "messages": {
+      "conversation.error.messageRequired": "Üzenet megadása kötelező",
+      "conversation.error.aiNotConfigured": "AI szolgáltató nincs konfigurálva",
+      "conversation.error.unknownAiError": "Ismeretlen AI hiba",
+      "conversation.error.notFound": "Nem található beszélgetés",
+      "conversation.error.streamError": "AI streamelési hiba",
+      "conversation.error.forbidden": "Hozzáférés megtagadva",
+      "conversation.error.unauthorized": "Jogosulatlan",
+      "conversation.error.clearFailed": "Nem sikerült törölni a beszélgetést",
+      "conversation.error.idRequired": "A conversationId megadása kötelező, ha a projekt egynél több beszélgetést tartalmaz.",
+      "conversation.error.historyFailed": "Nem sikerült betölteni a beszélgetési előzményeket",
+      "conversation.error.readFailed": "Nem sikerült elolvasni a beszélgetést",
+      "conversation.error.updateFailed": "Nem sikerült frissíteni a beszélgetést"
+    }
+  },
+  "hy": {
+    "export": "hy",
+    "messages": {
+      "conversation.error.messageRequired": "haxordagirq pahanjvum e",
+      "conversation.error.aiNotConfigured": "AI provaydern kargavorvac che",
+      "conversation.error.unknownAiError": "Anhayt AI skhalmunk",
+      "conversation.error.notFound": "Zruyce chi gtnvel",
+      "conversation.error.streamError": "AI hoshqi skhalmunk",
+      "conversation.error.forbidden": "Մուտքը մերժված է",
+      "conversation.error.unauthorized": "Չարտոնված",
+      "conversation.error.clearFailed": "Չհաջողվեց մաքրել զրույցը",
+      "conversation.error.idRequired": "conversationID-ն պարտադիր է, երբ նախագիծն ունի մեկից ավելի զրույց",
+      "conversation.error.historyFailed": "Զրույցի պատմությունը չհաջողվեց բեռնել",
+      "conversation.error.readFailed": "Զրույցը չհաջողվեց կարդալ",
+      "conversation.error.updateFailed": "Չհաջողվեց թարմացնել զրույցը"
+    }
+  },
+  "id": {
+    "export": "id",
+    "messages": {
+      "conversation.error.messageRequired": "message diperlukan",
+      "conversation.error.aiNotConfigured": "AI provider belum dikonfigurasi",
+      "conversation.error.unknownAiError": "Kesalahan AI tidak diketahui",
+      "conversation.error.notFound": "Percakapan tidak ditemukan",
+      "conversation.error.streamError": "Kesalahan streaming AI",
+      "conversation.error.forbidden": "Akses ditolak",
+      "conversation.error.unauthorized": "Tidak sah",
+      "conversation.error.clearFailed": "Percakapan gagal diselesaikan",
+      "conversation.error.idRequired": "conversationId diperlukan jika proyek memiliki lebih dari satu percakapan.",
+      "conversation.error.historyFailed": "Riwayat percakapan gagal dimuat.",
+      "conversation.error.readFailed": "Gagal membaca percakapan",
+      "conversation.error.updateFailed": "Percakapan gagal diperbarui"
+    }
+  },
+  "ig": {
+    "export": "ig",
+    "messages": {
+      "conversation.error.messageRequired": "a chọrọ ozi",
+      "conversation.error.aiNotConfigured": "Ahazịghị onye na-enye AI",
+      "conversation.error.unknownAiError": "Njehie AI amaghị",
+      "conversation.error.notFound": "Ahụghị mkparịta ụka",
+      "conversation.error.streamError": "Njehie nsonye AI",
+      "conversation.error.forbidden": "Ajụrụ nnweta",
+      "conversation.error.unauthorized": "Enweghị ikike",
+      "conversation.error.clearFailed": "Enweghị ike ihichapụ mkparịta ụka ahụ",
+      "conversation.error.idRequired": "A chọrọ conversationId mgbe ọrụ ahụ nwere ihe karịrị otu mkparịta ụka",
+      "conversation.error.historyFailed": "Ịbugo akụkọ mkparịta ụka agaghị arụ ọrụ",
+      "conversation.error.readFailed": "Agaghị agụ mkparịta ụka ahụ",
+      "conversation.error.updateFailed": "Emeliteghị mkparịta ụka ahụ nke ọma"
+    }
+  },
+  "is": {
+    "export": "is",
+    "messages": {
+      "conversation.error.messageRequired": "skilaboð eru nauðsynleg",
+      "conversation.error.aiNotConfigured": "AI-þjónustuaðili ekki stilltur",
+      "conversation.error.unknownAiError": "Óþekkt AI-villa",
+      "conversation.error.notFound": "Engin samtal fannst",
+      "conversation.error.streamError": "AI-straumsvilla",
+      "conversation.error.forbidden": "Aðgangur hafnaður",
+      "conversation.error.unauthorized": "Óheimilt",
+      "conversation.error.clearFailed": "Mistókst að hreinsa samtalið",
+      "conversation.error.idRequired": "conversationId er krafist þegar verkefnið inniheldur fleiri en eitt samtal",
+      "conversation.error.historyFailed": "Mistókst að hlaða samtalssögu",
+      "conversation.error.readFailed": "Mistókst að lesa samtalið",
+      "conversation.error.updateFailed": "Mistókst að uppfæra samtalið"
+    }
+  },
+  "it": {
+    "export": "it",
+    "messages": {
+      "conversation.error.messageRequired": "Il messaggio è obbligatorio",
+      "conversation.error.aiNotConfigured": "Provider IA non configurato",
+      "conversation.error.unknownAiError": "Errore IA sconosciuto",
+      "conversation.error.notFound": "Nessuna conversazione trovata",
+      "conversation.error.streamError": "Errore di streaming IA",
+      "conversation.error.forbidden": "Accesso negato",
+      "conversation.error.unauthorized": "Non autorizzato",
+      "conversation.error.clearFailed": "Impossibile cancellare la conversazione",
+      "conversation.error.idRequired": "conversationId è obbligatorio quando il progetto ha più di una conversazione",
+      "conversation.error.historyFailed": "Impossibile caricare la cronologia della conversazione",
+      "conversation.error.readFailed": "Impossibile leggere la conversazione",
+      "conversation.error.updateFailed": "Impossibile aggiornare la conversazione"
+    }
+  },
+  "ja": {
+    "export": "ja",
+    "messages": {
+      "conversation.error.messageRequired": "messageは必須です",
+      "conversation.error.aiNotConfigured": "AIプロバイダーが設定されていません",
+      "conversation.error.unknownAiError": "不明なAIエラー",
+      "conversation.error.notFound": "会話が見つかりません",
+      "conversation.error.streamError": "AIストリーミングエラー",
+      "conversation.error.forbidden": "アクセスが拒否されました",
+      "conversation.error.unauthorized": "許可されていない",
+      "conversation.error.clearFailed": "会話をクリアできませんでした",
+      "conversation.error.idRequired": "プロジェクトに複数の会話がある場合、conversationId は必須です。",
+      "conversation.error.historyFailed": "会話履歴の読み込みに失敗しました",
+      "conversation.error.readFailed": "会話の読み取りに失敗しました",
+      "conversation.error.updateFailed": "会話の更新に失敗しました"
+    }
+  },
+  "ka": {
+    "export": "ka",
+    "messages": {
+      "conversation.error.messageRequired": "Shektyoba sachiroa",
+      "conversation.error.aiNotConfigured": "AI provaideri ar aris konphiguratsirebulia",
+      "conversation.error.unknownAiError": "Uchnobi AI shetsdoma",
+      "conversation.error.notFound": "Saubare ver moidzebna",
+      "conversation.error.streamError": "AI nakadis shetsdoma",
+      "conversation.error.forbidden": "წვდომა უარყოფილია",
+      "conversation.error.unauthorized": "არაავტორიზებული",
+      "conversation.error.clearFailed": "საუბრის გასუფთავება ვერ მოხერხდა",
+      "conversation.error.idRequired": "conversationId საჭიროა, როდესაც პროექტს ერთზე მეტი საუბარი აქვს",
+      "conversation.error.historyFailed": "საუბრის ისტორიის ჩატვირთვა ვერ მოხერხდა",
+      "conversation.error.readFailed": "საუბრის წაკითხვა ვერ მოხერხდა",
+      "conversation.error.updateFailed": "საუბრის განახლება ვერ მოხერხდა"
+    }
+  },
+  "kk": {
+    "export": "kk",
+    "messages": {
+      "conversation.error.messageRequired": "хабарлама қажет",
+      "conversation.error.aiNotConfigured": "AI провайдері конфигурацияланбаған",
+      "conversation.error.unknownAiError": "Белгісіз AI қатесі",
+      "conversation.error.notFound": "Әңгіме табылмады",
+      "conversation.error.streamError": "AI ағын қатесі",
+      "conversation.error.forbidden": "Рұқсат жоқ",
+      "conversation.error.unauthorized": "Рұқсат етілмеген",
+      "conversation.error.clearFailed": "Әңгіме тазаланбады",
+      "conversation.error.idRequired": "Жобада бірнеше әңгіме болған кезде conversationId қажет",
+      "conversation.error.historyFailed": "Әңгіме тарихы жүктелмеді",
+      "conversation.error.readFailed": "Әңгіме оқылмады",
+      "conversation.error.updateFailed": "Әңгіме жаңартылмады"
+    }
+  },
+  "km": {
+    "export": "km",
+    "messages": {
+      "conversation.error.messageRequired": "ត្រូវការ message",
+      "conversation.error.aiNotConfigured": "AI provider មិនត្រូវបានកំណត់រចនាសម្ព័ន្ធ",
+      "conversation.error.unknownAiError": "កំហុស AI មិនស្គាល់",
+      "conversation.error.notFound": "រកមិនឃើញការសន្ទនា",
+      "conversation.error.streamError": "កំហុសក្នុងការ streaming AI",
+      "conversation.error.forbidden": "ការចូលប្រើប្រាស់ត្រូវបានបដិសេធ",
+      "conversation.error.unauthorized": "គ្មានការអនុញ្ញាត",
+      "conversation.error.clearFailed": "មិនអាចសម្អាតការសន្ទនាបានទេ",
+      "conversation.error.idRequired": "តម្រូវឲ្យមាន conversationId នៅពេលដែលគម្រោងមាន conversation ច្រើនជាងមួយ",
+      "conversation.error.historyFailed": "មិនអាចផ្ទុកប្រវត្តិសន្ទនាបានទេ",
+      "conversation.error.readFailed": "មិនអាចអានការសន្ទនាបានទេ",
+      "conversation.error.updateFailed": "មិនអាចធ្វើបច្ចុប្បន្នភាពការសន្ទនាបានទេ"
+    }
+  },
+  "kn": {
+    "export": "kn",
+    "messages": {
+      "conversation.error.messageRequired": "message ಅಗತ್ಯ",
+      "conversation.error.aiNotConfigured": "AI ಪ್ರೊವೈಡರ್ ಕಾನ್ಫಿಗರ್ ಆಗಿಲ್ಲ",
+      "conversation.error.unknownAiError": "ಅಜ್ಞಾತ AI ದೋಷ",
+      "conversation.error.notFound": "ಯಾವುದೇ ಸಂಭಾಷಣೆ ಕಂಡುಬಂದಿಲ್ಲ",
+      "conversation.error.streamError": "AI ಸ್ಟ್ರೀಮಿಂಗ್ ದೋಷ",
+      "conversation.error.forbidden": "ಪ್ರವೇಶ ನಿರಾಕರಿಸಲಾಗಿದೆ",
+      "conversation.error.unauthorized": "ಅನಧಿಕೃತ",
+      "conversation.error.clearFailed": "ಸಂಭಾಷಣೆಯನ್ನು ತೆರವುಗೊಳಿಸಲು ವಿಫಲವಾಗಿದೆ",
+      "conversation.error.idRequired": "ಯೋಜನೆಯು ಒಂದಕ್ಕಿಂತ ಹೆಚ್ಚು ಸಂಭಾಷಣೆಗಳನ್ನು ಹೊಂದಿರುವಾಗ ಸಂಭಾಷಣೆ ಐಡಿ ಅಗತ್ಯವಿರುತ್ತದೆ.",
+      "conversation.error.historyFailed": "ಸಂವಾದ ಇತಿಹಾಸವನ್ನು ಲೋಡ್ ಮಾಡಲು ವಿಫಲವಾಗಿದೆ.",
+      "conversation.error.readFailed": "ಸಂಭಾಷಣೆಯನ್ನು ಓದಲು ವಿಫಲವಾಗಿದೆ.",
+      "conversation.error.updateFailed": "ಸಂಭಾಷಣೆಯನ್ನು ನವೀಕರಿಸಲು ವಿಫಲವಾಗಿದೆ"
+    }
+  },
+  "ko": {
+    "export": "ko",
+    "messages": {
+      "conversation.error.messageRequired": "message는 필수입니다",
+      "conversation.error.aiNotConfigured": "AI 공급자가 구성되지 않았습니다",
+      "conversation.error.unknownAiError": "알 수 없는 AI 오류",
+      "conversation.error.notFound": "대화를 찾을 수 없습니다",
+      "conversation.error.streamError": "AI 스트리밍 오류",
+      "conversation.error.forbidden": "접근 불가",
+      "conversation.error.unauthorized": "무단",
+      "conversation.error.clearFailed": "대화가 제대로 이루어지지 않았습니다.",
+      "conversation.error.idRequired": "프로젝트에 대화가 두 개 이상 있는 경우 conversationId는 필수입니다.",
+      "conversation.error.historyFailed": "대화 기록을 불러오는 데 실패했습니다.",
+      "conversation.error.readFailed": "대화를 읽지 못했습니다",
+      "conversation.error.updateFailed": "대화 업데이트에 실패했습니다."
+    }
+  },
+  "ky": {
+    "export": "ky",
+    "messages": {
+      "conversation.error.messageRequired": "билдирүү талап кылынат",
+      "conversation.error.aiNotConfigured": "AI провайдери конфигурацияланган эмес",
+      "conversation.error.unknownAiError": "Белгисиз AI катасы",
+      "conversation.error.notFound": "Сүйлөшүү табылган жок",
+      "conversation.error.streamError": "AI агым катасы",
+      "conversation.error.forbidden": "Кирүү мүмкүнчүлүгү жокко чыгарылды",
+      "conversation.error.unauthorized": "Уруксатсыз",
+      "conversation.error.clearFailed": "Маек тазаланбай калды",
+      "conversation.error.idRequired": "Долбоордо бирден ашык сүйлөшүү болгондо conversationId талап кылынат",
+      "conversation.error.historyFailed": "Маектин тарыхы жүктөлбөй калды",
+      "conversation.error.readFailed": "Маекти окуу мүмкүн болгон жок",
+      "conversation.error.updateFailed": "Маек жаңыртылбай калды"
+    }
+  },
+  "lo": {
+    "export": "lo",
+    "messages": {
+      "conversation.error.messageRequired": "ຕ້ອງການ message",
+      "conversation.error.aiNotConfigured": "AI provider ຍັງບໍ່ໄດ້ຕັ້ງຄ່າ",
+      "conversation.error.unknownAiError": "ຂໍ້ຜິດພາດ AI ບໍ່ຮູ້ສາເຫດ",
+      "conversation.error.notFound": "ບໍ່ພົບການສົນທະນາ",
+      "conversation.error.streamError": "ຂໍ້ຜິດພາດ AI streaming",
+      "conversation.error.forbidden": "ປະຕິເສດການເຂົ້າເຖິງ",
+      "conversation.error.unauthorized": "ບໍ່ໄດ້ຮັບອະນຸຍາດ",
+      "conversation.error.clearFailed": "ລຶບລ້າງການສົນທະນາບໍ່ສຳເລັດ",
+      "conversation.error.idRequired": "ຕ້ອງມີ conversationId ເມື່ອໂປຣເຈັກມີຫຼາຍກວ່າໜຶ່ງການສົນທະນາ",
+      "conversation.error.historyFailed": "ໂຫຼດປະຫວັດການສົນທະນາບໍ່ສຳເລັດ",
+      "conversation.error.readFailed": "ອ່ານການສົນທະນາບໍ່ສຳເລັດ",
+      "conversation.error.updateFailed": "ອັບເດດການສົນທະນາບໍ່ສຳເລັດ"
+    }
+  },
+  "lt": {
+    "export": "lt",
+    "messages": {
+      "conversation.error.messageRequired": "Būtina žinutė",
+      "conversation.error.aiNotConfigured": "AI teikėjas nesukonfigūruotas",
+      "conversation.error.unknownAiError": "Nežinoma AI klaida",
+      "conversation.error.notFound": "Pokalbis nerastas",
+      "conversation.error.streamError": "AI srauto klaida",
+      "conversation.error.forbidden": "Prieiga uždrausta",
+      "conversation.error.unauthorized": "Neleistinas",
+      "conversation.error.clearFailed": "Nepavyko išvalyti pokalbio",
+      "conversation.error.idRequired": "conversationId yra privalomas, kai projekte yra daugiau nei vienas pokalbis",
+      "conversation.error.historyFailed": "Nepavyko įkelti pokalbių istorijos",
+      "conversation.error.readFailed": "Nepavyko perskaityti pokalbio",
+      "conversation.error.updateFailed": "Nepavyko atnaujinti pokalbio"
+    }
+  },
+  "lv": {
+    "export": "lv",
+    "messages": {
+      "conversation.error.messageRequired": "Nepieciešams ziņojums",
+      "conversation.error.aiNotConfigured": "AI nodrošinātājs nav konfigurēts",
+      "conversation.error.unknownAiError": "Nezināma AI kļūda",
+      "conversation.error.notFound": "Saruna nav atrasta",
+      "conversation.error.streamError": "AI straumes kļūda",
+      "conversation.error.forbidden": "Piekļuve liegta",
+      "conversation.error.unauthorized": "Neautorizēts",
+      "conversation.error.clearFailed": "Neizdevās notīrīt sarunu",
+      "conversation.error.idRequired": "conversationId ir obligāts, ja projektā ir vairāk nekā viena saruna.",
+      "conversation.error.historyFailed": "Neizdevās ielādēt sarunu vēsturi.",
+      "conversation.error.readFailed": "Neizdevās izlasīt sarunu",
+      "conversation.error.updateFailed": "Neizdevās atjaunināt sarunu"
+    }
+  },
+  "mk": {
+    "export": "mk",
+    "messages": {
+      "conversation.error.messageRequired": "message е задолжително",
+      "conversation.error.aiNotConfigured": "AI провајдерот не е конфигуриран",
+      "conversation.error.unknownAiError": "Непозната AI грешка",
+      "conversation.error.notFound": "Не е пронајден разговор",
+      "conversation.error.streamError": "Грешка при AI стриминг",
+      "conversation.error.forbidden": "Пристапот е одбиен",
+      "conversation.error.unauthorized": "Неовластено",
+      "conversation.error.clearFailed": "Неуспешно чистење на разговорот",
+      "conversation.error.idRequired": "conversationId е потребен кога проектот има повеќе од еден разговор",
+      "conversation.error.historyFailed": "Неуспешно вчитување на историјата на разговорот",
+      "conversation.error.readFailed": "Не успеа да се прочита разговорот",
+      "conversation.error.updateFailed": "Неуспешно ажурирање на разговорот"
+    }
+  },
+  "ml": {
+    "export": "ml",
+    "messages": {
+      "conversation.error.messageRequired": "message ആവശ്യമാണ്",
+      "conversation.error.aiNotConfigured": "AI പ്രൊവൈഡർ കോൺഫിഗർ ചെയ്തിട്ടില്ല",
+      "conversation.error.unknownAiError": "അജ്ഞാത AI പിശക്",
+      "conversation.error.notFound": "സംഭാഷണം കണ്ടെത്തിയില്ല",
+      "conversation.error.streamError": "AI സ്ട്രീമിംഗ് പിശക്",
+      "conversation.error.forbidden": "പ്രവേശനം തടയപ്പെട്ടു",
+      "conversation.error.unauthorized": "അംഗീകൃതമല്ലാത്തത്",
+      "conversation.error.clearFailed": "സംഭാഷണം മായ്ക്കുന്നതിൽ പരാജയപ്പെട്ടു",
+      "conversation.error.idRequired": "പ്രോജക്റ്റിൽ ഒന്നിലധികം സംഭാഷണങ്ങൾ ഉള്ളപ്പോൾ conversationId ആവശ്യമാണ്.",
+      "conversation.error.historyFailed": "സംഭാഷണ ചരിത്രം ലോഡ് ചെയ്യുന്നതിൽ പരാജയപ്പെട്ടു",
+      "conversation.error.readFailed": "സംഭാഷണം വായിക്കുന്നതിൽ പരാജയപ്പെട്ടു",
+      "conversation.error.updateFailed": "സംഭാഷണം അപ്ഡേറ്റ് ചെയ്യുന്നതിൽ പരാജയപ്പെട്ടു"
+    }
+  },
+  "mn": {
+    "export": "mn",
+    "messages": {
+      "conversation.error.messageRequired": "message шаардлагатай",
+      "conversation.error.aiNotConfigured": "AI үйлчилгээ үзүүлэгч тохируулагдаагүй",
+      "conversation.error.unknownAiError": "Тодорхойгүй AI алдаа",
+      "conversation.error.notFound": "Яриа олдсонгүй",
+      "conversation.error.streamError": "AI стриминг алдаа",
+      "conversation.error.forbidden": "Хандалт зөвшөөрөгдөөгүй",
+      "conversation.error.unauthorized": "Зөвшөөрөлгүй",
+      "conversation.error.clearFailed": "Харилцан яриаг цэвэрлэж чадсангүй",
+      "conversation.error.idRequired": "Төсөл нэгээс олон харилцан яриатай үед conversationId шаардлагатай",
+      "conversation.error.historyFailed": "Харилцан ярианы түүхийг ачаалж чадсангүй",
+      "conversation.error.readFailed": "Харилцан яриаг уншиж чадсангүй",
+      "conversation.error.updateFailed": "Харилцан яриаг шинэчилж чадсангүй"
+    }
+  },
+  "mr": {
+    "export": "mr",
+    "messages": {
+      "conversation.error.messageRequired": "message आवश्यक आहे",
+      "conversation.error.aiNotConfigured": "AI प्रोव्हायडर कॉन्फिगर केलेले नाही",
+      "conversation.error.unknownAiError": "अज्ञात AI त्रुटी",
+      "conversation.error.notFound": "कोणताही संवाद सापडला नाही",
+      "conversation.error.streamError": "AI स्ट्रीमिंग त्रुटी",
+      "conversation.error.forbidden": "प्रवेश नाकारला.",
+      "conversation.error.unauthorized": "अनधिकृत",
+      "conversation.error.clearFailed": "संभाषण साफ करण्यात अयशस्वी झाले",
+      "conversation.error.idRequired": "जेव्हा प्रोजेक्टमध्ये एकापेक्षा जास्त संभाषणे असतात तेव्हा conversationId आवश्यक असते.",
+      "conversation.error.historyFailed": "संभाषणाचा इतिहास लोड करण्यात अयशस्वी झाले.",
+      "conversation.error.readFailed": "संभाषण वाचण्यात अयशस्वी झाले",
+      "conversation.error.updateFailed": "संभाषण अद्ययावत करण्यात अयशस्वी झाले."
+    }
+  },
+  "ms": {
+    "export": "ms",
+    "messages": {
+      "conversation.error.messageRequired": "message diperlukan",
+      "conversation.error.aiNotConfigured": "AI provider tidak dikonfigurasi",
+      "conversation.error.unknownAiError": "Ralat AI tidak diketahui",
+      "conversation.error.notFound": "Tiada perbualan dijumpai",
+      "conversation.error.streamError": "Ralat streaming AI",
+      "conversation.error.forbidden": "Akses ditolak",
+      "conversation.error.unauthorized": "Tidak dibenarkan",
+      "conversation.error.clearFailed": "Gagal mengosongkan perbualan",
+      "conversation.error.idRequired": "conversationId diperlukan apabila projek mempunyai lebih daripada satu perbualan",
+      "conversation.error.historyFailed": "Gagal memuatkan sejarah perbualan",
+      "conversation.error.readFailed": "Gagal membaca perbualan",
+      "conversation.error.updateFailed": "Gagal mengemas kini perbualan"
+    }
+  },
+  "mt": {
+    "export": "mt",
+    "messages": {
+      "conversation.error.messageRequired": "messaGG mehtieg",
+      "conversation.error.aiNotConfigured": "Provajder AI mhux konfigurat",
+      "conversation.error.unknownAiError": "Zball AI mhux maghruf",
+      "conversation.error.notFound": "Ebda konversazzjoni ma nstabet",
+      "conversation.error.streamError": "Zball tal-istreaming AI",
+      "conversation.error.forbidden": "Aċċess miċħud",
+      "conversation.error.unauthorized": "Mhux awtorizzat",
+      "conversation.error.clearFailed": "Ma rnexxiliex innaddaf il-konverżazzjoni",
+      "conversation.error.idRequired": "conversationId hija meħtieġa meta l-proġett ikollu aktar minn konverżazzjoni waħda",
+      "conversation.error.historyFailed": "Ma rnexxiex ittella' l-istorja tal-konversazzjoni",
+      "conversation.error.readFailed": "Ma rnexxiliex naqra l-konverżazzjoni",
+      "conversation.error.updateFailed": "Ma rnexxiex naġġorna l-konverżazzjoni"
+    }
+  },
+  "my": {
+    "export": "my",
+    "messages": {
+      "conversation.error.messageRequired": "message လိုအပ်ပါသည်",
+      "conversation.error.aiNotConfigured": "AI provider ပြင်ဆင်မထားပါ",
+      "conversation.error.unknownAiError": "မသိသော AI အမှား",
+      "conversation.error.notFound": "စကားဝိုင်း ရှာမတွေ့ပါ",
+      "conversation.error.streamError": "AI streaming အမှား",
+      "conversation.error.forbidden": "ဝင်ရောက်ချိတ်ဆက်ရန်ငြင်းဆိုခြင်း",
+      "conversation.error.unauthorized": "ခွင့်ပြုချက်မရှိသော",
+      "conversation.error.clearFailed": "စကားဝိုင်းကို ရှင်းလင်း၍မရပါ",
+      "conversation.error.idRequired": "ပရောဂျက်တွင် စကားပြောဆိုမှု တစ်ခုထက်ပိုပါက conversationId လိုအပ်သည်",
+      "conversation.error.historyFailed": "စကားဝိုင်းမှတ်တမ်းကို တင်၍မရပါ",
+      "conversation.error.readFailed": "စကားဝိုင်းကို ဖတ်၍မရပါ",
+      "conversation.error.updateFailed": "စကားဝိုင်းကို အပ်ဒိတ်လုပ်၍မရပါ"
+    }
+  },
+  "nb": {
+    "export": "nb",
+    "messages": {
+      "conversation.error.messageRequired": "melding er påkrevd",
+      "conversation.error.aiNotConfigured": "AI-leverandør ikke konfigurert",
+      "conversation.error.unknownAiError": "Ukjent AI-feil",
+      "conversation.error.notFound": "Ingen samtale funnet",
+      "conversation.error.streamError": "AI-strømmingsfeil",
+      "conversation.error.forbidden": "Tilgang nektet",
+      "conversation.error.unauthorized": "Uautorisert",
+      "conversation.error.clearFailed": "Kunne ikke slette samtalen",
+      "conversation.error.idRequired": "samtale-ID kreves når prosjektet har mer enn én samtale",
+      "conversation.error.historyFailed": "Kunne ikke laste inn samtaleloggen",
+      "conversation.error.readFailed": "Kunne ikke lese samtalen",
+      "conversation.error.updateFailed": "Kunne ikke oppdatere samtalen"
+    }
+  },
+  "ne": {
+    "export": "ne",
+    "messages": {
+      "conversation.error.messageRequired": "message आवश्यक छ",
+      "conversation.error.aiNotConfigured": "AI प्रोभाइडर कन्फिगर गरिएको छैन",
+      "conversation.error.unknownAiError": "अज्ञात AI त्रुटि",
+      "conversation.error.notFound": "कुनै कुराकानी फेला परेन",
+      "conversation.error.streamError": "AI स्ट्रिमिङ त्रुटि",
+      "conversation.error.forbidden": "पहुँच अस्वीकार गरियो",
+      "conversation.error.unauthorized": "अनधिकृत",
+      "conversation.error.clearFailed": "कुराकानी खाली गर्न असफल भयो",
+      "conversation.error.idRequired": "परियोजनामा एकभन्दा बढी कुराकानी हुँदा कुराकानी आईडी आवश्यक पर्दछ।",
+      "conversation.error.historyFailed": "कुराकानीको इतिहास लोड गर्न असफल भयो",
+      "conversation.error.readFailed": "कुराकानी पढ्न सकिएन",
+      "conversation.error.updateFailed": "कुराकानी अद्यावधिक गर्न असफल भयो"
+    }
+  },
+  "nl": {
+    "export": "nl",
+    "messages": {
+      "conversation.error.messageRequired": "bericht is vereist",
+      "conversation.error.aiNotConfigured": "AI-provider niet geconfigureerd",
+      "conversation.error.unknownAiError": "Onbekende AI-fout",
+      "conversation.error.notFound": "Geen gesprek gevonden",
+      "conversation.error.streamError": "AI-streamingfout",
+      "conversation.error.forbidden": "Toegang geweigerd",
+      "conversation.error.unauthorized": "Niet geautoriseerd",
+      "conversation.error.clearFailed": "Het gesprek is niet gelukt",
+      "conversation.error.idRequired": "conversationId is vereist wanneer het project meer dan één gesprek bevat.",
+      "conversation.error.historyFailed": "Het laden van de gespreksgeschiedenis is mislukt.",
+      "conversation.error.readFailed": "Ik heb het gesprek niet kunnen lezen.",
+      "conversation.error.updateFailed": "Het bijwerken van het gesprek is mislukt."
+    }
+  },
+  "pa": {
+    "export": "pa",
+    "messages": {
+      "conversation.error.messageRequired": "message ਲੋੜੀਂਦਾ ਹੈ",
+      "conversation.error.aiNotConfigured": "AI ਪ੍ਰੋਵਾਈਡਰ ਕੌਂਫਿਗਰ ਨਹੀਂ ਹੈ",
+      "conversation.error.unknownAiError": "ਅਣਜਾਣ AI ਗਲਤੀ",
+      "conversation.error.notFound": "ਕੋਈ ਗੱਲਬਾਤ ਨਹੀਂ ਮਿਲੀ",
+      "conversation.error.streamError": "AI ਸਟ੍ਰੀਮਿੰਗ ਗਲਤੀ",
+      "conversation.error.forbidden": "ਐਕਸੇਸ ਡਿਨਾਇਡ",
+      "conversation.error.unauthorized": "ਅਣਅਧਿਕਾਰਤ",
+      "conversation.error.clearFailed": "ਗੱਲਬਾਤ ਕਲੀਅਰ ਕਰਨ ਵਿੱਚ ਅਸਫਲ",
+      "conversation.error.idRequired": "ਜਦੋਂ ਪ੍ਰੋਜੈਕਟ ਵਿੱਚ ਇੱਕ ਤੋਂ ਵੱਧ ਗੱਲਬਾਤ ਹੁੰਦੀ ਹੈ ਤਾਂ ਗੱਲਬਾਤ ਆਈਡੀ ਦੀ ਲੋੜ ਹੁੰਦੀ ਹੈ",
+      "conversation.error.historyFailed": "ਗੱਲਬਾਤ ਇਤਿਹਾਸ ਲੋਡ ਕਰਨ ਵਿੱਚ ਅਸਫਲ",
+      "conversation.error.readFailed": "ਗੱਲਬਾਤ ਪੜ੍ਹਨ ਵਿੱਚ ਅਸਫਲ",
+      "conversation.error.updateFailed": "ਗੱਲਬਾਤ ਨੂੰ ਅੱਪਡੇਟ ਕਰਨ ਵਿੱਚ ਅਸਫਲ ਰਿਹਾ"
+    }
+  },
+  "pl": {
+    "export": "pl",
+    "messages": {
+      "conversation.error.messageRequired": "message jest wymagane",
+      "conversation.error.aiNotConfigured": "Dostawca AI nie jest skonfigurowany",
+      "conversation.error.unknownAiError": "Nieznany błąd AI",
+      "conversation.error.notFound": "Nie znaleziono konwersacji",
+      "conversation.error.streamError": "Błąd strumieniowania AI",
+      "conversation.error.forbidden": "Odmowa dostępu",
+      "conversation.error.unauthorized": "Nieautoryzowane",
+      "conversation.error.clearFailed": "Nie udało się wyczyścić konwersacji",
+      "conversation.error.idRequired": "conversationId jest wymagany, gdy projekt zawiera więcej niż jedną konwersację",
+      "conversation.error.historyFailed": "Nie udało się załadować historii konwersacji",
+      "conversation.error.readFailed": "Nie udało się odczytać konwersacji",
+      "conversation.error.updateFailed": "Nie udało się zaktualizować konwersacji"
+    }
+  },
+  "pt": {
+    "export": "pt",
+    "messages": {
+      "conversation.error.messageRequired": "A mensagem é obrigatória",
+      "conversation.error.aiNotConfigured": "Fornecedor de IA não configurado",
+      "conversation.error.unknownAiError": "Erro de IA desconhecido",
+      "conversation.error.notFound": "Nenhuma conversa encontrada",
+      "conversation.error.streamError": "Erro de transmissão de IA",
+      "conversation.error.forbidden": "Acesso negado",
+      "conversation.error.unauthorized": "Não autorizado",
+      "conversation.error.clearFailed": "Falha ao encerrar a conversa",
+      "conversation.error.idRequired": "O conversationId é obrigatório quando o projeto tem mais de uma conversa.",
+      "conversation.error.historyFailed": "Não foi possível carregar o histórico da conversa.",
+      "conversation.error.readFailed": "Não conseguiu ler a conversa.",
+      "conversation.error.updateFailed": "Falha ao atualizar a conversa"
+    }
+  },
+  "ro": {
+    "export": "ro",
+    "messages": {
+      "conversation.error.messageRequired": "Mesajul este obligatoriu",
+      "conversation.error.aiNotConfigured": "Furnizorul de IA nu este configurat",
+      "conversation.error.unknownAiError": "Eroare IA necunoscută",
+      "conversation.error.notFound": "Nicio conversație găsită",
+      "conversation.error.streamError": "Eroare de transmisie IA",
+      "conversation.error.forbidden": "Acces interzis",
+      "conversation.error.unauthorized": "Neautorizat",
+      "conversation.error.clearFailed": "Conversația nu a putut fi ștersă",
+      "conversation.error.idRequired": "conversationId este obligatoriu atunci când proiectul are mai mult de o conversație",
+      "conversation.error.historyFailed": "Istoricul conversațiilor nu a putut fi încărcat.",
+      "conversation.error.readFailed": "Conversația nu a putut fi citită",
+      "conversation.error.updateFailed": "Conversația nu a putut fi actualizată"
+    }
+  },
+  "ru": {
+    "export": "ru",
+    "messages": {
+      "conversation.error.messageRequired": "message обязательно",
+      "conversation.error.aiNotConfigured": "AI-провайдер не настроен",
+      "conversation.error.unknownAiError": "Неизвестная ошибка AI",
+      "conversation.error.notFound": "Разговор не найден",
+      "conversation.error.streamError": "Ошибка потоковой передачи AI",
+      "conversation.error.forbidden": "Доступ запрещен",
+      "conversation.error.unauthorized": "Несанкционированный доступ",
+      "conversation.error.clearFailed": "Не удалось разрешить разговор",
+      "conversation.error.idRequired": "Идентификатор беседы (conversationId) обязателен, если в проекте содержится более одной беседы.",
+      "conversation.error.historyFailed": "Не удалось загрузить историю переписки.",
+      "conversation.error.readFailed": "Не смог понять ход разговора",
+      "conversation.error.updateFailed": "Не удалось обновить беседу"
+    }
+  },
+  "si": {
+    "export": "si",
+    "messages": {
+      "conversation.error.messageRequired": "message අවශ්‍යයි",
+      "conversation.error.aiNotConfigured": "AI සපයන්නා වින්‍යාස කර නැත",
+      "conversation.error.unknownAiError": "නොදන්නා AI දෝෂයක්",
+      "conversation.error.notFound": "සංවාදයක් හමු නොවීය",
+      "conversation.error.streamError": "AI ප්‍රවාහ දෝෂයක්",
+      "conversation.error.forbidden": "ප්රවේශය ප්රතික්ෂේප විණි",
+      "conversation.error.unauthorized": "අනවසර",
+      "conversation.error.clearFailed": "සංවාදය හිස් කිරීමට අසමත් විය.",
+      "conversation.error.idRequired": "ව්‍යාපෘතියේ සංවාද එකකට වඩා ඇති විට conversationId අවශ්‍ය වේ.",
+      "conversation.error.historyFailed": "සංවාද ඉතිහාසය පූරණය කිරීමට අසමත් විය.",
+      "conversation.error.readFailed": "සංවාදය කියවීමට අසමත් විය.",
+      "conversation.error.updateFailed": "සංවාදය යාවත්කාලීන කිරීමට අසමත් විය."
+    }
+  },
+  "sk": {
+    "export": "sk",
+    "messages": {
+      "conversation.error.messageRequired": "message je povinný",
+      "conversation.error.aiNotConfigured": "AI poskytovateľ nie je nakonfigurovaný",
+      "conversation.error.unknownAiError": "Neznáma AI chyba",
+      "conversation.error.notFound": "Konverzácia nenájdená",
+      "conversation.error.streamError": "Chyba AI streamovania",
+      "conversation.error.forbidden": "Prístup zamietnutý",
+      "conversation.error.unauthorized": "Neoprávnené",
+      "conversation.error.clearFailed": "Nepodarilo sa vymazať konverzáciu",
+      "conversation.error.idRequired": "conversationId je povinný, ak má projekt viac ako jednu konverzáciu.",
+      "conversation.error.historyFailed": "Nepodarilo sa načítať históriu konverzácie",
+      "conversation.error.readFailed": "Nepodarilo sa prečítať konverzáciu",
+      "conversation.error.updateFailed": "Nepodarilo sa aktualizovať konverzáciu"
+    }
+  },
+  "sl": {
+    "export": "sl",
+    "messages": {
+      "conversation.error.messageRequired": "message je obvezen",
+      "conversation.error.aiNotConfigured": "AI ponudnik ni konfiguriran",
+      "conversation.error.unknownAiError": "Neznana AI napaka",
+      "conversation.error.notFound": "Pogovor ni najden",
+      "conversation.error.streamError": "Napaka pretakanja AI",
+      "conversation.error.forbidden": "Dostop zavrnjen",
+      "conversation.error.unauthorized": "Nepooblaščeno",
+      "conversation.error.clearFailed": "Pogovora ni bilo mogoče izbrisati",
+      "conversation.error.idRequired": "conversationId je potreben, če ima projekt več kot en pogovor.",
+      "conversation.error.historyFailed": "Zgodovine pogovorov ni bilo mogoče naložiti",
+      "conversation.error.readFailed": "Pogovora ni bilo mogoče prebrati",
+      "conversation.error.updateFailed": "Posodabljanje pogovora ni uspelo"
+    }
+  },
+  "sq": {
+    "export": "sq",
+    "messages": {
+      "conversation.error.messageRequired": "Kerkohet mesazhi",
+      "conversation.error.aiNotConfigured": "Ofruesi AI nuk eshte konfiguruar",
+      "conversation.error.unknownAiError": "Gabim i panjohur AI",
+      "conversation.error.notFound": "Nuk u gjet bisede",
+      "conversation.error.streamError": "Gabim i transmetimit AI",
+      "conversation.error.forbidden": "Qasja u refuzua",
+      "conversation.error.unauthorized": "I paautorizuar",
+      "conversation.error.clearFailed": "Dështoi në pastrimin e bisedës",
+      "conversation.error.idRequired": "conversationId kërkohet kur projekti ka më shumë se një bisedë",
+      "conversation.error.historyFailed": "Ngarkimi i historikut të bisedës dështoi",
+      "conversation.error.readFailed": "Leximi i bisedës dështoi",
+      "conversation.error.updateFailed": "Dështoi në përditësimin e bisedës"
+    }
+  },
+  "sr": {
+    "export": "sr",
+    "messages": {
+      "conversation.error.messageRequired": "message је обавезан",
+      "conversation.error.aiNotConfigured": "AI провајдер није конфигурисан",
+      "conversation.error.unknownAiError": "Непозната AI грешка",
+      "conversation.error.notFound": "Разговор није пронађен",
+      "conversation.error.streamError": "Грешка AI стримовања",
+      "conversation.error.forbidden": "Приступ одбијен",
+      "conversation.error.unauthorized": "Неовлашћено",
+      "conversation.error.clearFailed": "Брисање разговора није успело",
+      "conversation.error.idRequired": "ИД разговора је потребан када пројекат има више од једног разговора",
+      "conversation.error.historyFailed": "Учитавање историје разговора није успело",
+      "conversation.error.readFailed": "Читање разговора није успело",
+      "conversation.error.updateFailed": "Ажурирање разговора није успело"
+    }
+  },
+  "sv": {
+    "export": "sv",
+    "messages": {
+      "conversation.error.messageRequired": "meddelande krävs",
+      "conversation.error.aiNotConfigured": "AI-leverantör inte konfigurerad",
+      "conversation.error.unknownAiError": "Okänt AI-fel",
+      "conversation.error.notFound": "Ingen konversation hittad",
+      "conversation.error.streamError": "AI-strömningsfel",
+      "conversation.error.forbidden": "Åtkomst nekad",
+      "conversation.error.unauthorized": "Obehörig",
+      "conversation.error.clearFailed": "Det gick inte att rensa konversationen",
+      "conversation.error.idRequired": "conversationId krävs när projektet har mer än en konversation",
+      "conversation.error.historyFailed": "Det gick inte att läsa in konversationshistoriken",
+      "conversation.error.readFailed": "Kunde inte läsa konversationen",
+      "conversation.error.updateFailed": "Det gick inte att uppdatera konversationen"
+    }
+  },
+  "sw": {
+    "export": "sw",
+    "messages": {
+      "conversation.error.messageRequired": "Ujumbe unahitajika",
+      "conversation.error.aiNotConfigured": "Mtoa huduma wa AI haujasanidiwa",
+      "conversation.error.unknownAiError": "Hitilafu ya AI isiyojulikana",
+      "conversation.error.notFound": "Hakuna mazungumzo yaliyopatikana",
+      "conversation.error.streamError": "Hitilafu ya utiririshaji wa AI",
+      "conversation.error.forbidden": "Ufikiaji umekataliwa",
+      "conversation.error.unauthorized": "Hairuhusiwi",
+      "conversation.error.clearFailed": "Imeshindwa kufuta mazungumzo",
+      "conversation.error.idRequired": "Kitambulisho cha mazungumzo kinahitajika wakati mradi una mazungumzo zaidi ya moja",
+      "conversation.error.historyFailed": "Imeshindwa kupakia historia ya mazungumzo",
+      "conversation.error.readFailed": "Imeshindwa kusoma mazungumzo",
+      "conversation.error.updateFailed": "Imeshindwa kusasisha mazungumzo"
+    }
+  },
+  "ta": {
+    "export": "ta",
+    "messages": {
+      "conversation.error.messageRequired": "message தேவை",
+      "conversation.error.aiNotConfigured": "AI வழங்குநர் கட்டமைக்கப்படவில்லை",
+      "conversation.error.unknownAiError": "தெரியாத AI பிழை",
+      "conversation.error.notFound": "உரையாடல் கிடைக்கவில்லை",
+      "conversation.error.streamError": "AI ஸ்ட்ரீமிங் பிழை",
+      "conversation.error.forbidden": "அணுகல் மறுக்கப்பட்டது",
+      "conversation.error.unauthorized": "அங்கீகரிக்கப்படாத",
+      "conversation.error.clearFailed": "உரையாடலைத் தெளிவுபடுத்தத் தவறியது",
+      "conversation.error.idRequired": "திட்டத்தில் ஒன்றுக்கு மேற்பட்ட உரையாடல்கள் இருக்கும்போது conversationId தேவைப்படுகிறது.",
+      "conversation.error.historyFailed": "உரையாடல் வரலாற்றை ஏற்ற முடியவில்லை",
+      "conversation.error.readFailed": "உரையாடலைப் படிக்கத் தவறிவிட்டது",
+      "conversation.error.updateFailed": "உரையாடலைப் புதுப்பிக்க முடியவில்லை"
+    }
+  },
+  "te": {
+    "export": "te",
+    "messages": {
+      "conversation.error.messageRequired": "message అవసరం",
+      "conversation.error.aiNotConfigured": "AI ప్రొవైడర్ కాన్ఫిగర్ చేయబడలేదు",
+      "conversation.error.unknownAiError": "తెలియని AI లోపం",
+      "conversation.error.notFound": "సంభాషణ కనుగొనబడలేదు",
+      "conversation.error.streamError": "AI స్ట్రీమింగ్ లోపం",
+      "conversation.error.forbidden": "ప్రవేశం నిరాకరించబడింది",
+      "conversation.error.unauthorized": "అనధికారిక",
+      "conversation.error.clearFailed": "సంభాషణను క్లియర్ చేయడంలో విఫలమయ్యారు",
+      "conversation.error.idRequired": "ప్రాజెక్ట్‌లో ఒకటి కంటే ఎక్కువ సంభాషణలు ఉన్నప్పుడు conversationId అవసరం అవుతుంది.",
+      "conversation.error.historyFailed": "సంభాషణ చరిత్రను లోడ్ చేయడంలో విఫలమైంది",
+      "conversation.error.readFailed": "సంభాషణను చదవడంలో విఫలమయ్యారు",
+      "conversation.error.updateFailed": "సంభాషణను అప్‌డేట్ చేయడంలో విఫలమయ్యారు"
+    }
+  },
+  "th": {
+    "export": "th",
+    "messages": {
+      "conversation.error.messageRequired": "ต้องระบุ message",
+      "conversation.error.aiNotConfigured": "ยังไม่ได้กำหนดค่า AI provider",
+      "conversation.error.unknownAiError": "ข้อผิดพลาด AI ที่ไม่ทราบสาเหตุ",
+      "conversation.error.notFound": "ไม่พบการสนทนา",
+      "conversation.error.streamError": "ข้อผิดพลาด AI streaming",
+      "conversation.error.forbidden": "การเข้าถึงถูกปฏิเสธ",
+      "conversation.error.unauthorized": "ไม่ได้รับอนุญาต",
+      "conversation.error.clearFailed": "ไม่สามารถเคลียร์บทสนทนาได้",
+      "conversation.error.idRequired": "จำเป็นต้องระบุ conversationId เมื่อโปรเจกต์มีการสนทนามากกว่าหนึ่งรายการ",
+      "conversation.error.historyFailed": "ไม่สามารถโหลดประวัติการสนทนาได้",
+      "conversation.error.readFailed": "อ่านบทสนทนาไม่เข้าใจ",
+      "conversation.error.updateFailed": "ไม่สามารถอัปเดตบทสนทนาได้"
+    }
+  },
+  "tr": {
+    "export": "tr",
+    "messages": {
+      "conversation.error.messageRequired": "mesaj gereklidir",
+      "conversation.error.aiNotConfigured": "AI sağlayıcısı yapılandırılmamış",
+      "conversation.error.unknownAiError": "Bilinmeyen AI hatası",
+      "conversation.error.notFound": "Konuşma bulunamadı",
+      "conversation.error.streamError": "AI akış hatası",
+      "conversation.error.forbidden": "Erişim engellendi",
+      "conversation.error.unauthorized": "Yetkisiz",
+      "conversation.error.clearFailed": "Konuşmayı sonlandırmakta başarısız olundu.",
+      "conversation.error.idRequired": "Projenin birden fazla görüşmesi olduğunda conversationId gereklidir.",
+      "conversation.error.historyFailed": "Konuşma geçmişi yüklenemedi.",
+      "conversation.error.readFailed": "Konuşmayı okuyamadım.",
+      "conversation.error.updateFailed": "Konuşma güncellenemedi."
+    }
+  },
+  "uk": {
+    "export": "uk",
+    "messages": {
+      "conversation.error.messageRequired": "message є обов'язковим",
+      "conversation.error.aiNotConfigured": "AI-провайдер не налаштований",
+      "conversation.error.unknownAiError": "Невідома помилка AI",
+      "conversation.error.notFound": "Розмову не знайдено",
+      "conversation.error.streamError": "Помилка потокової передачі AI",
+      "conversation.error.forbidden": "Доступ заборонено",
+      "conversation.error.unauthorized": "Неавторизовано",
+      "conversation.error.clearFailed": "Не вдалося очистити розмову",
+      "conversation.error.idRequired": "conversationId обов'язковий, якщо проєкт містить більше однієї розмови.",
+      "conversation.error.historyFailed": "Не вдалося завантажити історію розмов",
+      "conversation.error.readFailed": "Не вдалося прочитати розмову",
+      "conversation.error.updateFailed": "Не вдалося оновити розмову"
+    }
+  },
+  "ur": {
+    "export": "ur",
+    "messages": {
+      "conversation.error.messageRequired": "message درکار ہے",
+      "conversation.error.aiNotConfigured": "AI فراہم کنندہ کنفیگر نہیں ہے",
+      "conversation.error.unknownAiError": "نامعلوم AI خرابی",
+      "conversation.error.notFound": "کوئی گفتگو نہیں ملی",
+      "conversation.error.streamError": "AI سٹریمنگ خرابی",
+      "conversation.error.forbidden": "رسائی سے انکار کر دیا گیا۔",
+      "conversation.error.unauthorized": "غیر مجاز",
+      "conversation.error.clearFailed": "گفتگو کو صاف کرنے میں ناکام",
+      "conversation.error.idRequired": "بات چیت کی آئی ڈی کی ضرورت ہوتی ہے جب پروجیکٹ میں ایک سے زیادہ بات چیت ہوتی ہے۔",
+      "conversation.error.historyFailed": "گفتگو کی سرگزشت لوڈ کرنے میں ناکام",
+      "conversation.error.readFailed": "گفتگو پڑھنے میں ناکام",
+      "conversation.error.updateFailed": "گفتگو کو اپ ڈیٹ کرنے میں ناکام"
+    }
+  },
+  "uz": {
+    "export": "uz",
+    "messages": {
+      "conversation.error.messageRequired": "xabar talab qilinadi",
+      "conversation.error.aiNotConfigured": "AI provayder sozlanmagan",
+      "conversation.error.unknownAiError": "Noma'lum AI xatoligi",
+      "conversation.error.notFound": "Suhbat topilmadi",
+      "conversation.error.streamError": "AI oqim xatoligi",
+      "conversation.error.forbidden": "Ruxsat berilmadi",
+      "conversation.error.unauthorized": "Ruxsatsiz",
+      "conversation.error.clearFailed": "Suhbatni tozalashda xatolik yuz berdi",
+      "conversation.error.idRequired": "Loyihada bir nechta suhbat bo'lsa, conversationId talab qilinadi",
+      "conversation.error.historyFailed": "Suhbat tarixini yuklashda xatolik yuz berdi",
+      "conversation.error.readFailed": "Suhbatni o'qib bo'lmadi",
+      "conversation.error.updateFailed": "Suhbat yangilanmadi"
+    }
+  },
+  "vi": {
+    "export": "vi",
+    "messages": {
+      "conversation.error.messageRequired": "Yêu cầu message",
+      "conversation.error.aiNotConfigured": "AI provider chưa được cấu hình",
+      "conversation.error.unknownAiError": "Lỗi AI không xác định",
+      "conversation.error.notFound": "Không tìm thấy cuộc hội thoại",
+      "conversation.error.streamError": "Lỗi AI streaming",
+      "conversation.error.forbidden": "Quyền truy cập bị từ chối",
+      "conversation.error.unauthorized": "Không được phép",
+      "conversation.error.clearFailed": "Không thể kết thúc cuộc trò chuyện",
+      "conversation.error.idRequired": "conversationId là bắt buộc khi dự án có nhiều hơn một cuộc hội thoại.",
+      "conversation.error.historyFailed": "Không thể tải lịch sử cuộc trò chuyện",
+      "conversation.error.readFailed": "Không hiểu được cuộc hội thoại",
+      "conversation.error.updateFailed": "Không thể cập nhật cuộc trò chuyện"
+    }
+  },
+  "yo": {
+    "export": "yo",
+    "messages": {
+      "conversation.error.messageRequired": "ifiranṣẹ nilo",
+      "conversation.error.aiNotConfigured": "A ko tunto olupese AI",
+      "conversation.error.unknownAiError": "Aṣiṣe AI ti a ko mọ",
+      "conversation.error.notFound": "Ko ri ifọrọwanilẹnuwo",
+      "conversation.error.streamError": "Aṣiṣe ṣiṣan AI",
+      "conversation.error.forbidden": "Ti kọ iraye si",
+      "conversation.error.unauthorized": "Àìní àṣẹ",
+      "conversation.error.clearFailed": "Kò ṣeé ṣe láti mú ìjíròrò kúrò",
+      "conversation.error.idRequired": "A nilo conversationId nigbati ise agbese na ba ni ju ibaraẹnisọrọ kan lọ",
+      "conversation.error.historyFailed": "Kò ṣeé ṣe láti gbé ìtàn ìjíròrò sórí ayélujára",
+      "conversation.error.readFailed": "Kò lè ka ìjíròrò náà",
+      "conversation.error.updateFailed": "Kò ṣe àtúnṣe ìjíròrò"
+    }
+  },
+  "zh": {
+    "export": "zh",
+    "messages": {
+      "conversation.error.messageRequired": "需要 message",
+      "conversation.error.aiNotConfigured": "AI 提供程序未配置",
+      "conversation.error.unknownAiError": "未知的 AI 错误",
+      "conversation.error.notFound": "未找到对话",
+      "conversation.error.streamError": "AI 流式传输错误",
+      "conversation.error.forbidden": "拒绝访问",
+      "conversation.error.unauthorized": "未经授权",
+      "conversation.error.clearFailed": "未能澄清对话",
+      "conversation.error.idRequired": "当项目包含多个对话时，需要提供 conversationId。",
+      "conversation.error.historyFailed": "对话历史记录加载失败",
+      "conversation.error.readFailed": "未能阅读对话",
+      "conversation.error.updateFailed": "对话更新失败"
+    }
+  },
+  "zh-TW": {
+    "export": "zhTW",
+    "messages": {
+      "conversation.error.messageRequired": "需要 message",
+      "conversation.error.aiNotConfigured": "AI 提供者未設定",
+      "conversation.error.unknownAiError": "未知的 AI 錯誤",
+      "conversation.error.notFound": "找不到對話",
+      "conversation.error.streamError": "AI 串流錯誤",
+      "conversation.error.forbidden": "拒絕訪問",
+      "conversation.error.unauthorized": "未經授權",
+      "conversation.error.clearFailed": "未能澄清對話",
+      "conversation.error.idRequired": "當項目包含多個對話時，需要提供 conversationId。",
+      "conversation.error.historyFailed": "對話歷史記錄載入失敗",
+      "conversation.error.readFailed": "未能閱讀對話",
+      "conversation.error.updateFailed": "對話更新失敗"
+    }
+  },
+  "zu": {
+    "export": "zu",
+    "messages": {
+      "conversation.error.messageRequired": "Umlayezo uyadingeka",
+      "conversation.error.aiNotConfigured": "Umhlinzeki we-AI awumisekanga",
+      "conversation.error.unknownAiError": "Iphutha le-AI elingaziwa",
+      "conversation.error.notFound": "Akukho ingxoxo etholakele",
+      "conversation.error.streamError": "Iphutha lokusakaza i-AI",
+      "conversation.error.forbidden": "Ukufinyelela kuvinjelwe",
+      "conversation.error.unauthorized": "Akugunyaziwe",
+      "conversation.error.clearFailed": "Yehlulekile ukusula ingxoxo",
+      "conversation.error.idRequired": "I-conversationId iyadingeka uma iphrojekthi inezingxoxo ezingaphezu kweyodwa",
+      "conversation.error.historyFailed": "Yehlulekile ukulayisha umlando wengxoxo",
+      "conversation.error.readFailed": "Yehlulekile ukufunda ingxoxo",
+      "conversation.error.updateFailed": "Yehlulekile ukubuyekeza ingxoxo"
+    }
+  }
+}
