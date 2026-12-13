@@ -43,6 +43,9 @@ env:
 
 jobs:
   elixir-parity:
+    needs: changes
+    if: ${{ github.event_name == 'schedule' || needs.changes.outputs.elixir == 'true' }}
+    timeout-minutes: 45
     env:
       MOLECULE_LIVE: '1'
       SALT_ROUNDS: '10'
@@ -130,19 +133,26 @@ jobs:
         env:
           MOLECULE_DATABASE: mysql
           MYSQL_URL: mysql://root:mysql@127.0.0.1:3306/elixir_contracts
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/workspace-reference-loader.mjs
       - name: Exercise Phoenix sessions on PostgreSQL
         run: mix test apps/molecule_core/test/slug_test.exs apps/molecule_core/test/realtime_rooms_test.exs apps/molecule_core/test/entitlements_test.exs apps/molecule_core/test/audit_test.exs apps/molecule_core/test/flags_notifications_test.exs apps/molecule_core/test/moderation_test.exs apps/molecule_core/test/leaderboard_test.exs apps/molecule_core/test/csv_test.exs apps/molecule_core/test/resource_test.exs apps/molecule_web/test/bookmark_test.exs apps/molecule_web/test/address_test.exs apps/molecule_web/test/comment_test.exs apps/molecule_web/test/reaction_test.exs apps/molecule_web/test/review_test.exs apps/molecule_web/test/tag_test.exs apps/molecule_web/test/device_test.exs apps/molecule_web/test/streak_test.exs apps/molecule_web/test/preferences_test.exs apps/molecule_web/test/notification_test.exs apps/molecule_web/test/account_test.exs apps/molecule_web/test/recovery_test.exs apps/molecule_web/test/oauth_test.exs
         env:
           MOLECULE_DATABASE: postgresql
           DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/workspace-reference-loader.mjs
       - name: Check generated data and run ExUnit with published npm contracts
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/workspace-reference-loader.mjs
         run: |
           for script in scripts/*.mjs; do
             node "$script" --check
           done
 
   java-parity:
+    needs: changes
+    if: ${{ github.event_name == 'schedule' || needs.changes.outputs.java == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
       MVNW_VERBOSE: 'true'
@@ -256,6 +266,7 @@ jobs:
       - name: Run Spotless, strict compilation and JUnit contracts against npm
         working-directory: java
         env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/workspace-reference-loader.mjs
           MOLECULE_JAVA_POSTGRES: 'true'
           MOLECULE_JAVA_SERVICES: 'true'
           REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
@@ -280,7 +291,10 @@ jobs:
         run: python3 java/scripts/parity.py --check --reports
 
   ruby-parity:
+    needs: changes
+    if: ${{ github.event_name == 'schedule' || needs.changes.outputs.ruby == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: ruby
@@ -385,6 +399,7 @@ jobs:
           curl --retry 30 --retry-all-errors --retry-delay 1 --max-time 3 -fsS http://127.0.0.1:9000/minio/health/live
       - name: Run Minitest contracts against npm and Docker
         env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/workspace-reference-loader.mjs
           MOLECULE_TEST_POSTGRESQL_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/ruby-conformance
           MOLECULE_TEST_MYSQL_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/ruby-conformance
           REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
@@ -407,6 +422,14 @@ jobs:
       rust: ${{ steps.scope.outputs.rust }}
       python: ${{ steps.scope.outputs.python }}
       go: ${{ steps.scope.outputs.go }}
+      elixir: ${{ steps.scope.outputs.elixir }}
+      java: ${{ steps.scope.outputs.java }}
+      ruby: ${{ steps.scope.outputs.ruby }}
+      csharp: ${{ steps.scope.outputs.csharp }}
+      php: ${{ steps.scope.outputs.php }}
+      swift: ${{ steps.scope.outputs.swift }}
+      flutter: ${{ steps.scope.outputs.flutter }}
+      kotlin: ${{ steps.scope.outputs.kotlin }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -1119,7 +1142,10 @@ jobs:
           detect --source=/repo --no-git --redact --verbose
 
   csharp-parity:
+    needs: changes
+    if: ${{ github.event_name == 'schedule' || needs.changes.outputs.csharp == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: csharp
@@ -1226,9 +1252,12 @@ jobs:
       - run: dotnet format --verify-no-changes
       - run: dotnet build -warnaserror
       - name: Run SQLite account contracts
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/workspace-reference-loader.mjs
         run: dotnet test --no-build --filter FullyQualifiedName~UserTests
       - name: Run all contracts with live backing services
         env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/workspace-reference-loader.mjs
           MOLECULE_LIVE_SERVICES: '1'
           MOLECULE_TEST_POSTGRES: Host=127.0.0.1;Port=${{ job.services.postgres.ports[5432] }};Database=csharp_test;Username=postgres
           MOLECULE_TEST_MYSQL: Server=127.0.0.1;Port=${{ job.services.mysql.ports[3306] }};Database=csharp_test;User ID=root
@@ -1276,7 +1305,7 @@ jobs:
     needs: changes
     if: ${{ github.event_name == 'schedule' || needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_DEV_DEBUG: '0'
@@ -3542,6 +3571,8 @@ jobs:
         run: go mod tidy -diff
 
   swift-parity:
+    needs: changes
+    if: ${{ github.event_name == 'schedule' || needs.changes.outputs.swift == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
@@ -3631,6 +3662,8 @@ jobs:
           if-no-files-found: error
 
   swift-parity-macos:
+    needs: changes
+    if: ${{ github.event_name == 'schedule' || needs.changes.outputs.swift == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
@@ -3654,6 +3687,8 @@ jobs:
           if-no-files-found: error
 
   flutter-parity:
+    needs: changes
+    if: ${{ github.event_name == 'schedule' || needs.changes.outputs.flutter == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
@@ -3788,6 +3823,8 @@ jobs:
       - run: python3 scripts/parity.py --check --browser-reports "$RUNNER_TEMP/browser-reports"
 
   kotlin-parity:
+    needs: changes
+    if: ${{ github.event_name == 'schedule' || needs.changes.outputs.kotlin == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     defaults:
@@ -3835,6 +3872,8 @@ jobs:
         run: ./gradlew -p android assembleDebug
 
   php-parity:
+    needs: changes
+    if: ${{ github.event_name == 'schedule' || needs.changes.outputs.php == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
@@ -3961,6 +4000,8 @@ jobs:
         run: |
           for script in scripts/*.mjs; do node "$script" --check; done
       - name: Execute PHPUnit with parity evidence and live backing services including MinIO
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/workspace-reference-loader.mjs
         run: |
           fixture=$(mktemp -d "$RUNNER_TEMP/php-minio.XXXXXX")
           curl --fail --silent --show-error --location --retry 3 https://github.com/minio/minio/releases/download/RELEASE.2025-09-07T16-13-09Z/minio.linux-amd64.RELEASE.2025-09-07T16-13-09Z -o "$fixture/minio"

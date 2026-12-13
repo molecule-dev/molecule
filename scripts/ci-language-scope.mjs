@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /* global console, process */
 /**
- * Determines which heavy multi-container backend contract suites (`rust`, `python`, `go`)
- * must run for the current GitHub Actions CI event.
+ * Determines which heavy multi-container backend/frontend runtime suites (`rust`, `python`, `go`,
+ * `elixir`, `java`, `ruby`, `csharp`, `php`, `swift`, `flutter`, `kotlin`) must run for the
+ * current GitHub Actions CI event.
  *
  * Fast cross-language drift checks (`python-parity`, `go-parity`, `rust-parity`) run
- * unconditionally on every push and pull request. The heavy multi-container contract jobs
- * (`python-contract`, `go-contract`, `rust-contract`) test their respective language
- * runtimes against pinned published npm packages, so on push/PR events they only need to
- * run when files affecting that language runtime or its CI workflow changed — while the
- * daily `schedule` backstop always runs all three.
+ * unconditionally on every push and pull request. The heavy multi-container and native SDK suites
+ * test their respective language runtimes against pinned published npm packages, so on push/PR
+ * events they only need to run when files affecting that language runtime or its CI workflow
+ * changed — while the daily `schedule` backstop always runs every runtime.
  *
  * Fail-closed: any missing/unreachable diff base, empty diff, non-push/PR event, or edit
  * to `.github/workflows/ci.yml` or this script sets every language output to `true`.
@@ -39,38 +39,45 @@ const LANGUAGE_PATTERNS = {
     /^scripts\/(?:download-bge-onnx|download-embeddinggemma-onnx|install-tesseract-ci|prepare-ci-ffmpeg)\.sh$/,
   ],
   go: [/^go\//, /^scripts\/(?:install-tesseract-ci|prepare-ci-ffmpeg)\.sh$/],
+  elixir: [/^elixir\//, /^scripts\/lib\/workspace-reference-loader\.mjs$/],
+  java: [/^java\//, /^scripts\/lib\/workspace-reference-loader\.mjs$/],
+  ruby: [/^ruby\//, /^scripts\/lib\/workspace-reference-loader\.mjs$/],
+  csharp: [/^csharp\//, /^scripts\/lib\/workspace-reference-loader\.mjs$/],
+  php: [/^php\//, /^scripts\/lib\/workspace-reference-loader\.mjs$/],
+  swift: [/^swift\//],
+  flutter: [/^flutter\//],
+  kotlin: [/^kotlin\//],
 }
 
+const LANGUAGES = Object.keys(LANGUAGE_PATTERNS)
+
 /**
- * Classifies which backend contract suites must run for a list of repo-relative changed paths.
+ * Classifies which heavy runtime suites must run for a list of repo-relative changed paths.
  *
  * @param changedFiles - Changed file paths relative to repo root, or `null` when unknown.
- * @returns Scope flags `{ rust, python, go }` plus a human-readable reason.
+ * @returns Scope flags for every runtime plus a human-readable reason.
  */
 export function classifyLanguageScope(changedFiles) {
   if (!Array.isArray(changedFiles) || changedFiles.length === 0) {
     return {
-      rust: true,
-      python: true,
-      go: true,
+      ...Object.fromEntries(LANGUAGES.map((lang) => [lang, true])),
       reason: 'unknown or empty changed-file set (fail-closed)',
     }
   }
   if (changedFiles.some((file) => GLOBAL_WORKFLOW_PATTERNS.some((re) => re.test(file)))) {
     return {
-      rust: true,
-      python: true,
-      go: true,
+      ...Object.fromEntries(LANGUAGES.map((lang) => [lang, true])),
       reason: 'CI workflow or language-scope script changed',
     }
   }
-  const rust = changedFiles.some((file) => LANGUAGE_PATTERNS.rust.some((re) => re.test(file)))
-  const python = changedFiles.some((file) => LANGUAGE_PATTERNS.python.some((re) => re.test(file)))
-  const go = changedFiles.some((file) => LANGUAGE_PATTERNS.go.some((re) => re.test(file)))
+  const flags = Object.fromEntries(
+    LANGUAGES.map((lang) => [
+      lang,
+      changedFiles.some((file) => LANGUAGE_PATTERNS[lang].some((re) => re.test(file))),
+    ]),
+  )
   return {
-    rust,
-    python,
-    go,
+    ...flags,
     reason: `scoped from ${changedFiles.length} changed file(s)`,
   }
 }
@@ -123,8 +130,7 @@ export function resolveChangedFiles(
 if (isMainModule(import.meta.url)) {
   const changed = resolveChangedFiles()
   const scope = classifyLanguageScope(changed)
-  console.error(
-    `ci-language-scope: rust=${scope.rust} python=${scope.python} go=${scope.go} (${scope.reason})`,
-  )
-  process.stdout.write(`rust=${scope.rust}\npython=${scope.python}\ngo=${scope.go}\n`)
+  const summary = LANGUAGES.map((lang) => `${lang}=${scope[lang]}`).join(' ')
+  console.error(`ci-language-scope: ${summary} (${scope.reason})`)
+  process.stdout.write(`${LANGUAGES.map((lang) => `${lang}=${scope[lang]}`).join('\n')}\n`)
 }

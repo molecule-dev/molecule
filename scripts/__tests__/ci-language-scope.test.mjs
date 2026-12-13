@@ -1,9 +1,29 @@
+import { readFileSync } from 'node:fs'
+import { URL } from 'node:url'
+
 import { describe, expect, it } from 'vitest'
+import { parse } from 'yaml'
 
 import { classifyLanguageScope, resolveChangedFiles } from '../ci-language-scope.mjs'
 
+const ALL_LANGUAGES = [
+  'rust',
+  'python',
+  'go',
+  'elixir',
+  'java',
+  'ruby',
+  'csharp',
+  'php',
+  'swift',
+  'flutter',
+  'kotlin',
+]
+const ALL_FALSE = Object.fromEntries(ALL_LANGUAGES.map((lang) => [lang, false]))
+const ALL_TRUE = Object.fromEntries(ALL_LANGUAGES.map((lang) => [lang, true]))
+
 describe('ci-language-scope', () => {
-  it('skips heavy Rust, Python, and Go contract jobs on TypeScript-only package edits', () => {
+  it('skips heavy runtime parity/contract jobs on TypeScript-only package edits', () => {
     expect(
       classifyLanguageScope([
         'packages/app/bonds/iap/revenuecat/src/provider.ts',
@@ -11,53 +31,83 @@ describe('ci-language-scope', () => {
         'packages/api/ci/github-actions/package.json',
         'package-lock.json',
       ]),
-    ).toMatchObject({ rust: false, python: false, go: false })
+    ).toMatchObject(ALL_FALSE)
   })
 
-  it('enables only the changed language contract job for language-specific edits', () => {
+  it('enables only the changed language job for language-specific edits', () => {
     expect(classifyLanguageScope(['rust/crates/molecule-api/src/lib.rs'])).toMatchObject({
+      ...ALL_FALSE,
       rust: true,
-      python: false,
-      go: false,
     })
     expect(classifyLanguageScope(['python/src/molecule/api/server.py'])).toMatchObject({
-      rust: false,
+      ...ALL_FALSE,
       python: true,
-      go: false,
     })
     expect(classifyLanguageScope(['go/infrastructure/defaultbonds/server.go'])).toMatchObject({
-      rust: false,
-      python: false,
+      ...ALL_FALSE,
       go: true,
+    })
+    expect(classifyLanguageScope(['elixir/apps/molecule_core/lib/bond.ex'])).toMatchObject({
+      ...ALL_FALSE,
+      elixir: true,
+    })
+    expect(classifyLanguageScope(['java/core/src/main/java/Bond.java'])).toMatchObject({
+      ...ALL_FALSE,
+      java: true,
+    })
+    expect(classifyLanguageScope(['ruby/lib/molecule/bond.rb'])).toMatchObject({
+      ...ALL_FALSE,
+      ruby: true,
+    })
+    expect(classifyLanguageScope(['csharp/Molecule.Core/Bond.cs'])).toMatchObject({
+      ...ALL_FALSE,
+      csharp: true,
+    })
+    expect(classifyLanguageScope(['php/src/Bond.php'])).toMatchObject({
+      ...ALL_FALSE,
+      php: true,
+    })
+    expect(classifyLanguageScope(['swift/Sources/MoleculeCore/Bond.swift'])).toMatchObject({
+      ...ALL_FALSE,
+      swift: true,
+    })
+    expect(classifyLanguageScope(['flutter/packages/molecule_core/lib/bond.dart'])).toMatchObject({
+      ...ALL_FALSE,
+      flutter: true,
+    })
+    expect(classifyLanguageScope(['kotlin/src/commonMain/kotlin/Bond.kt'])).toMatchObject({
+      ...ALL_FALSE,
+      kotlin: true,
     })
   })
 
-  it('enables affected language jobs when shared CI media/model helper scripts change', () => {
+  it('enables affected language jobs when shared CI media/model or reference-loader helpers change', () => {
     expect(classifyLanguageScope(['scripts/download-bge-onnx.sh'])).toMatchObject({
+      ...ALL_FALSE,
       rust: true,
       python: true,
-      go: false,
     })
     expect(classifyLanguageScope(['scripts/prepare-ci-ffmpeg.sh'])).toMatchObject({
+      ...ALL_FALSE,
       rust: true,
       python: true,
       go: true,
+    })
+    expect(classifyLanguageScope(['scripts/lib/workspace-reference-loader.mjs'])).toMatchObject({
+      ...ALL_FALSE,
+      elixir: true,
+      java: true,
+      ruby: true,
+      csharp: true,
+      php: true,
     })
   })
 
-  it('fails closed (enables all three) on ci.yml edits, empty diffs, or unknown change sets', () => {
-    expect(classifyLanguageScope(['.github/workflows/ci.yml'])).toMatchObject({
-      rust: true,
-      python: true,
-      go: true,
-    })
-    expect(classifyLanguageScope(['scripts/ci-language-scope.mjs'])).toMatchObject({
-      rust: true,
-      python: true,
-      go: true,
-    })
-    expect(classifyLanguageScope([])).toMatchObject({ rust: true, python: true, go: true })
-    expect(classifyLanguageScope(null)).toMatchObject({ rust: true, python: true, go: true })
+  it('fails closed (enables every runtime) on ci.yml edits, empty diffs, or unknown change sets', () => {
+    expect(classifyLanguageScope(['.github/workflows/ci.yml'])).toMatchObject(ALL_TRUE)
+    expect(classifyLanguageScope(['scripts/ci-language-scope.mjs'])).toMatchObject(ALL_TRUE)
+    expect(classifyLanguageScope([])).toMatchObject(ALL_TRUE)
+    expect(classifyLanguageScope(null)).toMatchObject(ALL_TRUE)
   })
 
   it('returns null (full backstop) on schedule, workflow_dispatch, new branch push, or diff errors', () => {
@@ -87,5 +137,40 @@ describe('ci-language-scope', () => {
         fakeGit,
       ),
     ).toEqual(['packages/api/core/bond/src/index.ts'])
+  })
+
+  it('gates every heavy multi-runtime job in ci.yml behind changes outputs and bounds timeouts', () => {
+    const workflow = parse(
+      readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8'),
+    )
+    for (const lang of ALL_LANGUAGES) {
+      expect(workflow.jobs.changes.outputs[lang]).toBe(`\${{ steps.scope.outputs.${lang} }}`)
+    }
+    const gatedJobs = [
+      ['python-contract', 'python'],
+      ['rust-contract', 'rust'],
+      ['go-contract', 'go'],
+      ['elixir-parity', 'elixir'],
+      ['java-parity', 'java'],
+      ['ruby-parity', 'ruby'],
+      ['csharp-parity', 'csharp'],
+      ['php-parity', 'php'],
+      ['swift-parity', 'swift'],
+      ['swift-parity-macos', 'swift'],
+      ['flutter-parity', 'flutter'],
+      ['kotlin-parity', 'kotlin'],
+    ]
+    for (const [jobName, outputName] of gatedJobs) {
+      const job = workflow.jobs[jobName]
+      expect(job.needs, `${jobName} must depend on changes`).toBe('changes')
+      expect(job.if, `${jobName} must preserve schedule backstop`).toContain(
+        "github.event_name == 'schedule'",
+      )
+      expect(job.if, `${jobName} must check changes.outputs.${outputName}`).toContain(
+        `needs.changes.outputs.${outputName} == 'true'`,
+      )
+      expect(job['timeout-minutes'], `${jobName} must set timeout-minutes`).toBeGreaterThan(0)
+    }
+    expect(workflow.jobs['rust-contract']['timeout-minutes']).toBeGreaterThanOrEqual(90)
   })
 })
