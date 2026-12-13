@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Fremdriftsringer ({{count}} ringer)",
     "progressRings.ring": "Ring {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Forfriskende…",
+    "pullToRefresh.release": "Slipp for å oppdatere",
+    "pullToRefresh.pull": "Trekk for å oppdatere"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push-varsler støttes ikke",
     "push.error.permissionNotGranted": "Varslingstillatelse ikke gitt",

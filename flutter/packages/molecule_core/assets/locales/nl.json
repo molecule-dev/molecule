@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Voortgangsringen ({{count}} ringen)",
     "progressRings.ring": "Ring {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Verfrissend…",
+    "pullToRefresh.release": "Loslaten om te vernieuwen",
+    "pullToRefresh.pull": "Trek naar beneden om te vernieuwen"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Pushmeldingen worden niet ondersteund",
     "push.error.permissionNotGranted": "Meldingstoestemming niet verleend",

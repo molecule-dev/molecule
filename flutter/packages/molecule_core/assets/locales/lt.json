@@ -2503,6 +2503,11 @@
     "progressRings.summary": "Progreso žiedai ({{count}} žiedai)",
     "progressRings.ring": "Žiedas {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Gaivus…",
+    "pullToRefresh.release": "Atleiskite, kad atnaujintumėte",
+    "pullToRefresh.pull": "Patraukite, kad atnaujintumėte"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push pranešimai nepalaikomi",
     "push.error.permissionNotGranted": "Pranešimų leidimas nesuteiktas",

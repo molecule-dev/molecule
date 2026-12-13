@@ -2503,6 +2503,11 @@
     "progressRings.summary": "Anelli di avanzamento ({{count}} anelli)",
     "progressRings.ring": "Anello {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Rinfrescante…",
+    "pullToRefresh.release": "Rilascia per ricaricare",
+    "pullToRefresh.pull": "Trascina per aggiornare"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Le notifiche push non sono supportate",
     "push.error.permissionNotGranted": "Permesso di notifica non concesso",

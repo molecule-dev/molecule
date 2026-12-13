@@ -2503,6 +2503,11 @@
     "progressRings.summary": "Progresa gredzeni ({{count}} gredzeni)",
     "progressRings.ring": "Gredzens {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Atsvaidzinoši…",
+    "pullToRefresh.release": "Atlaidiet, lai atsvaidzinātu",
+    "pullToRefresh.pull": "Pavelciet, lai atsvaidzinātu"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push paziņojumi nav atbalstīti",
     "push.error.permissionNotGranted": "Paziņojumu atļauja nav piešķirta",

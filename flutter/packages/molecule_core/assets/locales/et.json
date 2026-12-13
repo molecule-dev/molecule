@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Edenemisringid ({{count}} ringi)",
     "progressRings.ring": "Ring {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Värskendav…",
+    "pullToRefresh.release": "Värskendamiseks vabastage",
+    "pullToRefresh.pull": "Värskendamiseks tõmmake"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Tõuketeatised pole toetatud",
     "push.error.permissionNotGranted": "Teavituse luba ei antud",

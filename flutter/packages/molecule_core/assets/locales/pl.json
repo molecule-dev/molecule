@@ -2506,6 +2506,11 @@
     "progressRings.summary": "Pierścienie postępu ({{count}} pierścieni)",
     "progressRings.ring": "Pierścień {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Orzeźwiający…",
+    "pullToRefresh.release": "Zwolnij, aby odświeżyć",
+    "pullToRefresh.pull": "Pociągnij, aby odświeżyć"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Powiadomienia push nie są obsługiwane",
     "push.error.permissionNotGranted": "Nie udzielono uprawnień do powiadomień",

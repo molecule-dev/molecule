@@ -2500,6 +2500,11 @@
     "progressRings.summary": "တိုးတက်မှု ကွင်းများ ({{count}} ကွင်း)",
     "progressRings.ring": "ကွင်း {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "လန်းဆန်းစေသည်…",
+    "pullToRefresh.release": "ပြန်လည်စတင်ရန် လွှတ်ပါ",
+    "pullToRefresh.pull": "ပြန်လည်ဆန်းသစ်ရန် ဆွဲပါ"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push notification များ ပံ့ပိုးမထားပါ",
     "push.error.permissionNotGranted": "Notification ခွင့်ပြုချက် မပေးထားပါ",

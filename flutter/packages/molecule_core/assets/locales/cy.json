@@ -2512,6 +2512,11 @@
     "progressRings.summary": "Cylchoedd cynnydd ({{count}} cylch)",
     "progressRings.ring": "Cylch {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Yn adfywiol…",
+    "pullToRefresh.release": "Rhyddhewch i adnewyddu",
+    "pullToRefresh.pull": "Tynnwch i adnewyddu"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Nid yw hysbysiadau gwthio yn cael eu cefnogi",
     "push.error.permissionNotGranted": "Caniatâd hysbysiad heb ei roi",

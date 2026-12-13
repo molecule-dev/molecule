@@ -2496,6 +2496,11 @@
     "progressRings.summary": "Zoben ci gaba ({{count}} zobba)",
     "progressRings.ring": "Zobe {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Mai wartsakewa…",
+    "pullToRefresh.release": "Saki don sabuntawa",
+    "pullToRefresh.pull": "Ja don sabuntawa"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Ba a goyan bayan sanarwar turawa ba",
     "push.error.permissionNotGranted": "Ba a ba da izinin sanarwa ba",

@@ -2500,6 +2500,11 @@
     "progressRings.summary": "İrəliləyiş halqaları ({{count}} halqa)",
     "progressRings.ring": "Halqa {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Təravətləndirici…",
+    "pullToRefresh.release": "Yeniləmək üçün buraxın",
+    "pullToRefresh.pull": "Yeniləmək üçün çəkin"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push bildirişləri dəstəklənmir",
     "push.error.permissionNotGranted": "Bildiriş icazəsi verilməyib",

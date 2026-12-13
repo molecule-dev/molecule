@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Edistymisrenkaat ({{count}} rengasta)",
     "progressRings.ring": "Rengas {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Virkistävä…",
+    "pullToRefresh.release": "Vapauta päivittääksesi",
+    "pullToRefresh.pull": "Vedä päivittääksesi"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push-ilmoituksia ei tueta",
     "push.error.permissionNotGranted": "Ilmoituslupaa ei myönnetty",

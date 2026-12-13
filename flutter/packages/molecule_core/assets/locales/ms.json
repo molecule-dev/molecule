@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Cincin kemajuan ({{count}} cincin)",
     "progressRings.ring": "Cincin {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Menyegarkan…",
+    "pullToRefresh.release": "Lepaskan untuk menyegarkan semula",
+    "pullToRefresh.pull": "Tarik untuk menyegarkan semula"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Pemberitahuan push tidak disokong",
     "push.error.permissionNotGranted": "Kebenaran pemberitahuan tidak diberikan",

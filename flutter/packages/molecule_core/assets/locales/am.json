@@ -2500,6 +2500,11 @@
     "progressRings.summary": "የሂደት ቀለበቶች ({{count}} ቀለበቶች)",
     "progressRings.ring": "ቀለበት {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "በማደስ ላይ…",
+    "pullToRefresh.release": "ለማደስ ይልቀቁ",
+    "pullToRefresh.pull": "ለማደስ ይጎትቱ"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "የማሳወቂያ ግፊት አይደገፍም",
     "push.error.permissionNotGranted": "የማሳወቂያ ፈቃድ አልተሰጠም",

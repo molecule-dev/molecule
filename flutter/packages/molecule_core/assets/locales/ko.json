@@ -2500,6 +2500,11 @@
     "progressRings.ring": "링 {{index}}",
     "progressRings.summary": "진행률 링 ({{count}} 개 링)"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "상쾌한…",
+    "pullToRefresh.release": "놓으면 새로 고침됩니다",
+    "pullToRefresh.pull": "당겨서 새로 고침하세요"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "푸시 알림이 지원되지 않습니다",
     "push.error.permissionNotGranted": "알림 권한이 부여되지 않았습니다",

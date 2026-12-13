@@ -2500,6 +2500,11 @@
     "progressRings.summary": "ວົງແຫວນຄວາມຄືບໜ້າ ({{count}} ວົງ)",
     "progressRings.ring": "ວົງແຫວນ {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "ກຳລັງໂຫຼດຄືນໃໝ່…",
+    "pullToRefresh.release": "ປ່ອຍເພື່ອໂຫຼດຄືນໃໝ່",
+    "pullToRefresh.pull": "ດຶງເພື່ອໂຫຼດຄືນໃໝ່"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "ບໍ່ຮອງຮັບການແຈ້ງເຕືອນ push",
     "push.error.permissionNotGranted": "ບໍ່ໄດ້ອະນຸຍາດການແຈ້ງເຕືອນ",

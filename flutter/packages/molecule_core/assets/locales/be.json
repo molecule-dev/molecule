@@ -2502,6 +2502,11 @@
     "progressRings.summary": "Кольцы прагрэсу ({{count}} кольцаў)",
     "progressRings.ring": "Кольца {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Абнаўленне…",
+    "pullToRefresh.release": "Адпусціце для абнаўлення",
+    "pullToRefresh.pull": "Пацягніце, каб абнавіць"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push-апавяшчэнні не падтрымліваюцца",
     "push.error.permissionNotGranted": "Дазвол на апавяшчэнні не прадастаўлены",

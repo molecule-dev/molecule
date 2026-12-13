@@ -2509,6 +2509,11 @@
     "progressRings.summary": "Ċrieki tal-progress ({{count}} ċrieki)",
     "progressRings.ring": "Ċirku {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Rifreskanti…",
+    "pullToRefresh.release": "Itlaq biex tirrifreska",
+    "pullToRefresh.pull": "Iġbed biex tirrifreska"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push notifications mhumiex supportati",
     "push.error.permissionNotGranted": "Permess ta' notifika mhux mogħti",

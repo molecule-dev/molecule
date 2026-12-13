@@ -2506,6 +2506,11 @@
     "progressRings.summary": "Кольца прогресса ({{count}} колец)",
     "progressRings.ring": "Кольцо {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Освежающе…",
+    "pullToRefresh.release": "Нажмите для обновления",
+    "pullToRefresh.pull": "Потяните для обновления"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push-уведомления не поддерживаются",
     "push.error.permissionNotGranted": "Разрешение на уведомления не предоставлено",

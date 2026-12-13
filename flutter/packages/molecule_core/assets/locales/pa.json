@@ -2500,6 +2500,11 @@
     "progressRings.summary": "ਤਰੱਕੀ ਰਿੰਗ ({{count}} ਰਿੰਗ)",
     "progressRings.ring": "ਰਿੰਗ {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "ਰਿਫ੍ਰੈਸ਼ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ…",
+    "pullToRefresh.release": "ਰਿਫ੍ਰੈਸ਼ ਕਰਨ ਲਈ ਛੱਡੋ",
+    "pullToRefresh.pull": "ਤਾਜ਼ਾ ਕਰਨ ਲਈ ਖਿੱਚੋ"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "ਪੁਸ਼ ਸੂਚਨਾਵਾਂ ਸਮਰਥਿਤ ਨਹੀਂ ਹਨ",
     "push.error.permissionNotGranted": "ਸੂਚਨਾ ਇਜਾਜ਼ਤ ਨਹੀਂ ਦਿੱਤੀ ਗਈ",

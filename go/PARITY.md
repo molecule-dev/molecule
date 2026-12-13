@@ -8,7 +8,7 @@ Each inventory entry records a SHA-256 digest of the package's source files. Sou
 | API package group | Total | Verified | Partial | Unported |
 | --- | ---: | ---: | ---: | ---: |
 | ai | 7 | 6 | 1 | 0 |
-| bonds | 288 | 273 | 9 | 6 |
+| bonds | 290 | 273 | 9 | 8 |
 | ci | 1 | 1 | 0 | 0 |
 | core | 101 | 101 | 0 | 0 |
 | infrastructure | 10 | 6 | 0 | 4 |
@@ -18,7 +18,7 @@ Each inventory entry records a SHA-256 digest of the package's source files. Sou
 | staging | 1 | 1 | 0 | 0 |
 | testing | 2 | 2 | 0 | 0 |
 | utilities | 34 | 34 | 0 | 0 |
-| **All packages** | 539 | 519 | 10 | 10 |
+| **All packages** | 541 | 519 | 10 | 12 |
 
 Evidence modes count packages and may overlap.
 

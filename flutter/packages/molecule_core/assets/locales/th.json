@@ -2500,6 +2500,11 @@
     "progressRings.summary": "วงแหวนความคืบหน้า ({{count}} วง)",
     "progressRings.ring": "วงแหวน {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "สดชื่น…",
+    "pullToRefresh.release": "ปล่อยเพื่อรีเฟรช",
+    "pullToRefresh.pull": "ดึงเพื่อรีเฟรช"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "ไม่รองรับการแจ้งเตือนแบบพุช",
     "push.error.permissionNotGranted": "ไม่ได้ให้สิทธิ์การแจ้งเตือน",

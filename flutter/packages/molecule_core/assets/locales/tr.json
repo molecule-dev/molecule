@@ -2500,6 +2500,11 @@
     "progressRings.summary": "İlerleme halkaları ({{count}} halka)",
     "progressRings.ring": "Halka {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Ferahlatıcı…",
+    "pullToRefresh.release": "Yenilemek için serbest bırakın",
+    "pullToRefresh.pull": "Yenilemek için aşağı kaydırın"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push bildirimleri desteklenmiyor",
     "push.error.permissionNotGranted": "Bildirim izni verilmedi",

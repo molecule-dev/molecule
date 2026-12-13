@@ -2503,6 +2503,11 @@
     "progressRings.summary": "Prstence postupu ({{count}} prstenců)",
     "progressRings.ring": "Prstenec {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Osvěžující…",
+    "pullToRefresh.release": "Uvolněte pro obnovení",
+    "pullToRefresh.pull": "Tažením obnovíte"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push oznámení nejsou podporována",
     "push.error.permissionNotGranted": "Oprávnění pro oznámení nebylo uděleno",

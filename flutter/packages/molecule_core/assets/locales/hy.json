@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Առաջընթացի օղակներ ({{count}} օղակ)",
     "progressRings.ring": "Օղակ {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Թարմացվում է…",
+    "pullToRefresh.release": "Թողեք՝ թարմացնելու համար",
+    "pullToRefresh.pull": "Քաշեք՝ թարմացնելու համար"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push tsanucumner chesupportavorvum en",
     "push.error.permissionNotGranted": "Tsanucman tuyltvutyuny trvac che",

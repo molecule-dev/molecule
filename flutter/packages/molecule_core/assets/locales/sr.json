@@ -2503,6 +2503,11 @@
     "progressRings.summary": "Прстенови напретка ({{count}} прстенова)",
     "progressRings.ring": "Прстен {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Освежавање…",
+    "pullToRefresh.release": "Отпустите да бисте освежили",
+    "pullToRefresh.pull": "Повуците да бисте освежили"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push обавештења нису подржана",
     "push.error.permissionNotGranted": "Дозвола за обавештења није одобрена",

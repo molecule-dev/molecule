@@ -2500,6 +2500,11 @@
     "progressRings.summary": "ප්‍රගති වළලු ({{count}} වළලු)",
     "progressRings.ring": "වළල්ල {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "නැවුම් කරමින්...",
+    "pullToRefresh.release": "නැවුම් කිරීමට මුදා හරින්න",
+    "pullToRefresh.pull": "නැවුම් කිරීමට අදින්න"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "පුෂ් දැනුම්දීම් සහාය නොදක්වයි",
     "push.error.permissionNotGranted": "දැනුම්දීම් අවසරය ලබා දී නැත",

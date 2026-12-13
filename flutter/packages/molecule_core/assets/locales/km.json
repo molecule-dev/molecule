@@ -2500,6 +2500,11 @@
     "progressRings.summary": "រង្វង់វឌ្ឍនភាព ({{count}} រង្វង់)",
     "progressRings.ring": "រង្វង់ {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "កំពុងធ្វើឱ្យស្រស់ស្រាយ…",
+    "pullToRefresh.release": "លែង​ដើម្បី​ធ្វើ​ឲ្យ​ស្រស់",
+    "pullToRefresh.pull": "ទាញដើម្បីធ្វើឱ្យស្រស់"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "មិនគាំទ្រការជូនដំណឹង push",
     "push.error.permissionNotGranted": "មិនបានផ្តល់ការអនុញ្ញាតជូនដំណឹង",

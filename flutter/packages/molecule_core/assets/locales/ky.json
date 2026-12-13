@@ -2496,6 +2496,11 @@
     "progressRings.summary": "Прогресс шакектери ({{count}} шакек)",
     "progressRings.ring": "Шакек {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Жаңыртылып жатат…",
+    "pullToRefresh.release": "Жаңыртуу үчүн коё бериңиз",
+    "pullToRefresh.pull": "Жаңыртуу үчүн тартыңыз"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push-билдирүүлөр колдоого алынбайт",
     "push.error.permissionNotGranted": "Билдирүү уруксаты берилген жок",

@@ -2500,6 +2500,11 @@
     "progressRings.summary": "پیش رفت کے حلقے ({{count}} حلقے)",
     "progressRings.ring": "حلقہ {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "ریفریش ہو رہا ہے…",
+    "pullToRefresh.release": "ریفریش کرنے کے لیے ریلیز کریں۔",
+    "pullToRefresh.pull": "تازہ دم کرنے کے لیے کھینچیں۔"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "پش اطلاعات معاون نہیں ہیں",
     "push.error.permissionNotGranted": "اطلاع کی اجازت نہیں دی گئی",

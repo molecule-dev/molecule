@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Progress rings ({{count}} rings)",
     "progressRings.ring": "Ring {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Refreshing…",
+    "pullToRefresh.release": "Release to refresh",
+    "pullToRefresh.pull": "Pull to refresh"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push notifications not supported",
     "push.error.permissionNotGranted": "Notification permission not granted",

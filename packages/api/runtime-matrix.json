@@ -6705,6 +6705,10 @@
         "deno": "needs-validation"
       },
       "evidence": {
+        "nodeImports": [
+          "dns/promises",
+          "net"
+        ],
         "globals": [
           "process"
         ],
@@ -6927,6 +6931,47 @@
         "moleculeImports": [
           "@molecule/api-bond",
           "@molecule/api-i18n"
+        ]
+      }
+    },
+    "@molecule/api-realtime-bus-postgresql": {
+      "path": "packages/api/bonds/realtime-bus/postgresql",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ],
+        "externalImports": [
+          "pg"
+        ]
+      }
+    },
+    "@molecule/api-realtime-bus-redis": {
+      "path": "packages/api/bonds/realtime-bus/redis",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ],
+        "externalImports": [
+          "ioredis"
         ]
       }
     },
@@ -7359,7 +7404,8 @@
       },
       "evidence": {
         "nodeImports": [
-          "crypto"
+          "crypto",
+          "net"
         ],
         "moleculeImports": [
           "@molecule/api-bond",
@@ -8028,7 +8074,8 @@
       "evidence": {
         "nodeImports": [
           "crypto",
-          "https"
+          "https",
+          "net"
         ],
         "nodeTypes": [
           "dns",

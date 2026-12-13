@@ -2506,6 +2506,11 @@
     "progressRings.summary": "Obroči napredka ({{count}} obročev)",
     "progressRings.ring": "Obroč {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Osvežitev …",
+    "pullToRefresh.release": "Spustite za osvežitev",
+    "pullToRefresh.pull": "Povlecite za osvežitev"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Potisna obvestila niso podprta",
     "push.error.permissionNotGranted": "Dovoljenje za obvestila ni odobreno",

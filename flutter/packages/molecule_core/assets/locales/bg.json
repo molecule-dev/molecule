@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Пръстени на напредъка ({{count}} пръстена)",
     "progressRings.ring": "Пръстен {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Освежаващо…",
+    "pullToRefresh.release": "Освободете за обновяване",
+    "pullToRefresh.pull": "Плъзнете, за да обновите"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Пуш известията не се поддържат",
     "push.error.permissionNotGranted": "Разрешението за известия не е предоставено",

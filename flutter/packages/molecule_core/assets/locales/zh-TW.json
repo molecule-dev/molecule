@@ -2500,6 +2500,11 @@
     "progressRings.summary": "進度環（{{count}} 個環）",
     "progressRings.ring": "環 {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "令人耳目一新…",
+    "pullToRefresh.release": "釋放以刷新",
+    "pullToRefresh.pull": "下拉重新整理"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "不支援推播通知",
     "push.error.permissionNotGranted": "未授予通知權限",

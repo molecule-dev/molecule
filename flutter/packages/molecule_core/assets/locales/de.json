@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Fortschrittsringe ({{count}} Ringe)",
     "progressRings.ring": "Ring {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Erfrischend…",
+    "pullToRefresh.release": "Zum Aktualisieren freigeben",
+    "pullToRefresh.pull": "Zum Aktualisieren ziehen"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push-Benachrichtigungen werden nicht unterstützt",
     "push.error.permissionNotGranted": "Benachrichtigungsberechtigung nicht erteilt",

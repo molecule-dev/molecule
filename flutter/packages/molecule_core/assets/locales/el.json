@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Δαχτυλίδια προόδου ({{count}} δαχτυλίδια)",
     "progressRings.ring": "Δαχτυλίδι {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Δροσιστικός…",
+    "pullToRefresh.release": "Αφήστε το για ανανέωση",
+    "pullToRefresh.pull": "Τραβήξτε για ανανέωση"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Οι ειδοποιήσεις push δεν υποστηρίζονται",
     "push.error.permissionNotGranted": "Η άδεια ειδοποιήσεων δεν χορηγήθηκε",

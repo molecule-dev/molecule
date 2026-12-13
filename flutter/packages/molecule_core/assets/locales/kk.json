@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Прогресс сақиналары ({{count}} сақина)",
     "progressRings.ring": "Сақина {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Жаңартылуда…",
+    "pullToRefresh.release": "Жаңарту үшін жіберіңіз",
+    "pullToRefresh.pull": "Жаңарту үшін тартыңыз"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push хабарландырулар қолдау көрсетілмейді",
     "push.error.permissionNotGranted": "Хабарландыру рұқсаты берілмеген",

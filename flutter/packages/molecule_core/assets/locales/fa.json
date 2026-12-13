@@ -2500,6 +2500,11 @@
     "progressRings.summary": "حلقه‌های پیشرفت ({{count}} حلقه)",
     "progressRings.ring": "حلقه {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "طراوت بخش…",
+    "pullToRefresh.release": "برای تازه کردن، رها کنید",
+    "pullToRefresh.pull": "برای تازه کردن بکشید"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "اعلان‌های فشاری پشتیبانی نمی‌شوند",
     "push.error.permissionNotGranted": "مجوز اعلان داده نشده",

@@ -2500,6 +2500,11 @@
     "progressRings.summary": "進捗リング（{{count}} リング）",
     "progressRings.ring": "リング {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "爽快…",
+    "pullToRefresh.release": "リリースして更新",
+    "pullToRefresh.pull": "プルして更新"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "プッシュ通知はサポートされていません",
     "push.error.permissionNotGranted": "通知の権限が許可されていません",

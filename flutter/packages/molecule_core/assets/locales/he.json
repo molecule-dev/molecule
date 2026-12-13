@@ -2503,6 +2503,11 @@
     "progressRings.summary": "טבעות התקדמות ({{count}} טבעות)",
     "progressRings.ring": "טבעת {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "מְרַעֲנֵן…",
+    "pullToRefresh.release": "שחרר כדי לרענן",
+    "pullToRefresh.pull": "משוך כדי לרענן"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "התראות דחיפה אינן נתמכות",
     "push.error.permissionNotGranted": "הרשאת התראות לא ניתנה",

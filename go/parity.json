@@ -9104,7 +9104,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/database/d1",
       "sourceSha256": "1f1136a22116d9e53856997917230e814e32cf1be116055a0e218846a2eef0aa",
-      "version": "1.1.7",
+      "version": "1.1.8",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-database",
@@ -9801,8 +9801,8 @@
     "@molecule/api-database-postgresql": {
       "group": "bonds",
       "source": "packages/api/bonds/database/postgresql",
-      "sourceSha256": "08f590910f6b9859602cb0f9fb5d4ea89b20ce11806834dfb1b3717064ea5445",
-      "version": "1.4.6",
+      "sourceSha256": "449761e0fa798c8079d5103f7976f207d104876ee1c2148814f1a08cbadbc988",
+      "version": "1.4.7",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -10614,8 +10614,8 @@
     "@molecule/api-database-sqlite": {
       "group": "bonds",
       "source": "packages/api/bonds/database/sqlite",
-      "sourceSha256": "ad4ab99477de73bc97633ee762df2a1c8ceced9eee0050871c0d2927117b59bd",
-      "version": "1.5.0",
+      "sourceSha256": "04ba18b56739f99c080a3f667af62290360594dc38cfe3c3000abdbac8d60b84",
+      "version": "1.5.1",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -21294,8 +21294,8 @@
     "@molecule/api-payments-stripe": {
       "group": "bonds",
       "source": "packages/api/bonds/payments/stripe",
-      "sourceSha256": "49e3fd9f1b757592f4e81c51c76fa8345cac0a76f390fdc37f3d310e97130fac",
-      "version": "1.2.15",
+      "sourceSha256": "c8ac6459ea01023c2cfcfdeb4cb92399bf55559c950c162b4703a8295d36f234",
+      "version": "1.3.0",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -21890,8 +21890,8 @@
     "@molecule/api-process-lifecycle-express": {
       "group": "bonds",
       "source": "packages/api/bonds/process-lifecycle/express",
-      "sourceSha256": "d9bb74aa6b76ecfd6e4ae0731c761bd9cb0bb22ee40e6779eb13007b65463e73",
-      "version": "1.3.5",
+      "sourceSha256": "5a7bce788d595ba873feb3bcf27894e9fe1e138d8a0ca0661e08defdfdcf86f9",
+      "version": "1.4.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-process-lifecycle"
@@ -22486,8 +22486,8 @@
     "@molecule/api-push-notifications-web-push": {
       "group": "bonds",
       "source": "packages/api/bonds/push-notifications/web-push",
-      "sourceSha256": "b48c580cce37587368d5dcc4b959cde61537dfab9d578ccecb0484a0591b8652",
-      "version": "1.1.0",
+      "sourceSha256": "e5c7607693d9aa01dec2d5204e7e4e8fcea82713e0dfbbe59a0bffe2247d6581",
+      "version": "1.2.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-push-notifications",
@@ -23057,8 +23057,8 @@
     "@molecule/api-rate-limit": {
       "group": "core",
       "source": "packages/api/core/rate-limit",
-      "sourceSha256": "350bb16d8fd2849aece1a85a1cc4d2eedbad54a6ac82a07fcf01e6d977d927fa",
-      "version": "1.1.1",
+      "sourceSha256": "83f655be7f5758797e603fb707c202a8fddfea829af21ed070f31b986d702306",
+      "version": "1.2.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n"
@@ -23101,8 +23101,8 @@
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/memory",
-      "sourceSha256": "137e253de140892bcddab04f5740cb1f8ed655decf18fdf516b3a7381f0fa7d4",
-      "version": "1.1.2",
+      "sourceSha256": "857cc5808ac4fc55304a3da7b015f200b31a6d5d5b9e384c99760f3823b89517",
+      "version": "1.1.3",
       "dependencies": [
         "@molecule/api-rate-limit"
       ],
@@ -24237,6 +24237,32 @@
         "go/core/realtime/rooms.go",
         "go/core/realtime/provider.go"
       ]
+    },
+    "@molecule/api-realtime-bus-postgresql": {
+      "group": "bonds",
+      "source": "packages/api/bonds/realtime-bus/postgresql",
+      "sourceSha256": "feecaafd16d7d528a5310602a46a2dc4f105ec04dd3f44dced45a8010f46232e",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-realtime"
+      ],
+      "status": "unported",
+      "evidence": [],
+      "implementation": []
+    },
+    "@molecule/api-realtime-bus-redis": {
+      "group": "bonds",
+      "source": "packages/api/bonds/realtime-bus/redis",
+      "sourceSha256": "e1e7acb0f5759cbdfc7758bc13ed9121bdc0c4f1243f58af2660f43d791bee7a",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-realtime"
+      ],
+      "status": "unported",
+      "evidence": [],
+      "implementation": []
     },
     "@molecule/api-realtime-rooms": {
       "group": "utilities",
@@ -26305,8 +26331,8 @@
     "@molecule/api-resource-device": {
       "group": "resources",
       "source": "packages/api/resources/device",
-      "sourceSha256": "35ecc43276da0494e361889c3e545f7360cb34d86836dcce82ce4dafc2c65c8b",
-      "version": "1.3.2",
+      "sourceSha256": "b6bde58fcb501daa38e3a2252da34d6eccd3ab2819bd8a494f8c4b2103fe750f",
+      "version": "1.4.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -29851,8 +29877,8 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "sourceSha256": "b872eb87d037962119dd1ee9ad794b3a4b2859174ba85ebb0f6603e436f60fc5",
-      "version": "1.12.1",
+      "sourceSha256": "74843befd7136627d67f937e7247ff1e234f75d0f2c3cd0b6ee4d0b0d20f999e",
+      "version": "1.13.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -32718,7 +32744,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-express",
       "sourceSha256": "7ff179a7180f0e7a8e9ee48bd22241a53e35f670ec96bbd7e341df08f896573b",
-      "version": "1.2.12",
+      "version": "1.2.13",
       "dependencies": [
         "@molecule/api-error-tracking",
         "@molecule/api-logger",
@@ -35052,8 +35078,8 @@
     "@molecule/api-utilities-validation": {
       "group": "utilities",
       "source": "packages/api/utilities/validation",
-      "sourceSha256": "7fa78a2a7cb7445654aa2a389094290648bab1d85b791c4709cacb4d161e8759",
-      "version": "1.1.0",
+      "sourceSha256": "a5e7196f0db49f593fa20a75795da5956fffadf4767cd7fb9bd2617a311fb1c6",
+      "version": "1.2.0",
       "dependencies": [],
       "status": "verified",
       "evidence": [

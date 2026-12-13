@@ -2503,6 +2503,11 @@
     "progressRings.summary": "Anells de progrés ({{count}} anells)",
     "progressRings.ring": "Anell {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Refrescant…",
+    "pullToRefresh.release": "Deixa anar per actualitzar",
+    "pullToRefresh.pull": "Estireu per actualitzar"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Les notificacions push no són compatibles",
     "push.error.permissionNotGranted": "Permís de notificació no concedit",

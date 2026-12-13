@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Amasongo enqubekela phambili ({{count}} amasongo)",
     "progressRings.ring": "Isongo {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Iyavuselela…",
+    "pullToRefresh.release": "Khulula ukuze uvuselele",
+    "pullToRefresh.pull": "Donsa ukuze uvuselele"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Izaziso zokuphusha azisekelwe",
     "push.error.permissionNotGranted": "Imvume yesaziso ayinikezwanga",

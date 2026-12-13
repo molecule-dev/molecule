@@ -2500,6 +2500,11 @@
     "progressRings.summary": "ಪ್ರಗತಿ ಉಂಗುರಗಳು ({{count}} ಉಂಗುರಗಳು)",
     "progressRings.ring": "ಉಂಗುರ {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "ರಿಫ್ರೆಶ್ ಮಾಡಲಾಗುತ್ತಿದೆ...",
+    "pullToRefresh.release": "ರಿಫ್ರೆಶ್ ಮಾಡಲು ಬಿಡುಗಡೆ ಮಾಡಿ",
+    "pullToRefresh.pull": "ರಿಫ್ರೆಶ್ ಮಾಡಲು ಎಳೆಯಿರಿ"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "ಪುಶ್ ಅಧಿಸೂಚನೆಗಳು ಬೆಂಬಲಿತವಲ್ಲ",
     "push.error.permissionNotGranted": "ಅಧಿಸೂಚನೆ ಅನುಮತಿ ನೀಡಲಾಗಿಲ್ಲ",

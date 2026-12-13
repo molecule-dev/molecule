@@ -2496,6 +2496,11 @@
     "progressRings.summary": "Àwọn òrùka ìlọsíwájú ({{count}} òrùka)",
     "progressRings.ring": "Òrùka {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Ó ń múni tù…",
+    "pullToRefresh.release": "Tu silẹ lati tunse",
+    "pullToRefresh.pull": "Fa láti tún un ṣe"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Ìfitónilétí tí a ti tì kò ní àtìlẹ́yìn",
     "push.error.permissionNotGranted": "A kò fún ni àṣẹ ìfitónilétí",

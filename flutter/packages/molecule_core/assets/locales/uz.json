@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Taraqqiyot halqalari ({{count}} halqa)",
     "progressRings.ring": "Halqa {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Tetiklashtirmoqda…",
+    "pullToRefresh.release": "Yangilash uchun qo'yib yuboring",
+    "pullToRefresh.pull": "Yangilash uchun torting"
+  },
   "@molecule/app-locales-push": {
     "push.error.permissionNotGranted": "Bildirishnoma ruxsati berilmagan",
     "push.error.notSupported": "Push-bildirishnomalar qo'llab-quvvatlanmaydi",

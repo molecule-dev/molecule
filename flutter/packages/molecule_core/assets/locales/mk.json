@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Прстени на напредок ({{count}} прстени)",
     "progressRings.ring": "Прстен {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Освежувачко…",
+    "pullToRefresh.release": "Отпуштете за да освежите",
+    "pullToRefresh.pull": "Повлечете за да освежите"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Пуш известувањата не се поддржани",
     "push.error.permissionNotGranted": "Дозволата за известувања не е одобрена",

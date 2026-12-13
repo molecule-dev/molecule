@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Pete za maendeleo ({{count}} pete)",
     "progressRings.ring": "Pete {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Inasasisha…",
+    "pullToRefresh.release": "Toa ili kuonyesha upya",
+    "pullToRefresh.pull": "Vuta ili kuonyesha upya"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Arifa za kushinikiza hazitumiki",
     "push.error.permissionNotGranted": "Ruhusa ya arifa haijatolewa",

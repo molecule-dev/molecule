@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Framvinduhringir ({{count}} hringir)",
     "progressRings.ring": "Hringur {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Hressandi…",
+    "pullToRefresh.release": "Slepptu til að endurnýja",
+    "pullToRefresh.pull": "Dragðu til að endurnýja"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Ýtitilkynningar eru ekki studdar",
     "push.error.permissionNotGranted": "Tilkynningaheimild ekki veitt",

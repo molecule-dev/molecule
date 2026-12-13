@@ -2500,6 +2500,11 @@
     "progressRings.ring": "রিং {{index}}",
     "progressRings.summary": "অগ্রগতি বলয় ({{count}} বলয়)"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "সতেজকারক…",
+    "pullToRefresh.release": "রিফ্রেশ করতে ছেড়ে দিন",
+    "pullToRefresh.pull": "রিফ্রেশ করতে টানুন"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "পুশ বিজ্ঞপ্তি সমর্থিত নয়",
     "push.error.permissionNotGranted": "বিজ্ঞপ্তির অনুমতি দেওয়া হয়নি",

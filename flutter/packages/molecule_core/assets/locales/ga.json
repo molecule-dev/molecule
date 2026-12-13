@@ -2509,6 +2509,11 @@
     "progressRings.summary": "Fáinní dul chun cinn ({{count}} fáinne)",
     "progressRings.ring": "Fáinne {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Ag athnuachan…",
+    "pullToRefresh.release": "Scaoil le hathnuachan",
+    "pullToRefresh.pull": "Tarraing chun athnuachan"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Níl fógraí brúigh tacaithe",
     "push.error.permissionNotGranted": "Níor deonaíodh cead fógra",

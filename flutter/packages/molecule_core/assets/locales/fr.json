@@ -2503,6 +2503,11 @@
     "progressRings.summary": "Anneaux de progression ({{count}} anneaux)",
     "progressRings.ring": "Anneau {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Rafraîchissant…",
+    "pullToRefresh.release": "Relâcher pour actualiser",
+    "pullToRefresh.pull": "Tirer pour actualiser"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Les notifications push ne sont pas prises en charge",
     "push.error.permissionNotGranted": "Permission de notification non accordée",

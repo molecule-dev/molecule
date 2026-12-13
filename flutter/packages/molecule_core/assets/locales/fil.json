@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Mga singsing ng progreso ({{count}} singsing)",
     "progressRings.ring": "Singsing {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Nakakapresko…",
+    "pullToRefresh.release": "Bitawan para i-refresh",
+    "pullToRefresh.pull": "Hilahin para i-refresh"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Hindi sinusuportahan ang push notifications",
     "push.error.permissionNotGranted": "Hindi ibinigay ang pahintulot para sa notification",

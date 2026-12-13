@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Förloppsringar ({{count}} ringar)",
     "progressRings.ring": "Ring {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Uppfriskande…",
+    "pullToRefresh.release": "Släpp för att uppdatera",
+    "pullToRefresh.pull": "Dra för att uppdatera"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push-notiser stöds inte",
     "push.error.permissionNotGranted": "Notisbehörighet inte beviljad",

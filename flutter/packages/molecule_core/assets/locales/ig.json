@@ -2496,6 +2496,11 @@
     "progressRings.summary": "Mgbanaka ọganihu ({{count}} mgbanaka)",
     "progressRings.ring": "Mgbanaka {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Na-eme ka ọ dị ọhụrụ…",
+    "pullToRefresh.release": "Hapụ iji mee ka ọ dị ọhụrụ",
+    "pullToRefresh.pull": "Dọrọ ka ime ka ọ dị ọhụrụ"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Ọkwa ndọtị anaghị akwado",
     "push.error.permissionNotGranted": "Enyeghị ikike ịkpọsa ọkwa",

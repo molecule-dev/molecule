@@ -2500,6 +2500,11 @@
     "progressRings.summary": "პროგრესის რგოლები ({{count}} რგოლი)",
     "progressRings.ring": "რგოლი {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "განახლება…",
+    "pullToRefresh.release": "გაუშვით განახლებისთვის",
+    "pullToRefresh.pull": "გაწიეთ განახლებისთვის"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push shetkdobinebi ar aris mkhardalchebuli",
     "push.error.permissionNotGranted": "Shetkdobinebis nebartva ar aris mitsemuli",

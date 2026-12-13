@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Vorderingsringe ({{count}} ringe)",
     "progressRings.ring": "Ring {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Verfrissend…",
+    "pullToRefresh.release": "Laat los om te verfris",
+    "pullToRefresh.pull": "Trek om te verfris"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Stootkennisgewings word nie ondersteun nie",
     "push.error.permissionNotGranted": "Kennisgewingtoestemming nie toegestaan nie",

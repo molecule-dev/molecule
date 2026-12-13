@@ -2503,6 +2503,11 @@
     "progressRings.summary": "Inele de progres ({{count}} inele)",
     "progressRings.ring": "Inel {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Răcoritor…",
+    "pullToRefresh.release": "Eliberați pentru a reîmprospăta",
+    "pullToRefresh.pull": "Trageți pentru a reîmprospăta"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Notificările push nu sunt suportate",
     "push.error.permissionNotGranted": "Permisiunea de notificare nu a fost acordată",

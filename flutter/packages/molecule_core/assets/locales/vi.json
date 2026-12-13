@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Vòng tiến trình ({{count}} vòng)",
     "progressRings.ring": "Vòng {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Thật sảng khoái…",
+    "pullToRefresh.release": "Thả ra để làm mới",
+    "pullToRefresh.pull": "Kéo xuống để làm mới"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Không hỗ trợ thông báo đẩy",
     "push.error.permissionNotGranted": "Chưa cấp quyền thông báo",

@@ -2500,6 +2500,11 @@
     "progressRings.summary": "முன்னேற்ற வளையங்கள் ({{count}} வளையங்கள்)",
     "progressRings.ring": "வளையம் {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "புத்துணர்ச்சியூட்டும்…",
+    "pullToRefresh.release": "புதுப்பிக்க வெளியீடு",
+    "pullToRefresh.pull": "புதுப்பிக்க இழுக்கவும்"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "புஷ் அறிவிப்புகள் ஆதரிக்கப்படவில்லை",
     "push.error.permissionNotGranted": "அறிவிப்பு அனுமதி வழங்கப்படவில்லை",

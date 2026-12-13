@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Aurrerapen-eraztunak ({{count}} eraztun)",
     "progressRings.ring": "{{index}}. eraztuna"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Freskagarria…",
+    "pullToRefresh.release": "Askatu freskatzeko",
+    "pullToRefresh.pull": "Tira freskatzeko"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push jakinarazpenak ez dira bateragarriak",
     "push.error.permissionNotGranted": "Jakinarazpen-baimena ez da eman",

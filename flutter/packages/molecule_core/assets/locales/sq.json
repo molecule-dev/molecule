@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Unazat e progresit ({{count}} unaza)",
     "progressRings.ring": "Unaza {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Duke u rifreskuar…",
+    "pullToRefresh.release": "Lëshoje për të rifreskuar",
+    "pullToRefresh.pull": "Tërhiq për të rifreskuar"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Njoftimet push nuk mbeshteten",
     "push.error.permissionNotGranted": "Leja e njoftimeve nuk eshte dhene",

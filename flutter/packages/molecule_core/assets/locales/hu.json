@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Folyamatgyűrűk ({{count}} gyűrű)",
     "progressRings.ring": "{{index}}. gyűrű"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Üdítő…",
+    "pullToRefresh.release": "Engedje el a frissítéshez",
+    "pullToRefresh.pull": "Húzza a frissítéshez"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "A push értesítések nem támogatottak",
     "push.error.permissionNotGranted": "Az értesítési engedély nem került megadásra",

@@ -2500,6 +2500,11 @@
     "progressRings.summary": "प्रगति रिंग ({{count}} रिंग)",
     "progressRings.ring": "रिंग {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "ताज़गी भरा…",
+    "pullToRefresh.release": "रीफ़्रेश करने के लिए छोड़ें",
+    "pullToRefresh.pull": "रीफ़्रेश करने के लिए खींचें"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "पुश सूचनाएँ समर्थित नहीं हैं",
     "push.error.permissionNotGranted": "सूचना अनुमति नहीं दी गई",

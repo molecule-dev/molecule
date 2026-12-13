@@ -2512,6 +2512,11 @@
     "progressRings.summary": "حلقات التقدم ({{count}} حلقات)",
     "progressRings.ring": "حلقة {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "منعش…",
+    "pullToRefresh.release": "إصدار للتحديث",
+    "pullToRefresh.pull": "اسحب للتحديث"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "الإشعارات الفورية غير مدعومة",
     "push.error.permissionNotGranted": "لم يتم منح إذن الإشعارات",

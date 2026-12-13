@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Явцын цагиргууд ({{count}} цагираг)",
     "progressRings.ring": "Цагираг {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Сэргээж байна…",
+    "pullToRefresh.release": "Сэргээхийн тулд суллана уу",
+    "pullToRefresh.pull": "Шинэчлэхийн тулд татна уу"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Пуш мэдэгдэл дэмжигдэхгүй",
     "push.error.permissionNotGranted": "Мэдэгдлийн зөвшөөрөл олгогдоогүй",

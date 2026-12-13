@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Aneis de progreso ({{count}} aneis)",
     "progressRings.ring": "Anel {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Refrescante…",
+    "pullToRefresh.release": "Soltar para actualizar",
+    "pullToRefresh.pull": "Arrastra para actualizar"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "As notificacións push non son compatibles",
     "push.error.permissionNotGranted": "Permiso de notificación non concedido",
