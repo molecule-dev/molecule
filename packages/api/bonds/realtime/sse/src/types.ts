@@ -4,7 +4,9 @@
  * @module
  */
 
-import type { Server as HttpServer } from 'node:http'
+import type { IncomingMessage, Server as HttpServer, ServerResponse } from 'node:http'
+
+import type { RealtimeBus, RealtimeProvider, ResumeHandler } from '@molecule/api-realtime'
 
 /**
  * Configuration options for the SSE realtime provider.
@@ -98,4 +100,82 @@ export interface SseRealtimeConfig {
    * @defaultValue '*' outside production; `APP_ORIGIN`/`SITE_ORIGIN` in production when set
    */
   corsOrigin?: string
+
+  /**
+   * Optional handler invoked when a client connects with a `Last-Event-ID`
+   * header or `?lastEventId=` query parameter so the app can replay missed
+   * events. Additional handlers can also be registered via `provider.onResume()`.
+   */
+  onResume?: ResumeHandler
+
+  /**
+   * Optional cross-instance pub/sub bus (e.g. Redis pub/sub or PostgreSQL
+   * `LISTEN`/`NOTIFY`) for multi-instance fan-out of `broadcast()`, `sendTo()`,
+   * `disconnect()`, and `disconnectUser()`.
+   */
+  bus?: RealtimeBus
+}
+
+/**
+ * Options for mounting an SSE stream directly inside an Express / HTTP route
+ * handler (after authentication middleware has already run).
+ */
+export interface SseRouteHandlerOptions {
+  /**
+   * Custom user ID extractor. When omitted, reads
+   * `res.locals.session?.userId ?? res.locals.user?.id` (standard Molecule
+   * Express authentication convention).
+   */
+  getUserId?: (
+    req: IncomingMessage,
+    res: ServerResponse,
+  ) => string | undefined | Promise<string | undefined>
+
+  /**
+   * Server-authorized rooms to automatically join the client into on connect
+   * (for example `` [`user:${userId}`] ``). Because these are chosen by server
+   * route code after authentication, they bypass client-side join guards.
+   */
+  rooms?:
+    | string[]
+    | ((req: IncomingMessage, res: ServerResponse, userId?: string) => string[] | Promise<string[]>)
+
+  /**
+   * When `true`, rejects connections with HTTP 401 when no authenticated user
+   * ID can be resolved from `getUserId` / `res.locals`. Defaults to `false`.
+   */
+  requireUser?: boolean
+}
+
+/**
+ * SSE realtime provider extending {@link RealtimeProvider} with Express/HTTP
+ * route-handler helpers.
+ */
+export interface SseRealtimeProvider extends RealtimeProvider {
+  /**
+   * Handles a single HTTP request on an already-routed endpoint (skipping
+   * `config.path` matching), optionally associating an authenticated user from
+   * `res.locals.session?.userId` and auto-joining server-authorized rooms.
+   */
+  handleHttpRequest(
+    req: IncomingMessage,
+    res: ServerResponse,
+    options?: SseRouteHandlerOptions,
+  ): void
+
+  /**
+   * Returns an HTTP / Express middleware handler backed by this SSE provider.
+   */
+  createExpressHandler(
+    options?: SseRouteHandlerOptions,
+  ): (req: IncomingMessage, res: ServerResponse) => void
+
+  /**
+   * Alias for {@link createExpressHandler}. Returns an Express-compatible route
+   * handler that streams SSE events after Express middleware (such as session
+   * authentication) has populated `res.locals`.
+   */
+  createSseHandler(
+    options?: SseRouteHandlerOptions,
+  ): (req: IncomingMessage, res: ServerResponse) => void
 }

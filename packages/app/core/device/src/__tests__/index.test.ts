@@ -557,6 +557,38 @@ describe('@molecule/app-device', () => {
       // happy-dom may not have indexedDB, so just verify property exists
       expect(typeof features.indexedDB).toBe('boolean')
     })
+
+    it('should require serviceWorker, PushManager, and Notification for pushNotifications', () => {
+      const origServiceWorker = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker')
+      const origPushManager = Object.getOwnPropertyDescriptor(window, 'PushManager')
+      const origNotification = Object.getOwnPropertyDescriptor(window, 'Notification')
+
+      try {
+        Object.defineProperty(navigator, 'serviceWorker', {
+          value: {},
+          configurable: true,
+        })
+        Object.defineProperty(window, 'PushManager', {
+          value: function PushManager() {},
+          configurable: true,
+        })
+        delete (window as unknown as Record<string, unknown>).Notification
+        expect(detectFeatureSupport().pushNotifications).toBe(false)
+
+        Object.defineProperty(window, 'Notification', {
+          value: function Notification() {},
+          configurable: true,
+        })
+        expect(detectFeatureSupport().pushNotifications).toBe(true)
+      } finally {
+        if (origServiceWorker) Object.defineProperty(navigator, 'serviceWorker', origServiceWorker)
+        else delete (navigator as unknown as Record<string, unknown>).serviceWorker
+        if (origPushManager) Object.defineProperty(window, 'PushManager', origPushManager)
+        else delete (window as unknown as Record<string, unknown>).PushManager
+        if (origNotification) Object.defineProperty(window, 'Notification', origNotification)
+        else delete (window as unknown as Record<string, unknown>).Notification
+      }
+    })
   })
 
   describe('createWebDeviceProvider', () => {

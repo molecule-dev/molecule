@@ -456,4 +456,109 @@ describe('provider object', () => {
     expect(provider.replyTo).toBeTypeOf('function')
     expect(provider.supportsReply()).toBe(true)
   })
+
+  it('supports createProvider with explicit signingKey and verifySignatureFields', async () => {
+    const { createProvider, verifySignatureFields } = await import('../provider.js')
+    const { createHmac } = await import('node:crypto')
+    const prevWebhook = process.env.MAILGUN_WEBHOOK_SIGNING_KEY
+    const prevApi = process.env.MAILGUN_API_KEY
+    delete process.env.MAILGUN_WEBHOOK_SIGNING_KEY
+    delete process.env.MAILGUN_API_KEY
+    try {
+      const key = 'explicit-signing-key-test'
+      const timestamp = String(Math.floor(Date.now() / 1000))
+      const token = 'tok-explicit-123'
+      const signature = createHmac('sha256', key)
+        .update(timestamp + token)
+        .digest('hex')
+
+      expect(verifySignatureFields({ timestamp, token, signature }, { signingKey: key })).toBe(true)
+      expect(
+        verifySignatureFields({ timestamp, token, signature: '0'.repeat(64) }, { signingKey: key }),
+      ).toBe(false)
+
+      const custom = createProvider({ signingKey: key })
+      const formBody = new URLSearchParams({ timestamp, token, signature }).toString()
+      await expect(custom.verifySignature({}, formBody)).resolves.toBe(true)
+    } finally {
+      if (prevWebhook !== undefined) process.env.MAILGUN_WEBHOOK_SIGNING_KEY = prevWebhook
+      if (prevApi !== undefined) process.env.MAILGUN_API_KEY = prevApi
+    }
+  })
+
+  it('parses pre-parsed multipart { fields, files } payloads into attachments', async () => {
+    const { parseWebhookPayload } = await import('../provider.js')
+    const email = await parseWebhookPayload(
+      {},
+      {
+        fields: {
+          From: 'alice@example.com',
+          To: 'bob@example.com',
+          Subject: 'With multipart file',
+          'body-plain': 'See attached.',
+          'Message-Id': '<mp-1@example.com>',
+        },
+        files: [
+          {
+            filename: 'report.pdf',
+            mimeType: 'application/pdf',
+            buffer: Buffer.from('%PDF-1.4 sample'),
+            contentId: 'cid-pdf',
+          },
+        ],
+      },
+    )
+    expect(email.messageId).toBe('mp-1@example.com')
+    expect(email.attachments).toHaveLength(1)
+    expect(email.attachments?.[0]).toEqual({
+      name: 'report.pdf',
+      contentType: 'application/pdf',
+      contentBase64: Buffer.from('%PDF-1.4 sample').toString('base64'),
+      sizeBytes: 15,
+      contentId: 'cid-pdf',
+    })
+  })
+
+  it('verifies and normalizes Mailgun v3 JSON delivery event webhooks', async () => {
+    const { parseEventWebhook } = await import('../provider.js')
+    const { createHmac } = await import('node:crypto')
+    const key = 'event-webhook-key'
+    const ts = Math.floor(Date.now() / 1000)
+    const token = 'evt-tok-999'
+    const signature = createHmac('sha256', key)
+      .update(String(ts) + token)
+      .digest('hex')
+
+    const eventPayload = {
+      signature: { timestamp: String(ts), token, signature },
+      'event-data': {
+        event: 'failed',
+        timestamp: ts,
+        recipient: 'bounced@example.com',
+        severity: 'permanent',
+        reason: 'bounce',
+        message: { headers: { 'message-id': '<msg-42@example.com>' } },
+        'delivery-status': { code: 550, message: 'User unknown' },
+      },
+    }
+
+    const parsed = parseEventWebhook(eventPayload, { signingKey: key })
+    expect(parsed).toMatchObject({
+      event: 'failed',
+      messageId: 'msg-42@example.com',
+      recipient: 'bounced@example.com',
+      severity: 'permanent',
+      reason: 'bounce',
+      description: 'User unknown',
+      code: 550,
+    })
+    expect(parsed?.timestamp).toBeInstanceOf(Date)
+
+    // Tampered signature must return null
+    const forged = {
+      ...eventPayload,
+      signature: { ...eventPayload.signature, signature: 'f'.repeat(64) },
+    }
+    expect(parseEventWebhook(forged, { signingKey: key })).toBeNull()
+  })
 })

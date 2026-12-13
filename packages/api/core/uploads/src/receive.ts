@@ -4,6 +4,8 @@
  * @module
  */
 
+import { randomUUID } from 'node:crypto'
+
 import { getLogger } from '@molecule/api-bond'
 import { t } from '@molecule/api-i18n'
 import {
@@ -11,14 +13,25 @@ import {
   getParsedUploads,
   type Middleware,
   setParsedUploads,
+  type UploadFieldMatcher,
   type UploadStorage,
 } from '@molecule/api-middleware-body-parser'
 
-import { isBlockedUploadType, UploadRefusedError } from './errors.js'
+import {
+  blockedTypeRefusal,
+  isBlockedUploadType,
+  UploadAbortedError,
+  UploadRefusedError,
+} from './errors.js'
 import { getProvider } from './provider.js'
 import type { UploadedFile, UploadProvider } from './types.js'
 
+export type { UploadFieldMatcher }
+
 const logger = getLogger()
+
+/** Prefix identifying files buffered in memory by `receiveUploads({ storage: 'memory' })`. */
+const MEMORY_UPLOAD_PREFIX = 'memory-'
 
 /** The routes whose developer has been told, once, how to store the types a browser runs. */
 const notedRoutes = new WeakSet<ReceiveUploadsOptions>()
@@ -30,11 +43,15 @@ const notedRoutes = new WeakSet<ReceiveUploadsOptions>()
  * wires with the upload provider: a route needs only this package.
  */
 export interface ReceiveUploadsOptions {
-  /** The form field the files are sent in. A file in any other field is refused with 400. */
-  field: string
+  /**
+   * The form field(s) accepted for uploaded files: an exact field name, a list of
+   * field names, a `RegExp` (e.g. `/^attachment-\d+$/`), or a predicate
+   * `(name: string) => boolean`. A file in any non-matching field is refused with 400.
+   */
+  field: UploadFieldMatcher
   /** The largest file accepted, in bytes (default 10 MiB). A larger one is refused with 413. */
   maxFileBytes?: number
-  /** The most files accepted in `field` (default 1). More are refused with 413. */
+  /** The most files accepted across matching fields (default 1). More are refused with 413. */
   maxFiles?: number
   /**
    * The MIME types accepted, as the client declares them (`'image/png'`, or `'image/*'` for a
@@ -52,6 +69,20 @@ export interface ReceiveUploadsOptions {
   allowActiveTypes?: boolean
   /** When false, a request with no file passes with none; by default it is refused with 400. */
   required?: boolean
+  /**
+   * When true, also accept `application/x-www-form-urlencoded` requests (for example,
+   * inbound webhooks that send URL-encoded bodies without attachments and multipart
+   * when attachments are present). Defaults to `false`.
+   */
+  acceptUrlencoded?: boolean
+  /**
+   * Where accepted files are written before the route handler runs:
+   * - `'provider'` (default) — streams directly into the bonded `@molecule/api-uploads` provider.
+   * - `'memory'` — buffers each file into `file.buffer` without touching the bonded upload
+   *   provider, so routes whose authorization depends on parsed body fields (such as signed
+   *   multipart webhooks) can verify signatures before writing to S3/disk.
+   */
+  storage?: 'provider' | 'memory'
   /** The most text fields accepted (default 20); they become `req.body`, as strings. */
   maxFields?: number
   /** The largest text field, in bytes (default 64 KiB). A larger one is refused with 413. */
@@ -59,14 +90,15 @@ export interface ReceiveUploadsOptions {
 }
 
 /**
- * Middleware that receives a route's uploaded files into the bonded upload provider.
+ * Middleware that receives a route's uploaded files into the bonded upload provider
+ * (or into memory buffers when `storage: 'memory'`).
  *
  * It refuses, before the handler runs and with a translated `{ error, errorKey }` body: a body
- * that is not `multipart/form-data` (415), a file over `maxFileBytes` or more than `maxFiles`
- * files (413), a type outside `types` or one a browser runs (415; see `allowActiveTypes`), a file
- * in another field or no file (400). When it
- * refuses, when storage fails, or when the client disconnects, every file it stored for the
- * request is removed. The handler runs once every file is fully stored: read them with
+ * that is not `multipart/form-data` (unless `acceptUrlencoded: true` for URL-encoded bodies)
+ * (415), a file over `maxFileBytes` or more than `maxFiles` files (413), a type outside `types`
+ * or one a browser runs (415; see `allowActiveTypes`), a file in another field or no file (400).
+ * When it refuses, when storage fails, or when the client disconnects, every file it stored for
+ * the request is removed. The handler runs once every file is fully stored: read them with
  * {@link getUploads}, and the text fields from `req.body` (as strings).
  *
  * It keeps owning the files after the handler starts. When the route then answers with a status
@@ -75,17 +107,18 @@ export interface ReceiveUploadsOptions {
  * {@link discardUploads} (before it answers, or when it answers 2xx with the failure in the body).
  *
  * Put it after the route's authentication check, so an anonymous request is refused before
- * anything is stored. Calling it only records the options: the parser is built on the first
- * request, so a router module can be imported (by a test, before the bonds are wired) without a
- * body parser bond. It throws, when the router loads, for `types` that name a type a browser
- * runs without `allowActiveTypes: true`. Serve the files back with `sendUpload()`.
+ * anything is stored (or use `storage: 'memory'` when authentication depends on body fields,
+ * such as signed multipart webhooks). Calling it only records the options: the parser is built
+ * on the first request, so a router module can be imported (by a test, before the bonds are wired)
+ * without a body parser bond. It throws, when the router loads, for `types` that name a type a
+ * browser runs without `allowActiveTypes: true`. Serve the files back with `sendUpload()`.
  *
- * @param options - The form field, and optionally the size cap (default 10 MiB), the accepted types
- *   and counts.
+ * @param options - The form field matcher, and optionally the size cap (default 10 MiB), accepted
+ *   types, counts, URL-encoded fallback, and storage mode.
  * @returns The route's middleware.
  */
 export const receiveUploads = (options: ReceiveUploadsOptions): Middleware => {
-  const { allowActiveTypes = false, ...parserOptions } = options
+  const { allowActiveTypes = false, storage: storageMode = 'provider', ...parserOptions } = options
   // A route that lists a type a browser runs means to store it: say how, when the router loads.
   const listed = (options.types ?? []).find((type) => isBlockedUploadType(type))
   if (listed && !allowActiveTypes)
@@ -103,9 +136,114 @@ export const receiveUploads = (options: ReceiveUploadsOptions): Middleware => {
   return (req, res, next) => {
     parser ??= createUploadParser<UploadedFile>({
       ...parserOptions,
-      storage: () => routeStorage(getProvider(), options),
+      storage: () =>
+        storageMode === 'memory' ? memoryStorage(options) : routeStorage(getProvider(), options),
     })
     parser(req, res, next)
+  }
+}
+
+/**
+ * In-memory storage backend used when `receiveUploads({ storage: 'memory' })` is
+ * selected. Buffers each accepted file part into `file.buffer` while enforcing the
+ * same active-type guard as bonded upload providers.
+ *
+ * @param options - The route's options.
+ * @returns An in-memory {@link UploadStorage}.
+ */
+const memoryStorage = (options: ReceiveUploadsOptions): UploadStorage<UploadedFile> => {
+  const { allowActiveTypes = false } = options
+  const abortControllers = new WeakMap<UploadedFile, () => void>()
+  return {
+    upload: (fieldname, stream, info, onError) => {
+      const blocked = blockedTypeRefusal({
+        mimeType: info.mimeType,
+        allowActiveTypes,
+      })
+      if (blocked) {
+        noteTypeRefusal(options, blocked.values?.type)
+        stream.resume()
+        const rejected = Promise.reject(blocked)
+        rejected.catch((_error) => {
+          // Handled synchronously via onError(blocked) below; suppress unhandled rejection warning.
+        })
+        onError(blocked)
+        return {
+          id: `${MEMORY_UPLOAD_PREFIX}${randomUUID()}`,
+          fieldname,
+          filename: info.filename ?? '',
+          encoding: info.encoding,
+          mimetype: info.mimeType,
+          size: 0,
+          uploaded: false,
+          uploadPromise: rejected,
+        }
+      }
+
+      const chunks: Buffer[] = []
+      let settled = false
+      let rejectUpload!: (error: Error) => void
+      let resolveUpload!: () => void
+
+      const file: UploadedFile = {
+        id: `${MEMORY_UPLOAD_PREFIX}${randomUUID()}`,
+        fieldname,
+        filename: info.filename ?? '',
+        encoding: info.encoding,
+        mimetype: info.mimeType,
+        size: 0,
+        uploaded: false,
+      }
+
+      file.uploadPromise = new Promise<void>((resolve, reject) => {
+        resolveUpload = resolve
+        rejectUpload = reject
+      })
+      file.uploadPromise.catch((_error) => {
+        // Avoid unhandled rejection warnings when callers abort via abortUpload().
+      })
+
+      abortControllers.set(file, () => {
+        if (settled) return
+        settled = true
+        chunks.length = 0
+        file.buffer = undefined
+        file.size = 0
+        stream.resume()
+        rejectUpload(new UploadAbortedError())
+      })
+
+      stream.on('data', (chunk: Buffer | string) => {
+        if (settled) return
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+        chunks.push(buf)
+        file.size += buf.byteLength
+      })
+      stream.on('error', (error: Error) => {
+        if (settled) return
+        settled = true
+        chunks.length = 0
+        onError(error)
+        rejectUpload(error)
+      })
+      stream.on('end', () => {
+        if (settled) return
+        settled = true
+        file.buffer = Buffer.concat(chunks)
+        file.size = file.buffer.byteLength
+        file.uploaded = true
+        chunks.length = 0
+        resolveUpload()
+      })
+
+      return file
+    },
+    abortUpload: (file) => {
+      abortControllers.get(file)?.()
+    },
+    deleteFile: async () => {
+      // In-memory buffers have no remote object to delete.
+    },
   }
 }
 
@@ -169,10 +307,10 @@ const noteTypeRefusal = (
  * after {@link discardUploads} removed them.
  *
  * @param req - The request.
- * @param field - The form field, or every field when omitted.
+ * @param field - A form field name or {@link UploadFieldMatcher}, or every field when omitted.
  * @returns The stored files, in arrival order; empty when none were sent.
  */
-export const getUploads = (req: unknown, field?: string): UploadedFile[] =>
+export const getUploads = (req: unknown, field?: UploadFieldMatcher): UploadedFile[] =>
   getParsedUploads<UploadedFile>(req, field)
 
 /**
@@ -187,12 +325,22 @@ export const getUploads = (req: unknown, field?: string): UploadedFile[] =>
  * @param req - The request.
  */
 export const discardUploads = async (req: unknown): Promise<void> => {
-  const provider = getProvider()
+  const uploads = getUploads(req)
+  if (uploads.length === 0) return
+  const hasProviderFiles = uploads.some(
+    (file) => file.buffer === undefined && !file.id.startsWith(MEMORY_UPLOAD_PREFIX),
+  )
+  const provider = hasProviderFiles ? getProvider() : undefined
   const removed = new Set<UploadedFile>()
   await Promise.all(
-    getUploads(req).map(async (file) => {
+    uploads.map(async (file) => {
+      if (file.buffer !== undefined || file.id.startsWith(MEMORY_UPLOAD_PREFIX)) {
+        file.buffer = undefined
+        removed.add(file)
+        return
+      }
       try {
-        await provider.deleteFile(file.id)
+        await provider!.deleteFile(file.id)
         removed.add(file)
       } catch (error) {
         logger.warn('uploads: could not remove a file of a failed request', { id: file.id, error })

@@ -10,20 +10,56 @@ const registeredPages = new WeakSet<Window>()
 const summaryResizeListeners = new WeakMap<Window, () => void>()
 
 /**
+ * Context passed to a custom {@link RegisterPWAOptions.render} callback when a
+ * service-worker update is waiting.
+ */
+export interface PWAUpdateRenderContext {
+  /** Applies the waiting update (posts `SKIP_WAITING` and reloads once active). */
+  update: () => void
+  /** Optional one-line summary of the update from `release-notes.json` (omitted when `summary: false` or unavailable). */
+  summary?: string
+}
+
+/**
+ * Optional configuration for {@link registerPWA}.
+ */
+export interface RegisterPWAOptions {
+  /**
+   * Whether to fetch `/release-notes.json` and display the commit summary on
+   * the update banner. Defaults to `true`. Set `false` to avoid requesting or
+   * showing release notes.
+   */
+  summary?: boolean
+  /**
+   * Custom CSS `font-family` value applied to the built-in update banner.
+   * Defaults to `'var(--font-sans, inherit)'`.
+   */
+  fontFamily?: string
+  /**
+   * Custom update UI renderer replacing the built-in fixed bottom banner.
+   * Receives `{ update, summary? }` once a new service worker is waiting.
+   */
+  render?: (context: PWAUpdateRenderContext) => void
+}
+
+/**
  * Registers the service worker with full PWA lifecycle management:
  * - Periodic update checks (every 5 minutes)
- * - Styled update banner with Update button and a one-line summary of the update
+ * - Styled update banner with Update button and an optional one-line summary
  * - Multi-tab coordination (all tabs reload when new SW activates)
  * - Window focus notification to SW
  * - Error recovery (unregister SW + reload on fatal errors)
  *
  * Runs once per page in a production browser tab. A second call, such as a
  * legacy entry point alongside build-injected registration, is harmless.
+ *
+ * @param options - Optional banner font, summary toggle, or custom update renderer.
  */
-export function registerPWA(): void {
+export function registerPWA(options: RegisterPWAOptions = {}): void {
   if (typeof window === 'undefined' || import.meta.env?.DEV || window.top !== window) return
   if (registeredPages.has(window)) return
   registeredPages.add(window)
+  const showSummary = options.summary !== false
 
   // Single source of truth for the post-update reload. `updateSW(true)` skip-waits
   // the NEW worker; the browser fires `controllerchange` once it actually takes
@@ -54,17 +90,38 @@ export function registerPWA(): void {
   const updateSW = registerSW({
     immediate: true,
     onNeedRefresh() {
+      const triggerUpdate = (): void => {
+        void updateSW(true)
+      }
+      if (options.render) {
+        if (!showSummary) {
+          options.render({ update: triggerUpdate })
+          return
+        }
+        void getUpdateSummary()
+          .catch((_error) => {
+            // Release notes are optional; still invoke custom render callback without a summary.
+            return null
+          })
+          .then((summary) => {
+            options.render!({
+              update: triggerUpdate,
+              ...(summary ? { summary: summary.text } : {}),
+            })
+          })
+        return
+      }
       // The banner's Update action calls this. `updateSW(true)` posts SKIP_WAITING
       // to the waiting worker; the controllerchange listener above performs the one
       // reload once the new worker is in control.
-      showUpdateBanner(() => {
-        void updateSW(true)
-      })
-      // One line on what the update brings, filled in once the new build's
-      // release notes arrive (the banner shows without waiting for them).
-      void getUpdateSummary().then((summary) => {
-        if (summary) showUpdateSummary(summary)
-      })
+      showUpdateBanner(triggerUpdate, options.fontFamily)
+      if (showSummary) {
+        // One line on what the update brings, filled in once the new build's
+        // release notes arrive (the banner shows without waiting for them).
+        void getUpdateSummary().then((summary) => {
+          if (summary) showUpdateSummary(summary)
+        })
+      }
     },
     onRegisteredSW(_swUrl, registration) {
       // Check for updates every 5 minutes
@@ -117,9 +174,13 @@ export function registerPWA(): void {
  * share the first row and the summary takes the full width below. The summary
  * never wraps (see {@link showUpdateSummary} for how it fits).
  */
-function showUpdateBanner(onUpdate: () => void): void {
+function showUpdateBanner(onUpdate: () => void, fontFamily?: string): void {
   // Avoid duplicates
   if (document.getElementById('pwa-update-banner')) return
+
+  const resolvedFont = fontFamily?.trim()
+    ? fontFamily.replace(/[;{}<>]/g, '')
+    : 'var(--font-sans, inherit)'
 
   const style = document.createElement('style')
   style.id = 'pwa-update-style'
@@ -141,7 +202,7 @@ function showUpdateBanner(onUpdate: () => void): void {
       background: var(--color-surface, var(--mol-color-surface, #1c1c1c));
       border-top: 1px solid var(--color-border, var(--mol-color-border, #292929));
       color: var(--color-foreground, var(--mol-color-text, #e0e0e0));
-      font-family: var(--font-sans, inherit);
+      font-family: ${resolvedFont};
       font-size: 18px;
       box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.3);
       animation: pwa-slide-up 0.3s ease-out;

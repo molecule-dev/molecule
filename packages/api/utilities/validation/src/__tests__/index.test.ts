@@ -1203,5 +1203,29 @@ describe('@molecule/api-utilities-validation', () => {
         }
       })
     })
+
+    describe('unknown input narrowing for isUuid and isEmail', () => {
+      it('returns false for non-string values without throwing and narrows unknown to string', () => {
+        for (const bad of [null, undefined, 123, true, {}, [], Symbol('x')]) {
+          expect(isUuid(bad)).toBe(false)
+          expect(isEmail(bad)).toBe(false)
+          expect(isEmail(bad, true)).toBe(false)
+        }
+        const rawUuid: unknown = '550e8400-e29b-41d4-a716-446655440000'
+        if (isUuid(rawUuid)) {
+          const narrowed: string = rawUuid
+          expect(narrowed).toBe('550e8400-e29b-41d4-a716-446655440000')
+        } else {
+          expect.unreachable('expected valid UUID to narrow to string')
+        }
+        const rawEmail: unknown = 'user@example.com'
+        if (isEmail(rawEmail)) {
+          const narrowed: string = rawEmail
+          expect(narrowed).toBe('user@example.com')
+        } else {
+          expect.unreachable('expected valid email to narrow to string')
+        }
+      })
+    })
   })
 })

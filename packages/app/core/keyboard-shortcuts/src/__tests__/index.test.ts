@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { bond, reset } from '@molecule/app-bond'
 
-import type { KeyboardShortcutsProvider, RegisteredShortcut, Shortcut } from '../index.js'
+import type {
+  KeyboardShortcutFilter,
+  KeyboardShortcutsProvider,
+  RegisteredShortcut,
+  Shortcut,
+  ShortcutMatchMode,
+} from '../index.js'
 import { getProvider, hasProvider, requireProvider, setProvider } from '../index.js'
 
 describe('@molecule/app-keyboard-shortcuts', () => {
@@ -28,6 +34,26 @@ describe('@molecule/app-keyboard-shortcuts', () => {
         handler: () => {},
       }
       expect(shortcut.keys).toBe('escape')
+    })
+
+    it('should compile Shortcut with match mode and KeyboardShortcutFilter', () => {
+      const keyMode: ShortcutMatchMode = 'key'
+      const codeMode: ShortcutMatchMode = 'code'
+      const byKey: Shortcut = {
+        keys: '?',
+        handler: () => {},
+        match: keyMode,
+      }
+      const byCode: Shortcut = {
+        keys: 'ctrl+s',
+        handler: () => {},
+        match: codeMode,
+      }
+      const filter: KeyboardShortcutFilter = (_event, shortcut) => shortcut.keys !== 'blocked'
+      expect(byKey.match).toBe('key')
+      expect(byCode.match).toBe('code')
+      expect(filter({} as KeyboardEvent, byKey)).toBe(true)
+      expect(filter({} as KeyboardEvent, { keys: 'blocked', handler: () => {} })).toBe(false)
     })
 
     it('should compile RegisteredShortcut type', () => {

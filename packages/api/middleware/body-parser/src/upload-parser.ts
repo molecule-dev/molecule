@@ -13,6 +13,142 @@ import { bond, get as bondGet } from '@molecule/api-bond'
 
 import type { Middleware } from './parser.js'
 
+/**
+ * Form field matcher accepted by {@link UploadParserOptions.field}.
+ *
+ * - `string` — exact field name (e.g. `'avatar'`).
+ * - `readonly string[]` — allowlist of field names (e.g. `['front', 'back']`).
+ * - `RegExp` — pattern matched against each incoming file's field name (e.g. `/^attachment-\d+$/`).
+ * - `(name: string) => boolean` — predicate returning `true` for accepted field names.
+ */
+export type UploadFieldMatcher = string | readonly string[] | RegExp | ((name: string) => boolean)
+
+/**
+ * Tests whether an incoming multipart file part's `fieldname` satisfies `matcher`.
+ *
+ * @param matcher - Configured field matcher.
+ * @param fieldname - Incoming multipart field name.
+ * @returns `true` if `fieldname` is accepted.
+ */
+export const matchesUploadField = (matcher: UploadFieldMatcher, fieldname: string): boolean => {
+  if (typeof matcher === 'string') return fieldname === matcher
+  if (Array.isArray(matcher)) return matcher.includes(fieldname)
+  if (matcher instanceof RegExp) {
+    if (matcher.global || matcher.sticky) matcher.lastIndex = 0
+    return matcher.test(fieldname)
+  }
+  return Boolean((matcher as (name: string) => boolean)(fieldname))
+}
+
+/**
+ * Formats an {@link UploadFieldMatcher} for human-readable validation messages.
+ *
+ * @param matcher - Configured field matcher.
+ * @returns Display label for error interpolation.
+ */
+export const describeUploadField = (matcher: UploadFieldMatcher): string => {
+  if (typeof matcher === 'string') return matcher
+  if (Array.isArray(matcher)) return matcher.join(', ')
+  if (matcher instanceof RegExp) return matcher.toString()
+  return 'file'
+}
+
+/**
+ * Validates and normalizes an already-parsed `application/x-www-form-urlencoded`
+ * body object against `maxFields` and `maxFieldBytes`.
+ *
+ * @param body - Pre-parsed body record.
+ * @param limits - Field count and byte-length ceilings.
+ * @param limits.maxFields - Maximum number of text fields.
+ * @param limits.maxFieldBytes - Maximum UTF-8 byte length per field value.
+ * @returns Normalized `Record<string, string>` or `'tooLarge'` if any limit is exceeded.
+ */
+export const normalizeUrlencodedBody = (
+  body: Record<string, unknown>,
+  limits: { maxFields: number; maxFieldBytes: number },
+): Record<string, string> | 'tooLarge' => {
+  const entries = Object.entries(body)
+  if (entries.length > limits.maxFields) return 'tooLarge'
+  const fields: Record<string, string> = Object.create(null)
+  for (const [key, rawValue] of entries) {
+    const value =
+      typeof rawValue === 'string'
+        ? rawValue
+        : Array.isArray(rawValue)
+          ? String(rawValue[0] ?? '')
+          : rawValue === undefined || rawValue === null
+            ? ''
+            : String(rawValue)
+    if (Buffer.byteLength(value, 'utf8') > limits.maxFieldBytes) return 'tooLarge'
+    fields[key] = value
+  }
+  return fields
+}
+
+/**
+ * Reads and parses an `application/x-www-form-urlencoded` readable stream while
+ * enforcing `maxFields` and `maxFieldBytes`.
+ *
+ * @param stream - Incoming request stream.
+ * @param limits - Field count and byte-length ceilings.
+ * @param limits.maxFields - Maximum number of fields.
+ * @param limits.maxFieldBytes - Maximum UTF-8 byte length per field value.
+ * @returns Parsed `Record<string, string>`, `'tooLarge'`, or `'malformed'`.
+ */
+export const parseUrlencodedStream = (
+  stream: NodeJS.ReadableStream,
+  limits: { maxFields: number; maxFieldBytes: number },
+): Promise<Record<string, string> | 'tooLarge' | 'malformed'> =>
+  new Promise((resolve) => {
+    const maxTotalBytes = Math.min(
+      64 * 1024 * 1024,
+      Math.max(1024, limits.maxFields * (limits.maxFieldBytes + 256)),
+    )
+    const chunks: Buffer[] = []
+    let total = 0
+    let settled = false
+    const finish = (result: Record<string, string> | 'tooLarge' | 'malformed'): void => {
+      if (settled) return
+      settled = true
+      resolve(result)
+    }
+
+    stream.on('data', (chunk: Buffer | string) => {
+      if (settled) return
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+      total += buf.byteLength
+      if (total > maxTotalBytes) {
+        stream.resume()
+        finish('tooLarge')
+        return
+      }
+      chunks.push(buf)
+    })
+    stream.on('error', () => finish('malformed'))
+    stream.on('end', () => {
+      if (settled) return
+      const raw = Buffer.concat(chunks).toString('utf8')
+      const params = new URLSearchParams(raw)
+      const fields: Record<string, string> = Object.create(null)
+      let count = 0
+      for (const [key, value] of params.entries()) {
+        if (!(key in fields)) {
+          count += 1
+          if (count > limits.maxFields) {
+            finish('tooLarge')
+            return
+          }
+          if (Buffer.byteLength(value, 'utf8') > limits.maxFieldBytes) {
+            finish('tooLarge')
+            return
+          }
+          fields[key] = value
+        }
+      }
+      finish(fields)
+    })
+  })
+
 /** What the parser tells storage about one file part, as the client declared it. */
 export interface UploadPartInfo {
   /** The client's filename, `undefined` when it sent none. Never use it as a storage key. */
@@ -98,14 +234,18 @@ export const DEFAULT_MAX_FIELD_BYTES = 64 * 1024
  * route reads them in one place: change both together.
  */
 export interface UploadParserOptions<F extends StoredUpload = StoredUpload> {
-  /** The form field the files are sent in. A file in any other field is refused with 400. */
-  field: string
+  /**
+   * The form field(s) accepted for uploaded files: an exact field name, a list of
+   * names, a `RegExp` (e.g. `/^attachment-\d+$/`), or a predicate `(name) => boolean`.
+   * A file in any non-matching field is refused with 400.
+   */
+  field: UploadFieldMatcher
   /**
    * The largest file accepted, in bytes (default {@link DEFAULT_MAX_FILE_BYTES}, 10 MiB). A larger
    * one is refused with 413.
    */
   maxFileBytes?: number
-  /** The most files accepted in `field` (default 1). More are refused with 413. */
+  /** The most files accepted across matching fields (default 1). More are refused with 413. */
   maxFiles?: number
   /**
    * The MIME types accepted, as the client declares them (`'image/png'`, or `'image/*'` for a
@@ -114,6 +254,13 @@ export interface UploadParserOptions<F extends StoredUpload = StoredUpload> {
   types?: readonly string[]
   /** When false, a request with no file passes with none; by default it is refused with 400. */
   required?: boolean
+  /**
+   * When true, also accept `application/x-www-form-urlencoded` requests (for example,
+   * webhook endpoints that send URL-encoded bodies when there are no attachments and
+   * multipart when attachments are present). Parses fields into `req.body` using the
+   * same `maxFields` and `maxFieldBytes` limits. Defaults to `false`.
+   */
+  acceptUrlencoded?: boolean
   /** The most text fields accepted (default {@link DEFAULT_MAX_FIELDS}); they become `req.body`, as strings. */
   maxFields?: number
   /**
@@ -214,13 +361,22 @@ export const setParsedUploads = <F extends StoredUpload>(
  * itself takes it off the list, with {@link setParsedUploads}.
  *
  * @param req - The request.
- * @param field - The form field, or every field when omitted.
+ * @param field - A form field name or {@link UploadFieldMatcher}, or every field when omitted.
  * @returns The stored files, in arrival order; empty when there are none.
  */
-export const getParsedUploads = <F extends StoredUpload>(req: unknown, field?: string): F[] => {
+export const getParsedUploads = <F extends StoredUpload>(
+  req: unknown,
+  field?: UploadFieldMatcher,
+): F[] => {
   const uploads = (req as Record<string, Record<string, F[]> | undefined> | null)?.[
     UPLOADS_PROPERTY
   ]
   if (!uploads) return []
-  return field === undefined ? Object.values(uploads).flat() : (uploads[field] ?? [])
+  if (field === undefined) return Object.values(uploads).flat()
+  if (typeof field === 'string') return uploads[field] ?? []
+  const matched: F[] = []
+  for (const [name, files] of Object.entries(uploads)) {
+    if (matchesUploadField(field, name)) matched.push(...files)
+  }
+  return matched
 }

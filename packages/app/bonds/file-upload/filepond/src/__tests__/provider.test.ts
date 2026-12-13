@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { FileUploadOptions, UploadFile } from '@molecule/app-file-upload'
+import { bond, unbond } from '@molecule/app-bond'
+import type { FileUploadOptions, UploadFile, UploadTransport } from '@molecule/app-file-upload'
+import { UploadHttpError } from '@molecule/app-file-upload'
 import { addTranslations, setLocale } from '@molecule/app-i18n'
 
 import { createFilepondProvider, provider } from '../provider.js'
@@ -837,6 +839,424 @@ describe('@molecule/app-file-upload-filepond', () => {
       tracked2.source = undefined
       uploader2.upload()
       expect(tracked2.error).toBe('Aucun fichier source')
+    })
+  })
+
+  describe('custom transport and bonded HTTP client', () => {
+    afterEach(() => {
+      unbond('http-client')
+      unbond('http')
+      vi.unstubAllGlobals()
+    })
+
+    it('invokes destination.transport with formData, file, signal, onProgress, url, method, headers, and withCredentials', async () => {
+      const receivedContexts: Array<{
+        file: File
+        url: string
+        method: string
+        headers?: Record<string, string>
+        withCredentials?: boolean
+        fieldValue: FormDataEntryValue | null
+        extraValue: FormDataEntryValue | null
+      }> = []
+
+      const transport: UploadTransport = vi.fn(async (formData, context) => {
+        receivedContexts.push({
+          file: context.file,
+          url: context.url,
+          method: context.method,
+          headers: context.headers,
+          withCredentials: context.withCredentials,
+          fieldValue: formData.get('avatar'),
+          extraValue: formData.get('folder'),
+        })
+        context.onProgress(50, 100)
+        return { id: 'custom-1', url: '/files/custom-1' }
+      })
+
+      const onProgress = vi.fn()
+      const onComplete = vi.fn()
+      const uploader = provider.createUploader<{ id: string; url: string }>({
+        destination: {
+          url: '/api/avatars',
+          method: 'PUT',
+          headers: { 'X-Custom': '1' },
+          withCredentials: true,
+          fieldName: 'avatar',
+          additionalData: { folder: 'profiles' },
+          transport,
+          parseResponse: (res) => res as { id: string; url: string },
+        },
+        events: { onProgress, onComplete },
+      })
+
+      const file = createFile('me.png', 'png-bytes', 'image/png')
+      uploader.addFiles([file])
+      uploader.upload()
+
+      await vi.waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
+
+      expect(transport).toHaveBeenCalledTimes(1)
+      expect(onProgress).toHaveBeenCalledWith(expect.objectContaining({ name: 'me.png' }), 50)
+      expect(receivedContexts[0]).toMatchObject({
+        file,
+        url: '/api/avatars',
+        method: 'PUT',
+        headers: { 'X-Custom': '1' },
+        withCredentials: true,
+        extraValue: 'profiles',
+      })
+      expect(receivedContexts[0].fieldValue).toBeInstanceOf(File)
+
+      // Non-string parseResponse object is stored directly without JSON.stringify.
+      const completed = uploader.getFiles()[0]
+      expect(completed.result).toEqual({ id: 'custom-1', url: '/files/custom-1' })
+      expect(typeof completed.result).toBe('object')
+    })
+
+    it('routes through a bonded http-client by default and unwraps HttpResponse.data', async () => {
+      const request = vi.fn().mockResolvedValue({
+        data: { assetId: 'asset-42', url: '/cdn/asset-42' },
+        status: 201,
+        statusText: 'Created',
+        headers: {},
+      })
+      bond('http-client', { request })
+
+      const mockFetch = vi.fn()
+      vi.stubGlobal('fetch', mockFetch)
+
+      const onComplete = vi.fn()
+      const uploader = provider.createUploader<{ assetId: string; url: string }>({
+        destination: {
+          url: '/uploads',
+          headers: { 'X-Trace': 'abc' },
+          withCredentials: true,
+          parseResponse: (res) => res as { assetId: string; url: string },
+        },
+        events: { onComplete },
+      })
+
+      uploader.addFiles([createFile('doc.txt', 'hello')])
+      uploader.upload()
+
+      await vi.waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
+
+      expect(mockFetch).not.toHaveBeenCalled()
+      expect(request).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'POST',
+          url: '/uploads',
+          headers: { 'X-Trace': 'abc' },
+          withCredentials: true,
+          data: expect.any(FormData),
+          signal: expect.any(AbortSignal),
+        }),
+      )
+      expect(uploader.getFiles()[0].result).toEqual({
+        assetId: 'asset-42',
+        url: '/cdn/asset-42',
+      })
+    })
+
+    it('supports a bonded http provider exposing post() without request()', async () => {
+      const post = vi.fn().mockResolvedValue({ data: 'srv-post-1', status: 200 })
+      bond('http', { post })
+
+      const onComplete = vi.fn()
+      const uploader = provider.createUploader({
+        destination: { url: '/uploads' },
+        events: { onComplete },
+      })
+
+      uploader.addFiles([createFile('a.txt')])
+      uploader.upload()
+
+      await vi.waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
+      expect(post).toHaveBeenCalledWith(
+        '/uploads',
+        expect.any(FormData),
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      )
+      expect(uploader.getFiles()[0].result).toBe('srv-post-1')
+    })
+
+    it('bypasses the bonded HTTP client when destination.useBondedHttp is false', async () => {
+      const request = vi.fn()
+      bond('http-client', { request })
+
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: true,
+        text: () => Promise.resolve('"direct-ok"'),
+      })
+      vi.stubGlobal('fetch', mockFetch)
+
+      const onComplete = vi.fn()
+      const uploader = provider.createUploader({
+        destination: { url: '/api/upload', useBondedHttp: false },
+        events: { onComplete },
+      })
+
+      uploader.addFiles([createFile('direct.txt')])
+      uploader.upload()
+
+      await vi.waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
+      expect(request).not.toHaveBeenCalled()
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      expect(uploader.getFiles()[0].result).toBe('direct-ok')
+    })
+
+    it('converts bonded HTTP client rejections with status into UploadHttpError', async () => {
+      const httpFailure = Object.assign(new Error('Request failed with status 413'), {
+        status: 413,
+        response: {
+          status: 413,
+          data: { error: 'File too large for plan', errorKey: 'upload.planLimit' },
+        },
+      })
+      bond('http-client', { request: vi.fn().mockRejectedValue(httpFailure) })
+
+      const onError = vi.fn()
+      const uploader = provider.createUploader({
+        destination: { url: '/uploads' },
+        events: { onError },
+      })
+
+      uploader.addFiles([createFile('huge.bin')])
+      uploader.upload()
+
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1))
+      const [failedFile, message, cause] = onError.mock.calls[0]
+      expect(failedFile.status).toBe('error')
+      expect(message).toBe('File too large for plan')
+      expect(cause).toBeInstanceOf(UploadHttpError)
+      expect((cause as UploadHttpError).status).toBe(413)
+      expect((cause as UploadHttpError).errorKey).toBe('upload.planLimit')
+      expect((cause as UploadHttpError).data).toEqual({
+        error: 'File too large for plan',
+        errorKey: 'upload.planLimit',
+      })
+    })
+  })
+
+  describe('structured HTTP error parsing (fetch and XHR)', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('parses JSON { error, errorKey } on non-2xx fetch responses and passes UploadHttpError to onError', async () => {
+      const responseBody = { error: 'Unsupported image format', errorKey: 'upload.badFormat' }
+      const fakeResponse = {
+        ok: false,
+        status: 422,
+        text: () => Promise.resolve(JSON.stringify(responseBody)),
+      }
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(fakeResponse))
+
+      const onError = vi.fn()
+      const uploader = provider.createUploader(createOptions({ events: { onError } }))
+      uploader.addFiles([createFile('bad.bmp')])
+      uploader.upload()
+
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1))
+
+      const [file, errorMsg, errorObj] = onError.mock.calls[0]
+      expect(file.status).toBe('error')
+      expect(file.error).toBe('Unsupported image format')
+      expect(errorMsg).toBe('Unsupported image format')
+      expect(errorObj).toBeInstanceOf(UploadHttpError)
+      expect((errorObj as UploadHttpError).status).toBe(422)
+      expect((errorObj as UploadHttpError).errorKey).toBe('upload.badFormat')
+      expect((errorObj as UploadHttpError).response).toBe(fakeResponse)
+      expect((errorObj as UploadHttpError).data).toEqual(responseBody)
+    })
+
+    it('parses JSON { message } on non-2xx XHR responses and passes UploadHttpError to onError', async () => {
+      const listeners: Record<string, Array<(event?: unknown) => void>> = {}
+      const uploadListeners: Record<string, Array<(event?: unknown) => void>> = {}
+      const capturedXhrs: MockXHR[] = []
+
+      class MockXHR {
+        status = 400
+        timeout = 0
+        withCredentials = false
+        responseText = JSON.stringify({
+          message: 'Virus scan rejected file',
+          errorKey: 'upload.virusDetected',
+        })
+        upload = {
+          addEventListener: (event: string, cb: (e?: unknown) => void) => {
+            uploadListeners[event] = [...(uploadListeners[event] ?? []), cb]
+          },
+        }
+        addEventListener(event: string, cb: (e?: unknown) => void): void {
+          listeners[event] = [...(listeners[event] ?? []), cb]
+        }
+        open(): void {}
+        setRequestHeader(): void {}
+        abort(): void {}
+        send(): void {
+          capturedXhrs.push(this)
+          queueMicrotask(() => {
+            for (const cb of listeners.load ?? []) cb()
+          })
+        }
+      }
+
+      vi.stubGlobal('XMLHttpRequest', MockXHR)
+
+      const onError = vi.fn()
+      const uploader = provider.createUploader({
+        destination: { url: '/api/upload', withCredentials: true },
+        events: { onError },
+      })
+      uploader.addFiles([createFile('suspect.exe')])
+      uploader.upload()
+
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1))
+
+      const [file, errorMsg, errorObj] = onError.mock.calls[0]
+      expect(file.status).toBe('error')
+      expect(file.error).toBe('Virus scan rejected file')
+      expect(errorMsg).toBe('Virus scan rejected file')
+      expect(errorObj).toBeInstanceOf(UploadHttpError)
+      expect((errorObj as UploadHttpError).status).toBe(400)
+      expect((errorObj as UploadHttpError).errorKey).toBe('upload.virusDetected')
+      expect((errorObj as UploadHttpError).response).toBe(capturedXhrs[0])
+      expect((errorObj as UploadHttpError).data).toEqual({
+        message: 'Virus scan rejected file',
+        errorKey: 'upload.virusDetected',
+      })
+      expect(capturedXhrs[0]?.withCredentials).toBe(true)
+    })
+  })
+
+  describe('in-flight discard and late success orphan handling', () => {
+    it('fires onDiscard on cancelUpload and onLateSuccess when transport resolves after cancel', async () => {
+      let resolveUpload!: (value: unknown) => void
+      let observedSignal: AbortSignal | undefined
+
+      const transport: UploadTransport = (_formData, context) => {
+        observedSignal = context.signal
+        return new Promise((resolve) => {
+          resolveUpload = resolve
+        })
+      }
+
+      const onDiscard = vi.fn()
+      const onLateSuccess = vi.fn()
+      const onComplete = vi.fn()
+      const onError = vi.fn()
+
+      const uploader = provider.createUploader({
+        destination: { url: '/api/upload', transport },
+        events: { onDiscard, onLateSuccess, onComplete, onError },
+      })
+
+      const [file] = uploader.addFiles([createFile('orphan.png', 'bytes', 'image/png')])
+      uploader.upload()
+
+      expect(file.status).toBe('uploading')
+      expect(observedSignal?.aborted).toBe(false)
+
+      uploader.cancelUpload(file.id)
+      expect(file.status).toBe('cancelled')
+      expect(observedSignal?.aborted).toBe(true)
+      expect(onDiscard).toHaveBeenCalledTimes(1)
+      expect(onDiscard).toHaveBeenCalledWith(file)
+
+      // Underlying server request still finished and returned the saved resource.
+      const serverPayload = { id: 'orphan-srv-1', url: '/cdn/orphan-srv-1' }
+      resolveUpload(serverPayload)
+
+      await vi.waitFor(() => expect(onLateSuccess).toHaveBeenCalledTimes(1))
+      expect(onLateSuccess).toHaveBeenCalledWith(file, serverPayload)
+      expect(onComplete).not.toHaveBeenCalled()
+      expect(onError).not.toHaveBeenCalled()
+      expect(file.status).toBe('cancelled')
+      expect(file.result).toBeUndefined()
+    })
+
+    it('fires onDiscard when removing an in-flight file and routes late resolution to onLateSuccess (not for idle files)', async () => {
+      let resolveUpload!: (value: unknown) => void
+      const transport: UploadTransport = () =>
+        new Promise((resolve) => {
+          resolveUpload = resolve
+        })
+
+      const onDiscard = vi.fn()
+      const onLateSuccess = vi.fn()
+      const onFileRemoved = vi.fn()
+      const onComplete = vi.fn()
+
+      const uploader = provider.createUploader({
+        destination: { url: '/api/upload', transport },
+        events: { onDiscard, onLateSuccess, onFileRemoved, onComplete },
+      })
+
+      // Removing an idle file must NOT call onDiscard.
+      const [idleFile] = uploader.addFiles([createFile('idle.txt')])
+      uploader.removeFile(idleFile.id)
+      expect(onDiscard).not.toHaveBeenCalled()
+      expect(onFileRemoved).toHaveBeenCalledWith(idleFile)
+
+      // Removing an in-flight file MUST call onDiscard and route late success to onLateSuccess.
+      const [inFlight] = uploader.addFiles([createFile('inflight.txt')])
+      uploader.upload()
+      expect(inFlight.status).toBe('uploading')
+
+      uploader.removeFile(inFlight.id)
+      expect(onDiscard).toHaveBeenCalledTimes(1)
+      expect(onDiscard).toHaveBeenCalledWith(inFlight)
+      expect(uploader.getFiles()).toHaveLength(0)
+
+      resolveUpload({ id: 'late-2' })
+      await vi.waitFor(() => expect(onLateSuccess).toHaveBeenCalledTimes(1))
+      expect(onLateSuccess).toHaveBeenCalledWith(inFlight, { id: 'late-2' })
+      expect(onComplete).not.toHaveBeenCalled()
+    })
+
+    it('keeps late success from a cancelled attempt isolated even after retry starts a new attempt', async () => {
+      const resolvers: Array<(value: unknown) => void> = []
+      const transport: UploadTransport = () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve)
+        })
+
+      const onDiscard = vi.fn()
+      const onLateSuccess = vi.fn()
+      const onComplete = vi.fn()
+
+      const uploader = provider.createUploader({
+        destination: {
+          url: '/api/upload',
+          transport,
+          parseResponse: (res) => (res as { id: string }).id,
+        },
+        events: { onDiscard, onLateSuccess, onComplete },
+      })
+
+      const [file] = uploader.addFiles([createFile('retry.txt')])
+      uploader.upload()
+      uploader.cancelUpload(file.id)
+
+      // Retry starts attempt #2 while attempt #1 is still unresolved.
+      uploader.retry(file.id)
+      uploader.upload()
+      expect(file.status).toBe('uploading')
+
+      // Attempt #1 resolves late -> must trigger onLateSuccess, NOT complete attempt #2!
+      resolvers[0]({ id: 'stale-attempt-1' })
+      await vi.waitFor(() => expect(onLateSuccess).toHaveBeenCalledTimes(1))
+      expect(onLateSuccess).toHaveBeenCalledWith(file, { id: 'stale-attempt-1' })
+      expect(onComplete).not.toHaveBeenCalled()
+      expect(file.status).toBe('uploading')
+
+      // Attempt #2 resolves -> completes normally.
+      resolvers[1]({ id: 'fresh-attempt-2' })
+      await vi.waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
+      expect(file.status).toBe('complete')
+      expect(file.result).toBe('fresh-attempt-2')
     })
   })
 })

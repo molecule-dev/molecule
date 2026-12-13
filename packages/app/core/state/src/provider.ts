@@ -10,6 +10,7 @@
 
 import { bond, get as bondGet, isBonded } from '@molecule/app-bond'
 
+import { simpleProvider } from './simple-provider.js'
 import type { StateProvider, Store, StoreConfig } from './types.js'
 
 const BOND_TYPE = 'state'
@@ -58,4 +59,57 @@ export const hasProvider = (): boolean => {
  */
 export const createStore = <T>(config: StoreConfig<T>): Store<T> => {
   return getProvider().createStore(config)
+}
+
+/** Options for {@link createLazyStore}. */
+export interface LazyStoreOptions {
+  /**
+   * When `true` (default), fall back to the built-in `simpleProvider` if no
+   * state provider has been bonded by the time the store is first accessed.
+   * Pass `false` to require an explicit `setProvider()` bond before first use.
+   */
+  fallbackToSimple?: boolean
+}
+
+/**
+ * Creates a lazy store handle safe to declare at module scope (before
+ * `setupProviders()` runs).
+ *
+ * The underlying store is instantiated on the first call to `getState()`,
+ * `setState()`, `subscribe()`, or `destroy()` using whichever state provider is
+ * bonded at that moment (falling back to `simpleProvider` by default if no
+ * provider was bonded).
+ *
+ * @param config - Store configuration including initial state, name, and middleware.
+ * @param options - Optional lazy-resolution settings.
+ * @returns A {@link Store} proxy delegating to the lazily created store.
+ */
+export const createLazyStore = <T>(
+  config: StoreConfig<T>,
+  options: LazyStoreOptions = {},
+): Store<T> => {
+  const { fallbackToSimple = true } = options
+  let inner: Store<T> | undefined
+  const resolve = (): Store<T> => {
+    if (!inner) {
+      const provider = hasProvider()
+        ? getProvider()
+        : fallbackToSimple
+          ? simpleProvider
+          : getProvider()
+      inner = provider.createStore(config)
+    }
+    return inner
+  }
+  return {
+    getState: () => resolve().getState(),
+    setState: (partial) => resolve().setState(partial),
+    subscribe: (listener) => resolve().subscribe(listener),
+    destroy: () => {
+      if (inner) {
+        inner.destroy()
+        inner = undefined
+      }
+    },
+  }
 }

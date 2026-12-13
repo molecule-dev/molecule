@@ -223,5 +223,79 @@ describe('entitlements middleware', () => {
       expect(status).toHaveBeenCalledWith(401)
       expect(next).not.toHaveBeenCalled()
     })
+
+    it('supports atomic reserve with automatic release when response status >= 400', async () => {
+      findByIdMock.mockResolvedValue({ planKey: 'free' })
+      const release = vi.fn()
+      const listeners = new Map<string, () => void>()
+      const handler = middlewareModule.enforceLimit<TestLimits>({
+        limitType: 'dailySends',
+        getLimit: (limits) => limits.maxItems,
+        reserve: async (_userId, limit) => ({
+          allowed: limit >= 5,
+          release,
+        }),
+      })
+      const base = makeRes({ userId: 'user-1' })
+      const res = {
+        ...base.res,
+        statusCode: 500,
+        once: (event: string, fn: () => void) => listeners.set(event, fn),
+      }
+      const next = vi.fn()
+
+      await handler({}, res as never, next)
+      expect(next).toHaveBeenCalledTimes(1)
+      expect(release).not.toHaveBeenCalled()
+
+      // Simulate downstream handler failing with 500 -> finish triggers release
+      listeners.get('finish')?.()
+      expect(release).toHaveBeenCalledTimes(1)
+
+      // 200 response does NOT release
+      release.mockClear()
+      listeners.clear()
+      const okRes = {
+        ...makeRes({ userId: 'user-1' }).res,
+        statusCode: 201,
+        once: (event: string, fn: () => void) => listeners.set(event, fn),
+      }
+      await handler({}, okRes as never, vi.fn())
+      listeners.get('finish')?.()
+      expect(release).not.toHaveBeenCalled()
+    })
+
+    it('supports custom message, Retry-After, and buildError on denial', async () => {
+      findByIdMock.mockResolvedValue({ planKey: 'free' })
+      const set = vi.fn()
+      const handler = middlewareModule.enforceLimit<TestLimits>({
+        limitType: 'dailySends',
+        getLimit: (limits) => limits.maxItems,
+        reserve: async () => ({ allowed: false, current: 5, retryAfter: 120 }),
+        status: 429,
+        message: 'Daily send quota reached.',
+        buildError: ({ defaultPayload, current }) => ({
+          ...defaultPayload,
+          errorKey: 'mail.error.dailyLimit',
+          used: current,
+        }),
+      })
+      const base = makeRes({ userId: 'user-1' })
+      const res = { ...base.res, set }
+      const next = vi.fn()
+
+      await handler({}, res as never, next)
+      expect(set).toHaveBeenCalledWith('Retry-After', '120')
+      expect(base.status).toHaveBeenCalledWith(429)
+      expect(base.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: 'Daily send quota reached.',
+          errorKey: 'mail.error.dailyLimit',
+          used: 5,
+          retryAfter: 120,
+        }),
+      )
+      expect(next).not.toHaveBeenCalled()
+    })
   })
 })

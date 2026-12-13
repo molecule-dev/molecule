@@ -66,4 +66,5 @@
 export * from './browser-guard.js'
 export * from './fixtures/index.js'
 export * from './helpers/index.js'
+export * from './http/index.js'
 export * from './mocks/index.js'

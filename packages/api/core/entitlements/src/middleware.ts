@@ -31,6 +31,8 @@ interface Response {
   status(code: number): Response
   json(body: unknown): Response
   set(field: string, value: string): Response
+  statusCode?: number
+  once?: (event: string, listener: () => void) => unknown
   locals: { session?: { userId?: string } } & Record<string, unknown>
 }
 
@@ -149,6 +151,38 @@ export const requireCategoryAtLeast = <TLimits = unknown>(minCategory: string): 
   }
 }
 
+/** Outcome returned by {@link EnforceLimitOptions.reserve}. */
+export interface ReserveLimitResult {
+  /** Whether a unit of capacity was reserved and the request may proceed. */
+  allowed: boolean
+  /** Optional current usage observed during the atomic check. */
+  current?: number
+  /** Optional Retry-After seconds to attach when denied. */
+  retryAfter?: number
+  /**
+   * Optional rollback callback invoked automatically if the route responds
+   * with HTTP status `>= 400`, releasing the reserved unit so failed requests
+   * do not consume quota.
+   */
+  release?: () => void | Promise<void>
+}
+
+/** Context passed to {@link EnforceLimitOptions.buildError}. */
+export interface EnforceLimitErrorContext<TLimits = unknown> {
+  /** Stable identifier for the limit. */
+  limitType: LimitType
+  /** The user's numeric limit on their current tier. */
+  limit: number
+  /** Current usage count, when available. */
+  current?: number
+  /** The user's resolved tier. */
+  tier: Tier<TLimits>
+  /** Default structured `LimitErrorPayload` built by `@molecule/api-entitlements`. */
+  defaultPayload: LimitErrorPayload
+  /** The incoming request. */
+  req: Request
+}
+
 /** Options for the `enforceLimit` middleware. */
 export interface EnforceLimitOptions<TLimits = unknown> {
   /** Stable identifier for the limit (used in error payloads, telemetry). */
@@ -165,28 +199,63 @@ export interface EnforceLimitOptions<TLimits = unknown> {
   /**
    * Computes the user's current usage. Receives the userId resolved from the
    * session and the request object so apps can scope by additional fields
-   * (e.g. organization, project) when needed.
+   * (e.g. organization, project) when needed. Required unless `reserve` is
+   * provided.
    *
    * @param userId - The authenticated user ID.
    * @param req - The incoming request, in case scoping needs query/body data.
    * @returns The current usage count.
    */
-  getCurrent: (userId: string, req: Request) => Promise<number> | number
+  getCurrent?: (userId: string, req: Request) => Promise<number> | number
+
+  /**
+   * Atomic check-and-reserve callback for hard limits (e.g. daily send quotas,
+   * storage bytes, credits). When provided, replaces `getCurrent`: the callback
+   * atomically increments/reserves quota and returns `{ allowed, release? }`.
+   * If `allowed` is `true` and `release` is returned, the middleware hooks
+   * `res.once('finish')` and automatically invokes `release()` whenever the
+   * downstream handler answers with status `>= 400`.
+   *
+   * @param userId - The authenticated user ID.
+   * @param limit - The resolved numeric cap from `getLimit(tier.limits)`.
+   * @param req - The incoming request.
+   * @param tier - The resolved tier.
+   * @returns Reservation outcome.
+   */
+  reserve?: (
+    userId: string,
+    limit: number,
+    req: Request,
+    tier: Tier<TLimits>,
+  ) => Promise<ReserveLimitResult> | ReserveLimitResult
 
   /**
    * Optional override for the response status. Defaults to 403; some apps
    * prefer 429 for usage-style limits.
    */
   status?: number
+
+  /**
+   * Optional custom error message overriding `defaultPayload.error` when the
+   * limit is exceeded (ignored if `buildError` is supplied).
+   */
+  message?: string
+
+  /**
+   * Optional custom error body builder when the limit is exceeded. Receives
+   * the default `LimitErrorPayload` so callers can extend or replace the body.
+   */
+  buildError?: (context: EnforceLimitErrorContext<TLimits>) => unknown
 }
 
 /**
  * Creates middleware that allows the request only when the user is below
  * their tier limit for the given resource. The user's tier `limits` object
- * supplies the cap, and the caller-supplied `getCurrent` function counts
- * the current usage.
+ * supplies the cap, and either `getCurrent` counts current usage or `reserve`
+ * atomically reserves a unit (releasing automatically if the route responds
+ * `>= 400`).
  *
- * @param options - The limit type, limit accessor, and current-usage accessor.
+ * @param options - The limit type, limit accessor, and usage/reservation accessor.
  * @returns An Express request handler.
  *
  * @example
@@ -204,7 +273,7 @@ export interface EnforceLimitOptions<TLimits = unknown> {
 export const enforceLimit = <TLimits = unknown>(
   options: EnforceLimitOptions<TLimits>,
 ): RequestHandler => {
-  const { limitType, getLimit, getCurrent, status = 403 } = options
+  const { limitType, getLimit, getCurrent, reserve, status = 403, message, buildError } = options
 
   return async (req, res, next) => {
     const userId = res.locals?.session?.userId
@@ -215,17 +284,63 @@ export const enforceLimit = <TLimits = unknown>(
 
     const tier = await getEffectiveTier<TLimits>(res)
     const limit = getLimit(tier.limits)
-    const current = await getCurrent(userId, req)
 
-    if (current >= limit) {
-      const payload: LimitErrorPayload = buildLimitError<TLimits>({
+    let allowed: boolean
+    let current: number | undefined
+    let retryAfter: number | undefined
+    let release: (() => void | Promise<void>) | undefined
+
+    if (reserve) {
+      const outcome = await reserve(userId, limit, req, tier)
+      allowed = outcome.allowed
+      current = outcome.current
+      retryAfter = outcome.retryAfter
+      release = outcome.release
+    } else if (getCurrent) {
+      current = await getCurrent(userId, req)
+      allowed = current < limit
+    } else {
+      throw new Error(
+        '@molecule/api-entitlements: enforceLimit() requires either `getCurrent` or `reserve`.',
+      )
+    }
+
+    if (!allowed) {
+      const defaultPayload: LimitErrorPayload = buildLimitError<TLimits>({
         limitType,
         category: tier.category,
         currentLimit: limit,
         resolveUpgradedLimit: getLimit,
+        ...(retryAfter !== undefined ? { retryAfter } : {}),
       })
-      res.status(status).json(payload)
+      if (message !== undefined) {
+        defaultPayload.error = message
+      }
+      if (retryAfter !== undefined) {
+        res.set('Retry-After', String(retryAfter))
+      }
+      const body = buildError
+        ? buildError({ limitType, limit, current, tier, defaultPayload, req })
+        : defaultPayload
+      res.status(status).json(body)
       return
+    }
+
+    if (release) {
+      let released = false
+      const runRelease = (): void => {
+        if (released) return
+        released = true
+        void Promise.resolve(release()).catch((_error) => {
+          // Best-effort release on failed downstream response.
+        })
+      }
+      res.locals.entitlementRelease = runRelease
+      res.once?.('finish', () => {
+        if (typeof res.statusCode === 'number' && res.statusCode >= 400) {
+          runRelease()
+        }
+      })
     }
 
     next()

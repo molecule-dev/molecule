@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { VirtualScrollOptions } from '@molecule/app-virtual-scroll'
 
-import { createTanStackProvider, provider } from '../provider.js'
+import { createTanStackProvider, createTestProvider, provider } from '../index.js'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -285,6 +285,214 @@ describe('@molecule/app-virtual-scroll-tanstack', () => {
       )
       // 30 + 50 + 70 + 40 + 60 = 250
       expect(instance.getTotalSize()).toBe(250)
+    })
+  })
+
+  describe('scrollMargin and initialRect', () => {
+    it('forwards scrollMargin in constructor and setOptions', () => {
+      const instance = provider.createVirtualizer(
+        null,
+        createOptions({
+          count: 10,
+          estimateSize: () => 50,
+          scrollMargin: 200,
+          initialRect: { width: 600, height: 350 },
+          overscan: 0,
+        }),
+      )
+
+      const initialItems = instance.getVirtualItems()
+      expect(initialItems.length).toBeGreaterThan(0)
+      expect(initialItems[0]).toMatchObject({ index: 0, start: 200, end: 250 })
+      expect(instance.getTotalSize()).toBe(500)
+
+      instance.setOptions({ scrollMargin: 120 })
+      const updatedItems = instance.getVirtualItems()
+      expect(updatedItems[0]).toMatchObject({ index: 0, start: 120, end: 170 })
+      expect(instance.getTotalSize()).toBe(500)
+      instance.destroy()
+    })
+
+    it('renders visible rows when a jsdom-like scroll element reports 0x0 and initialRect is supplied', () => {
+      // Simulate jsdom/happy-dom element with no layout engine (clientWidth/clientHeight === 0).
+      const zeroSizedElement = Object.assign(new EventTarget(), {
+        ownerDocument: { defaultView: globalThis },
+        clientWidth: 0,
+        clientHeight: 0,
+        scrollTop: 0,
+        scrollLeft: 0,
+        scrollTo: vi.fn(),
+      })
+
+      const instance = provider.createVirtualizer(
+        zeroSizedElement,
+        createOptions({
+          count: 100,
+          estimateSize: () => 50,
+          overscan: 0,
+          initialRect: { width: 800, height: 250 },
+        }),
+      )
+
+      try {
+        // 250px viewport / 50px rows => indices 0..4 rendered even though element rect is 0x0.
+        const items = instance.getVirtualItems()
+        expect(items.map((item) => item.index)).toEqual([0, 1, 2, 3, 4])
+
+        // Updating initialRect via setOptions adjusts the visible window immediately.
+        instance.setOptions({ initialRect: { width: 800, height: 100 } })
+        expect(instance.getVirtualItems().map((item) => item.index)).toEqual([0, 1])
+      } finally {
+        instance.destroy()
+      }
+    })
+
+    it('prefers real non-zero element measurements over initialRect', () => {
+      const sizedElement = Object.assign(new EventTarget(), {
+        ownerDocument: { defaultView: globalThis },
+        clientWidth: 400,
+        clientHeight: 100,
+        scrollTop: 0,
+        scrollLeft: 0,
+        scrollTo: vi.fn(),
+      })
+
+      const instance = provider.createVirtualizer(
+        sizedElement,
+        createOptions({
+          count: 100,
+          estimateSize: () => 50,
+          overscan: 0,
+          initialRect: { width: 800, height: 500 },
+        }),
+      )
+
+      try {
+        // Real clientHeight=100 wins over initialRect.height=500 -> 2 rows (0, 1).
+        expect(instance.getVirtualItems().map((item) => item.index)).toEqual([0, 1])
+      } finally {
+        instance.destroy()
+      }
+    })
+  })
+
+  describe('lazy window vs element scroll mode resolution', () => {
+    it('switches into window scroll mode when a getter resolves from null to window after creation', () => {
+      const fakeWindow = Object.assign(new EventTarget(), {
+        innerWidth: 1024,
+        innerHeight: 200,
+        scrollX: 0,
+        scrollY: 0,
+        document: {
+          documentElement: {
+            scrollHeight: 5100,
+            scrollWidth: 1024,
+          },
+        },
+        scrollTo: vi.fn(),
+        setTimeout: globalThis.setTimeout.bind(globalThis),
+        clearTimeout: globalThis.clearTimeout.bind(globalThis),
+        requestAnimationFrame: vi.fn(() => 1),
+        cancelAnimationFrame: vi.fn(),
+      }) as EventTarget & {
+        window?: unknown
+        innerWidth: number
+        innerHeight: number
+        scrollX: number
+        scrollY: number
+        document: { documentElement: { scrollHeight: number; scrollWidth: number } }
+        scrollTo: ReturnType<typeof vi.fn>
+        setTimeout: typeof setTimeout
+        clearTimeout: typeof clearTimeout
+        requestAnimationFrame: ReturnType<typeof vi.fn>
+        cancelAnimationFrame: ReturnType<typeof vi.fn>
+      }
+      fakeWindow.window = fakeWindow
+
+      let currentTarget: unknown = null
+      const onChange = vi.fn()
+      const instance = provider.createVirtualizer(
+        () => currentTarget,
+        createOptions({
+          count: 100,
+          estimateSize: () => 50,
+          overscan: 0,
+          scrollMargin: 100,
+          onChange,
+        }),
+      )
+
+      try {
+        // Initially null -> no rows rendered without initialRect.
+        expect(instance.getVirtualItems()).toEqual([])
+
+        // Mount window lazily after virtualizer creation.
+        currentTarget = fakeWindow
+        const itemsAtTop = instance.getVirtualItems()
+        // innerHeight=200, scrollMargin=100 -> items 0 (100..150) and 1 (150..200) visible.
+        expect(itemsAtTop.length).toBeGreaterThan(0)
+        expect(itemsAtTop[0]).toMatchObject({ index: 0, start: 100, end: 150 })
+
+        // Scrolling the window updates offset via observeWindowOffset (scrollY, not scrollTop).
+        fakeWindow.scrollY = 500
+        fakeWindow.dispatchEvent(new Event('scroll'))
+        expect(instance.getScrollOffset()).toBe(500)
+        expect(instance.getVirtualItems()[0].index).toBe(8) // 100 + 8*50 = 500
+
+        // Programmatic scroll routes to window.scrollTo.
+        instance.scrollToOffset(300)
+        expect(fakeWindow.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 300 }))
+      } finally {
+        instance.destroy()
+      }
+    })
+
+    it('switches cleanly from null to an HTMLElement container once mounted', () => {
+      let currentTarget: unknown = null
+      const instance = provider.createVirtualizer(
+        () => currentTarget,
+        createOptions({
+          count: 100,
+          estimateSize: () => 50,
+          overscan: 0,
+        }),
+      )
+
+      const scrollEl = Object.assign(new EventTarget(), {
+        ownerDocument: { defaultView: globalThis },
+        clientWidth: 300,
+        clientHeight: 150,
+        scrollTop: 0,
+        scrollLeft: 0,
+        scrollTo: vi.fn(),
+      })
+
+      try {
+        expect(instance.getVirtualItems()).toEqual([])
+        currentTarget = scrollEl
+        expect(instance.getVirtualItems().map((item) => item.index)).toEqual([0, 1, 2])
+
+        scrollEl.scrollTop = 250
+        scrollEl.dispatchEvent(new Event('scroll'))
+        expect(instance.getScrollOffset()).toBe(250)
+        expect(instance.getVirtualItems()[0].index).toBe(5)
+      } finally {
+        instance.destroy()
+      }
+    })
+  })
+
+  describe('createTestProvider re-export', () => {
+    it('re-exports createTestProvider for deterministic jsdom/Node tests', () => {
+      const testProvider = createTestProvider({ viewport: { width: 640, height: 200 } })
+      const instance = testProvider.createVirtualizer(null, {
+        count: 50,
+        estimateSize: () => 50,
+        overscan: 0,
+      })
+
+      expect(instance.getVirtualItems().map((item) => item.index)).toEqual([0, 1, 2, 3])
+      expect(instance.getTotalSize()).toBe(2500)
     })
   })
 })

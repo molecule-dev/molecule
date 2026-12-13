@@ -6,8 +6,10 @@
 
   let {
     date,
+    now,
     locale,
     formatStyle,
+    formatOptions,
     refreshMs = 60_000,
     titleLocale,
     className,
@@ -22,6 +24,7 @@
   let clock = $state(Date.now())
 
   $effect(() => {
+    if (now !== undefined) return
     clock = Date.now()
     if (refreshMs <= 0) return
     const id = setInterval(() => {
@@ -42,7 +45,16 @@
         )
       : undefined,
   )
-  const text = $derived(formatRelativeTime(date, clock, locale ?? $activeLocale, formatStyle))
+  const resolvedFormatOptions = $derived(
+    formatOptions !== undefined
+      ? formatStyle !== undefined
+        ? { ...formatOptions, style: formatStyle }
+        : formatOptions
+      : formatStyle,
+  )
+  const text = $derived(
+    formatRelativeTime(date, now ?? clock, locale ?? $activeLocale, resolvedFormatOptions),
+  )
 </script>
 
 <time datetime={iso} {title} class={className}>{text}</time>

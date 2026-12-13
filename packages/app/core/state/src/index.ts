@@ -27,35 +27,37 @@
  *   there (client storage is XSS-exfiltratable; the bearer token is memory-only — see
  *   `@molecule/app-storage`). Persist only non-sensitive UI state, via the storage
  *   ABSTRACTION, never raw `localStorage`.
- * - **A state provider must be bonded before a store is created.** In a scaffolded app that
- *   is automatic: `setupAllDefaultBonds()` (from `@molecule/app-bonds-default-react`, called
- *   by `app/src/bonds/index.ts`'s `setupProviders()`) bonds the vanilla
- *   `simpleProvider`, and the app's `<MoleculeProvider>` supplies the React context
- *   `useStore()` reads. To use another provider, bond it instead (e.g.
- *   `@molecule/app-state-zustand` with `setProvider()`) — `createStore()` call sites do not
- *   change.
- * - **Never create a store at module scope.** Module bodies run before
- *   `setupProviders()`, so a top-level `createStore()` throws
- *   `@molecule/app-state: No provider set` at import time: every page renders blank while
- *   `tsc` passes. Create it lazily (a getter the component calls) or inside the component,
- *   after the provider is set.
+ * - **A state provider must be bonded before a store is accessed.** Bond either
+ *   `simpleProvider` from this package (for example via `setProvider(simpleProvider)`
+ *   or `setupAllDefaultBonds()` from `@molecule/app-bonds-default-react`) or a
+ *   third-party bond such as `@molecule/app-state-zustand` inside `setupProviders()`.
+ * - **Use {@link createLazyStore} for module-scope stores.** Calling
+ *   {@link createStore} at top-level module scope runs before `setupProviders()`
+ *   and throws `@molecule/app-state: No provider set` at import time. Use
+ *   {@link createLazyStore} at module scope so provider resolution is deferred
+ *   until the first read, write, or subscription, or call {@link createStore}
+ *   after `setupProviders()` has run.
  *
  * @example
  * ```ts
- * import { createStore, type Store } from '@molecule/app-state'
+ * import { createLazyStore, createStore, type Store } from '@molecule/app-state'
  * import { useStore } from '@molecule/app-react'
  *
- * const initialState = { sidebarOpen: false }
+ * // Safe at module scope — resolves the bonded provider on first use.
+ * export const uiStore = createLazyStore({
+ *   initialState: { sidebarOpen: false },
+ * })
  *
- * // Created on first use, NOT at module scope — see the remarks above.
- * let uiStore: Store<typeof initialState> | undefined
- * const getUiStore = (): Store<typeof initialState> =>
- *   (uiStore ??= createStore({ initialState }))
+ * // Or create eagerly inside a getter after setupProviders() has run.
+ * let filterStore: Store<{ query: string }> | undefined
+ * const getFilterStore = (): Store<{ query: string }> =>
+ *   (filterStore ??= createStore({ initialState: { query: '' } }))
  *
  * function Sidebar() {
- *   const store = getUiStore()
- *   const { sidebarOpen } = useStore(store) // subscribes to the store
- *   const toggle = () => store.setState({ sidebarOpen: !sidebarOpen })
+ *   const { sidebarOpen } = useStore(uiStore)
+ *   const { query } = useStore(getFilterStore())
+ *   const toggle = () => uiStore.setState({ sidebarOpen: !sidebarOpen })
+ *   return { sidebarOpen, query, toggle }
  * }
  * ```
  *

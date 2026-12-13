@@ -64,4 +64,53 @@ describe('<RelativeTime> clock', () => {
     rerender(createElement(RelativeTime, { date: FIVE_MINUTES_AGO, locale: 'en', refreshMs: 0 }))
     expect(label(container)).toBe('5 minutes ago')
   })
+
+  it('renders against a fixed now prop without starting an interval timer', () => {
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
+    try {
+      const { container } = render(
+        createElement(RelativeTime, {
+          date: FIVE_MINUTES_AGO,
+          now: START,
+          locale: 'en',
+          refreshMs: 1_000,
+        }),
+      )
+      expect(label(container)).toBe('5 minutes ago')
+      expect(setIntervalSpy).not.toHaveBeenCalled()
+      act(() => {
+        vi.advanceTimersByTime(120_000)
+      })
+      expect(label(container)).toBe('5 minutes ago')
+    } finally {
+      setIntervalSpy.mockRestore()
+    }
+  })
+
+  it('updates the label when a fixed now prop changes without starting a timer', () => {
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
+    try {
+      const { container, rerender } = render(
+        createElement(RelativeTime, {
+          date: FIVE_MINUTES_AGO,
+          now: START,
+          locale: 'en',
+          refreshMs: 1_000,
+        }),
+      )
+      expect(label(container)).toBe('5 minutes ago')
+      rerender(
+        createElement(RelativeTime, {
+          date: FIVE_MINUTES_AGO,
+          now: new Date(START.getTime() + 2 * 60_000),
+          locale: 'en',
+          refreshMs: 1_000,
+        }),
+      )
+      expect(label(container)).toBe('7 minutes ago')
+      expect(setIntervalSpy).not.toHaveBeenCalled()
+    } finally {
+      setIntervalSpy.mockRestore()
+    }
+  })
 })

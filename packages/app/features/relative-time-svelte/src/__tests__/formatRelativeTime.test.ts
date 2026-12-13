@@ -142,3 +142,54 @@ describe('formatRelativeTime — styles and invalid dates', () => {
     expect(formatRelativeTime(NOW - 5 * 60_000, NOW, 'en-US', 'narrow')).toContain('5')
   })
 })
+
+describe('formatRelativeTime — FormatRelativeTimeOptions', () => {
+  it('supports numeric: "always" to disable natural words like yesterday/tomorrow', () => {
+    expect(formatRelativeTime(NOW - 86_400_000, NOW, 'en-US', { numeric: 'always' })).toBe(
+      '1 day ago',
+    )
+    expect(formatRelativeTime(NOW + 86_400_000, NOW, 'en-US', { numeric: 'always' })).toBe(
+      'in 1 day',
+    )
+    expect(formatRelativeTime(NOW - 7 * 86_400_000, NOW, 'en-US', { numeric: 'always' })).toBe(
+      '1 week ago',
+    )
+    expect(formatRelativeTime(NOW - 86_400_000, NOW, 'en-US', { numeric: 'auto' })).toBe(
+      'yesterday',
+    )
+  })
+
+  it('collapses sub-threshold diffs when justNowBelowMs is set', () => {
+    expect(formatRelativeTime(NOW - 5_000, NOW, 'en-US', { justNowBelowMs: 60_000 })).toBe('now')
+    expect(formatRelativeTime(NOW + 10_000, NOW, 'en-US', { justNowBelowMs: 60_000 })).toBe('now')
+    expect(formatRelativeTime(NOW - 5_000, NOW, 'fr', { justNowBelowMs: 60_000 })).toBe(
+      'maintenant',
+    )
+    expect(
+      formatRelativeTime(NOW - 5_000, NOW, 'en-US', { style: 'compact', justNowBelowMs: 60_000 }),
+    ).toBe('now')
+    expect(
+      formatRelativeTime(NOW - 5_000, NOW, 'en-US', { numeric: 'always', justNowBelowMs: 60_000 }),
+    ).toBe('now')
+    expect(formatRelativeTime(NOW - 60_000, NOW, 'en-US', { justNowBelowMs: 60_000 })).toBe(
+      '1 minute ago',
+    )
+  })
+
+  it('returns custom invalidFallback for invalid dates or non-finite timestamps', () => {
+    expect(formatRelativeTime('not-a-date', NOW, 'en-US', { invalidFallback: '—' })).toBe('—')
+    expect(
+      formatRelativeTime(new Date('invalid'), NOW, 'en-US', { invalidFallback: 'unknown' }),
+    ).toBe('unknown')
+    expect(formatRelativeTime(NOW - 60_000, Number.NaN, 'en-US', { invalidFallback: 'n/a' })).toBe(
+      'n/a',
+    )
+  })
+
+  it('accepts style inside FormatRelativeTimeOptions alongside other options', () => {
+    expect(formatRelativeTime(NOW - 5 * 60_000, NOW, 'en-US', { style: 'compact' })).toBe('5m ago')
+    expect(
+      formatRelativeTime(NOW - 86_400_000, NOW, 'en-US', { style: 'short', numeric: 'always' }),
+    ).toBe('1 day ago')
+  })
+})

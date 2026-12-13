@@ -1,9 +1,15 @@
+import { Readable } from 'node:stream'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import type { Middleware } from '../parser.js'
 import {
   createUploadParser,
+  describeUploadField,
   getParsedUploads,
+  matchesUploadField,
+  normalizeUrlencodedBody,
+  parseUrlencodedStream,
   setParsedUploads,
   setUploadParserFactory,
   type UploadParserFactory,
@@ -47,5 +53,49 @@ describe('parsed uploads', () => {
     expect(getParsedUploads(req).map((f) => f.id)).toEqual(['1', '2', '3'])
     expect(getParsedUploads(req, 'c')).toEqual([])
     expect(getParsedUploads(null)).toEqual([])
+  })
+})
+
+describe('upload field matchers and urlencoded helpers', () => {
+  it('matches string, array, RegExp, and predicate field matchers', () => {
+    expect(matchesUploadField('avatar', 'avatar')).toBe(true)
+    expect(matchesUploadField('avatar', 'other')).toBe(false)
+    expect(matchesUploadField(['a', 'b'], 'b')).toBe(true)
+    expect(matchesUploadField(['a', 'b'], 'c')).toBe(false)
+    expect(matchesUploadField(/^attachment-\d+$/, 'attachment-1')).toBe(true)
+    expect(matchesUploadField(/^attachment-\d+$/, 'attachment-x')).toBe(false)
+    expect(matchesUploadField((name) => name.startsWith('doc_'), 'doc_1')).toBe(true)
+    expect(matchesUploadField((name) => name.startsWith('doc_'), 'img_1')).toBe(false)
+    expect(describeUploadField('avatar')).toBe('avatar')
+    expect(describeUploadField(['a', 'b'])).toBe('a, b')
+    expect(describeUploadField(/^attachment-\d+$/)).toBe('/^attachment-\\d+$/')
+    expect(describeUploadField(() => true)).toBe('file')
+  })
+
+  it('parses urlencoded streams and enforces maxFields and maxFieldBytes', async () => {
+    const ok = await parseUrlencodedStream(Readable.from(['from=alice&subject=hello+world']), {
+      maxFields: 5,
+      maxFieldBytes: 64,
+    })
+    expect(ok).toEqual({ from: 'alice', subject: 'hello world' })
+
+    const tooMany = await parseUrlencodedStream(Readable.from(['a=1&b=2&c=3']), {
+      maxFields: 2,
+      maxFieldBytes: 64,
+    })
+    expect(tooMany).toBe('tooLarge')
+
+    const tooBig = await parseUrlencodedStream(Readable.from([`a=${'x'.repeat(100)}`]), {
+      maxFields: 5,
+      maxFieldBytes: 32,
+    })
+    expect(tooBig).toBe('tooLarge')
+
+    expect(
+      normalizeUrlencodedBody({ a: '1', b: ['2', '3'], c: 4 }, { maxFields: 5, maxFieldBytes: 16 }),
+    ).toEqual({ a: '1', b: '2', c: '4' })
+    expect(normalizeUrlencodedBody({ a: '1', b: '2' }, { maxFields: 1, maxFieldBytes: 16 })).toBe(
+      'tooLarge',
+    )
   })
 })

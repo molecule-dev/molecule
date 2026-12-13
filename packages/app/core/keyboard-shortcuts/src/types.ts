@@ -8,6 +8,21 @@
  */
 
 /**
+ * How a shortcut key is matched against incoming keyboard events.
+ *
+ * - `'key'` (default for single printable characters): matches `event.key` so
+ *   shifted punctuation (e.g. `?`, `#`) and non-US keyboard layouts work layout-independently.
+ * - `'code'`: forces physical key-code matching via `event.code`.
+ */
+export type ShortcutMatchMode = 'key' | 'code'
+
+/**
+ * Predicate evaluated before a registered shortcut handler runs.
+ * Return `false` to skip invoking the handler (and skip calling `preventDefault()`).
+ */
+export type KeyboardShortcutFilter = (event: KeyboardEvent, shortcut: Shortcut) => boolean
+
+/**
  * Keyboard shortcut definition.
  */
 export interface Shortcut {
@@ -25,6 +40,13 @@ export interface Shortcut {
 
   /** Whether to call `preventDefault()` on the keyboard event. Defaults to `true`. */
   preventDefault?: boolean
+
+  /**
+   * Key matching strategy: `'key'` matches `event.key` (default for single
+   * printable characters so shifted punctuation works layout-independently);
+   * `'code'` forces physical key-code matching via `event.code`.
+   */
+  match?: ShortcutMatchMode
 }
 
 /**

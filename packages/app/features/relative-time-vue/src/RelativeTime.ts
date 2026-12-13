@@ -10,7 +10,11 @@ import { defineComponent, h, onBeforeUnmount, type PropType, ref, type VNode, wa
 
 import { useLocale } from '@molecule/app-vue'
 
-import { formatRelativeTime, type RelativeTimeStyle } from './formatRelativeTime.js'
+import {
+  formatRelativeTime,
+  type FormatRelativeTimeOptions,
+  type RelativeTimeStyle,
+} from './formatRelativeTime.js'
 
 /**
  * Live-updating relative time display ("5 minutes ago"). Re-computes on a
@@ -21,7 +25,8 @@ import { formatRelativeTime, type RelativeTimeStyle } from './formatRelativeTime
  * `locale` still wins.
  *
  * Pass `refreshMs={0}` for a one-shot render (cheaper in long lists; the
- * parent can provide a single ticker).
+ * parent can provide a single ticker), or pass a fixed `now` timestamp to
+ * format deterministically without starting a timer.
  *
  * @param props - Component props (see {@link RelativeTimeProps}).
  * @returns The relative time component.
@@ -29,11 +34,15 @@ import { formatRelativeTime, type RelativeTimeStyle } from './formatRelativeTime
 export const RelativeTime = defineComponent({
   name: 'RelativeTime',
   props: {
-    date: { type: [Date, String, Number], required: true },
+    date: { type: [Date, String, Number] as PropType<Date | string | number>, required: true },
+    /** Fixed reference "now" timestamp; when provided, disables the internal refresh timer. */
+    now: [Date, Number] as PropType<Date | number>,
     /** Locale override; defaults to the app's active locale (`useLocale()`). */
     locale: String,
     /** Output width (`'long'`, `'short'`, `'narrow'`, or `'compact'`). */
     formatStyle: String as PropType<RelativeTimeStyle>,
+    /** Additional formatting options passed to {@link formatRelativeTime}. */
+    formatOptions: Object as PropType<FormatRelativeTimeOptions>,
     refreshMs: { type: Number, default: 60_000 },
     titleLocale: String,
     className: String,
@@ -54,9 +63,10 @@ export const RelativeTime = defineComponent({
     }
 
     watch(
-      () => props.refreshMs,
-      (refreshMs) => {
+      [() => props.now !== undefined, () => props.refreshMs] as const,
+      ([hasFixedNow, refreshMs]) => {
         stop()
+        if (hasFixedNow) return
         clock.value = Date.now()
         if (refreshMs <= 0) return
         interval = setInterval(() => {
@@ -69,7 +79,7 @@ export const RelativeTime = defineComponent({
     onBeforeUnmount(stop)
 
     return (): VNode => {
-      const { date, locale, formatStyle, titleLocale, className } = props
+      const { date, now, locale, formatStyle, formatOptions, titleLocale, className } = props
       const parsedDate = date instanceof Date ? date : new Date(date)
       const valid = Number.isFinite(parsedDate.getTime())
       const iso = typeof date === 'string' ? date : valid ? parsedDate.toISOString() : undefined
@@ -79,10 +89,21 @@ export const RelativeTime = defineComponent({
               parsedDate,
             )
           : undefined
+      const resolvedFormatOptions: RelativeTimeStyle | FormatRelativeTimeOptions | undefined =
+        formatOptions !== undefined
+          ? formatStyle !== undefined
+            ? { ...formatOptions, style: formatStyle }
+            : formatOptions
+          : formatStyle
       return h(
         'time',
         { datetime: iso, title, class: className },
-        formatRelativeTime(date, clock.value, locale ?? activeLocale.value, formatStyle),
+        formatRelativeTime(
+          date,
+          now ?? clock.value,
+          locale ?? activeLocale.value,
+          resolvedFormatOptions,
+        ),
       )
     }
   },

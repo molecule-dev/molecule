@@ -79,4 +79,40 @@ describe('RelativeTime locale', () => {
     const invalid = await mountComponent({ date: new Date('invalid'), titleLocale: 'en-US' })
     expect(label(invalid)).toBe('')
   })
+
+  it('forwards formatOptions (numeric, justNowBelowMs, invalidFallback) to formatRelativeTime', async () => {
+    const fixedNow = Date.UTC(2026, 4, 13, 12, 0, 0)
+    const numericAlways = await mountComponent({
+      date: new Date(fixedNow - 86_400_000).toISOString(),
+      now: fixedNow,
+      locale: 'en-US',
+      formatOptions: { numeric: 'always' },
+    })
+    expect(label(numericAlways)).toBe('1 day ago')
+
+    const justNow = await mountComponent({
+      date: new Date(fixedNow - 5_000).toISOString(),
+      now: fixedNow,
+      locale: 'en-US',
+      formatOptions: { justNowBelowMs: 60_000 },
+    })
+    expect(label(justNow)).toBe('now')
+
+    const fallback = await mountComponent({
+      date: 'not-a-date',
+      now: fixedNow,
+      locale: 'en-US',
+      formatOptions: { invalidFallback: '—' },
+    })
+    expect(label(fallback)).toBe('—')
+
+    const merged = await mountComponent({
+      date: new Date(fixedNow - 5 * 60_000).toISOString(),
+      now: fixedNow,
+      locale: 'en-US',
+      formatStyle: 'compact',
+      formatOptions: { numeric: 'always' },
+    })
+    expect(label(merged)).toBe('5m ago')
+  })
 })

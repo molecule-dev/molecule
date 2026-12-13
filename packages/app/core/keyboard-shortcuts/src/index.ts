@@ -13,10 +13,16 @@
  *   so both write the same slot; `requireProvider()` throws until one has run.
  * - **The bonded provider owns the actual key event binding** (global
  *   `keydown`/`keyup` listeners, combo matching, `preventDefault` per the
- *   `Shortcut.preventDefault` flag, and not firing while an
+ *   `Shortcut.preventDefault` flag, skipping already-handled events where
+ *   `event.defaultPrevented` is `true`, and not firing while an
  *   input/textarea/contenteditable has focus). After wiring, PRESS a registered
  *   combo and confirm the real action runs — a registry that accepts `register()`
  *   calls but never fires handlers is an integration bug to fix, not to skip.
+ * - **Layout-independent key matching vs physical key codes.** Single printable
+ *   characters (such as `?`, `#`, `/`, `a`) default to `match: 'key'` so shifted
+ *   punctuation works across keyboard layouts; pass `match: 'code'` on a
+ *   `Shortcut` to force physical `event.code` matching instead. Providers may
+ *   also accept a {@link KeyboardShortcutFilter} to guard dispatch per event.
  * - `register()` returns an unregister function — call it when the owning
  *   screen/component unmounts, or stale shortcuts ghost-fire elsewhere.
  * - Shortcut `description`s surface in help overlays: pass them through

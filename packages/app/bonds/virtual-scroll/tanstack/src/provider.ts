@@ -33,13 +33,16 @@ import type { TanStackVirtualConfig } from './types.js'
 // ---------------------------------------------------------------------------
 
 /**
- * Determines whether a scroll element is a Window object.
+ * Determines whether a scroll target is a Window object (works for the global
+ * `window`, iframe windows, and window-like mocks in headless Node tests).
  *
- * @param el - The element to check.
- * @returns `true` if the element is a Window.
+ * @param el - The scroll target to check.
+ * @returns `true` if `el` is a Window.
  */
 function isWindow(el: unknown): el is Window {
-  return typeof window !== 'undefined' && el === window
+  if (!el || typeof el !== 'object') return false
+  if (typeof window !== 'undefined' && el === window) return true
+  return 'window' in el && (el as { window?: unknown }).window === el && !('ownerDocument' in el)
 }
 
 /** TanStack VirtualItem shape (subset used for conversion). */
@@ -82,6 +85,10 @@ function toVirtualItem(item: TanStackVirtualItemLike): VirtualItem {
 /**
  * Creates a VirtualScrollInstance backed by TanStack Virtual.
  *
+ * Window vs element scroll mode is resolved lazily whenever the scroll target
+ * changes, so a getter returning `null` on initial mount and `window` (or an
+ * `HTMLElement`) once mounted switches modes automatically.
+ *
  * @param scrollElement - The scrollable container element, a getter, or Window.
  * @param options - The molecule virtual scroll options.
  * @param config - Optional TanStack-specific configuration.
@@ -97,13 +104,68 @@ function createVirtualizerInstance(
       ? (scrollElement as () => Element | Window | null)
       : () => scrollElement as Element | Window | null
 
-  const resolvedElement = getScrollElement()
-  const isWindowScroll = isWindow(resolvedElement)
-
   let currentOptions = { ...options }
   let cleanup: (() => void) | undefined
   let mounting = true
   let changedDuringMount = false
+  let hasMeasuredNonZeroRect = false
+
+  // Platform-specific observation/scroll dispatchers — TanStack's generics are
+  // invariant in TScrollElement, so dispatch at runtime based on the currently
+  // resolved scrollElement to support lazy window/element mounting.
+  const observeRectDynamic = (
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    inst: Virtualizer<any, Element>,
+    cb: (rect: { width: number; height: number }) => void,
+  ): (() => void) | void => {
+    const el = inst.scrollElement
+    if (!el) return
+    const guardedCb = (rect: { width: number; height: number }): void => {
+      if (rect.width > 0 || rect.height > 0) {
+        hasMeasuredNonZeroRect = true
+        cb(rect)
+        return
+      }
+      hasMeasuredNonZeroRect = false
+      const fallback = currentOptions.initialRect
+      if (fallback && (fallback.width > 0 || fallback.height > 0)) {
+        cb(fallback)
+        return
+      }
+      cb(rect)
+    }
+    const innerCleanup = isWindow(el)
+      ? observeWindowRect(inst, guardedCb)
+      : observeElementRect(inst, guardedCb)
+    return () => {
+      hasMeasuredNonZeroRect = false
+      innerCleanup?.()
+    }
+  }
+
+  const observeOffsetDynamic = (
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    inst: Virtualizer<any, Element>,
+    cb: (offset: number, isScrolling: boolean) => void,
+  ): (() => void) | void => {
+    const el = inst.scrollElement
+    if (!el) return
+    return isWindow(el) ? observeWindowOffset(inst, cb) : observeElementOffset(inst, cb)
+  }
+
+  const scrollToDynamic = (
+    offset: number,
+    scrollOpts: { adjustments?: number; behavior?: 'auto' | 'smooth' | 'instant' },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    inst: Virtualizer<any, Element>,
+  ): void => {
+    const el = inst.scrollElement
+    if (isWindow(el)) {
+      windowScroll(offset, scrollOpts, inst)
+    } else {
+      elementScroll(offset, scrollOpts, inst)
+    }
+  }
 
   const virtualizer = new Virtualizer<Element | Window, Element>({
     count: options.count,
@@ -113,6 +175,8 @@ function createVirtualizerInstance(
     horizontal: options.axis === 'horizontal',
     paddingStart: options.paddingStart,
     paddingEnd: options.paddingEnd,
+    scrollMargin: options.scrollMargin,
+    initialRect: options.initialRect,
     gap: options.gap,
     lanes: options.lanes,
     isRtl: options.isRtl,
@@ -126,14 +190,9 @@ function createVirtualizerInstance(
       if (mounting) changedDuringMount = true
       else currentOptions.onChange?.(instance)
     },
-    // Platform-specific observation/scroll functions — cast through `any`
-    // because TanStack generics are contravariant on TScrollElement.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    observeElementRect: (isWindowScroll ? observeWindowRect : observeElementRect) as any,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    observeElementOffset: (isWindowScroll ? observeWindowOffset : observeElementOffset) as any,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    scrollToFn: (isWindowScroll ? windowScroll : elementScroll) as any,
+    observeElementRect: observeRectDynamic,
+    observeElementOffset: observeOffsetDynamic,
+    scrollToFn: scrollToDynamic,
     measureElement,
   })
 
@@ -160,11 +219,13 @@ function createVirtualizerInstance(
     },
 
     getScrollOffset(): number {
+      virtualizer._willUpdate()
       return virtualizer.scrollOffset ?? 0
     },
 
     // -- Navigation --
     scrollToIndex(index: number, opts?: ScrollToOptions): void {
+      virtualizer._willUpdate()
       virtualizer.scrollToIndex(index, {
         align: opts?.align,
         behavior: opts?.behavior,
@@ -172,6 +233,7 @@ function createVirtualizerInstance(
     },
 
     scrollToOffset(offset: number, opts?: ScrollToOptions): void {
+      virtualizer._willUpdate()
       virtualizer.scrollToOffset(offset, {
         align: opts?.align,
         behavior: opts?.behavior,
@@ -180,10 +242,12 @@ function createVirtualizerInstance(
 
     // -- Measurement --
     measure(): void {
+      virtualizer._willUpdate()
       virtualizer.measure()
     },
 
     measureElement(element: unknown): void {
+      virtualizer._willUpdate()
       virtualizer.measureElement(element as Element | null)
     },
 
@@ -198,6 +262,7 @@ function createVirtualizerInstance(
         ...virtualizer.options,
         count,
       })
+      virtualizer._willUpdate()
     },
 
     setOptions(newOptions: Partial<VirtualScrollOptions>): void {
@@ -211,12 +276,20 @@ function createVirtualizerInstance(
         horizontal: currentOptions.axis === 'horizontal',
         paddingStart: currentOptions.paddingStart,
         paddingEnd: currentOptions.paddingEnd,
+        scrollMargin: currentOptions.scrollMargin,
+        initialRect: currentOptions.initialRect,
         gap: currentOptions.gap,
         lanes: currentOptions.lanes,
         isRtl: currentOptions.isRtl,
         getItemKey: currentOptions.getItemKey,
         enabled: currentOptions.enabled ?? true,
       })
+
+      if ('initialRect' in newOptions && !hasMeasuredNonZeroRect) {
+        virtualizer.scrollRect = newOptions.initialRect ?? null
+      }
+
+      virtualizer._willUpdate()
     },
 
     // -- Lifecycle --

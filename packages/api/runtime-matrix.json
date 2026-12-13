@@ -48,11 +48,17 @@
       "path": "packages/api/bonds/activity/console",
       "runtimes": {
         "node": "portable-candidate",
-        "bun": "portable-candidate",
+        "bun": "needs-validation",
         "cloudflare-workers": "requires-node-compat",
-        "deno": "portable-candidate"
+        "deno": "needs-validation"
       },
       "evidence": {
+        "nodeImports": [
+          "fs/promises"
+        ],
+        "globals": [
+          "process"
+        ],
         "moleculeImports": [
           "@molecule/api-logger"
         ]
@@ -4920,6 +4926,9 @@
         "deno": "portable-candidate"
       },
       "evidence": {
+        "globals": [
+          "Buffer"
+        ],
         "moleculeImports": [
           "@molecule/api-bond"
         ]
@@ -8913,10 +8922,12 @@
       "evidence": {
         "nodeImports": [
           "fs",
+          "http",
           "path"
         ],
         "nodeTypes": [
-          "http"
+          "http",
+          "net"
         ],
         "expressImports": [
           "express"
@@ -9045,7 +9056,11 @@
       },
       "evidence": {
         "nodeImports": [
+          "crypto",
           "stream/promises"
+        ],
+        "globals": [
+          "Buffer"
         ],
         "moleculeImports": [
           "@molecule/api-bond",
@@ -9247,12 +9262,15 @@
     "@molecule/api-utilities-validation": {
       "path": "packages/api/utilities/validation",
       "runtimes": {
-        "node": "portable-candidate",
-        "bun": "portable-candidate",
-        "cloudflare-workers": "portable-candidate",
-        "deno": "portable-candidate"
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "needs-validation",
+        "deno": "needs-validation"
       },
       "evidence": {
+        "externalImports": [
+          "parse5"
+        ],
         "otherDeclaredDependencies": [
           "zod"
         ]

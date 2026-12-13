@@ -32,6 +32,13 @@ import type {
 } from '@molecule/api-emails-inbound'
 import { configNotConfiguredError } from '@molecule/api-secrets'
 
+import type {
+  MailgunDeliveryEvent,
+  MailgunInboundOptions,
+  MailgunMultipartAttachment,
+  MailgunMultipartPayload,
+  MailgunSignatureFields,
+} from './types.js'
 import {
   DEFAULT_REPLAY_WINDOW_SECONDS,
   parseFormBody,
@@ -42,15 +49,17 @@ import {
 } from './utilities.js'
 
 /**
- * Reads the Mailgun webhook signing key from the environment, preferring
- * `MAILGUN_WEBHOOK_SIGNING_KEY` (dedicated HTTP webhook signing key) and
- * falling back to `MAILGUN_API_KEY` (legacy accounts). Throws a tagged
- * configuration error (without revealing any value) when neither is set.
+ * Reads the Mailgun webhook signing key from explicit options or the environment,
+ * preferring `options.signingKey`, then `MAILGUN_WEBHOOK_SIGNING_KEY`, then
+ * `MAILGUN_API_KEY`. Throws a tagged configuration error (without revealing any
+ * value) when none is set.
  *
+ * @param options - Optional explicit signing key override.
  * @returns The Mailgun webhook signing key string.
  */
-const getSigningKey = (): string => {
-  const signingKey = process.env.MAILGUN_WEBHOOK_SIGNING_KEY || process.env.MAILGUN_API_KEY
+const getSigningKey = (options?: MailgunInboundOptions): string => {
+  const signingKey =
+    options?.signingKey || process.env.MAILGUN_WEBHOOK_SIGNING_KEY || process.env.MAILGUN_API_KEY
   if (!signingKey) {
     // Tagged config-missing error → clean 503 + 'config.notConfigured', with the
     // registered definition's description + setup URL (see classifyTaggedError).
@@ -63,9 +72,17 @@ const getSigningKey = (): string => {
  * Reads the configured replay window (seconds) for inbound webhooks. Falls
  * back to {@link DEFAULT_REPLAY_WINDOW_SECONDS} when unset or invalid.
  *
+ * @param options - Optional explicit replay window override.
  * @returns The replay window in seconds.
  */
-const getReplayWindowSeconds = (): number => {
+const getReplayWindowSeconds = (options?: MailgunInboundOptions): number => {
+  if (
+    options?.replayWindowSeconds !== undefined &&
+    Number.isFinite(options.replayWindowSeconds) &&
+    options.replayWindowSeconds > 0
+  ) {
+    return options.replayWindowSeconds
+  }
   const raw = process.env.MAILGUN_INBOUND_REPLAY_WINDOW_SECONDS
   if (!raw) return DEFAULT_REPLAY_WINDOW_SECONDS
   const parsed = Number.parseInt(raw, 10)
@@ -92,6 +109,55 @@ const safeEqualHex = (a: string, b: string): boolean => {
 }
 
 /**
+ * Verifies a Mailgun webhook signature directly from parsed `{ timestamp, token, signature }`
+ * fields — usable for multipart form webhooks (after busboy parses fields), form-urlencoded
+ * webhooks, and Mailgun v3 JSON delivery event webhooks (`body.signature`).
+ *
+ * Computes `HMAC-SHA256(key=signingKey, msg=timestamp + token)` in constant time and rejects
+ * timestamps outside the replay window.
+ *
+ * @param fields - The `timestamp`, `token`, and `signature` fields from Mailgun.
+ * @param options - Optional explicit signing key and replay window overrides.
+ * @returns `true` when the signature is valid and fresh; `false` otherwise.
+ * @throws {Error} The tagged `config.notConfigured` error when no signing key is configured.
+ */
+export const verifySignatureFields = (
+  fields: MailgunSignatureFields | null | undefined,
+  options?: MailgunInboundOptions,
+): boolean => {
+  // Deliberately NOT caught here: an unconfigured key is a server
+  // misconfiguration, not "signature invalid," and must propagate as the
+  // tagged config error so the caller (the API error middleware) can 503
+  // instead of silently 401ing every webhook.
+  const signingKey = getSigningKey(options)
+
+  if (!fields) return false
+  const timestamp =
+    typeof fields.timestamp === 'number'
+      ? String(fields.timestamp)
+      : typeof fields.timestamp === 'string'
+        ? fields.timestamp
+        : undefined
+  const token = typeof fields.token === 'string' ? fields.token : undefined
+  const signature = typeof fields.signature === 'string' ? fields.signature : undefined
+
+  if (!timestamp || !token || !signature) return false
+
+  // Reject stale timestamps to defend against replay (Mailgun tokens are
+  // single-use, but the time bound is belt-and-suspenders).
+  const ts = Number.parseInt(timestamp, 10)
+  if (!Number.isFinite(ts)) return false
+  const nowSeconds = Math.floor(Date.now() / 1000)
+  if (Math.abs(nowSeconds - ts) > getReplayWindowSeconds(options)) return false
+
+  const expected = createHmac('sha256', signingKey)
+    .update(timestamp + token)
+    .digest('hex')
+
+  return safeEqualHex(expected, signature.toLowerCase())
+}
+
+/**
  * Verifies a Mailgun inbound webhook signature. Mailgun computes the
  * signature as `HMAC-SHA256(key=api_key, msg=timestamp + token)`, where
  * `+` is string concatenation (no separator). Implementations MUST be
@@ -114,6 +180,7 @@ const safeEqualHex = (a: string, b: string): boolean => {
  *
  * @param _headers - HTTP headers (unused — Mailgun signs via form fields).
  * @param body - Raw HTTP request body (form-encoded).
+ * @param options - Optional explicit signing key and replay window overrides.
  * @returns `true` when the signature verifies and the timestamp is fresh;
  *   `false` for a malformed/stale/forged webhook.
  * @throws {Error} The tagged `config.notConfigured` error when neither
@@ -124,32 +191,10 @@ const safeEqualHex = (a: string, b: string): boolean => {
 export const verifySignature = async (
   _headers: Record<string, string | string[] | undefined>,
   body: Buffer | string,
+  options?: MailgunInboundOptions,
 ): Promise<boolean> => {
-  // Deliberately NOT caught here: an unconfigured key is a server
-  // misconfiguration, not "signature invalid," and must propagate as the
-  // tagged config error so the caller (the API error middleware) can 503
-  // instead of silently 401ing every webhook. See @throws above.
-  const signingKey = getSigningKey()
-
   const fields = parseFormBody(body)
-  const timestamp = fields.timestamp
-  const token = fields.token
-  const signature = fields.signature
-
-  if (!timestamp || !token || !signature) return false
-
-  // Reject stale timestamps to defend against replay (Mailgun tokens are
-  // single-use, but the time bound is belt-and-suspenders).
-  const ts = Number.parseInt(timestamp, 10)
-  if (!Number.isFinite(ts)) return false
-  const nowSeconds = Math.floor(Date.now() / 1000)
-  if (Math.abs(nowSeconds - ts) > getReplayWindowSeconds()) return false
-
-  const expected = createHmac('sha256', signingKey)
-    .update(timestamp + token)
-    .digest('hex')
-
-  return safeEqualHex(expected, signature.toLowerCase())
+  return verifySignatureFields(fields, options)
 }
 
 /**
@@ -245,28 +290,80 @@ const deriveStableFallbackId = (
 }
 
 /**
+ * Detects whether a pre-parsed body is a {@link MailgunMultipartPayload}
+ * (`{ fields: Record<string, unknown>, files?: MailgunMultipartAttachment[] }`).
+ *
+ * @param body - Candidate payload.
+ * @returns `true` if `body` is a multipart payload wrapper.
+ */
+const isMultipartPayload = (body: unknown): body is MailgunMultipartPayload => {
+  if (!body || typeof body !== 'object' || Buffer.isBuffer(body) || Array.isArray(body)) {
+    return false
+  }
+  const record = body as Record<string, unknown>
+  return (
+    typeof record.fields === 'object' &&
+    record.fields !== null &&
+    !Array.isArray(record.fields) &&
+    (record.files === undefined || Array.isArray(record.files))
+  )
+}
+
+/**
+ * Normalizes pre-parsed multipart attachment parts into {@link InboundEmailAttachment}s.
+ *
+ * @param files - Parsed binary file parts.
+ * @returns Normalized attachment list.
+ */
+const parseMultipartAttachments = (
+  files: readonly MailgunMultipartAttachment[],
+): InboundEmailAttachment[] =>
+  files.map((file, index) => {
+    const rawBuffer = file.buffer ?? file.content
+    const contentBase64 =
+      rawBuffer !== undefined ? rawBuffer.toString('base64') : (file.contentBase64 ?? '')
+    const sizeBytes =
+      typeof file.size === 'number'
+        ? file.size
+        : rawBuffer !== undefined
+          ? rawBuffer.byteLength
+          : undefined
+    const attachment: InboundEmailAttachment = {
+      name: file.filename ?? file.originalname ?? file.name ?? `attachment-${String(index + 1)}`,
+      contentType: file.mimeType ?? file.mimetype ?? file.contentType ?? 'application/octet-stream',
+      contentBase64,
+    }
+    if (sizeBytes !== undefined) attachment.sizeBytes = sizeBytes
+    if (file.contentId !== undefined) attachment.contentId = file.contentId
+    return attachment
+  })
+
+/**
  * Parses a Mailgun Routes inbound webhook payload into a normalized
  * {@link InboundEmail}.
  *
- * Mailgun POSTs `application/x-www-form-urlencoded` data with keys such as
- * `From`, `To`, `Cc`, `subject`, `body-plain`, `body-html`, `Message-Id`,
- * `In-Reply-To`, `References`, `attachment-count`, `attachment-N`, plus
- * the signing triple. We only extract domain-relevant fields here;
- * verification is done separately by {@link verifySignature}.
+ * Accepts:
+ * - raw `application/x-www-form-urlencoded` `Buffer` or `string`
+ * - a flat pre-parsed fields object (`Record<string, unknown>`)
+ * - a pre-parsed multipart payload `{ fields, files }` (for example from a
+ *   multipart body parser when Mailgun delivers binary `attachment-N` parts)
  *
  * When `Message-Id` is absent, `id` falls back to
  * {@link deriveStableFallbackId} rather than the per-request signing
  * `token` — see that function's docs for why.
  *
  * @param _headers - HTTP headers (unused — Mailgun puts everything in the body).
- * @param body - The raw form-encoded body, a string, or an already-parsed object.
+ * @param body - The raw form-encoded body, a flat fields object, or `{ fields, files }`.
  * @returns The normalized inbound email.
  */
 export const parseWebhookPayload = async (
   _headers: Record<string, string | string[] | undefined>,
-  body: Buffer | string | Record<string, unknown>,
+  body: Buffer | string | Record<string, unknown> | MailgunMultipartPayload,
 ): Promise<InboundEmail> => {
-  const fields = parseFormBody(body)
+  const multipart = isMultipartPayload(body) ? body : undefined
+  const fields = parseFormBody(
+    multipart ? multipart.fields : (body as Buffer | string | Record<string, unknown>),
+  )
 
   const messageHeaders = parseMailgunMessageHeaders(fields['message-headers'])
 
@@ -306,7 +403,10 @@ export const parseWebhookPayload = async (
   const htmlBody = fields['body-html']
   if (htmlBody !== undefined) email.htmlBody = htmlBody
 
-  const attachments = parseFormAttachments(fields)
+  const attachments = [
+    ...parseFormAttachments(fields),
+    ...(multipart?.files ? parseMultipartAttachments(multipart.files) : []),
+  ]
   if (attachments.length > 0) email.attachments = attachments
 
   if (messageId) email.messageId = messageId
@@ -314,6 +414,98 @@ export const parseWebhookPayload = async (
   if (references.length > 0) email.references = references
 
   return email
+}
+
+/**
+ * Verifies and parses a Mailgun v3 JSON delivery/engagement event webhook
+ * (`{ signature: { timestamp, token, signature }, 'event-data': { ... } }`).
+ *
+ * Returns `null` when the payload is malformed or its signature fails
+ * verification (tampered, missing, or outside the replay window). Throws the
+ * tagged `config.notConfigured` error when no signing key is configured.
+ *
+ * @param body - Parsed JSON object or JSON string/Buffer from the webhook request.
+ * @param options - Optional explicit signing key and replay window overrides.
+ * @returns Normalized {@link MailgunDeliveryEvent}, or `null` if invalid/forged.
+ */
+export const parseEventWebhook = (
+  body: unknown,
+  options?: MailgunInboundOptions,
+): MailgunDeliveryEvent | null => {
+  let payload: unknown = body
+  if (typeof body === 'string' || Buffer.isBuffer(body)) {
+    try {
+      payload = JSON.parse(Buffer.isBuffer(body) ? body.toString('utf8') : body)
+    } catch (_error) {
+      // Malformed JSON webhook payload — reject cleanly as unverified.
+      return null
+    }
+  }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    // Check signing key configuration up front so misconfigured servers still surface 503.
+    getSigningKey(options)
+    return null
+  }
+  const record = payload as Record<string, unknown>
+  const sig = record.signature as MailgunSignatureFields | undefined
+  if (!verifySignatureFields(sig, options)) return null
+
+  const eventData = record['event-data']
+  if (!eventData || typeof eventData !== 'object' || Array.isArray(eventData)) return null
+  const data = eventData as Record<string, unknown>
+  const event = typeof data.event === 'string' ? data.event : ''
+  if (!event) return null
+
+  const message =
+    data.message && typeof data.message === 'object'
+      ? (data.message as Record<string, unknown>)
+      : undefined
+  const messageHeaders =
+    message?.headers && typeof message.headers === 'object'
+      ? (message.headers as Record<string, unknown>)
+      : undefined
+  const rawMessageId =
+    typeof messageHeaders?.['message-id'] === 'string'
+      ? messageHeaders['message-id']
+      : typeof messageHeaders?.['Message-Id'] === 'string'
+        ? messageHeaders['Message-Id']
+        : undefined
+  const messageId = unwrapMessageId(rawMessageId)
+
+  const deliveryStatus =
+    data['delivery-status'] && typeof data['delivery-status'] === 'object'
+      ? (data['delivery-status'] as Record<string, unknown>)
+      : undefined
+
+  const rawTs = data.timestamp
+  const tsSeconds =
+    typeof rawTs === 'number'
+      ? rawTs
+      : typeof rawTs === 'string'
+        ? Number.parseFloat(rawTs)
+        : Number.NaN
+  const timestamp = Number.isFinite(tsSeconds) ? new Date(tsSeconds * 1000) : new Date()
+
+  const normalized: MailgunDeliveryEvent = {
+    event,
+    timestamp,
+    raw: data,
+  }
+  if (messageId) normalized.messageId = messageId
+  if (typeof data.recipient === 'string') normalized.recipient = data.recipient
+  if (typeof data.severity === 'string') normalized.severity = data.severity
+  if (typeof data.reason === 'string') normalized.reason = data.reason
+  if (typeof deliveryStatus?.message === 'string' && deliveryStatus.message.length > 0) {
+    normalized.description = deliveryStatus.message
+  } else if (
+    typeof deliveryStatus?.description === 'string' &&
+    deliveryStatus.description.length > 0
+  ) {
+    normalized.description = deliveryStatus.description
+  }
+  if (typeof deliveryStatus?.code === 'number') normalized.code = deliveryStatus.code
+
+  return normalized
 }
 
 /**
@@ -406,12 +598,22 @@ export const replyTo = async (
 export const supportsReply = (): boolean => true
 
 /**
+ * Creates a Mailgun Routes inbound-email provider configured with optional
+ * explicit credentials (e.g. a per-route or non-env `signingKey` or custom
+ * `replayWindowSeconds`).
+ *
+ * @param options - Optional explicit signing key and replay window overrides.
+ * @returns An {@link InboundEmailProvider} instance.
+ */
+export const createProvider = (options?: MailgunInboundOptions): InboundEmailProvider => ({
+  parseWebhookPayload,
+  verifySignature: (headers, body) => verifySignature(headers, body, options),
+  replyTo,
+  supportsReply,
+})
+
+/**
  * The Mailgun Routes inbound-email provider implementing the
  * {@link InboundEmailProvider} interface.
  */
-export const provider: InboundEmailProvider = {
-  parseWebhookPayload,
-  verifySignature,
-  replyTo,
-  supportsReply,
-}
+export const provider: InboundEmailProvider = createProvider()

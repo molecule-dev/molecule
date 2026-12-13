@@ -273,4 +273,68 @@ describe('@molecule/api-middleware-body-parser-nestjs', () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(deleted).toEqual([uploads[0].id])
   })
+
+  it('supports RegExp upload field matchers and acceptUrlencoded fallback', async () => {
+    const storedData = new Map<string, Buffer>()
+    const storage: UploadStorage<StoredUpload> = {
+      upload: vi.fn((_field, stream) => {
+        const id = `att-${storedData.size + 1}`
+        const chunks: Buffer[] = []
+        const uploadPromise = new Promise<void>((resolve, reject) => {
+          stream.on('data', (chunk: Buffer) => chunks.push(chunk))
+          stream.on('end', () => {
+            storedData.set(id, Buffer.concat(chunks))
+            resolve()
+          })
+          stream.on('error', reject)
+        })
+        return { id, uploadPromise }
+      }),
+      abortUpload: vi.fn(),
+      deleteFile: vi.fn(async () => undefined),
+    }
+
+    const mw = uploadParserFactory({
+      field: /^attachment-\d+$/,
+      maxFiles: 5,
+      required: false,
+      acceptUrlencoded: true,
+      storage: () => storage,
+    })
+
+    const boundary = '----NestJsDynamicBoundary'
+    const mpBody = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="From"',
+      '',
+      'alice@example.com',
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="attachment-1"; filename="a.txt"',
+      'Content-Type: text/plain',
+      '',
+      'one',
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="attachment-2"; filename="b.txt"',
+      'Content-Type: text/plain',
+      '',
+      'two',
+      `--${boundary}--`,
+      '',
+    ].join('\r\n')
+    const mpReq = makeRequest(mpBody, {
+      'content-type': `multipart/form-data; boundary=${boundary}`,
+    })
+    const mpRes = createMockResponse()
+    expect(await runMiddleware(mw, mpReq, mpRes)).toBeUndefined()
+    expect(mpReq.body).toEqual({ From: 'alice@example.com' })
+    expect(getParsedUploads(mpReq, /^attachment-\d+$/)).toHaveLength(2)
+
+    const urlReq = makeRequest('From=bob%40example.com&Subject=Plain', {
+      'content-type': 'application/x-www-form-urlencoded',
+    })
+    const urlRes = createMockResponse()
+    expect(await runMiddleware(mw, urlReq, urlRes)).toBeUndefined()
+    expect(urlReq.body).toEqual({ From: 'bob@example.com', Subject: 'Plain' })
+    expect(getParsedUploads(urlReq)).toEqual([])
+  })
 })

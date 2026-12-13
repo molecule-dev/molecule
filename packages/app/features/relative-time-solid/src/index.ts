@@ -25,10 +25,12 @@
  * - Zero molecule wiring required — no ClassMap, no bonds; safe in any Solid
  *   tree. `RelativeTime` reads the app's active i18n locale through
  *   `useLocale()` (a default English provider serves when none is bonded).
- * - `RelativeTime` props: `date` (Date | ISO string | epoch ms), `locale?`,
- *   `refreshMs?` (default 60000 — pass `0` to disable the per-instance timer,
- *   cheaper in long lists), `titleLocale?` (adds an absolute-date `title`
- *   tooltip, formatted in that locale), `className?`.
+ * - `RelativeTime` props: `date` (Date | ISO string | epoch ms), `now?`
+ *   (fixed Date | epoch ms; disables the internal refresh timer), `locale?`,
+ *   `formatStyle?`, `formatOptions?` (`style`, `numeric`, `justNowBelowMs`,
+ *   `invalidFallback`), `refreshMs?` (default 60000 — pass `0` to disable the
+ *   per-instance timer, cheaper in long lists), `titleLocale?` (adds an
+ *   absolute-date `title` tooltip, formatted in that locale), `className?`.
  * - `locale` defaults to the app's active i18n locale (`useLocale()`), so the
  *   label follows a locale switch; an explicit `locale` prop still wins.
  * - When `Intl.RelativeTimeFormat` is unavailable, fallback strings

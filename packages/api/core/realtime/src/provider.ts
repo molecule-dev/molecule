@@ -7,7 +7,14 @@
  * @module
  */
 
-import { bond, expectBond, getLogger, isBonded, require as bondRequire } from '@molecule/api-bond'
+import {
+  bond,
+  expectBond,
+  get as bondGet,
+  getLogger,
+  isBonded,
+  require as bondRequire,
+} from '@molecule/api-bond'
 import { t } from '@molecule/api-i18n'
 
 import type {
@@ -15,10 +22,13 @@ import type {
   DisconnectionHandler,
   JoinGuard,
   MessageHandler,
+  RealtimeBus,
   RealtimeProvider,
+  ResumeHandler,
 } from './types.js'
 
 const BOND_TYPE = 'realtime'
+const BUS_BOND_TYPE = 'realtime:bus'
 expectBond(BOND_TYPE)
 
 const logger = getLogger()
@@ -34,6 +44,7 @@ const pendingConnection: ConnectionHandler[] = []
 const pendingDisconnection: DisconnectionHandler[] = []
 const pendingMessage: MessageHandler[] = []
 const pendingJoinGuards: JoinGuard[] = []
+const pendingResumeHandlers: ResumeHandler[] = []
 
 /**
  * Hand a join guard to the provider, warning (never silently dropping) when
@@ -56,6 +67,23 @@ const applyJoinGuard = (provider: RealtimeProvider, guard: JoinGuard): void => {
 }
 
 /**
+ * Hand a resume handler to the provider, warning when the provider's transport
+ * does not support `Last-Event-ID` resumption.
+ *
+ * @param provider - The bonded realtime provider.
+ * @param handler - The resume handler to register.
+ */
+const applyResumeHandler = (provider: RealtimeProvider, handler: ResumeHandler): void => {
+  if (provider.onResume) {
+    provider.onResume(handler)
+  } else {
+    logger.warn(
+      'Realtime provider does not implement onResume — a registered Last-Event-ID resume handler will not run.',
+    )
+  }
+}
+
+/**
  * Registers a realtime provider as the active singleton. Called by bond
  * packages during application startup. Flushes any connection/disconnection/
  * message handlers that were registered before the provider was bonded.
@@ -70,6 +98,8 @@ export const setProvider = (provider: RealtimeProvider): void => {
     provider.onDisconnection(pendingDisconnection.shift() as DisconnectionHandler)
   while (pendingMessage.length) provider.onMessage(pendingMessage.shift() as MessageHandler)
   while (pendingJoinGuards.length) applyJoinGuard(provider, pendingJoinGuards.shift() as JoinGuard)
+  while (pendingResumeHandlers.length)
+    applyResumeHandler(provider, pendingResumeHandlers.shift() as ResumeHandler)
 }
 
 /**
@@ -117,6 +147,17 @@ export const registerJoinGuard = (guard: JoinGuard): void => {
 }
 
 /**
+ * Register a `Last-Event-ID` resume handler now if bonded, else buffer it for
+ * flush on the next `setProvider()`.
+ *
+ * @param handler - The resume handler to register or buffer.
+ */
+export const registerResumeHandler = (handler: ResumeHandler): void => {
+  if (isBonded(BOND_TYPE)) applyResumeHandler(getProvider(), handler)
+  else pendingResumeHandlers.push(handler)
+}
+
+/**
  * Retrieves the bonded realtime provider, throwing if none is configured.
  *
  * @returns The bonded realtime provider.
@@ -143,4 +184,24 @@ export const getProvider = (): RealtimeProvider => {
  */
 export const hasProvider = (): boolean => {
   return isBonded(BOND_TYPE)
+}
+
+/**
+ * Bonds a cross-instance realtime pub/sub bus (for example Redis pub/sub or
+ * PostgreSQL `LISTEN`/`NOTIFY`) used by realtime providers to fan out
+ * broadcasts and disconnects across multiple API instances.
+ *
+ * @param bus - The cross-instance realtime bus implementation.
+ */
+export const setRealtimeBus = (bus: RealtimeBus): void => {
+  bond(BUS_BOND_TYPE, bus)
+}
+
+/**
+ * Retrieves the bonded cross-instance realtime bus, or `null` if none is set.
+ *
+ * @returns The bonded {@link RealtimeBus}, or `null`.
+ */
+export const getRealtimeBus = (): RealtimeBus | null => {
+  return bondGet<RealtimeBus>(BUS_BOND_TYPE) ?? null
 }

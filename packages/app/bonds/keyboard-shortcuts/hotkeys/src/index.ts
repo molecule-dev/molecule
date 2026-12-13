@@ -25,9 +25,17 @@
  *   `event.preventDefault()` is called automatically unless
  *   `Shortcut.preventDefault === false` — so a combo that collides with a browser
  *   default (Ctrl+S, Ctrl+P) suppresses the browser action.
- * - **Input guard is built in.** hotkeys-js's default `filter` does not fire while
- *   an `input`/`textarea`/`select`/`contenteditable` is focused, so typing never
- *   triggers shortcuts unless you opt in.
+ * - **Input guard & dispatch filters.** hotkeys-js's default `filter` does not
+ *   fire while an `input`/`textarea`/`select`/`contenteditable` is focused, and
+ *   events with `event.defaultPrevented === true` are always skipped. Configure
+ *   `createProvider({ filter, yieldEscapeToOverlays, ignoreActivationOnControls })`
+ *   to supply a custom predicate, yield `Escape` to open dialogs/menus/listboxes,
+ *   or avoid hijacking `Enter`/`Space` on interactive controls (`a`, `button`,
+ *   `summary`, `[role="button"]`).
+ * - **Layout-independent matching (`match`).** Single printable characters
+ *   default to `match: 'key'` so shifted punctuation (`?`, `#`) and non-US
+ *   layouts work consistently; pass `match: 'code'` on a `Shortcut` to match by
+ *   physical `event.code` instead.
  * - **Scopes.** A `Shortcut.scope` binds under that hotkeys-js scope and fires
  *   only while that scope is active. Shortcuts with no `scope` bind under
  *   `HotkeysConfig.defaultScope` (default `'all'`, which fires regardless of the

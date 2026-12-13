@@ -9,7 +9,9 @@ import type {
   JoinRequest,
   MessageHandler,
   PresenceInfo,
+  RealtimeBus,
   RealtimeProvider,
+  ResumeHandler,
   Room,
   RoomOptions,
 } from '../types.js'
@@ -348,6 +350,45 @@ describe('realtime types', () => {
     const asyncGuard: JoinGuard = async (r) => r.room.startsWith('channel:')
     expect(syncGuard(request)).toBe(true)
     await expect(asyncGuard(request)).resolves.toBe(true)
+  })
+
+  it('forwards optional RealtimeSendOptions on broadcast/sendTo, buffers onResume, and delegates disconnect/bus helpers', async () => {
+    vi.resetModules()
+    const providerModule = await import('../provider.js')
+    const realtimeModule = await import('../realtime.js')
+
+    const resumeHandler: ResumeHandler = vi.fn()
+    realtimeModule.onResume(resumeHandler)
+
+    const mockProvider = createMockProvider({
+      broadcast: vi.fn().mockResolvedValue(undefined),
+      sendTo: vi.fn().mockResolvedValue(undefined),
+      onResume: vi.fn(),
+      associateUser: vi.fn(),
+      disconnect: vi.fn().mockResolvedValue(undefined),
+      disconnectUser: vi.fn().mockResolvedValue(undefined),
+    })
+    providerModule.setProvider(mockProvider)
+    expect(mockProvider.onResume).toHaveBeenCalledWith(resumeHandler)
+
+    await realtimeModule.broadcast('room-1', 'sync', { seq: 42 }, { id: '42' })
+    expect(mockProvider.broadcast).toHaveBeenCalledWith('room-1', 'sync', { seq: 42 }, { id: '42' })
+
+    await realtimeModule.sendTo('client-1', 'sync', { seq: 43 }, { id: '43' })
+    expect(mockProvider.sendTo).toHaveBeenCalledWith('client-1', 'sync', { seq: 43 }, { id: '43' })
+
+    realtimeModule.associateUser('client-1', 'user-1')
+    expect(mockProvider.associateUser).toHaveBeenCalledWith('client-1', 'user-1')
+
+    await realtimeModule.disconnect('client-1', 'logged out')
+    expect(mockProvider.disconnect).toHaveBeenCalledWith('client-1', 'logged out')
+
+    await realtimeModule.disconnectUser('user-1', 'session revoked')
+    expect(mockProvider.disconnectUser).toHaveBeenCalledWith('user-1', 'session revoked')
+
+    const bus: RealtimeBus = { publish: vi.fn(), subscribe: vi.fn() }
+    providerModule.setRealtimeBus(bus)
+    expect(providerModule.getRealtimeBus()).toBe(bus)
   })
 })
 

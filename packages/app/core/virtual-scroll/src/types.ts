@@ -56,6 +56,31 @@ export interface VirtualItem {
 // Virtualizer options
 // ---------------------------------------------------------------------------
 
+/** Rectangular dimensions (in pixels) for a virtual scroll viewport. */
+export interface VirtualScrollRect {
+  /** Viewport width in pixels. */
+  width: number
+  /** Viewport height in pixels. */
+  height: number
+}
+
+/**
+ * Configuration options for {@link createTestProvider}.
+ */
+export interface TestVirtualScrollProviderOptions {
+  /**
+   * Fixed viewport dimensions (in pixels) used when no real browser layout
+   * engine is present (e.g. jsdom or happy-dom tests).
+   * Defaults to `{ width: 1024, height: 768 }`.
+   */
+  viewport?: {
+    /** Viewport width in pixels. */
+    width?: number
+    /** Viewport height in pixels. */
+    height?: number
+  }
+}
+
 /**
  * Configuration for creating a virtualizer instance.
  */
@@ -99,6 +124,22 @@ export interface VirtualScrollOptions {
 
   /** Initial scroll offset in pixels. */
   initialOffset?: number
+
+  /**
+   * Distance in pixels between the start of the scroll container (e.g. the
+   * top of the page in window-scrolling mode) and the start of the virtualized
+   * list. Item `start` offsets include this margin so the list stays aligned
+   * with the page scroll position; subtract `scrollMargin` when positioning
+   * rows relative to the list container.
+   */
+  scrollMargin?: number
+
+  /**
+   * Initial viewport size (in pixels) used before the scroll container is
+   * measured — or in test/SSR environments (jsdom, happy-dom) where DOM
+   * elements report a `0x0` bounding rect.
+   */
+  initialRect?: VirtualScrollRect
 
   /**
    * Returns a stable key for the item at the given index.

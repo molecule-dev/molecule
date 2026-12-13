@@ -208,5 +208,94 @@ describe('plan cache', () => {
       setUser({ planKey: 'appleMonthly', planExpiresAt: null })
       expect(await cacheModule.getCachedPlanKey('iap-4')).toBe('appleMonthly')
     })
+
+    it('supports async resolvePlanKey with the full loaded user record and keeps 3-arg effectivePlanKeyResolver compatible with optional 4th parameters', async () => {
+      const seenNow: number[] = []
+      const legacyWithDefaultNow = (
+        planKey: string | null,
+        _exp: string | null | undefined,
+        _uid: string,
+        now = 12345,
+      ): string | null => {
+        seenNow.push(now)
+        return planKey
+      }
+      cacheModule.configurePlanCache({ effectivePlanKeyResolver: legacyWithDefaultNow })
+      findByIdMock.mockResolvedValue({ planKey: 'pro', planExpiresAt: null, orgOverride: 'ent' })
+      expect(await cacheModule.getCachedPlanKey('legacy-user')).toBe('pro')
+      expect(seenNow).toEqual([12345])
+
+      const seenUsers: Array<Record<string, unknown> | null> = []
+      cacheModule.configurePlanCache({
+        resolvePlanKey: async ({ planKey, user }) => {
+          seenUsers.push(user)
+          await Promise.resolve()
+          return user?.orgOverride === 'enterprise' ? 'enterprise' : planKey
+        },
+      })
+      findByIdMock.mockResolvedValue({
+        planKey: 'free',
+        planExpiresAt: null,
+        orgOverride: 'enterprise',
+      })
+      try {
+        expect(await cacheModule.getCachedPlanKey('org-user-1')).toBe('enterprise')
+        expect(seenUsers[0]).toMatchObject({ orgOverride: 'enterprise' })
+      } finally {
+        cacheModule.configurePlanCache({ effectivePlanKeyResolver: null, resolvePlanKey: null })
+      }
+    })
+
+    it('prevents stale in-flight load from poisoning cache when invalidated mid-flight', async () => {
+      let releaseFirstLoad!: (value: unknown) => void
+      const firstLoad = new Promise((resolve) => {
+        releaseFirstLoad = resolve
+      })
+      findByIdMock
+        .mockReturnValueOnce(firstLoad)
+        .mockResolvedValueOnce({ planKey: 'stripeMonthly', planExpiresAt: null })
+
+      const pending = cacheModule.getCachedPlanKey('race-user-1')
+      // Webhook upgrades user and invalidates while first DB lookup is still in flight
+      cacheModule.invalidateCachedPlanKey('race-user-1')
+      releaseFirstLoad({ planKey: 'free', planExpiresAt: null })
+
+      expect(await pending).toBe('free')
+      // Cache must NOT have stored stale 'free' — next read hits DB and observes 'stripeMonthly'
+      expect(await cacheModule.getCachedPlanKey('race-user-1')).toBe('stripeMonthly')
+      expect(findByIdMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('invokes onInvalidate and evicts locally on subscribe notifications without rebroadcasting', async () => {
+      const published: string[] = []
+      let emitRemote!: (userId: string) => void
+      const unsub = vi.fn()
+      cacheModule.configurePlanCache({
+        onInvalidate: (uid) => {
+          published.push(uid)
+        },
+        subscribe: (evict) => {
+          emitRemote = evict
+          return unsub
+        },
+      })
+      try {
+        setUser({ planKey: 'stripeMonthly', planExpiresAt: null })
+        expect(await cacheModule.getCachedPlanKey('bus-user-1')).toBe('stripeMonthly')
+        expect(cacheModule.planCacheSize()).toBe(1)
+
+        // Remote invalidation evicts locally without calling onInvalidate again
+        emitRemote('bus-user-1')
+        expect(cacheModule.planCacheSize()).toBe(0)
+        expect(published).toEqual([])
+
+        // Local invalidation triggers onInvalidate
+        cacheModule.invalidateCachedPlanKey('bus-user-1')
+        expect(published).toEqual(['bus-user-1'])
+      } finally {
+        cacheModule.configurePlanCache({ onInvalidate: null, subscribe: null })
+        expect(unsub).toHaveBeenCalledTimes(1)
+      }
+    })
   })
 })

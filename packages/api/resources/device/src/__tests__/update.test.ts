@@ -97,26 +97,32 @@ describe('device update handler', () => {
 
   it('EXPLOIT BLOCKED: refuses a value that is not what its field holds, and stores nothing', async () => {
     // The old handler copied each allowed key as it arrived.
-    for (const body of [
-      { name: 123 },
-      { name: { $ne: null } },
-      { name: ['a', 'b'] },
-      { name: null },
-      { pushPlatform: 'sms' },
-      { pushPlatform: null },
-      { hasPushSubscription: 'yes' },
-      { hasPushSubscription: 1 },
-      { pushSubscription: 'anything' },
-      { pushSubscription: 42 },
-      { pushSubscription: [] },
-      { pushSubscription: { endpoint: 7 } },
-      { pushSubscription: { keys: { p256dh: 'a' } } },
-    ]) {
+    for (const [body, expectedField] of [
+      [{ name: 123 }, 'name'],
+      [{ name: { $ne: null } }, 'name'],
+      [{ name: ['a', 'b'] }, 'name'],
+      [{ name: null }, 'name'],
+      [{ pushPlatform: 'sms' }, 'pushPlatform'],
+      [{ pushPlatform: null }, 'pushPlatform'],
+      [{ hasPushSubscription: 'yes' }, 'hasPushSubscription'],
+      [{ hasPushSubscription: 1 }, 'hasPushSubscription'],
+      [{ pushSubscription: 'anything' }, 'pushSubscription'],
+      [{ pushSubscription: 42 }, 'pushSubscription'],
+      [{ pushSubscription: [] }, 'pushSubscription'],
+      [{ pushSubscription: { endpoint: 7 } }, 'pushSubscription'],
+      [{ pushSubscription: { keys: { p256dh: 'a' } } }, 'pushSubscription'],
+    ] as const) {
       const response = await patch(body)
       expect(response.statusCode, JSON.stringify(body)).toBe(400)
-      expect((response as { body: { errorKey: string } }).body.errorKey).toBe(
-        'device.error.badRequest',
-      )
+      const refusal = response.body as {
+        error: string
+        errorKey: string
+        field?: string
+        issues?: Array<{ field: string; message: string }>
+      }
+      expect(refusal.errorKey).toBe('device.error.badRequest')
+      expect(refusal.field).toBe(expectedField)
+      expect(refusal.issues?.length).toBeGreaterThan(0)
       expect(mockUpdateById, JSON.stringify(body)).not.toHaveBeenCalled()
     }
   })
@@ -135,5 +141,22 @@ describe('device update handler', () => {
     mockUpdateById.mockResolvedValue({ affected: 0 })
     const response = await patch({ name: 'Phone' })
     expect(response.statusCode).toBe(404)
+  })
+
+  it('includes field-level validation details when updatePropsSchema rejects a field', async () => {
+    const response = (await patch({ pushPlatform: 'sms' })) as {
+      statusCode: number
+      body: {
+        error: string
+        errorKey: string
+        field?: string
+        issues?: Array<{ field: string; message: string }>
+      }
+    }
+    expect(response.statusCode).toBe(400)
+    expect(response.body.errorKey).toBe('device.error.badRequest')
+    expect(response.body.field).toBe('pushPlatform')
+    expect(response.body.issues?.[0]?.field).toBe('pushPlatform')
+    expect(response.body.issues?.[0]?.message).toBeTruthy()
   })
 })

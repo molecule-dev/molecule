@@ -31,7 +31,38 @@ let maxEntries = DEFAULT_MAX_ENTRIES
  */
 let resolveEffective: EffectivePlanKeyResolver = (planKey) => planKey
 
+/**
+ * Optional context-based resolver receiving the full loaded user record
+ * ({@link EffectivePlanKeyContext}). When set, takes precedence over
+ * {@link resolveEffective}.
+ */
+let resolvePlanKeyHook: PlanKeyResolver | null = null
+
+/**
+ * Optional cross-instance publish hook invoked whenever
+ * {@link invalidateCachedPlanKey} runs.
+ */
+let onInvalidateHook: ((userId: string) => void | Promise<void>) | null = null
+
+/** Teardown handle for the active cross-instance subscription, if any. */
+let unsubscribeHook: (() => void) | null = null
+
 const cache = new Map<string, PlanCacheEntry>()
+
+/**
+ * Monotonic per-user invalidation epoch plus global clear epoch. Guards
+ * against a cache load-vs-invalidate race where an in-flight DB read started
+ * before `invalidateCachedPlanKey(userId)` / `clearPlanCache()` finishes
+ * afterwards and would otherwise cache stale data for a full TTL.
+ */
+let globalEpoch = 0
+const userEpochs = new Map<string, number>()
+
+const getEpoch = (userId: string): number => globalEpoch + (userEpochs.get(userId) ?? 0)
+
+const bumpUserEpoch = (userId: string): void => {
+  userEpochs.set(userId, (userEpochs.get(userId) ?? 0) + 1)
+}
 
 /**
  * App-specific hook that maps a stored `(planKey, planExpiresAt)` pair to the
@@ -39,18 +70,10 @@ const cache = new Map<string, PlanCacheEntry>()
  * before the value is cached, so the cached (hot-path) result already reflects
  * the app's plan-key semantics.
  *
- * The cache itself only knows the generic expiry rule (a past `planExpiresAt`
- * demotes to default). Conventions like "an in-app-purchase key with no expiry
- * is unverified → demote to free" are APP-specific (the `apple*`/`google*`
- * prefix set is defined by the app, not this package). Apps inject that rule
- * here so the hot path and the app's own `resolveEffectivePlanKey` cannot
- * diverge — there is one demotion implementation, reused.
- *
- * The user id is passed too, for rules that depend on WHO the user is rather
- * than what they pay — e.g. an operator-configured allowlist of internal
- * accounts that get a plan no billing event can write. It is called with the
- * plan key already demoted by expiry (possibly `null`), so such a rule still
- * applies to a user with no current plan.
+ * May be synchronous or asynchronous. Always invoked with exactly three
+ * positional arguments so callers with optional trailing test parameters (such
+ * as `now = Date.now()`) remain safe. To inspect additional columns from the
+ * loaded user row, configure {@link PlanCacheOptions.resolvePlanKey} instead.
  *
  * @param planKey - The user's stored plan key (or `null` when unset or expired).
  * @param planExpiresAt - The user's stored plan expiry, or `null`.
@@ -61,7 +84,28 @@ export type EffectivePlanKeyResolver = (
   planKey: string | null,
   planExpiresAt: string | null | undefined,
   userId: string,
-) => string | null
+) => string | null | Promise<string | null>
+
+/** Context passed to {@link PlanKeyResolver} on plan-cache misses. */
+export interface EffectivePlanKeyContext {
+  /** The user's stored plan key (or `null` when unset or expired). */
+  planKey: string | null
+  /** The user's stored plan expiry, or `null`. */
+  planExpiresAt: string | null
+  /** The user whose plan is being resolved. */
+  userId: string
+  /** The full loaded user record from `findById('users', userId)`, or `null`. */
+  user: (UserPlanFields & Record<string, unknown>) | null
+}
+
+/**
+ * Context-based plan-key resolver receiving the loaded user row so tier rules
+ * depending on additional user columns (for example phone verification, trial
+ * flags, or organization overrides) avoid issuing a second user query.
+ */
+export type PlanKeyResolver = (
+  context: EffectivePlanKeyContext,
+) => string | null | Promise<string | null>
 
 /** Configuration options for the plan cache. */
 export interface PlanCacheOptions {
@@ -82,20 +126,62 @@ export interface PlanCacheOptions {
    * Pass `null` to clear a previously-set resolver back to identity.
    */
   effectivePlanKeyResolver?: EffectivePlanKeyResolver | null
+
+  /**
+   * Context-based effective-plan-key resolver receiving the full loaded user
+   * row ({@link EffectivePlanKeyContext}). May be synchronous or asynchronous.
+   * When configured, takes precedence over `effectivePlanKeyResolver`. Pass
+   * `null` to clear.
+   */
+  resolvePlanKey?: PlanKeyResolver | null
+
+  /**
+   * Optional hook invoked whenever {@link invalidateCachedPlanKey} is called,
+   * e.g. to broadcast the invalidation to sibling API instances over Redis
+   * pub/sub or PostgreSQL `NOTIFY`. Pass `null` to clear.
+   */
+  onInvalidate?: ((userId: string) => void | Promise<void>) | null
+
+  /**
+   * Optional cross-instance invalidation subscriber. Called immediately with an
+   * `evict(userId)` callback that evicts the local cache entry and bumps its
+   * invalidation epoch without re-triggering `onInvalidate`. Return an
+   * unsubscribe function; replacing or passing `null` invokes the previous
+   * unsubscribe handle automatically.
+   */
+  subscribe?: ((evict: (userId: string) => void) => () => void) | null
 }
 
 /**
  * Reconfigures the plan cache. Existing entries remain; only future
  * insertions and TTL checks observe the new settings.
  *
- * @param options - Optional overrides for TTL, maxEntries, and the
- *   effective-plan-key resolver.
+ * @param options - Optional overrides for TTL, maxEntries, effective-plan-key
+ *   resolver, and cross-instance invalidation hooks.
  */
 export const configurePlanCache = (options: PlanCacheOptions = {}): void => {
   if (options.ttlMs != null) ttlMs = options.ttlMs
   if (options.maxEntries != null) maxEntries = options.maxEntries
   if (options.effectivePlanKeyResolver !== undefined) {
     resolveEffective = options.effectivePlanKeyResolver ?? ((planKey) => planKey)
+  }
+  if (options.resolvePlanKey !== undefined) {
+    resolvePlanKeyHook = options.resolvePlanKey
+  }
+  if (options.onInvalidate !== undefined) {
+    onInvalidateHook = options.onInvalidate
+  }
+  if (options.subscribe !== undefined) {
+    if (unsubscribeHook) {
+      unsubscribeHook()
+      unsubscribeHook = null
+    }
+    if (options.subscribe) {
+      unsubscribeHook = options.subscribe((userId) => {
+        bumpUserEpoch(userId)
+        cache.delete(userId)
+      })
+    }
   }
 }
 
@@ -104,6 +190,8 @@ export const configurePlanCache = (options: PlanCacheOptions = {}): void => {
  * shutdown — production code should not need to call this.
  */
 export const clearPlanCache = (): void => {
+  globalEpoch += 1
+  userEpochs.clear()
   cache.clear()
 }
 
@@ -161,7 +249,8 @@ export const getCachedPlanState = async (
     return { planKey: cached.planKey, planExpiresAt: cached.planExpiresAt }
   }
 
-  const user = await findById<UserPlanFields>('users', userId)
+  const startEpoch = getEpoch(userId)
+  const user = await findById<UserPlanFields & Record<string, unknown>>('users', userId)
 
   let planKey: string | null
   if (user?.isAnonymous) {
@@ -175,32 +264,46 @@ export const getCachedPlanState = async (
       }
     }
     // Apply the app-specific effective-plan-key demotion (identity by default).
-    // Reuses the app's own `resolveEffectivePlanKey` so the hot path and the
-    // app cannot diverge — e.g. an `apple*`/`google*` IAP key with NO expiry is
-    // unverified and demotes to free here, exactly as it does off the hot path.
-    // (Anonymous keeps its 'anonymous' key — the resolver only sees real plans.)
-    planKey = resolveEffective(planKey, user?.planExpiresAt ?? null, userId)
+    // Reuses the app's own resolver so the hot path and off-hot-path cannot
+    // diverge — e.g. an `apple*`/`google*` IAP key with NO expiry is unverified
+    // and demotes to free here. (Anonymous keeps its 'anonymous' key — resolvers
+    // only see real plans.)
+    const storedExpiresAt = user?.planExpiresAt ?? null
+    planKey = resolvePlanKeyHook
+      ? await resolvePlanKeyHook({
+          planKey,
+          planExpiresAt: storedExpiresAt,
+          userId,
+          user: user ?? null,
+        })
+      : await resolveEffective(planKey, storedExpiresAt, userId)
   }
 
-  if (cache.size >= maxEntries) {
-    const firstKey = cache.keys().next().value
-    if (firstKey != null) cache.delete(firstKey)
-  }
-  // [C6-1] Cap the cache entry at the plan's actual expiry, not just the flat TTL: without
-  // this, a paid plan that lapses inside a warm window keeps returning the elevated planKey
-  // (and its higher tier limits) for up to a full TTL after the subscription ended — there
-  // is no event-based invalidation at the expiry instant. A finite future planExpiresAt is a
-  // deterministic demotion time; clamp to it so the cache demotes exactly when the plan
-  // lapses. (Lapsed plans already resolved to null above; anonymous/no-expiry keep the TTL.)
-  let expiresAt = now + ttlMs
-  if (planKey && planKey !== 'anonymous' && user?.planExpiresAt) {
-    const planExpiry = new Date(user.planExpiresAt).getTime()
-    if (Number.isFinite(planExpiry) && planExpiry > now) {
-      expiresAt = Math.min(expiresAt, planExpiry)
-    }
-  }
   const planExpiresAt = user?.planExpiresAt ?? null
-  cache.set(userId, { planKey, expiresAt, planExpiresAt })
+
+  // Guard against the load-vs-invalidate race: if invalidateCachedPlanKey() or
+  // clearPlanCache() ran while this DB lookup / async resolver was in flight,
+  // return the resolved value for this call without poisoning the cache.
+  if (getEpoch(userId) === startEpoch) {
+    if (cache.size >= maxEntries) {
+      const firstKey = cache.keys().next().value
+      if (firstKey != null) cache.delete(firstKey)
+    }
+    // [C6-1] Cap the cache entry at the plan's actual expiry, not just the flat TTL: without
+    // this, a paid plan that lapses inside a warm window keeps returning the elevated planKey
+    // (and its higher tier limits) for up to a full TTL after the subscription ended — there
+    // is no event-based invalidation at the expiry instant. A finite future planExpiresAt is a
+    // deterministic demotion time; clamp to it so the cache demotes exactly when the plan
+    // lapses. (Lapsed plans already resolved to null above; anonymous/no-expiry keep the TTL.)
+    let expiresAt = now + ttlMs
+    if (planKey && planKey !== 'anonymous' && user?.planExpiresAt) {
+      const planExpiry = new Date(user.planExpiresAt).getTime()
+      if (Number.isFinite(planExpiry) && planExpiry > now) {
+        expiresAt = Math.min(expiresAt, planExpiry)
+      }
+    }
+    cache.set(userId, { planKey, expiresAt, planExpiresAt })
+  }
 
   return { planKey, planExpiresAt }
 }
@@ -209,12 +312,20 @@ export const getCachedPlanState = async (
  * Invalidate a single user's cached plan-key entry. Call this immediately
  * after writing a new `planKey` / `planExpiresAt` to the user record (e.g.
  * from a webhook handler) so the next request reflects the change without
- * waiting out the TTL.
+ * waiting out the TTL. Also bumps the user's invalidation epoch (preventing
+ * an in-flight DB lookup from writing stale data back into the cache) and
+ * invokes the configured `onInvalidate` hook for cross-instance propagation.
  *
  * @param userId - The user ID whose cache entry should be evicted.
  */
 export const invalidateCachedPlanKey = (userId: string): void => {
+  bumpUserEpoch(userId)
   cache.delete(userId)
+  if (onInvalidateHook) {
+    void Promise.resolve(onInvalidateHook(userId)).catch((_error) => {
+      // Cross-instance broadcast is best-effort; local invalidation already succeeded.
+    })
+  }
 }
 
 /**

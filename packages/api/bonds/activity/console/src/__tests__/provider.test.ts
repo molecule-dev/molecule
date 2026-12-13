@@ -1,3 +1,7 @@
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ActivityEvent } from '@molecule/api-activity'
@@ -79,5 +83,49 @@ describe('console activity sink', () => {
     const [message] = info.mock.calls[0]
     expect(message).toContain('webhook')
     expect(message).toContain('sent')
+  })
+
+  it('includes payload and recipient metadata only when showPayload is enabled', async () => {
+    const richEvent: ActivityEvent = {
+      ...sampleEvent,
+      payload: { token: 'verify-123' },
+      result: { accepted: true },
+    }
+    const sink = createConsoleSink({ showPayload: true })
+    await sink.record(richEvent)
+
+    expect(info).toHaveBeenCalledTimes(1)
+    expect(info.mock.calls[0][1]).toEqual({
+      id: richEvent.id,
+      type: richEvent.type,
+      status: richEvent.status,
+      timestamp: richEvent.timestamp,
+      recipient: 'user@example.com',
+      summary: 'Welcome email',
+      payload: { token: 'verify-123' },
+      result: { accepted: true },
+    })
+  })
+
+  it('appends JSONL events to filePath in non-production with 0600 permissions and refuses in production', async () => {
+    const prevEnv = process.env.NODE_ENV
+    const dir = mkdtempSync(join(tmpdir(), 'activity-console-test-'))
+    const logFile = join(dir, 'activity.jsonl')
+    try {
+      process.env.NODE_ENV = 'development'
+      const sink = createConsoleSink({ filePath: logFile })
+      await sink.record(sampleEvent)
+
+      const lines = readFileSync(logFile, 'utf8').trim().split('\n')
+      expect(lines).toHaveLength(1)
+      expect(JSON.parse(lines[0])).toEqual(sampleEvent)
+      expect(statSync(logFile).mode & 0o777).toBe(0o600)
+
+      process.env.NODE_ENV = 'production'
+      expect(() => createConsoleSink({ filePath: logFile })).toThrow(/production/i)
+    } finally {
+      process.env.NODE_ENV = prevEnv
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

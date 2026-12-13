@@ -99,7 +99,11 @@ export const detectFeatureSupport = (): FeatureSupport => {
   return {
     serviceWorker: hasNavigator && 'serviceWorker' in navigator,
     pushNotifications:
-      hasNavigator && 'serviceWorker' in navigator && hasWindow && 'PushManager' in window,
+      hasNavigator &&
+      'serviceWorker' in navigator &&
+      hasWindow &&
+      'PushManager' in window &&
+      'Notification' in window,
     webShare: hasNavigator && 'share' in navigator,
     geolocation: hasNavigator && 'geolocation' in navigator,
     mediaDevices: hasNavigator && 'mediaDevices' in navigator,

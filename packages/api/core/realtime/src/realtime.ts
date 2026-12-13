@@ -10,6 +10,7 @@ import {
   registerDisconnection,
   registerJoinGuard,
   registerMessage,
+  registerResumeHandler,
 } from './provider.js'
 import type {
   ConnectionHandler,
@@ -17,6 +18,8 @@ import type {
   JoinGuard,
   MessageHandler,
   PresenceInfo,
+  RealtimeSendOptions,
+  ResumeHandler,
   Room,
   RoomOptions,
 } from './types.js'
@@ -63,11 +66,20 @@ export const leaveRoom = async (roomId: string, clientId: string): Promise<void>
  * @param roomId - The target room.
  * @param event - The event name.
  * @param data - The event payload.
+ * @param options - Optional delivery metadata (e.g. SSE `id`).
  * @returns Resolves when the broadcast completes.
  * @throws {Error} If no realtime provider has been bonded.
  */
-export const broadcast = async (roomId: string, event: string, data: unknown): Promise<void> => {
-  return getProvider().broadcast(roomId, event, data)
+export const broadcast = async (
+  roomId: string,
+  event: string,
+  data: unknown,
+  options?: RealtimeSendOptions,
+): Promise<void> => {
+  const provider = getProvider()
+  return options !== undefined
+    ? provider.broadcast(roomId, event, data, options)
+    : provider.broadcast(roomId, event, data)
 }
 
 /**
@@ -76,11 +88,20 @@ export const broadcast = async (roomId: string, event: string, data: unknown): P
  * @param clientId - The target client.
  * @param event - The event name.
  * @param data - The event payload.
+ * @param options - Optional delivery metadata (e.g. SSE `id`).
  * @returns Resolves when the message is delivered to the transport layer.
  * @throws {Error} If no realtime provider has been bonded.
  */
-export const sendTo = async (clientId: string, event: string, data: unknown): Promise<void> => {
-  return getProvider().sendTo(clientId, event, data)
+export const sendTo = async (
+  clientId: string,
+  event: string,
+  data: unknown,
+  options?: RealtimeSendOptions,
+): Promise<void> => {
+  const provider = getProvider()
+  return options !== undefined
+    ? provider.sendTo(clientId, event, data, options)
+    : provider.sendTo(clientId, event, data)
 }
 
 /**
@@ -131,6 +152,64 @@ export const onDisconnection = (handler: DisconnectionHandler): void => {
  */
 export const onJoinRequest = (guard: JoinGuard): void => {
   registerJoinGuard(guard)
+}
+
+/**
+ * Registers a handler invoked when a client reconnects with a `Last-Event-ID`
+ * header or `lastEventId` query parameter. Buffered + flushed on `setProvider`
+ * if no provider is bonded yet.
+ *
+ * @param handler - The resume/replay handler callback.
+ */
+export const onResume = (handler: ResumeHandler): void => {
+  registerResumeHandler(handler)
+}
+
+/**
+ * Associates a connected client with an authenticated user ID so
+ * {@link disconnectUser} can terminate all of that user's connections.
+ *
+ * @param clientId - The connected client's identifier.
+ * @param userId - The authenticated user's identifier.
+ * @throws {Error} If no realtime provider has been bonded.
+ */
+export const associateUser = (clientId: string, userId: string): void => {
+  getProvider().associateUser?.(clientId, userId)
+}
+
+/**
+ * Force-disconnects a specific client using the bonded realtime provider.
+ *
+ * @param clientId - The client to disconnect.
+ * @param reason - Optional human-readable disconnect reason.
+ * @returns Resolves once the client has been disconnected.
+ * @throws {Error} If no realtime provider has been bonded.
+ */
+export const disconnect = async (clientId: string, reason?: string): Promise<void> => {
+  const provider = getProvider()
+  if (provider.disconnect) {
+    return reason !== undefined
+      ? provider.disconnect(clientId, reason)
+      : provider.disconnect(clientId)
+  }
+}
+
+/**
+ * Force-disconnects all active connections associated with a user using the
+ * bonded realtime provider.
+ *
+ * @param userId - The user whose connections should be closed.
+ * @param reason - Optional human-readable disconnect reason.
+ * @returns Resolves once every connection for the user has been disconnected.
+ * @throws {Error} If no realtime provider has been bonded.
+ */
+export const disconnectUser = async (userId: string, reason?: string): Promise<void> => {
+  const provider = getProvider()
+  if (provider.disconnectUser) {
+    return reason !== undefined
+      ? provider.disconnectUser(userId, reason)
+      : provider.disconnectUser(userId)
+  }
 }
 
 /**

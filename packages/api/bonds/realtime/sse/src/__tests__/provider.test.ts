@@ -7,10 +7,12 @@ import type {
   ConnectionHandler,
   DisconnectionHandler,
   MessageHandler,
+  RealtimeBus,
+  RealtimeBusMessage,
   RealtimeProvider,
 } from '@molecule/api-realtime'
 
-import { createProvider } from '../provider.js'
+import { createProvider, createSseHandler } from '../provider.js'
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -231,7 +233,10 @@ describe('@molecule/api-realtime-sse', () => {
       provider.onConnection(handler)
 
       const { clientId } = simulateSSEConnection()
-      expect(handler).toHaveBeenCalledWith(clientId, { remoteAddress: '127.0.0.1' })
+      expect(handler).toHaveBeenCalledWith(
+        clientId,
+        expect.objectContaining({ remoteAddress: '127.0.0.1' }),
+      )
     })
 
     it('calls disconnection handlers when connection closes', () => {
@@ -915,6 +920,167 @@ describe('@molecule/api-realtime-sse', () => {
       }
       await expect(provider.getPresence('proto:room')).rejects.toThrow('does not exist')
       await expect(provider.broadcast('proto:room', 'ev', {})).rejects.toThrow('does not exist')
+    })
+  })
+
+  describe('event IDs, Last-Event-ID resume, disconnect/disconnectUser, Express handler, and bus', () => {
+    it('writes id: frames on broadcast and sendTo and rejects CR/LF in id', async () => {
+      const room = await provider.createRoom('feed')
+      const { res, clientId } = simulateSSEConnection()
+      await provider.joinRoom(room.id, clientId)
+
+      await provider.broadcast(room.id, 'mail:new', { seq: 10 }, { id: '10' })
+      await provider.sendTo(clientId, 'mail:sync', { seq: 11 }, { id: '11' })
+
+      expect(res._chunks).toContain('id: 10\nevent: mail:new\ndata: {"seq":10}\n\n')
+      expect(res._chunks).toContain('id: 11\nevent: mail:sync\ndata: {"seq":11}\n\n')
+
+      await expect(
+        provider.sendTo(clientId, 'bad', {}, { id: '12\nevent: spoof' }),
+      ).rejects.toThrow(/Invalid SSE event id/)
+    })
+
+    it('replays missed events via onResume when Last-Event-ID header or ?lastEventId= is present', async () => {
+      const replayed: string[] = []
+      const sseProvider = createProvider({ deferAttach: true })
+      sseProvider.onConnection(() => ({ userId: 'user-42' }))
+      sseProvider.onResume(async (ctx) => {
+        replayed.push(`${ctx.userId}:${ctx.lastEventId}`)
+        await ctx.send('mail:delta', { seq: Number(ctx.lastEventId) + 1 }, { id: '6' })
+      })
+
+      const req = createMockGetRequest('/sse?token=abc')
+      ;(req.headers as Record<string, string>)['last-event-id'] = '5'
+      const res = createMockResponse()
+      sseProvider.handleHttpRequest(req, res as unknown as ServerResponse)
+
+      await vi.waitFor(() => {
+        expect(res._chunks).toContain('id: 6\nevent: mail:delta\ndata: {"seq":6}\n\n')
+      })
+      expect(replayed).toEqual(['user-42:5'])
+
+      // Also supports ?lastEventId= query parameter and AsyncIterable return value
+      sseProvider.onResume(async function* (ctx) {
+        if (ctx.lastEventId === '9') {
+          yield { id: '10', event: 'mail:yielded', data: { user: ctx.userId } }
+        }
+      })
+      const reqQuery = createMockGetRequest('/sse?lastEventId=9')
+      const resQuery = createMockResponse()
+      sseProvider.handleHttpRequest(reqQuery, resQuery as unknown as ServerResponse)
+      await vi.waitFor(() => {
+        expect(replayed).toEqual(['user-42:5', 'user-42:9'])
+        expect(resQuery._chunks).toContain(
+          'id: 10\nevent: mail:yielded\ndata: {"user":"user-42"}\n\n',
+        )
+      })
+
+      await sseProvider.close()
+    })
+
+    it('disconnects individual clients and all connections for a userId', async () => {
+      const disconnected: Array<[string, string]> = []
+      const sseProvider = createProvider({ deferAttach: true })
+      sseProvider.onDisconnection((clientId, reason) => disconnected.push([clientId, reason]))
+
+      const connect = () => {
+        const req = createMockGetRequest('/sse')
+        const res = createMockResponse()
+        sseProvider.handleHttpRequest(req, res as unknown as ServerResponse)
+        const match = res._chunks[0]?.match(/data: (.+)\n/)
+        const clientId = (JSON.parse(match![1]) as { clientId: string }).clientId
+        return { req, res, clientId }
+      }
+
+      const c1 = connect()
+      const c2 = connect()
+      const c3 = connect()
+      sseProvider.associateUser(c1.clientId, 'alice')
+      sseProvider.associateUser(c2.clientId, 'alice')
+      sseProvider.associateUser(c3.clientId, 'bob')
+
+      await sseProvider.disconnect(c3.clientId, 'device revoked')
+      expect(c3.res.writableEnded).toBe(true)
+      expect(disconnected).toEqual([[c3.clientId, 'device revoked']])
+
+      await sseProvider.disconnectUser('alice', 'signed out')
+      expect(c1.res.writableEnded).toBe(true)
+      expect(c2.res.writableEnded).toBe(true)
+      expect(disconnected).toEqual([
+        [c3.clientId, 'device revoked'],
+        [c1.clientId, 'signed out'],
+        [c2.clientId, 'signed out'],
+      ])
+
+      await sseProvider.close()
+    })
+
+    it('mounts as an Express route handler via createSseHandler reading res.locals and auto-joining rooms', async () => {
+      const sseProvider = createProvider({ deferAttach: true })
+      const handler = createSseHandler(sseProvider, {
+        requireUser: true,
+        rooms: (_req, _res, userId) => (userId ? [`user:${userId}`] : []),
+      })
+
+      // Unauthenticated request gets 401
+      const unauthReq = createMockGetRequest('/api/events')
+      const unauthRes = createMockResponse()
+      handler(unauthReq, unauthRes as unknown as ServerResponse)
+      await vi.waitFor(() => expect(unauthRes._statusCode).toBe(401))
+
+      // Authenticated request via res.locals.session.userId opens stream and joins user:<id>
+      const authReq = createMockGetRequest('/api/events')
+      const authRes = Object.assign(createMockResponse(), {
+        locals: { session: { userId: 'u-7' } },
+      })
+      handler(authReq, authRes as unknown as ServerResponse)
+      await vi.waitFor(() => expect(authRes._chunks.length).toBeGreaterThan(0))
+
+      await sseProvider.broadcast('user:u-7', 'inbox:ping', { ok: true }, { id: '99' })
+      expect(authRes._chunks).toContain('id: 99\nevent: inbox:ping\ndata: {"ok":true}\n\n')
+
+      // disconnectUser closes the Express-mounted stream
+      await sseProvider.disconnectUser('u-7', 'logout')
+      expect(authRes.writableEnded).toBe(true)
+
+      await sseProvider.close()
+    })
+
+    it('relays broadcasts and disconnectUser across provider instances via a pluggable RealtimeBus', async () => {
+      const subscribers = new Set<(message: RealtimeBusMessage) => void>()
+      const sharedBus: RealtimeBus = {
+        publish(message) {
+          for (const sub of subscribers) sub(message)
+        },
+        subscribe(handler) {
+          subscribers.add(handler)
+          return () => subscribers.delete(handler)
+        },
+      }
+
+      const instanceA = createProvider({ deferAttach: true, bus: sharedBus })
+      const instanceB = createProvider({ deferAttach: true, bus: sharedBus })
+
+      const handlerB = createSseHandler(instanceB, {
+        rooms: (_req, _res, userId) => (userId ? [`user:${userId}`] : []),
+      })
+      const reqB = createMockGetRequest('/events')
+      const resB = Object.assign(createMockResponse(), {
+        locals: { session: { userId: 'u-shared' } },
+      })
+      handlerB(reqB, resB as unknown as ServerResponse)
+      await vi.waitFor(() => expect(resB._chunks.length).toBeGreaterThan(0))
+
+      // Broadcast from instanceA reaches client connected on instanceB without throwing
+      await instanceA.broadcast('user:u-shared', 'mail:arrived', { id: 'm1' }, { id: '101' })
+      expect(resB._chunks).toContain('id: 101\nevent: mail:arrived\ndata: {"id":"m1"}\n\n')
+
+      // disconnectUser from instanceA closes stream connected on instanceB
+      await instanceA.disconnectUser('u-shared', 'global signout')
+      expect(resB.writableEnded).toBe(true)
+
+      await instanceA.close()
+      await instanceB.close()
     })
   })
 })

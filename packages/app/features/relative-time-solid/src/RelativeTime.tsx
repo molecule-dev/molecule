@@ -2,7 +2,11 @@ import { type Component, createEffect, createSignal, onCleanup } from 'solid-js'
 
 import { useLocale } from '@molecule/app-solid'
 
-import { formatRelativeTime } from './formatRelativeTime.js'
+import {
+  formatRelativeTime,
+  type FormatRelativeTimeOptions,
+  type RelativeTimeStyle,
+} from './formatRelativeTime.js'
 import type { RelativeTimeProps } from './types.js'
 
 /**
@@ -14,7 +18,8 @@ import type { RelativeTimeProps } from './types.js'
  * `locale` still wins.
  *
  * Pass `refreshMs={0}` for a one-shot render (cheaper in long lists; the
- * parent can provide a single ticker).
+ * parent can provide a single ticker), or pass a fixed `now` timestamp to
+ * format deterministically without starting a timer.
  *
  * This is the Solid counterpart of `@molecule/app-relative-time-react`: the
  * same props (React names) and the same DOM for the same input.
@@ -31,6 +36,7 @@ export const RelativeTime: Component<RelativeTimeProps> = (props) => {
   const [clock, setClock] = createSignal(Date.now())
 
   createEffect(() => {
+    if (props.now !== undefined) return
     const refreshMs = props.refreshMs ?? 60_000
     setClock(Date.now())
     if (refreshMs <= 0) return
@@ -68,9 +74,25 @@ export const RelativeTime: Component<RelativeTimeProps> = (props) => {
     }).format(d)
   }
 
+  /**
+   * Resolves `formatOptions` and `formatStyle` with `formatStyle` taking precedence.
+   * @returns The 4th argument for `formatRelativeTime`.
+   */
+  const resolvedFormatOptions = (): RelativeTimeStyle | FormatRelativeTimeOptions | undefined =>
+    props.formatOptions !== undefined
+      ? props.formatStyle !== undefined
+        ? { ...props.formatOptions, style: props.formatStyle }
+        : props.formatOptions
+      : props.formatStyle
+
   return (
     <time dateTime={iso()} title={title()} class={props.className}>
-      {formatRelativeTime(props.date, clock(), props.locale ?? activeLocale(), props.formatStyle)}
+      {formatRelativeTime(
+        props.date,
+        props.now ?? clock(),
+        props.locale ?? activeLocale(),
+        resolvedFormatOptions(),
+      )}
     </time>
   )
 }

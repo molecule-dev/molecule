@@ -271,4 +271,48 @@ describe('receiveUploads', () => {
     expect(provider.deleteFile).toHaveBeenCalledWith('a')
     expect(getUploads(req)).toEqual([])
   })
+
+  it('buffers files in memory when storage: "memory" without touching the bonded provider', async () => {
+    const { Readable } = await import('node:stream')
+    let capturedOpts: Parameters<UploadParserFactory>[0] | undefined
+    const factory = vi.fn((opts: Parameters<UploadParserFactory>[0]) => {
+      capturedOpts = opts
+      return (_req: unknown, _res: unknown, next: () => void) => next()
+    }) as unknown as UploadParserFactory
+    setUploadParserFactory(factory)
+
+    const mw = receiveUploads({
+      field: /^attachment-\d+$/,
+      required: false,
+      acceptUrlencoded: true,
+      storage: 'memory',
+    })
+    mw({}, {}, vi.fn())
+    expect(capturedOpts?.acceptUrlencoded).toBe(true)
+    const memStorage = capturedOpts!.storage()
+    const onError = vi.fn()
+    const uploaded = memStorage.upload(
+      'attachment-1',
+      Readable.from([Buffer.from('hello '), Buffer.from('world')]),
+      { filename: 'note.txt', encoding: '7bit', mimeType: 'text/plain' },
+      onError,
+    ) as UploadedFile
+    await uploaded.uploadPromise
+    expect(onError).not.toHaveBeenCalled()
+    expect(provider.upload).not.toHaveBeenCalled()
+    expect(uploaded.uploaded).toBe(true)
+    expect(uploaded.size).toBe(11)
+    expect(uploaded.buffer?.toString('utf8')).toBe('hello world')
+
+    // Active MIME type is still refused in memory mode unless allowActiveTypes: true
+    const blockedErr = vi.fn()
+    const blocked = memStorage.upload(
+      'attachment-2',
+      Readable.from([Buffer.from('<script/>')]),
+      { filename: 'x.html', encoding: '7bit', mimeType: 'text/html' },
+      blockedErr,
+    )
+    expect(blockedErr).toHaveBeenCalledWith(expect.objectContaining({ status: 415 }))
+    await expect(blocked.uploadPromise).rejects.toThrow()
+  })
 })

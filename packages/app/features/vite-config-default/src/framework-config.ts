@@ -19,7 +19,11 @@ import { releaseNotesPlugin } from '@molecule/app-version/build'
 import { classMapCandidatesPlugin } from './class-map-candidates.js'
 import { moleculeDistWithoutSourcemap } from './molecule-dist-sourcemap.js'
 import { vitePwa } from './optional-pwa.js'
-import { moleculePushServiceWorkerPlugin, PUSH_SW_FILENAME } from './push-sw.js'
+import {
+  moleculePushServiceWorkerPlugin,
+  PUSH_SW_FILENAME,
+  type PushServiceWorkerOptions,
+} from './push-sw.js'
 import { rootRelativeAssetsPlugin } from './root-relative-assets.js'
 import {
   svelteKitPrecache,
@@ -58,7 +62,15 @@ export interface PackagePwaRuntimeCachingRule {
   cacheName?: string
 }
 
-/** PWA service-worker caching options accepted by {@link createFrameworkViteConfig} and {@link createDefaultViteConfig}. */
+/** Serializable options injected into the auto-registered `registerPWA(...)` call. */
+export interface FrameworkViteConfigRegisterPwaOptions {
+  /** Whether the update banner fetches and renders `release-notes.json`. Defaults to `true`. */
+  summary?: boolean
+  /** Custom CSS `font-family` for the update banner. */
+  fontFamily?: string
+}
+
+/** PWA service-worker options accepted by {@link createFrameworkViteConfig} and {@link createDefaultViteConfig}. */
 export interface FrameworkViteConfigPwaOptions {
   /**
    * Extra built assets (relative to `dist/`, e.g. `'assets/my-worker-*.js'`,
@@ -67,6 +79,13 @@ export interface FrameworkViteConfigPwaOptions {
    * `?`, `{a,b}`) and `RegExp` values are both accepted.
    */
   precache?: readonly (string | RegExp)[]
+  /**
+   * When `true`, also precache all dynamically imported app chunks reachable
+   * from the page entry (for example lazy route/settings panels and locale
+   * chunks), skipping any asset handled exclusively by `runtimeCaching`.
+   * Defaults to `false` (initial shell + `molecule.pwaPrecache` packages only).
+   */
+  precacheAppChunks?: boolean
   /**
    * Additional Workbox `runtimeCaching` rules appended to the generated service
    * worker (for example, caching fallback WebAssembly assets on first use).
@@ -77,6 +96,22 @@ export interface FrameworkViteConfigPwaOptions {
    * Defaults to 10 MiB (`10 * 1024 * 1024`).
    */
   maximumFileSizeToCacheInBytes?: number
+  /** Service-worker generation strategy (`'generateSW'` default or `'injectManifest'`). */
+  strategies?: VitePWAOptions['strategies']
+  /** Custom service-worker source directory (used with `strategies: 'injectManifest'`). */
+  srcDir?: VitePWAOptions['srcDir']
+  /** Custom service-worker filename (used with `strategies: 'injectManifest'`). */
+  filename?: VitePWAOptions['filename']
+  /** Service-worker update registration mode. Defaults to `'prompt'`. */
+  registerType?: VitePWAOptions['registerType']
+  /** Extra static assets in `public/` to include in the precache. */
+  includeAssets?: VitePWAOptions['includeAssets']
+  /** Web App Manifest overrides (shallow-merged over Molecule's defaults, or `false`). */
+  manifest?: VitePWAOptions['manifest']
+  /** Workbox `generateSW` overrides (shallow-merged over Molecule's defaults). */
+  workbox?: VitePWAOptions['workbox']
+  /** Workbox `injectManifest` options (used when `strategies: 'injectManifest'`, e.g. with `@molecule/app-service-worker-default`). */
+  injectManifest?: VitePWAOptions['injectManifest']
 }
 
 /** Options of {@link createFrameworkViteConfig}. */
@@ -94,11 +129,30 @@ export interface FrameworkViteConfigOptions {
    */
   warmup?: string[]
   /**
-   * Extra service-worker precache globs/patterns, Workbox runtime caching rules,
-   * and max precache file size, merged with any `molecule.pwaPrecache` /
-   * `molecule.pwaRuntimeCaching` metadata declared by installed `@molecule/*` packages.
+   * PWA service-worker options (merged with `molecule.pwaPrecache` /
+   * `molecule.pwaRuntimeCaching` declared by installed `@molecule/*` packages),
+   * or `false` to disable VitePWA entirely.
    */
-  pwa?: FrameworkViteConfigPwaOptions
+  pwa?: false | FrameworkViteConfigPwaOptions
+  /**
+   * Controls automatic injection of `registerPWA()` from `@molecule/app-pwa-default`.
+   * Defaults to `true`. Pass `false` to register manually, or pass
+   * `{ summary?, fontFamily? }` to configure the injected call.
+   */
+  registerPwa?: boolean | FrameworkViteConfigRegisterPwaOptions
+  /**
+   * Controls emission and `importScripts` inclusion of Molecule's `push-sw.js`
+   * web-push handler. Defaults to `true`. Pass `false` to omit it, or
+   * `{ suppressWhenFocused: true }` to post messages to focused windows instead
+   * of displaying a system notification.
+   */
+  pushHandler?: boolean | PushServiceWorkerOptions
+  /**
+   * Whether to emit `release-notes.json` (and stamp commit timestamps) via
+   * `releaseNotesPlugin()`. Defaults to `true`. Set `false` to avoid exposing
+   * commit summaries publicly.
+   */
+  releaseNotes?: boolean
 }
 
 /** One entry of the service worker's precache manifest. */
@@ -133,7 +187,26 @@ const FRAMEWORK_RUNTIME_PACKAGES = [
   'rxjs',
 ]
 
-const PWA_REGISTRATION = "import { registerPWA } from '@molecule/app-pwa-default'; registerPWA()"
+/**
+ * Serializes the inline ES module snippet injected into the app shell to call `registerPWA()`.
+ *
+ * @param registerPwaOptions - Optional serializable `registerPWA` banner options.
+ * @returns JavaScript module source string.
+ */
+function buildPwaRegistrationCode(
+  registerPwaOptions?: FrameworkViteConfigRegisterPwaOptions,
+): string {
+  if (!registerPwaOptions || Object.keys(registerPwaOptions).length === 0) {
+    return "import { registerPWA } from '@molecule/app-pwa-default'; registerPWA()"
+  }
+  const safe: FrameworkViteConfigRegisterPwaOptions = {}
+  if (typeof registerPwaOptions.summary === 'boolean') safe.summary = registerPwaOptions.summary
+  if (typeof registerPwaOptions.fontFamily === 'string') {
+    safe.fontFamily = registerPwaOptions.fontFamily
+  }
+  const arg = Object.keys(safe).length > 0 ? JSON.stringify(safe) : ''
+  return `import { registerPWA } from '@molecule/app-pwa-default'; registerPWA(${arg})`
+}
 
 /**
  * Schedule the app's registrar from the built HTML, independently of the app
@@ -144,12 +217,15 @@ const PWA_REGISTRATION = "import { registerPWA } from '@molecule/app-pwa-default
  *
  * @param svelteKit - Whether the app is a SvelteKit app.
  * @param onPwa - Receives the vite-plugin-pwa API once the config is resolved.
+ * @param registerPwaOptions - Optional serialized options forwarded to `registerPWA(...)`.
  * @returns Build-only plugin for the main document.
  */
 function pwaRegistrationPlugin(
   svelteKit: boolean,
   onPwa: (pwa: VitePluginPWAAPI | undefined) => void,
+  registerPwaOptions?: FrameworkViteConfigRegisterPwaOptions,
 ): Plugin {
+  const registrationCode = buildPwaRegistrationCode(registerPwaOptions)
   let pwa: VitePluginPWAAPI | undefined
   return {
     name: 'molecule:pwa-registration',
@@ -174,7 +250,7 @@ function pwaRegistrationPlugin(
                   ? undefined
                   : (input?.['entry/start'] ?? input?.bundle)
             if (entry && id === normalizePath(entry)) {
-              return { code: `${code}\n${PWA_REGISTRATION}\n`, map: null }
+              return { code: `${code}\n${registrationCode}\n`, map: null }
             }
           },
         }
@@ -185,7 +261,7 @@ function pwaRegistrationPlugin(
             order: 'pre' as const,
             handler() {
               if (pwa?.disabled !== false) return
-              return [{ tag: 'script', attrs: { type: 'module' }, children: PWA_REGISTRATION }]
+              return [{ tag: 'script', attrs: { type: 'module' }, children: registrationCode }]
             },
           },
         }),
@@ -210,11 +286,13 @@ function pageLoadFilesPlugin(
   shell: Set<string>,
   options: {
     includeShell?: boolean
+    includeDynamicImports?: boolean
     precachePackageDirs?: readonly string[]
     runtimeCachePatterns?: readonly RegExp[]
   } = {},
 ): Plugin {
   const includeShell = options.includeShell ?? true
+  const includeDynamicImports = options.includeDynamicImports ?? false
   const normalizedPackageDirs = (options.precachePackageDirs ?? []).map((dir) => {
     const clean = dir.split(sep).join('/')
     return clean.endsWith('/') ? clean : `${clean}/`
@@ -245,6 +323,9 @@ function pageLoadFilesPlugin(
           if (output.type !== 'chunk') return
           for (const css of output.viteMetadata?.importedCss ?? []) shell.add(css)
           for (const imported of output.imports) visit(imported)
+          if (includeDynamicImports) {
+            for (const dynImported of output.dynamicImports) visit(dynImported)
+          }
         }
         const providerChunks = new Set<string>()
         for (const output of Object.values(bundle)) {
@@ -728,10 +809,21 @@ export function createFrameworkViteConfig(
   }
 
   const svelteKit = options.svelteKit
+  const pwaEnabled = options.pwa !== false
+  const pwaConfig: FrameworkViteConfigPwaOptions | undefined =
+    typeof options.pwa === 'object' ? options.pwa : undefined
+  const pushHandlerEnabled = options.pushHandler !== false
+  const pushHandlerOptions: PushServiceWorkerOptions | undefined =
+    typeof options.pushHandler === 'object' ? options.pushHandler : undefined
+  const registerPwaEnabled = pwaEnabled && options.registerPwa !== false
+  const registerPwaOptions: FrameworkViteConfigRegisterPwaOptions | undefined =
+    typeof options.registerPwa === 'object' ? options.registerPwa : undefined
+  const releaseNotesEnabled = options.releaseNotes !== false
+
   const pageLoad = new Set<string>()
   const extraPrecacheEntries: (string | RegExp)[] = [
     ...declaredPwa.precache,
-    ...(options.pwa?.precache ?? []),
+    ...(pwaConfig?.precache ?? []),
   ]
   const extraGlobPatterns: string[] = []
   let hasRegExpPrecache = false
@@ -758,96 +850,141 @@ export function createFrameworkViteConfig(
       handler: rule.handler,
       ...(rule.cacheName ? { options: { cacheName: rule.cacheName } } : {}),
     })),
-    ...(options.pwa?.runtimeCaching ?? []),
+    ...(pwaConfig?.runtimeCaching ?? []),
+    ...(pwaConfig?.workbox?.runtimeCaching ?? []),
   ]
   // Workbox fetches each precache entry in order before the worker can serve the shell.
   // Apple launch artwork is linked in the HTML and loaded by the device as needed.
   const launchArtwork = 'icons/splash-+([0-9])x+([0-9]).svg'
-  const pwaOptions = {
-    registerType: 'prompt' as const,
+  const defaultManifest = {
+    name: branding.APP_NAME,
+    short_name: branding.APP_NAME,
+    description: branding.APP_DESCRIPTION,
+    theme_color: branding.BRAND_COLOR,
+    background_color: '#ffffff',
+    display: 'standalone' as const,
+    start_url: '/',
+    icons: [
+      { src: '/icons/icon-192.svg', sizes: '192x192', type: 'image/svg+xml' },
+      { src: '/icons/icon-512.svg', sizes: '512x512', type: 'image/svg+xml' },
+      {
+        src: '/icons/icon-512.svg',
+        sizes: '512x512',
+        type: 'image/svg+xml',
+        purpose: 'maskable' as const,
+      },
+    ],
+  }
+  const resolvedManifest =
+    pwaConfig?.manifest === false
+      ? false
+      : pwaConfig?.manifest && typeof pwaConfig.manifest === 'object'
+        ? { ...defaultManifest, ...pwaConfig.manifest }
+        : defaultManifest
+
+  const userImportScripts = pwaConfig?.workbox?.importScripts ?? []
+  const mergedImportScripts = [
+    ...(pushHandlerEnabled && !userImportScripts.includes(PUSH_SW_FILENAME)
+      ? [PUSH_SW_FILENAME]
+      : []),
+    ...userImportScripts,
+  ]
+
+  const defaultWorkbox: NonNullable<VitePWAOptions['workbox']> = {
+    // In `prompt` mode the new worker activates when the update banner posts
+    // SKIP_WAITING; without clientsClaim it never takes control of the open
+    // page, so `controllerchange` never fires and the reload never happens —
+    // the banner sticks on "Updating…". Claim clients so activation drives the
+    // one reload in registerPWA.
+    clientsClaim: true,
+    // Install the worker without a serial Workbox runtime fetch on a cold visit.
+    inlineWorkboxRuntime: true,
+    // vite-plugin-pwa defaults this to 2 MiB; apps that bundle heavy
+    // deps (e.g. a Monaco-based code editor or WebAssembly binaries) ship
+    // >2 MiB assets and fail the build outright. Default 10 MiB, overridable via `pwa.maximumFileSizeToCacheInBytes`.
+    maximumFileSizeToCacheInBytes: pwaConfig?.maximumFileSizeToCacheInBytes ?? 10 * 1024 * 1024,
+    // Pull the shared push handler (emitted by
+    // moleculePushServiceWorkerPlugin) into the generated worker —
+    // generateSW ships no 'push' listener of its own, so without this a
+    // delivered web-push displays nothing.
+    ...(mergedImportScripts.length > 0 ? { importScripts: mergedImportScripts } : {}),
+    // Precache the SHELL only: the HTML, the icons, the scripts and styles a
+    // first page load runs (`pageLoadFilesPlugin`), plus any extra worker or
+    // `.wasm` assets declared via `molecule.pwaPrecache` or `options.pwa.precache`.
+    // Everything the router splits out (page and locale chunks) and font files are
+    // fetched on demand and served from the HTTP cache; precaching them made a fresh
+    // install download the whole app (249 entries, 2.2 MB, plus ~5 MB of fonts)
+    // before the worker could even take control.
+    globPatterns: ['**/*.{html,ico,png,svg}', 'assets/**/*.{js,css}', ...extraGlobPatterns],
+    globIgnores: ['**/node_modules/**/*', launchArtwork],
+    manifestTransforms: [
+      (entries: PrecacheEntry[]) => ({
+        manifest: entries.filter((entry) => {
+          if (matchesExtraPrecache(entry.url)) return true
+          if (/\.wasm$/.test(entry.url)) return false
+          return !/^assets\/.*\.(?:js|mjs|css)$/.test(entry.url) || pageLoad.has(entry.url)
+        }),
+        warnings: [],
+      }),
+    ],
+    // OAuth and other server routes still go to the network on document loads.
+    navigateFallbackDenylist: [/^\/(?:api|health|socket\.io)(?:\/|\?|$)/],
+    // SvelteKit's hashed files live under _app/immutable/, and its shell is several
+    // files rather than one entry: precache the ones a page load needs.
+    ...(svelteKit
+      ? svelteKitPrecache(
+          undefined,
+          extraPrecacheEntries.length || declaredPwa.precachePackageDirs.length
+            ? {
+                globPatterns: extraGlobPatterns,
+                matchPrecache: (url) => matchesExtraPrecache(url) || pageLoad.has(url),
+              }
+            : undefined,
+        )
+      : {}),
+    // No runtime API caching by default. The old rule matched every /api/ request with
+    // NetworkFirst, which tried to cache SSE/streaming GETs (EventSource,
+    // text/event-stream) and threw "Cache.put() encountered a network error",
+    // and parked authenticated API responses in shared cache. Let /api/ pass
+    // straight through to the network; packages and apps may append explicit
+    // runtime caching rules for static fallback assets (such as wa-sqlite WASM).
+    runtimeCaching: combinedRuntimeCaching,
+  }
+
+  const pwaStrategy = pwaConfig?.strategies ?? 'generateSW'
+  const pwaOptions: Partial<VitePWAOptions> = {
+    ...(pwaConfig?.strategies ? { strategies: pwaConfig.strategies } : {}),
+    ...(pwaConfig?.srcDir ? { srcDir: pwaConfig.srcDir } : {}),
+    ...(pwaConfig?.filename ? { filename: pwaConfig.filename } : {}),
+    registerType: pwaConfig?.registerType ?? ('prompt' as const),
     // The default package owns controller changes so the first claim leaves
     // the initial page and its in-flight navigation alone.
     injectRegister: false as const,
-    includeAssets: ['icons/*.svg', `!${launchArtwork}`, 'favicon.svg', 'og-image.svg'],
-    manifest: {
-      name: branding.APP_NAME,
-      short_name: branding.APP_NAME,
-      description: branding.APP_DESCRIPTION,
-      theme_color: branding.BRAND_COLOR,
-      background_color: '#ffffff',
-      display: 'standalone' as const,
-      start_url: '/',
-      icons: [
-        { src: '/icons/icon-192.svg', sizes: '192x192', type: 'image/svg+xml' },
-        { src: '/icons/icon-512.svg', sizes: '512x512', type: 'image/svg+xml' },
-        {
-          src: '/icons/icon-512.svg',
-          sizes: '512x512',
-          type: 'image/svg+xml',
-          purpose: 'maskable' as const,
-        },
-      ],
-    },
-    workbox: {
-      // In `prompt` mode the new worker activates when the update banner posts
-      // SKIP_WAITING; without clientsClaim it never takes control of the open
-      // page, so `controllerchange` never fires and the reload never happens —
-      // the banner sticks on "Updating…". Claim clients so activation drives the
-      // one reload in registerPWA.
-      clientsClaim: true,
-      // Install the worker without a serial Workbox runtime fetch on a cold visit.
-      inlineWorkboxRuntime: true,
-      // vite-plugin-pwa defaults this to 2 MiB; apps that bundle heavy
-      // deps (e.g. a Monaco-based code editor or WebAssembly binaries) ship
-      // >2 MiB assets and fail the build outright. Default 10 MiB, overridable via `pwa.maximumFileSizeToCacheInBytes`.
-      maximumFileSizeToCacheInBytes: options.pwa?.maximumFileSizeToCacheInBytes ?? 10 * 1024 * 1024,
-      // Pull the shared push handler (emitted by
-      // moleculePushServiceWorkerPlugin) into the generated worker —
-      // generateSW ships no 'push' listener of its own, so without this a
-      // delivered web-push displays nothing.
-      importScripts: [PUSH_SW_FILENAME],
-      // Precache the SHELL only: the HTML, the icons, the scripts and styles a
-      // first page load runs (`pageLoadFilesPlugin`), plus any extra worker or
-      // `.wasm` assets declared via `molecule.pwaPrecache` or `options.pwa.precache`.
-      // Everything the router splits out (page and locale chunks) and font files are
-      // fetched on demand and served from the HTTP cache; precaching them made a fresh
-      // install download the whole app (249 entries, 2.2 MB, plus ~5 MB of fonts)
-      // before the worker could even take control.
-      globPatterns: ['**/*.{html,ico,png,svg}', 'assets/**/*.{js,css}', ...extraGlobPatterns],
-      globIgnores: ['**/node_modules/**/*', launchArtwork],
-      manifestTransforms: [
-        (entries: PrecacheEntry[]) => ({
-          manifest: entries.filter((entry) => {
-            if (matchesExtraPrecache(entry.url)) return true
-            if (/\.wasm$/.test(entry.url)) return false
-            return !/^assets\/.*\.(?:js|mjs|css)$/.test(entry.url) || pageLoad.has(entry.url)
-          }),
-          warnings: [],
+    includeAssets: pwaConfig?.includeAssets ?? [
+      'icons/*.svg',
+      `!${launchArtwork}`,
+      'favicon.svg',
+      'og-image.svg',
+    ],
+    manifest: resolvedManifest,
+    ...(pwaStrategy === 'injectManifest'
+      ? {
+          injectManifest: {
+            maximumFileSizeToCacheInBytes:
+              pwaConfig?.maximumFileSizeToCacheInBytes ?? 10 * 1024 * 1024,
+            globPatterns: ['**/*.{html,ico,png,svg}', 'assets/**/*.{js,css}', ...extraGlobPatterns],
+            globIgnores: ['**/node_modules/**/*', launchArtwork],
+            ...pwaConfig?.injectManifest,
+          },
+        }
+      : {
+          workbox: {
+            ...defaultWorkbox,
+            ...pwaConfig?.workbox,
+            ...(mergedImportScripts.length > 0 ? { importScripts: mergedImportScripts } : {}),
+            runtimeCaching: combinedRuntimeCaching,
+          },
         }),
-      ],
-      // OAuth and other server routes still go to the network on document loads.
-      navigateFallbackDenylist: [/^\/(?:api|health|socket\.io)(?:\/|\?|$)/],
-      // SvelteKit's hashed files live under _app/immutable/, and its shell is several
-      // files rather than one entry: precache the ones a page load needs.
-      ...(svelteKit
-        ? svelteKitPrecache(
-            undefined,
-            extraPrecacheEntries.length || declaredPwa.precachePackageDirs.length
-              ? {
-                  globPatterns: extraGlobPatterns,
-                  matchPrecache: (url) => matchesExtraPrecache(url) || pageLoad.has(url),
-                }
-              : undefined,
-          )
-        : {}),
-      // No runtime API caching by default. The old rule matched every /api/ request with
-      // NetworkFirst, which tried to cache SSE/streaming GETs (EventSource,
-      // text/event-stream) and threw "Cache.put() encountered a network error",
-      // and parked authenticated API responses in shared cache. Let /api/ pass
-      // straight through to the network; packages and apps may append explicit
-      // runtime caching rules for static fallback assets (such as wa-sqlite WASM).
-      runtimeCaching: combinedRuntimeCaching,
-    },
   }
 
   // ── Dev-server host exposure: molecule sandbox vs standalone machine ──
@@ -934,11 +1071,12 @@ export function createFrameworkViteConfig(
   // Without vite-plugin-pwa installed (an optional peer) the app has no web manifest or service
   // worker, and the registration and SvelteKit site steps see no PWA.
   let pwa: VitePluginPWAAPI | undefined
-  const pwaPlugins = vitePwa
-    ? svelteKit
-      ? svelteKitPwaPlugins(vitePwa.VitePWA(pwaOptions))
-      : vitePwa.VitePWA(pwaOptions)
-    : []
+  const pwaPlugins =
+    pwaEnabled && vitePwa
+      ? svelteKit
+        ? svelteKitPwaPlugins(vitePwa.VitePWA(pwaOptions))
+        : vitePwa.VitePWA(pwaOptions)
+      : []
 
   // Origin-isolate this app so a buggy/looping build can't freeze the IDE that
   // previews it. The IDE and this dev server are the same site (localhost/
@@ -955,14 +1093,18 @@ export function createFrameworkViteConfig(
       classMapCandidatesPlugin({ moleculeDir, packages: declaredMoleculePackages }),
       ...options.plugins,
       pwaPlugins,
-      pwaRegistrationPlugin(Boolean(svelteKit), (api) => (pwa = api)),
+      ...(registerPwaEnabled
+        ? [pwaRegistrationPlugin(Boolean(svelteKit), (api) => (pwa = api), registerPwaOptions)]
+        : []),
       // SvelteKit precaches its own shell (`svelteKitPrecache`), but still uses
       // `pageLoadFilesPlugin` with `includeShell: false` when installed packages declare
       // `molecule.pwaPrecache` so dynamically imported provider chunks are precached too.
-      ...(!svelteKit || declaredPwa.precachePackageDirs.length > 0
+      ...(pwaEnabled &&
+      (!svelteKit || declaredPwa.precachePackageDirs.length > 0 || pwaConfig?.precacheAppChunks)
         ? [
             pageLoadFilesPlugin(pageLoad, {
               includeShell: !svelteKit,
+              includeDynamicImports: Boolean(pwaConfig?.precacheAppChunks),
               precachePackageDirs: declaredPwa.precachePackageDirs,
               runtimeCachePatterns: declaredPwa.runtimeCaching.map(
                 (rule) => new RegExp(rule.urlPattern),
@@ -970,10 +1112,10 @@ export function createFrameworkViteConfig(
             }),
           ]
         : []),
-      moleculePushServiceWorkerPlugin(),
+      ...(pushHandlerEnabled ? [moleculePushServiceWorkerPlugin(pushHandlerOptions)] : []),
       // release-notes.json + the build-time stamp behind the update banner's
       // one-line summary of what a waiting update brings.
-      releaseNotesPlugin(),
+      ...(releaseNotesEnabled ? [releaseNotesPlugin()] : []),
       rootRelativeAssetsPlugin(),
       // @molecule dist files without the maps that name src files a package does not ship.
       moleculeDistWithoutSourcemap(),

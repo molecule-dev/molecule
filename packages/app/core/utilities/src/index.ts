@@ -30,8 +30,9 @@
  *   prefers `crypto.randomUUID()` when available).
  * - **English output is a fallback, not i18n.** `getErrorMessage()` localizes only
  *   when you pass the app's `t` — always pass it for UI surfaces. `timeAgo()`
- *   returns English-only strings ("3 hours ago"); use it for logs/dev tooling and
- *   format user-facing relative times through the app's i18n layer instead.
+ *   defaults to English strings ("3 hours ago"); pass `options.t` (or read
+ *   structured `{ unit, count }` from `getRelativeTimeParts()`) to localize it
+ *   through the app's i18n layer.
  * - **Browser-only helpers** (`copyToClipboard`, `readFromClipboard`, `openUrl`,
  *   `handleAnchorClick`, `isInternalUrl`) touch `window`/`document`/`navigator` —
  *   guard them in SSR/native contexts. `copyToClipboard` resolves `false` on

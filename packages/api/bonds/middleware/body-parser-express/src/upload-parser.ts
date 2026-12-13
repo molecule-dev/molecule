@@ -15,8 +15,12 @@ import {
   DEFAULT_MAX_FIELD_BYTES,
   DEFAULT_MAX_FIELDS,
   DEFAULT_MAX_FILE_BYTES,
+  describeUploadField,
   getParsedUploads,
+  matchesUploadField,
   type Middleware,
+  normalizeUrlencodedBody,
+  parseUrlencodedStream,
   setParsedUploads,
   type StorageRefusal,
   type StoredUpload,
@@ -86,6 +90,9 @@ export function acceptsType(types: readonly string[] | undefined, mimeType: stri
 const isMultipart = (contentType: string | undefined): boolean =>
   /^multipart\/form-data(?:\s*;|$)/i.test(contentType ?? '')
 
+const isUrlencoded = (contentType: string | undefined): boolean =>
+  /^application\/x-www-form-urlencoded(?:\s*;|$)/i.test(contentType ?? '')
+
 /**
  * Creates the upload parser for one route. See `UploadParserFactory` in
  * `@molecule/api-middleware-body-parser` for what it accepts and refuses.
@@ -103,6 +110,8 @@ export const uploadParserFactory: UploadParserFactory = <F extends StoredUpload>
   const maxFiles = options.maxFiles ?? 1
   const maxFileBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES
   const maxFields = options.maxFields ?? DEFAULT_MAX_FIELDS
+  const maxFieldBytes = options.maxFieldBytes ?? DEFAULT_MAX_FIELD_BYTES
+  const fieldLabel = describeUploadField(options.field)
   // busboy hands over one file part past the limit, so the parser decides what it is: a file in another
   // field is refused as one (400), another file in the route's field as too many (413). busboy counts the
   // file parts of every field, and answering 413 at its own limit refused a misplaced file as too many.
@@ -113,7 +122,7 @@ export const uploadParserFactory: UploadParserFactory = <F extends StoredUpload>
     files: maxFiles + 1,
     fileSize: maxFileBytes + 1,
     fields: maxFields,
-    fieldSize: (options.maxFieldBytes ?? DEFAULT_MAX_FIELD_BYTES) + 1,
+    fieldSize: maxFieldBytes + 1,
     parts: maxFiles + 1 + maxFields,
   }
 
@@ -128,12 +137,60 @@ export const uploadParserFactory: UploadParserFactory = <F extends StoredUpload>
       })
     }
 
-    if (!isMultipart(req.headers['content-type'])) {
+    const contentType = req.headers['content-type']
+    if (options.acceptUrlencoded && isUrlencoded(contentType)) {
+      const finishUrlencoded = (
+        parsed: Record<string, string> | 'tooLarge' | 'malformed',
+      ): void => {
+        if (parsed === 'tooLarge') {
+          refuse({
+            status: 413,
+            key: 'middleware.error.payloadTooLarge',
+            defaultValue: 'The request is too large.',
+          })
+          return
+        }
+        if (parsed === 'malformed') {
+          refuse({ status: 400, key: 'middleware.error.badRequest', defaultValue: 'Bad request.' })
+          return
+        }
+        if (options.required !== false) {
+          refuse({
+            status: 400,
+            key: 'middleware.error.fileMissing',
+            values: { field: fieldLabel },
+            defaultValue: `Send a file in the "${fieldLabel}" field.`,
+          })
+          return
+        }
+        req.body = parsed
+        if (typeof options.field === 'string') setParsedUploads<F>(req, options.field, [])
+        next()
+      }
+
+      if (req.readableEnded) {
+        if (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) {
+          finishUrlencoded(
+            normalizeUrlencodedBody(req.body as Record<string, unknown>, {
+              maxFields,
+              maxFieldBytes,
+            }),
+          )
+        } else {
+          finishUrlencoded(Object.create(null) as Record<string, string>)
+        }
+        return
+      }
+      void parseUrlencodedStream(req, { maxFields, maxFieldBytes }).then(finishUrlencoded)
+      return
+    }
+
+    if (!isMultipart(contentType)) {
       refuse({
         status: 415,
         key: 'middleware.error.notMultipart',
-        values: { field: options.field },
-        defaultValue: `Send the file as multipart/form-data in the "${options.field}" field.`,
+        values: { field: fieldLabel },
+        defaultValue: `Send the file as multipart/form-data in the "${fieldLabel}" field.`,
       })
       return
     }
@@ -171,6 +228,7 @@ export const uploadParserFactory: UploadParserFactory = <F extends StoredUpload>
       return
     }
     const files: F[] = []
+    const filesByField = new Map<string, F[]>()
     const stored = new Set<F>()
     const fields: Record<string, string> = Object.create(null)
     let state: 'reading' | 'failed' | 'done' = 'reading'
@@ -298,14 +356,14 @@ export const uploadParserFactory: UploadParserFactory = <F extends StoredUpload>
         stream.resume()
         return
       }
-      if (fieldname !== options.field) {
+      if (!matchesUploadField(options.field, fieldname)) {
         stream.resume()
         fail({
           refusal: {
             status: 400,
             key: 'middleware.error.unexpectedFile',
-            values: { field: fieldname, expected: options.field },
-            defaultValue: `Send the file in the "${options.field}" field, not "${fieldname}".`,
+            values: { field: fieldname, expected: fieldLabel },
+            defaultValue: `Send the file in the "${fieldLabel}" field, not "${fieldname}".`,
           },
         })
         return
@@ -351,6 +409,9 @@ export const uploadParserFactory: UploadParserFactory = <F extends StoredUpload>
         return
       }
       files.push(file)
+      const list = filesByField.get(fieldname)
+      if (list) list.push(file)
+      else filesByField.set(fieldname, [file])
       file.uploadPromise?.then(() => stored.add(file), failed)
     })
 
@@ -378,8 +439,8 @@ export const uploadParserFactory: UploadParserFactory = <F extends StoredUpload>
           refusal: {
             status: 400,
             key: 'middleware.error.fileMissing',
-            values: { field: options.field },
-            defaultValue: `Send a file in the "${options.field}" field.`,
+            values: { field: fieldLabel },
+            defaultValue: `Send a file in the "${fieldLabel}" field.`,
           },
         })
         return
@@ -390,15 +451,20 @@ export const uploadParserFactory: UploadParserFactory = <F extends StoredUpload>
         if (state !== 'reading') return
         state = 'done'
         req.body = fields
-        setParsedUploads(req, options.field, files)
+        if (filesByField.size > 0) {
+          for (const [field, fieldFiles] of filesByField) {
+            setParsedUploads(req, field, fieldFiles)
+          }
+        } else if (typeof options.field === 'string') {
+          setParsedUploads(req, options.field, [])
+        }
         // The parser goes on owning the files while the route runs. An answer that says the
         // request failed removes them; a 2xx or 3xx answer keeps them. A client that goes away
         // before the answer removes nothing: the handler may already have saved a row that points
         // at the file, and removing it then would lose a stored upload. Only the files the request
         // still lists are removed: the handler may have removed some itself (discardUploads()),
         // which forgets them.
-        const listed = (): F[] =>
-          getParsedUploads<F>(req, options.field).filter((file) => files.includes(file))
+        const listed = (): F[] => getParsedUploads<F>(req).filter((file) => files.includes(file))
         res.once('finish', () => {
           if (res.statusCode >= 400) void discard(listed())
         })

@@ -1,30 +1,40 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { unbond } from '@molecule/app-bond'
+import { bond, unbond } from '@molecule/app-bond'
 
-import { createUploader, getProvider, hasProvider, setProvider } from '../provider.js'
+import {
+  createUploader,
+  getBondedHttpClient,
+  getProvider,
+  hasProvider,
+  setProvider,
+} from '../provider.js'
 import type {
   FileUploadInstance,
   FileUploadOptions,
   FileUploadProvider,
   UploadFile,
+  UploadTransport,
 } from '../types.js'
+import { UploadHttpError } from '../types.js'
 
 /** Creates a minimal mock FileUploadInstance. */
-function createMockInstance(options: FileUploadOptions): FileUploadInstance {
-  const files: UploadFile[] = []
+function createMockInstance<TResult = string>(
+  options: FileUploadOptions<TResult>,
+): FileUploadInstance<TResult> {
+  const files: UploadFile<TResult>[] = []
   let uploading = false
 
   return {
-    addFiles(incoming: File[]): UploadFile[] {
-      const added: UploadFile[] = incoming.map((f, i) => ({
+    addFiles(incoming): UploadFile<TResult>[] {
+      const added: UploadFile<TResult>[] = incoming.map((f, i) => ({
         id: `file-${files.length + i}`,
         name: f.name,
         size: f.size,
         type: f.type,
         status: 'idle' as const,
         progress: 0,
-        source: f,
+        ...('appendTo' in f ? { pickedFile: f } : { source: f }),
       }))
       files.push(...added)
       if (options.events?.onFilesAdded) {
@@ -44,10 +54,10 @@ function createMockInstance(options: FileUploadOptions): FileUploadInstance {
     clearFiles(): void {
       files.length = 0
     },
-    getFiles(): UploadFile[] {
+    getFiles(): UploadFile<TResult>[] {
       return [...files]
     },
-    getFile(fileId: string): UploadFile | undefined {
+    getFile(fileId: string): UploadFile<TResult> | undefined {
       return files.find((f) => f.id === fileId)
     },
     upload(): void {
@@ -104,7 +114,8 @@ function createMockInstance(options: FileUploadOptions): FileUploadInstance {
 /** Creates a mock FileUploadProvider. */
 function createMockProvider(): FileUploadProvider {
   return {
-    createUploader: (options: FileUploadOptions) => createMockInstance(options),
+    createUploader: <TResult = string>(options: FileUploadOptions<TResult>) =>
+      createMockInstance(options),
   }
 }
 
@@ -299,5 +310,84 @@ describe('FileUploadInstance (mock conformance)', () => {
 
   it('destroy is callable', () => {
     expect(() => uploader.destroy()).not.toThrow()
+  })
+})
+
+describe('UploadHttpError, getBondedHttpClient, and typed contracts', () => {
+  beforeEach(() => {
+    unbond('file-upload')
+    unbond('http-client')
+    unbond('http')
+  })
+
+  it('UploadHttpError extends Error and preserves status, errorKey, response, and data', () => {
+    const rawResponse = { status: 422 }
+    const payload = { error: 'Quota exceeded', errorKey: 'upload.quotaExceeded' }
+    const err = new UploadHttpError('Quota exceeded', 422, {
+      errorKey: 'upload.quotaExceeded',
+      response: rawResponse,
+      data: payload,
+    })
+
+    expect(err).toBeInstanceOf(Error)
+    expect(err).toBeInstanceOf(UploadHttpError)
+    expect(err.name).toBe('UploadHttpError')
+    expect(err.message).toBe('Quota exceeded')
+    expect(err.status).toBe(422)
+    expect(err.errorKey).toBe('upload.quotaExceeded')
+    expect(err.response).toBe(rawResponse)
+    expect(err.data).toBe(payload)
+  })
+
+  it('getBondedHttpClient detects http-client or http bonds safely', () => {
+    expect(getBondedHttpClient()).toBeNull()
+
+    // Non-HTTP objects are ignored.
+    bond('http-client', { unrelated: true })
+    expect(getBondedHttpClient()).toBeNull()
+    unbond('http-client')
+
+    // Detects standard @molecule/app-http slot ('http-client').
+    const httpClient = { request: vi.fn(), post: vi.fn() }
+    bond('http-client', httpClient)
+    expect(getBondedHttpClient()).toBe(httpClient)
+    unbond('http-client')
+
+    // Detects fallback 'http' slot.
+    const httpBond = { post: vi.fn() }
+    bond('http', httpBond)
+    expect(getBondedHttpClient()).toBe(httpBond)
+  })
+
+  it('supports generic UploadFile<TResult>, UploadTransport, onDiscard, onLateSuccess, and 3-arg onError', () => {
+    interface AssetResult {
+      id: string
+      url: string
+    }
+
+    setProvider(createMockProvider())
+    const transport: UploadTransport = vi.fn().mockResolvedValue({ id: 'a1', url: '/a1' })
+    const onDiscard = vi.fn<(file: UploadFile<AssetResult>) => void>()
+    const onLateSuccess = vi.fn<(file: UploadFile<AssetResult>, response: unknown) => void>()
+    const onError = vi.fn<(file: UploadFile<AssetResult>, error: string, cause?: Error) => void>()
+
+    const typedUploader = createUploader<AssetResult>({
+      destination: {
+        url: '/api/assets',
+        withCredentials: true,
+        useBondedHttp: false,
+        transport,
+        parseResponse: (res) => res as AssetResult,
+      },
+      events: {
+        onDiscard,
+        onLateSuccess,
+        onError,
+      },
+    })
+
+    const [added] = typedUploader.addFiles([new File(['img'], 'a.png', { type: 'image/png' })])
+    added.result = { id: 'a1', url: '/a1' }
+    expect(added.result.id).toBe('a1')
   })
 })

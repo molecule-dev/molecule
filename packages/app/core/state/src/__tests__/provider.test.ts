@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createStore, getProvider, setProvider } from '../provider.js'
+import { createLazyStore, createStore, getProvider, setProvider } from '../provider.js'
 import { createSimpleStateProvider } from '../simple-provider.js'
 import type { StateProvider, StoreConfig } from '../types.js'
 
@@ -75,6 +75,45 @@ describe('State Provider', () => {
 
       const store = createStore(config)
       expect(store.getState()).toEqual({ name: 'test', value: 42 })
+    })
+  })
+
+  describe('createLazyStore', () => {
+    it('defers provider lookup past module scope and binds to whichever provider is set on first use', () => {
+      const store = createLazyStore({ initialState: { open: false } })
+      expect(() => store.destroy()).not.toThrow()
+
+      // Bonding a provider after module-scope declaration is picked up on first access.
+      const customProvider = createSimpleStateProvider()
+      const createSpy = vi.spyOn(customProvider, 'createStore')
+      setProvider(customProvider)
+      expect(store.getState()).toEqual({ open: false })
+      expect(createSpy).toHaveBeenCalledTimes(1)
+
+      const seen: boolean[] = []
+      const unsub = store.subscribe((next) => seen.push(next.open))
+      store.setState({ open: true })
+      expect(store.getState()).toEqual({ open: true })
+      expect(seen).toEqual([true])
+      unsub()
+      store.destroy()
+    })
+
+    it('falls back to simpleProvider by default when unbonded, and throws when fallbackToSimple is false', () => {
+      const fallbackStore = createLazyStore({ initialState: { count: 1 } })
+      expect(fallbackStore.getState()).toEqual({ count: 1 })
+      fallbackStore.setState({ count: 2 })
+      expect(fallbackStore.getState()).toEqual({ count: 2 })
+      fallbackStore.destroy()
+
+      const strictStore = createLazyStore(
+        { initialState: { count: 0 } },
+        { fallbackToSimple: false },
+      )
+      expect(() => strictStore.getState()).toThrow(/No provider set/)
+      setProvider(createSimpleStateProvider())
+      expect(strictStore.getState()).toEqual({ count: 0 })
+      strictStore.destroy()
     })
   })
 })

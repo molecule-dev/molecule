@@ -58,6 +58,12 @@ export interface UploadedFile {
    * The URL/location of the uploaded file (if available).
    */
   location?: string
+
+  /**
+   * Raw bytes of the uploaded file when `receiveUploads({ storage: 'memory' })`
+   * buffers uploads in memory instead of streaming to the bonded upload provider.
+   */
+  buffer?: Buffer
 }
 
 /**

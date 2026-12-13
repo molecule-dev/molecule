@@ -8,18 +8,36 @@ import { updatePropsSchema } from '../schema.js'
 const analytics = getAnalytics()
 const logger = getLogger()
 
-type Refusal = { statusCode: 400; body: { error: string; errorKey: string } }
+type ValidationIssue = { field: string; message: string }
 
-const badRequest = (): Refusal => ({
-  statusCode: 400,
-  body: { error: t('device.error.badRequest'), errorKey: 'device.error.badRequest' },
-})
+type Refusal = {
+  statusCode: 400
+  body: {
+    error: string
+    errorKey: string
+    field?: string
+    issues?: ValidationIssue[]
+  }
+}
+
+const badRequest = (issues?: ValidationIssue[]): Refusal => {
+  const firstField = issues?.find((issue) => issue.field.length > 0)?.field
+  return {
+    statusCode: 400,
+    body: {
+      error: t('device.error.badRequest'),
+      errorKey: 'device.error.badRequest',
+      ...(firstField ? { field: firstField } : {}),
+      ...(issues && issues.length > 0 ? { issues } : {}),
+    },
+  }
+}
 
 /**
  * Updates a device's allowed fields: `name`, `pushPlatform`, `pushSubscription`, and
  * `hasPushSubscription`, each read as {@link updatePropsSchema} defines it. A value that
- * is not what its field holds is refused and nothing is stored. Automatically sets
- * `updatedAt` to the current timestamp.
+ * is not what its field holds is refused with field-level `field` and `issues` details
+ * and nothing is stored. Automatically sets `updatedAt` to the current timestamp.
  * @param resource - The device resource configuration (name, tableName).
  * @param resource.name - The resource name.
  * @param resource.tableName - The database table name for devices.
@@ -30,7 +48,13 @@ export const update = ({ name: _name, tableName }: { name: string; tableName: st
     try {
       const id = String(req.params.id)
       const parsed = updatePropsSchema.safeParse(req.body)
-      if (!parsed.success) return badRequest()
+      if (!parsed.success) {
+        const issues: ValidationIssue[] = parsed.error.issues.map((issue) => ({
+          field: issue.path.map(String).join('.'),
+          message: issue.message,
+        }))
+        return badRequest(issues)
+      }
       const props: Record<string, unknown> = {
         updatedAt: new Date().toISOString(),
         ...parsed.data,

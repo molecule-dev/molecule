@@ -38,6 +38,22 @@
  * - For infinite scroll call `setCount(newTotal)` after appending data (never
  *   recreate the virtualizer — that resets scroll). For variable-height rows,
  *   wire `measureElement(el)` on each rendered item.
+ * - **Window scrolling mode & `scrollMargin`.** Pass `window` (or a lazy getter
+ *   `() => (mounted ? window : null)`) as `scrollElement` to virtualize against
+ *   the page viewport instead of an inner scroll box. Supply `scrollMargin` set
+ *   to the list container's vertical offset from the top of the document
+ *   (`listEl.offsetTop`), and subtract `scrollMargin` when positioning each row
+ *   (`item.start - scrollMargin`). Window vs element mode is resolved lazily so
+ *   a ref/getter that starts as `null` switches into window mode as soon as it
+ *   resolves to `window`.
+ * - **Testing & SSR (`initialRect` and {@link createTestProvider}).** Headless
+ *   DOM test environments (jsdom, happy-dom) have no layout engine and report
+ *   `0x0` element rects, which causes a real virtualizer to return `[]`. Pass
+ *   `initialRect: { width, height }` so rows render before real layout
+ *   measurements arrive (and whenever an element reports `0x0`), or bond
+ *   `setProvider(createTestProvider({ viewport: { width, height } }))` in unit
+ *   tests for a deterministic virtualizer that computes visible rows without DOM
+ *   layout measurements.
  *
  * @e2e
  * Integration checklist — drive the real UI (live preview, no mocks), adapt
@@ -58,4 +74,5 @@
  */
 
 export * from './provider.js'
+export * from './test-provider.js'
 export * from './types.js'

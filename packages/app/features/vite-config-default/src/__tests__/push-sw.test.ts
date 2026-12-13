@@ -7,17 +7,23 @@
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { moleculePushServiceWorkerPlugin, PUSH_SW_FILENAME, PUSH_SW_SOURCE } from '../push-sw.js'
+import {
+  createPushSwSource,
+  moleculePushServiceWorkerPlugin,
+  PUSH_SW_FILENAME,
+  PUSH_SW_SOURCE,
+} from '../push-sw.js'
 
 interface FakeWindowClient {
   focus: ReturnType<typeof vi.fn>
   navigate?: ReturnType<typeof vi.fn>
+  postMessage?: ReturnType<typeof vi.fn>
   focused?: boolean
   visibilityState?: string
 }
 
-/** Evaluate PUSH_SW_SOURCE against a fresh mock `self`; return the harness. */
-const bootWorker = (clients: FakeWindowClient[] = []) => {
+/** Evaluate a push service-worker source against a fresh mock `self`; return the harness. */
+const bootWorker = (clients: FakeWindowClient[] = [], source: string = PUSH_SW_SOURCE) => {
   const listeners = new Map<string, (event: unknown) => void>()
   const self = {
     addEventListener: (type: string, listener: (event: unknown) => void) => {
@@ -32,7 +38,7 @@ const bootWorker = (clients: FakeWindowClient[] = []) => {
     },
   }
   // The source is an IIFE over `self`; the parameter shadows any global.
-  new Function('self', PUSH_SW_SOURCE)(self)
+  new Function('self', source)(self)
   return { self, listeners }
 }
 
@@ -223,5 +229,31 @@ describe('moleculePushServiceWorkerPlugin', () => {
     handler({}, res)
     expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'text/javascript')
     expect(res.end).toHaveBeenCalledWith(PUSH_SW_SOURCE)
+  })
+
+  it('supports default suppressWhenFocused option and posts molecule:push to focused clients', async () => {
+    const source = createPushSwSource({ suppressWhenFocused: true })
+    const postMessage = vi.fn()
+    const visibleClient: FakeWindowClient = {
+      focus: vi.fn(),
+      postMessage,
+      focused: true,
+      visibilityState: 'visible',
+    }
+    const harness = bootWorker([visibleClient], source)
+    await dispatchPush(harness, { title: 'New Mail', body: 'Hello', href: '/inbox/1' })
+    expect(harness.self.registration.showNotification).not.toHaveBeenCalled()
+    expect(postMessage).toHaveBeenCalledWith({
+      type: 'molecule:push',
+      payload: expect.objectContaining({ title: 'New Mail' }),
+    })
+
+    // Explicit per-message suppressWhenFocused: false still displays the notification.
+    await dispatchPush(harness, {
+      title: 'Urgent',
+      body: 'Show anyway',
+      suppressWhenFocused: false,
+    })
+    expect(harness.self.registration.showNotification).toHaveBeenCalledTimes(1)
   })
 })

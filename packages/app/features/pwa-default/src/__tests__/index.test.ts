@@ -277,5 +277,37 @@ describe('@molecule/app-pwa-default', () => {
         vi.useRealTimers()
       }
     })
+    it('supports disabling summary, custom fontFamily, and custom render callback', async () => {
+      document.head.innerHTML = '<meta name="molecule-build-time" content="2026-10-01T00:00:00Z">'
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          entries: [{ type: 'feat', time: '2026-10-02T00:00:00Z', text: 'New inbox' }],
+        }),
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      try {
+        registerPWA({ summary: false, fontFamily: 'Inter, sans-serif' })
+        swCallbacks.onNeedRefresh?.()
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        expect(fetchMock).not.toHaveBeenCalled()
+        expect(document.getElementById('pwa-update-summary')!.hidden).toBe(true)
+        expect(document.getElementById('pwa-update-style')!.textContent).toContain(
+          'font-family: Inter, sans-serif;',
+        )
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('invokes custom render callback without mounting the default DOM banner', () => {
+      const render = vi.fn()
+      registerPWA({ summary: false, render })
+      swCallbacks.onNeedRefresh?.()
+      expect(document.getElementById('pwa-update-banner')).toBeNull()
+      expect(render).toHaveBeenCalledTimes(1)
+      expect(typeof render.mock.calls[0][0].update).toBe('function')
+      expect(render.mock.calls[0][0].summary).toBeUndefined()
+    })
   })
 })

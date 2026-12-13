@@ -30,18 +30,36 @@ import type { Plugin } from 'vite'
 /** Public filename the push handler is served/emitted under (origin root). */
 export const PUSH_SW_FILENAME = 'push-sw.js'
 
+/** Options for {@link createPushSwSource} and {@link moleculePushServiceWorkerPlugin}. */
+export interface PushServiceWorkerOptions {
+  /**
+   * When `true`, suppress system notifications if any app window client is
+   * currently focused or visible, and post `{ type: 'molecule:push', payload }`
+   * to each focused/visible window client instead. Individual push payloads can
+   * also opt in via `payload.suppressWhenFocused` or `payload.options.data.suppressWhenFocused`.
+   */
+  suppressWhenFocused?: boolean
+}
+
 /**
- * Plain-JS source of the push service-worker extension. Kept dependency-free
- * (no Workbox imports) so it can be `importScripts`-ed into the generated
- * worker as-is and unit-tested by evaluating the same source.
+ * Generates the plain-JS source of the push service-worker extension. Kept
+ * dependency-free (no Workbox imports) so it can be `importScripts`-ed into
+ * the generated worker as-is and unit-tested by evaluating the same source.
+ *
+ * @param options - Optional push handler configuration.
+ * @returns Plain-JS service-worker script source.
  */
-export const PUSH_SW_SOURCE = `/**
+export function createPushSwSource(options: PushServiceWorkerOptions = {}): string {
+  const defaultSuppress = options.suppressWhenFocused === true ? 'true' : 'false'
+  return `/**
  * molecule push service-worker extension — imported into the Workbox
  * generateSW output via importScripts (see @molecule/app-vite-config-default).
  * Displays incoming web-push payloads and focuses/opens the app on click.
  */
 ;(function (self) {
   'use strict'
+
+  var DEFAULT_SUPPRESS_WHEN_FOCUSED = ${defaultSuppress}
 
   /**
    * Normalize the two payload conventions molecule apis send:
@@ -74,14 +92,17 @@ export const PUSH_SW_SOURCE = `/**
     if (extra.href === undefined && typeof payload.href === 'string') {
       extra.href = payload.href
     }
-    var suppressWhenFocused = Boolean(
-      payload.suppressWhenFocused === true || extra.suppressWhenFocused === true,
-    )
+    var explicitSuppress =
+      payload.suppressWhenFocused !== undefined
+        ? Boolean(payload.suppressWhenFocused)
+        : extra.suppressWhenFocused !== undefined
+          ? Boolean(extra.suppressWhenFocused)
+          : DEFAULT_SUPPRESS_WHEN_FOCUSED
     options.data = extra
     return {
       title: payload.title,
       options: options,
-      suppressWhenFocused: suppressWhenFocused,
+      suppressWhenFocused: explicitSuppress,
     }
   }
 
@@ -108,12 +129,20 @@ export const PUSH_SW_SOURCE = `/**
         self.clients
           .matchAll({ type: 'window', includeUncontrolled: true })
           .then(function (clients) {
-            var hasVisible = (clients || []).some(function (client) {
+            var visibleClients = (clients || []).filter(function (client) {
               return Boolean(
                 client && (client.focused === true || client.visibilityState === 'visible'),
               )
             })
-            if (hasVisible) return undefined
+            if (visibleClients.length > 0) {
+              for (var i = 0; i < visibleClients.length; i++) {
+                var visible = visibleClients[i]
+                if (typeof visible.postMessage === 'function') {
+                  visible.postMessage({ type: 'molecule:push', payload: notification })
+                }
+              }
+              return undefined
+            }
             return self.registration.showNotification(notification.title, notification.options)
           }),
       )
@@ -154,9 +183,15 @@ export const PUSH_SW_SOURCE = `/**
   })
 })(self)
 `
+}
 
 /**
- * Vite plugin that ships {@link PUSH_SW_SOURCE} with the app:
+ * Default plain-JS source of the push service-worker extension.
+ */
+export const PUSH_SW_SOURCE = createPushSwSource()
+
+/**
+ * Vite plugin that ships the push service-worker script with the app:
  *
  * - build: emits `push-sw.js` into the bundle output (before VitePWA's
  *   `closeBundle` builds the Workbox worker that `importScripts` it);
@@ -164,21 +199,23 @@ export const PUSH_SW_SOURCE = `/**
  *   service worker, but the file stays inspectable and preview servers of
  *   older builds keep working).
  *
+ * @param options - Optional push handler configuration (e.g. `{ suppressWhenFocused: true }`).
  * @returns The configured Vite plugin.
  */
-export function moleculePushServiceWorkerPlugin(): Plugin {
+export function moleculePushServiceWorkerPlugin(options?: PushServiceWorkerOptions): Plugin {
+  const source = options ? createPushSwSource(options) : PUSH_SW_SOURCE
   const serve = (res: {
     setHeader: (name: string, value: string) => void
     end: (body: string) => void
   }): void => {
     res.setHeader('Content-Type', 'text/javascript')
     res.setHeader('Cache-Control', 'no-cache')
-    res.end(PUSH_SW_SOURCE)
+    res.end(source)
   }
   return {
     name: 'molecule:push-sw',
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: PUSH_SW_FILENAME, source: PUSH_SW_SOURCE })
+      this.emitFile({ type: 'asset', fileName: PUSH_SW_FILENAME, source })
     },
     configureServer(server) {
       server.middlewares.use(`/${PUSH_SW_FILENAME}`, (_req, res) => serve(res))

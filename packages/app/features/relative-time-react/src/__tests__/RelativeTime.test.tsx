@@ -25,14 +25,13 @@ const provider = createSimpleI18nProvider('en', [
 ])
 setProvider(provider)
 
-let root: Root | null = null
-let host: HTMLElement | null = null
+const mounted: Array<{ root: Root; host: HTMLElement }> = []
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount())
-  host?.remove()
-  root = null
-  host = null
+  for (const entry of mounted.splice(0)) {
+    await act(async () => entry.root.unmount())
+    entry.host.remove()
+  }
   await act(async () => {
     await provider.setLocale('en')
   })
@@ -45,11 +44,12 @@ afterEach(async () => {
  * @returns The host element.
  */
 async function mount(props: Record<string, unknown>): Promise<HTMLElement> {
-  host = document.createElement('div')
+  const host = document.createElement('div')
   document.body.appendChild(host)
-  root = createRoot(host)
+  const root = createRoot(host)
+  mounted.push({ root, host })
   await act(async () => {
-    root?.render(createElement(RelativeTime, { date: FIVE_MINUTES_AGO, ...props }))
+    root.render(createElement(RelativeTime, { date: FIVE_MINUTES_AGO, ...props }))
   })
   return host
 }
@@ -83,5 +83,41 @@ describe('RelativeTime locale', () => {
     expect(compact.querySelector('time')?.textContent).toBe('5m ago')
     const invalid = await mount({ date: new Date('invalid'), titleLocale: 'en-US' })
     expect(invalid.querySelector('time')?.textContent).toBe('')
+  })
+
+  it('forwards formatOptions (numeric, justNowBelowMs, invalidFallback) to formatRelativeTime', async () => {
+    const fixedNow = Date.UTC(2026, 4, 13, 12, 0, 0)
+    const numericAlways = await mount({
+      date: new Date(fixedNow - 86_400_000).toISOString(),
+      now: fixedNow,
+      locale: 'en-US',
+      formatOptions: { numeric: 'always' },
+    })
+    expect(numericAlways.querySelector('time')?.textContent).toBe('1 day ago')
+
+    const justNow = await mount({
+      date: new Date(fixedNow - 5_000).toISOString(),
+      now: fixedNow,
+      locale: 'en-US',
+      formatOptions: { justNowBelowMs: 60_000 },
+    })
+    expect(justNow.querySelector('time')?.textContent).toBe('now')
+
+    const fallback = await mount({
+      date: 'not-a-date',
+      now: fixedNow,
+      locale: 'en-US',
+      formatOptions: { invalidFallback: '—' },
+    })
+    expect(fallback.querySelector('time')?.textContent).toBe('—')
+
+    const merged = await mount({
+      date: new Date(fixedNow - 5 * 60_000).toISOString(),
+      now: fixedNow,
+      locale: 'en-US',
+      formatStyle: 'compact',
+      formatOptions: { numeric: 'always' },
+    })
+    expect(merged.querySelector('time')?.textContent).toBe('5m ago')
   })
 })

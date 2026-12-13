@@ -8,7 +8,9 @@
  *   to clients).
  * - `validate(schema, data)` — parse or throw the raw `ZodError`.
  * - `safeParse(schema, data)` — non-throwing discriminated union.
- * - `isEmail(value)` / `isUuid(value)` — regex checks, no Zod involved.
+ * - `isEmail(value)` / `isUuid(value)` — type-guard string validators, no Zod involved.
+ * - `sanitizeHtml(html, policy?)` — WHATWG parser-backed allowlist HTML sanitizer
+ *   (`'rich-text'`, `'signature'`, `'plain'`, or custom policy).
  *
  * @example
  * ```ts
@@ -39,3 +41,5 @@ export * from './browser-guard.js'
 export * from './getValidProps.js'
 export * from './isEmail.js'
 export * from './isUuid.js'
+export * from './sanitizeHtml.js'
+export * from './sanitizeHtml.js'

@@ -87,4 +87,43 @@ describe('<RelativeTime> clock', () => {
     expect(host.querySelector('time')?.getAttribute('class')).toBe('after')
     expect(label(host)).toBe('5 minutes ago')
   })
+
+  it('renders against a fixed now prop without starting an interval timer', () => {
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
+    try {
+      const host = mountComponent({
+        date: FIVE_MINUTES_AGO,
+        now: START,
+        locale: 'en',
+        refreshMs: 1_000,
+      })
+      expect(label(host)).toBe('5 minutes ago')
+      expect(setIntervalSpy).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(120_000)
+      flushSync()
+      expect(label(host)).toBe('5 minutes ago')
+    } finally {
+      setIntervalSpy.mockRestore()
+    }
+  })
+
+  it('updates the label when a fixed now prop changes without starting a timer', () => {
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
+    try {
+      const props = reactiveProps({
+        date: FIVE_MINUTES_AGO,
+        now: START as Date | number,
+        locale: 'en',
+        refreshMs: 1_000,
+      })
+      const host = mountComponent(props)
+      expect(label(host)).toBe('5 minutes ago')
+      props.now = new Date(START.getTime() + 2 * 60_000)
+      flushSync()
+      expect(label(host)).toBe('7 minutes ago')
+      expect(setIntervalSpy).not.toHaveBeenCalled()
+    } finally {
+      setIntervalSpy.mockRestore()
+    }
+  })
 })

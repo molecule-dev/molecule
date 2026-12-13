@@ -4,12 +4,22 @@ import { useEffect, useState } from 'react'
 import { useLocale } from '@molecule/app-react'
 import { Text } from '@molecule/app-ui-react/elements'
 
-import { formatRelativeTime, type RelativeTimeStyle } from './formatRelativeTime.js'
+import {
+  formatRelativeTime,
+  type FormatRelativeTimeOptions,
+  type RelativeTimeStyle,
+} from './formatRelativeTime.js'
 
 /** Props accepted by the {@link RelativeTime} component. */
 export interface RelativeTimeProps {
   /** ISO string, Date, or epoch ms. */
   date: Date | string | number
+  /**
+   * Optional fixed reference "now" timestamp (`Date` or epoch ms). When
+   * provided, formats against this timestamp and does not start an internal
+   * refresh interval timer.
+   */
+  now?: Date | number
   /**
    * Locale override. Defaults to the app's active locale (`useLocale()`), so the
    * label follows a locale switch; an explicit `locale` still wins.
@@ -17,7 +27,13 @@ export interface RelativeTimeProps {
   locale?: string
   /** Output width (`'long'`, `'short'`, `'narrow'`, or `'compact'` e.g. `"5m ago"`). Defaults to `'long'`. */
   formatStyle?: RelativeTimeStyle
-  /** Auto-refresh interval (ms). Defaults to 60_000 (1 min). Set 0 to disable. */
+  /**
+   * Additional formatting options passed to {@link formatRelativeTime}
+   * (`style`, `numeric`, `justNowBelowMs`, `invalidFallback`). When both
+   * `formatStyle` and `formatOptions.style` are set, `formatStyle` takes precedence.
+   */
+  formatOptions?: FormatRelativeTimeOptions
+  /** Auto-refresh interval (ms). Defaults to 60_000 (1 min). Set 0 to disable. Ignored when `now` is provided. */
   refreshMs?: number
   /** When provided, renders the absolute date in a `title` attribute for hover tooltip. */
   titleLocale?: string
@@ -33,17 +49,21 @@ export interface RelativeTimeProps {
  * (`useLocale()`), so a locale switch re-words it at once; an explicit
  * `locale` still wins.
  *
- * Pass `refreshMs={0}` for a one-shot render (cheaper in long lists). The
- * clock is then taken once at mount and only the component's own interval
- * advances it, so a parent that re-renders the label does not refresh it —
- * give the element a `key` that changes on the parent's tick if every row
- * must share one clock (remount re-takes "now").
+ * Pass `refreshMs={0}` for a one-shot render (cheaper in long lists), or pass
+ * a fixed `now` timestamp to format deterministically without starting a timer.
+ * When `refreshMs={0}` and `now` is omitted, the clock is taken once at mount
+ * and only the component's own interval advances it, so a parent that
+ * re-renders the label does not refresh it — give the element a `key` that
+ * changes on the parent's tick if every row must share one clock (or pass the
+ * shared timestamp via `now`).
  * @param props - Component props (see {@link RelativeTimeProps}).
  */
 export function RelativeTime({
   date,
+  now: fixedNow,
   locale,
   formatStyle,
+  formatOptions,
   refreshMs = 60_000,
   titleLocale,
   className,
@@ -53,12 +73,14 @@ export function RelativeTime({
   // "Now" is state, not a render-time `Date.now()`: the interval below advances
   // it, and a render (a locale switch, a parent update) keeps the committed
   // clock. It is taken once per mount and refreshed on the caller's interval.
-  const [now, setNow] = useState(() => Date.now())
+  // When a fixed `now` prop is supplied, no interval is started.
+  const [clock, setClock] = useState(() => Date.now())
+  const hasFixedNow = fixedNow !== undefined
   useEffect(() => {
-    if (refreshMs <= 0) return
-    const id = setInterval(() => setNow(Date.now()), refreshMs)
+    if (hasFixedNow || refreshMs <= 0) return
+    const id = setInterval(() => setClock(Date.now()), refreshMs)
     return () => clearInterval(id)
-  }, [refreshMs])
+  }, [hasFixedNow, refreshMs])
   const parsedDate = date instanceof Date ? date : new Date(date)
   const valid = Number.isFinite(parsedDate.getTime())
   const iso = typeof date === 'string' ? date : valid ? parsedDate.toISOString() : undefined
@@ -68,9 +90,15 @@ export function RelativeTime({
           parsedDate,
         )
       : undefined
+  const resolvedFormatOptions: RelativeTimeStyle | FormatRelativeTimeOptions | undefined =
+    formatOptions !== undefined
+      ? formatStyle !== undefined
+        ? { ...formatOptions, style: formatStyle }
+        : formatOptions
+      : formatStyle
   return (
     <Text as="time" dateTime={iso} title={titleFmt} className={className}>
-      {formatRelativeTime(date, now, locale ?? activeLocale, formatStyle)}
+      {formatRelativeTime(date, fixedNow ?? clock, locale ?? activeLocale, resolvedFormatOptions)}
     </Text>
   )
 }

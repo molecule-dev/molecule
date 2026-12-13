@@ -67,7 +67,7 @@ async function mount(props: Record<string, unknown>): Promise<Mounted> {
     standalone: true,
     imports: [RelativeTime],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: `<time mol-relative-time [date]="p['date']" [locale]="p['locale']" [formatStyle]="p['formatStyle']" [titleLocale]="p['titleLocale']"></time>`,
+    template: `<time mol-relative-time [date]="p['date']" [now]="p['now']" [locale]="p['locale']" [formatStyle]="p['formatStyle']" [formatOptions]="p['formatOptions']" [titleLocale]="p['titleLocale']"></time>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -131,5 +131,45 @@ describe('RelativeTime locale', () => {
     const invalid = await mount({ date: new Date('invalid'), titleLocale: 'en-US' })
     mounted.push(invalid)
     expect(invalid.label).toBe('')
+  })
+
+  it('forwards formatOptions (numeric, justNowBelowMs, invalidFallback) to formatRelativeTime', async () => {
+    const fixedNow = Date.UTC(2026, 4, 13, 12, 0, 0)
+    const numericAlways = await mount({
+      date: new Date(fixedNow - 86_400_000).toISOString(),
+      now: fixedNow,
+      locale: 'en-US',
+      formatOptions: { numeric: 'always' },
+    })
+    mounted.push(numericAlways)
+    expect(numericAlways.label).toBe('1 day ago')
+
+    const justNow = await mount({
+      date: new Date(fixedNow - 5_000).toISOString(),
+      now: fixedNow,
+      locale: 'en-US',
+      formatOptions: { justNowBelowMs: 60_000 },
+    })
+    mounted.push(justNow)
+    expect(justNow.label).toBe('now')
+
+    const fallback = await mount({
+      date: 'not-a-date',
+      now: fixedNow,
+      locale: 'en-US',
+      formatOptions: { invalidFallback: '—' },
+    })
+    mounted.push(fallback)
+    expect(fallback.label).toBe('—')
+
+    const merged = await mount({
+      date: new Date(fixedNow - 5 * 60_000).toISOString(),
+      now: fixedNow,
+      locale: 'en-US',
+      formatStyle: 'compact',
+      formatOptions: { numeric: 'always' },
+    })
+    mounted.push(merged)
+    expect(merged.label).toBe('5m ago')
   })
 })

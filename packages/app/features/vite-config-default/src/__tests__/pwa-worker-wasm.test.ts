@@ -429,4 +429,66 @@ describe('PWA worker and WebAssembly precaching', () => {
       await rm(root, { recursive: true, force: true })
     }
   })
+
+  it('precaches dynamically imported app chunks when pwa.precacheAppChunks is true', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'pwa-app-chunks-'))
+    try {
+      await writeFile(join(root, 'package.json'), JSON.stringify({ name: 'app', type: 'module' }))
+      await writeFile(
+        join(root, 'index.html'),
+        '<head></head><body><script type="module" src="/entry.js"></script></body>',
+      )
+      await writeFile(join(root, 'settings.js'), 'export const settings = "offline-settings"\n')
+      await writeFile(
+        join(root, 'entry.js'),
+        "export const openSettings = () => import('./settings.js')\nwindow.__open = openSettings\n",
+      )
+
+      const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root)
+      let config
+      try {
+        config = createFrameworkViteConfig(branding, {
+          plugins: [],
+          pwa: { precacheAppChunks: true },
+          releaseNotes: false,
+          pushHandler: false,
+        })
+      } finally {
+        cwd.mockRestore()
+      }
+
+      await build({ ...config, configFile: false, root, logLevel: 'silent' })
+      const assets = await readdir(join(root, 'dist/assets'))
+      const settingsChunk = assets.find((f) => /settings.*\.js$/.test(f))
+      expect(settingsChunk).toBeDefined()
+
+      const sw = await readFile(join(root, 'dist/sw.js'), 'utf8')
+      const precached = new Set([...sw.matchAll(/"?url"?:\s*"([^"]+)"/g)].map((match) => match[1]))
+      expect(precached.has(`assets/${settingsChunk}`)).toBe(true)
+      expect(sw).not.toContain('push-sw.js')
+      const distFiles = await readdir(join(root, 'dist'))
+      expect(distFiles).not.toContain('push-sw.js')
+      expect(distFiles).not.toContain('release-notes.json')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  }, 30_000)
+
+  it('allows disabling pwa, releaseNotes, registerPwa, and pushHandler independently', () => {
+    const config = createDefaultViteConfig(branding, {
+      pwa: false,
+      registerPwa: false,
+      releaseNotes: false,
+      pushHandler: false,
+    })
+    const pluginNames = (config.plugins ?? [])
+      .flat(3)
+      .filter((p): p is { name: string } => Boolean(p && typeof p === 'object' && 'name' in p))
+      .map((p) => p.name)
+    expect(pluginNames).not.toContain('vite-plugin-pwa')
+    expect(pluginNames).not.toContain('molecule:pwa-registration')
+    expect(pluginNames).not.toContain('molecule:precache-page-load')
+    expect(pluginNames).not.toContain('molecule:push-sw')
+    expect(pluginNames).not.toContain('molecule:release-notes')
+  })
 })

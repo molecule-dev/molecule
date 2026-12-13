@@ -51,7 +51,7 @@
     "@molecule/api-database": "^1.0.1",
     "@molecule/api-i18n": "^1.0.1",
     "@molecule/api-locales-resource": "^1.0.1",
-    "@molecule/api-utilities-validation": "^1.0.1"
+    "@molecule/api-utilities-validation": "^1.1.0"
   },
   "peerDependenciesMeta": {
     "@molecule/api-locales-resource": {

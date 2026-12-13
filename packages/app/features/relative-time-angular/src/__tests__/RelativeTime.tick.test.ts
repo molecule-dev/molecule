@@ -77,7 +77,7 @@ async function mount(props: Record<string, unknown>): Promise<Mounted> {
     standalone: true,
     imports: [RelativeTime],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: `<time mol-relative-time [date]="p['date']" [locale]="p['locale']" [refreshMs]="p['refreshMs']" [className]="p['className']"></time>`,
+    template: `<time mol-relative-time [date]="p['date']" [now]="p['now']" [locale]="p['locale']" [refreshMs]="p['refreshMs']" [className]="p['className']"></time>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -139,5 +139,44 @@ describe('<RelativeTime> clock', () => {
     // the mount value.
     expect(document.querySelector('time[mol-relative-time]')?.getAttribute('class')).toBe('after')
     expect(m.label).toBe('5 minutes ago')
+  })
+
+  it('renders against a fixed now prop without starting an interval timer', async () => {
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
+    try {
+      const m = await mount({
+        date: FIVE_MINUTES_AGO,
+        now: START,
+        locale: 'en',
+        refreshMs: 1_000,
+      })
+      mounted.push(m)
+      expect(m.label).toBe('5 minutes ago')
+      expect(setIntervalSpy).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(120_000)
+      m.refresh()
+      expect(m.label).toBe('5 minutes ago')
+    } finally {
+      setIntervalSpy.mockRestore()
+    }
+  })
+
+  it('updates the label when a fixed now prop changes without starting a timer', async () => {
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
+    try {
+      const m = await mount({
+        date: FIVE_MINUTES_AGO,
+        now: START,
+        locale: 'en',
+        refreshMs: 1_000,
+      })
+      mounted.push(m)
+      expect(m.label).toBe('5 minutes ago')
+      m.update({ now: new Date(START.getTime() + 2 * 60_000) })
+      expect(m.label).toBe('7 minutes ago')
+      expect(setIntervalSpy).not.toHaveBeenCalled()
+    } finally {
+      setIntervalSpy.mockRestore()
+    }
   })
 })

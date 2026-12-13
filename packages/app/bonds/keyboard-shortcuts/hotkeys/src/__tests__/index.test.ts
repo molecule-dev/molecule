@@ -314,6 +314,276 @@ describe('@molecule/app-keyboard-shortcuts-hotkeys', () => {
       expect(help).toHaveBeenCalledTimes(2)
       expect(del).toHaveBeenCalledTimes(1)
     })
+
+    it('skips events whose default action was already prevented', () => {
+      const p = createProvider()
+      const comboHandler = vi.fn()
+      const charHandler = vi.fn()
+      const codeHandler = vi.fn()
+      p.register({ keys: 'ctrl+s', handler: comboHandler })
+      p.register({ keys: '?', handler: charHandler })
+      p.register({ keys: 'a', match: 'code', handler: codeHandler })
+
+      const child = document.createElement('div')
+      document.body.appendChild(child)
+      child.addEventListener('keydown', (e) => {
+        e.preventDefault()
+      })
+
+      try {
+        pressKey({ key: 's', ctrlKey: true }, child)
+        pressKey({ key: '?', shiftKey: true }, child)
+        pressKey({ key: 'q', code: 'KeyA' }, child)
+
+        expect(comboHandler).not.toHaveBeenCalled()
+        expect(charHandler).not.toHaveBeenCalled()
+        expect(codeHandler).not.toHaveBeenCalled()
+
+        // Unprevented events on document still fire normally.
+        pressKey({ key: 's', ctrlKey: true })
+        pressKey({ key: '?', shiftKey: true })
+        pressKey({ key: 'q', code: 'KeyA' })
+
+        expect(comboHandler).toHaveBeenCalledTimes(1)
+        expect(charHandler).toHaveBeenCalledTimes(1)
+        expect(codeHandler).toHaveBeenCalledTimes(1)
+      } finally {
+        p.unregisterAll()
+      }
+    })
+  })
+
+  describe('match mode (key vs code)', () => {
+    it('defaults single printable characters to event.key matching across layouts', () => {
+      const p = createProvider()
+      const onQuestion = vi.fn()
+      const onLetterA = vi.fn()
+      p.register({ keys: '?', handler: onQuestion })
+      p.register({ keys: 'a', handler: onLetterA })
+
+      try {
+        // German layout produces '?' on physical Minus key; default 'key' matches.
+        pressKey({ key: '?', code: 'Minus', shiftKey: true })
+        expect(onQuestion).toHaveBeenCalledTimes(1)
+
+        // AZERTY layout produces 'a' on physical KeyQ and 'q' on physical KeyA.
+        pressKey({ key: 'q', code: 'KeyA' })
+        expect(onLetterA).not.toHaveBeenCalled()
+
+        pressKey({ key: 'a', code: 'KeyQ' })
+        expect(onLetterA).toHaveBeenCalledTimes(1)
+      } finally {
+        p.unregisterAll()
+      }
+    })
+
+    it('forces physical event.code matching when match is "code"', () => {
+      const p = createProvider()
+      const onKeyA = vi.fn()
+      const onQuestionCode = vi.fn()
+      const onCtrlSCode = vi.fn()
+      p.register({ keys: 'a', match: 'code', handler: onKeyA })
+      p.register({ keys: '?', match: 'code', handler: onQuestionCode })
+      p.register({ keys: 'ctrl+s', match: 'code', handler: onCtrlSCode })
+
+      try {
+        // Physical KeyA fires even when layout produces 'q'; physical KeyQ does not.
+        pressKey({ key: 'a', code: 'KeyQ' })
+        expect(onKeyA).not.toHaveBeenCalled()
+        pressKey({ key: 'q', code: 'KeyA' })
+        expect(onKeyA).toHaveBeenCalledTimes(1)
+
+        // Physical Slash + Shift fires for '?' with match: 'code'; physical Minus does not.
+        pressKey({ key: '?', code: 'Minus', shiftKey: true })
+        expect(onQuestionCode).not.toHaveBeenCalled()
+        pressKey({ key: '?', code: 'Slash', shiftKey: true })
+        expect(onQuestionCode).toHaveBeenCalledTimes(1)
+
+        // Physical KeyS + Ctrl fires on non-Latin layout; physical KeyO does not.
+        pressKey({ key: 's', code: 'KeyO', ctrlKey: true })
+        expect(onCtrlSCode).not.toHaveBeenCalled()
+        pressKey({ key: 'ы', code: 'KeyS', ctrlKey: true })
+        expect(onCtrlSCode).toHaveBeenCalledTimes(1)
+      } finally {
+        p.unregisterAll()
+      }
+    })
+
+    it('honors explicit match: "key" on multi-key combos without falling back to event.code', () => {
+      const p = createProvider()
+      const onCtrlSKey = vi.fn()
+      p.register({ keys: 'ctrl+s', match: 'key', handler: onCtrlSKey })
+
+      try {
+        // Non-Latin event.key with physical KeyS must not fire under explicit match: 'key'.
+        pressKey({ key: 'ы', code: 'KeyS', ctrlKey: true })
+        expect(onCtrlSKey).not.toHaveBeenCalled()
+
+        pressKey({ key: 's', code: 'KeyO', ctrlKey: true })
+        expect(onCtrlSKey).toHaveBeenCalledTimes(1)
+      } finally {
+        p.unregisterAll()
+      }
+    })
+  })
+
+  describe('provider dispatch filters', () => {
+    it('skips handler and preventDefault when config.filter returns false', () => {
+      const filter = vi.fn((_event: KeyboardEvent, shortcut: { keys: string }) => {
+        return shortcut.keys !== 'ctrl+k'
+      })
+      const p = createProvider({ filter })
+      const onK = vi.fn()
+      const onS = vi.fn()
+      const onQ = vi.fn()
+      p.register({ keys: 'ctrl+k', handler: onK })
+      p.register({ keys: 'ctrl+s', handler: onS })
+      p.register({ keys: '?', handler: onQ })
+
+      try {
+        const blockedEvent = pressKey({ key: 'k', ctrlKey: true })
+        expect(onK).not.toHaveBeenCalled()
+        expect(blockedEvent.defaultPrevented).toBe(false)
+        expect(filter).toHaveBeenCalledWith(
+          blockedEvent,
+          expect.objectContaining({ keys: 'ctrl+k' }),
+        )
+
+        const allowedEvent = pressKey({ key: 's', ctrlKey: true })
+        expect(onS).toHaveBeenCalledTimes(1)
+        expect(allowedEvent.defaultPrevented).toBe(true)
+
+        pressKey({ key: '?', shiftKey: true })
+        expect(onQ).toHaveBeenCalledTimes(1)
+      } finally {
+        p.unregisterAll()
+      }
+    })
+
+    it('yields Escape to open overlays when yieldEscapeToOverlays is true', () => {
+      const p = createProvider({ yieldEscapeToOverlays: true })
+      const onEscape = vi.fn()
+      const onSave = vi.fn()
+      p.register({ keys: 'Escape', handler: onEscape })
+      p.register({ keys: 'ctrl+s', handler: onSave })
+
+      try {
+        // No overlay open -> Escape fires.
+        pressKey({ key: 'Escape' })
+        expect(onEscape).toHaveBeenCalledTimes(1)
+
+        // Open dialog, menu, and listbox each suppress Escape without preventing default.
+        for (const role of ['dialog', 'menu', 'listbox']) {
+          const overlay = document.createElement('div')
+          overlay.setAttribute('role', role)
+          document.body.appendChild(overlay)
+
+          const escEvent = pressKey({ key: 'Escape' })
+          expect(onEscape).toHaveBeenCalledTimes(1)
+          expect(escEvent.defaultPrevented).toBe(false)
+
+          // Non-Escape shortcuts are unaffected.
+          pressKey({ key: 's', ctrlKey: true })
+          overlay.remove()
+        }
+        expect(onSave).toHaveBeenCalledTimes(3)
+
+        // Hidden or aria-hidden overlays do not suppress Escape.
+        const hiddenDialog = document.createElement('div')
+        hiddenDialog.setAttribute('role', 'dialog')
+        hiddenDialog.setAttribute('hidden', '')
+        document.body.appendChild(hiddenDialog)
+
+        pressKey({ key: 'Escape' })
+        expect(onEscape).toHaveBeenCalledTimes(2)
+        hiddenDialog.remove()
+
+        // Once all overlays are gone, Escape fires again.
+        pressKey({ key: 'Escape' })
+        expect(onEscape).toHaveBeenCalledTimes(3)
+      } finally {
+        p.unregisterAll()
+      }
+    })
+
+    it('does not suppress Escape when yieldEscapeToOverlays is omitted/false', () => {
+      const p = createProvider()
+      const onEscape = vi.fn()
+      p.register({ keys: 'Escape', handler: onEscape })
+
+      const dialog = document.createElement('div')
+      dialog.setAttribute('role', 'dialog')
+      document.body.appendChild(dialog)
+
+      try {
+        pressKey({ key: 'Escape' })
+        expect(onEscape).toHaveBeenCalledTimes(1)
+      } finally {
+        p.unregisterAll()
+      }
+    })
+
+    it('ignores Enter and Space shortcuts on activation controls when ignoreActivationOnControls is true', () => {
+      const p = createProvider({ ignoreActivationOnControls: true })
+      const onEnter = vi.fn()
+      const onSpaceChar = vi.fn()
+      const onSpaceAlias = vi.fn()
+      p.register({ keys: 'Enter', handler: onEnter })
+      p.register({ keys: ' ', handler: onSpaceChar })
+      p.register({ keys: 'space', handler: onSpaceAlias })
+
+      const button = document.createElement('button')
+      const buttonLabel = document.createElement('span')
+      button.appendChild(buttonLabel)
+
+      const link = document.createElement('a')
+      link.href = '#top'
+
+      const summary = document.createElement('summary')
+
+      const roleButton = document.createElement('div')
+      roleButton.setAttribute('role', 'button')
+      const roleButtonChild = document.createElement('span')
+      roleButton.appendChild(roleButtonChild)
+
+      const plainDiv = document.createElement('div')
+
+      document.body.append(button, link, summary, roleButton, plainDiv)
+
+      try {
+        for (const controlTarget of [
+          button,
+          buttonLabel,
+          link,
+          summary,
+          roleButton,
+          roleButtonChild,
+        ]) {
+          const enterEvent = pressKey({ key: 'Enter' }, controlTarget)
+          const spaceEvent = pressKey({ key: ' ' }, controlTarget)
+          expect(enterEvent.defaultPrevented).toBe(false)
+          expect(spaceEvent.defaultPrevented).toBe(false)
+        }
+        expect(onEnter).not.toHaveBeenCalled()
+        expect(onSpaceChar).not.toHaveBeenCalled()
+        expect(onSpaceAlias).not.toHaveBeenCalled()
+
+        // Non-control elements still invoke Enter and Space shortcuts normally.
+        pressKey({ key: 'Enter' }, plainDiv)
+        expect(onEnter).toHaveBeenCalledTimes(1)
+
+        // Dispatch Space without preventDefault on plainDiv; note ' ' handler runs first
+        // and calls preventDefault, so test space alias separately afterwards.
+        pressKey({ key: ' ' }, plainDiv)
+        expect(onSpaceChar).toHaveBeenCalledTimes(1)
+
+        p.unregister(' ')
+        pressKey({ key: ' ' }, plainDiv)
+        expect(onSpaceAlias).toHaveBeenCalledTimes(1)
+      } finally {
+        p.unregisterAll()
+      }
+    })
   })
 
   describe('enable/disable', () => {

@@ -15,7 +15,11 @@ import {
 
 import { useLocale } from '@molecule/app-angular'
 
-import { formatRelativeTime, type RelativeTimeStyle } from './formatRelativeTime.js'
+import {
+  formatRelativeTime,
+  type FormatRelativeTimeOptions,
+  type RelativeTimeStyle,
+} from './formatRelativeTime.js'
 import type { RelativeTimeProps } from './types.js'
 
 /**
@@ -30,7 +34,16 @@ import type { RelativeTimeProps } from './types.js'
 @Component({
   selector: 'time[mol-relative-time]',
   standalone: true,
-  inputs: ['date', 'locale', 'formatStyle', 'refreshMs', 'titleLocale', 'className'],
+  inputs: [
+    'date',
+    'now',
+    'locale',
+    'formatStyle',
+    'formatOptions',
+    'refreshMs',
+    'titleLocale',
+    'className',
+  ],
   host: {
     '[attr.datetime]': 'iso()',
     '[attr.title]': 'title()',
@@ -42,13 +55,25 @@ export class RelativeTime implements RelativeTimeProps, OnChanges, OnInit, OnDes
   /** ISO string, Date, or epoch ms. */
   date!: Date | string | number
   /**
+   * Optional fixed reference "now" timestamp (`Date` or epoch ms). When
+   * provided, formats against this timestamp and does not start an internal
+   * refresh interval timer.
+   */
+  now?: Date | number
+  /**
    * Locale override. Defaults to the app's active locale (`useLocale()`), so the
    * label follows a locale switch; an explicit `locale` still wins.
    */
   locale?: string
   /** Output width (`'long'`, `'short'`, `'narrow'`, or `'compact'` e.g. `"5m ago"`). Defaults to `'long'`. */
   formatStyle?: RelativeTimeStyle
-  /** Auto-refresh interval (ms). Defaults to 60_000 (1 min). Set 0 to disable. */
+  /**
+   * Additional formatting options passed to {@link formatRelativeTime}
+   * (`style`, `numeric`, `justNowBelowMs`, `invalidFallback`). When both
+   * `formatStyle` and `formatOptions.style` are set, `formatStyle` takes precedence.
+   */
+  formatOptions?: FormatRelativeTimeOptions
+  /** Auto-refresh interval (ms). Defaults to 60_000 (1 min). Set 0 to disable. Ignored when `now` is provided. */
   refreshMs?: number
   /** When provided, renders the absolute date in a `title` attribute for hover tooltip. */
   titleLocale?: string
@@ -89,18 +114,25 @@ export class RelativeTime implements RelativeTimeProps, OnChanges, OnInit, OnDes
   }
 
   /**
-   * The rendered relative text. It formats against the clock signal's
-   * committed value — the same "now" React keeps in state — so a tick re-reads
-   * the time while an unrelated re-render (or locale switch) keeps the value
-   * the last tick observed; the locale signal re-words the label at once.
+   * The rendered relative text. It formats against the explicit `now` input
+   * when supplied or otherwise against the clock signal's committed value —
+   * the same "now" React keeps in state — so a tick re-reads the time while an
+   * unrelated re-render (or locale switch) keeps the value the last tick
+   * observed; the locale signal re-words the label at once.
    * @returns The relative time string.
    */
   text(): string {
+    const resolvedFormatOptions: RelativeTimeStyle | FormatRelativeTimeOptions | undefined =
+      this.formatOptions !== undefined
+        ? this.formatStyle !== undefined
+          ? { ...this.formatOptions, style: this.formatStyle }
+          : this.formatOptions
+        : this.formatStyle
     return formatRelativeTime(
       this.date,
-      this.clock(),
+      this.now ?? this.clock(),
       this.locale ?? this.language(),
-      this.formatStyle,
+      resolvedFormatOptions,
     )
   }
 
@@ -112,13 +144,13 @@ export class RelativeTime implements RelativeTimeProps, OnChanges, OnInit, OnDes
   }
 
   /**
-   * Restarts the refresh timer when `refreshMs` changes (React re-runs its
-   * effect on the same prop).
+   * Restarts the refresh timer when `refreshMs` or `now` changes (React re-runs
+   * its effect on the same props).
    *
    * @param changes - The changed inputs.
    */
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['refreshMs']) this.restart()
+    if (changes['refreshMs'] || changes['now']) this.restart()
   }
 
   /**
@@ -129,10 +161,12 @@ export class RelativeTime implements RelativeTimeProps, OnChanges, OnInit, OnDes
   }
 
   /**
-   * Re-reads the clock and re-creates the refresh interval from `refreshMs`.
+   * Re-reads the clock and re-creates the refresh interval from `refreshMs`,
+   * unless a fixed `now` input is supplied.
    */
   private restart(): void {
     this.stop()
+    if (this.now !== undefined) return
     this.clock.set(Date.now())
     const refreshMs = this.refreshMs ?? 60_000
     if (refreshMs <= 0) return

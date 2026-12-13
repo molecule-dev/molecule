@@ -21,6 +21,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { UploadHttpError } from '@molecule/app-file-upload'
+
 import { createFilepondProvider, provider } from '../provider.js'
 
 /** A request as the real server received it. */
@@ -69,7 +71,11 @@ beforeAll(async () => {
           return
         }
         case '/error':
-          return respond(500, JSON.stringify({ error: 'boom' }))
+          return respond(500, JSON.stringify({ error: 'boom', errorKey: 'upload.serverBoom' }))
+        case '/error-plain':
+          res.writeHead(500, { 'content-type': 'text/plain' })
+          res.end('Internal Server Error')
+          return
         case '/fail-once': {
           failOnceCount += 1
           return respond(
@@ -280,7 +286,8 @@ describe('@molecule/app-file-upload-filepond × REAL http + fetch', () => {
     )
     expect(requests).toHaveLength(0)
 
-    // 2. HTTP failure → onError with the status baked into the message.
+    // 2. HTTP failure → onError with server error message + structured UploadHttpError
+    //    (and status-based fallback when the body is non-JSON plain text).
     const onHttpError = vi.fn()
     const failing = provider.createUploader({
       destination: { url: `${baseUrl}/error` },
@@ -290,7 +297,23 @@ describe('@molecule/app-file-upload-filepond × REAL http + fetch', () => {
     failing.upload()
     await vi.waitFor(() => expect(onHttpError).toHaveBeenCalledTimes(1))
     expect(failing.getFiles()[0].status).toBe('error')
-    expect(failing.getFiles()[0].error).toBe('Upload failed with status 500')
+    expect(failing.getFiles()[0].error).toBe('boom')
+    const httpCause = onHttpError.mock.calls[0][2]
+    expect(httpCause).toBeInstanceOf(UploadHttpError)
+    expect((httpCause as UploadHttpError).status).toBe(500)
+    expect((httpCause as UploadHttpError).errorKey).toBe('upload.serverBoom')
+
+    const onPlainHttpError = vi.fn()
+    const failingPlain = provider.createUploader({
+      destination: { url: `${baseUrl}/error-plain` },
+      events: { onError: onPlainHttpError },
+    })
+    failingPlain.addFiles([new File(['p'], 'p.txt', { type: 'text/plain' })])
+    failingPlain.upload()
+    await vi.waitFor(() => expect(onPlainHttpError).toHaveBeenCalledTimes(1))
+    expect(failingPlain.getFiles()[0].status).toBe('error')
+    expect(failingPlain.getFiles()[0].error).toBe('Upload failed with status 500')
+    expect(onPlainHttpError.mock.calls[0][2]).toBeInstanceOf(UploadHttpError)
 
     // 3. Timeout → onError says 'Upload timed out' — NOT a generic abort, NOT a
     //    cancellation (parity with the XHR path).

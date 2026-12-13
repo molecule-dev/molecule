@@ -111,12 +111,26 @@ export interface JoinRequest {
 export type JoinGuard = (request: JoinRequest) => boolean | Promise<boolean>
 
 /**
+ * Optional identity metadata returned by a {@link ConnectionHandler}.
+ */
+export interface ConnectionResult {
+  /** Associates the connected client with a user identifier for {@link RealtimeProvider.disconnectUser}. */
+  userId?: string
+}
+
+/**
  * Handler invoked when a client connects.
+ *
+ * May optionally return `{ userId }` (synchronously or as a Promise) to
+ * associate the connection with an authenticated user.
  *
  * @param clientId - The connected client's identifier.
  * @param metadata - Optional metadata about the connection.
  */
-export type ConnectionHandler = (clientId: string, metadata?: Record<string, unknown>) => void
+export type ConnectionHandler = (
+  clientId: string,
+  metadata?: Record<string, unknown>,
+) => void | ConnectionResult | Promise<void | ConnectionResult>
 
 /**
  * Handler invoked when a client disconnects.
@@ -125,6 +139,129 @@ export type ConnectionHandler = (clientId: string, metadata?: Record<string, unk
  * @param reason - The reason for disconnection.
  */
 export type DisconnectionHandler = (clientId: string, reason: string) => void
+
+/**
+ * Optional delivery options for {@link RealtimeProvider.broadcast} and
+ * {@link RealtimeProvider.sendTo}.
+ */
+export interface RealtimeSendOptions {
+  /**
+   * Optional event identifier (for example, written as the SSE `id:` field so
+   * reconnecting clients send it back via `Last-Event-ID`). Must not contain
+   * CR or LF characters.
+   */
+  id?: string
+}
+
+/**
+ * Context delivered to {@link ResumeHandler} callbacks when a client reconnects
+ * with a `Last-Event-ID` header or `lastEventId` query parameter.
+ */
+export interface RealtimeResumeContext {
+  /** The newly connected client's identifier. */
+  clientId: string
+
+  /** The event ID sent by the client to resume from. */
+  lastEventId: string
+
+  /** Authenticated user ID associated with the connection, when known. */
+  userId?: string
+
+  /** Handshake auth payload captured on connection. */
+  auth: Record<string, unknown>
+
+  /** Request HTTP headers captured on connection, when available. */
+  headers?: Record<string, string | string[] | undefined>
+
+  /** Sends a replay event directly to the reconnecting client. */
+  send(event: string, data: unknown, options?: RealtimeSendOptions): Promise<void>
+}
+
+/**
+ * A single realtime event frame, optionally yielded from a {@link ResumeHandler}.
+ */
+export interface RealtimeEvent {
+  /** Optional event identifier (written as SSE `id:`). */
+  id?: string
+
+  /** The event name. */
+  event: string
+
+  /** The serializable event payload. */
+  data: unknown
+}
+
+/**
+ * Handler invoked when a client connects with a `Last-Event-ID` cursor so the
+ * application can replay missed events. Handlers may either push frames via
+ * `context.send(...)` or return an `Iterable` / `AsyncIterable` of
+ * {@link RealtimeEvent} items (or `null`/`undefined`).
+ *
+ * @param context - Reconnection context including `lastEventId` and `send()`.
+ */
+export type ResumeHandler = (
+  context: RealtimeResumeContext,
+) =>
+  | void
+  | null
+  | Iterable<RealtimeEvent>
+  | AsyncIterable<RealtimeEvent>
+  | Promise<void | null | Iterable<RealtimeEvent> | AsyncIterable<RealtimeEvent>>
+
+/**
+ * Envelope published across a {@link RealtimeBus} for multi-instance delivery.
+ */
+export interface RealtimeBusMessage {
+  /** Operation to fan out across instances. */
+  type: 'broadcast' | 'sendTo' | 'disconnect' | 'disconnectUser'
+
+  /** Target room ID (for `broadcast`). */
+  roomId?: string
+
+  /** Target client ID (for `sendTo` or `disconnect`). */
+  clientId?: string
+
+  /** Target user ID (for `disconnectUser`). */
+  userId?: string
+
+  /** Event name (for `broadcast` or `sendTo`). */
+  event?: string
+
+  /** Serializable event payload. */
+  data?: unknown
+
+  /** Optional delivery metadata such as SSE event `id`. */
+  options?: RealtimeSendOptions
+
+  /** Optional disconnect reason. */
+  reason?: string
+
+  /** Instance identifier of the publisher, used to skip self-echoes. */
+  originId?: string
+}
+
+/**
+ * Pluggable cross-instance pub/sub bus (e.g. Redis pub/sub or PostgreSQL
+ * `LISTEN`/`NOTIFY`) enabling multi-instance realtime fan-out and session
+ * termination.
+ */
+export interface RealtimeBus {
+  /** Publishes a realtime command to peer instances. */
+  publish(message: RealtimeBusMessage): Promise<void> | void
+
+  /**
+   * Subscribes to commands published by peer instances.
+   *
+   * @param handler - Callback invoked for each received message.
+   * @returns Optional unsubscribe callback.
+   */
+  subscribe(
+    handler: (message: RealtimeBusMessage) => void,
+  ): (() => void) | void | Promise<(() => void) | void>
+
+  /** Optional cleanup hook called when the realtime provider closes. */
+  close?(): Promise<void> | void
+}
 
 /**
  * Realtime provider interface.
@@ -164,8 +301,14 @@ export interface RealtimeProvider {
    * @param roomId - The target room.
    * @param event - The event name.
    * @param data - The event payload.
+   * @param options - Optional delivery metadata (e.g. SSE `id`).
    */
-  broadcast(roomId: string, event: string, data: unknown): Promise<void>
+  broadcast(
+    roomId: string,
+    event: string,
+    data: unknown,
+    options?: RealtimeSendOptions,
+  ): Promise<void>
 
   /**
    * Sends an event to a specific client.
@@ -173,8 +316,14 @@ export interface RealtimeProvider {
    * @param clientId - The target client.
    * @param event - The event name.
    * @param data - The event payload.
+   * @param options - Optional delivery metadata (e.g. SSE `id`).
    */
-  sendTo(clientId: string, event: string, data: unknown): Promise<void>
+  sendTo(
+    clientId: string,
+    event: string,
+    data: unknown,
+    options?: RealtimeSendOptions,
+  ): Promise<void>
 
   /**
    * Registers a handler for incoming messages.
@@ -208,6 +357,41 @@ export interface RealtimeProvider {
    * @param guard - The join guard to register.
    */
   onJoinRequest?(guard: JoinGuard): void
+
+  /**
+   * Optionally registers a handler invoked when a client reconnects with a
+   * `Last-Event-ID` header or `lastEventId` query parameter.
+   *
+   * @param handler - The resume/replay handler to register.
+   */
+  onResume?(handler: ResumeHandler): void
+
+  /**
+   * Optionally associates a connected client with an authenticated user ID so
+   * {@link disconnectUser} can terminate all connections belonging to that user.
+   *
+   * @param clientId - The connected client's identifier.
+   * @param userId - The authenticated user's identifier.
+   */
+  associateUser?(clientId: string, userId: string): void
+
+  /**
+   * Optionally force-disconnects a specific client (for example on logout or
+   * session revocation).
+   *
+   * @param clientId - The client to disconnect.
+   * @param reason - Optional human-readable disconnect reason.
+   */
+  disconnect?(clientId: string, reason?: string): Promise<void>
+
+  /**
+   * Optionally force-disconnects all active connections associated with a user
+   * (for example on logout, password reset, or account suspension).
+   *
+   * @param userId - The user whose connections should be closed.
+   * @param reason - Optional human-readable disconnect reason.
+   */
+  disconnectUser?(userId: string, reason?: string): Promise<void>
 
   /**
    * Returns presence information for all clients in a room.

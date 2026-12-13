@@ -25,11 +25,21 @@
  * - **Client-side `validation` is UX, NOT a security boundary.** It gives instant
  *   feedback, but a request can skip the uploader entirely — the SERVER must
  *   re-validate size, type, and content of every upload, and enforce authorization.
- * - **Uploads do NOT go through the app's HTTP client.** The provider sends
- *   directly to `destination.url`, so the HTTP client's `baseURL` and auth
- *   interceptors are not applied: give the full relative path (e.g. `'/api/upload'`
- *   — never an absolute `http://localhost…` host), and pass auth via
- *   `destination.headers` if the endpoint requires it.
+ * - **Transport selection.** When no custom `destination.transport` is provided
+ *   and an HTTP client is bonded (`@molecule/app-http`), uploads route through
+ *   the bonded client by default (`destination.useBondedHttp !== false`), inheriting
+ *   its `baseURL`, auth headers, and interceptors. When no HTTP client is bonded
+ *   — or when `destination.useBondedHttp` is set to `false` (e.g. to get native
+ *   XHR upload progress events) — the provider sends directly to `destination.url`
+ *   via XHR/fetch (give a relative path like `'/api/upload'`, never a hardcoded
+ *   `http://localhost…`, and pass auth via `destination.headers` or `withCredentials`).
+ *   Supply `destination.transport` to fully control how `FormData` is transmitted.
+ * - **Structured HTTP errors & typed results.** Non-2xx responses parse JSON
+ *   `{ error, errorKey, message }` bodies into an {@link UploadHttpError} passed
+ *   as the 3rd argument to `events.onError`. Pass `destination.parseResponse` to
+ *   store a typed non-string object on `UploadFile<TResult>.result`. Wire
+ *   `events.onDiscard` and `events.onLateSuccess` to clean up server orphans when
+ *   an upload completes after cancellation or removal.
  * - `autoUpload` defaults to `false` — without it, call `upload()` on the instance
  *   or files sit queued forever.
  * - Wire the bond once at startup (`setProvider(provider)` from e.g.

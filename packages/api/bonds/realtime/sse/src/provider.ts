@@ -79,7 +79,7 @@ import { randomUUID, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, Server as HttpServer, ServerResponse } from 'node:http'
 import { createServer } from 'node:http'
 
-import { getLogger } from '@molecule/api-bond'
+import * as apiBond from '@molecule/api-bond'
 import type {
   ConnectionHandler,
   DisconnectionHandler,
@@ -87,14 +87,24 @@ import type {
   JoinRequest,
   MessageHandler,
   PresenceInfo,
-  RealtimeProvider,
+  RealtimeBus,
+  RealtimeBusMessage,
+  RealtimeEvent,
+  RealtimeSendOptions,
+  ResumeHandler,
   Room,
   RoomOptions,
 } from '@molecule/api-realtime'
 
-import type { SseRealtimeConfig } from './types.js'
+import type { SseRealtimeConfig, SseRealtimeProvider, SseRouteHandlerOptions } from './types.js'
 
-const logger = getLogger()
+const logger = apiBond.getLogger()
+const getBondedRealtimeBus = (): RealtimeBus | undefined =>
+  typeof apiBond.get === 'function' ? apiBond.get<RealtimeBus>('realtime:bus') : undefined
+const getBondedRealtimeProvider = (): Partial<SseRealtimeProvider> | undefined =>
+  typeof apiBond.get === 'function'
+    ? apiBond.get<Partial<SseRealtimeProvider>>('realtime')
+    : undefined
 const MAX_BODY_BYTES = 1_048_576
 const MAX_STREAM_BUFFER_BYTES = 1_048_576
 
@@ -134,6 +144,9 @@ interface ClientState {
 
   /** Protocol rooms (joined by name via the join protocol). */
   protocolRooms: Set<string>
+
+  /** Optional authenticated user ID associated with this connection. */
+  userId?: string
 }
 
 /**
@@ -154,7 +167,7 @@ function extractRoom(payload: unknown): string | undefined {
  * @param config - SSE provider configuration.
  * @returns A fully initialised `RealtimeProvider` backed by Server-Sent Events.
  */
-export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider {
+export function createProvider(config: SseRealtimeConfig = {}): SseRealtimeProvider {
   const {
     path = '/sse',
     keepAliveInterval = 30_000,
@@ -216,10 +229,20 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
   /** Connected clients indexed by clientId. */
   const clients = new Map<string, ClientState>()
 
+  /** Connected client IDs indexed by authenticated userId. */
+  const userClients = new Map<string, Set<string>>()
+
+  /** Unique identifier for this provider instance (prevents bus self-echo). */
+  const instanceId = randomUUID()
+
+  /** Set once close() has run — makes shutdown idempotent. */
+  let closed = false
+
   /** Registered event handlers. */
   const messageHandlers: MessageHandler[] = []
   const connectionHandlers: ConnectionHandler[] = []
   const disconnectionHandlers: DisconnectionHandler[] = []
+  const resumeHandlers: ResumeHandler[] = config.onResume ? [config.onResume] : []
 
   /** Registered join guards for the client-initiated join protocol. */
   const joinGuards: JoinGuard[] = []
@@ -229,6 +252,39 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
 
   /** Room ID counter. */
   let roomCounter = 0
+
+  /**
+   * Associates a connected client with an authenticated user ID.
+   *
+   * @param client - Connected client state.
+   * @param userId - Authenticated user ID.
+   */
+  function linkClientToUser(client: ClientState, userId: string): void {
+    if (client.userId === userId) return
+    if (client.userId) unlinkClientFromUser(client)
+    client.userId = userId
+    let set = userClients.get(userId)
+    if (!set) {
+      set = new Set()
+      userClients.set(userId, set)
+    }
+    set.add(client.clientId)
+  }
+
+  /**
+   * Removes a client from its associated user index, if any.
+   *
+   * @param client - Client state to unlink.
+   */
+  function unlinkClientFromUser(client: ClientState): void {
+    if (!client.userId) return
+    const set = userClients.get(client.userId)
+    if (set) {
+      set.delete(client.clientId)
+      if (set.size === 0) userClients.delete(client.userId)
+    }
+    client.userId = undefined
+  }
 
   /* ------------------------------------------------------------------ */
   /*  SSE helpers                                                        */
@@ -240,10 +296,21 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
    * @param res - Active HTTP response configured for streaming.
    * @param event - SSE event name written to the `event:` field.
    * @param data - Serializable payload written to the `data:` field.
+   * @param options - Optional delivery metadata such as SSE `id`.
    */
-  function writeSSE(res: ServerResponse, event: string, data: unknown): void {
+  function writeSSE(
+    res: ServerResponse,
+    event: string,
+    data: unknown,
+    options?: RealtimeSendOptions,
+  ): void {
     if (!event || /[\r\n]/.test(event)) throw new Error('Invalid SSE event name')
-    writeFrame(res, `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+    let prefix = ''
+    if (options?.id !== undefined) {
+      if (/[\r\n]/.test(options.id)) throw new Error('Invalid SSE event id')
+      prefix = `id: ${options.id}\n`
+    }
+    writeFrame(res, `${prefix}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
   }
 
   /**
@@ -554,6 +621,9 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
    * @param reason - Human-readable explanation for the disconnect.
    */
   function removeClient(clientId: string, reason: string): void {
+    const client = clients.get(clientId)
+    if (!client) return
+
     for (const [roomId, state] of rooms) {
       const idx = state.room.clients.indexOf(clientId)
       if (idx !== -1) {
@@ -567,13 +637,12 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
     }
 
     // Remove from all protocol rooms, announcing presence per room.
-    const client = clients.get(clientId)
-    if (client) {
-      for (const room of [...client.protocolRooms]) {
-        untrackProtocolMember(client, room)
-        sendProtocolPresence(room)
-      }
+    for (const room of [...client.protocolRooms]) {
+      untrackProtocolMember(client, room)
+      sendProtocolPresence(room)
     }
+
+    unlinkClientFromUser(client)
 
     const timer = keepAliveTimers.get(clientId)
     if (timer) {
@@ -588,6 +657,194 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
     }
   }
 
+  /**
+   * Joins a connected client into a server-authorized protocol room without
+   * running client-side join guards.
+   *
+   * @param client - Connected client state.
+   * @param room - Room name to join.
+   */
+  function joinServerAuthorizedRoom(client: ClientState, room: string): void {
+    if (!room || client.response.writableEnded) return
+    let members = protocolRooms.get(room)
+    if (!members) {
+      members = new Map()
+      protocolRooms.set(room, members)
+    }
+    const alreadyMember = members.has(client.clientId)
+    if (!alreadyMember) {
+      members.set(client.clientId, { clientId: client.clientId, joinedAt: new Date() })
+      client.protocolRooms.add(room)
+      sendProtocolPresence(room)
+    }
+  }
+
+  /**
+   * Resolves the authenticated user ID from `routeOptions.getUserId` or
+   * Express `res.locals.session?.userId ?? res.locals.user?.id`.
+   *
+   * @param req - Incoming HTTP request.
+   * @param res - Outgoing HTTP response.
+   * @param routeOptions - Optional route handler configuration.
+   * @returns Authenticated user ID if present.
+   */
+  async function resolveRouteUserId(
+    req: IncomingMessage,
+    res: ServerResponse,
+    routeOptions?: SseRouteHandlerOptions,
+  ): Promise<string | undefined> {
+    if (routeOptions?.getUserId) {
+      return await routeOptions.getUserId(req, res)
+    }
+    const locals = (
+      res as ServerResponse & {
+        locals?: { session?: { userId?: unknown }; user?: { id?: unknown } }
+      }
+    ).locals
+    const sessionUserId = locals?.session?.userId
+    if (typeof sessionUserId === 'string' && sessionUserId.length > 0) return sessionUserId
+    const directUserId = locals?.user?.id
+    if (typeof directUserId === 'string' && directUserId.length > 0) return directUserId
+    return undefined
+  }
+
+  /**
+   * Delivers a broadcast event to matching local subscribers.
+   *
+   * @param roomId - Target room ID or protocol room name.
+   * @param event - SSE event name.
+   * @param data - Event payload.
+   * @param options - Optional delivery metadata.
+   * @returns `true` if a local room existed, `false` otherwise.
+   */
+  function deliverBroadcastLocal(
+    roomId: string,
+    event: string,
+    data: unknown,
+    options?: RealtimeSendOptions,
+  ): boolean {
+    const state = rooms.get(roomId)
+    if (state) {
+      for (const clientId of state.room.clients) {
+        const client = clients.get(clientId)
+        if (client && !client.response.writableEnded) {
+          writeSSE(client.response, event, data, options)
+        }
+      }
+      return true
+    }
+
+    const members = protocolRooms.get(roomId)
+    if (members) {
+      for (const clientId of members.keys()) {
+        const client = clients.get(clientId)
+        if (client && !client.response.writableEnded) {
+          writeSSE(client.response, event, data, options)
+        }
+      }
+      return true
+    }
+
+    return false
+  }
+
+  /**
+   * Delivers an event to a single local client.
+   *
+   * @param clientId - Target client ID.
+   * @param event - SSE event name.
+   * @param data - Event payload.
+   * @param options - Optional delivery metadata.
+   * @returns `true` if the client is connected locally.
+   */
+  function deliverSendToLocal(
+    clientId: string,
+    event: string,
+    data: unknown,
+    options?: RealtimeSendOptions,
+  ): boolean {
+    const client = clients.get(clientId)
+    if (!client) return false
+    writeSSE(client.response, event, data, options)
+    return true
+  }
+
+  /**
+   * Force-disconnects a local client and tears down its SSE stream.
+   *
+   * @param clientId - Target client ID.
+   * @param reason - Disconnect reason passed to disconnection handlers.
+   */
+  function disconnectLocal(clientId: string, reason: string): void {
+    const client = clients.get(clientId)
+    if (!client) return
+    if (!client.response.writableEnded) {
+      client.response.end()
+    }
+    removeClient(clientId, reason)
+  }
+
+  /**
+   * Force-disconnects all local clients associated with `userId`.
+   *
+   * @param userId - Authenticated user ID.
+   * @param reason - Disconnect reason passed to disconnection handlers.
+   */
+  function disconnectUserLocal(userId: string, reason: string): void {
+    const ids = userClients.get(userId)
+    if (!ids) return
+    for (const clientId of [...ids]) {
+      disconnectLocal(clientId, reason)
+    }
+  }
+
+  /** Unsubscribe callback for active bus, if any. */
+  let busUnsubscribe: (() => void) | undefined
+  let subscribedBus: RealtimeBus | undefined
+
+  const handleBusMessage = (message: RealtimeBusMessage): void => {
+    if (closed || message.originId === instanceId) return
+    if (message.type === 'broadcast' && message.roomId && message.event) {
+      deliverBroadcastLocal(message.roomId, message.event, message.data, message.options)
+    } else if (message.type === 'sendTo' && message.clientId && message.event) {
+      deliverSendToLocal(message.clientId, message.event, message.data, message.options)
+    } else if (message.type === 'disconnect' && message.clientId) {
+      disconnectLocal(message.clientId, message.reason ?? 'disconnected by server')
+    } else if (message.type === 'disconnectUser' && message.userId) {
+      disconnectUserLocal(message.userId, message.reason ?? 'disconnected by server')
+    }
+  }
+
+  /**
+   * Resolves the active cross-instance bus (explicit `config.bus` or bonded
+   * `getRealtimeBus()`), ensuring this instance is subscribed to it once.
+   *
+   * @returns The active bus, or `undefined` when running single-instance.
+   */
+  const resolveActiveBus = (): RealtimeBus | undefined => {
+    const active = config.bus ?? getBondedRealtimeBus()
+    if (active && subscribedBus !== active && !closed) {
+      if (busUnsubscribe) {
+        busUnsubscribe()
+        busUnsubscribe = undefined
+      }
+      subscribedBus = active
+      Promise.resolve(active.subscribe(handleBusMessage))
+        .then((unsub) => {
+          if (typeof unsub === 'function') {
+            if (closed || subscribedBus !== active) unsub()
+            else busUnsubscribe = unsub
+          }
+        })
+        .catch((error: unknown) => {
+          logger.error('Realtime SSE bus subscription failed', { error })
+        })
+    }
+    return active
+  }
+
+  resolveActiveBus()
+
   /* ------------------------------------------------------------------ */
   /*  HTTP request handler                                               */
   /* ------------------------------------------------------------------ */
@@ -598,10 +855,15 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
    * @param req - Incoming HTTP request from Node's HTTP server.
    * @param res - HTTP response that may be converted into an event stream.
    */
-  function handleRequest(req: IncomingMessage, res: ServerResponse): void {
+  function handleRequest(
+    req: IncomingMessage,
+    res: ServerResponse,
+    routeOptions?: SseRouteHandlerOptions,
+    skipPathCheck = false,
+  ): void {
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)
 
-    if (url.pathname !== path) {
+    if (!skipPathCheck && url.pathname !== path) {
       // Attached to a shared server: another handler owns this path — do not
       // touch the response. Standalone: nothing else will ever respond, so
       // answer 404 instead of leaving the request hanging until the client
@@ -618,7 +880,7 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
       res.writeHead(204, {
         ...corsHeaders(),
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, Last-Event-ID',
       })
       res.end()
       return
@@ -626,67 +888,193 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
 
     /* ----- SSE stream ----- */
     if (req.method === 'GET') {
-      const clientId = randomUUID()
+      const openStream = (userId: string | undefined, serverRooms: string[]): void => {
+        if (res.writableEnded || res.destroyed) return
+        const clientId = randomUUID()
 
-      res.writeHead(200, {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
-        Connection: 'keep-alive',
-        'X-Accel-Buffering': 'no',
-        ...corsHeaders(),
-        ...customHeaders,
-      })
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-cache',
+          Connection: 'keep-alive',
+          'X-Accel-Buffering': 'no',
+          ...corsHeaders(),
+          ...customHeaders,
+        })
 
-      // Handshake auth: every query param except the room list, plus the
-      // Authorization header when present (EventSource can't set headers,
-      // but fetch-based SSE clients can).
-      const auth: Record<string, unknown> = {}
-      for (const [key, value] of url.searchParams) {
-        if (key !== 'room' && key !== 'rooms') auth[key] = value
-      }
-      if (typeof req.headers.authorization === 'string') {
-        auth.authorization = req.headers.authorization
-      }
+        // Handshake auth: every query param except the room list, plus the
+        // Authorization header when present (EventSource can't set headers,
+        // but fetch-based SSE clients can).
+        const auth: Record<string, unknown> = {}
+        for (const [key, value] of url.searchParams) {
+          if (key !== 'room' && key !== 'rooms' && key !== 'lastEventId') auth[key] = value
+        }
+        if (typeof req.headers.authorization === 'string') {
+          auth.authorization = req.headers.authorization
+        }
 
-      const client: ClientState = {
-        clientId,
-        response: res,
-        auth,
-        headers: req.headers as Record<string, string | string[] | undefined>,
-        protocolRooms: new Set(),
-      }
-      clients.set(clientId, client)
+        const headerLastEventId = req.headers['last-event-id']
+        const lastEventId =
+          (typeof headerLastEventId === 'string' && headerLastEventId.length > 0
+            ? headerLastEventId
+            : undefined) ??
+          url.searchParams.get('lastEventId') ??
+          undefined
 
-      // Send the client their ID
-      writeSSE(res, 'connected', { clientId })
+        const client: ClientState = {
+          clientId,
+          response: res,
+          auth,
+          headers: req.headers as Record<string, string | string[] | undefined>,
+          protocolRooms: new Set(),
+        }
+        clients.set(clientId, client)
+        if (userId) {
+          linkClientToUser(client, userId)
+        }
 
-      // Keep-alive heartbeat
-      const timer = setInterval(() => {
-        writeFrame(res, ': keepalive\n\n')
-      }, keepAliveInterval)
-      keepAliveTimers.set(clientId, timer)
+        // Send the client their ID
+        writeSSE(res, 'connected', { clientId })
 
-      for (const handler of connectionHandlers) {
-        handler(clientId, { remoteAddress: req.socket.remoteAddress })
-      }
+        // Keep-alive heartbeat
+        const timer = setInterval(() => {
+          writeFrame(res, ': keepalive\n\n')
+        }, keepAliveInterval)
+        keepAliveTimers.set(clientId, timer)
 
-      // Join-at-subscribe: process ?room=/?rooms= requests sequentially so
-      // per-room verdict events arrive in request order after `connected`.
-      const requestedRooms = parseRequestedRooms(url)
-      if (requestedRooms.length > 0) {
-        void (async () => {
-          for (const room of requestedRooms) {
-            await handleProtocolJoin(client, room)
+        const metadata: Record<string, unknown> = {
+          remoteAddress: req.socket.remoteAddress,
+          auth: client.auth,
+          headers: client.headers,
+        }
+        if (userId !== undefined) metadata.userId = userId
+        if (lastEventId !== undefined) metadata.lastEventId = lastEventId
+
+        const connectionPromises: Array<Promise<void>> = []
+        for (const handler of connectionHandlers) {
+          try {
+            const result = handler(clientId, metadata)
+            if (result && typeof (result as Promise<unknown>).then === 'function') {
+              connectionPromises.push(
+                Promise.resolve(result)
+                  .then((resolved) => {
+                    if (
+                      resolved &&
+                      typeof resolved === 'object' &&
+                      typeof resolved.userId === 'string' &&
+                      resolved.userId.length > 0
+                    ) {
+                      linkClientToUser(client, resolved.userId)
+                    }
+                  })
+                  .catch((error: unknown) => {
+                    logger.error('Realtime SSE connection handler failed', { error })
+                  }),
+              )
+            } else if (
+              result &&
+              typeof result === 'object' &&
+              'userId' in result &&
+              typeof result.userId === 'string' &&
+              result.userId.length > 0
+            ) {
+              linkClientToUser(client, result.userId)
+            }
+          } catch (error) {
+            logger.error('Realtime SSE connection handler failed', { error })
           }
-        })().catch((error: unknown) => {
-          // Defensive: subscribe-time joins must never crash the stream.
-          logger.error('Realtime SSE join-at-subscribe failed', { error })
+        }
+
+        for (const room of serverRooms) {
+          joinServerAuthorizedRoom(client, room)
+        }
+
+        // Replay missed events if client reconnected with Last-Event-ID / ?lastEventId=
+        if (lastEventId && resumeHandlers.length > 0) {
+          void (async () => {
+            if (connectionPromises.length > 0) await Promise.all(connectionPromises)
+            const resumeContext = {
+              clientId,
+              lastEventId,
+              userId: client.userId,
+              auth: client.auth,
+              headers: client.headers,
+              send: async (
+                event: string,
+                data: unknown,
+                options?: RealtimeSendOptions,
+              ): Promise<void> => {
+                if (!client.response.writableEnded && !client.response.destroyed) {
+                  writeSSE(client.response, event, data, options)
+                }
+              },
+            }
+            for (const handler of resumeHandlers) {
+              const returned = await handler(resumeContext)
+              if (returned && typeof returned === 'object') {
+                if (Symbol.asyncIterator in returned) {
+                  for await (const item of returned as AsyncIterable<RealtimeEvent>) {
+                    if (client.response.writableEnded || client.response.destroyed) break
+                    await resumeContext.send(
+                      item.event,
+                      item.data,
+                      item.id !== undefined ? { id: item.id } : undefined,
+                    )
+                  }
+                } else if (Symbol.iterator in returned) {
+                  for (const item of returned as Iterable<RealtimeEvent>) {
+                    if (client.response.writableEnded || client.response.destroyed) break
+                    await resumeContext.send(
+                      item.event,
+                      item.data,
+                      item.id !== undefined ? { id: item.id } : undefined,
+                    )
+                  }
+                }
+              }
+            }
+          })().catch((error: unknown) => {
+            logger.error('Realtime SSE resume handler failed', { error })
+          })
+        }
+
+        // Join-at-subscribe: process ?room=/?rooms= requests sequentially so
+        // per-room verdict events arrive in request order after `connected`.
+        const requestedRooms = parseRequestedRooms(url)
+        if (requestedRooms.length > 0) {
+          void (async () => {
+            for (const room of requestedRooms) {
+              await handleProtocolJoin(client, room)
+            }
+          })().catch((error: unknown) => {
+            // Defensive: subscribe-time joins must never crash the stream.
+            logger.error('Realtime SSE join-at-subscribe failed', { error })
+          })
+        }
+
+        req.on('close', () => {
+          removeClient(clientId, 'connection closed')
         })
       }
 
-      req.on('close', () => {
-        removeClient(clientId, 'connection closed')
-      })
+      if (routeOptions) {
+        void (async () => {
+          const userId = await resolveRouteUserId(req, res, routeOptions)
+          if (routeOptions.requireUser && !userId) {
+            respondJson(res, 401, { error: 'Unauthorized' })
+            return
+          }
+          const serverRooms =
+            typeof routeOptions.rooms === 'function'
+              ? await routeOptions.rooms(req, res, userId)
+              : (routeOptions.rooms ?? [])
+          openStream(userId, serverRooms)
+        })().catch((error: unknown) => {
+          logger.error('Realtime SSE route setup failed', { error })
+          respondJson(res, 500, { error: 'Internal error' })
+        })
+      } else {
+        openStream(undefined, [])
+      }
 
       return
     }
@@ -798,9 +1186,6 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
   let sharedDispatcher: ((req: IncomingMessage, res: ServerResponse) => void) | undefined
   let displacedListeners: Array<(req: IncomingMessage, res: ServerResponse) => void> = []
 
-  /** Set once close() has run — makes shutdown idempotent. */
-  let closed = false
-
   /**
    * Attaches the SSE routes to `server` (shared-port path), or — when no
    * `server` is given — creates and binds a standalone HTTP server on the
@@ -892,7 +1277,7 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
   /*  Provider implementation                                            */
   /* ------------------------------------------------------------------ */
 
-  const provider: RealtimeProvider = {
+  const provider: SseRealtimeProvider = {
     async createRoom(name: string, options: RoomOptions = {}): Promise<Room> {
       roomCounter += 1
       const id = `room_${String(roomCounter)}`
@@ -938,41 +1323,52 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
       }
     },
 
-    async broadcast(roomId: string, event: string, data: unknown): Promise<void> {
-      const state = rooms.get(roomId)
-      if (state) {
-        for (const clientId of state.room.clients) {
-          const client = clients.get(clientId)
-          if (client && !client.response.writableEnded) {
-            writeSSE(client.response, event, data)
-          }
-        }
+    async broadcast(
+      roomId: string,
+      event: string,
+      data: unknown,
+      options?: RealtimeSendOptions,
+    ): Promise<void> {
+      const delivered = deliverBroadcastLocal(roomId, event, data, options)
+      const activeBus = resolveActiveBus()
+      if (activeBus) {
+        await activeBus.publish({
+          type: 'broadcast',
+          roomId,
+          event,
+          data,
+          options,
+          originId: instanceId,
+        })
         return
       }
-
-      // Protocol rooms are keyed by NAME — broadcast(name, …) reaches
-      // protocol-joined subscribers.
-      const members = protocolRooms.get(roomId)
-      if (members) {
-        for (const clientId of members.keys()) {
-          const client = clients.get(clientId)
-          if (client && !client.response.writableEnded) {
-            writeSSE(client.response, event, data)
-          }
-        }
-        return
+      if (!delivered) {
+        throw new Error(`Room "${roomId}" does not exist`)
       }
-
-      throw new Error(`Room "${roomId}" does not exist`)
     },
 
-    async sendTo(clientId: string, event: string, data: unknown): Promise<void> {
-      const client = clients.get(clientId)
-      if (!client) {
+    async sendTo(
+      clientId: string,
+      event: string,
+      data: unknown,
+      options?: RealtimeSendOptions,
+    ): Promise<void> {
+      const delivered = deliverSendToLocal(clientId, event, data, options)
+      const activeBus = resolveActiveBus()
+      if (activeBus) {
+        await activeBus.publish({
+          type: 'sendTo',
+          clientId,
+          event,
+          data,
+          options,
+          originId: instanceId,
+        })
+        return
+      }
+      if (!delivered) {
         throw new Error(`Client "${clientId}" is not connected`)
       }
-
-      writeSSE(client.response, event, data)
     },
 
     onMessage(handler: MessageHandler): void {
@@ -989,6 +1385,65 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
 
     onJoinRequest(guard: JoinGuard): void {
       joinGuards.push(guard)
+    },
+
+    onResume(handler: ResumeHandler): void {
+      resumeHandlers.push(handler)
+    },
+
+    associateUser(clientId: string, userId: string): void {
+      const client = clients.get(clientId)
+      if (client) linkClientToUser(client, userId)
+    },
+
+    async disconnect(clientId: string, reason = 'disconnected by server'): Promise<void> {
+      disconnectLocal(clientId, reason)
+      const activeBus = resolveActiveBus()
+      if (activeBus) {
+        await activeBus.publish({
+          type: 'disconnect',
+          clientId,
+          reason,
+          originId: instanceId,
+        })
+      }
+    },
+
+    async disconnectUser(userId: string, reason = 'disconnected by server'): Promise<void> {
+      disconnectUserLocal(userId, reason)
+      const activeBus = resolveActiveBus()
+      if (activeBus) {
+        await activeBus.publish({
+          type: 'disconnectUser',
+          userId,
+          reason,
+          originId: instanceId,
+        })
+      }
+    },
+
+    handleHttpRequest(
+      req: IncomingMessage,
+      res: ServerResponse,
+      routeOptions?: SseRouteHandlerOptions,
+    ): void {
+      handleRequest(req, res, routeOptions, true)
+    },
+
+    createExpressHandler(
+      routeOptions?: SseRouteHandlerOptions,
+    ): (req: IncomingMessage, res: ServerResponse) => void {
+      return (req, res) => {
+        handleRequest(req, res, routeOptions ?? {}, true)
+      }
+    },
+
+    createSseHandler(
+      routeOptions?: SseRouteHandlerOptions,
+    ): (req: IncomingMessage, res: ServerResponse) => void {
+      return (req, res) => {
+        handleRequest(req, res, routeOptions ?? {}, true)
+      }
     },
 
     async getPresence(roomId: string): Promise<PresenceInfo[]> {
@@ -1026,6 +1481,14 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
       // pattern) must not reject with Node's ERR_SERVER_NOT_RUNNING.
       if (closed) return
       closed = true
+      if (busUnsubscribe) {
+        busUnsubscribe()
+        busUnsubscribe = undefined
+      }
+      if (subscribedBus?.close) {
+        await subscribedBus.close()
+      }
+      subscribedBus = undefined
       // Clear keep-alive timers
       for (const timer of keepAliveTimers.values()) {
         clearInterval(timer)
@@ -1042,10 +1505,12 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
       rooms.clear()
       protocolRooms.clear()
       clients.clear()
+      userClients.clear()
       messageHandlers.length = 0
       connectionHandlers.length = 0
       disconnectionHandlers.length = 0
       joinGuards.length = 0
+      resumeHandlers.length = 0
 
       // Detach from a shared server (given at construction OR attached later
       // via attachHttpServer) so a closed provider stops serving new SSE
@@ -1089,4 +1554,37 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
   }
 
   return provider
+}
+
+/**
+ * Returns an Express / Node HTTP route handler backed by either an explicit
+ * {@link SseRealtimeProvider} or the currently bonded realtime provider, so SSE
+ * endpoints can be mounted directly behind authentication middleware and read
+ * identity from `res.locals`.
+ *
+ * @param providerOrOptions - Either an {@link SseRealtimeProvider} or {@link SseRouteHandlerOptions} (using the bonded provider).
+ * @param routeOptions - Route configuration when the first argument is an explicit provider.
+ * @returns An Express-compatible `(req, res) => void` request handler.
+ */
+export function createSseHandler(
+  providerOrOptions?: SseRealtimeProvider | SseRouteHandlerOptions,
+  routeOptions?: SseRouteHandlerOptions,
+): (req: IncomingMessage, res: ServerResponse) => void {
+  const isProvider =
+    providerOrOptions !== undefined &&
+    typeof (providerOrOptions as Partial<SseRealtimeProvider>).handleHttpRequest === 'function'
+  const explicitProvider = isProvider ? (providerOrOptions as SseRealtimeProvider) : undefined
+  const opts = isProvider
+    ? (routeOptions ?? {})
+    : ((providerOrOptions as SseRouteHandlerOptions) ?? {})
+
+  return (req, res) => {
+    const active = explicitProvider ?? getBondedRealtimeProvider()
+    if (!active || typeof active.handleHttpRequest !== 'function') {
+      throw new Error(
+        'Bonded realtime provider is not an SSE provider with handleHttpRequest(). Bond @molecule/api-realtime-sse first.',
+      )
+    }
+    active.handleHttpRequest(req, res, opts)
+  }
 }

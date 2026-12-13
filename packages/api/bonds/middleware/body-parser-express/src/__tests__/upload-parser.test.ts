@@ -834,6 +834,58 @@ describe('busboy read directly', () => {
     })
     expect(await filled.json()).toEqual({ body: { name: 'Ada', count: 3 } })
   })
+
+  it('accepts dynamic RegExp field names (e.g. attachment-1, attachment-2) and urlencoded webhooks', async () => {
+    const { storage } = memoryStorage()
+    const { url } = await app(
+      { field: /^attachment-\d+$/, maxFiles: 5, required: false, acceptUrlencoded: true },
+      storage,
+      [],
+      (req, res) => {
+        const files = getParsedUploads<TestFile>(req, /^attachment-\d+$/)
+        res.json({
+          files: files.map((file) => ({
+            fieldname: file.fieldname,
+            size: file.size,
+            mimetype: file.mimetype,
+          })),
+          body: req.body,
+        })
+      },
+    )
+
+    // Multipart with dynamic field names
+    const mp = await fetch(url, {
+      method: 'POST',
+      body: form([
+        ['From', 'alice@example.com'],
+        ['attachment-1', png(8), 'one.png'],
+        ['attachment-2', png(12), 'two.png'],
+      ]),
+    })
+    expect(mp.status).toBe(200)
+    const mpJson = (await mp.json()) as {
+      body: Record<string, string>
+      files: Array<{ fieldname: string; size: number }>
+    }
+    expect(mpJson.body.From).toBe('alice@example.com')
+    expect(mpJson.files).toHaveLength(2)
+    expect(mpJson.files.map((f) => f.fieldname)).toEqual(['attachment-1', 'attachment-2'])
+
+    // URL-encoded body with no attachments passes cleanly when acceptUrlencoded + required: false
+    const formRes = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ From: 'bob@example.com', Subject: 'Plain webhook' }),
+    })
+    expect(formRes.status).toBe(200)
+    const formJson = (await formRes.json()) as {
+      body: Record<string, string>
+      files: unknown[]
+    }
+    expect(formJson.body).toEqual({ From: 'bob@example.com', Subject: 'Plain webhook' })
+    expect(formJson.files).toEqual([])
+  })
 })
 
 describe('acceptsType', () => {
