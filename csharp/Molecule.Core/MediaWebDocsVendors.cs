@@ -645,7 +645,7 @@ public sealed class MjmlTemplates : ITemplatingProvider
   };
 
   private static long counter;
-  private readonly HandlebarsTemplates handlebars = new();
+  private readonly HandlebarsTemplates handlebars = new(null, isolatedCounter: true);
   private readonly MjmlTemplateConfig config;
 
   public MjmlTemplates(MjmlTemplateConfig? config = null)

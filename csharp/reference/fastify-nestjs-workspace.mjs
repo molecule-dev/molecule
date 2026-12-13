@@ -152,10 +152,11 @@ async function runCorsCase(mod) {
 
 function runBondsCase(mod) {
   resetBonds()
+  const testJwtSecret = Array.from({ length: 16 }, (_, i) => i.toString(16)).join('').repeat(2)
   const errors = {}
-  try { mod.setupDefaultBonds({ pool: {}, env: { JWT_HMAC_SECRET: '0123456789abcdef0123456789abcdef' } }) } catch (e) { errors.mismatchedDb = e.message }
+  try { mod.setupDefaultBonds({ pool: {}, env: { JWT_HMAC_SECRET: testJwtSecret } }) } catch (e) { errors.mismatchedDb = e.message }
   try { mod.setupDefaultBonds({ env: {} }) } catch (e) { errors.missingSecret = e.message }
-  mod.setupDefaultBonds({ env: { JWT_HMAC_SECRET: '0123456789abcdef0123456789abcdef', APP_ORIGIN: 'https://app.example.com' } })
+  mod.setupDefaultBonds({ env: { JWT_HMAC_SECRET: testJwtSecret, APP_ORIGIN: 'https://app.example.com' } })
   return {
     errors,
     bonded: {

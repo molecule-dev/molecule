@@ -1800,7 +1800,7 @@ public static class SqlMigrations
         catch (Exception err) { await ReportFailure(analytics, SqlDialect.PostgreSql, "migrate", err); throw; }
       }
 
-      var had = await Scalar("SELECT to_regclass($1) AS t", $"\"{MigrationLedger}\"");
+      var had = await Scalar("SELECT to_regclass($1)::text AS t", $"\"{MigrationLedger}\"");
       var others = Convert.ToInt64(
         await Scalar("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'") ?? 0L,
         CultureInfo.InvariantCulture);

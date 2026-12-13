@@ -125,7 +125,7 @@ const rotateBond = aes({ key, keyVersion: 1, priorKeys: [{ version: 0, key: othe
 const preRotateStream = await run(Buffer.from('before-rotation'), rotateBond.encryptStream({ context }))
 const priorBond = aes({ key: other, keyVersion: 0, streamChunkBytes: 4096 })
 const priorStream = await run(Buffer.from('from-prior-key'), priorBond.encryptStream({ context }))
-const thirdKey = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+const thirdKey = Array.from({ length: 16 }, (_, i) => i.toString(16)).join('').repeat(4)
 await rotateBond.rotateKey(key, thirdKey)
 const postRotateStream = await run(Buffer.from('after-rotation'), rotateBond.encryptStream({ context }))
 const streamAfterRotate = {

@@ -113,10 +113,11 @@ if (input.mode === 'bonds-default-express') {
   }
 } else if (input.mode === 'bonds-default-hono') {
   const { setupDefaultBonds: setupHonoBonds } = await quietImport('@molecule/api-bonds-default-hono')
+  const testJwtSecret = Array.from({ length: 16 }, (_, i) => i.toString(16)).join('').repeat(2)
   resetBonds()
   const errors = {}
   try {
-    setupHonoBonds({ pool: {}, env: { JWT_HMAC_SECRET: '0123456789abcdef0123456789abcdef' } })
+    setupHonoBonds({ pool: {}, env: { JWT_HMAC_SECRET: testJwtSecret } })
   } catch (e) { errors.mismatchedDb = e.message }
   try {
     setupHonoBonds({ env: {} })
@@ -124,7 +125,7 @@ if (input.mode === 'bonds-default-express') {
 
   setupHonoBonds({
     env: {
-      JWT_HMAC_SECRET: '0123456789abcdef0123456789abcdef',
+      JWT_HMAC_SECRET: testJwtSecret,
       APP_ORIGIN: 'https://app.example.com',
     },
   })
@@ -196,8 +197,9 @@ if (input.mode === 'bonds-default-express') {
     await createHonoServer({ mount: () => {} })
   } catch (e) { missingBondsError = e.message }
 
+  const testJwtSecret = Array.from({ length: 16 }, (_, i) => i.toString(16)).join('').repeat(2)
   const devApp = await createHonoServer({
-    setup: () => setupHonoBonds({ env: { JWT_HMAC_SECRET: '0123456789abcdef0123456789abcdef' } }),
+    setup: () => setupHonoBonds({ env: { JWT_HMAC_SECRET: testJwtSecret } }),
     mount: (router) => {
       router.get('/ping', (_req, res) => res.json({ pong: true }))
     },
@@ -209,7 +211,7 @@ if (input.mode === 'bonds-default-express') {
   const pingJson = await pingRes.json()
 
   const prodApp = await createHonoServer({
-    setup: () => setupHonoBonds({ env: { JWT_HMAC_SECRET: '0123456789abcdef0123456789abcdef' } }),
+    setup: () => setupHonoBonds({ env: { JWT_HMAC_SECRET: testJwtSecret } }),
     mount: () => {},
     production: true,
   })

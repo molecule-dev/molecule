@@ -155,7 +155,7 @@ public class EncryptionTests
     }
     var preRotateStream = await Seal(rotateBond, "before-rotation");
     var priorStream = await Seal(new AesEncryption(other, 0, streamChunkBytes: 4096), "from-prior-key");
-    const string thirdKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    var thirdKey = string.Concat(Enumerable.Repeat("0123456789abcdef", 4));
     await rotateBond.RotateKey(key, thirdKey);
     var postRotateStream = await Seal(rotateBond, "after-rotation");
     Assert.Equal(ext["streamAfterRotate"]!["prior"]!.GetValue<string>(), Encoding.UTF8.GetString(await Open(rotateBond, priorStream)));

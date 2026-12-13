@@ -14,12 +14,16 @@ internal static class Published
     {
       ArgumentList = { Path.Combine(AppContext.BaseDirectory, "../../../../reference", script) },
       RedirectStandardInput = input != null,
-      RedirectStandardOutput = true
+      RedirectStandardOutput = true,
+      RedirectStandardError = true
     })!;
     if (input is not null) { await node.StandardInput.WriteAsync(input); node.StandardInput.Close(); }
-    var expected = await node.StandardOutput.ReadToEndAsync();
-    await node.WaitForExitAsync();
-    Assert.Equal(0, node.ExitCode);
+    var stdoutTask = node.StandardOutput.ReadToEndAsync();
+    var stderrTask = node.StandardError.ReadToEndAsync();
+    await Task.WhenAll(node.WaitForExitAsync(), stdoutTask, stderrTask);
+    var expected = await stdoutTask;
+    var stderr = await stderrTask;
+    Assert.True(node.ExitCode == 0, $"{script} exited {node.ExitCode}: {stderr}");
     return expected.Trim();
   }
 }

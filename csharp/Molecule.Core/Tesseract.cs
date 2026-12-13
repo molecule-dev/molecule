@@ -173,6 +173,7 @@ public sealed class Tesseract(TesseractOptions? options = null) : IOcr, IAsyncDi
       var imagePath = Path.Combine(workTemp.FullName, "input" + ext);
       await File.WriteAllBytesAsync(imagePath, data, token);
 
+      var outBase = Path.Combine(workTemp.FullName, "out");
       var start = new ProcessStartInfo(config.Binary)
       {
         UseShellExecute = false,
@@ -181,7 +182,7 @@ public sealed class Tesseract(TesseractOptions? options = null) : IOcr, IAsyncDi
       };
       start.Environment.Clear();
       start.Environment["OMP_THREAD_LIMIT"] = "1";
-      foreach (var arg in new[] { imagePath, "stdout", "--oem", "1", "-l", language, "-c", "tessedit_create_tsv=1" })
+      foreach (var arg in new[] { imagePath, outBase, "--oem", "1", "-l", language, "-c", "tessedit_create_txt=1", "-c", "tessedit_create_tsv=1", "-c", "page_separator=" })
         start.ArgumentList.Add(arg);
       if (tessdataDir is not null)
       {
@@ -191,11 +192,19 @@ public sealed class Tesseract(TesseractOptions? options = null) : IOcr, IAsyncDi
       using var process = Process.Start(start) ?? throw new InvalidOperationException("Tesseract is unavailable.");
       try
       {
-        var output = process.StandardOutput.ReadToEndAsync(token);
+        var stdout = process.StandardOutput.BaseStream.CopyToAsync(Stream.Null, token);
         var stderr = process.StandardError.BaseStream.CopyToAsync(Stream.Null, token);
-        await Task.WhenAll(process.WaitForExitAsync(token), stderr, output);
+        await Task.WhenAll(process.WaitForExitAsync(token), stderr, stdout);
         if (process.ExitCode != 0) throw new InvalidDataException("Tesseract recognition failed.");
-        return ParseTsv(await output);
+        var parsed = ParseTsv(await File.ReadAllTextAsync(outBase + ".tsv", Encoding.UTF8, token));
+        var txtPath = outBase + ".txt";
+        if (File.Exists(txtPath))
+        {
+          var text = (await File.ReadAllTextAsync(txtPath, Encoding.UTF8, token)).Replace("\r\n", "\n").TrimEnd('\f');
+          parsed["text"] = text;
+          parsed["pages"]![0]!["text"] = text;
+        }
+        return parsed;
       }
       finally { if (!process.HasExited) process.Kill(true); }
     }

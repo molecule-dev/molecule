@@ -1099,14 +1099,28 @@ public sealed class SqlPool : ISqlPool, IAsyncDisposable
     {
       bool inTx = false;
       bool autocommit = true;
+      bool readOnly = false;
       await using (var probe = connection.CreateCommand())
       {
-        probe.CommandText = "SELECT @@in_transaction, @@autocommit";
+        probe.CommandText = "SELECT @@autocommit, @@transaction_read_only";
         await using var probeReader = await probe.ExecuteReaderAsync();
         if (await probeReader.ReadAsync())
         {
-          inTx = Convert.ToInt64(probeReader.GetValue(0), CultureInfo.InvariantCulture) != 0;
-          autocommit = Convert.ToInt64(probeReader.GetValue(1), CultureInfo.InvariantCulture) != 0;
+          autocommit = Convert.ToInt64(probeReader.GetValue(0), CultureInfo.InvariantCulture) != 0;
+          readOnly = Convert.ToInt64(probeReader.GetValue(1), CultureInfo.InvariantCulture) != 0;
+        }
+      }
+      if (autocommit)
+      {
+        try
+        {
+          await using var txProbe = connection.CreateCommand();
+          txProbe.CommandText = readOnly ? "SET TRANSACTION READ ONLY" : "SET TRANSACTION READ WRITE";
+          await txProbe.ExecuteNonQueryAsync();
+        }
+        catch (MySqlException ex) when (ex.Number == 1568)
+        {
+          inTx = true;
         }
       }
       if (inTx || !autocommit)

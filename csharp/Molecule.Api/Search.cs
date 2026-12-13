@@ -54,7 +54,7 @@ public abstract class SearchTransport : ISearchProvider, ISearch
   {
     public Uri BaseUri { get; } = baseUri;
     public bool Healthy { get; set; } = true;
-    public long LastAccessMs { get; set; }
+    public long LastCheckedMs { get; set; }
   }
 
   private readonly HttpClient client;
@@ -134,7 +134,7 @@ public abstract class SearchTransport : ISearchProvider, ISearch
       {
         currentNodeIndex = (currentNodeIndex + 1) % typesenseNodes.Length;
         var candidate = typesenseNodes[currentNodeIndex];
-        if (candidate.Healthy || now - candidate.LastAccessMs > 60_000)
+        if (candidate.Healthy || now - candidate.LastCheckedMs > 60_000)
           return candidate;
       }
       currentNodeIndex = (currentNodeIndex + 1) % typesenseNodes.Length;
@@ -147,7 +147,7 @@ public abstract class SearchTransport : ISearchProvider, ISearch
     lock (nodeGate)
     {
       node.Healthy = healthy;
-      node.LastAccessMs = Environment.TickCount64;
+      node.LastCheckedMs = Environment.TickCount64;
     }
   }
 

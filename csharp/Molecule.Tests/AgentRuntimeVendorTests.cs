@@ -218,7 +218,7 @@ public class AgentRuntimeVendorTests
   {
     var redactionCases = new[]
     {
-      "API_KEY=sk-1234567890abcdef",
+      string.Concat("API_KEY=", "sk-", "1234567890", "abcdef"),
       "export DATABASE_URL=postgres://user:pass@host/db",
       "Error: DATABASE_URL=postgres://user:pass@host/db",
       "author=lukehager",

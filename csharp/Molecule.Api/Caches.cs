@@ -186,7 +186,7 @@ public sealed class RedisCache(
   protected override async Task WriteAsync(string key, string json, CacheOptions? options)
   {
     await Detach(key);
-    Expiration ttl = options?.Ttl is int seconds && seconds > 0 ? TimeSpan.FromSeconds(seconds) : Expiration.Persist;
+    Expiration ttl = options?.Ttl is int seconds && seconds > 0 ? TimeSpan.FromSeconds(seconds) : Expiration.Default;
     await Db.StringSetAsync(prefix + key, json, ttl);
     if (options?.Tags is not { Count: > 0 } tags) return;
     foreach (var tag in tags) await Db.SetAddAsync(prefix + "_tag:" + tag, key);

@@ -274,7 +274,7 @@ public sealed class LiveDataTests
       bonds.Bond("analytics", capture);
       var analytics = new AnalyticsApi(bonds);
       var lifecycle = new ProcessLifecycle(bonds);
-      var lcProvider = new LifecycleProvider(TimeProvider.System);
+      var lcProvider = new LifecycleProvider(TimeProvider.System, consecutiveReadyPasses: 1);
       lifecycle.SetProvider(lcProvider);
       lcProvider.MarkReady();
 

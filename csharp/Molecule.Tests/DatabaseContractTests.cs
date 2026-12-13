@@ -733,7 +733,7 @@ public class DatabaseContractTests
         config = new { host = pg.Host, port = pg.Port, user = pg.Username, password = pg.Password, database = pg.Database }
       })))!;
 
-    var schema = "pg_contract_" + Guid.NewGuid().ToString("N")[..12];
+    var schema = "contract_pg_" + Guid.NewGuid().ToString("N")[..12];
     var migDir = Path.Combine(Path.GetTempPath(), "mol-pg-mig-" + Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(migDir);
     await using var admin = new NpgsqlConnection(connection);

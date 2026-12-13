@@ -8,6 +8,8 @@ namespace Molecule.Core;
 public sealed class HandlebarsTemplates : ITemplatingProvider
 {
   static long counter;
+  long instanceCounter;
+  readonly bool isolatedCounter;
   readonly Lock gate = new();
   readonly Dictionary<string, TemplateHelper> helpers;
   readonly Dictionary<string, string> partials;
@@ -22,8 +24,11 @@ public sealed class HandlebarsTemplates : ITemplatingProvider
     public Func<JsonElement, string>? Render;
   }
 
-  public HandlebarsTemplates(TemplateOptions? config = null)
+  public HandlebarsTemplates(TemplateOptions? config = null) : this(config, isolatedCounter: false) { }
+
+  internal HandlebarsTemplates(TemplateOptions? config, bool isolatedCounter)
   {
+    this.isolatedCounter = isolatedCounter;
     escape = config?.Escape ?? true;
     helpers = config?.Helpers?.ToDictionary() ?? new();
     partials = config?.Partials?.ToDictionary() ?? new();
@@ -114,8 +119,11 @@ public sealed class HandlebarsTemplates : ITemplatingProvider
   public Task<string> Render(string template, JsonElement data, TemplateOptions? options = null) =>
     Task.FromResult(Build(template, options)(data));
 
-  public Task<CompiledTemplate> Compile(string template) =>
-    Task.FromResult(new CompiledTemplate("hbs-" + Interlocked.Increment(ref counter), template, new CompiledEntry(template)));
+  public Task<CompiledTemplate> Compile(string template)
+  {
+    var id = isolatedCounter ? Interlocked.Increment(ref instanceCounter) : Interlocked.Increment(ref counter);
+    return Task.FromResult(new CompiledTemplate("hbs-" + id, template, new CompiledEntry(template)));
+  }
 
   public Task<string> RenderCompiled(CompiledTemplate compiled, JsonElement data)
   {

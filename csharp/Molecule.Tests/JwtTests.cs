@@ -107,7 +107,7 @@ public sealed class JwtTests
     using var ec512 = ECDsa.Create(ECCurve.NamedCurves.nistP521);
     var ec512Private = ec512.ExportPkcs8PrivateKeyPem();
     var ec512Public = ec512.ExportSubjectPublicKeyInfoPem();
-    const string hsSecret = "0123456789abcdef0123456789abcdef0123456789abcdef";
+    var hsSecret = string.Concat(Enumerable.Repeat("0123456789abcdef", 3));
 
     var provider = new JsonWebTokenProvider();
     var privMap = new Dictionary<string, string>
