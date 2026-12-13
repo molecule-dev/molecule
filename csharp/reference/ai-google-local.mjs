@@ -5,7 +5,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { bond, unbond } from '@molecule/api-bond'
 
-for (const key of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) {
+for (const key of [
+  'HTTP_PROXY',
+  'HTTPS_PROXY',
+  'ALL_PROXY',
+  'http_proxy',
+  'https_proxy',
+  'all_proxy',
+]) {
   delete process.env[key]
 }
 
@@ -40,7 +47,10 @@ function startServer(handler) {
     })
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address()
-      resolve({ url: `http://127.0.0.1:${addr.port}`, close: () => new Promise((r) => server.close(r)) })
+      resolve({
+        url: `http://127.0.0.1:${addr.port}`,
+        close: () => new Promise((r) => server.close(r)),
+      })
     })
   })
 }
@@ -105,7 +115,10 @@ if (input.mode === 'google') {
                   { text: 'Thinking step', thought: true },
                   { toolCall: { toolType: 'GOOGLE_SEARCH_WEB', args: { queries: ['q1', 'q2'] } } },
                   { text: 'Final answer' },
-                  { functionCall: { name: 'lookup', args: { q: 'abc' } }, thoughtSignature: 'sigOK==' },
+                  {
+                    functionCall: { name: 'lookup', args: { q: 'abc' } },
+                    thoughtSignature: 'sigOK==',
+                  },
                 ],
               },
               groundingMetadata: { webSearchQueries: ['q1', 'q2', 'q3'] },
@@ -159,7 +172,10 @@ if (input.mode === 'google') {
     }
 
     if (u.pathname.includes('err-400-ctx:generateContent')) {
-      return { status: 400, body: { error: { message: 'The input token count exceeds the maximum allowed.' } } }
+      return {
+        status: 400,
+        body: { error: { message: 'The input token count exceeds the maximum allowed.' } },
+      }
     }
     if (u.pathname.includes('err-400-bad:generateContent')) {
       return { status: 400, body: { error: { message: 'Invalid tool declaration schema.' } } }
@@ -178,7 +194,9 @@ if (input.mode === 'google') {
     if (u.pathname.includes('err-stream:streamGenerateContent')) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' })
       res.write('data: {"candidates":[{"content":{"parts":[{"text":"Part"}]}}]}\n\n')
-      res.write('data: {"error":{"status":"UNAVAILABLE","code":503,"message":"overloaded mid-stream"}}\n\n')
+      res.write(
+        'data: {"error":{"status":"UNAVAILABLE","code":503,"message":"overloaded mid-stream"}}\n\n',
+      )
       res.end()
       return null
     }
@@ -191,105 +209,141 @@ if (input.mode === 'google') {
     const ai = googleAi.createProvider({
       apiKey: 'g-test-key',
       baseUrl: srv.url,
-      onRateLimit: (ev) => rateLimits.push({
-        provider: ev.provider,
-        model: ev.model,
-        status: ev.status,
-        attempt: ev.attempt,
-        willRetry: ev.willRetry,
-        retryAfterSeconds: ev.retryAfterSeconds ?? null,
-        upstreamError: ev.upstreamError ?? null,
-      }),
+      onRateLimit: (ev) =>
+        rateLimits.push({
+          provider: ev.provider,
+          model: ev.model,
+          status: ev.status,
+          attempt: ev.attempt,
+          willRetry: ev.willRetry,
+          retryAfterSeconds: ev.retryAfterSeconds ?? null,
+          upstreamError: ev.upstreamError ?? null,
+        }),
     })
 
-    const nonStreamEvents = await collect(ai.chat({
-      model: 'gemini-3-pro',
-      system: 'Sys top',
-      messages: [
-        { role: 'system', content: 'Sys inline' },
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: 'Hi' },
-            { type: 'image', mediaType: 'image/png', data: 'AQID' },
-          ],
-        },
-        {
-          role: 'assistant',
-          content: [
-            { type: 'tool_use', id: 'tu_1', name: 'lookup', input: { q: 'x' }, signature: 'validSig==' },
-            { type: 'tool_use', id: 'tu_2', name: 'foreign', input: { a: 1 }, signature: 'invalid sig!' },
-          ],
-        },
-        {
-          role: 'user',
-          content: [
-            { type: 'tool_result', tool_use_id: 'tu_1', content: 'ok' },
-            { type: 'tool_result', tool_use_id: 'tu_2', content: { ok: true } },
-          ],
-        },
-      ],
-      tools: [{ name: 'lookup', description: 'Lookup', parameters: { type: 'object' } }],
-      serverTools: [{ type: 'google_search' }],
-      toolChoice: { type: 'tool', name: 'lookup' },
-      thinking: { effort: 'high' },
-      temperature: 0.2,
-      maxTokens: 1024,
-      extraBody: { safetySettings: [{ category: 'HARM' }], generationConfig: { topP: 0.9 } },
-      stream: false,
-    }))
+    const nonStreamEvents = await collect(
+      ai.chat({
+        model: 'gemini-3-pro',
+        system: 'Sys top',
+        messages: [
+          { role: 'system', content: 'Sys inline' },
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: 'Hi' },
+              { type: 'image', mediaType: 'image/png', data: 'AQID' },
+            ],
+          },
+          {
+            role: 'assistant',
+            content: [
+              {
+                type: 'tool_use',
+                id: 'tu_1',
+                name: 'lookup',
+                input: { q: 'x' },
+                signature: 'validSig==',
+              },
+              {
+                type: 'tool_use',
+                id: 'tu_2',
+                name: 'foreign',
+                input: { a: 1 },
+                signature: 'invalid sig!',
+              },
+            ],
+          },
+          {
+            role: 'user',
+            content: [
+              { type: 'tool_result', tool_use_id: 'tu_1', content: 'ok' },
+              { type: 'tool_result', tool_use_id: 'tu_2', content: { ok: true } },
+            ],
+          },
+        ],
+        tools: [{ name: 'lookup', description: 'Lookup', parameters: { type: 'object' } }],
+        serverTools: [{ type: 'google_search' }],
+        toolChoice: { type: 'tool', name: 'lookup' },
+        thinking: { effort: 'high' },
+        temperature: 0.2,
+        maxTokens: 1024,
+        extraBody: { safetySettings: [{ category: 'HARM' }], generationConfig: { topP: 0.9 } },
+        stream: false,
+      }),
+    )
     const reqNonStream = recorded[recorded.length - 1]
 
-    await collect(ai.chat({
-      model: 'gemini-2.0-flash',
-      messages: [{ role: 'user', content: 'hi' }],
-      thinking: { budgetTokens: 2048 },
-      stream: false,
-    }))
+    await collect(
+      ai.chat({
+        model: 'gemini-2.0-flash',
+        messages: [{ role: 'user', content: 'hi' }],
+        thinking: { budgetTokens: 2048 },
+        stream: false,
+      }),
+    )
     const reqOldModel = recorded[recorded.length - 1]
 
-    const streamEvents = (await collect(ai.chat({
-      model: 'gemini-3-pro',
-      messages: [{ role: 'user', content: 'stream' }],
-      requestId: 'req-goog-1',
-      stream: true,
-    }))).filter((e) => e.type !== 'keep_alive')
+    const streamEvents = (
+      await collect(
+        ai.chat({
+          model: 'gemini-3-pro',
+          messages: [{ role: 'user', content: 'stream' }],
+          requestId: 'req-goog-1',
+          stream: true,
+        }),
+      )
+    ).filter((e) => e.type !== 'keep_alive')
 
-    const retryEvents = await collect(ai.chat({
-      model: 'rate-limit-model',
-      messages: [{ role: 'user', content: 'retry' }],
-      stream: false,
-    }))
+    const retryEvents = await collect(
+      ai.chat({
+        model: 'rate-limit-model',
+        messages: [{ role: 'user', content: 'retry' }],
+        stream: false,
+      }),
+    )
 
-    const err400Ctx = await collect(ai.chat({ model: 'err-400-ctx', messages: [{ role: 'user', content: 'x' }], stream: false }))
-    const err400Bad = await collect(ai.chat({ model: 'err-400-bad', messages: [{ role: 'user', content: 'x' }], stream: false }))
-    const err401 = await collect(ai.chat({ model: 'err-401', messages: [{ role: 'user', content: 'x' }], stream: false }))
-    const err503 = await collect(ai.chat({ model: 'err-503', messages: [{ role: 'user', content: 'x' }], stream: false }))
-    const errMidStream = (await collect(ai.chat({ model: 'err-stream', messages: [{ role: 'user', content: 'x' }], stream: true })))
-      .filter((e) => e.type !== 'keep_alive')
+    const err400Ctx = await collect(
+      ai.chat({ model: 'err-400-ctx', messages: [{ role: 'user', content: 'x' }], stream: false }),
+    )
+    const err400Bad = await collect(
+      ai.chat({ model: 'err-400-bad', messages: [{ role: 'user', content: 'x' }], stream: false }),
+    )
+    const err401 = await collect(
+      ai.chat({ model: 'err-401', messages: [{ role: 'user', content: 'x' }], stream: false }),
+    )
+    const err503 = await collect(
+      ai.chat({ model: 'err-503', messages: [{ role: 'user', content: 'x' }], stream: false }),
+    )
+    const errMidStream = (
+      await collect(
+        ai.chat({ model: 'err-stream', messages: [{ role: 'user', content: 'x' }], stream: true }),
+      )
+    ).filter((e) => e.type !== 'keep_alive')
 
     // Normalize endpoint in streaming done event so C# compares against its own server URL
     for (const ev of streamEvents) {
       if (ev.provider?.endpoint) ev.provider.endpoint = '<BASE_URL>'
     }
 
-    console.log(JSON.stringify({
-      name: ai.name,
-      missingKeyErr,
-      reqNonStream,
-      reqOldModelHasThinking: Boolean(reqOldModel.body?.generationConfig?.thinkingConfig),
-      nonStreamEvents,
-      streamEvents,
-      retryEvents,
-      rateLimitCount: rateLimitCalls,
-      overloadedCalls,
-      rateLimitsFirst: rateLimits[0] ?? null,
-      err400Ctx,
-      err400Bad,
-      err401,
-      err503,
-      errMidStream,
-    }))
+    console.log(
+      JSON.stringify({
+        name: ai.name,
+        missingKeyErr,
+        reqNonStream,
+        reqOldModelHasThinking: Boolean(reqOldModel.body?.generationConfig?.thinkingConfig),
+        nonStreamEvents,
+        streamEvents,
+        retryEvents,
+        rateLimitCount: rateLimitCalls,
+        overloadedCalls,
+        rateLimitsFirst: rateLimits[0] ?? null,
+        err400Ctx,
+        err400Bad,
+        err401,
+        err503,
+        errMidStream,
+      }),
+    )
   } finally {
     await srv.close()
   }
@@ -326,7 +380,11 @@ if (input.mode === 'google') {
                 reasoning_content: 'deliberating',
                 content: 'Answer text',
                 tool_calls: [
-                  { id: 'tc_1', type: 'function', function: { name: 'calc', arguments: '{"x":7}' } },
+                  {
+                    id: 'tc_1',
+                    type: 'function',
+                    function: { name: 'calc', arguments: '{"x":7}' },
+                  },
                 ],
               },
             },
@@ -356,7 +414,11 @@ if (input.mode === 'google') {
     if (m === 'retry-model') {
       retryHits++
       if (retryHits === 1) {
-        return { status: 429, headers: { 'Retry-After': '0' }, body: { error: { message: 'busy' } } }
+        return {
+          status: 429,
+          headers: { 'Retry-After': '0' },
+          body: { error: { message: 'busy' } },
+        }
       }
       return {
         body: {
@@ -368,7 +430,8 @@ if (input.mode === 'google') {
       }
     }
     if (m === 'err-404') return { status: 404, body: { error: { message: 'model not found' } } }
-    if (m === 'err-400-ctx') return { status: 400, body: { error: { message: 'maximum context length exceeded' } } }
+    if (m === 'err-400-ctx')
+      return { status: 400, body: { error: { message: 'maximum context length exceeded' } } }
     if (m === 'err-400-bad') return { status: 400, body: { error: { message: 'bad parameter' } } }
     if (m === 'err-401') return { status: 401, body: { error: { message: 'unauthorized' } } }
     if (m === 'err-502') return { status: 502, body: { error: { message: 'bad gateway' } } }
@@ -380,7 +443,9 @@ if (input.mode === 'google') {
     }
     if (m === 'err-mismatch') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' })
-      res.write('data: {"request_id":"someone-elses-req","choices":[{"delta":{"content":"leak"}}]}\n\n')
+      res.write(
+        'data: {"request_id":"someone-elses-req","choices":[{"delta":{"content":"leak"}}]}\n\n',
+      )
       res.end()
       return null
     }
@@ -391,76 +456,129 @@ if (input.mode === 'google') {
     const rateLimits = []
     const keyless = localAi.createProvider({
       baseUrl: srv.url,
-      onRateLimit: (ev) => rateLimits.push({
-        provider: ev.provider,
-        model: ev.model,
-        status: ev.status,
-        attempt: ev.attempt,
-        willRetry: ev.willRetry,
-        retryAfterSeconds: ev.retryAfterSeconds ?? null,
-      }),
+      onRateLimit: (ev) =>
+        rateLimits.push({
+          provider: ev.provider,
+          model: ev.model,
+          status: ev.status,
+          attempt: ev.attempt,
+          willRetry: ev.willRetry,
+          retryAfterSeconds: ev.retryAfterSeconds ?? null,
+        }),
     })
     const authed = localAi.createProvider({ baseUrl: srv.url, apiKey: 'loc-secret' })
 
-    const nonStreamEvents = await collect(keyless.chat({
-      model: 'non-stream-model',
-      system: 'Be concise',
-      messages: [
-        { role: 'user', content: [{ type: 'text', text: 'Look' }, { type: 'image', mediaType: 'image/png', data: 'AQID' }, { type: 'document', mediaType: 'application/pdf', data: 'AA==' }] },
-        { role: 'assistant', content: [{ type: 'tool_use', id: 'tc_0', name: 'calc', input: { x: 1 } }] },
-        { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tc_0', content: { sum: 2 } }] },
-      ],
-      stop: ['a', 'b', 'c', 'd', 'e'],
-      thinking: { effort: 'medium' },
-      tools: [{ name: 'calc', description: 'Calc', parameters: { type: 'object' } }],
-      toolChoice: 'required',
-      endUserId: 'eu-1',
-      requestId: 'req-loc-ns',
-      extraBody: {
-        seed: 7,
-        tools: 'poison',
-        tool_choice: 'poison',
-        stream_options: 'poison',
-        max_completion_tokens: 99,
-      },
-      stream: false,
-    }))
+    const nonStreamEvents = await collect(
+      keyless.chat({
+        model: 'non-stream-model',
+        system: 'Be concise',
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: 'Look' },
+              { type: 'image', mediaType: 'image/png', data: 'AQID' },
+              { type: 'document', mediaType: 'application/pdf', data: 'AA==' },
+            ],
+          },
+          {
+            role: 'assistant',
+            content: [{ type: 'tool_use', id: 'tc_0', name: 'calc', input: { x: 1 } }],
+          },
+          {
+            role: 'user',
+            content: [{ type: 'tool_result', tool_use_id: 'tc_0', content: { sum: 2 } }],
+          },
+        ],
+        stop: ['a', 'b', 'c', 'd', 'e'],
+        thinking: { effort: 'medium' },
+        tools: [{ name: 'calc', description: 'Calc', parameters: { type: 'object' } }],
+        toolChoice: 'required',
+        endUserId: 'eu-1',
+        requestId: 'req-loc-ns',
+        extraBody: {
+          seed: 7,
+          tools: 'poison',
+          tool_choice: 'poison',
+          stream_options: 'poison',
+          max_completion_tokens: 99,
+        },
+        stream: false,
+      }),
+    )
     const reqKeyless = recorded[recorded.length - 1]
 
-    await collect(authed.chat({
-      model: 'non-stream-model',
-      messages: [{ role: 'user', content: 'hi' }],
-      stream: false,
-    }))
+    await collect(
+      authed.chat({
+        model: 'non-stream-model',
+        messages: [{ role: 'user', content: 'hi' }],
+        stream: false,
+      }),
+    )
     const reqAuthedAuthHeader = recorded[recorded.length - 1].authorization
 
-    const streamEvents = (await collect(keyless.chat({
-      model: 'stream-model',
-      messages: [{ role: 'user', content: 'stream' }],
-      requestId: 'req-loc-1',
-      stream: true,
-    }))).filter((e) => e.type !== 'keep_alive')
+    const streamEvents = (
+      await collect(
+        keyless.chat({
+          model: 'stream-model',
+          messages: [{ role: 'user', content: 'stream' }],
+          requestId: 'req-loc-1',
+          stream: true,
+        }),
+      )
+    ).filter((e) => e.type !== 'keep_alive')
 
-    const retryEvents = await collect(keyless.chat({
-      model: 'retry-model',
-      messages: [{ role: 'user', content: 'retry' }],
-      requestId: 'req-loc-retry',
-      stream: false,
-    }))
+    const retryEvents = await collect(
+      keyless.chat({
+        model: 'retry-model',
+        messages: [{ role: 'user', content: 'retry' }],
+        requestId: 'req-loc-retry',
+        stream: false,
+      }),
+    )
 
-    const err404 = await collect(keyless.chat({ model: 'err-404', messages: [{ role: 'user', content: 'x' }], stream: false }))
-    const err400Ctx = await collect(keyless.chat({ model: 'err-400-ctx', messages: [{ role: 'user', content: 'x' }], stream: false }))
-    const err400Bad = await collect(keyless.chat({ model: 'err-400-bad', messages: [{ role: 'user', content: 'x' }], stream: false }))
-    const err401 = await collect(keyless.chat({ model: 'err-401', messages: [{ role: 'user', content: 'x' }], stream: false }))
-    const err502 = await collect(keyless.chat({ model: 'err-502', messages: [{ role: 'user', content: 'x' }], stream: false }))
-    const errStream = (await collect(keyless.chat({ model: 'err-stream', messages: [{ role: 'user', content: 'x' }], stream: true })))
-      .filter((e) => e.type !== 'keep_alive')
-    const errMismatch = (await collect(keyless.chat({
-      model: 'err-mismatch',
-      messages: [{ role: 'user', content: 'x' }],
-      requestId: 'req-ours',
-      stream: true,
-    }))).filter((e) => e.type !== 'keep_alive')
+    const err404 = await collect(
+      keyless.chat({ model: 'err-404', messages: [{ role: 'user', content: 'x' }], stream: false }),
+    )
+    const err400Ctx = await collect(
+      keyless.chat({
+        model: 'err-400-ctx',
+        messages: [{ role: 'user', content: 'x' }],
+        stream: false,
+      }),
+    )
+    const err400Bad = await collect(
+      keyless.chat({
+        model: 'err-400-bad',
+        messages: [{ role: 'user', content: 'x' }],
+        stream: false,
+      }),
+    )
+    const err401 = await collect(
+      keyless.chat({ model: 'err-401', messages: [{ role: 'user', content: 'x' }], stream: false }),
+    )
+    const err502 = await collect(
+      keyless.chat({ model: 'err-502', messages: [{ role: 'user', content: 'x' }], stream: false }),
+    )
+    const errStream = (
+      await collect(
+        keyless.chat({
+          model: 'err-stream',
+          messages: [{ role: 'user', content: 'x' }],
+          stream: true,
+        }),
+      )
+    ).filter((e) => e.type !== 'keep_alive')
+    const errMismatch = (
+      await collect(
+        keyless.chat({
+          model: 'err-mismatch',
+          messages: [{ role: 'user', content: 'x' }],
+          requestId: 'req-ours',
+          stream: true,
+        }),
+      )
+    ).filter((e) => e.type !== 'keep_alive')
 
     for (const list of [nonStreamEvents, streamEvents, retryEvents]) {
       for (const ev of list) {
@@ -468,23 +586,25 @@ if (input.mode === 'google') {
       }
     }
 
-    console.log(JSON.stringify({
-      name: keyless.name,
-      reqKeyless,
-      reqAuthedAuthHeader,
-      nonStreamEvents,
-      streamEvents,
-      retryEvents,
-      retryHits,
-      rateLimits,
-      err404,
-      err400Ctx,
-      err400Bad,
-      err401,
-      err502,
-      errStream,
-      errMismatch,
-    }))
+    console.log(
+      JSON.stringify({
+        name: keyless.name,
+        reqKeyless,
+        reqAuthedAuthHeader,
+        nonStreamEvents,
+        streamEvents,
+        retryEvents,
+        retryHits,
+        rateLimits,
+        err404,
+        err400Ctx,
+        err400Bad,
+        err401,
+        err502,
+        errStream,
+        errMismatch,
+      }),
+    )
   } finally {
     await srv.close()
   }
@@ -493,10 +613,14 @@ if (input.mode === 'google') {
   const { provider: agents, AgentRunError } = await import('@molecule/api-ai-agents-llm')
 
   const valNeither = await captureError(() => agents.run({}))
-  const valBoth = await captureError(() => agents.run({ task: 'a', messages: [{ role: 'user', content: 'b' }] }))
+  const valBoth = await captureError(() =>
+    agents.run({ task: 'a', messages: [{ role: 'user', content: 'b' }] }),
+  )
   const valBadMaxChars = await captureError(() => agents.run({ task: 'a', maxToolResultChars: 0 }))
   const valBadMaxSteps = await captureError(() => agents.run({ task: 'a', maxSteps: Infinity }))
-  const valMissingNamed = await captureError(() => agents.run({ task: 'a', provider: 'no-such-ai' }))
+  const valMissingNamed = await captureError(() =>
+    agents.run({ task: 'a', provider: 'no-such-ai' }),
+  )
 
   // Multi-step tool loop with truncation (surrogate pair boundary), unknown tool, throwing tool, thinking retention
   let turnNum = 0
@@ -512,7 +636,10 @@ if (input.mode === 'google') {
         yield { type: 'tool_use', id: 'c2', name: 'boom', input: {} }
         yield { type: 'tool_use', id: 'c3', name: 'ghost', input: {} }
         yield { type: 'tool_use', id: 'c4', name: 'big', input: {} }
-        yield { type: 'done', usage: { inputTokens: 10, outputTokens: 5, cacheCreationInputTokens: 4 } }
+        yield {
+          type: 'done',
+          usage: { inputTokens: 10, outputTokens: 5, cacheCreationInputTokens: 4 },
+        }
       } else {
         turn2Messages = structuredClone(opts.messages)
         yield { type: 'text', content: 'Done: 5' }
@@ -522,9 +649,26 @@ if (input.mode === 'google') {
   })
 
   const tools = [
-    { name: 'add', description: 'Add', parameters: { type: 'object' }, execute: async ({ a, b }) => a + b },
-    { name: 'boom', description: 'Fail', parameters: { type: 'object' }, execute: async () => { throw new Error('kaboom') } },
-    { name: 'big', description: 'Big', parameters: { type: 'object' }, execute: async () => 'abcd\ud83d\ude00efgh' },
+    {
+      name: 'add',
+      description: 'Add',
+      parameters: { type: 'object' },
+      execute: async ({ a, b }) => a + b,
+    },
+    {
+      name: 'boom',
+      description: 'Fail',
+      parameters: { type: 'object' },
+      execute: async () => {
+        throw new Error('kaboom')
+      },
+    },
+    {
+      name: 'big',
+      description: 'Big',
+      parameters: { type: 'object' },
+      execute: async () => 'abcd\ud83d\ude00efgh',
+    },
   ]
   const loopResult = await agents.run({
     task: 'compute',
@@ -628,14 +772,16 @@ if (input.mode === 'google') {
 
   unbond('ai')
 
-  console.log(JSON.stringify({
-    name: agents.name,
-    validation: { valNeither, valBoth, valBadMaxChars, valBadMaxSteps, valMissingNamed },
-    loop: { loopResult, turn2Messages },
-    midRunErr,
-    budgetNote,
-    synthesis: { synOk, synTurnTools, synToolErr, synReasoningOnlyErr, synEmptyErr },
-  }))
+  console.log(
+    JSON.stringify({
+      name: agents.name,
+      validation: { valNeither, valBoth, valBadMaxChars, valBadMaxSteps, valMissingNamed },
+      loop: { loopResult, turn2Messages },
+      midRunErr,
+      budgetNote,
+      synthesis: { synOk, synTurnTools, synToolErr, synReasoningOnlyErr, synEmptyErr },
+    }),
+  )
 } else if (input.mode === 'teleocr') {
   const teleocr = await import('@molecule/api-ocr-teleocr')
 
@@ -650,7 +796,10 @@ if (input.mode === 'google') {
     },
   }
   const p = teleocr.createProvider({ ai: mockAi })
-  const ocrResult = await p.recognize({ data: new Uint8Array([1, 2, 3, 4]), mimeType: 'image/png' }, { language: 'fr' })
+  const ocrResult = await p.recognize(
+    { data: new Uint8Array([1, 2, 3, 4]), mimeType: 'image/png' },
+    { language: 'fr' },
+  )
 
   const truncProvider = teleocr.createProvider({
     ai: {
@@ -662,7 +811,9 @@ if (input.mode === 'google') {
     },
     maxOutputTokens: 10,
   })
-  const truncErr = await captureError(() => truncProvider.recognize({ data: new Uint8Array([9]), mimeType: 'image/jpeg' }))
+  const truncErr = await captureError(() =>
+    truncProvider.recognize({ data: new Uint8Array([9]), mimeType: 'image/jpeg' }),
+  )
 
   const errProvider = teleocr.createProvider({
     ai: {
@@ -672,49 +823,91 @@ if (input.mode === 'google') {
       },
     },
   })
-  const modelErr = await captureError(() => errProvider.recognize({ data: new Uint8Array([9]), mimeType: 'image/png' }))
+  const modelErr = await captureError(() =>
+    errProvider.recognize({ data: new Uint8Array([9]), mimeType: 'image/png' }),
+  )
 
-  console.log(JSON.stringify({
-    constants: {
-      name: p.name,
-      defaultModel: teleocr.DEFAULT_TELEOCR_MODEL,
-      defaultMaxTokens: teleocr.DEFAULT_TELEOCR_MAX_OUTPUT_TOKENS,
-      systemPrompt: teleocr.TELEOCR_SYSTEM_PROMPT,
-      prompts: teleocr.TELEOCR_PROMPTS,
-      layoutImageSize: teleocr.TELEOCR_LAYOUT_IMAGE_SIZE,
-      otslTokens: [...teleocr.OTSL_TOKENS],
-    },
-    otsl: {
-      simple: teleocr.convertOtslToHtml('<fcel>A<fcel>B<nl><fcel>1<fcel>2<nl>'),
-      spans: teleocr.convertOtslToHtml('<fcel>Header<lcel><nl><fcel>Left<fcel>R1<nl><ucel><fcel>R2<nl>'),
-      xcel: teleocr.convertOtslToHtml('<fcel>Big<lcel><fcel>C<nl><ucel><xcel><fcel>D<nl>'),
-      escaped: teleocr.convertOtslToHtml('<fcel>a < b & "c" \'d\'<nl>'),
-      passthrough: teleocr.convertOtslToHtml('<table><tr><td>ok</td></tr></table>'),
-      empty: teleocr.convertOtslToHtml(''),
-    },
-    formulas: {
-      brackets: teleocr.formatFormula('\\[E = mc^2\\]'),
-      bare: teleocr.formatFormula('x^2 + y^2'),
-      alreadyDouble: teleocr.formatFormula('$$already$$'),
-      alreadySingle: teleocr.formatFormula('$inline$'),
-    },
-    recognize: { capturedReq, ocrResult, truncErr, modelErr },
-  }))
+  console.log(
+    JSON.stringify({
+      constants: {
+        name: p.name,
+        defaultModel: teleocr.DEFAULT_TELEOCR_MODEL,
+        defaultMaxTokens: teleocr.DEFAULT_TELEOCR_MAX_OUTPUT_TOKENS,
+        systemPrompt: teleocr.TELEOCR_SYSTEM_PROMPT,
+        prompts: teleocr.TELEOCR_PROMPTS,
+        layoutImageSize: teleocr.TELEOCR_LAYOUT_IMAGE_SIZE,
+        otslTokens: [...teleocr.OTSL_TOKENS],
+      },
+      otsl: {
+        simple: teleocr.convertOtslToHtml('<fcel>A<fcel>B<nl><fcel>1<fcel>2<nl>'),
+        spans: teleocr.convertOtslToHtml(
+          '<fcel>Header<lcel><nl><fcel>Left<fcel>R1<nl><ucel><fcel>R2<nl>',
+        ),
+        xcel: teleocr.convertOtslToHtml('<fcel>Big<lcel><fcel>C<nl><ucel><xcel><fcel>D<nl>'),
+        escaped: teleocr.convertOtslToHtml('<fcel>a < b & "c" \'d\'<nl>'),
+        passthrough: teleocr.convertOtslToHtml('<table><tr><td>ok</td></tr></table>'),
+        empty: teleocr.convertOtslToHtml(''),
+      },
+      formulas: {
+        brackets: teleocr.formatFormula('\\[E = mc^2\\]'),
+        bare: teleocr.formatFormula('x^2 + y^2'),
+        alreadyDouble: teleocr.formatFormula('$$already$$'),
+        alreadySingle: teleocr.formatFormula('$inline$'),
+      },
+      recognize: { capturedReq, ocrResult, truncErr, modelErr },
+    }),
+  )
 } else if (input.mode === 'madlad') {
   const madlad = await import('@molecule/api-ai-translation-madlad')
 
-  const knownSet = new Set(['ms_Arab', 'de', 'zh', 'zh_Hant', 'no', 'pt', 'es', 'he', 'id', 'fil', 'kk'])
-  const codes = ['de', 'DE', 'zh', 'zh-CN', 'zh-TW', 'zh_Hant', 'zh-hk-foo', 'nb', 'pt-BR', 'es-MX', 'iw', 'in', 'tl', 'ms_Arab']
-  const mappedCodes = Object.fromEntries(codes.map((c) => [c, madlad.toMadladLanguage(c, knownSet)]))
+  const knownSet = new Set([
+    'ms_Arab',
+    'de',
+    'zh',
+    'zh_Hant',
+    'no',
+    'pt',
+    'es',
+    'he',
+    'id',
+    'fil',
+    'kk',
+  ])
+  const codes = [
+    'de',
+    'DE',
+    'zh',
+    'zh-CN',
+    'zh-TW',
+    'zh_Hant',
+    'zh-hk-foo',
+    'nb',
+    'pt-BR',
+    'es-MX',
+    'iw',
+    'in',
+    'tl',
+    'ms_Arab',
+  ]
+  const mappedCodes = Object.fromEntries(
+    codes.map((c) => [c, madlad.toMadladLanguage(c, knownSet)]),
+  )
 
   const nameCodes = ['en', 'de', 'zh', 'zh_Hant', 'no', 'fil', 'kk', 'ms_Arab', 'bad!tag']
   const mappedNames = Object.fromEntries(nameCodes.map((c) => [c, madlad.languageName(c)]))
 
-  const splitSample = madlad.splitProtected('Hi {{name}}, {{count}} items!', ['{{name}}', '{{count}}'])
+  const splitSample = madlad.splitProtected('Hi {{name}}, {{count}} items!', [
+    '{{name}}',
+    '{{count}}',
+  ])
   const maskedForms = madlad.MARKER_FORMS.map((f) => ({
     name: f.name,
     masked: madlad.maskWith(splitSample.pieces, f),
-    intactOk: madlad.markersIntact(madlad.maskWith(splitSample.pieces, f), splitSample.originals.length, f),
+    intactOk: madlad.markersIntact(
+      madlad.maskWith(splitSample.pieces, f),
+      splitSample.originals.length,
+      f,
+    ),
     intactMissing: madlad.markersIntact('Hi [0]', splitSample.originals.length, f),
     unmasked: madlad.unmaskWith(madlad.maskWith(splitSample.pieces, f), splitSample.originals, f),
   }))
@@ -738,7 +931,8 @@ if (input.mode === 'google') {
         if (t.includes('PASS3')) return t.includes('⟦0⟧') ? `${target}:${t}` : `${target}:dropped`
         // Item 3: drops ALL markers -> piece fallback translates pieces individually
         if (t.includes('PIECE')) {
-          if (t.includes('[0]') || t.includes('<x0/>') || t.includes('⟦0⟧')) return `${target}:dropped`
+          if (t.includes('[0]') || t.includes('<x0/>') || t.includes('⟦0⟧'))
+            return `${target}:dropped`
           return `${target}:${t}`
         }
         return `${target}:${t}`
@@ -751,12 +945,7 @@ if (input.mode === 'google') {
   try {
     const provider = madlad.createProvider({ baseUrl: srv.url, apiKey: 'madlad-key', batchSize: 2 })
     const res = await provider.translate({
-      text: [
-        'PASS1 {{x}} ok',
-        'PASS2 {{x}} ok',
-        'PASS3 {{x}} ok',
-        'PIECE {{x}} tail',
-      ],
+      text: ['PASS1 {{x}} ok', 'PASS2 {{x}} ok', 'PASS3 {{x}} ok', 'PIECE {{x}} tail'],
       sourceLang: 'en',
       targetLang: 'zh-TW',
       protect: ['{{x}}'],
@@ -767,22 +956,27 @@ if (input.mode === 'google') {
     const languages = await provider.getSupportedLanguages()
     const usage = await provider.getUsage()
 
-    console.log(JSON.stringify({
-      name: provider.name,
-      mappedCodes,
-      mappedNames,
-      splitSample,
-      maskedForms,
-      isTranslatableAlpha: madlad.isTranslatable(' hello '),
-      isTranslatablePunct: madlad.isTranslatable(' — ! '),
-      assembled: madlad.assemblePieces(['Hello ', ' !'], ['Hallo', ' !'], ['{{name}}']),
-      authHeader,
-      translateCalls,
-      translateResult: res,
-      unsupportedErr,
-      languages,
-      usage: { characterCount: usage.characterCount, isInfinity: usage.characterLimit === Infinity },
-    }))
+    console.log(
+      JSON.stringify({
+        name: provider.name,
+        mappedCodes,
+        mappedNames,
+        splitSample,
+        maskedForms,
+        isTranslatableAlpha: madlad.isTranslatable(' hello '),
+        isTranslatablePunct: madlad.isTranslatable(' — ! '),
+        assembled: madlad.assemblePieces(['Hello ', ' !'], ['Hallo', ' !'], ['{{name}}']),
+        authHeader,
+        translateCalls,
+        translateResult: res,
+        unsupportedErr,
+        languages,
+        usage: {
+          characterCount: usage.characterCount,
+          isInfinity: usage.characterLimit === Infinity,
+        },
+      }),
+    )
   } finally {
     await srv.close()
   }
@@ -810,9 +1004,24 @@ if (input.mode === 'google') {
   const maskedTok = bergamot.maskTokens(protectText, ['{{name}}', '{{n}}'])
   const maskedHtmlPlain = bergamot.maskHtml('a < b & {{name}}', ['{{name}}'], false)
   const maskedHtmlMarkup = bergamot.maskHtml('<b>{{name}}</b>', ['{{name}}'], true)
-  const unmaskedEn = bergamot.unmaskHtml('Hallo<x id="0"></x>Welt', [{ text: '{{name}}', spaceBefore: true, spaceAfter: true }], 'Hello {{name}} World', false)
-  const unmaskedJa = bergamot.unmaskHtml('こんにちは<x id="0"></x>世界', [{ text: '{{name}}', spaceBefore: true, spaceAfter: true }], 'Hello {{name}} World', false)
-  const unmaskedMarkup = bergamot.unmaskHtml('<b><x id="0"></x></b>', [{ text: '{{name}}', spaceBefore: false, spaceAfter: false }], '<b>{{name}}</b>', true)
+  const unmaskedEn = bergamot.unmaskHtml(
+    'Hallo<x id="0"></x>Welt',
+    [{ text: '{{name}}', spaceBefore: true, spaceAfter: true }],
+    'Hello {{name}} World',
+    false,
+  )
+  const unmaskedJa = bergamot.unmaskHtml(
+    'こんにちは<x id="0"></x>世界',
+    [{ text: '{{name}}', spaceBefore: true, spaceAfter: true }],
+    'Hello {{name}} World',
+    false,
+  )
+  const unmaskedMarkup = bergamot.unmaskHtml(
+    '<b><x id="0"></x></b>',
+    [{ text: '{{name}}', spaceBefore: false, spaceAfter: false }],
+    '<b>{{name}}</b>',
+    true,
+  )
 
   const files = new Map()
   const addFile = (location, content) => {
@@ -822,9 +1031,42 @@ if (input.mode === 'google') {
     return { hash, size: buf.length, location }
   }
   const mkPair = (fromLang, toLang, version, filter_expression) => [
-    { name: `model.${fromLang}${toLang}.intgemm.alphas.bin`, fromLang, toLang, version, fileType: 'model', attachment: addFile(`${fromLang}-${toLang}-${version}-model.bin`, `M:${fromLang}:${toLang}:${version}`), ...(filter_expression ? { filter_expression } : {}) },
-    { name: `lex.${fromLang}${toLang}.s2t.bin`, fromLang, toLang, version, fileType: 'lex', attachment: addFile(`${fromLang}-${toLang}-${version}-lex.bin`, `L:${fromLang}:${toLang}:${version}`), ...(filter_expression ? { filter_expression } : {}) },
-    { name: `vocab.${fromLang}${toLang}.spm`, fromLang, toLang, version, fileType: 'vocab', attachment: addFile(`${fromLang}-${toLang}-${version}-vocab.spm`, `V:${fromLang}:${toLang}:${version}`), ...(filter_expression ? { filter_expression } : {}) },
+    {
+      name: `model.${fromLang}${toLang}.intgemm.alphas.bin`,
+      fromLang,
+      toLang,
+      version,
+      fileType: 'model',
+      attachment: addFile(
+        `${fromLang}-${toLang}-${version}-model.bin`,
+        `M:${fromLang}:${toLang}:${version}`,
+      ),
+      ...(filter_expression ? { filter_expression } : {}),
+    },
+    {
+      name: `lex.${fromLang}${toLang}.s2t.bin`,
+      fromLang,
+      toLang,
+      version,
+      fileType: 'lex',
+      attachment: addFile(
+        `${fromLang}-${toLang}-${version}-lex.bin`,
+        `L:${fromLang}:${toLang}:${version}`,
+      ),
+      ...(filter_expression ? { filter_expression } : {}),
+    },
+    {
+      name: `vocab.${fromLang}${toLang}.spm`,
+      fromLang,
+      toLang,
+      version,
+      fileType: 'vocab',
+      attachment: addFile(
+        `${fromLang}-${toLang}-${version}-vocab.spm`,
+        `V:${fromLang}:${toLang}:${version}`,
+      ),
+      ...(filter_expression ? { filter_expression } : {}),
+    },
   ]
 
   const records = [
@@ -876,7 +1118,11 @@ if (input.mode === 'google') {
       targetLang: 'de',
       protect: ['{{name}}'],
     })
-    const sameRes = await provider.translate({ text: 'Echo me', sourceLang: 'en', targetLang: 'EN-US' })
+    const sameRes = await provider.translate({
+      text: 'Echo me',
+      sourceLang: 'en',
+      targetLang: 'EN-US',
+    })
     const pivotRes = await provider.translate({ text: 'Hallo', sourceLang: 'de', targetLang: 'ja' })
     const htmlRes = await provider.translate({
       text: '<b>Hi {{name}}</b>',
@@ -892,48 +1138,53 @@ if (input.mode === 'google') {
     const targetLangs = await provider.getSupportedLanguages('target')
     const usage = await provider.getUsage()
 
-    console.log(JSON.stringify({
-      constants: {
-        name: provider.name,
-        defaultRecordsUrl: bergamot.DEFAULT_RECORDS_URL,
-        defaultAttachmentsUrl: bergamot.DEFAULT_ATTACHMENTS_URL,
-        maxModelMajorVersion: bergamot.MAX_MODEL_MAJOR_VERSION,
-        runtimeWasmSha256: bergamot.BERGAMOT_RUNTIME.wasm.sha256,
-        runtimeGlueSha256: bergamot.BERGAMOT_RUNTIME.glue.sha256,
-      },
-      mappedCodes,
-      mappedNames,
-      filterResults,
-      protect: {
-        escaped: bergamot.escapeHtml('a < b > c & d'),
-        decoded: bergamot.decodeEntities('&amp;&lt;&gt;&quot;&apos;&nbsp;&#65;&#x42;'),
-        spans,
-        maskedTok,
-        intactOk: bergamot.tokensIntact(maskedTok, spans.length),
-        intactBad: bergamot.tokensIntact('Hello ⟦0⟧', spans.length),
-        unmaskedTok: bergamot.unmaskTokens(maskedTok, spans),
-        maskedHtmlPlain,
-        maskedHtmlMarkup,
-        unmaskedEn,
-        unmaskedJa,
-        unmaskedMarkup,
-      },
-      registry: {
-        selectedEnDeVersion: selectedEnDe?.version ?? null,
-        pairs,
-      },
-      translate: {
-        engineCalls,
-        directRes,
-        sameRes,
-        pivotRes,
-        htmlRes,
-        unsupportedErr,
-        sourceLangs,
-        targetLangs,
-        usage: { characterCount: usage.characterCount, isInfinity: usage.characterLimit === Infinity },
-      },
-    }))
+    console.log(
+      JSON.stringify({
+        constants: {
+          name: provider.name,
+          defaultRecordsUrl: bergamot.DEFAULT_RECORDS_URL,
+          defaultAttachmentsUrl: bergamot.DEFAULT_ATTACHMENTS_URL,
+          maxModelMajorVersion: bergamot.MAX_MODEL_MAJOR_VERSION,
+          runtimeWasmSha256: bergamot.BERGAMOT_RUNTIME.wasm.sha256,
+          runtimeGlueSha256: bergamot.BERGAMOT_RUNTIME.glue.sha256,
+        },
+        mappedCodes,
+        mappedNames,
+        filterResults,
+        protect: {
+          escaped: bergamot.escapeHtml('a < b > c & d'),
+          decoded: bergamot.decodeEntities('&amp;&lt;&gt;&quot;&apos;&nbsp;&#65;&#x42;'),
+          spans,
+          maskedTok,
+          intactOk: bergamot.tokensIntact(maskedTok, spans.length),
+          intactBad: bergamot.tokensIntact('Hello ⟦0⟧', spans.length),
+          unmaskedTok: bergamot.unmaskTokens(maskedTok, spans),
+          maskedHtmlPlain,
+          maskedHtmlMarkup,
+          unmaskedEn,
+          unmaskedJa,
+          unmaskedMarkup,
+        },
+        registry: {
+          selectedEnDeVersion: selectedEnDe?.version ?? null,
+          pairs,
+        },
+        translate: {
+          engineCalls,
+          directRes,
+          sameRes,
+          pivotRes,
+          htmlRes,
+          unsupportedErr,
+          sourceLangs,
+          targetLangs,
+          usage: {
+            characterCount: usage.characterCount,
+            isInfinity: usage.characterLimit === Infinity,
+          },
+        },
+      }),
+    )
   } finally {
     await srv.close()
     rmSync(cacheDir, { recursive: true, force: true })

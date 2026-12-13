@@ -114,7 +114,12 @@ for (const input of [{}, [], null, { tasks: [] }, { tasks: [{ id: 'bad', positio
 await run('POST', {}, undefined, null)
 await run('GET', {}, undefined, null)
 await run('POST', { title: 'x' }, undefined, null)
-await run('POST', { tasks: [{ id: '00000000-0000-4000-8000-000000000001', position: 1 }] }, 'reorder', null)
+await run(
+  'POST',
+  { tasks: [{ id: '00000000-0000-4000-8000-000000000001', position: 1 }] },
+  'reorder',
+  null,
+)
 
 const id = await run('POST', { title: 't1', extra: 'ignored', is_completed: true })
 const otherId = await run('POST', { title: 'other' }, undefined, other)

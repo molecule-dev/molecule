@@ -24,11 +24,13 @@ try {
 
 const viaDiscovery = await oembed(input.localPageUrl, { allowPrivateNetworks: true, maxWidth: 500 })
 
-process.stdout.write(JSON.stringify({
-  ytProviderName: ytProvider?.name ?? null,
-  ytEndpoint,
-  discovered,
-  sanitized,
-  privateErr,
-  viaDiscovery,
-}))
+process.stdout.write(
+  JSON.stringify({
+    ytProviderName: ytProvider?.name ?? null,
+    ytEndpoint,
+    discovered,
+    sanitized,
+    privateErr,
+    viaDiscovery,
+  }),
+)

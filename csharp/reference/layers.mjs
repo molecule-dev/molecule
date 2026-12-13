@@ -2,7 +2,10 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { buffer } from 'node:stream/consumers'
-import { setProvider as setAnalytics, resetBondFailureThrottleForTests } from '@molecule/api-analytics'
+import {
+  setProvider as setAnalytics,
+  resetBondFailureThrottleForTests,
+} from '@molecule/api-analytics'
 import { createProvider as aes } from '@molecule/api-encryption-aes'
 import { setProvider as setEncryption } from '@molecule/api-encryption'
 import {
@@ -210,7 +213,16 @@ const failingTarget = {
     const err = new Error('boom-upload')
     const p = Promise.reject(err)
     p.catch(() => {})
-    return { id: 'fail-id', fieldname: 'f', filename: 'f', encoding: '7bit', mimetype: 'text/plain', size: 0, uploaded: false, uploadPromise: p }
+    return {
+      id: 'fail-id',
+      fieldname: 'f',
+      filename: 'f',
+      encoding: '7bit',
+      mimetype: 'text/plain',
+      size: 0,
+      uploaded: false,
+      uploadPromise: p,
+    }
   },
   abortUpload: async () => {
     throw new Error('boom-abort')

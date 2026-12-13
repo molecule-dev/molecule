@@ -254,7 +254,12 @@ async function checkMaxRuns() {
     await twoDone
     await sleep(50)
     const [job] = await p.list()
-    return { calls, status: job.status, runCount: job.runCount, hasNextRun: job.nextRun !== undefined }
+    return {
+      calls,
+      status: job.status,
+      runCount: job.runCount,
+      hasNextRun: job.nextRun !== undefined,
+    }
   } finally {
     await p.close()
   }

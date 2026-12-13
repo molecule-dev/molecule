@@ -38,9 +38,8 @@ function out(payload) {
 }
 
 if (input.mode === 'd1') {
-  const { createD1ExternalStateProvider, KIND } = await import(
-    '@molecule/api-project-archive-external-state-d1'
-  )
+  const { createD1ExternalStateProvider, KIND } =
+    await import('@molecule/api-project-archive-external-state-d1')
   const root = mkdtempSync(join(tmpdir(), 'ref-d1-'))
   try {
     const logFile = join(root, 'invocations.jsonl')
@@ -116,9 +115,10 @@ if (cmd === 'export') {
 
     const errors = {
       emptyName: await captureError(() =>
-        createD1ExternalStateProvider({ databaseNames: () => [''], wranglerPath: stubPath }).capture(
-          { projectId: 'p1', workDir },
-        ),
+        createD1ExternalStateProvider({
+          databaseNames: () => [''],
+          wranglerPath: stubPath,
+        }).capture({ projectId: 'p1', workDir }),
       ),
       dashName: await captureError(() =>
         createD1ExternalStateProvider({
@@ -206,9 +206,8 @@ if (cmd === 'export') {
     rmSync(root, { recursive: true, force: true })
   }
 } else if (input.mode === 'motherduck') {
-  const { createMotherduckExternalStateProvider, KIND } = await import(
-    '@molecule/api-project-archive-external-state-motherduck'
-  )
+  const { createMotherduckExternalStateProvider, KIND } =
+    await import('@molecule/api-project-archive-external-state-motherduck')
   const root = mkdtempSync(join(tmpdir(), 'ref-md-es-'))
   const savedTok = process.env.MOTHERDUCK_TOKEN
   const savedCustom = process.env.CUSTOM_MD_TOKEN
@@ -362,9 +361,8 @@ if (cmd === 'export') {
     rmSync(root, { recursive: true, force: true })
   }
 } else if (input.mode === 'pglite') {
-  const { createPgliteExternalStateProvider, KIND, DUMP_FORMAT, sha256Hex } = await import(
-    '@molecule/api-project-archive-external-state-pglite'
-  )
+  const { createPgliteExternalStateProvider, KIND, DUMP_FORMAT, sha256Hex } =
+    await import('@molecule/api-project-archive-external-state-pglite')
   const { createPool } = await import('@molecule/api-database-pglite')
   const root = mkdtempSync(join(tmpdir(), 'ref-pglite-es-'))
   const pools = []
@@ -417,7 +415,9 @@ if (cmd === 'export') {
     const reopened = createPool({ dataDir })
     pools.push(reopened)
     const restoredNotes = (
-      await reopened.query("SELECT id, body, data, encode(blob, 'hex') AS blob FROM notes ORDER BY id")
+      await reopened.query(
+        "SELECT id, body, data, encode(blob, 'hex') AS blob FROM notes ORDER BY id",
+      )
     ).rows
     const restoredInvoices = (
       await reopened.query('SELECT id, total FROM billing.invoices ORDER BY id')
@@ -562,7 +562,8 @@ if (cmd === 'export') {
     rmSync(root, { recursive: true, force: true })
   }
 } else if (input.mode === 'object-storage') {
-  const { createProjectArchiveProvider } = await import('@molecule/api-project-archive-object-storage')
+  const { createProjectArchiveProvider } =
+    await import('@molecule/api-project-archive-object-storage')
   const { ARCHIVE_FORMAT_VERSION } = await import('@molecule/api-project-archive')
 
   function createMemoryUploads(opts = {}) {
@@ -584,7 +585,9 @@ if (cmd === 'export') {
         }
         file.uploadPromise = new Promise((resolve, reject) => {
           const chunks = []
-          stream.on('data', (c) => chunks.push(typeof c === 'string' ? Buffer.from(c, 'utf8') : Buffer.from(c)))
+          stream.on('data', (c) =>
+            chunks.push(typeof c === 'string' ? Buffer.from(c, 'utf8') : Buffer.from(c)),
+          )
           stream.on('error', (err) => {
             onError(err)
             reject(err)
@@ -645,8 +648,17 @@ if (cmd === 'export') {
     const bytes = (s) => new Uint8Array(Buffer.from(s, 'utf8'))
     const parts = [
       { path: 'source/package.json', content: bytes('{"name":"demo"}'), kind: 'source' },
-      { path: 'source/src/app/i18n/ja.json', content: bytes('{"hi":"こんにちは 🎉"}'), kind: 'source' },
-      { path: 'source/bin/tool', content: bytes('#!/bin/sh\nexit 0\n'), mode: 0o4755, kind: 'source' },
+      {
+        path: 'source/src/app/i18n/ja.json',
+        content: bytes('{"hi":"こんにちは 🎉"}'),
+        kind: 'source',
+      },
+      {
+        path: 'source/bin/tool',
+        content: bytes('#!/bin/sh\nexit 0\n'),
+        mode: 0o4755,
+        kind: 'source',
+      },
       { path: 'source/empty.ts', content: new Uint8Array(0), kind: 'source' },
       { path: 'config/.env', content: bytes('FOO=bar\n') },
       { path: 'manifest.json', content: bytes('{"caller":true}') },
@@ -680,7 +692,10 @@ if (cmd === 'export') {
 
     const artifactBytes = uploads.store.get(archived.storageId)
     const status = await archiver.status(archived.storageId)
-    const restored = await archiver.restore({ projectId: 'proj-dest', storageId: archived.storageId })
+    const restored = await archiver.restore({
+      projectId: 'proj-dest',
+      storageId: archived.storageId,
+    })
     const missingStatus = await archiver.status('nonexistent-id')
 
     // Unverified / orphan cleanup cases
@@ -710,10 +725,18 @@ if (cmd === 'export') {
     const errors = {
       emptyDefault: await captureError(() => archiver.archive({ projectId: 'p', parts: [] })),
       minPartsZero: await captureError(() =>
-        archiver.archive({ projectId: 'p', parts: [{ path: 'a.txt', content: bytes('x') }], minParts: 0 }),
+        archiver.archive({
+          projectId: 'p',
+          parts: [{ path: 'a.txt', content: bytes('x') }],
+          minParts: 0,
+        }),
       ),
       minPartsFloor: await captureError(() =>
-        archiver.archive({ projectId: 'p', parts: [{ path: 'a.txt', content: bytes('x') }], minParts: 3 }),
+        archiver.archive({
+          projectId: 'p',
+          parts: [{ path: 'a.txt', content: bytes('x') }],
+          minParts: 3,
+        }),
       ),
       missingRequired: await captureError(() =>
         archiver.archive({
@@ -726,19 +749,34 @@ if (cmd === 'export') {
         archiver.archive({ projectId: 'p', parts: [{ path: '/etc/passwd', content: bytes('x') }] }),
       ),
       traversal: await captureError(() =>
-        archiver.archive({ projectId: 'p', parts: [{ path: 'src/../../etc/passwd', content: bytes('x') }] }),
+        archiver.archive({
+          projectId: 'p',
+          parts: [{ path: 'src/../../etc/passwd', content: bytes('x') }],
+        }),
       ),
       drivePath: await captureError(() =>
-        archiver.archive({ projectId: 'p', parts: [{ path: 'C:\\Windows\\x', content: bytes('x') }] }),
+        archiver.archive({
+          projectId: 'p',
+          parts: [{ path: 'C:\\Windows\\x', content: bytes('x') }],
+        }),
       ),
       backslash: await captureError(() =>
-        archiver.archive({ projectId: 'p', parts: [{ path: 'src\\main.ts', content: bytes('x') }] }),
+        archiver.archive({
+          projectId: 'p',
+          parts: [{ path: 'src\\main.ts', content: bytes('x') }],
+        }),
       ),
       paddedSegment: await captureError(() =>
-        archiver.archive({ projectId: 'p', parts: [{ path: 'src/ main.ts', content: bytes('x') }] }),
+        archiver.archive({
+          projectId: 'p',
+          parts: [{ path: 'src/ main.ts', content: bytes('x') }],
+        }),
       ),
       emptySegment: await captureError(() =>
-        archiver.archive({ projectId: 'p', parts: [{ path: 'src//main.ts', content: bytes('x') }] }),
+        archiver.archive({
+          projectId: 'p',
+          parts: [{ path: 'src//main.ts', content: bytes('x') }],
+        }),
       ),
       caseCollision: await captureError(() =>
         archiver.archive({

@@ -34,9 +34,17 @@ async function runComplianceGdpr() {
     nowMs += 1000
     await providerA.setConsent('u1', { purpose: 'marketing', granted: true, legalBasis: 'consent' })
     nowMs += 1000
-    await providerA.setConsent('u1', { purpose: 'invoicing', granted: true, legalBasis: 'legal_obligation' })
+    await providerA.setConsent('u1', {
+      purpose: 'invoicing',
+      granted: true,
+      legalBasis: 'legal_obligation',
+    })
     nowMs += 1000
-    await providerA.setConsent('u1', { purpose: 'marketing', granted: false, legalBasis: 'consent' })
+    await providerA.setConsent('u1', {
+      purpose: 'marketing',
+      granted: false,
+      legalBasis: 'consent',
+    })
     const consentAfterSet = await providerA.getConsent('u1')
 
     nowMs += 1000
@@ -70,7 +78,9 @@ async function runComplianceGdpr() {
 
     nowMs += 1000
     const delPartial = await providerB.deleteUserData('u2')
-    const delCompleted = await providerB.deleteUserData('u2', { categories: ['profile', 'billing'] })
+    const delCompleted = await providerB.deleteUserData('u2', {
+      categories: ['profile', 'billing'],
+    })
     const delNoLegalRetain = await providerB.deleteUserData('u2', {
       categories: ['profile', 'billing'],
       retainLegalObligations: false,
@@ -126,12 +136,8 @@ async function runComplianceGdpr() {
 
 async function runReportingDatabase() {
   const { setPool } = await import('@molecule/api-database')
-  const {
-    createProvider,
-    parseCronField,
-    cronMatches,
-    isScheduleDue,
-  } = await import('@molecule/api-reporting-database')
+  const { createProvider, parseCronField, cronMatches, isScheduleDue } =
+    await import('@molecule/api-reporting-database')
 
   const aggQuery = {
     table: 'orders',
@@ -211,15 +217,42 @@ async function runReportingDatabase() {
 
   const dueChecks = [
     isScheduleDue(
-      { id: '1', name: 'a', query: aggQuery, format: 'csv', schedule: '30 9 * * *', recipients: [], createdAt: null, lastRunAt: null },
+      {
+        id: '1',
+        name: 'a',
+        query: aggQuery,
+        format: 'csv',
+        schedule: '30 9 * * *',
+        recipients: [],
+        createdAt: null,
+        lastRunAt: null,
+      },
       d1,
     ),
     isScheduleDue(
-      { id: '1', name: 'a', query: aggQuery, format: 'csv', schedule: '30 9 * * *', recipients: [], createdAt: null, lastRunAt: '2026-03-08T09:30:45.000Z' },
+      {
+        id: '1',
+        name: 'a',
+        query: aggQuery,
+        format: 'csv',
+        schedule: '30 9 * * *',
+        recipients: [],
+        createdAt: null,
+        lastRunAt: '2026-03-08T09:30:45.000Z',
+      },
       d1,
     ),
     isScheduleDue(
-      { id: '1', name: 'a', query: aggQuery, format: 'csv', schedule: '30 9 * * *', recipients: [], createdAt: null, lastRunAt: '2026-03-08T09:29:59.000Z' },
+      {
+        id: '1',
+        name: 'a',
+        query: aggQuery,
+        format: 'csv',
+        schedule: '30 9 * * *',
+        recipients: [],
+        createdAt: null,
+        lastRunAt: '2026-03-08T09:29:59.000Z',
+      },
       d1,
     ),
   ]
@@ -230,7 +263,8 @@ async function runReportingDatabase() {
   const pool = {
     async query(sql, params = []) {
       capturedSql.push({ sql, params })
-      if (sql.startsWith('CREATE TABLE') || sql.startsWith('ALTER TABLE')) return { rows: [], rowCount: 0 }
+      if (sql.startsWith('CREATE TABLE') || sql.startsWith('ALTER TABLE'))
+        return { rows: [], rowCount: 0 }
       if (sql.startsWith('INSERT INTO')) {
         storedSchedules.push({
           id: params[0],
@@ -288,12 +322,19 @@ async function runReportingDatabase() {
   const builtAgg = capturedSql[0]
   const builtCount = capturedSql[1]
   capturedSql.length = 0
-  await provider.aggregate({ table: 'user-name; DROP TABLE x', measures: [{ field: '*', function: 'count' }] })
+  await provider.aggregate({
+    table: 'user-name; DROP TABLE x',
+    measures: [{ field: '*', function: 'count' }],
+  })
   const sanitizedSql = capturedSql[0].sql
   capturedSql.length = 0
   let badFilterError = null
   try {
-    await provider.aggregate({ table: 'orders', measures: [{ field: '*', function: 'count' }], filters: [{ field: 'a', operator: 'bogus', value: 1 }] })
+    await provider.aggregate({
+      table: 'orders',
+      measures: [{ field: '*', function: 'count' }],
+      filters: [{ field: 'a', operator: 'bogus', value: 1 }],
+    })
   } catch (e) {
     badFilterError = e.message
   }
@@ -304,15 +345,29 @@ async function runReportingDatabase() {
     badIntervalError = e.message
   }
   capturedSql.length = 0
-  const aggRes = await provider.aggregate({ table: 'sales', measures: [{ field: '*', function: 'count' }] })
+  const aggRes = await provider.aggregate({
+    table: 'sales',
+    measures: [{ field: '*', function: 'count' }],
+  })
   const builtSimpleCount = capturedSql[1]
   capturedSql.length = 0
   const tsRes = await provider.timeSeries(tsQuery)
   const builtTs = capturedSql[0]
-  const expCsv = (await provider.export({ table: 'sales', measures: [{ field: '*', function: 'count' }] }, 'csv')).toString('utf8')
-  const expJson = (await provider.export({ table: 'sales', measures: [{ field: '*', function: 'count' }] }, 'json')).toString('utf8')
-  const expXlsx = (await provider.export({ table: 'sales', measures: [{ field: '*', function: 'count' }] }, 'xlsx')).toString('utf8')
-  const expEmptyXlsx = (await provider.export({ table: 'empty_tbl', measures: [{ field: '*', function: 'count' }] }, 'xlsx')).toString('utf8')
+  const expCsv = (
+    await provider.export({ table: 'sales', measures: [{ field: '*', function: 'count' }] }, 'csv')
+  ).toString('utf8')
+  const expJson = (
+    await provider.export({ table: 'sales', measures: [{ field: '*', function: 'count' }] }, 'json')
+  ).toString('utf8')
+  const expXlsx = (
+    await provider.export({ table: 'sales', measures: [{ field: '*', function: 'count' }] }, 'xlsx')
+  ).toString('utf8')
+  const expEmptyXlsx = (
+    await provider.export(
+      { table: 'empty_tbl', measures: [{ field: '*', function: 'count' }] },
+      'xlsx',
+    )
+  ).toString('utf8')
   const expTsCsv = (await provider.export(tsQuery, 'csv')).toString('utf8')
 
   const id1 = await provider.schedule({
@@ -340,23 +395,40 @@ async function runReportingDatabase() {
   const run1 = await provider.runDueReports(
     async (delivery) => {
       if (delivery.schedule.name === 'Failing Report') throw new Error('smtp-down')
-      deliveries.push({ name: delivery.schedule.name, format: delivery.format, recipients: delivery.recipients, body: delivery.data.toString('utf8') })
+      deliveries.push({
+        name: delivery.schedule.name,
+        format: delivery.format,
+        recipients: delivery.recipients,
+        body: delivery.data.toString('utf8'),
+      })
     },
     { now: d1 },
   )
   // Second pass in the same minute skips already-delivered id1 and retries id3
   const run2 = await provider.runDueReports(
     async (delivery) => {
-      deliveries.push({ name: delivery.schedule.name, format: delivery.format, recipients: delivery.recipients, body: delivery.data.toString('utf8') })
+      deliveries.push({
+        name: delivery.schedule.name,
+        format: delivery.format,
+        recipients: delivery.recipients,
+        body: delivery.data.toString('utf8'),
+      })
     },
     { now: d1 },
   )
   await provider.cancelSchedule(id2)
-  const remainingNames = (await provider.listSchedules()).map((s) => ({ name: s.name, hasLastRun: s.lastRunAt !== null }))
+  const remainingNames = (await provider.listSchedules()).map((s) => ({
+    name: s.name,
+    hasLastRun: s.lastRunAt !== null,
+  }))
 
   const normRun = (r) => ({
-    delivered: r.delivered.map((id) => (id === id1 ? 'id1' : id === id2 ? 'id2' : id === id3 ? 'id3' : id)),
-    skipped: r.skipped.map((id) => (id === id1 ? 'id1' : id === id2 ? 'id2' : id === id3 ? 'id3' : id)),
+    delivered: r.delivered.map((id) =>
+      id === id1 ? 'id1' : id === id2 ? 'id2' : id === id3 ? 'id3' : id,
+    ),
+    skipped: r.skipped.map((id) =>
+      id === id1 ? 'id1' : id === id2 ? 'id2' : id === id3 ? 'id3' : id,
+    ),
     failed: r.failed.map((f) => ({ id: f.id === id3 ? 'id3' : f.id, error: f.error })),
   })
 
@@ -505,7 +577,11 @@ async function runWorkflowDatabase() {
       await fn()
       errors[key] = null
     } catch (e) {
-      errors[key] = { name: e.name, message: e.message, isGuardErr: e instanceof WorkflowGuardRejectedError }
+      errors[key] = {
+        name: e.name,
+        message: e.message,
+        isGuardErr: e instanceof WorkflowGuardRejectedError,
+      }
     }
   }
 
@@ -532,7 +608,12 @@ async function runWorkflowDatabase() {
     ctx.data.entered = true
   })
 
-  const registryFlags = [hasGuard('hasAmount'), hasAction('stampSubmit'), hasHook('enterReview'), hasGuard('other')]
+  const registryFlags = [
+    hasGuard('hasAmount'),
+    hasAction('stampSubmit'),
+    hasHook('enterReview'),
+    hasGuard('other'),
+  ]
 
   // Unregistered action & hook errors (verify exitDraft did NOT fire!)
   await capture('unregisteredAction', () => provider.transition(inst.id, 'brokenAction'))
@@ -615,7 +696,12 @@ async function runPermissionsCasbin() {
     bobReadArticles: await p.can('bob', 'read', 'articles'),
   }
 
-  const aliceRoles = (await p.getRoles('alice')).map((r) => ({ id: r.id, name: r.name, description: r.description, permCount: r.permissions.length }))
+  const aliceRoles = (await p.getRoles('alice')).map((r) => ({
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    permCount: r.permissions.length,
+  }))
   const bobRoles = await p.getRoles('bob')
 
   await p.addPermission('editor', { id: 'p-pub', action: 'publish', resource: 'articles' })
@@ -656,7 +742,11 @@ async function runPermissionsCasbin() {
   )
   const badRolePermsAfterReject = await p.getPermissions('bad-role')
   await capture('addPermAbac', () =>
-    p.addPermission('editor', { action: 'delete', resource: 'articles', conditions: { own: true } }),
+    p.addPermission('editor', {
+      action: 'delete',
+      resource: 'articles',
+      conditions: { own: true },
+    }),
   )
 
   // File-backed policyPath + custom modelText (keyMatch + root superuser)
@@ -707,9 +797,12 @@ m = r.sub == "root" || (g(r.sub, p.sub) && keyMatch(r.obj, p.obj) && (p.act == "
 
 async function runImportExportCsv() {
   const { setStore } = await import('@molecule/api-database')
-  const { createProvider, parseCSV, formatCSV, formatExcel } = await import('@molecule/api-import-export-csv')
+  const { createProvider, parseCSV, formatCSV, formatExcel } =
+    await import('@molecule/api-import-export-csv')
 
-  const parsedComplex = parseCSV('\uFEFFname,note,age\r\n"Alice ""A""",hello,30\n\nBob,"line1\nline2, ok",25\n')
+  const parsedComplex = parseCSV(
+    '\uFEFFname,note,age\r\n"Alice ""A""",hello,30\n\nBob,"line1\nline2, ok",25\n',
+  )
   const parsedSemi = parseCSV('a;b\n1;2\n3;4', ';')
   let maxRowsError = null
   try {
@@ -719,7 +812,14 @@ async function runImportExportCsv() {
   }
 
   const csvFormatted = formatCSV([
-    { name: '=HYPERLINK("evil")', negNum: -10, negStr: '-25.5', plus: '+cmd', tab: '\tfoo', quote: 'a,"b"' },
+    {
+      name: '=HYPERLINK("evil")',
+      negNum: -10,
+      negStr: '-25.5',
+      plus: '+cmd',
+      tab: '\tfoo',
+      quote: 'a,"b"',
+    },
     { name: 'Normal', negNum: 42, negStr: '100', plus: '@SUM(A1)', tab: 'ok', quote: 'plain' },
   ])
   const csvEmpty = formatCSV([])
@@ -729,7 +829,8 @@ async function runImportExportCsv() {
   const inserted = []
   const store = {
     async create(_table, data) {
-      if (data.email === 'dup@example.com') throw new Error('duplicate key value violates unique constraint')
+      if (data.email === 'dup@example.com')
+        throw new Error('duplicate key value violates unique constraint')
       if (data.email === 'bad@example.com') throw new Error('invalid email')
       inserted.push({ ...data })
       return { data, affected: 1 }
@@ -752,7 +853,8 @@ async function runImportExportCsv() {
 
   const provider = createProvider({ maxImportBytes: 256, maxImportRows: 10, maxExportRows: 50 })
   const progressEvents = []
-  const csvText = 'full_name,email,active\nAlice,alice@example.com,yes\nDup,dup@example.com,yes\nSkip,skip@example.com,no\nBad,bad@example.com,yes\n'
+  const csvText =
+    'full_name,email,active\nAlice,alice@example.com,yes\nDup,dup@example.com,yes\nSkip,skip@example.com,no\nBad,bad@example.com,yes\n'
   const impRes = await provider.importCSV('users', Buffer.from(csvText, 'utf8'), {
     batchSize: 2,
     skipDuplicates: true,
@@ -770,10 +872,20 @@ async function runImportExportCsv() {
     tooLargeError = e.message
   }
 
-  const jsonImp = await provider.importJSON('users', [{ name: 'Carol', email: 'carol@example.com' }, 'primitive'])
-  const exportedCsv = (await provider.exportCSV('users', { columns: ['name', 'email'], filters: [{ field: 'name', operator: 'in', value: ['Alice', 'Carol'] }] })).toString('utf8')
+  const jsonImp = await provider.importJSON('users', [
+    { name: 'Carol', email: 'carol@example.com' },
+    'primitive',
+  ])
+  const exportedCsv = (
+    await provider.exportCSV('users', {
+      columns: ['name', 'email'],
+      filters: [{ field: 'name', operator: 'in', value: ['Alice', 'Carol'] }],
+    })
+  ).toString('utf8')
   const exportedJson = await provider.exportJSON('users', { limit: 2 })
-  const exportedExcel = (await provider.exportExcel('users', { columns: ['name', 'email'], limit: 1 })).toString('utf8')
+  const exportedExcel = (
+    await provider.exportExcel('users', { columns: ['name', 'email'], limit: 1 })
+  ).toString('utf8')
 
   console.log(
     JSON.stringify({
@@ -833,9 +945,20 @@ async function runParacrineFile() {
 
     // Register bob first, send broadcast + direct messages
     const initialPending = await p.pending('bob')
-    const mBroadcast = await p.send({ from: 'alice', to: '*', subject: 'sys:ping', body: 'all hands' })
+    const mBroadcast = await p.send({
+      from: 'alice',
+      to: '*',
+      subject: 'sys:ping',
+      body: 'all hands',
+    })
     const mDirect1 = await p.send({ from: 'alice', to: 'bob', subject: 'task:1', body: 'first' })
-    const mDirect2 = await p.send({ from: 'alice', to: 'bob', subject: 'other:2', body: 'second', threadId: mDirect1.id })
+    const mDirect2 = await p.send({
+      from: 'alice',
+      to: 'bob',
+      subject: 'other:2',
+      body: 'second',
+      threadId: mDirect1.id,
+    })
 
     const idPatternOk = /^[a-z0-9]+-[a-z0-9]{13}-[a-f0-9-]{36}$/.test(mDirect1.id)
     const pendingBefore = await p.pending('bob')
@@ -848,7 +971,10 @@ async function runParacrineFile() {
     const hidden1 = claim1.hidden
 
     // Wrong claim token is ignored; right token acknowledges and writes .delivered receipt
-    await p.acknowledgeClaims([{ messageId: claim1.claims[0].messageId, recipientId: 'bob', claimToken: 'wrong-token' }], 'bob')
+    await p.acknowledgeClaims(
+      [{ messageId: claim1.claims[0].messageId, recipientId: 'bob', claimToken: 'wrong-token' }],
+      'bob',
+    )
     const readsAfterWrongToken = await p.reads(claim1.claims[0].messageId)
     await p.acknowledgeClaims([claim1.claims[0]], 'bob')
     const readsAfterDeliveryAck = (await p.reads(claim1.claims[0].messageId)).map((r) => r.by)
@@ -866,7 +992,10 @@ async function runParacrineFile() {
     p.close()
     const p2 = createProvider({ rootDir: dir })
     const persistedBodies = (await p2.receive({ for: 'bob' })).map((m) => m.body)
-    const purgedCount = await p2.purge({ before: '2099-01-01T00:00:00.000Z', includeReceipts: false })
+    const purgedCount = await p2.purge({
+      before: '2099-01-01T00:00:00.000Z',
+      includeReceipts: false,
+    })
     const readsPreservedAfterPurge = (await p2.reads(mDirect1.id)).map((r) => r.by)
     p2.close()
 
@@ -927,7 +1056,9 @@ async function runParacrineFile() {
           legacyUnreadCount: legacyUnread.length,
           legacyReads,
           legacyUnreadableCount: legacyStatus.unreadableLegacyFiles.length,
-          legacyUnreadableBasename: legacyStatus.unreadableLegacyFiles.map((f) => f.slice(legacyDir.length + 1)),
+          legacyUnreadableBasename: legacyStatus.unreadableLegacyFiles.map((f) =>
+            f.slice(legacyDir.length + 1),
+          ),
         }),
       )
     } finally {

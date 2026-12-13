@@ -239,11 +239,19 @@ const healthcheckChecks = {
     resolveFlipWaitMs({ flipWaitMs: 0 }),
   ),
   flipExplicitEnv: withEnv(
-    { SHUTDOWN_LB_FLIP_WAIT_MS: '9000', LB_HEALTHCHECK_INTERVAL_MS: '15000', NODE_ENV: 'production' },
+    {
+      SHUTDOWN_LB_FLIP_WAIT_MS: '9000',
+      LB_HEALTHCHECK_INTERVAL_MS: '15000',
+      NODE_ENV: 'production',
+    },
     () => resolveFlipWaitMs(),
   ),
   flipDerived: withEnv(
-    { LB_HEALTHCHECK_INTERVAL_MS: '15000', LB_HEALTHCHECK_TIMEOUT_MS: '2000', NODE_ENV: 'development' },
+    {
+      LB_HEALTHCHECK_INTERVAL_MS: '15000',
+      LB_HEALTHCHECK_TIMEOUT_MS: '2000',
+      NODE_ENV: 'development',
+    },
     () => resolveFlipWaitMs(),
   ),
   flipProdDefault: withEnv({ NODE_ENV: 'production' }, () => resolveFlipWaitMs()),
@@ -289,24 +297,26 @@ const shutdownScenarios = {}
     },
     closeAllConnections: () => events.push('closeAll'),
   }
-  const handle = withEnv({ LB_HEALTHCHECK_INTERVAL_MS: '1000', LB_HEALTHCHECK_TIMEOUT_MS: '500' }, () =>
-    installGracefulShutdown({
-      server,
-      provider: sdProvider,
-      flipWaitMs: 15,
-      drainTimeoutMs: 50,
-      signals: [],
-      exit: (code) => {
-        exits.push(code)
-        events.push(`exit:${code}`)
-      },
-      logger: {
-        info: noop,
-        debug: noop,
-        error: noop,
-        warn: (m) => warnings.push(m),
-      },
-    }),
+  const handle = withEnv(
+    { LB_HEALTHCHECK_INTERVAL_MS: '1000', LB_HEALTHCHECK_TIMEOUT_MS: '500' },
+    () =>
+      installGracefulShutdown({
+        server,
+        provider: sdProvider,
+        flipWaitMs: 15,
+        drainTimeoutMs: 50,
+        signals: [],
+        exit: (code) => {
+          exits.push(code)
+          events.push(`exit:${code}`)
+        },
+        logger: {
+          info: noop,
+          debug: noop,
+          error: noop,
+          warn: (m) => warnings.push(m),
+        },
+      }),
   )
   await handle.stop('SIGTERM')
   handle.uninstall()

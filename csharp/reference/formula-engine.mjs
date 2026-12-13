@@ -18,9 +18,17 @@ sheet.setFormula('C5', '=IF(C1>=60, "high", "low")', opts)
 sheet.setFormula('C6', '=IFS(A1>20, "x", A2=20, "twenty")', opts)
 sheet.setFormula('C7', '=SWITCH(B3, "apple", 1, "banana", 2, 0)', opts)
 sheet.setFormula('C8', '=IFERROR(10/0, -1)', opts)
-sheet.setFormula('C9', '=CONCAT(UPPER(LEFT(B1, 3)), "-", LOWER(RIGHT(B3, 2)), "-", LEN(TRIM("  a   b  ")))', opts)
+sheet.setFormula(
+  'C9',
+  '=CONCAT(UPPER(LEFT(B1, 3)), "-", LOWER(RIGHT(B3, 2)), "-", LEN(TRIM("  a   b  ")))',
+  opts,
+)
 sheet.setFormula('C10', '=SUBSTITUTE("a-b-a-c", "a", "X", 2)', opts)
-sheet.setFormula('C11', '=ROUND(3.14159, 2) + MOD(-7, 4) + POWER(2, 3) + CEILING(2.1, 0.5) + FLOOR(2.9, 0.5)', opts)
+sheet.setFormula(
+  'C11',
+  '=ROUND(3.14159, 2) + MOD(-7, 4) + POWER(2, 3) + CEILING(2.1, 0.5) + FLOOR(2.9, 0.5)',
+  opts,
+)
 sheet.setFormula('C12', '=DATEDIFF(DATE(2025, 1, 15), DATE(2026, 5, 1), "M")', opts)
 sheet.setFormula('C13', '=YEAR(TODAY()) * 10000 + MONTH(TODAY()) * 100 + DAY(TODAY())', opts)
 sheet.setFormula('C14', '=50% + 2^3^2', opts)

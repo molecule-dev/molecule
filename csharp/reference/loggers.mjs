@@ -168,14 +168,16 @@ const grandChild = childPino.child({ tenantId: 't-9' })
 grandChild.warn('nested')
 await new Promise((resolve) => setImmediate(resolve))
 
-console.log(JSON.stringify({
-  cases,
-  rows,
-  extended: {
-    errorCases,
-    consoleLines,
-    invalidStreamError,
-    fileEvent,
-    childEvents,
-  },
-}))
+console.log(
+  JSON.stringify({
+    cases,
+    rows,
+    extended: {
+      errorCases,
+      consoleLines,
+      invalidStreamError,
+      fileEvent,
+      childEvents,
+    },
+  }),
+)

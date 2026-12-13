@@ -1,8 +1,4 @@
-import {
-  detectFeedFormat,
-  parseFeed,
-  sanitizeHtml,
-} from '@molecule/api-feed-rss-parser'
+import { detectFeedFormat, parseFeed, sanitizeHtml } from '@molecule/api-feed-rss-parser'
 import fs from 'node:fs'
 
 const input = JSON.parse(fs.readFileSync(0, 'utf8'))
@@ -21,11 +17,13 @@ const helpers = {
   sanitized: sanitizeHtml(input.dirtyHtml),
 }
 
-process.stdout.write(JSON.stringify({
-  rss,
-  rssUnsanitized,
-  atom,
-  rdf,
-  jsonFeed,
-  helpers,
-}))
+process.stdout.write(
+  JSON.stringify({
+    rss,
+    rssUnsanitized,
+    atom,
+    rdf,
+    jsonFeed,
+    helpers,
+  }),
+)

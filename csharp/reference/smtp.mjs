@@ -141,13 +141,17 @@ for (let i = 0; i < 2; i++) await check(() => fakePass.sendMail({}))
 const fakeSendPass = await fakePass.sendMail({})
 
 const oauthToken = 'ya29.secret-token'
-const xoauth2 = Buffer.from(`user=me@example.test\x01auth=Bearer ${oauthToken}\x01\x01`).toString('base64')
+const xoauth2 = Buffer.from(`user=me@example.test\x01auth=Bearer ${oauthToken}\x01\x01`).toString(
+  'base64',
+)
 const fakeOAuth = await connectSmtp(
   { ...config, auth: { user: 'me@example.test', accessToken: oauthToken } },
   {
     createTransport: () => ({
       async verify() {
-        throw new Error(`failed ${oauthToken} ${Buffer.from(oauthToken).toString('base64')} ${xoauth2}`)
+        throw new Error(
+          `failed ${oauthToken} ${Buffer.from(oauthToken).toString('base64')} ${xoauth2}`,
+        )
       },
       async sendMail() {
         return {

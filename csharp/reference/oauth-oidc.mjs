@@ -94,8 +94,22 @@ const APPLE_KEY_ID = 'KEY1234567'
 const APPLE_KID = 'AIDOPK1'
 const realNowSec = Math.floor(Date.now() / 1000)
 
-const appleJwkA = { kty: 'RSA', kid: APPLE_KID, use: 'sig', alg: 'RS256', n: rsaAJwk.n, e: rsaAJwk.e }
-const appleJwkOld = { kty: 'RSA', kid: 'OLD-KID', use: 'sig', alg: 'RS256', n: rsaBJwk.n, e: rsaBJwk.e }
+const appleJwkA = {
+  kty: 'RSA',
+  kid: APPLE_KID,
+  use: 'sig',
+  alg: 'RS256',
+  n: rsaAJwk.n,
+  e: rsaAJwk.e,
+}
+const appleJwkOld = {
+  kty: 'RSA',
+  kid: 'OLD-KID',
+  use: 'sig',
+  alg: 'RS256',
+  n: rsaBJwk.n,
+  e: rsaBJwk.e,
+}
 
 function signAppleToken(overrides = {}, headerOverrides = {}, privPem = rsaAPrivatePem) {
   const payload = {
@@ -225,16 +239,91 @@ const nodeMaxLifetimeToken = apple.createAppleClientSecret({
 
 const appleClientSecretErrors = []
 for (const tc of [
-  { label: 'missing_teamId', input: { teamId: '', clientId: APPLE_CLIENT_ID, keyId: APPLE_KEY_ID, privateKey: ecPrivatePem } },
-  { label: 'missing_clientId', input: { teamId: APPLE_TEAM_ID, clientId: '', keyId: APPLE_KEY_ID, privateKey: ecPrivatePem } },
-  { label: 'missing_keyId', input: { teamId: APPLE_TEAM_ID, clientId: APPLE_CLIENT_ID, keyId: '', privateKey: ecPrivatePem } },
-  { label: 'missing_privateKey', input: { teamId: APPLE_TEAM_ID, clientId: APPLE_CLIENT_ID, keyId: APPLE_KEY_ID, privateKey: '' } },
-  { label: 'zero_lifetime', input: { teamId: APPLE_TEAM_ID, clientId: APPLE_CLIENT_ID, keyId: APPLE_KEY_ID, privateKey: ecPrivatePem, lifetimeSeconds: 0 } },
-  { label: 'negative_lifetime', input: { teamId: APPLE_TEAM_ID, clientId: APPLE_CLIENT_ID, keyId: APPLE_KEY_ID, privateKey: ecPrivatePem, lifetimeSeconds: -1 } },
-  { label: 'over_max_lifetime', input: { teamId: APPLE_TEAM_ID, clientId: APPLE_CLIENT_ID, keyId: APPLE_KEY_ID, privateKey: ecPrivatePem, lifetimeSeconds: apple.APPLE_CLIENT_SECRET_MAX_LIFETIME_SECONDS + 1 } },
-  { label: 'fractional_lifetime', input: { teamId: APPLE_TEAM_ID, clientId: APPLE_CLIENT_ID, keyId: APPLE_KEY_ID, privateKey: ecPrivatePem, lifetimeSeconds: 0.5 } },
-  { label: 'nan_lifetime', input: { teamId: APPLE_TEAM_ID, clientId: APPLE_CLIENT_ID, keyId: APPLE_KEY_ID, privateKey: ecPrivatePem, lifetimeSeconds: Number.NaN } },
-  { label: 'malformed_pem', input: { teamId: APPLE_TEAM_ID, clientId: APPLE_CLIENT_ID, keyId: APPLE_KEY_ID, privateKey: 'NOT-A-REAL-PEM-SECRET' } },
+  {
+    label: 'missing_teamId',
+    input: { teamId: '', clientId: APPLE_CLIENT_ID, keyId: APPLE_KEY_ID, privateKey: ecPrivatePem },
+  },
+  {
+    label: 'missing_clientId',
+    input: { teamId: APPLE_TEAM_ID, clientId: '', keyId: APPLE_KEY_ID, privateKey: ecPrivatePem },
+  },
+  {
+    label: 'missing_keyId',
+    input: {
+      teamId: APPLE_TEAM_ID,
+      clientId: APPLE_CLIENT_ID,
+      keyId: '',
+      privateKey: ecPrivatePem,
+    },
+  },
+  {
+    label: 'missing_privateKey',
+    input: {
+      teamId: APPLE_TEAM_ID,
+      clientId: APPLE_CLIENT_ID,
+      keyId: APPLE_KEY_ID,
+      privateKey: '',
+    },
+  },
+  {
+    label: 'zero_lifetime',
+    input: {
+      teamId: APPLE_TEAM_ID,
+      clientId: APPLE_CLIENT_ID,
+      keyId: APPLE_KEY_ID,
+      privateKey: ecPrivatePem,
+      lifetimeSeconds: 0,
+    },
+  },
+  {
+    label: 'negative_lifetime',
+    input: {
+      teamId: APPLE_TEAM_ID,
+      clientId: APPLE_CLIENT_ID,
+      keyId: APPLE_KEY_ID,
+      privateKey: ecPrivatePem,
+      lifetimeSeconds: -1,
+    },
+  },
+  {
+    label: 'over_max_lifetime',
+    input: {
+      teamId: APPLE_TEAM_ID,
+      clientId: APPLE_CLIENT_ID,
+      keyId: APPLE_KEY_ID,
+      privateKey: ecPrivatePem,
+      lifetimeSeconds: apple.APPLE_CLIENT_SECRET_MAX_LIFETIME_SECONDS + 1,
+    },
+  },
+  {
+    label: 'fractional_lifetime',
+    input: {
+      teamId: APPLE_TEAM_ID,
+      clientId: APPLE_CLIENT_ID,
+      keyId: APPLE_KEY_ID,
+      privateKey: ecPrivatePem,
+      lifetimeSeconds: 0.5,
+    },
+  },
+  {
+    label: 'nan_lifetime',
+    input: {
+      teamId: APPLE_TEAM_ID,
+      clientId: APPLE_CLIENT_ID,
+      keyId: APPLE_KEY_ID,
+      privateKey: ecPrivatePem,
+      lifetimeSeconds: Number.NaN,
+    },
+  },
+  {
+    label: 'malformed_pem',
+    input: {
+      teamId: APPLE_TEAM_ID,
+      clientId: APPLE_CLIENT_ID,
+      keyId: APPLE_KEY_ID,
+      privateKey: 'NOT-A-REAL-PEM-SECRET',
+    },
+  },
 ]) {
   let error = null
   try {
@@ -285,7 +374,10 @@ const appleJwksChecks = {}
   setClient({ get: async () => ({ data: { keys: [] } }) })
   const emptyMap = await apple.getAppleJwks()
   appleJwksChecks.emptySize = emptyMap.size
-  appleJwksChecks.emptyFailures = failureEvents.map((e) => ({ name: e.name, properties: e.properties }))
+  appleJwksChecks.emptyFailures = failureEvents.map((e) => ({
+    name: e.name,
+    properties: e.properties,
+  }))
 
   // Concurrent failure dedup
   resetObs()
@@ -306,7 +398,10 @@ const appleJwksChecks = {}
   appleJwksChecks.concurrentFailCalls = failCalls
   appleJwksChecks.concurrentSameInstance = settled[0].reason === settled[1].reason
   appleJwksChecks.concurrentMessage = settled[0].reason.message
-  appleJwksChecks.concurrentFailures = failureEvents.map((e) => ({ name: e.name, properties: e.properties }))
+  appleJwksChecks.concurrentFailures = failureEvents.map((e) => ({
+    name: e.name,
+    properties: e.properties,
+  }))
 }
 
 // Apple verifyIdToken & getUserInfo cases
@@ -466,7 +561,9 @@ for (const tc of [
   })
   let outcome
   try {
-    const claims = tc.viaGetUserInfo ? await apple.getUserInfo(tc.token) : await apple.verifyIdToken(tc.token)
+    const claims = tc.viaGetUserInfo
+      ? await apple.getUserInfo(tc.token)
+      : await apple.verifyIdToken(tc.token)
     outcome = { claims }
   } catch (error) {
     outcome = { error: error.message }
@@ -496,7 +593,16 @@ for (const tc of [
     env: appleBaseEnv,
     arg: 'code+1',
     redirectUri: 'https://custom.example/cb',
-    step: { status: 200, body: { access_token: 'at', expires_in: 3600, id_token: 'idt', refresh_token: 'rt', token_type: 'Bearer' } },
+    step: {
+      status: 200,
+      body: {
+        access_token: 'at',
+        expires_in: 3600,
+        id_token: 'idt',
+        refresh_token: 'rt',
+        token_type: 'Bearer',
+      },
+    },
   },
   {
     label: 'exchange_app_origin_fallback',
@@ -504,7 +610,10 @@ for (const tc of [
     env: appleBaseEnv,
     arg: 'code+1',
     redirectUri: null,
-    step: { status: 200, body: { access_token: 'at', expires_in: 3600, id_token: 'idt', token_type: 'Bearer' } },
+    step: {
+      status: 200,
+      body: { access_token: 'at', expires_in: 3600, id_token: 'idt', token_type: 'Bearer' },
+    },
   },
   {
     label: 'exchange_empty_redirect_fallback',
@@ -584,7 +693,11 @@ for (const tc of [
     env: appleBaseEnv,
     arg: 'refresh+tok',
     redirectUri: null,
-    step: { status: 502, leakClientSecret: true, throwMessage: 'fail secret=__CLIENT_SECRET__ rt=refresh+tok ert=refresh%2Btok' },
+    step: {
+      status: 502,
+      leakClientSecret: true,
+      throwMessage: 'fail secret=__CLIENT_SECRET__ rt=refresh+tok ert=refresh%2Btok',
+    },
   },
 ]) {
   resetObs()
@@ -604,7 +717,10 @@ for (const tc of [
         timeout: options.timeout,
       })
       const step = tc.step.leakClientSecret
-        ? { ...tc.step, throwMessage: tc.step.throwMessage.replace('__CLIENT_SECRET__', clientSecret) }
+        ? {
+            ...tc.step,
+            throwMessage: tc.step.throwMessage.replace('__CLIENT_SECRET__', clientSecret),
+          }
         : tc.step
       return makeResponse(step)
     },
@@ -635,7 +751,16 @@ for (const tc of [
     code: 'auth+code',
     redirectUri: 'https://app.example/cb',
     steps: [
-      { status: 200, body: { access_token: 'secret-at', expires_in: 3600, id_token: signAppleToken({ email_verified: 'true' }), refresh_token: 'secret-rt', token_type: 'Bearer' } },
+      {
+        status: 200,
+        body: {
+          access_token: 'secret-at',
+          expires_in: 3600,
+          id_token: signAppleToken({ email_verified: 'true' }),
+          refresh_token: 'secret-rt',
+          token_type: 'Bearer',
+        },
+      },
       { status: 200, body: { keys: [appleJwkA] } },
     ],
   },
@@ -644,7 +769,10 @@ for (const tc of [
     code: 'auth+code',
     redirectUri: 'https://app.example/cb',
     steps: [
-      { status: 200, body: { access_token: 'at', id_token: signAppleToken({ email_verified: true }) } },
+      {
+        status: 200,
+        body: { access_token: 'at', id_token: signAppleToken({ email_verified: true }) },
+      },
       { status: 200, body: { keys: [appleJwkA] } },
     ],
   },
@@ -653,7 +781,10 @@ for (const tc of [
     code: 'auth+code',
     redirectUri: null,
     steps: [
-      { status: 200, body: { access_token: 'at', id_token: signAppleToken({ email_verified: 'false' }) } },
+      {
+        status: 200,
+        body: { access_token: 'at', id_token: signAppleToken({ email_verified: 'false' }) },
+      },
       { status: 200, body: { keys: [appleJwkA] } },
     ],
   },
@@ -662,7 +793,13 @@ for (const tc of [
     code: 'auth+code',
     redirectUri: null,
     steps: [
-      { status: 200, body: { access_token: 'at', id_token: signAppleToken({ email: '__DELETE__', email_verified: '__DELETE__' }) } },
+      {
+        status: 200,
+        body: {
+          access_token: 'at',
+          id_token: signAppleToken({ email: '__DELETE__', email_verified: '__DELETE__' }),
+        },
+      },
       { status: 200, body: { keys: [appleJwkA] } },
     ],
   },
@@ -676,7 +813,13 @@ for (const tc of [
     label: 'verify_400_invalid_client_throws_redacted',
     code: 'attacker+code',
     redirectUri: null,
-    steps: [{ status: 400, body: { error: 'invalid_client' }, throwMessage: 'token failed for attacker+code and attacker%2Bcode' }],
+    steps: [
+      {
+        status: 400,
+        body: { error: 'invalid_client' },
+        throwMessage: 'token failed for attacker+code and attacker%2Bcode',
+      },
+    ],
   },
   {
     label: 'verify_500_invalid_grant_throws',
@@ -701,11 +844,19 @@ for (const tc of [
   let idx = 0
   setClient({
     post: async (url, body, options) => {
-      requests.push({ method: 'POST', url, headers: Object.fromEntries(new Headers(options.headers)) })
+      requests.push({
+        method: 'POST',
+        url,
+        headers: Object.fromEntries(new Headers(options.headers)),
+      })
       return makeResponse(tc.steps[idx++])
     },
     get: async (url, options) => {
-      requests.push({ method: 'GET', url, headers: Object.fromEntries(new Headers(options.headers)) })
+      requests.push({
+        method: 'GET',
+        url,
+        headers: Object.fromEntries(new Headers(options.headers)),
+      })
       return makeResponse(tc.steps[idx++])
     },
   })
@@ -807,13 +958,32 @@ for (const tc of [
 
 const msSanitizeErrorCases = []
 for (const tc of [
-  { label: 'raw_and_encoded', message: 'secret=super&secret+shhh enc=super%26secret%2Bshhh code=ab', status: 401, secrets: [MS_CLIENT_SECRET, 'ab'] },
-  { label: 'marker_collision', message: 'code=REDACTED other=super&secret+shhh', status: null, secrets: ['REDACTED', MS_CLIENT_SECRET] },
-  { label: 'plain_string', message: 'plain failure super&secret+shhh', status: null, secrets: [MS_CLIENT_SECRET], asString: true },
+  {
+    label: 'raw_and_encoded',
+    message: 'secret=super&secret+shhh enc=super%26secret%2Bshhh code=ab',
+    status: 401,
+    secrets: [MS_CLIENT_SECRET, 'ab'],
+  },
+  {
+    label: 'marker_collision',
+    message: 'code=REDACTED other=super&secret+shhh',
+    status: null,
+    secrets: ['REDACTED', MS_CLIENT_SECRET],
+  },
+  {
+    label: 'plain_string',
+    message: 'plain failure super&secret+shhh',
+    status: null,
+    secrets: [MS_CLIENT_SECRET],
+    asString: true,
+  },
 ]) {
   const inputErr = tc.asString
     ? tc.message
-    : Object.assign(new Error(tc.message), tc.status ? { response: { status: tc.status, data: { echo: MS_CLIENT_SECRET } } } : {})
+    : Object.assign(
+        new Error(tc.message),
+        tc.status ? { response: { status: tc.status, data: { echo: MS_CLIENT_SECRET } } } : {},
+      )
   const safe = microsoft.sanitizeError(inputErr, tc.secrets)
   msSanitizeErrorCases.push({
     ...tc,
@@ -823,11 +993,40 @@ for (const tc of [
 
 const msAuthorizationUrls = []
 for (const tc of [
-  { label: 'default_common', env: msBaseEnv, overrides: null, params: { state: 'abc+1', redirectUri: 'https://app.example/cb' } },
-  { label: 'scope_override', env: msBaseEnv, overrides: null, params: { state: 's', redirectUri: 'https://app.example/cb', scope: 'openid offline_access Mail.Read' } },
-  { label: 'env_tenant', env: { ...msBaseEnv, OAUTH_MICROSOFT_TENANT_ID: MS_DIR }, overrides: null, params: { state: 's', redirectUri: 'https://app.example/cb' } },
-  { label: 'override_tenant', env: msBaseEnv, overrides: { tenantId: 'organizations' }, params: { state: 's', redirectUri: 'https://app.example/cb' } },
-  { label: 'blank_state', env: msBaseEnv, overrides: null, params: { state: ' ', redirectUri: 'https://app.example/cb' } },
+  {
+    label: 'default_common',
+    env: msBaseEnv,
+    overrides: null,
+    params: { state: 'abc+1', redirectUri: 'https://app.example/cb' },
+  },
+  {
+    label: 'scope_override',
+    env: msBaseEnv,
+    overrides: null,
+    params: {
+      state: 's',
+      redirectUri: 'https://app.example/cb',
+      scope: 'openid offline_access Mail.Read',
+    },
+  },
+  {
+    label: 'env_tenant',
+    env: { ...msBaseEnv, OAUTH_MICROSOFT_TENANT_ID: MS_DIR },
+    overrides: null,
+    params: { state: 's', redirectUri: 'https://app.example/cb' },
+  },
+  {
+    label: 'override_tenant',
+    env: msBaseEnv,
+    overrides: { tenantId: 'organizations' },
+    params: { state: 's', redirectUri: 'https://app.example/cb' },
+  },
+  {
+    label: 'blank_state',
+    env: msBaseEnv,
+    overrides: null,
+    params: { state: ' ', redirectUri: 'https://app.example/cb' },
+  },
 ]) {
   setMsEnv(tc.env)
   const prov = microsoft.createMicrosoftProvider(tc.overrides ?? undefined)
@@ -861,16 +1060,44 @@ const msAllowedIssuersCases = [
   result: microsoft.allowedIssuers(tenantId, tokenTid ?? undefined),
 }))
 
-const sampleSigned = signRs256Raw(rsaAPrivatePem, { alg: 'RS256', kid: 'kid-A', typ: 'JWT' }, { sub: 'u1' })
+const sampleSigned = signRs256Raw(
+  rsaAPrivatePem,
+  { alg: 'RS256', kid: 'kid-A', typ: 'JWT' },
+  { sub: 'u1' },
+)
 const [sampleH, sampleP, sampleSig] = sampleSigned.split('.')
-const sampleWrongSig = signRs256Raw(rsaBPrivatePem, { alg: 'RS256', kid: 'kid-A', typ: 'JWT' }, { sub: 'u1' }).split('.')[2]
+const sampleWrongSig = signRs256Raw(
+  rsaBPrivatePem,
+  { alg: 'RS256', kid: 'kid-A', typ: 'JWT' },
+  { sub: 'u1' },
+).split('.')[2]
 
 const msVerifyRs256Cases = [
   { label: 'valid_sig', jwk: msJwkA, signingInput: `${sampleH}.${sampleP}`, signature: sampleSig },
-  { label: 'wrong_key_sig', jwk: msJwkA, signingInput: `${sampleH}.${sampleP}`, signature: sampleWrongSig },
-  { label: 'non_rsa', jwk: { ...msJwkA, kty: 'EC' }, signingInput: `${sampleH}.${sampleP}`, signature: sampleSig },
-  { label: 'use_enc', jwk: { ...msJwkA, use: 'enc' }, signingInput: `${sampleH}.${sampleP}`, signature: sampleSig },
-  { label: 'alg_rs384', jwk: { ...msJwkA, alg: 'RS384' }, signingInput: `${sampleH}.${sampleP}`, signature: sampleSig },
+  {
+    label: 'wrong_key_sig',
+    jwk: msJwkA,
+    signingInput: `${sampleH}.${sampleP}`,
+    signature: sampleWrongSig,
+  },
+  {
+    label: 'non_rsa',
+    jwk: { ...msJwkA, kty: 'EC' },
+    signingInput: `${sampleH}.${sampleP}`,
+    signature: sampleSig,
+  },
+  {
+    label: 'use_enc',
+    jwk: { ...msJwkA, use: 'enc' },
+    signingInput: `${sampleH}.${sampleP}`,
+    signature: sampleSig,
+  },
+  {
+    label: 'alg_rs384',
+    jwk: { ...msJwkA, alg: 'RS384' },
+    signingInput: `${sampleH}.${sampleP}`,
+    signature: sampleSig,
+  },
 ].map((tc) => ({
   ...tc,
   result: microsoft.verifyRs256Signature(tc.jwk, tc.signingInput, tc.signature),
@@ -922,7 +1149,10 @@ const msJwksCacheChecks = {}
   microsoft.clearJwksCache()
   setClient({ get: async () => ({ data: {} }) })
   msJwksCacheChecks.emptyKeys = await microsoft.getJwks('common')
-  msJwksCacheChecks.emptyFailures = failureEvents.map((e) => ({ name: e.name, properties: e.properties }))
+  msJwksCacheChecks.emptyFailures = failureEvents.map((e) => ({
+    name: e.name,
+    properties: e.properties,
+  }))
 
   // Fetch failure
   resetObs()
@@ -937,7 +1167,10 @@ const msJwksCacheChecks = {}
   } catch (e) {
     msJwksCacheChecks.failureError = e.message
   }
-  msJwksCacheChecks.failureEvents = failureEvents.map((e) => ({ name: e.name, properties: e.properties }))
+  msJwksCacheChecks.failureEvents = failureEvents.map((e) => ({
+    name: e.name,
+    properties: e.properties,
+  }))
 }
 
 // Microsoft token & userInfo cases
@@ -1009,7 +1242,8 @@ for (const tc of [
     args: ['code+1', 'https://app.example/cb', 'pkce+test'],
     step: {
       status: 502,
-      throwMessage: 'boom s=super&secret+shhh es=super%26secret%2Bshhh c=code+1 ec=code%2B1 v=pkce+test ev=pkce%2Btest',
+      throwMessage:
+        'boom s=super&secret+shhh es=super%26secret%2Bshhh c=code+1 ec=code%2B1 v=pkce+test ev=pkce%2Btest',
     },
   },
   {
@@ -1018,7 +1252,15 @@ for (const tc of [
     env: msBaseEnv,
     overrides: null,
     args: ['old+refresh'],
-    step: { status: 200, body: { access_token: 'new-at', refresh_token: 'new-rt', token_type: 'Bearer', expires_in: 3599 } },
+    step: {
+      status: 200,
+      body: {
+        access_token: 'new-at',
+        refresh_token: 'new-rt',
+        token_type: 'Bearer',
+        expires_in: 3599,
+      },
+    },
   },
   {
     label: 'refresh_400_invalid_grant',
@@ -1081,12 +1323,29 @@ for (const tc of [
   {
     label: 'me_mail_and_display_name',
     accessToken: 'at+1',
-    step: { status: 200, body: { id: 'AAD-123', mail: 'alice@contoso.com', userPrincipalName: 'alice@contoso.onmicrosoft.com', displayName: 'Alice Example' } },
+    step: {
+      status: 200,
+      body: {
+        id: 'AAD-123',
+        mail: 'alice@contoso.com',
+        userPrincipalName: 'alice@contoso.onmicrosoft.com',
+        displayName: 'Alice Example',
+      },
+    },
   },
   {
     label: 'me_upn_and_given_surname',
     accessToken: 'at+1',
-    step: { status: 200, body: { id: 'AAD-456', mail: null, userPrincipalName: 'bob@contoso.onmicrosoft.com', givenName: 'Bob', surname: 'Builder' } },
+    step: {
+      status: 200,
+      body: {
+        id: 'AAD-456',
+        mail: null,
+        userPrincipalName: 'bob@contoso.onmicrosoft.com',
+        givenName: 'Bob',
+        surname: 'Builder',
+      },
+    },
   },
   {
     label: 'me_missing_id',
@@ -1141,8 +1400,12 @@ for (const tc of [
 
 // Microsoft verifyMicrosoftIdToken & provider.verifyIdToken cases
 const validMsIss = `https://login.microsoftonline.com/${MS_DIR}/v2.0`
-const signMs = (payload, header = { alg: 'RS256', kid: 'kid-A', typ: 'JWT' }, priv = rsaAPrivatePem, overrideSig) =>
-  signRs256Raw(priv, header, payload, overrideSig)
+const signMs = (
+  payload,
+  header = { alg: 'RS256', kid: 'kid-A', typ: 'JWT' },
+  priv = rsaAPrivatePem,
+  overrideSig,
+) => signRs256Raw(priv, header, payload, overrideSig)
 
 const baseMsPayload = {
   iss: validMsIss,
@@ -1178,14 +1441,27 @@ for (const tc of [
     tenantId: 'consumers',
     audience: MS_CLIENT_ID,
     jwksSteps: [{ status: 200, body: { keys: [msJwkA] } }],
-    token: signMs({ ...baseMsPayload, tid: MS_PERSONAL, iss: `https://login.microsoftonline.com/${MS_PERSONAL}/v2.0` }),
+    token: signMs({
+      ...baseMsPayload,
+      tid: MS_PERSONAL,
+      iss: `https://login.microsoftonline.com/${MS_PERSONAL}/v2.0`,
+    }),
   },
   {
     label: 'valid_single_tenant_sts_windows',
     tenantId: MS_OTHER_DIR,
     audience: MS_CLIENT_ID,
-    jwksSteps: [{ status: 200, body: { keys: [{ ...msJwkA, issuer: `https://sts.windows.net/${MS_OTHER_DIR}/` }] } }],
-    token: signMs({ ...baseMsPayload, tid: MS_OTHER_DIR, iss: `https://sts.windows.net/${MS_OTHER_DIR}/` }),
+    jwksSteps: [
+      {
+        status: 200,
+        body: { keys: [{ ...msJwkA, issuer: `https://sts.windows.net/${MS_OTHER_DIR}/` }] },
+      },
+    ],
+    token: signMs({
+      ...baseMsPayload,
+      tid: MS_OTHER_DIR,
+      iss: `https://sts.windows.net/${MS_OTHER_DIR}/`,
+    }),
   },
   {
     label: 'rotation_refresh_succeeds',
@@ -1259,7 +1535,11 @@ for (const tc of [
     tenantId: MS_OTHER_DIR,
     audience: MS_CLIENT_ID,
     jwksSteps: [{ status: 200, body: { keys: [msJwkA] } }],
-    token: signMs({ ...baseMsPayload, iss: `https://login.microsoftonline.com/${MS_OTHER_DIR}/v2.0`, tid: MS_DIR }),
+    token: signMs({
+      ...baseMsPayload,
+      iss: `https://login.microsoftonline.com/${MS_OTHER_DIR}/v2.0`,
+      tid: MS_DIR,
+    }),
   },
   {
     label: 'key_issuer_mismatch',
@@ -1315,7 +1595,13 @@ for (const tc of [
     tenantId: 'common',
     audience: MS_CLIENT_ID,
     jwksSteps: [{ status: 200, body: { keys: [msJwkA] } }],
-    token: signMs({ iss: validMsIss, aud: MS_CLIENT_ID, exp: nowSec + 600, iat: nowSec - 60, tid: MS_DIR }),
+    token: signMs({
+      iss: validMsIss,
+      aud: MS_CLIENT_ID,
+      exp: nowSec + 600,
+      iat: nowSec - 60,
+      tid: MS_DIR,
+    }),
   },
   {
     label: 'jwks_failure_signing_key_error',
@@ -1374,7 +1660,16 @@ for (const tc of [
     redirectUri: null,
     steps: [
       { status: 200, body: { access_token: 'at-1', token_type: 'Bearer' } },
-      { status: 200, body: { id: 'AAD-999', mail: null, userPrincipalName: null, givenName: 'No', surname: 'Mail' } },
+      {
+        status: 200,
+        body: {
+          id: 'AAD-999',
+          mail: null,
+          userPrincipalName: null,
+          givenName: 'No',
+          surname: 'Mail',
+        },
+      },
     ],
   },
   {
@@ -1405,17 +1700,32 @@ for (const tc of [
   let idx = 0
   setClient({
     post: async (url, body, options) => {
-      requests.push({ method: 'POST', url, body, headers: Object.fromEntries(new Headers(options.headers)) })
+      requests.push({
+        method: 'POST',
+        url,
+        body,
+        headers: Object.fromEntries(new Headers(options.headers)),
+      })
       return makeResponse(tc.steps[idx++])
     },
     get: async (url, options) => {
-      requests.push({ method: 'GET', url, headers: Object.fromEntries(new Headers(options.headers)) })
+      requests.push({
+        method: 'GET',
+        url,
+        headers: Object.fromEntries(new Headers(options.headers)),
+      })
       return makeResponse(tc.steps[idx++])
     },
   })
   let outcome
   try {
-    outcome = { result: await microsoft.verify(tc.code, tc.verifier ?? undefined, tc.redirectUri ?? undefined) }
+    outcome = {
+      result: await microsoft.verify(
+        tc.code,
+        tc.verifier ?? undefined,
+        tc.redirectUri ?? undefined,
+      ),
+    }
   } catch (error) {
     outcome = { error: error.message, status: error.status ?? null }
   }

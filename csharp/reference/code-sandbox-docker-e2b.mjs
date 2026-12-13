@@ -116,7 +116,7 @@ async function startDockerStub() {
     for (const [containerPort, hostBinds] of Object.entries(c.portBindings || {})) {
       ports[containerPort] = hostBinds.map((b, idx) => ({
         HostIp: b.HostIp,
-        HostPort: String(32000 + idx + parseInt(containerPort, 10) % 1000),
+        HostPort: String(32000 + idx + (parseInt(containerPort, 10) % 1000)),
       }))
     }
     const statusMap = {
@@ -424,7 +424,13 @@ async function startDockerStub() {
         const execId = `exec-${++state.execSeq}`
         const cmd = Array.isArray(bodyJson?.Cmd) ? bodyJson.Cmd : []
         const shellCmd = cmd[0] === 'sh' && cmd[1] === '-c' ? cmd[2] : cmd.join(' ')
-        state.execs.set(execId, { containerId: c.id, cmd, shellCmd, env: bodyJson?.Env || [], cwd: bodyJson?.WorkingDir })
+        state.execs.set(execId, {
+          containerId: c.id,
+          cmd,
+          shellCmd,
+          env: bodyJson?.Env || [],
+          cwd: bodyJson?.WorkingDir,
+        })
         return jsonRes(res, 201, { Id: execId })
       }
     }
@@ -473,14 +479,15 @@ async function startDockerStub() {
             stderr = "ls: cannot access '/missing/': No such file or directory"
             exitCode = 2
           } else {
-            stdout = [
-              'total 12',
-              'drwxr-xr-x 2 root root 4096 1700000000 .',
-              'drwxr-xr-x 3 root root 4096 1700000000 ..',
-              'drwxr-xr-x 2 root root 4096 1700000001 src',
-              '-rw-r--r-- 1 root root 42 1700000002 hello.txt',
-              'lrwxrwxrwx 1 root root 9 1700000003 link.txt -> hello.txt',
-            ].join('\n') + '\n'
+            stdout =
+              [
+                'total 12',
+                'drwxr-xr-x 2 root root 4096 1700000000 .',
+                'drwxr-xr-x 3 root root 4096 1700000000 ..',
+                'drwxr-xr-x 2 root root 4096 1700000001 src',
+                '-rw-r--r-- 1 root root 42 1700000002 hello.txt',
+                'lrwxrwxrwx 1 root root 9 1700000003 link.txt -> hello.txt',
+              ].join('\n') + '\n'
           }
           ex.exitCode = exitCode
         } else if (cmd.startsWith('rm -rf ')) {
@@ -612,7 +619,9 @@ async function startDockerStub() {
         res.writeHead(200, { 'Content-Type': 'application/x-ndjson' })
         if (state.pushErrorNext) {
           state.pushErrorNext = false
-          return res.end('{"status":"Pushing"}\n{"errorDetail":{"message":"unauthorized: access denied"},"error":"unauthorized: access denied"}\n')
+          return res.end(
+            '{"status":"Pushing"}\n{"errorDetail":{"message":"unauthorized: access denied"},"error":"unauthorized: access denied"}\n',
+          )
         }
         return res.end('{"status":"Pushing"}\n{"aux":{"Digest":"sha256:abc"}}\n')
       }
@@ -700,16 +709,28 @@ async function runDockerMode() {
     delete process.env.DOCKER_HOST
 
     const bridgeProdErr = await capture(() =>
-      docker.createProvider({ network: 'bridge', host: '127.0.0.1', port: 1 }).create({ projectId: 'p1' }),
+      docker
+        .createProvider({ network: 'bridge', host: '127.0.0.1', port: 1 })
+        .create({ projectId: 'p1' }),
     )
     const wildcardProdErr = await capture(() =>
       docker
-        .createProvider({ host: '127.0.0.1', port: 1, publishHostIp: '0.0.0.0', network: 'mol-net' })
+        .createProvider({
+          host: '127.0.0.1',
+          port: 1,
+          publishHostIp: '0.0.0.0',
+          network: 'mol-net',
+        })
         .create({ projectId: 'p2' }),
     )
     const invalidBindIpErr = await capture(() =>
       docker
-        .createProvider({ host: '127.0.0.1', port: 1, publishHostIp: 'not-an-ip', network: 'mol-net' })
+        .createProvider({
+          host: '127.0.0.1',
+          port: 1,
+          publishHostIp: 'not-an-ip',
+          network: 'mol-net',
+        })
         .create({ projectId: 'p3' }),
     )
     process.env.DOCKER_HOST = 'tcp://10.0.0.5:2375'
@@ -851,7 +872,8 @@ async function runDockerMode() {
     let readOnlyExportText = null
     if (readOnlyRunning?.exportFiles) {
       const roChunks = []
-      for await (const ch of await readOnlyRunning.exportFiles('/workspace')) roChunks.push(Buffer.from(ch))
+      for await (const ch of await readOnlyRunning.exportFiles('/workspace'))
+        roChunks.push(Buffer.from(ch))
       readOnlyExportText = Buffer.concat(roChunks).toString('utf8')
     }
     await sbx.sleep()
@@ -962,8 +984,12 @@ async function runDockerMode() {
       volumes: {
         volExistsBefore,
         volMissing,
-        volumesNormal: volumesNormal.map((v) => ({ name: v.name, attached: v.attached })).sort((a, b) => a.name.localeCompare(b.name)),
-        volumesDanglingErr: volumesDanglingErr.map((v) => ({ name: v.name, attached: v.attached })).sort((a, b) => a.name.localeCompare(b.name)),
+        volumesNormal: volumesNormal
+          .map((v) => ({ name: v.name, attached: v.attached }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+        volumesDanglingErr: volumesDanglingErr
+          .map((v) => ({ name: v.name, attached: v.attached }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
         volExistsAfterRemove,
       },
       lookup: {
@@ -1187,14 +1213,15 @@ function makeFakeE2bClient() {
                   disconnect: async () => {},
                 }
               }
-              const out = [
-                'total 8',
-                'drwxr-xr-x 2 root root 4096 1700000000 .',
-                'drwxr-xr-x 3 root root 4096 1700000000 ..',
-                'drwxr-xr-x 2 root root 4096 1700000001 src',
-                '-rw-r--r-- 1 root root 120 1700000002 index.ts',
-                'lrwxrwxrwx 1 root root 7 1700000003 .claude -> .agents',
-              ].join('\n') + '\n'
+              const out =
+                [
+                  'total 8',
+                  'drwxr-xr-x 2 root root 4096 1700000000 .',
+                  'drwxr-xr-x 3 root root 4096 1700000000 ..',
+                  'drwxr-xr-x 2 root root 4096 1700000001 src',
+                  '-rw-r--r-- 1 root root 120 1700000002 index.ts',
+                  'lrwxrwxrwx 1 root root 7 1700000003 .claude -> .agents',
+                ].join('\n') + '\n'
               opts.onStdout?.(out)
               return {
                 pid,
@@ -1377,7 +1404,10 @@ function makeFakeE2bClient() {
       const volumeMounts = Array.isArray(rawMounts)
         ? rawMounts
         : rawMounts && typeof rawMounts === 'object'
-          ? Object.entries(rawMounts).map(([mountPath, name]) => ({ name: String(name), path: mountPath }))
+          ? Object.entries(rawMounts).map(([mountPath, name]) => ({
+              name: String(name),
+              path: mountPath,
+            }))
           : []
       const rec = {
         sandboxId,
@@ -1575,8 +1605,12 @@ async function runE2bMode() {
 
   // Passive readOnly (running + autoResume: false)
   const passive = await provider.readOnly(sbx.id)
-  const passiveBytes = passive ? Buffer.from(await passive.readFileBytes('/workspace/app/hi.txt')).toString('utf8') : null
-  const passiveMissing = passive ? await capture(() => passive.readFileBytes('/workspace/app/missing.txt')) : null
+  const passiveBytes = passive
+    ? Buffer.from(await passive.readFileBytes('/workspace/app/hi.txt')).toString('utf8')
+    : null
+  const passiveMissing = passive
+    ? await capture(() => passive.readFileBytes('/workspace/app/missing.txt'))
+    : null
 
   // Spawn (pipe with backlog replay + stdin/stdout + close)
   const proc = await sbx.spawn('echo __SPAWN_PIPE__')
@@ -1627,7 +1661,10 @@ async function runE2bMode() {
   const expArchiveMissingLimitErr = await capture(() =>
     sbx.exportArchive('/workspace/app', { maxBytes: 1024 * 1024 }),
   )
-  const expArchive = await sbx.exportArchive('/workspace/app', { maxBytes: 1024 * 1024, timeoutMs: 30_000 })
+  const expArchive = await sbx.exportArchive('/workspace/app', {
+    maxBytes: 1024 * 1024,
+    timeoutMs: 30_000,
+  })
   const expArchiveUrl = expArchive.url
   await expArchive.dispose()
   await sbx.importFiles('/workspace/app', Readable.from([Buffer.from('TAR-DATA')]))

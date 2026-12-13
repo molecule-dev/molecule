@@ -123,17 +123,24 @@ async function startFlyStub(objectStore) {
     const method = req.method || 'GET'
     const bodyBuf = await readBody(req)
     const bodyText = bodyBuf.toString('utf8')
-    const bodyJson = bodyText.startsWith('{') || bodyText.startsWith('[') ? JSON.parse(bodyText) : null
+    const bodyJson =
+      bodyText.startsWith('{') || bodyText.startsWith('[') ? JSON.parse(bodyText) : null
 
     // Test source archive endpoints for importFilesFrom
     if (method === 'GET' && rawPath === '/test-archive/ok.tar.gz') {
       const payload = Buffer.from('FAKE-GZIP-ARCHIVE-OK')
-      res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': String(payload.length) })
+      res.writeHead(200, {
+        'Content-Type': 'application/gzip',
+        'Content-Length': String(payload.length),
+      })
       return res.end(payload)
     }
     if (method === 'GET' && rawPath === '/test-archive/too-big.tar.gz') {
       const payload = Buffer.from('FAKE-GZIP-ARCHIVE-TOOBIG')
-      res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': String(payload.length) })
+      res.writeHead(200, {
+        'Content-Type': 'application/gzip',
+        'Content-Length': String(payload.length),
+      })
       return res.end(payload)
     }
 
@@ -142,7 +149,12 @@ async function startFlyStub(objectStore) {
       const orgSlug = url.searchParams.get('org_slug')
       const apps = [...state.apps.values()]
         .filter((a) => !orgSlug || a.orgSlug === orgSlug)
-        .map((a) => ({ id: a.name, name: a.name, network: a.network, organization: { slug: a.orgSlug } }))
+        .map((a) => ({
+          id: a.name,
+          name: a.name,
+          network: a.network,
+          organization: { slug: a.orgSlug },
+        }))
       return jsonRes(res, 200, { total_apps: apps.length, apps })
     }
     if (method === 'POST' && rawPath === '/apps') {
@@ -314,7 +326,11 @@ async function startFlyStub(objectStore) {
       // Machines
       if (sub === 'machines') {
         if (method === 'GET') {
-          return jsonRes(res, 200, [...app.machines.values()].filter((m) => m.state !== 'destroyed'))
+          return jsonRes(
+            res,
+            200,
+            [...app.machines.values()].filter((m) => m.state !== 'destroyed'),
+          )
         }
         if (method === 'POST') {
           const id = `mach${String(++state.machineSeq).padStart(8, '0')}`
@@ -398,7 +414,12 @@ async function startFlyStub(objectStore) {
           }
           const cmdArr = Array.isArray(bodyJson?.command) ? bodyJson.command : []
           const rawCmd = cmdArr[0] === 'sh' && cmdArr[1] === '-c' ? cmdArr[2] : cmdArr.join(' ')
-          state.execCalls.push({ app: appName, machineId, command: cmdArr, timeout: bodyJson?.timeout })
+          state.execCalls.push({
+            app: appName,
+            machineId,
+            command: cmdArr,
+            timeout: bodyJson?.timeout,
+          })
 
           const fileKey = (p) => `${appName}:${machineId}:${p}`
 
@@ -428,7 +449,10 @@ async function startFlyStub(objectStore) {
               }
               return { exit_code: 0, stdout: '', stderr: '' }
             }
-            if (script.includes('curl ') && (script.includes('?op=get') || script.includes('/test-archive/'))) {
+            if (
+              script.includes('curl ') &&
+              (script.includes('?op=get') || script.includes('/test-archive/'))
+            ) {
               if (script.includes('too-big.tar.gz') || state.nextDirectExtractTooBig) {
                 state.nextDirectExtractTooBig = false
                 return { exit_code: 65, stdout: '', stderr: 'archive too large' }
@@ -454,7 +478,10 @@ async function startFlyStub(objectStore) {
                 /printf %s '([^']*)' \| base64 -d > '([^']+)'/.exec(script) ||
                 /echo '([^']*)' \| base64 -d > '([^']+)'/.exec(script)
               if (mWrite) {
-                state.files.set(fileKey(mWrite[2]), Buffer.from(mWrite[1], 'base64').toString('utf8'))
+                state.files.set(
+                  fileKey(mWrite[2]),
+                  Buffer.from(mWrite[1], 'base64').toString('utf8'),
+                )
               }
               return { exit_code: 0, stdout: '', stderr: '' }
             }
@@ -466,14 +493,15 @@ async function startFlyStub(objectStore) {
                   stderr: "ls: cannot access '/missing/': No such file or directory",
                 }
               }
-              const out = [
-                'total 8',
-                'drwxr-xr-x 2 root root 4096 1700000000 .',
-                'drwxr-xr-x 3 root root 4096 1700000000 ..',
-                'drwxr-xr-x 2 root root 4096 1700000001 app',
-                '-rw-r--r-- 1 root root 11 1700000002 hello.txt',
-                'lrwxrwxrwx 1 root root 9 1700000003 sym.txt -> hello.txt',
-              ].join('\n') + '\n'
+              const out =
+                [
+                  'total 8',
+                  'drwxr-xr-x 2 root root 4096 1700000000 .',
+                  'drwxr-xr-x 3 root root 4096 1700000000 ..',
+                  'drwxr-xr-x 2 root root 4096 1700000001 app',
+                  '-rw-r--r-- 1 root root 11 1700000002 hello.txt',
+                  'lrwxrwxrwx 1 root root 9 1700000003 sym.txt -> hello.txt',
+                ].join('\n') + '\n'
               return { exit_code: 0, stdout: out, stderr: '' }
             }
             if (script.includes('rm -rf ')) {
@@ -486,24 +514,36 @@ async function startFlyStub(objectStore) {
 
           // Detached spool write (writeScriptChunked)
           if (rawCmd.includes('/tmp/.mol-exec/') && rawCmd.includes('base64 -d')) {
-            const mTrunc = /printf %s '([^']*)' \| base64 -d > (\/tmp\/\.mol-exec\/[^\s;&]+)/.exec(rawCmd)
+            const mTrunc = /printf %s '([^']*)' \| base64 -d > (\/tmp\/\.mol-exec\/[^\s;&]+)/.exec(
+              rawCmd,
+            )
             if (mTrunc) {
               state.spools.set(fileKey(mTrunc[2]), Buffer.from(mTrunc[1], 'base64'))
               return jsonRes(res, 200, { exit_code: 0, stdout: '', stderr: '' })
             }
-            const mApp = /printf %s '([^']*)' \| base64 -d >> (\/tmp\/\.mol-exec\/[^\s;&]+)/.exec(rawCmd)
+            const mApp = /printf %s '([^']*)' \| base64 -d >> (\/tmp\/\.mol-exec\/[^\s;&]+)/.exec(
+              rawCmd,
+            )
             if (mApp) {
               const prev = state.spools.get(fileKey(mApp[2])) || Buffer.alloc(0)
-              state.spools.set(fileKey(mApp[2]), Buffer.concat([prev, Buffer.from(mApp[1], 'base64')]))
+              state.spools.set(
+                fileKey(mApp[2]),
+                Buffer.concat([prev, Buffer.from(mApp[1], 'base64')]),
+              )
               return jsonRes(res, 200, { exit_code: 0, stdout: '', stderr: '' })
             }
           }
 
           // Detached launcher
           if (rawCmd.includes('nohup sh -c') && rawCmd.includes('mol-exec-done')) {
-            const mLaunch = /sh (\/tmp\/\.mol-exec\/([a-f0-9]+)\.sh) > (\/tmp\/\.mol-exec\/[a-f0-9]+\.out) 2> (\/tmp\/\.mol-exec\/[a-f0-9]+\.err)/.exec(rawCmd)
+            const mLaunch =
+              /sh (\/tmp\/\.mol-exec\/([a-f0-9]+)\.sh) > (\/tmp\/\.mol-exec\/[a-f0-9]+\.out) 2> (\/tmp\/\.mol-exec\/[a-f0-9]+\.err)/.exec(
+                rawCmd,
+              )
             if (mLaunch) {
-              const scriptBody = (state.spools.get(fileKey(mLaunch[1])) || Buffer.alloc(0)).toString('utf8')
+              const scriptBody = (
+                state.spools.get(fileKey(mLaunch[1])) || Buffer.alloc(0)
+              ).toString('utf8')
               const runId = mLaunch[2]
               const resObj = evaluatePayload(scriptBody)
               const outBuf = Buffer.from(resObj.stdout, 'utf8')
@@ -519,7 +559,10 @@ async function startFlyStub(objectStore) {
           }
 
           // Detached spool collector
-          const mTail = /^tail -c \+(\d+) (\/tmp\/\.mol-exec\/[^\s]+) 2>\/dev\/null \| head -c (\d+) \| base64 -w0$/.exec(rawCmd.trim())
+          const mTail =
+            /^tail -c \+(\d+) (\/tmp\/\.mol-exec\/[^\s]+) 2>\/dev\/null \| head -c (\d+) \| base64 -w0$/.exec(
+              rawCmd.trim(),
+            )
           if (mTail) {
             const offset = Number(mTail[1]) - 1
             const buf = state.spools.get(fileKey(mTail[2])) || Buffer.alloc(0)
@@ -624,8 +667,15 @@ async function runFlyioMode() {
         warmingStopped: flyio.isMachineWarmingUp('stopped'),
       },
       toExecResultNormal: flyio.toExecResult({ exit_code: 0, stdout: 'hi', stderr: '' }),
-      toExecResultRejection: flyio.toExecResult({ exit_code: 0, stdout: '', stderr: 'Rejection([Some("err")])' }),
-      buildScriptWithCwdAndEnv: flyio.buildScript('echo hi', { cwd: '/workspace/app', env: { K: 'v' } }),
+      toExecResultRejection: flyio.toExecResult({
+        exit_code: 0,
+        stdout: '',
+        stderr: 'Rejection([Some("err")])',
+      }),
+      buildScriptWithCwdAndEnv: flyio.buildScript('echo hi', {
+        cwd: '/workspace/app',
+        env: { K: 'v' },
+      }),
     }
 
     const flycast = {
@@ -649,9 +699,10 @@ async function runFlyioMode() {
         ]),
       ),
       assertEnvUndeclared: captureSync(() =>
-        flyio.assertPrivateRoutesForEnv({ DATABASE_URL: 'postgres://secret-app.flycast:5432/app' }, [
-          { app: 'db-app', port: 5432 },
-        ]),
+        flyio.assertPrivateRoutesForEnv(
+          { DATABASE_URL: 'postgres://secret-app.flycast:5432/app' },
+          [{ app: 'db-app', port: 5432 }],
+        ),
       ),
       assertEnvPortMismatch: captureSync(() =>
         flyio.assertPrivateRoutesForEnv({ DATABASE_URL: 'postgres://db-app.flycast:9999/app' }, [
@@ -1208,7 +1259,8 @@ async function runSpritesMode() {
     shimHasEacces: sprites.SPRITES_ACCESS_SHIM_SOURCE.includes('EACCES'),
     nameShort: sprites.spriteNameFor('mol-', 'proj_123'),
     nameLong: sprites.spriteNameFor('mol-', 'Very_Long_Project_Identifier_' + 'x'.repeat(60)),
-    nameLongLen: sprites.spriteNameFor('mol-', 'Very_Long_Project_Identifier_' + 'x'.repeat(60)).length,
+    nameLongLen: sprites.spriteNameFor('mol-', 'Very_Long_Project_Identifier_' + 'x'.repeat(60))
+      .length,
     nameInvalidPrefix: captureSync(() => sprites.spriteNameFor('!!!', 'proj-1')),
     statusMap: {
       running: sprites.mapSpriteStatus('running'),
@@ -1261,7 +1313,8 @@ async function runSpritesMode() {
     env: { APP_NAME: 'widgets', NODE_OPTIONS: '--max-old-space-size=512' },
   })
   const rec1 = state.sprites.get(sbx1.id)
-  const shimWritten = rec1.files.get(sprites.SPRITES_ACCESS_SHIM_PATH) === sprites.SPRITES_ACCESS_SHIM_SOURCE
+  const shimWritten =
+    rec1.files.get(sprites.SPRITES_ACCESS_SHIM_PATH) === sprites.SPRITES_ACCESS_SHIM_SOURCE
   const envWritten = String(rec1.files.get('/etc/mol/env') || '')
 
   // Adoption on "already exists"
@@ -1298,7 +1351,11 @@ async function runSpritesMode() {
   unsub()
 
   // Exec: normal & ExecError unwrapped
-  const execOk = await sbx1.exec('echo hello', { cwd: '/workspace', env: { K: 'V' }, timeout: 5000 })
+  const execOk = await sbx1.exec('echo hello', {
+    cwd: '/workspace',
+    env: { K: 'V' },
+    timeout: 5000,
+  })
   const execErr3 = await sbx1.exec('echo __EXIT_3__')
 
   // Files
@@ -1318,9 +1375,19 @@ async function runSpritesMode() {
 
   // ensureService: create, no-op matching, recreate on change, mismatch error
   const rawSprite = client.sprite(sbx1.id)
-  await sprites.ensureService(rawSprite, { name: 'dev', cmd: 'npm', args: ['run', 'dev'], httpPort: 5173 })
+  await sprites.ensureService(rawSprite, {
+    name: 'dev',
+    cmd: 'npm',
+    args: ['run', 'dev'],
+    httpPort: 5173,
+  })
   const svcCallsAfterCreate = state.serviceCalls.length
-  await sprites.ensureService(rawSprite, { name: 'dev', cmd: 'npm', args: ['run', 'dev'], httpPort: 5173 })
+  await sprites.ensureService(rawSprite, {
+    name: 'dev',
+    cmd: 'npm',
+    args: ['run', 'dev'],
+    httpPort: 5173,
+  })
   const svcCallsAfterMatch = state.serviceCalls.length
   await sprites.ensureService(rawSprite, {
     name: 'dev',
@@ -1331,7 +1398,12 @@ async function runSpritesMode() {
   const svcCallsAfterChange = state.serviceCalls.length
   state.serviceReadbackMismatch = true
   const svcMismatchErr = await capture(() =>
-    sprites.ensureService(rawSprite, { name: 'dev', cmd: 'node', args: ['server.js'], httpPort: 4000 }),
+    sprites.ensureService(rawSprite, {
+      name: 'dev',
+      cmd: 'node',
+      args: ['server.js'],
+      httpPort: 4000,
+    }),
   )
   state.serviceReadbackMismatch = false
 

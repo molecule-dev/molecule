@@ -17,7 +17,7 @@ const custom = {
     SPACE: ' padded ',
     COLON: 'a:b',
     HASH: 'a#b',
-    QUOTES: "it's \"quoted\"",
+    QUOTES: 'it\'s "quoted"',
     BOOL: 'true',
     ON_WORD: 'on',
     TILDE: '~',
@@ -52,7 +52,13 @@ const custom = {
   jobs: {
     build: {
       'runs-on': 'ubuntu-latest',
-      steps: [commonSteps.checkout(), commonSteps.npmInstall(), commonSteps.npmLint(), commonSteps.npmBuild(), commonSteps.npmTest()],
+      steps: [
+        commonSteps.checkout(),
+        commonSteps.npmInstall(),
+        commonSteps.npmLint(),
+        commonSteps.npmBuild(),
+        commonSteps.npmTest(),
+      ],
     },
   },
 }

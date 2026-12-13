@@ -15,11 +15,16 @@ function createMemStore() {
   const matchCond = (row, cond) => {
     const v = row[cond.field]
     switch (cond.operator) {
-      case '=': return v === cond.value
-      case '!=': return v !== cond.value
-      case 'is_null': return v === null || v === undefined
-      case 'is_not_null': return v !== null && v !== undefined
-      default: return true
+      case '=':
+        return v === cond.value
+      case '!=':
+        return v !== cond.value
+      case 'is_null':
+        return v === null || v === undefined
+      case 'is_not_null':
+        return v !== null && v !== undefined
+      default:
+        return true
     }
   }
   const filter = (t, where = []) => rowsOf(t).filter((r) => where.every((c) => matchCond(r, c)))
@@ -94,9 +99,17 @@ function makeReqRes({ params = {}, body = {}, session = undefined } = {}) {
     headers: {},
     body: undefined,
     locals: session ? { session } : {},
-    status(code) { this.statusCode = code; return this },
-    json(payload) { this.body = payload; return this },
-    setHeader(k, v) { this.headers[k] = v },
+    status(code) {
+      this.statusCode = code
+      return this
+    },
+    json(payload) {
+      this.body = payload
+      return this
+    },
+    setHeader(k, v) {
+      this.headers[k] = v
+    },
   }
   return { req: { params, body, query: {}, headers: {} }, res }
 }
@@ -106,64 +119,139 @@ setStore(createMemStore())
 const kind = (process.argv[2] ?? readFileSync(0, 'utf8')).trim()
 
 if (kind === 'share') {
-  const s1 = await share.grantShare({ resourceType: 'doc', resourceId: 'd1', principalType: 'user', principalId: 'u1', role: 'viewer' })
-  const s1Upd = await share.grantShare({ resourceType: 'doc', resourceId: 'd1', principalType: 'user', principalId: 'u1', role: 'commenter' })
-  await share.grantShare({ resourceType: 'doc', resourceId: 'd1', principalType: 'team', principalId: 't1', role: 'editor' })
-  await share.grantShare({ resourceType: 'doc', resourceId: 'd1', principalType: 'public', principalId: '*', role: 'viewer' })
-  await share.grantShare({ resourceType: 'doc', resourceId: 'd1', principalType: 'user', principalId: 'uExp', role: 'owner', expiresAt: '2020-01-01T00:00:00.000Z' })
+  const s1 = await share.grantShare({
+    resourceType: 'doc',
+    resourceId: 'd1',
+    principalType: 'user',
+    principalId: 'u1',
+    role: 'viewer',
+  })
+  const s1Upd = await share.grantShare({
+    resourceType: 'doc',
+    resourceId: 'd1',
+    principalType: 'user',
+    principalId: 'u1',
+    role: 'commenter',
+  })
+  await share.grantShare({
+    resourceType: 'doc',
+    resourceId: 'd1',
+    principalType: 'team',
+    principalId: 't1',
+    role: 'editor',
+  })
+  await share.grantShare({
+    resourceType: 'doc',
+    resourceId: 'd1',
+    principalType: 'public',
+    principalId: '*',
+    role: 'viewer',
+  })
+  await share.grantShare({
+    resourceType: 'doc',
+    resourceId: 'd1',
+    principalType: 'user',
+    principalId: 'uExp',
+    role: 'owner',
+    expiresAt: '2020-01-01T00:00:00.000Z',
+  })
   const effU1 = await share.getEffectiveRole('doc', 'd1', 'u1', ['t1'])
   const effAnon = await share.getEffectiveRole('doc', 'd1', null, [])
   const effExp = await share.getEffectiveRole('doc', 'd1', 'uExp', [])
   const canEditU1 = await share.canAccess('doc', 'd1', 'editor', 'u1', ['t1'])
   const canOwnU1 = await share.canAccess('doc', 'd1', 'owner', 'u1', ['t1'])
-  const link = await share.createShareLink({ resourceType: 'doc', resourceId: 'd1', role: 'commenter' })
+  const link = await share.createShareLink({
+    resourceType: 'doc',
+    resourceId: 'd1',
+    role: 'commenter',
+  })
   const resolved1 = await share.resolveShareLink(link.slug)
   await share.revokeShareLink(link.id)
   const resolved2 = await share.resolveShareLink(link.slug)
-  console.log(JSON.stringify({
-    sameUpsertId: s1.id === s1Upd.id,
-    updatedRole: s1Upd.role,
-    effU1,
-    effAnon,
-    effExp,
-    canEditU1,
-    canOwnU1,
-    slugLen: link.slug.length,
-    resolvedBeforeRole: resolved1.role,
-    resolvedAfter: resolved2,
-  }))
+  console.log(
+    JSON.stringify({
+      sameUpsertId: s1.id === s1Upd.id,
+      updatedRole: s1Upd.role,
+      effU1,
+      effAnon,
+      effExp,
+      canEditU1,
+      canOwnU1,
+      slugLen: link.slug.length,
+      resolvedBeforeRole: resolved1.role,
+      resolvedAfter: resolved2,
+    }),
+  )
 } else if (kind === 'subscriber') {
-  const { req: badChanR, res: badChanS } = makeReqRes({ body: { channel: 'pigeon', address: 'a@b.com' } })
+  const { req: badChanR, res: badChanS } = makeReqRes({
+    body: { channel: 'pigeon', address: 'a@b.com' },
+  })
   await subscriber.subscribe(badChanR, badChanS)
-  const { req: badAddrR, res: badAddrS } = makeReqRes({ body: { channel: 'email', address: 'not-an-email' } })
+  const { req: badAddrR, res: badAddrS } = makeReqRes({
+    body: { channel: 'email', address: 'not-an-email' },
+  })
   await subscriber.subscribe(badAddrR, badAddrS)
-  const { req: sub1R, res: sub1S } = makeReqRes({ body: { channel: 'email', address: 'alice@example.com', topic: 'news', metadata: { src: 'web' } } })
+  const { req: sub1R, res: sub1S } = makeReqRes({
+    body: {
+      channel: 'email',
+      address: 'alice@example.com',
+      topic: 'news',
+      metadata: { src: 'web' },
+    },
+  })
   await subscriber.subscribe(sub1R, sub1S)
-  const { req: dupR, res: dupS } = makeReqRes({ body: { channel: 'email', address: 'alice@example.com', topic: 'news' } })
+  const { req: dupR, res: dupS } = makeReqRes({
+    body: { channel: 'email', address: 'alice@example.com', topic: 'news' },
+  })
   await subscriber.subscribe(dupR, dupS)
   const { req: conf1R, res: conf1S } = makeReqRes({ params: { token: sub1S.body.confirmToken } })
   await subscriber.confirm(conf1R, conf1S)
   const { req: conf2R, res: conf2S } = makeReqRes({ params: { token: sub1S.body.confirmToken } })
   await subscriber.confirm(conf2R, conf2S)
-  const { req: unsubR, res: unsubS } = makeReqRes({ params: { token: sub1S.body.unsubscribeToken } })
+  const { req: unsubR, res: unsubS } = makeReqRes({
+    params: { token: sub1S.body.unsubscribeToken },
+  })
   await subscriber.unsubscribe(unsubR, unsubS)
-  const { req: confAfterR, res: confAfterS } = makeReqRes({ params: { token: sub1S.body.confirmToken } })
+  const { req: confAfterR, res: confAfterS } = makeReqRes({
+    params: { token: sub1S.body.confirmToken },
+  })
   await subscriber.confirm(confAfterR, confAfterS)
-  console.log(JSON.stringify({
-    statuses: [badChanS.statusCode, badAddrS.statusCode, sub1S.statusCode, dupS.statusCode, conf1S.statusCode, conf2S.statusCode, unsubS.statusCode, confAfterS.statusCode],
-    keys: [badChanS.body.errorKey, badAddrS.body.errorKey, dupS.body.errorKey, confAfterS.body.errorKey],
-    publicHasTokens: 'confirmToken' in sub1S.body.subscriber || 'unsubscribeToken' in sub1S.body.subscriber,
-    confirmedStatus: conf1S.body.status,
-    unsubStatus: unsubS.body.status,
-    validSms: subscriber.isValidAddress('sms', '+15551234567'),
-    validWebhook: subscriber.isValidAddress('webhook', 'https://hooks.example.com/a'),
-  }))
+  console.log(
+    JSON.stringify({
+      statuses: [
+        badChanS.statusCode,
+        badAddrS.statusCode,
+        sub1S.statusCode,
+        dupS.statusCode,
+        conf1S.statusCode,
+        conf2S.statusCode,
+        unsubS.statusCode,
+        confAfterS.statusCode,
+      ],
+      keys: [
+        badChanS.body.errorKey,
+        badAddrS.body.errorKey,
+        dupS.body.errorKey,
+        confAfterS.body.errorKey,
+      ],
+      publicHasTokens:
+        'confirmToken' in sub1S.body.subscriber || 'unsubscribeToken' in sub1S.body.subscriber,
+      confirmedStatus: conf1S.body.status,
+      unsubStatus: unsubS.body.status,
+      validSms: subscriber.isValidAddress('sms', '+15551234567'),
+      validWebhook: subscriber.isValidAddress('webhook', 'https://hooks.example.com/a'),
+    }),
+  )
 } else if (kind === 'template') {
   const t1 = await template.createTemplate({
     resourceType: 'doc',
     slug: 'welcome-email',
     name: 'Welcome',
-    snapshot: { subject: 'Hello {{name}}', lines: ['Welcome to {{org}}', 'Role: {{role}}'], count: 3 },
+    snapshot: {
+      subject: 'Hello {{name}}',
+      lines: ['Welcome to {{org}}', 'Role: {{role}}'],
+      count: 3,
+    },
     variables: [
       { name: 'org', defaultValue: 'Acme' },
       { name: 'name', required: true },
@@ -184,7 +272,12 @@ if (kind === 'share') {
   })
   let conflictCode = ''
   try {
-    await template.createTemplate({ resourceType: 'doc', slug: 'welcome-email', name: 'Dup', snapshot: {} })
+    await template.createTemplate({
+      resourceType: 'doc',
+      slug: 'welcome-email',
+      name: 'Dup',
+      snapshot: {},
+    })
   } catch (e) {
     conflictCode = e.code
   }
@@ -194,13 +287,15 @@ if (kind === 'share') {
   const listU2 = await template.listTemplates({ viewerId: 'u2', createdBy: 'u1' })
   const listTag = await template.listTemplates({ viewerId: 'u1', tags: ['internal'] })
   const delOk = await template.deleteTemplate(t2.id)
-  console.log(JSON.stringify({
-    conflictCode,
-    inst,
-    versionAfterUpd: upd.version,
-    totals: [listU1.total, listU2.total, listTag.total],
-    delOk,
-  }))
+  console.log(
+    JSON.stringify({
+      conflictCode,
+      inst,
+      versionAfterUpd: upd.version,
+      totals: [listU1.total, listU2.total, listTag.total],
+      delOk,
+    }),
+  )
 } else {
   throw new Error(`Unknown kind: ${kind}`)
 }

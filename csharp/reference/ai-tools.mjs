@@ -196,7 +196,9 @@ if (input.mode === 'schemas_prompt_catalog') {
     andAnd: aiTools.endsInBackground('npm run build && npm test'),
     redir: aiTools.endsInBackground('cmd 2>&1'),
   }
-  const segs = aiTools.commandSegments('FOO=1 timeout 30 npx playwright test e2e/a.spec.ts | tail -20')
+  const segs = aiTools.commandSegments(
+    'FOO=1 timeout 30 npx playwright test e2e/a.spec.ts | tail -20',
+  )
   const subs = aiTools.commandSubstitutions('echo $(cat a.txt) `date`')
   const execs = aiTools.executedCommands('sh -c "ls && env"')
   const located = aiTools.locatedCommandSegments('cd app && npx playwright test > /tmp/pw.log 2>&1')
@@ -223,9 +225,8 @@ if (input.mode === 'schemas_prompt_catalog') {
     'npx playwright test | grep FAIL | tail -20',
     (s) => /^playwright\s+test\b/.test(s.text),
   )
-  const filterTee = aiTools.outputFilterAfterRunner(
-    'npx playwright test | tee out.log',
-    (s) => /^playwright\s+test\b/.test(s.text),
+  const filterTee = aiTools.outputFilterAfterRunner('npx playwright test | tee out.log', (s) =>
+    /^playwright\s+test\b/.test(s.text),
   )
 
   const pipeNoteZeroErr = aiTools.pipelineExitCodeNote(
@@ -236,13 +237,19 @@ if (input.mode === 'schemas_prompt_catalog') {
   const pipeNoteClean = aiTools.pipelineExitCodeNote('npx tsc --noEmit', 0, '')
 
   const failConn = aiTools.classifyRunFailure('Error: connect ECONNREFUSED 127.0.0.1:4000')
-  const failTimeout = aiTools.classifyRunFailure('TimeoutError: page.waitForSelector: Timeout 5000ms exceeded.')
+  const failTimeout = aiTools.classifyRunFailure(
+    'TimeoutError: page.waitForSelector: Timeout 5000ms exceeded.',
+  )
   const failAssert = aiTools.classifyRunFailure('Error: expect(received).toBe(expected)')
   const allConnTrue = aiTools.allConnectionFailures([failConn, failConn])
   const allConnFalse = aiTools.allConnectionFailures([failConn, failAssert])
 
-  const summaryFinished = aiTools.suiteSummary('Running 10 tests using 1 worker\n  8 passed (5.2s)\n  2 failed\n')
-  const summaryPartial = aiTools.suiteSummary('Running 10 tests using 1 worker\n  ✓ 1 a.spec.ts\n  ✓ 2 b.spec.ts\n')
+  const summaryFinished = aiTools.suiteSummary(
+    'Running 10 tests using 1 worker\n  8 passed (5.2s)\n  2 failed\n',
+  )
+  const summaryPartial = aiTools.suiteSummary(
+    'Running 10 tests using 1 worker\n  ✓ 1 a.spec.ts\n  ✓ 2 b.spec.ts\n',
+  )
   const exitCodeUnpiped = aiTools.suiteRunExitCode(1, '2 failed\n8 passed (5s)', false)
   const exitCodePipedZeroWithFail = aiTools.suiteRunExitCode(0, '2 failed\n8 passed (5s)', true)
   const cut = aiTools.commandCutRun(
@@ -252,9 +259,7 @@ if (input.mode === 'schemas_prompt_catalog') {
     120,
   )
   const cutSentence = cut ? aiTools.cutRunSentence(cut) : null
-  const cutFacts = cut
-    ? aiTools.cutRunFacts({ status: aiTools.CUT_AT_BUDGET, cutRun: cut })
-    : null
+  const cutFacts = cut ? aiTools.cutRunFacts({ status: aiTools.CUT_AT_BUDGET, cutRun: cut }) : null
   const runStateCut = aiTools.commandRunState({ status: aiTools.CUT_AT_BUDGET })
   const runStateOk = aiTools.commandRunState({ exitCode: 0 })
 
@@ -271,8 +276,15 @@ if (input.mode === 'schemas_prompt_catalog') {
   const noLeak = aiTools.standaloneBrowserLeak(
     "import { chromium } from 'playwright';\nconst browser = await chromium.launch();\ntry { await browser.newPage(); } finally { await browser.close(); }\n",
   )
-  const probeRefusal = aiTools.browserProbeRefusal({ variable: 'browser', script: 'probe.mjs' }, 290, true)
-  const probeAdvice = aiTools.browserProbeOverBudgetAdvice({ variable: 'browser', script: 'probe.mjs' })
+  const probeRefusal = aiTools.browserProbeRefusal(
+    { variable: 'browser', script: 'probe.mjs' },
+    290,
+    true,
+  )
+  const probeAdvice = aiTools.browserProbeOverBudgetAdvice({
+    variable: 'browser',
+    script: 'probe.mjs',
+  })
 
   const startsSrv = {
     yes: aiTools.startsServerProgram('npx vite preview --port 4173'),
@@ -283,7 +295,7 @@ if (input.mode === 'schemas_prompt_catalog') {
   const srvRefusal = fgSrv ? aiTools.serverCommandRefusal(fgSrv, 290) : null
   const fgProbe = await aiTools.foregroundBrowserProbe(
     'node /tmp/probe.mjs',
-    async () => "const browser = await chromium.launch();\nawait browser.newPage();\n",
+    async () => 'const browser = await chromium.launch();\nawait browser.newPage();\n',
   )
 
   process.stdout.write(
@@ -346,7 +358,9 @@ if (input.mode === 'schemas_prompt_catalog') {
   const targets = {
     local: aiTools.suiteCommandTarget('npx playwright test'),
     deployed: aiTools.suiteCommandTarget('BASE_URL=https://app.example.com npx playwright test'),
-    pwTarget: aiTools.playwrightCommandTarget('APP_URL=https://staging.example.com npx playwright test'),
+    pwTarget: aiTools.playwrightCommandTarget(
+      'APP_URL=https://staging.example.com npx playwright test',
+    ),
   }
   const hasCfg = {
     yes: aiTools.namesSuiteConfig('npx playwright test --config=pw.config.ts'),
@@ -362,7 +376,9 @@ if (input.mode === 'schemas_prompt_catalog') {
     '/workspace',
     [{ name: 'TEST_MODE', value: 'fullstack' }],
   )
-  const withEnv = aiTools.withRunEnv('npx playwright test', [{ name: 'TEST_MODE', value: 'fullstack' }])
+  const withEnv = aiTools.withRunEnv('npx playwright test', [
+    { name: 'TEST_MODE', value: 'fullstack' },
+  ])
   const resolvedSel = aiTools.resolvePlaywrightSelectionPaths(
     'cd /workspace/e2e && npx playwright test ./auth.spec.ts:12',
     '/workspace',
@@ -374,10 +390,9 @@ if (input.mode === 'schemas_prompt_catalog') {
     narrowed: aiTools.isDiagnosisRun('npx playwright test e2e/auth.spec.ts'),
     whole: aiTools.isDiagnosisRun('npx playwright test'),
     maxFail: aiTools.isDiagnosisRun('npx playwright test --max-failures=1'),
-    approvedExcl: aiTools.isDiagnosisRun(
-      'npx playwright test --grep-invert "skip me"',
-      { approvedExclusions: ['skip me'] },
-    ),
+    approvedExcl: aiTools.isDiagnosisRun('npx playwright test --grep-invert "skip me"', {
+      approvedExclusions: ['skip me'],
+    }),
   }
 
   const timings = aiTools.playwrightAttemptTimings({
@@ -570,14 +585,31 @@ if (input.mode === 'schemas_prompt_catalog') {
   const parsedTraces = aiTools.parseTraceArtifacts(sampleTraceLine)
   const traceNote = aiTools.failureTraceNote(parsedTraces, 'local')
   const tracePreds = {
-    staticAsset: aiTools.isStaticAssetRequest({ method: 'GET', path: '/assets/app.js', status: 200, type: 'script' }),
-    apiReq: aiTools.isStaticAssetRequest({ method: 'GET', path: '/api/articles', status: 200, type: 'fetch' }),
+    staticAsset: aiTools.isStaticAssetRequest({
+      method: 'GET',
+      path: '/assets/app.js',
+      status: 200,
+      type: 'script',
+    }),
+    apiReq: aiTools.isStaticAssetRequest({
+      method: 'GET',
+      path: '/api/articles',
+      status: 200,
+      type: 'fetch',
+    }),
     failed401: aiTools.failedRequest({ method: 'POST', path: '/api/login', status: 401 }),
     ok200: aiTools.failedRequest({ method: 'GET', path: '/api/articles', status: 200 }),
-    unanswered: aiTools.unansweredRequest({ method: 'GET', path: '/api/articles', status: 0, failure: 'net::ERR_ABORTED' }),
+    unanswered: aiTools.unansweredRequest({
+      method: 'GET',
+      path: '/api/articles',
+      status: 0,
+      failure: 'net::ERR_ABORTED',
+    }),
     credPath: aiTools.isCredentialExchangePath('/api/users/login'),
     nonCredPath: aiTools.isCredentialExchangePath('/api/articles'),
-    recordsYes: aiTools.suiteRecordsTraces("export default { use: { trace: 'retain-on-failure' } }"),
+    recordsYes: aiTools.suiteRecordsTraces(
+      "export default { use: { trace: 'retain-on-failure' } }",
+    ),
     recordsNo: aiTools.suiteRecordsTraces("export default { use: { trace: 'off' } }"),
     noRetriesYes: aiTools.namesNoRetries('npx playwright test --retries=0'),
     noRetriesNo: aiTools.namesNoRetries('npx playwright test --retries=2'),
@@ -655,11 +687,11 @@ if (input.mode === 'schemas_prompt_catalog') {
   const univ = aiTools.universalCause(sampleFailureLog, rep, 'npx playwright test')
   const early = aiTools.earlyReturnCause(rep, univ)
   const causes = aiTools.failuresByCause(sampleFailureLog, [])
-  const causesNote = aiTools.failureCausesNote(
-    sampleFailureLog,
-    ['nonexistent excluded'],
-    { command: 'npx playwright test --reporter=list', cwd: '/workspace', log: '/tmp/run.log' },
-  )
+  const causesNote = aiTools.failureCausesNote(sampleFailureLog, ['nonexistent excluded'], {
+    command: 'npx playwright test --reporter=list',
+    cwd: '/workspace',
+    log: '/tmp/run.log',
+  })
   const missingHdr = aiTools.missingHeaderNote(sampleFailureLog, [
     { where: 'e2e/a.spec.ts:10', items: [], landmarks: [], populated: true },
     { where: 'e2e/b.spec.ts:20', items: [], landmarks: [], populated: true },
@@ -714,17 +746,29 @@ if (input.mode === 'schemas_prompt_catalog') {
       },
       redirectTarget: aiTools.outputRedirectTarget('npm test > /tmp/out.log 2>&1'),
       streaming: {
-        plain: aiTools.streamingBackgroundCommand('npx playwright test e2e/a.spec.ts', undefined, '/tmp/t.playwright.json'),
+        plain: aiTools.streamingBackgroundCommand(
+          'npx playwright test e2e/a.spec.ts',
+          undefined,
+          '/tmp/t.playwright.json',
+        ),
         piped: aiTools.streamingBackgroundCommand('npx playwright test | grep FAIL | tail -20'),
         line: aiTools.streamingBackgroundCommand('npx playwright test --reporter=line'),
-        doublePrinter: aiTools.streamingBackgroundCommand('npx playwright test --reporter=list,line'),
+        doublePrinter: aiTools.streamingBackgroundCommand(
+          'npx playwright test --reporter=list,line',
+        ),
         listNoTest: aiTools.streamingBackgroundCommand('npx playwright test --list'),
       },
-      withReport: aiTools.withPlaywrightRunReport('npx playwright test --reporter=list', '/tmp/fg.playwright.json'),
+      withReport: aiTools.withPlaywrightRunReport(
+        'npx playwright test --reporter=list',
+        '/tmp/fg.playwright.json',
+      ),
       suiteStmts: aiTools.suiteRunStatements('npx playwright test a.spec.ts && npx vitest run'),
       isSuite: aiTools.isSuiteRunCommand('npx vitest run'),
       repeatedSuite: aiTools.repeatedSuiteRunError('npx playwright test; npx playwright test'),
-      budgetCmd: aiTools.suiteRunBudgetCommand('npx playwright test --timeout=60000', ['--timeout=15000', '--workers=1']),
+      budgetCmd: aiTools.suiteRunBudgetCommand('npx playwright test --timeout=60000', [
+        '--timeout=15000',
+        '--workers=1',
+      ]),
       configCmd: aiTools.suiteRunConfigCommand('npx playwright test --config=old.ts', 'new.ts'),
       withoutSuiteTo: aiTools.withoutSuiteTimeout('timeout 120 npx playwright test'),
       isPw: {
@@ -758,13 +802,22 @@ if (input.mode === 'schemas_prompt_catalog') {
         expandBad: aiTools.expandBraceGlob('*.{ts,$(id)}'),
         findName: aiTools.findPatternArgs('*.ts'),
         findPath: aiTools.findPatternArgs('src/**/App.tsx'),
-        litPrefix: aiTools.literalDirPrefix('@molecule/api-ai/dist/*.d.ts', '/workspace/node_modules'),
+        litPrefix: aiTools.literalDirPrefix(
+          '@molecule/api-ai/dist/*.d.ts',
+          '/workspace/node_modules',
+        ),
         litScope: aiTools.literalDirPrefix('@molecule/app-*/*.json', '/workspace/node_modules'),
         litBare: aiTools.literalDirPrefix('helpers/*.ts', '/workspace'),
       },
       helpers: {
         isTimeout: aiTools.isCommandTimeout(new Error('deadline_exceeded')),
-        timeoutErr: aiTools.searchTimeoutError('find_files', '/workspace', '*.ts', 10, 'Narrow path.'),
+        timeoutErr: aiTools.searchTimeoutError(
+          'find_files',
+          '/workspace',
+          '*.ts',
+          10,
+          'Narrow path.',
+        ),
         pathErr: aiTools.pathArgError('', 'read_file'),
         emptyErr: aiTools.emptyCallError({}, 'edit_file'),
         dirHint: aiTools.directoryReadHint('EISDIR: illegal operation', '/workspace/src'),
@@ -787,27 +840,45 @@ if (input.mode === 'schemas_prompt_catalog') {
         parsedRead: aiTools.parseRunningLogRead('42\nhello world\n'),
         rep,
         inlineBodies: aiTools.logShowsInlineFailureBodies(sampleFailureLog),
-        specFiles: aiTools.specFilesSelected('npx playwright test --workers=1 e2e/a.spec.ts e2e/b.spec.ts:10'),
+        specFiles: aiTools.specFilesSelected(
+          'npx playwright test --workers=1 e2e/a.spec.ts e2e/b.spec.ts:10',
+        ),
         univ,
         early,
-        matchingExcl: aiTools.matchingExcludedTitles('Comments \u203a should require login', ['Should Require Login']),
+        matchingExcl: aiTools.matchingExcludedTitles('Comments \u203a should require login', [
+          'Should Require Login',
+        ]),
         causes,
         landmarkNav: aiTools.requiredLandmark('nav a[href="/"]'),
         landmarkHdr: aiTools.requiredLandmark('header .logo'),
         missingHdr,
         causesNote,
-        rerun: aiTools.rerunOfRunningSuite({ command: 'npx playwright test', cwd: '/workspace' }, ['e2e/a.spec.ts:10']),
+        rerun: aiTools.rerunOfRunningSuite({ command: 'npx playwright test', cwd: '/workspace' }, [
+          'e2e/a.spec.ts:10',
+        ]),
         repNote,
       },
       edits: {
-        fuzzy: aiTools.whitespaceTolerantReplace('  const a = 1;\n  const b = 2;\n', 'const a=1;\nconst b=2;', '  const a = 10;\n  const b = 20;'),
+        fuzzy: aiTools.whitespaceTolerantReplace(
+          '  const a = 1;\n  const b = 2;\n',
+          'const a=1;\nconst b=2;',
+          '  const a = 10;\n  const b = 20;',
+        ),
         sameMod: aiTools.sameModuleNote('/workspace/src/auth.ts', 'MOL_SAME_MODULE ["auth.tsx"]\n'),
         parseJs: aiTools.parseCheckCommand('/workspace/a.mjs'),
         parseJson: aiTools.parseCheckCommand('/workspace/a.json'),
         parseTs: aiTools.parseCheckCommand('/workspace/a.tsx'),
         parseProblemOk: aiTools.parseCheckProblem({ stdout: '', stderr: '', exitCode: 0 }),
-        parseProblemErr: aiTools.parseCheckProblem({ stdout: '', stderr: '1:5: Unexpected token', exitCode: 1 }),
-        parseProblemMissing: aiTools.parseCheckProblem({ stdout: '', stderr: "Cannot find module 'esbuild'", exitCode: 1 }),
+        parseProblemErr: aiTools.parseCheckProblem({
+          stdout: '',
+          stderr: '1:5: Unexpected token',
+          exitCode: 1,
+        }),
+        parseProblemMissing: aiTools.parseCheckProblem({
+          stdout: '',
+          stderr: "Cannot find module 'esbuild'",
+          exitCode: 1,
+        }),
         fused: aiTools.fusedLine('const a = 1;const b = 2;\n', 'const a = 1;'),
       },
     }),
@@ -818,14 +889,29 @@ if (input.mode === 'schemas_prompt_catalog') {
     mkdirSync(join(dir, 'src'), { recursive: true })
     mkdirSync(join(dir, '.agents/skills/demo'), { recursive: true })
     mkdirSync(join(dir, 'node_modules/@molecule/api-ai/dist'), { recursive: true })
-    writeFileSync(join(dir, 'src/hello.ts'), 'export const greet = (name: string) => `Hello ${name}`\nexport const count = 1\n')
+    writeFileSync(
+      join(dir, 'src/hello.ts'),
+      'export const greet = (name: string) => `Hello ${name}`\nexport const count = 1\n',
+    )
     writeFileSync(join(dir, 'src/empty.txt'), '')
-    writeFileSync(join(dir, 'src/pixel.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    writeFileSync(
+      join(dir, 'src/pixel.png'),
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    )
     writeFileSync(join(dir, '.env'), 'API_KEY=supersecret999\nPUBLIC_NAME=demo\n')
     writeFileSync(join(dir, '.agents/skills/demo/SKILL.md'), '# Demo Skill\nUse clean code.\n')
-    writeFileSync(join(dir, 'node_modules/@molecule/api-ai/package.json'), '{"name":"@molecule/api-ai","version":"1.0.0"}')
-    writeFileSync(join(dir, 'node_modules/@molecule/api-ai/dist/index.d.ts'), 'export declare function chat(): void;\n')
-    const bigHtml = '<!doctype html>\n<html>\n<head>\n  <title>Big</title>\n</head>\n<body>\n' + '  <p>line</p>\n'.repeat(1600) + '</body>\n</html>\n'
+    writeFileSync(
+      join(dir, 'node_modules/@molecule/api-ai/package.json'),
+      '{"name":"@molecule/api-ai","version":"1.0.0"}',
+    )
+    writeFileSync(
+      join(dir, 'node_modules/@molecule/api-ai/dist/index.d.ts'),
+      'export declare function chat(): void;\n',
+    )
+    const bigHtml =
+      '<!doctype html>\n<html>\n<head>\n  <title>Big</title>\n</head>\n<body>\n' +
+      '  <p>line</p>\n'.repeat(1600) +
+      '</body>\n</html>\n'
     writeFileSync(join(dir, 'index.html'), bigHtml)
 
     const backend = aiTools.createLocalBackend(dir)
@@ -838,7 +924,8 @@ if (input.mode === 'schemas_prompt_catalog') {
       blockDangerousCommands: true,
       blockCommand: (cmd) => (cmd.includes('FORBIDDEN_CMD') ? 'Custom blocked command' : null),
       outlineLargeHtml: () => true,
-      onFileDiff: (e) => diffs.push({ path: e.path.slice(dir.length), hadOld: e.oldContent !== null }),
+      onFileDiff: (e) =>
+        diffs.push({ path: e.path.slice(dir.length), hadOld: e.oldContent !== null }),
       onFileChange: (e) => changes.push({ type: e.type, path: e.path.slice(dir.length) }),
     })
     const byName = Object.fromEntries(tools.map((t) => [t.name, t]))
@@ -847,7 +934,9 @@ if (input.mode === 'schemas_prompt_catalog') {
     const listRoot = normPaths(await byName.list_files.execute({ path: '' }))
     const listMissing = normPaths(await byName.list_files.execute({ path: 'src/nope' }))
     const listOutside = normPaths(await byName.list_files.execute({ path: '/etc' }))
-    const listMolCatalog = normPaths(await byName.list_files.execute({ path: 'node_modules/@molecule' }))
+    const listMolCatalog = normPaths(
+      await byName.list_files.execute({ path: 'node_modules/@molecule' }),
+    )
 
     const readTs = normPaths(await byName.read_file.execute({ path: 'src/hello.ts' }))
     const readEnv = normPaths(await byName.read_file.execute({ path: '.env' }))
@@ -855,48 +944,139 @@ if (input.mode === 'schemas_prompt_catalog') {
     const readBinary = normPaths(await byName.read_file.execute({ path: 'src/pixel.png' }))
     const readDir = normPaths(await byName.read_file.execute({ path: 'src' }))
     const readMissing = normPaths(await byName.read_file.execute({ path: 'src/missing.ts' }))
-    const readMolMissing = normPaths(await byName.read_file.execute({ path: 'node_modules/@molecule/api-ai/NOPE.md' }))
-    const readDist = normPaths(await byName.read_file.execute({ path: 'node_modules/@molecule/api-ai/dist/index.d.ts' }))
+    const readMolMissing = normPaths(
+      await byName.read_file.execute({ path: 'node_modules/@molecule/api-ai/NOPE.md' }),
+    )
+    const readDist = normPaths(
+      await byName.read_file.execute({ path: 'node_modules/@molecule/api-ai/dist/index.d.ts' }),
+    )
     const readHtmlOutline = normPaths(await byName.read_file.execute({ path: 'index.html' }))
-    const readBatch = normPaths(await byName.read_file.execute({ paths: ['src/hello.ts', 'src/empty.txt'] }))
-    const readWin1 = normPaths(await byName.read_file.execute({ path: 'src/hello.ts', offset: 1, limit: 1 }))
-    const readWin2 = normPaths(await byName.read_file.execute({ path: 'src/hello.ts', offset: 2, limit: 1 }))
+    const readBatch = normPaths(
+      await byName.read_file.execute({ paths: ['src/hello.ts', 'src/empty.txt'] }),
+    )
+    const readWin1 = normPaths(
+      await byName.read_file.execute({ path: 'src/hello.ts', offset: 1, limit: 1 }),
+    )
+    const readWin2 = normPaths(
+      await byName.read_file.execute({ path: 'src/hello.ts', offset: 2, limit: 1 }),
+    )
 
-    const writeNew = normPaths(await byName.write_file.execute({ path: 'src/created.json', content: '{"ok":true}\n' }))
-    const writeBadJson = normPaths(await byName.write_file.execute({ path: 'src/broken.json', content: '{bad json' }))
-    const writeMaskRefused = normPaths(await byName.write_file.execute({ path: 'src/mask.ts', content: "export const k = '[REDACTED]'\n" }))
-    const writeMaskAllowed = normPaths(await byName.write_file.execute({ path: 'src/mask.ts', content: "export const k = '[REDACTED]'\n", intentional_redaction_placeholder: true }))
-    const writeNodeModules = normPaths(await byName.write_file.execute({ path: 'node_modules/@molecule/api-ai/dist/index.d.ts', content: 'hack' }))
+    const writeNew = normPaths(
+      await byName.write_file.execute({ path: 'src/created.json', content: '{"ok":true}\n' }),
+    )
+    const writeBadJson = normPaths(
+      await byName.write_file.execute({ path: 'src/broken.json', content: '{bad json' }),
+    )
+    const writeMaskRefused = normPaths(
+      await byName.write_file.execute({
+        path: 'src/mask.ts',
+        content: "export const k = '[REDACTED]'\n",
+      }),
+    )
+    const writeMaskAllowed = normPaths(
+      await byName.write_file.execute({
+        path: 'src/mask.ts',
+        content: "export const k = '[REDACTED]'\n",
+        intentional_redaction_placeholder: true,
+      }),
+    )
+    const writeNodeModules = normPaths(
+      await byName.write_file.execute({
+        path: 'node_modules/@molecule/api-ai/dist/index.d.ts',
+        content: 'hack',
+      }),
+    )
 
-    const editSingle = normPaths(await byName.edit_file.execute({ path: 'src/hello.ts', old_string: 'count = 1', new_string: 'count = 2' }))
-    const editMixed = normPaths(await byName.edit_file.execute({ path: 'src/hello.ts', old_string: 'a', new_string: 'b', replacements: [{ old_string: 'x', new_string: 'y' }] }))
-    const editFuzzy = normPaths(await byName.edit_file.execute({ path: 'src/hello.ts', old_string: 'export const count=2', new_string: 'export const count = 3' }))
-    const editAlready = normPaths(await byName.edit_file.execute({ path: 'src/hello.ts', old_string: 'export const nonexistent_old_val = 999', new_string: 'export const greet = (name: string) => `Hello ${name}`' }))
-    const editBoundarySkip = normPaths(await byName.edit_file.execute({ path: 'src/hello.ts', old_string: 'export const greet = (name: string) => `Hello ${name}`\n', new_string: 'export const greet = (name: string) => `Hello ${name}`' }))
-    const editIdentical = normPaths(await byName.edit_file.execute({ path: 'src/hello.ts', old_string: 'count = 3', new_string: 'count = 3' }))
+    const editSingle = normPaths(
+      await byName.edit_file.execute({
+        path: 'src/hello.ts',
+        old_string: 'count = 1',
+        new_string: 'count = 2',
+      }),
+    )
+    const editMixed = normPaths(
+      await byName.edit_file.execute({
+        path: 'src/hello.ts',
+        old_string: 'a',
+        new_string: 'b',
+        replacements: [{ old_string: 'x', new_string: 'y' }],
+      }),
+    )
+    const editFuzzy = normPaths(
+      await byName.edit_file.execute({
+        path: 'src/hello.ts',
+        old_string: 'export const count=2',
+        new_string: 'export const count = 3',
+      }),
+    )
+    const editAlready = normPaths(
+      await byName.edit_file.execute({
+        path: 'src/hello.ts',
+        old_string: 'export const nonexistent_old_val = 999',
+        new_string: 'export const greet = (name: string) => `Hello ${name}`',
+      }),
+    )
+    const editBoundarySkip = normPaths(
+      await byName.edit_file.execute({
+        path: 'src/hello.ts',
+        old_string: 'export const greet = (name: string) => `Hello ${name}`\n',
+        new_string: 'export const greet = (name: string) => `Hello ${name}`',
+      }),
+    )
+    const editIdentical = normPaths(
+      await byName.edit_file.execute({
+        path: 'src/hello.ts',
+        old_string: 'count = 3',
+        new_string: 'count = 3',
+      }),
+    )
 
-    const searchOk = normPaths(await byName.search_files.execute({ pattern: 'count = 3', path: 'src' }))
-    const searchBadGlob = normPaths(await byName.search_files.execute({ pattern: 'count', include: '*.ts;id' }))
-    const findOk = normPaths(await byName.find_files.execute({ pattern: '*.{ts,json}', path: 'src' }))
+    const searchOk = normPaths(
+      await byName.search_files.execute({ pattern: 'count = 3', path: 'src' }),
+    )
+    const searchBadGlob = normPaths(
+      await byName.search_files.execute({ pattern: 'count', include: '*.ts;id' }),
+    )
+    const findOk = normPaths(
+      await byName.find_files.execute({ pattern: '*.{ts,json}', path: 'src' }),
+    )
     const findMissingPattern = normPaths(await byName.find_files.execute({ pattern: '' }))
 
     const mkDir = normPaths(await byName.create_directory.execute({ path: 'src/sub' }))
-    const renFile = normPaths(await byName.rename_file.execute({ old_path: 'src/created.json', new_path: 'src/sub/moved.json' }))
+    const renFile = normPaths(
+      await byName.rename_file.execute({
+        old_path: 'src/created.json',
+        new_path: 'src/sub/moved.json',
+      }),
+    )
     const delFile = normPaths(await byName.delete_file.execute({ path: 'src/broken.json' }))
 
     const execOk = normPaths(await byName.exec_command.execute({ cmd: 'echo hello-tools' }))
     const execMissing = normPaths(await byName.exec_command.execute({}))
     const execBlockedEnv = normPaths(await byName.exec_command.execute({ command: 'env' }))
-    const execBlockedCustom = normPaths(await byName.exec_command.execute({ command: 'echo FORBIDDEN_CMD' }))
+    const execBlockedCustom = normPaths(
+      await byName.exec_command.execute({ command: 'echo FORBIDDEN_CMD' }),
+    )
     const execCwdOut = normPaths(await byName.exec_command.execute({ command: 'ls', cwd: '/tmp' }))
-    const execCwdCd = normPaths(await byName.exec_command.execute({ command: 'cd /tmp && pwd', cwd: '/tmp' }))
-    const execFgServer = normPaths(await byName.exec_command.execute({ command: 'npx vite preview --port 4173' }))
-    const bgStart = await byName.exec_command.execute({ command: 'echo bg-hello', run_in_background: true })
+    const execCwdCd = normPaths(
+      await byName.exec_command.execute({ command: 'cd /tmp && pwd', cwd: '/tmp' }),
+    )
+    const execFgServer = normPaths(
+      await byName.exec_command.execute({ command: 'npx vite preview --port 4173' }),
+    )
+    const bgStart = await byName.exec_command.execute({
+      command: 'echo bg-hello',
+      run_in_background: true,
+    })
     const bgStopCmd = await aiTools.taskStopCommand(backend, bgStart.taskId)
     const bgWait = await byName.wait_for_task.execute({ taskId: bgStart.taskId, timeout: 10_000 })
     const waitBadId = normPaths(await byName.wait_for_task.execute({ taskId: 'bad-id' }))
 
-    const missingRunReport = await aiTools.readPlaywrightRunReport(backend, join(dir, 'nope.playwright.json'), aiTools.redactSecrets)
+    const missingRunReport = await aiTools.readPlaywrightRunReport(
+      backend,
+      join(dir, 'nope.playwright.json'),
+      aiTools.redactSecrets,
+    )
     const sbExecCalls = []
     const sbBackend = aiTools.createSandboxBackend(
       {
@@ -915,13 +1095,19 @@ if (input.mode === 'schemas_prompt_catalog') {
     const sbRun = await sbBackend.run('echo hi', { cwd: '/workspace/app', budgetMs: 5000 })
 
     const planEmpty = normPaths(await byName.save_plan.execute({ name: 'test', content: '' }))
-    const planProse = normPaths(await byName.save_plan.execute({ name: 'test', content: 'Just some prose.' }))
-    const planOk = normPaths(await byName.save_plan.execute({ name: 'My Plan', body: '# Plan\n- [ ] Step 1\n' }))
+    const planProse = normPaths(
+      await byName.save_plan.execute({ name: 'test', content: 'Just some prose.' }),
+    )
+    const planOk = normPaths(
+      await byName.save_plan.execute({ name: 'My Plan', body: '# Plan\n- [ ] Step 1\n' }),
+    )
 
     const skillByName = normPaths(await byName.load_skill.execute({ name: 'demo' }))
     const skillMissing = normPaths(await byName.load_skill.execute({ name: 'missing-skill' }))
 
-    const filteredTools = aiTools.buildTools(backend, { include: ['read_file', 'write_file'], exclude: ['write_file'] }).map((t) => t.name)
+    const filteredTools = aiTools
+      .buildTools(backend, { include: ['read_file', 'write_file'], exclude: ['write_file'] })
+      .map((t) => t.name)
 
     const staticExports = {
       supportsBackgroundScriptPreparation: aiTools.supportsBackgroundScriptPreparation,
@@ -930,12 +1116,20 @@ if (input.mode === 'schemas_prompt_catalog') {
       SUITE_OVER_BUDGET_ADVICE: aiTools.SUITE_OVER_BUDGET_ADVICE,
       taskStopFile: aiTools.taskStopFile('mol-bg-1-abc'),
       taskStopScript: aiTools.taskStopScript('mol-bg-1-abc'),
-      distNoteDts: aiTools.moleculeDistReadNote('/workspace/node_modules/@molecule/api-ai/dist/index.d.ts'),
-      distNoteJs: aiTools.moleculeDistReadNote('/workspace/node_modules/@molecule/api-ai/dist/index.js'),
+      distNoteDts: aiTools.moleculeDistReadNote(
+        '/workspace/node_modules/@molecule/api-ai/dist/index.d.ts',
+      ),
+      distNoteJs: aiTools.moleculeDistReadNote(
+        '/workspace/node_modules/@molecule/api-ai/dist/index.js',
+      ),
       regLogNull: aiTools.registeredTaskLogCommand('not-a-task'),
       regLogValid: aiTools.registeredTaskLogCommand('mol-bg-1-abc'),
-      installedRefusal: await aiTools.installedPackageWriteRefusal('/workspace/node_modules/@molecule/api-ai/dist/a.js'),
-      scratchAllowed: await aiTools.installedPackageWriteRefusal('/workspace/.mol-scratch/node_modules/a/b.js'),
+      installedRefusal: await aiTools.installedPackageWriteRefusal(
+        '/workspace/node_modules/@molecule/api-ai/dist/a.js',
+      ),
+      scratchAllowed: await aiTools.installedPackageWriteRefusal(
+        '/workspace/.mol-scratch/node_modules/a/b.js',
+      ),
     }
 
     process.stdout.write(
@@ -959,7 +1153,10 @@ if (input.mode === 'schemas_prompt_catalog') {
         readWin1,
         readWin2,
         writeNew,
-        writeBadJson: { ...writeBadJson, syntaxErrorHead: writeBadJson.syntaxError?.split('\n')[0] ?? null },
+        writeBadJson: {
+          ...writeBadJson,
+          syntaxErrorHead: writeBadJson.syntaxError?.split('\n')[0] ?? null,
+        },
         writeMaskRefused,
         writeMaskAllowed,
         writeNodeModules,
@@ -1002,7 +1199,11 @@ if (input.mode === 'schemas_prompt_catalog') {
         sbExecCmd: sbExecCalls[0]?.cmd ?? null,
         planEmpty,
         planProse,
-        planOk: { ok: planOk.ok, name: planOk.name, hasPath: planOk.path?.includes('.agents/plans/01-my-plan-') },
+        planOk: {
+          ok: planOk.ok,
+          name: planOk.name,
+          hasPath: planOk.path?.includes('.agents/plans/01-my-plan-'),
+        },
         skillByName,
         skillMissing,
         diffs,

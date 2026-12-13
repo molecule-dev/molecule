@@ -1,8 +1,14 @@
 import http from 'node:http'
 import zlib from 'node:zlib'
 import assert from 'node:assert/strict'
-import { createProvider as createMixpanel, analyticsMixpanelSecretDefinitions } from '@molecule/api-analytics-mixpanel'
-import { createProvider as createPostHog, analyticsPosthogSecretDefinitions } from '@molecule/api-analytics-posthog'
+import {
+  createProvider as createMixpanel,
+  analyticsMixpanelSecretDefinitions,
+} from '@molecule/api-analytics-mixpanel'
+import {
+  createProvider as createPostHog,
+  analyticsPosthogSecretDefinitions,
+} from '@molecule/api-analytics-posthog'
 
 const warnings = []
 const origWarn = console.warn
@@ -90,7 +96,9 @@ try {
 
   const mixpanelWire = received.splice(0).map((req) => {
     const parsedUrl = new URL(req.url, `http://127.0.0.1:${port}`)
-    const data = JSON.parse(Buffer.from(parsedUrl.searchParams.get('data'), 'base64').toString('utf8'))
+    const data = JSON.parse(
+      Buffer.from(parsedUrl.searchParams.get('data'), 'base64').toString('utf8'),
+    )
     if (data.properties) {
       delete data.properties.mp_lib
       delete data.properties.$lib_version
@@ -184,24 +192,28 @@ try {
   await phAuto.track({ name: 'b2', userId: 'u2' })
   // Allow posthog-node's async auto-flush promise to settle
   await phAuto.flush()
-  const phAutoEvents = received.splice(0).flatMap((r) => JSON.parse(r.body).batch.map((e) => e.event))
+  const phAutoEvents = received
+    .splice(0)
+    .flatMap((r) => JSON.parse(r.body).batch.map((e) => e.event))
 
-  console.log(JSON.stringify({
-    mpMissingWarn,
-    phMissingWarn,
-    mixpanelWire,
-    mpErrZero,
-    mpErrJson,
-    posthogPath: phReq[0].url,
-    posthogApiKey: phBody.api_key,
-    phRequestsBeforeFlush,
-    posthogBatch,
-    phAutoEvents,
-    secrets: {
-      mixpanel: analyticsMixpanelSecretDefinitions,
-      posthog: analyticsPosthogSecretDefinitions,
-    },
-  }))
+  console.log(
+    JSON.stringify({
+      mpMissingWarn,
+      phMissingWarn,
+      mixpanelWire,
+      mpErrZero,
+      mpErrJson,
+      posthogPath: phReq[0].url,
+      posthogApiKey: phBody.api_key,
+      phRequestsBeforeFlush,
+      posthogBatch,
+      phAutoEvents,
+      secrets: {
+        mixpanel: analyticsMixpanelSecretDefinitions,
+        posthog: analyticsPosthogSecretDefinitions,
+      },
+    }),
+  )
 } finally {
   console.warn = origWarn
   server.close()

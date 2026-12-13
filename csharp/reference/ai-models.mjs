@@ -91,7 +91,9 @@ async function callList(userId, providers) {
 }
 
 const allProviders = [...new Set(MODELS.map((m) => m.provider))].sort()
-const resolved = Object.fromEntries(MODELS.map((m) => [m.id, resolveSelectableModelId(m.id) ?? null]))
+const resolved = Object.fromEntries(
+  MODELS.map((m) => [m.id, resolveSelectableModelId(m.id) ?? null]),
+)
 const byProvider = Object.fromEntries(
   allProviders.map((p) => [p, getModelsByProvider(p).map((m) => m.id)]),
 )

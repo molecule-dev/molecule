@@ -95,7 +95,13 @@ const host = 'http://127.0.0.1:' + server.address().port
 const mgProviderUrl = new URL('./provider.js', import.meta.resolve('@molecule/api-emails-mailgun'))
 let mgVersion = 0
 async function freshMailgun(env) {
-  for (const k of ['MAILGUN_API_KEY', 'MAILGUN_DOMAIN', 'MAILGUN_API_HOST', 'MAILGUN_TEST_MODE', 'MAILGUN_TIMEOUT_MS']) {
+  for (const k of [
+    'MAILGUN_API_KEY',
+    'MAILGUN_DOMAIN',
+    'MAILGUN_API_HOST',
+    'MAILGUN_TEST_MODE',
+    'MAILGUN_TIMEOUT_MS',
+  ]) {
     delete process.env[k]
   }
   Object.assign(process.env, env)
@@ -240,10 +246,29 @@ try {
       subject: 'Multipart',
       text: 'plain',
       attachments: [
-        { filename: 'raw.bin', content: Buffer.from([1, 2, 255]), contentType: 'application/octet-stream' },
-        { filename: 'b64.txt', content: Buffer.from('hello').toString('base64'), encoding: 'base64', contentType: 'text/plain' },
-        { filename: 'hex.txt', content: Buffer.from('world').toString('hex'), encoding: 'hex', contentType: 'text/plain' },
-        { filename: 'stream.txt', content: Readable.from(['stream-body']), contentType: 'text/plain', cid: 'inline-1' },
+        {
+          filename: 'raw.bin',
+          content: Buffer.from([1, 2, 255]),
+          contentType: 'application/octet-stream',
+        },
+        {
+          filename: 'b64.txt',
+          content: Buffer.from('hello').toString('base64'),
+          encoding: 'base64',
+          contentType: 'text/plain',
+        },
+        {
+          filename: 'hex.txt',
+          content: Buffer.from('world').toString('hex'),
+          encoding: 'hex',
+          contentType: 'text/plain',
+        },
+        {
+          filename: 'stream.txt',
+          content: Readable.from(['stream-body']),
+          contentType: 'text/plain',
+          cid: 'inline-1',
+        },
       ],
     })
     mailgunCases.push({
@@ -354,8 +379,17 @@ try {
       subject: 'TextOnly',
       text: 'just text',
       attachments: [
-        { filename: 'raw.bin', content: Buffer.from([1, 2, 255]), contentType: 'application/octet-stream' },
-        { filename: 'hex.txt', content: Buffer.from('hi').toString('hex'), encoding: 'hex', contentType: 'text/plain' },
+        {
+          filename: 'raw.bin',
+          content: Buffer.from([1, 2, 255]),
+          contentType: 'application/octet-stream',
+        },
+        {
+          filename: 'hex.txt',
+          content: Buffer.from('hi').toString('hex'),
+          encoding: 'hex',
+          contentType: 'text/plain',
+        },
       ],
     })
     sendgridCases.push({

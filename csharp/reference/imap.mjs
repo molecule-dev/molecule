@@ -23,13 +23,20 @@ const classified = parts.map((p) => ({
   isAttachment: isAttachmentPart(p),
 }))
 const hasAttachments = detectHasAttachments(input.bodyStructure)
-const folder = normalizeFolder({ path: 'INBOX/Travel', delimiter: '/', subscribed: true, specialUse: '\\Archive' })
+const folder = normalizeFolder({
+  path: 'INBOX/Travel',
+  delimiter: '/',
+  subscribed: true,
+  specialUse: '\\Archive',
+})
 const subject = normalizeSubject('  Hello World  ')
 
-process.stdout.write(JSON.stringify({
-  headers,
-  classified,
-  hasAttachments,
-  folder,
-  subject,
-}))
+process.stdout.write(
+  JSON.stringify({
+    headers,
+    classified,
+    hasAttachments,
+    folder,
+    subject,
+  }),
+)

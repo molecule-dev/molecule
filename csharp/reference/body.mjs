@@ -94,7 +94,10 @@ for (const [kind, api] of Object.entries({ hono, express }))
 
 // Express extended checks
 async function runExpress(mw, headers, buf) {
-  const req = Object.assign(Readable.from(buf ? [buf] : []), { headers: { ...headers }, method: 'POST' })
+  const req = Object.assign(Readable.from(buf ? [buf] : []), {
+    headers: { ...headers },
+    method: 'POST',
+  })
   return new Promise((resolve) => {
     const res = {
       status(code) {
@@ -146,37 +149,63 @@ const expressExtras = {
   typePredicates,
   gzipDefault: await runExpress(
     express.provider,
-    { 'content-type': 'application/json', 'content-encoding': 'gzip', 'content-length': String(gzipSync(jsonBuf).length) },
+    {
+      'content-type': 'application/json',
+      'content-encoding': 'gzip',
+      'content-length': String(gzipSync(jsonBuf).length),
+    },
     gzipSync(jsonBuf),
   ),
   deflateDefault: await runExpress(
     express.provider,
-    { 'content-type': 'application/json', 'content-encoding': 'deflate', 'content-length': String(deflateSync(jsonBuf).length) },
+    {
+      'content-type': 'application/json',
+      'content-encoding': 'deflate',
+      'content-length': String(deflateSync(jsonBuf).length),
+    },
     deflateSync(jsonBuf),
   ),
   brDefault: await runExpress(
     express.provider,
-    { 'content-type': 'application/json', 'content-encoding': 'br', 'content-length': String(brotliCompressSync(jsonBuf).length) },
+    {
+      'content-type': 'application/json',
+      'content-encoding': 'br',
+      'content-length': String(brotliCompressSync(jsonBuf).length),
+    },
     brotliCompressSync(jsonBuf),
   ),
   bogusEncoding: await runExpress(
     express.provider,
-    { 'content-type': 'application/json', 'content-encoding': 'bogus', 'content-length': String(jsonBuf.length) },
+    {
+      'content-type': 'application/json',
+      'content-encoding': 'bogus',
+      'content-length': String(jsonBuf.length),
+    },
     jsonBuf,
   ),
   gzipInflateFalse: await runExpress(
     express.jsonParserFactory({ inflate: false }),
-    { 'content-type': 'application/json', 'content-encoding': 'gzip', 'content-length': String(gzipSync(jsonBuf).length) },
+    {
+      'content-type': 'application/json',
+      'content-encoding': 'gzip',
+      'content-length': String(gzipSync(jsonBuf).length),
+    },
     gzipSync(jsonBuf),
   ),
   charsetLatin1: await runExpress(
     express.provider,
-    { 'content-type': 'application/json; charset=latin1', 'content-length': String(jsonBuf.length) },
+    {
+      'content-type': 'application/json; charset=latin1',
+      'content-length': String(jsonBuf.length),
+    },
     jsonBuf,
   ),
   charsetIso: await runExpress(
     express.provider,
-    { 'content-type': 'application/json; charset=iso-8859-1', 'content-length': String(jsonBuf.length) },
+    {
+      'content-type': 'application/json; charset=iso-8859-1',
+      'content-length': String(jsonBuf.length),
+    },
     jsonBuf,
   ),
 }
@@ -189,7 +218,11 @@ const expressExtras = {
     },
   })
   expressExtras.verifyOk = {
-    outcome: await runExpress(mw, { 'content-type': 'application/json', 'content-length': String(jsonBuf.length) }, jsonBuf),
+    outcome: await runExpress(
+      mw,
+      { 'content-type': 'application/json', 'content-length': String(jsonBuf.length) },
+      jsonBuf,
+    ),
     seen,
   }
 }
@@ -209,25 +242,37 @@ const expressExtras = {
   const okName = 'k'.repeat(100) + '=1'
   expressExtras.formName100 = await runExpress(
     express.provider,
-    { 'content-type': 'application/x-www-form-urlencoded', 'content-length': String(okName.length) },
+    {
+      'content-type': 'application/x-www-form-urlencoded',
+      'content-length': String(okName.length),
+    },
     Buffer.from(okName),
   )
   const longName = 'k'.repeat(101) + '=1'
   expressExtras.formName101 = await runExpress(
     express.provider,
-    { 'content-type': 'application/x-www-form-urlencoded', 'content-length': String(longName.length) },
+    {
+      'content-type': 'application/x-www-form-urlencoded',
+      'content-length': String(longName.length),
+    },
     Buffer.from(longName),
   )
   const bigField = 'a=' + 'x'.repeat(1024 * 1024 + 1)
   expressExtras.formFieldOver1MiB = await runExpress(
     express.provider,
-    { 'content-type': 'application/x-www-form-urlencoded', 'content-length': String(bigField.length) },
+    {
+      'content-type': 'application/x-www-form-urlencoded',
+      'content-length': String(bigField.length),
+    },
     Buffer.from(bigField),
   )
   const bigTotal = 'a=' + 'x'.repeat(1024 * 1024) + '&b=' + 'y'.repeat(1024 * 1024) + '&c=1'
   expressExtras.formTotalOver2MiB = await runExpress(
     express.provider,
-    { 'content-type': 'application/x-www-form-urlencoded', 'content-length': String(bigTotal.length) },
+    {
+      'content-type': 'application/x-www-form-urlencoded',
+      'content-length': String(bigTotal.length),
+    },
     Buffer.from(bigTotal),
   )
 }
@@ -274,7 +319,11 @@ async function runMultipart(mw, body, { preRead = false, disconnectAfterFirstChu
       { headers: mpHeaders, method: 'POST', complete: false },
     )
   } else {
-    req = Object.assign(Readable.from([buf]), { headers: mpHeaders, method: 'POST', complete: true })
+    req = Object.assign(Readable.from([buf]), {
+      headers: mpHeaders,
+      method: 'POST',
+      complete: true,
+    })
   }
 
   return new Promise((resolve) => {
@@ -395,7 +444,12 @@ const multipartCases = {}
       { name: 'file', filename: 'b.txt', data: 'two' },
     ]),
   )
-  multipartCases.abortAndCleanupError = { outcome: out, aborted, deleted, telemetry: takeTelemetry() }
+  multipartCases.abortAndCleanupError = {
+    outcome: out,
+    aborted,
+    deleted,
+    telemetry: takeTelemetry(),
+  }
 }
 
 // 4. partsLimit (maxFiles + 1 + maxFields) -> 413 payloadTooLarge
@@ -439,7 +493,9 @@ const multipartCases = {}
       async deleteFile() {},
     }),
   })
-  const out = await runMultipart(mw, mpBody([{ name: 'file', filename: 'a.txt', data: 'hi' }]), { preRead: true })
+  const out = await runMultipart(mw, mpBody([{ name: 'file', filename: 'a.txt', data: 'hi' }]), {
+    preRead: true,
+  })
   multipartCases.preRead = { outcome: out, telemetry: takeTelemetry() }
 }
 

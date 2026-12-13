@@ -14,17 +14,26 @@ const ASKPASS_RE = /\/tmp\/\.mol-git-askpass-[0-9a-f]{32}/g
 const PROJECT_ID_RE = /^agent-run-[0-9a-z]+$/
 
 function normalizeCmd(cmd) {
-  const stageMatch = /printf %s '([^']+)' \| base64 -d > (\/tmp\/\.mol-git-askpass-[0-9a-f]{32}) && chmod 700 \2/.exec(
-    cmd,
-  )
+  const stageMatch =
+    /printf %s '([^']+)' \| base64 -d > (\/tmp\/\.mol-git-askpass-[0-9a-f]{32}) && chmod 700 \2/.exec(
+      cmd,
+    )
   if (stageMatch) {
     const decoded = Buffer.from(stageMatch[1], 'base64').toString('utf8')
-    return { normalized: cmd.replace(ASKPASS_RE, '/tmp/.mol-git-askpass-<HEX32>'), decodedAskpass: decoded }
+    return {
+      normalized: cmd.replace(ASKPASS_RE, '/tmp/.mol-git-askpass-<HEX32>'),
+      decodedAskpass: decoded,
+    }
   }
   return { normalized: cmd.replace(ASKPASS_RE, '/tmp/.mol-git-askpass-<HEX32>') }
 }
 
-function makeFakeSandbox({ withNetwork = true, execResults = [], probeExit = null, execThrowOn = null } = {}) {
+function makeFakeSandbox({
+  withNetwork = true,
+  execResults = [],
+  probeExit = null,
+  execThrowOn = null,
+} = {}) {
   const queue = [...execResults]
   const execs = []
   const written = []
@@ -158,7 +167,9 @@ if (input.vendor === 'claude-code') {
 
   // 2. Missing sandbox provider (must throw BEFORE try/catch)
   const missingSandbox = await capture(() =>
-    claudeCode.createProvider().run(spec, { env: { GITHUB_TOKEN: GH_TOKEN, ANTHROPIC_API_KEY: ANTHROPIC_KEY } }),
+    claudeCode
+      .createProvider()
+      .run(spec, { env: { GITHUB_TOKEN: GH_TOKEN, ANTHROPIC_API_KEY: ANTHROPIC_KEY } }),
   )
 
   // 3. Happy path with baseBranch, allowedHosts, modelUsage, broker env + arbitrary key, throwing onLog
@@ -186,7 +197,11 @@ if (input.vendor === 'claude-code') {
           }),
         stderr: '',
       },
-      { exitCode: 0, stdout: ' f | 1 +\n 1 file changed\ndiff --git a/f b/f\n+++ b/f\n+ok', stderr: '' },
+      {
+        exitCode: 0,
+        stdout: ' f | 1 +\n 1 file changed\ndiff --git a/f b/f\n+++ b/f\n+ok',
+        stderr: '',
+      },
     ],
   })
   const happyWire = wireSandbox(happyFake)
@@ -254,13 +269,17 @@ if (input.vendor === 'claude-code') {
   ]) {
     badRepoUrls.push(
       summarizeArtifact(
-        await claudeCode.createProvider().run({ ...spec, repoUrl }, { env: { GITHUB_TOKEN: GH_TOKEN } }),
+        await claudeCode
+          .createProvider()
+          .run({ ...spec, repoUrl }, { env: { GITHUB_TOKEN: GH_TOKEN } }),
       ),
     )
   }
   const badTokens = []
   for (const GITHUB_TOKEN of ['short', 'test-fake-gh-token-value', 'x; curl evil', 'ghp_short']) {
-    badTokens.push(summarizeArtifact(await claudeCode.createProvider().run(spec, { env: { GITHUB_TOKEN } })))
+    badTokens.push(
+      summarizeArtifact(await claudeCode.createProvider().run(spec, { env: { GITHUB_TOKEN } })),
+    )
   }
   const badHosts = []
   for (const allowedHosts of [
@@ -271,7 +290,9 @@ if (input.vendor === 'claude-code') {
   ]) {
     badHosts.push(
       summarizeArtifact(
-        await claudeCode.createProvider().run({ ...spec, allowedHosts }, { env: { GITHUB_TOKEN: GH_TOKEN } }),
+        await claudeCode
+          .createProvider()
+          .run({ ...spec, allowedHosts }, { env: { GITHUB_TOKEN: GH_TOKEN } }),
       ),
     )
   }
@@ -286,14 +307,18 @@ if (input.vendor === 'claude-code') {
   // 7. Egress failures: allowed host unreachable & canary reachable
   const unreachableFake = makeFakeSandbox({ probeExit: { 'cdn.example-app.com': 1 } })
   const unreachableWire = wireSandbox(unreachableFake)
-  const unreachableArtifact = await claudeCode.createProvider().run(
-    { ...spec, allowedHosts: ['api.example-app.com', 'cdn.example-app.com'] },
-    { env: { GITHUB_TOKEN: GH_TOKEN } },
-  )
+  const unreachableArtifact = await claudeCode
+    .createProvider()
+    .run(
+      { ...spec, allowedHosts: ['api.example-app.com', 'cdn.example-app.com'] },
+      { env: { GITHUB_TOKEN: GH_TOKEN } },
+    )
 
   const canaryFake = makeFakeSandbox({ probeExit: { 'example.com': 0 } })
   const canaryWire = wireSandbox(canaryFake)
-  const canaryArtifact = await claudeCode.createProvider().run(spec, { env: { GITHUB_TOKEN: GH_TOKEN } })
+  const canaryArtifact = await claudeCode
+    .createProvider()
+    .run(spec, { env: { GITHUB_TOKEN: GH_TOKEN } })
 
   // 8. Clone failure redacts token & destroys sandbox
   const cloneFailFake = makeFakeSandbox({
@@ -308,7 +333,9 @@ if (input.vendor === 'claude-code') {
     ],
   })
   const cloneFailWire = wireSandbox(cloneFailFake)
-  const cloneFailArtifact = await claudeCode.createProvider().run(spec, { env: { GITHUB_TOKEN: GH_TOKEN } })
+  const cloneFailArtifact = await claudeCode
+    .createProvider()
+    .run(spec, { env: { GITHUB_TOKEN: GH_TOKEN } })
 
   // 9. Timeout error
   const timeoutFake = makeFakeSandbox({ execThrowOn: 'claude -p' })
@@ -443,7 +470,11 @@ if (input.vendor === 'claude-code') {
 
   // 3. Happy path with success-synthetic.jsonl
   const happyFake = makeFakeSandbox({
-    execResults: [...setupOk(), ok(successRun), ok('1 file changed\ndiff --git a/f b/f\n+++ b/f\n')],
+    execResults: [
+      ...setupOk(),
+      ok(successRun),
+      ok('1 file changed\ndiff --git a/f b/f\n+++ b/f\n'),
+    ],
   })
   const happyWire = wireSandbox(happyFake)
   const happyArtifact = await pi.createProvider().run(spec, { env })
@@ -489,7 +520,11 @@ if (input.vendor === 'claude-code') {
 
   // 7. No session header + unparsed record
   const noHeaderFake = makeFakeSandbox({
-    execResults: [...setupOk(), { exitCode: 0, stdout: 'garbage\n{"type":"agent_settled"}\n', stderr: 'warn stderr' }, ok('')],
+    execResults: [
+      ...setupOk(),
+      { exitCode: 0, stdout: 'garbage\n{"type":"agent_settled"}\n', stderr: 'warn stderr' },
+      ok(''),
+    ],
   })
   wireSandbox(noHeaderFake)
   const noHeaderArtifact = await pi.createProvider().run(spec, { env })
@@ -523,7 +558,9 @@ if (input.vendor === 'claude-code') {
     await pi.createProvider().run({ ...spec, repoUrl: 'https://gitlab.com/acme/widgets' }, { env }),
   )
   const badTok = summarizeArtifact(
-    await pi.createProvider().run(spec, { env: { GITHUB_TOKEN: 'bad', ANTHROPIC_API_KEY: ANTHROPIC_KEY } }),
+    await pi
+      .createProvider()
+      .run(spec, { env: { GITHUB_TOKEN: 'bad', ANTHROPIC_API_KEY: ANTHROPIC_KEY } }),
   )
   const unmappedModel = summarizeArtifact(
     await pi.createProvider().run({ ...spec, model: 'sonnet' }, { env }),
@@ -532,7 +569,9 @@ if (input.vendor === 'claude-code') {
     await pi.createProvider().run({ ...spec, model: 'zai/glm-5.3' }, { env }),
   )
   const missingKey = summarizeArtifact(
-    await pi.createProvider().run({ ...spec, model: 'gpt-5.5' }, { env: { GITHUB_TOKEN: GH_TOKEN } }),
+    await pi
+      .createProvider()
+      .run({ ...spec, model: 'gpt-5.5' }, { env: { GITHUB_TOKEN: GH_TOKEN } }),
   )
   const badHost = summarizeArtifact(
     await pi.createProvider().run({ ...spec, allowedHosts: ['sub..host'] }, { env }),

@@ -33,16 +33,31 @@ if (input.mode === 'testing') {
   await cache.invalidateTag('t1')
   const hasAfterInv = [await cache.has('a'), await cache.has('b')]
   let factoryCalls = 0
-  const gos1 = await cache.getOrSet('c', async () => { factoryCalls++; return 'computed' })
-  const gos2 = await cache.getOrSet('c', async () => { factoryCalls++; return 'again' })
+  const gos1 = await cache.getOrSet('c', async () => {
+    factoryCalls++
+    return 'computed'
+  })
+  const gos2 = await cache.getOrSet('c', async () => {
+    factoryCalls++
+    return 'again'
+  })
   const delCount = await cache.deleteMany(['c', 'missing'])
 
   // Email mock: sendMail, failNext once
   const email = testing.createMockEmail()
-  const send1 = await email.sendMail({ from: 'a@b.com', to: ['x@y.com', { address: 'z@y.com' }], subject: 'Hi', text: 'Body' })
+  const send1 = await email.sendMail({
+    from: 'a@b.com',
+    to: ['x@y.com', { address: 'z@y.com' }],
+    subject: 'Hi',
+    text: 'Body',
+  })
   email.failNext(new Error('SMTP down'))
   let failMsg = null
-  try { await email.sendMail({ from: 'a@b.com', to: 'x@y.com', subject: 'Fail' }) } catch (e) { failMsg = e.message }
+  try {
+    await email.sendMail({ from: 'a@b.com', to: 'x@y.com', subject: 'Fail' })
+  } catch (e) {
+    failMsg = e.message
+  }
   const send2 = await email.sendMail({ from: 'a@b.com', to: 'after@y.com', subject: 'Recovered' })
 
   // Logger mock
@@ -60,7 +75,10 @@ if (input.mode === 'testing') {
   const queueProv = testing.createMockQueue()
   const q = queueProv.queue('jobs')
   const id1 = await q.send({ id: 'm1', body: { n: 1 } })
-  const idsBatch = await q.sendBatch([{ id: 'm2', body: { n: 2 } }, { id: 'm3', body: { n: 3 } }])
+  const idsBatch = await q.sendBatch([
+    { id: 'm2', body: { n: 2 } },
+    { id: 'm3', body: { n: 3 } },
+  ])
   const sizeBefore = await q.size()
   const recv = await q.receive({ maxMessages: 2 })
   await recv[0].ack()
@@ -76,29 +94,65 @@ if (input.mode === 'testing') {
   })
   const spyOk = spy(21)
   let spyThrew = false
-  try { spy('boom') } catch { spyThrew = true }
+  try {
+    spy('boom')
+  } catch {
+    spyThrew = true
+  }
   const spyCount = spy.callCount
   const def = testing.createDeferred()
   def.resolve(42)
   const defVal = await def.promise
 
   let waitForErr = null
-  try { await testing.waitFor(() => false, { timeout: 20, interval: 5 }) } catch (e) { waitForErr = e.message }
+  try {
+    await testing.waitFor(() => false, { timeout: 20, interval: 5 })
+  } catch (e) {
+    waitForErr = e.message
+  }
 
   let noThrowErr = null
-  try { await testing.expectThrows(() => {}) } catch (e) { noThrowErr = e.message }
+  try {
+    await testing.expectThrows(() => {})
+  } catch (e) {
+    noThrowErr = e.message
+  }
 
-  const user = testing.createUserFixture({ id: 'u1', username: 'alice', email: 'alice@example.com', name: 'Alice', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' })
+  const user = testing.createUserFixture({
+    id: 'u1',
+    username: 'alice',
+    email: 'alice@example.com',
+    name: 'Alice',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  })
   const manyItems = testing.createMany((i) => i + 1, 4)
 
-  console.log(JSON.stringify({
-    db: { defRes, q1, q2, q3, q4, stats, recordedCount, afterReset },
-    cache: { hasA, many, hasAfterInv, gos1, gos2, factoryCalls, delCount },
-    email: { accepted: send1.accepted, rejected: send1.rejected, response: send1.response, failMsg, sentCount: email.sentMessages.length, secondAccepted: send2.accepted },
-    loggerSummary,
-    queue: { id1, idsBatch, sizeBefore, recvIds: recv.map((r) => r.id), sizeAfterAck, queuesList, sizeAfterPurge },
-    helpers: { spyOk, spyThrew, spyCount, defVal, waitForErr, noThrowErr, user, manyItems },
-  }))
+  console.log(
+    JSON.stringify({
+      db: { defRes, q1, q2, q3, q4, stats, recordedCount, afterReset },
+      cache: { hasA, many, hasAfterInv, gos1, gos2, factoryCalls, delCount },
+      email: {
+        accepted: send1.accepted,
+        rejected: send1.rejected,
+        response: send1.response,
+        failMsg,
+        sentCount: email.sentMessages.length,
+        secondAccepted: send2.accepted,
+      },
+      loggerSummary,
+      queue: {
+        id1,
+        idsBatch,
+        sizeBefore,
+        recvIds: recv.map((r) => r.id),
+        sizeAfterAck,
+        queuesList,
+        sizeAfterPurge,
+      },
+      helpers: { spyOk, spyThrew, spyCount, defVal, waitForErr, noThrowErr, user, manyItems },
+    }),
+  )
 } else if (input.mode === 'mock-server') {
   const ms = await import('@molecule/api-mock-server')
 
@@ -132,7 +186,13 @@ if (input.mode === 'testing') {
   // Fixture directory loading + live HTTP server
   const dir = mkdtempSync(join(tmpdir(), 'mol-ms-ref-'))
   try {
-    writeFileSync(join(dir, 'items.json'), JSON.stringify([{ id: '1', name: 'Alpha' }, { id: '2', name: 'Beta' }]))
+    writeFileSync(
+      join(dir, 'items.json'),
+      JSON.stringify([
+        { id: '1', name: 'Alpha' },
+        { id: '2', name: 'Beta' },
+      ]),
+    )
     writeFileSync(join(dir, 'reports.json'), JSON.stringify({ summary: { total: 2 } }))
 
     const set = ms.generateFixtures(dir, 'demo-app')
@@ -166,7 +226,9 @@ if (input.mode === 'testing') {
       const health = await getJson('/health')
       const list = await getJson('/api/items')
       const empty = await getJson('/api/items?_state=empty')
-      const errHeader = await getJson('/api/items', { headers: { 'X-Mock-State': 'error', 'X-Mock-Status': '503' } })
+      const errHeader = await getJson('/api/items', {
+        headers: { 'X-Mock-State': 'error', 'X-Mock-Status': '503' },
+      })
       const typoState = await getJson('/api/items?_state=bogus')
       const report = await getJson('/api/reports/summary')
       const unmatched = await getJson('/api/does-not-exist')
@@ -178,17 +240,30 @@ if (input.mode === 'testing') {
       server.setDefaultState('empty')
       const defaultEmpty = await getJson('/api/items')
 
-      console.log(JSON.stringify({
-        maxDelay: ms.MAX_MOCK_DELAY_MS,
-        helpers,
-        states,
-        serializedKeys: serialized.endpoints.map(([k]) => k).sort(),
-        matchedParams: matched?.params ?? null,
-        unmatchedGet,
-        unmatchedDel,
-        unmatchedErr,
-        http: { health, list, empty, errHeader, typoState, report, unmatched, del, overrideUnauth, defaultEmpty },
-      }))
+      console.log(
+        JSON.stringify({
+          maxDelay: ms.MAX_MOCK_DELAY_MS,
+          helpers,
+          states,
+          serializedKeys: serialized.endpoints.map(([k]) => k).sort(),
+          matchedParams: matched?.params ?? null,
+          unmatchedGet,
+          unmatchedDel,
+          unmatchedErr,
+          http: {
+            health,
+            list,
+            empty,
+            errHeader,
+            typoState,
+            report,
+            unmatched,
+            del,
+            overrideUnauth,
+            defaultEmpty,
+          },
+        }),
+      )
     } finally {
       await server.close()
     }

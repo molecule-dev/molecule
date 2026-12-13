@@ -32,12 +32,16 @@ const route = {
   operationId: 'createUser',
   tags: ['users'],
   request: {
-    params: { type: 'object', properties: { orgId: { type: 'string', minLength: 2 } }, required: ['orgId'] },
+    params: {
+      type: 'object',
+      properties: { orgId: { type: 'string', minLength: 2 } },
+      required: ['orgId'],
+    },
     query: { type: 'object', properties: { dryRun: { type: 'boolean' } } },
     body: { $ref: '#/components/schemas/User' },
   },
   response: {
-    '201': { description: 'Created', body: { $ref: '#/components/schemas/User' } },
+    201: { description: 'Created', body: { $ref: '#/components/schemas/User' } },
   },
 }
 
@@ -58,20 +62,32 @@ const invalidRes = validateRequest(op, {
 const handler = createOpenApiHandler(doc, { pretty: false })
 const runHandler = (method) => {
   const out = { status: null, headers: {}, body: null }
-  handler({ method }, {
-    setHeader(k, v) { out.headers[k] = v },
-    status(c) { out.status = c; return this },
-    send(b) { out.body = b },
-  })
+  handler(
+    { method },
+    {
+      setHeader(k, v) {
+        out.headers[k] = v
+      },
+      status(c) {
+        out.status = c
+        return this
+      },
+      send(b) {
+        out.body = b
+      },
+    },
+  )
   return out
 }
 
-process.stdout.write(JSON.stringify({
-  normalized: normalizePath('/orgs/:orgId/users/:userId'),
-  doc,
-  validRes,
-  invalidRes,
-  getRes: runHandler('GET'),
-  headRes: runHandler('HEAD'),
-  postRes: runHandler('POST'),
-}))
+process.stdout.write(
+  JSON.stringify({
+    normalized: normalizePath('/orgs/:orgId/users/:userId'),
+    doc,
+    validRes,
+    invalidRes,
+    getRes: runHandler('GET'),
+    headRes: runHandler('HEAD'),
+    postRes: runHandler('POST'),
+  }),
+)

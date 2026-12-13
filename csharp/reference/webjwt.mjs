@@ -70,7 +70,8 @@ for (const [hdr, algHash] of [
 
 // Non-object payload decode must return null
 const nonObjectDecodes = ['"hello"', '123', '[1,2]', 'true', 'null'].map((raw) => {
-  const tok = encode({ alg: 'HS256', typ: 'JWT' }) + '.' + Buffer.from(raw).toString('base64url') + '.sig'
+  const tok =
+    encode({ alg: 'HS256', typ: 'JWT' }) + '.' + Buffer.from(raw).toString('base64url') + '.sig'
   return { encoded: tok, decoded: p.decode(tok) }
 })
 
@@ -87,15 +88,17 @@ for (const config of [
   }
 }
 
-console.log(JSON.stringify({
-  verified,
-  signed,
-  decoded: p.decode(signed),
-  defaultDelta: defaultDecoded.exp - defaultDecoded.iat,
-  mbVerifiedOk: mbVerified.ok === true,
-  mb31Error,
-  cases,
-  rejectedTokens,
-  nonObjectDecodes,
-  errors,
-}))
+console.log(
+  JSON.stringify({
+    verified,
+    signed,
+    decoded: p.decode(signed),
+    defaultDelta: defaultDecoded.exp - defaultDecoded.iat,
+    mbVerifiedOk: mbVerified.ok === true,
+    mb31Error,
+    cases,
+    rejectedTokens,
+    nonObjectDecodes,
+    errors,
+  }),
+)

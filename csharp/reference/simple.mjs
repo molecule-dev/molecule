@@ -53,7 +53,10 @@ const init = createSimpleI18nProvider('fr', [
 ])
 const initLocalesBefore = JSON.parse(JSON.stringify(init.getLocales()))
 init.addLocale({ code: 'de', name: 'German', translations: { hi: 'Hallo {{name}}' } })
-init.addTranslations('en', { enPlural_one: 'one en {{count}}', enPlural_other: 'many en {{count}}' })
+init.addTranslations('en', {
+  enPlural_one: 'one en {{count}}',
+  enPlural_other: 'many en {{count}}',
+})
 init.addTranslations('fr', { clean: 'ok' })
 let badLocaleError = null
 try {

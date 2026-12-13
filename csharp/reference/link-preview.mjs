@@ -40,12 +40,14 @@ try {
 
 const fetched = await getLinkPreview(input.localUrl, { allowPrivateNetworks: true })
 
-process.stdout.write(JSON.stringify({
-  parsed,
-  fallback,
-  resolvedRel: resolveUrl('/img/card.png', input.finalUrl),
-  ssrf,
-  privateErr,
-  protoErr,
-  fetched,
-}))
+process.stdout.write(
+  JSON.stringify({
+    parsed,
+    fallback,
+    resolvedRel: resolveUrl('/img/card.png', input.finalUrl),
+    ssrf,
+    privateErr,
+    protoErr,
+    fetched,
+  }),
+)

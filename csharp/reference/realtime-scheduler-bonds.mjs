@@ -106,38 +106,68 @@ async function runRealtimeSse() {
       await waitFor((e) => e.event === 'molecule:presence' && e.data.room === 'public')
       await waitFor((e) => e.event === 'molecule:join-denied' && e.data.room === 'private')
 
-      const postJson = async (body, headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ok' }) => {
-        const r = await fetch(baseUrl, { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) })
+      const postJson = async (
+        body,
+        headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ok' },
+      ) => {
+        const r = await fetch(baseUrl, {
+          method: 'POST',
+          headers,
+          body: typeof body === 'string' ? body : JSON.stringify(body),
+        })
         return { status: r.status, body: await r.json() }
       }
 
       const badJson = await postJson('{bad')
       const missingCid = await postJson({ event: 'x' })
       const unknownCid = await postJson({ clientId: 'ghost', event: 'x' })
-      const wrongAuth = await postJson({ clientId, event: 'x' }, { 'Content-Type': 'application/json', Authorization: 'Bearer wrong' })
+      const wrongAuth = await postJson(
+        { clientId, event: 'x' },
+        { 'Content-Type': 'application/json', Authorization: 'Bearer wrong' },
+      )
       const badEvent = await postJson({ clientId, event: 'bad\nevent' })
       const unknownReserved = await postJson({ clientId, event: 'molecule:future', data: {} })
       const badJoin = await postJson({ clientId, event: 'molecule:join', data: {} })
-      const notJoined = await postJson({ clientId, event: 'molecule:room-send', data: { room: 'other', event: 'hi', data: 1 } })
+      const notJoined = await postJson({
+        clientId,
+        event: 'molecule:room-send',
+        data: { room: 'other', event: 'hi', data: 1 },
+      })
 
       const boomJoin = await postJson({ clientId, event: 'molecule:join', data: { room: 'boom' } })
       await waitFor((e) => e.event === 'molecule:join-denied' && e.data.room === 'boom')
 
-      const roomSend = await postJson({ clientId, event: 'molecule:room-send', data: { room: 'public', event: 'chat', data: { n: 1 } } })
+      const roomSend = await postJson({
+        clientId,
+        event: 'molecule:room-send',
+        data: { room: 'public', event: 'chat', data: { n: 1 } },
+      })
       await waitFor((e) => e.event === 'chat')
 
       const directSend = await postJson({ clientId, event: 'direct', room: 'public', data: 42 })
       await waitFor((e) => e.event === 'direct')
 
-      const leaveRes = await postJson({ clientId, event: 'molecule:leave', data: { room: 'public' } })
+      const leaveRes = await postJson({
+        clientId,
+        event: 'molecule:leave',
+        data: { room: 'public' },
+      })
       await waitFor((e) => e.event === 'molecule:left' && e.data.room === 'public')
 
       const normalizedEvents = events.map((e) => {
-        if (e.event === 'connected') return { event: 'connected', hasId: typeof e.data.clientId === 'string' && e.data.clientId.length > 0 }
+        if (e.event === 'connected')
+          return {
+            event: 'connected',
+            hasId: typeof e.data.clientId === 'string' && e.data.clientId.length > 0,
+          }
         if (e.event === 'molecule:presence') {
           return {
             event: e.event,
-            data: { room: e.data.room, count: e.data.presence.length, selfPresent: e.data.presence.some((p) => p.clientId === clientId) },
+            data: {
+              room: e.data.room,
+              count: e.data.presence.length,
+              selfPresent: e.data.presence.some((p) => p.clientId === clientId),
+            },
           }
         }
         return e
@@ -350,9 +380,11 @@ async function runRealtimeSocketIo() {
 }
 
 async function runRealtimeYjs() {
-  const { createProvider, clientIdToAwarenessId, YJS_UPDATE_EVENT, YJS_AWARENESS_EVENT } = await import('@molecule/api-realtime-yjs')
+  const { createProvider, clientIdToAwarenessId, YJS_UPDATE_EVENT, YJS_AWARENESS_EVENT } =
+    await import('@molecule/api-realtime-yjs')
   const Y = await import('yjs')
-  const { Awareness, encodeAwarenessUpdate, applyAwarenessUpdate } = await import('y-protocols/awareness')
+  const { Awareness, encodeAwarenessUpdate, applyAwarenessUpdate } =
+    await import('y-protocols/awareness')
 
   if (input.verifySnapshot) {
     const doc = new Y.Doc()
@@ -377,7 +409,9 @@ async function runRealtimeYjs() {
     return
   }
 
-  const hashes = ['alice', 'bob', 'user:123', String.fromCodePoint(0x03b1, 0x03b2, 0x03b3)].map(clientIdToAwarenessId)
+  const hashes = ['alice', 'bob', 'user:123', String.fromCodePoint(0x03b1, 0x03b2, 0x03b3)].map(
+    clientIdToAwarenessId,
+  )
 
   // Produce real Yjs binary updates from two independent client Y.Docs
   const docA = new Y.Doc()
@@ -409,17 +443,41 @@ async function runRealtimeYjs() {
   provider.onDisconnection((cid, reason) => disconnections.push({ cid, reason }))
   provider.onMessage((roomId, cid, ev, data) => appMessages.push({ roomId, cid, ev, data }))
 
-  const room = await provider.createRoom('collab', { maxClients: 2, persistent: true, metadata: { kind: 'doc' } })
+  const room = await provider.createRoom('collab', {
+    maxClients: 2,
+    persistent: true,
+    metadata: { kind: 'doc' },
+  })
   await provider.joinRoom(room.id, 'alice')
-  const aliceJoinEvents = sent.splice(0).map((m) => ({ roomId: m.roomId, clientId: m.clientId, event: m.event, isBinary: m.data instanceof Uint8Array }))
+  const aliceJoinEvents = sent.splice(0).map((m) => ({
+    roomId: m.roomId,
+    clientId: m.clientId,
+    event: m.event,
+    isBinary: m.data instanceof Uint8Array,
+  }))
 
-  provider.applyInbound({ roomId: room.id, clientId: 'alice', event: YJS_UPDATE_EVENT, data: updateA })
-  provider.applyInbound({ roomId: room.id, clientId: 'alice', event: YJS_AWARENESS_EVENT, data: awUpdateA })
+  provider.applyInbound({
+    roomId: room.id,
+    clientId: 'alice',
+    event: YJS_UPDATE_EVENT,
+    data: updateA,
+  })
+  provider.applyInbound({
+    roomId: room.id,
+    clientId: 'alice',
+    event: YJS_AWARENESS_EVENT,
+    data: awUpdateA,
+  })
   sent.length = 0
 
   // Bob joins: should receive BOTH yjs:update snapshot AND yjs:awareness snapshot!
   await provider.joinRoom(room.id, 'bob')
-  const bobJoinEvents = sent.splice(0).map((m) => ({ roomId: m.roomId, clientId: m.clientId, event: m.event, isBinary: m.data instanceof Uint8Array }))
+  const bobJoinEvents = sent.splice(0).map((m) => ({
+    roomId: m.roomId,
+    clientId: m.clientId,
+    event: m.event,
+    isBinary: m.data instanceof Uint8Array,
+  }))
 
   // Room full check
   let fullError = null
@@ -429,9 +487,21 @@ async function runRealtimeYjs() {
     fullError = e.message
   }
 
-  provider.applyInbound({ roomId: room.id, clientId: 'bob', event: YJS_UPDATE_EVENT, data: updateB })
-  const afterBobUpdateRelays = sent.splice(0).map((m) => ({ roomId: m.roomId, clientId: m.clientId, event: m.event }))
-  provider.applyInbound({ roomId: room.id, clientId: 'bob', event: YJS_AWARENESS_EVENT, data: awUpdateB })
+  provider.applyInbound({
+    roomId: room.id,
+    clientId: 'bob',
+    event: YJS_UPDATE_EVENT,
+    data: updateB,
+  })
+  const afterBobUpdateRelays = sent
+    .splice(0)
+    .map((m) => ({ roomId: m.roomId, clientId: m.clientId, event: m.event }))
+  provider.applyInbound({
+    roomId: room.id,
+    clientId: 'bob',
+    event: YJS_AWARENESS_EVENT,
+    data: awUpdateB,
+  })
   sent.length = 0
 
   const presenceBeforeLeave = (await provider.getPresence(room.id)).map((p) => ({
@@ -440,9 +510,16 @@ async function runRealtimeYjs() {
   }))
 
   // App-level inbound & broadcast & invalid binary payload error
-  provider.applyInbound({ roomId: room.id, clientId: 'alice', event: 'chat:msg', data: { text: 'yo' } })
+  provider.applyInbound({
+    roomId: room.id,
+    clientId: 'alice',
+    event: 'chat:msg',
+    data: { text: 'yo' },
+  })
   await provider.broadcast(room.id, 'cursor:ping', { x: 3 })
-  const broadcastRelays = sent.splice(0).map((m) => ({ roomId: m.roomId, clientId: m.clientId, event: m.event, data: m.data }))
+  const broadcastRelays = sent
+    .splice(0)
+    .map((m) => ({ roomId: m.roomId, clientId: m.clientId, event: m.event, data: m.data }))
 
   let nonBinaryError = null
   try {
@@ -452,7 +529,9 @@ async function runRealtimeYjs() {
   }
 
   await provider.sendTo('bob', 'dm', { hi: 1 })
-  const sendToRelays = sent.splice(0).map((m) => ({ roomId: m.roomId, clientId: m.clientId, event: m.event, data: m.data }))
+  const sendToRelays = sent
+    .splice(0)
+    .map((m) => ({ roomId: m.roomId, clientId: m.clientId, event: m.event, data: m.data }))
   let sendMissingError = null
   try {
     await provider.sendTo('nobody', 'dm', {})
@@ -462,7 +541,12 @@ async function runRealtimeYjs() {
 
   // Alice leaves -> removal awareness update broadcast to bob
   await provider.leaveRoom(room.id, 'alice')
-  const leaveRelays = sent.splice(0).map((m) => ({ roomId: m.roomId, clientId: m.clientId, event: m.event, isBinary: m.data instanceof Uint8Array }))
+  const leaveRelays = sent.splice(0).map((m) => ({
+    roomId: m.roomId,
+    clientId: m.clientId,
+    event: m.event,
+    isBinary: m.data instanceof Uint8Array,
+  }))
   const presenceAfterLeave = (await provider.getPresence(room.id)).map((p) => ({
     clientId: p.clientId,
     awareness: p.metadata?.awareness ?? null,
@@ -574,8 +658,12 @@ async function runCronBullMq() {
     trace() {},
     debug() {},
     info() {},
-    warn(msg) { logs.push({ level: 'warn', msg }) },
-    error(msg, meta) { logs.push({ level: 'error', msg, meta }) },
+    warn(msg) {
+      logs.push({ level: 'warn', msg })
+    },
+    error(msg, meta) {
+      logs.push({ level: 'error', msg, meta })
+    },
   })
 
   const { createProvider } = await import('@molecule/api-cron-bullmq')
@@ -585,7 +673,11 @@ async function runCronBullMq() {
     { host: 'localhost', port: 6379 },
     { host: 'h', port: 6379, tls: true },
     { host: 'h', port: 6379, tls: false },
-    { host: 'redis.internal', port: 6380, tls: { rejectUnauthorized: false, servername: 'redis.internal' } },
+    {
+      host: 'redis.internal',
+      port: 6380,
+      tls: { rejectUnauthorized: false, servername: 'redis.internal' },
+    },
     { url: 'rediss://redis.example.com:6380' },
     { host: 'ignored', url: 'redis://account:secret-val@redis.internal:6380/4' },
     { url: 'rediss://redis.internal:6380', tls: { ca: 'ROOT_CA' } },
@@ -627,22 +719,46 @@ async function runCronBullMq() {
   const errorLogLeakedSecret = JSON.stringify(logs).includes('top-secret-pw')
 
   let initRuns = 0
-  const jobId = await provider.schedule('cleanup', '0 3 * * *', async () => { initRuns++ }, { runOnInit: true, maxRuns: 5 })
-  const listAfterInit = (await provider.list()).map((j) => ({ id: j.id, name: j.name, cron: j.cron, status: j.status, runCount: j.runCount, hasLastRun: Boolean(j.lastRun), hasNextRun: Boolean(j.nextRun) }))
+  const jobId = await provider.schedule(
+    'cleanup',
+    '0 3 * * *',
+    async () => {
+      initRuns++
+    },
+    { runOnInit: true, maxRuns: 5 },
+  )
+  const listAfterInit = (await provider.list()).map((j) => ({
+    id: j.id,
+    name: j.name,
+    cron: j.cron,
+    status: j.status,
+    runCount: j.runCount,
+    hasLastRun: Boolean(j.lastRun),
+    hasNextRun: Boolean(j.nextRun),
+  }))
 
   await worker.processor({ name: 'cleanup' })
   await provider.pause('cleanup')
   const pauseKeyStored = queue.store.get('app-cron:cron-paused:cleanup') ?? null
   await worker.processor({ name: 'cleanup' }) // skipped while paused!
-  const listWhilePaused = (await provider.list()).map((j) => ({ status: j.status, runCount: j.runCount, hasNextRun: j.nextRun !== undefined }))
+  const listWhilePaused = (await provider.list()).map((j) => ({
+    status: j.status,
+    runCount: j.runCount,
+    hasNextRun: j.nextRun !== undefined,
+  }))
 
   await provider.resume('cleanup')
   const pauseKeyAfterResume = queue.store.get('app-cron:cron-paused:cleanup') ?? null
   await provider.runNow('cleanup')
-  const listAfterRunNow = (await provider.list()).map((j) => ({ status: j.status, runCount: j.runCount }))
+  const listAfterRunNow = (await provider.list()).map((j) => ({
+    status: j.status,
+    runCount: j.runCount,
+  }))
 
   // Failing tick throws sanitized error
-  await provider.schedule('flaky', '* * * * *', async () => { throw new Error('private-db-dsn') })
+  await provider.schedule('flaky', '* * * * *', async () => {
+    throw new Error('private-db-dsn')
+  })
   let workerThrowMsg = null
   try {
     await worker.processor({ name: 'flaky' })
@@ -691,9 +807,17 @@ async function runCronBullMq() {
 }
 
 async function runSchedulerPostgresql() {
-  const { createProvider, advisoryKeyForTask, createPostgresTaskRunLock } = await import('@molecule/api-scheduler-postgresql')
+  const { createProvider, advisoryKeyForTask, createPostgresTaskRunLock } =
+    await import('@molecule/api-scheduler-postgresql')
 
-  const keySamples = ['', 'a', 'cleanup', 'billing', 'nightly-sweep', String.fromCodePoint(0x00fc) + 'ber-task'].map((name) => ({
+  const keySamples = [
+    '',
+    'a',
+    'cleanup',
+    'billing',
+    'nightly-sweep',
+    String.fromCodePoint(0x00fc) + 'ber-task',
+  ].map((name) => ({
     name,
     key: advisoryKeyForTask(name),
   }))
@@ -704,7 +828,9 @@ async function runSchedulerPostgresql() {
     let failed = false
     return {
       queries,
-      get ended() { return ended },
+      get ended() {
+        return ended
+      },
       async query(sql, params) {
         queries.push({ sql, params })
         if (failFirst && !failed) {
@@ -715,44 +841,73 @@ async function runSchedulerPostgresql() {
         return { rows: [] }
       },
       async connect() {},
-      async end() { ended++ },
+      async end() {
+        ended++
+      },
       on() {},
     }
   }
 
   // 1. Lock acquired -> run -> unlock
   const c1 = makeClient(true)
-  const lock1 = createPostgresTaskRunLock({ connectionString: 'postgres://example/db', lockClassId: 9, connect: async () => c1 })
+  const lock1 = createPostgresTaskRunLock({
+    connectionString: 'postgres://example/db',
+    lockClassId: 9,
+    connect: async () => c1,
+  })
   let ran1 = 0
-  const ok1 = await lock1.runExclusive('cleanup', async () => { ran1++ })
+  const ok1 = await lock1.runExclusive('cleanup', async () => {
+    ran1++
+  })
   await lock1.close()
-  const okAfterClose = await lock1.runExclusive('cleanup', async () => { ran1++ })
+  const okAfterClose = await lock1.runExclusive('cleanup', async () => {
+    ran1++
+  })
 
   // 2. Lock held elsewhere -> skip without unlock
   const c2 = makeClient(false)
-  const lock2 = createPostgresTaskRunLock({ connectionString: 'postgres://example/db', connect: async () => c2 })
+  const lock2 = createPostgresTaskRunLock({
+    connectionString: 'postgres://example/db',
+    connect: async () => c2,
+  })
   let ran2 = 0
-  const ok2 = await lock2.runExclusive('cleanup', async () => { ran2++ })
+  const ok2 = await lock2.runExclusive('cleanup', async () => {
+    ran2++
+  })
   await lock2.close()
 
   // 3. Lock query error: default skip vs runUncoordinatedOnLockError
   const c3 = makeClient(true, true)
-  const lock3 = createPostgresTaskRunLock({ connectionString: 'postgres://example/db', connect: async () => c3 })
+  const lock3 = createPostgresTaskRunLock({
+    connectionString: 'postgres://example/db',
+    connect: async () => c3,
+  })
   const ok3 = await lock3.runExclusive('cleanup', async () => {})
   await lock3.close()
 
   const c4 = makeClient(true, true)
-  const lock4 = createPostgresTaskRunLock({ connectionString: 'postgres://example/db', runUncoordinatedOnLockError: true, connect: async () => c4 })
+  const lock4 = createPostgresTaskRunLock({
+    connectionString: 'postgres://example/db',
+    runUncoordinatedOnLockError: true,
+    connect: async () => c4,
+  })
   let ran4 = 0
-  const ok4 = await lock4.runExclusive('cleanup', async () => { ran4++ })
+  const ok4 = await lock4.runExclusive('cleanup', async () => {
+    ran4++
+  })
   await lock4.close()
 
   // 4. Handler throws -> still unlocks & rethrows
   const c5 = makeClient(true)
-  const lock5 = createPostgresTaskRunLock({ connectionString: 'postgres://example/db', connect: async () => c5 })
+  const lock5 = createPostgresTaskRunLock({
+    connectionString: 'postgres://example/db',
+    connect: async () => c5,
+  })
   let throwMsg = null
   try {
-    await lock5.runExclusive('cleanup', async () => { throw new Error('boom') })
+    await lock5.runExclusive('cleanup', async () => {
+      throw new Error('boom')
+    })
   } catch (e) {
     throwMsg = e.message
   }
@@ -760,7 +915,11 @@ async function runSchedulerPostgresql() {
 
   // 5. Validation errors + provider with custom lock
   let badStaggerError = null
-  try { createProvider({ staggerMs: -1 }) } catch (e) { badStaggerError = e.message }
+  try {
+    createProvider({ staggerMs: -1 })
+  } catch (e) {
+    badStaggerError = e.message
+  }
 
   let allowRun = false
   let holdSeen = null
@@ -774,12 +933,18 @@ async function runSchedulerPostgresql() {
         await fn()
         return true
       },
-      async close() { lockClosed++ },
+      async close() {
+        lockClosed++
+      },
     },
   })
 
   let badIntervalError = null
-  try { sched.schedule({ name: 'bad', intervalMs: 0, handler: async () => {} }) } catch (e) { badIntervalError = e.message }
+  try {
+    sched.schedule({ name: 'bad', intervalMs: 0, handler: async () => {} })
+  } catch (e) {
+    badIntervalError = e.message
+  }
 
   let taskCalls = 0
   sched.schedule({
@@ -842,7 +1007,8 @@ async function runInstanceLeadershipPostgresql() {
     warn() {},
     error() {},
   })
-  const { createProvider, createPostgresLockFactory, PgLeaderLockSession } = await import('@molecule/api-instance-leadership-postgresql')
+  const { createProvider, createPostgresLockFactory, PgLeaderLockSession } =
+    await import('@molecule/api-instance-leadership-postgresql')
 
   // Missing DATABASE_URL error
   const prevDbUrl = process.env.DATABASE_URL
@@ -864,7 +1030,9 @@ async function runInstanceLeadershipPostgresql() {
     let lostFn = null
     return {
       queries,
-      get ended() { return ended },
+      get ended() {
+        return ended
+      },
       async query(cfg) {
         const text = typeof cfg === 'string' ? cfg : cfg.text
         const values = typeof cfg === 'string' ? undefined : cfg.values
@@ -873,9 +1041,15 @@ async function runInstanceLeadershipPostgresql() {
         if (text.includes('pg_try_advisory_lock')) return { rows: [{ locked }] }
         return { rows: [] }
       },
-      async end() { ended++ },
-      on(ev, fn) { if (ev === 'error' || ev === 'end') lostFn = fn },
-      emitLost() { lostFn?.() },
+      async end() {
+        ended++
+      },
+      on(ev, fn) {
+        if (ev === 'error' || ev === 'end') lostFn = fn
+      },
+      emitLost() {
+        lostFn?.()
+      },
     }
   }
 
@@ -893,7 +1067,9 @@ async function runInstanceLeadershipPostgresql() {
   const cLost = makeFakeClient(true)
   const sLost = new PgLeaderLockSession(cLost, 7)
   let lostCount = 0
-  sLost.onLost(() => { lostCount++ })
+  sLost.onLost(() => {
+    lostCount++
+  })
   await sLost.tryLock()
   cLost.emitLost()
   cLost.emitLost()
@@ -915,7 +1091,9 @@ async function runInstanceLeadershipPostgresql() {
       async release() {
         if (holder === name) holder = null
       },
-      onLost(fn) { lostHandler = fn },
+      onLost(fn) {
+        lostHandler = fn
+      },
       drop() {
         if (holder === name) holder = null
         lostHandler?.()
@@ -961,7 +1139,8 @@ async function runInstanceLeadershipPostgresql() {
       cLeaderQueries: cLeader.queries,
       cLeaderEnded: cLeader.ended,
       followerResults: [f1, f2],
-      followerSetIdleCount: cFollower.queries.filter((q) => q.text.includes('idle_session_timeout')).length,
+      followerSetIdleCount: cFollower.queries.filter((q) => q.text.includes('idle_session_timeout'))
+        .length,
       lostCount,
       cLostSkippedUnlock: !cLost.queries.some((q) => q.text.includes('pg_advisory_unlock')),
       cLostEnded: cLost.ended,

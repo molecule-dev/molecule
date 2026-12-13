@@ -160,20 +160,16 @@ const fcm = fcmPush.createProvider({
 })
 
 const fcmSend1 = await capture(() =>
-  fcm.send('tok-ok', { title: 'Hello FCM', options: { body: 'World' } }, { urgency: 'normal', ttl: 120 }),
+  fcm.send(
+    'tok-ok',
+    { title: 'Hello FCM', options: { body: 'World' } },
+    { urgency: 'normal', ttl: 120 },
+  ),
 )
-const fcmSend2Cached = await capture(() =>
-  fcm.send('tok-ok', { title: 'Cached token' }),
-)
-const fcmSendGone = await capture(() =>
-  fcm.send('tok-unregistered', { title: 'Gone device' }),
-)
-const fcmSend401 = await capture(() =>
-  fcm.send('tok-401', { title: 'Unauthorized' }),
-)
-const fcmSendAfter401 = await capture(() =>
-  fcm.send('tok-ok', { title: 'After refresh' }),
-)
+const fcmSend2Cached = await capture(() => fcm.send('tok-ok', { title: 'Cached token' }))
+const fcmSendGone = await capture(() => fcm.send('tok-unregistered', { title: 'Gone device' }))
+const fcmSend401 = await capture(() => fcm.send('tok-401', { title: 'Unauthorized' }))
+const fcmSendAfter401 = await capture(() => fcm.send('tok-ok', { title: 'After refresh' }))
 const fcmMany = await fcm.sendMany(['tok-ok', 'tok-unregistered'], { title: 'Batch' })
 
 const fcmUnconfigured = fcmPush.createProvider()
@@ -184,11 +180,17 @@ const fcmResult = {
   fcmJwt,
   fcmMsgNormal,
   fcmMsgSilent,
-  fcmSend1: fcmSend1.value ? { value: { statusCode: fcmSend1.value.statusCode, body: fcmSend1.value.body } } : fcmSend1,
-  fcmSend2Cached: fcmSend2Cached.value ? { value: { statusCode: fcmSend2Cached.value.statusCode, body: fcmSend2Cached.value.body } } : fcmSend2Cached,
+  fcmSend1: fcmSend1.value
+    ? { value: { statusCode: fcmSend1.value.statusCode, body: fcmSend1.value.body } }
+    : fcmSend1,
+  fcmSend2Cached: fcmSend2Cached.value
+    ? { value: { statusCode: fcmSend2Cached.value.statusCode, body: fcmSend2Cached.value.body } }
+    : fcmSend2Cached,
   fcmSendGone,
   fcmSend401,
-  fcmSendAfter401: fcmSendAfter401.value ? { value: { statusCode: fcmSendAfter401.value.statusCode, body: fcmSendAfter401.value.body } } : fcmSend401,
+  fcmSendAfter401: fcmSendAfter401.value
+    ? { value: { statusCode: fcmSendAfter401.value.statusCode, body: fcmSendAfter401.value.body } }
+    : fcmSend401,
   fcmMany: fcmMany.map((m) => ({
     token: m.token,
     statusCode: m.result?.statusCode,
@@ -202,8 +204,15 @@ const fcmResult = {
 // =========================================================================
 // 3. @molecule/api-push-notifications-molecule
 // =========================================================================
-const mpushInvalidUrl = await capture(() => moleculePush.createProvider({ servicesUrl: 'not-a-url', apiKey: 'mk_1' }))
-const mpushCleartextUrl = await capture(() => moleculePush.createProvider({ servicesUrl: 'http://api.example.com/v1/services', apiKey: 'mk_1' }))
+const mpushInvalidUrl = await capture(() =>
+  moleculePush.createProvider({ servicesUrl: 'not-a-url', apiKey: 'mk_1' }),
+)
+const mpushCleartextUrl = await capture(() =>
+  moleculePush.createProvider({
+    servicesUrl: 'http://api.example.com/v1/services',
+    apiKey: 'mk_1',
+  }),
+)
 
 const mpush = moleculePush.createProvider({
   apiKey: 'mk_test_1',
@@ -228,18 +237,37 @@ const [mpushKey1, mpushKey2] = await Promise.all([mpush.fetchPublicKey(), mpush.
 const mpushKeyAfter = mpush.getPublicKey() ?? null
 
 const mpushGenErr = await capture(() => mpush.generateVapidKeys())
-const mpushBadSub = await capture(() => mpush.send({ endpoint: '', keys: { p256dh: subPub, auth: subAuth } }, { title: 'Hi' }))
-const mpushBadKeys = await capture(() => mpush.send({ endpoint: 'https://a.test/s', keys: { p256dh: '', auth: subAuth } }, { title: 'Hi' }))
+const mpushBadSub = await capture(() =>
+  mpush.send({ endpoint: '', keys: { p256dh: subPub, auth: subAuth } }, { title: 'Hi' }),
+)
+const mpushBadKeys = await capture(() =>
+  mpush.send(
+    { endpoint: 'https://a.test/s', keys: { p256dh: '', auth: subAuth } },
+    { title: 'Hi' },
+  ),
+)
 const mpushHugePayload = await capture(() => mpush.send(validSub, { title: 'x'.repeat(3100) }))
 const mpushNoKeyErr = await capture(() => mpushNoKey.send(validSub, { title: 'Hi' }))
-const mpushSendOk = await capture(() => mpush.send(validSub, { title: 'Hello Hosted', options: { body: 'Body' } }, { ttl: 60, urgency: 'high', topic: 't1' }))
+const mpushSendOk = await capture(() =>
+  mpush.send(
+    validSub,
+    { title: 'Hello Hosted', options: { body: 'Body' } },
+    { ttl: 60, urgency: 'high', topic: 't1' },
+  ),
+)
 const mpushSendGone = await capture(() => mpush.send(goneSub, { title: 'Gone Sub' }))
 const mpushMany = await mpush.sendMany([validSub, goneSub], { title: 'Batch Hosted' })
 
-const mpush402 = moleculePush.createProvider({ apiKey: 'mk_test_1', servicesUrl: `${baseUrl}/mpush-402` })
+const mpush402 = moleculePush.createProvider({
+  apiKey: 'mk_test_1',
+  servicesUrl: `${baseUrl}/mpush-402`,
+})
 const mpush402Err = await capture(() => mpush402.send(validSub, { title: 'Quota' }))
 
-const mpushNonJson = moleculePush.createProvider({ apiKey: 'mk_test_1', servicesUrl: `${baseUrl}/mpush-html` })
+const mpushNonJson = moleculePush.createProvider({
+  apiKey: 'mk_test_1',
+  servicesUrl: `${baseUrl}/mpush-html`,
+})
 const mpushNonJsonErr = await capture(() => mpushNonJson.send(validSub, { title: 'Html' }))
 
 const moleculePushResult = {
@@ -273,7 +301,10 @@ const moleculePushResult = {
 // =========================================================================
 const wpUnconf = webPushBond.createProvider()
 const wpUnconfErr = await capture(() =>
-  wpUnconf.send({ endpoint: `${httpsBaseUrl}/webpush/ok`, keys: { p256dh: subPub, auth: subAuth } }, { title: 'Fail' }),
+  wpUnconf.send(
+    { endpoint: `${httpsBaseUrl}/webpush/ok`, keys: { p256dh: subPub, auth: subAuth } },
+    { title: 'Fail' },
+  ),
 )
 
 const wp = webPushBond.createProvider()
@@ -282,16 +313,32 @@ wp.configure({ email: 'ops@example.com', publicKey: vapidPub, privateKey: vapidP
 const wpPubKey = wp.getPublicKey()
 
 const wpNegTtl = await capture(() =>
-  wp.send({ endpoint: `${httpsBaseUrl}/webpush/ok`, keys: { p256dh: subPub, auth: subAuth } }, { title: 'Bad TTL' }, { ttl: -1 }),
+  wp.send(
+    { endpoint: `${httpsBaseUrl}/webpush/ok`, keys: { p256dh: subPub, auth: subAuth } },
+    { title: 'Bad TTL' },
+    { ttl: -1 },
+  ),
 )
 const wpBadUrg = await capture(() =>
-  wp.send({ endpoint: `${httpsBaseUrl}/webpush/ok`, keys: { p256dh: subPub, auth: subAuth } }, { title: 'Bad Urg' }, { urgency: 'urgent' }),
+  wp.send(
+    { endpoint: `${httpsBaseUrl}/webpush/ok`, keys: { p256dh: subPub, auth: subAuth } },
+    { title: 'Bad Urg' },
+    { urgency: 'urgent' },
+  ),
 )
 const wpBadTopic = await capture(() =>
-  wp.send({ endpoint: `${httpsBaseUrl}/webpush/ok`, keys: { p256dh: subPub, auth: subAuth } }, { title: 'Bad Topic' }, { topic: 'bad topic!' }),
+  wp.send(
+    { endpoint: `${httpsBaseUrl}/webpush/ok`, keys: { p256dh: subPub, auth: subAuth } },
+    { title: 'Bad Topic' },
+    { topic: 'bad topic!' },
+  ),
 )
 const wpLongTopic = await capture(() =>
-  wp.send({ endpoint: `${httpsBaseUrl}/webpush/ok`, keys: { p256dh: subPub, auth: subAuth } }, { title: 'Long Topic' }, { topic: 'a'.repeat(33) }),
+  wp.send(
+    { endpoint: `${httpsBaseUrl}/webpush/ok`, keys: { p256dh: subPub, auth: subAuth } },
+    { title: 'Long Topic' },
+    { topic: 'a'.repeat(33) },
+  ),
 )
 
 const wpSendOk = await capture(() =>
@@ -324,7 +371,9 @@ const webPushResult = {
   wpBadUrg,
   wpBadTopic,
   wpLongTopic,
-  wpSendOk: wpSendOk.value ? { value: { statusCode: wpSendOk.value.statusCode, body: wpSendOk.value.body } } : wpSendOk,
+  wpSendOk: wpSendOk.value
+    ? { value: { statusCode: wpSendOk.value.statusCode, body: wpSendOk.value.body } }
+    : wpSendOk,
   wpSendGone,
   wpMany: wpMany.map((m) => ({
     endpoint: m.subscription.endpoint,
@@ -335,9 +384,11 @@ const webPushResult = {
   secrets: webPushBond.pushNotificationsWebPushSecretDefinitions,
 }
 
-console.log(JSON.stringify({
-  secretsMolecule: secretsResult,
-  fcm: fcmResult,
-  moleculePush: moleculePushResult,
-  webPush: webPushResult,
-}))
+console.log(
+  JSON.stringify({
+    secretsMolecule: secretsResult,
+    fcm: fcmResult,
+    moleculePush: moleculePushResult,
+    webPush: webPushResult,
+  }),
+)

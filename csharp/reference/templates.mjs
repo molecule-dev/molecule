@@ -8,7 +8,11 @@ trace.push(
   i.hasProvider(),
   i.t('missing', { x: 'one' }, { defaultValue: '{{ x }} {{ two }}' }),
   i.t('missing', undefined, { defaultValue: '' }),
-  i.t('rich', { s: 'ok', n: 42, f: 3.5, b: true, bf: false, d: sampleDate }, { defaultValue: '{{s}}|{{n}}|{{f}}|{{b}}|{{bf}}|{{d}}' }),
+  i.t(
+    'rich',
+    { s: 'ok', n: 42, f: 3.5, b: true, bf: false, d: sampleDate },
+    { defaultValue: '{{s}}|{{n}}|{{f}}|{{b}}|{{bf}}|{{d}}' },
+  ),
   i.hasProvider(),
 )
 const provider = i.getProvider()
@@ -30,7 +34,7 @@ i.addTranslations(
   ),
 )
 trace.push(
-  ({}).polluted ?? null,
+  {}.polluted ?? null,
   i.t('safe.ok'),
   provider.exists('__proto__.polluted'),
   provider.exists('constructor.x'),
@@ -55,7 +59,11 @@ for (const key of [
   trace.push(i.t(key, { name: 'test' }))
 trace.push(
   i.t('missing', undefined, { defaultValue: '' }),
-  i.t('rich', { s: 'ok', n: 42, f: 3.5, b: true, bf: false, d: sampleDate }, { defaultValue: '{{s}}|{{n}}|{{f}}|{{b}}|{{bf}}|{{d}}' }),
+  i.t(
+    'rich',
+    { s: 'ok', n: 42, f: 3.5, b: true, bf: false, d: sampleDate },
+    { defaultValue: '{{s}}|{{n}}|{{f}}|{{b}}|{{bf}}|{{d}}' },
+  ),
 )
 try {
   i.setLocale('unknown')
@@ -79,7 +87,11 @@ for (const loc of ['en', 'fr', 'de', 'es', 'ar', 'ja', 'zh-TW']) {
     numCur: i.formatNumber(1234.5, { style: 'currency', currency: 'USD' }),
     numCurNeg: i.formatNumber(-1234.5, { style: 'currency', currency: 'USD' }),
     numJpy: i.formatNumber(1234.5, { style: 'currency', currency: 'JPY' }),
-    numCurMax0: i.formatNumber(1234.5, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }),
+    numCurMax0: i.formatNumber(1234.5, {
+      style: 'currency',
+      currency: 'USD',
+      maximumFractionDigits: 0,
+    }),
     numPct: i.formatNumber(0.256, { style: 'percent' }),
     numGrpTrue: i.formatNumber(1234, { useGrouping: true }),
     numGrpFalse: i.formatNumber(1234, { useGrouping: false }),

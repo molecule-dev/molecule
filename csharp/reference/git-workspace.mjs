@@ -17,10 +17,22 @@ const input = JSON.parse(fs.readFileSync(0, 'utf8'))
 
 const exec = (args, options = {}) =>
   new Promise((resolve, reject) => {
-    execFile('git', [...args], { cwd: options.cwd ?? os.tmpdir(), maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (err && typeof err.code !== 'number') { reject(err); return }
-      resolve({ stdout: String(stdout), stderr: String(stderr), exitCode: err ? Number(err.code) : 0 })
-    })
+    execFile(
+      'git',
+      [...args],
+      { cwd: options.cwd ?? os.tmpdir(), maxBuffer: 16 * 1024 * 1024 },
+      (err, stdout, stderr) => {
+        if (err && typeof err.code !== 'number') {
+          reject(err)
+          return
+        }
+        resolve({
+          stdout: String(stdout),
+          stderr: String(stderr),
+          exitCode: err ? Number(err.code) : 0,
+        })
+      },
+    )
   })
 
 const discovery = await discoverRepos(exec, input.workspace)
@@ -31,7 +43,9 @@ await bundleRepo(exec, input.bareRepo, input.bareBundle)
 
 const headerOk = await verifyBundle(exec, input.appBundle, input.verifyScratch)
 const restorableOk = await verifyBundleRestorable(exec, input.appBundle, input.restorableScratch)
-const onInWorkspaceRemote = await headOnRemote(exec, input.appRepo, 'origin', { workspaceRoot: input.workspace })
+const onInWorkspaceRemote = await headOnRemote(exec, input.appRepo, 'origin', {
+  workspaceRoot: input.workspace,
+})
 const onOffsiteRemote = await headOnRemote(exec, input.appRepo, 'origin')
 
 const report = await verifyWorkspaceReconstruction(
@@ -48,14 +62,20 @@ const report = await verifyWorkspaceReconstruction(
 await restoreRepo(exec, input.appBundle, input.manualRestore, { headBranch: 'main' })
 const restoredFile = fs.readFileSync(path.join(input.manualRestore, 'uncommitted.txt'), 'utf8')
 
-process.stdout.write(JSON.stringify({
-  repoPaths: discovery.repos.map((r) => ({ path: r.path, bare: r.bare, dirty: r.dirty })),
-  unreadableCount: discovery.unreadable.length,
-  hasCheckpointSha: Boolean(checkpointSha),
-  headerOk,
-  restorableOk,
-  onInWorkspaceRemote,
-  onOffsiteRemote,
-  report: { ok: report.ok, checkedRepos: report.checkedRepos, mismatches: report.mismatches.length },
-  restoredFile,
-}))
+process.stdout.write(
+  JSON.stringify({
+    repoPaths: discovery.repos.map((r) => ({ path: r.path, bare: r.bare, dirty: r.dirty })),
+    unreadableCount: discovery.unreadable.length,
+    hasCheckpointSha: Boolean(checkpointSha),
+    headerOk,
+    restorableOk,
+    onInWorkspaceRemote,
+    onOffsiteRemote,
+    report: {
+      ok: report.ok,
+      checkedRepos: report.checkedRepos,
+      mismatches: report.mismatches.length,
+    },
+    restoredFile,
+  }),
+)

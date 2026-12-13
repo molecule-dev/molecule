@@ -18,7 +18,9 @@ if (rawInput.startsWith('{')) {
     let resolveFirstConn
     const firstConn = new Promise((r) => (resolveFirstConn = r))
     provider.onConnection((clientId, meta) => {
-      connections.push({ hasRemoteAddress: typeof meta?.remoteAddress === 'string' && meta.remoteAddress.length > 0 })
+      connections.push({
+        hasRemoteAddress: typeof meta?.remoteAddress === 'string' && meta.remoteAddress.length > 0,
+      })
       if (!firstClientId) {
         firstClientId = clientId
         resolveFirstConn(clientId)
@@ -72,7 +74,11 @@ if (rawInput.startsWith('{')) {
       const joinedFrame = await c1.read()
       const presenceFrame = await c1.read()
       const protoPresence = (await provider.getPresence('proto')).length
-      const combinedRooms = (await provider.getRooms()).map((r) => ({ id: r.id, name: r.name, count: r.clients.length }))
+      const combinedRooms = (await provider.getRooms()).map((r) => ({
+        id: r.id,
+        name: r.name,
+        count: r.clients.length,
+      }))
       c1.ws.send(JSON.stringify({ event: 'molecule:leave', data: { room: 'never-joined' } }))
       const idempotentLeft = await c1.read()
       c1.ws.send(JSON.stringify({ event: 'molecule:future', data: { room: 'proto' } }))

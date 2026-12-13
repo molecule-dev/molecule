@@ -52,20 +52,22 @@ const failingHandle = createFeedHandler({
 })
 const failed503 = await failingHandle({ extension: 'json' })
 
-process.stdout.write(JSON.stringify({
-  rssPretty,
-  rssCompact,
-  atomPretty,
-  atomCompact,
-  jsonCompact,
-  jsonPretty,
-  escapes,
-  missingDescError,
-  handler: {
-    loads,
-    first,
-    cached304,
-    missing404,
-    failed503,
-  },
-}))
+process.stdout.write(
+  JSON.stringify({
+    rssPretty,
+    rssCompact,
+    atomPretty,
+    atomCompact,
+    jsonCompact,
+    jsonPretty,
+    escapes,
+    missingDescError,
+    handler: {
+      loads,
+      first,
+      cached304,
+      missing404,
+      failed503,
+    },
+  }),
+)

@@ -80,9 +80,8 @@ const supaServiceNoUrlErr = await withEnv(
   { ...cleanSupaEnv, SUPABASE_SERVICE_ROLE_KEY: 'svc-1' },
   () => capture(() => supabaseAuth.getServiceClient()),
 )
-const supaHasServiceTrue = withEnv(
-  { ...cleanSupaEnv, SUPABASE_SERVICE_ROLE_KEY: 'svc-1' },
-  () => supabaseAuth.hasServiceRole(),
+const supaHasServiceTrue = withEnv({ ...cleanSupaEnv, SUPABASE_SERVICE_ROLE_KEY: 'svc-1' }, () =>
+  supabaseAuth.hasServiceRole(),
 )
 
 // Env fallback via VITE_SUPABASE_URL + VITE_SUPABASE_PUBLISHABLE_KEY
@@ -135,11 +134,15 @@ const strictUptime = uptimeFetch.createProvider()
 const localUptime = uptimeFetch.createProvider({
   allowPrivateTargets: true,
   resolve: async (hostname) =>
-    hostname === 'localhost' || hostname === '127.0.0.1' ? { address: '127.0.0.1', family: 4 } : null,
+    hostname === 'localhost' || hostname === '127.0.0.1'
+      ? { address: '127.0.0.1', family: 4 }
+      : null,
 })
 
 const upBadUrl = await capture(() => localUptime.probe({ url: 'ftp://example.com' }))
-const upHeadExpect = await capture(() => localUptime.probe({ url: 'https://example.com', method: 'HEAD', expectText: 'ok' }))
+const upHeadExpect = await capture(() =>
+  localUptime.probe({ url: 'https://example.com', method: 'HEAD', expectText: 'ok' }),
+)
 const upRefusedPrivate = await strictUptime.probe({ url: `${baseUrl}/up/ok` })
 
 const upRedirectToMeta = await uptimeFetch
@@ -154,7 +157,10 @@ const upMissingText = await localUptime.probe({ url: `${baseUrl}/up/ok`, expectT
 const up503 = await localUptime.probe({ url: `${baseUrl}/up/503` })
 const upHead = await localUptime.probe({ url: `${baseUrl}/up/ok`, method: 'HEAD' })
 const upRedirect302 = await localUptime.probe({ url: `${baseUrl}/up/redir-ok`, expectText: '"ok"' })
-const upRedirect303Head = await localUptime.probe({ url: `${baseUrl}/up/redir-303`, method: 'HEAD' })
+const upRedirect303Head = await localUptime.probe({
+  url: `${baseUrl}/up/redir-303`,
+  method: 'HEAD',
+})
 const upRedirectLoop = await localUptime.probe({ url: `${baseUrl}/up/redir-loop` })
 const upRedirectFtp = await localUptime.probe({ url: `${baseUrl}/up/redir-ftp` })
 const upSlow = await localUptime.probe({ url: `${baseUrl}/up/slow`, degradedLatencyMs: 10 })
@@ -211,10 +217,16 @@ const relayNoUrl = await withEnv(cleanRelayEnv, () =>
   capture(() => httpRelay.createRelayClient().get('https://upstream.test/a')),
 )
 const relayNoCred = await withEnv(cleanRelayEnv, () =>
-  capture(() => httpRelay.createRelayClient({ relayUrl: `${baseUrl}/relay` }).get('https://upstream.test/a')),
+  capture(() =>
+    httpRelay.createRelayClient({ relayUrl: `${baseUrl}/relay` }).get('https://upstream.test/a'),
+  ),
 )
 const relayBadUrl = await withEnv(cleanRelayEnv, () =>
-  capture(() => httpRelay.createRelayClient({ relayUrl: 'not-a-url', credential: 'p:m' }).get('https://upstream.test/a')),
+  capture(() =>
+    httpRelay
+      .createRelayClient({ relayUrl: 'not-a-url', credential: 'p:m' })
+      .get('https://upstream.test/a'),
+  ),
 )
 
 const relayClient = httpRelay.createRelayClient({
@@ -232,26 +244,20 @@ const relayGetJson = await capture(() =>
   }),
 )
 const relayPostJson = await capture(() =>
-  relayClient.post('https://api.example.com/items', { name: 'Widget' }, { headers: { Authorization: 'Bearer up-tok' } }),
+  relayClient.post(
+    'https://api.example.com/items',
+    { name: 'Widget' },
+    { headers: { Authorization: 'Bearer up-tok' } },
+  ),
 )
 const relayGetText = await capture(() =>
   relayClient.get('https://api.example.com/plain', { responseType: 'text' }),
 )
-const relayNonJsonAsJson = await capture(() =>
-  relayClient.get('https://api.example.com/plain'),
-)
-const relayUpstream404 = await capture(() =>
-  relayClient.get('https://api.example.com/missing'),
-)
-const relayRefused403 = await capture(() =>
-  relayClient.get('https://blocked.example.com/secret'),
-)
-const relayUnavailable502 = await capture(() =>
-  relayClient.get('https://relay-down.example.com/x'),
-)
-const relayProtocolErr = await capture(() =>
-  relayClient.get('https://relay-proto.example.com/x'),
-)
+const relayNonJsonAsJson = await capture(() => relayClient.get('https://api.example.com/plain'))
+const relayUpstream404 = await capture(() => relayClient.get('https://api.example.com/missing'))
+const relayRefused403 = await capture(() => relayClient.get('https://blocked.example.com/secret'))
+const relayUnavailable502 = await capture(() => relayClient.get('https://relay-down.example.com/x'))
+const relayProtocolErr = await capture(() => relayClient.get('https://relay-proto.example.com/x'))
 const relayRedirect302Cross = await capture(() =>
   relayClient.post(
     'https://api.example.com/redir-302-cross',
@@ -271,20 +277,19 @@ const relayRedirectManual = await capture(async () => {
     relayUrl: `${baseUrl}/relay`,
     credential: 'proj-1:mac-secret',
   })('https://api.example.com/redir-302-cross', { redirect: 'manual' })
-  return { status: res.status, statusText: res.statusText, location: res.headers.get('location'), redirected: res.redirected }
+  return {
+    status: res.status,
+    statusText: res.statusText,
+    location: res.headers.get('location'),
+    redirected: res.redirected,
+  }
 })
 const relayRedirectError = await capture(() =>
   relayClient.get('https://api.example.com/redir-302-cross', { redirect: 'error' }),
 )
-const relayRedirectLoop = await capture(() =>
-  relayClient.get('https://api.example.com/redir-loop'),
-)
-const relayRedirectFtp = await capture(() =>
-  relayClient.get('https://api.example.com/redir-ftp'),
-)
-const relayBypass = await capture(() =>
-  relayClient.get(`${baseUrl}/bypass-me/direct`),
-)
+const relayRedirectLoop = await capture(() => relayClient.get('https://api.example.com/redir-loop'))
+const relayRedirectFtp = await capture(() => relayClient.get('https://api.example.com/redir-ftp'))
+const relayBypass = await capture(() => relayClient.get(`${baseUrl}/bypass-me/direct`))
 const relayTimeout = await capture(() =>
   relayClient.get('https://api.example.com/slow-relay', { timeout: 120 }),
 )
@@ -313,8 +318,10 @@ const relayResult = {
   secrets: httpRelay.httpRelaySecretDefinitions,
 }
 
-console.log(JSON.stringify({
-  supabase: supabaseResult,
-  uptime: uptimeResult,
-  relay: relayResult,
-}))
+console.log(
+  JSON.stringify({
+    supabase: supabaseResult,
+    uptime: uptimeResult,
+    relay: relayResult,
+  }),
+)

@@ -78,11 +78,12 @@ const coercePool = createDatabasePool({
     prepare(text) {
       return {
         bind(...args) {
-          coercedCalls.push([
-            text,
-            args.map((a) => (a instanceof Uint8Array ? Array.from(a) : a)),
-          ])
-          return { async all() { return { results: [], meta: { changes: 1 } } } }
+          coercedCalls.push([text, args.map((a) => (a instanceof Uint8Array ? Array.from(a) : a))])
+          return {
+            async all() {
+              return { results: [], meta: { changes: 1 } }
+            },
+          }
         },
       }
     },
@@ -127,7 +128,11 @@ async function captureFailure(errFactory, sql, values) {
 }
 
 const alreadyTagged = await captureFailure(
-  () => Object.assign(new Error('already contexted'), { sql: 'ORIGINAL SQL', code: 'SQLITE_CONSTRAINT_UNIQUE' }),
+  () =>
+    Object.assign(new Error('already contexted'), {
+      sql: 'ORIGINAL SQL',
+      code: 'SQLITE_CONSTRAINT_UNIQUE',
+    }),
   'INSERT INTO t VALUES ($1)',
   ['secret-val'],
 )

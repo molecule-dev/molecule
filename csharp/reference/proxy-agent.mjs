@@ -6,7 +6,16 @@ import {
   shouldProxy,
 } from '@molecule/api-proxy-agent'
 
-const keys = ['http_proxy', 'HTTP_PROXY', 'https_proxy', 'HTTPS_PROXY', 'all_proxy', 'ALL_PROXY', 'no_proxy', 'NO_PROXY']
+const keys = [
+  'http_proxy',
+  'HTTP_PROXY',
+  'https_proxy',
+  'HTTPS_PROXY',
+  'all_proxy',
+  'ALL_PROXY',
+  'no_proxy',
+  'NO_PROXY',
+]
 function withEnv(env, fn) {
   const saved = {}
   for (const k of keys) {
@@ -32,10 +41,31 @@ const scenarios = [
   { env: { HTTP_PROXY: 'http://proxy.internal:8080' }, url: 'http://example.com/a' },
   { env: { HTTPS_PROXY: 'http://proxy.internal:8080' }, url: 'http://example.com/a' },
   { env: { ALL_PROXY: 'http://all.internal:3128' }, url: 'https://api.openai.com/v1' },
-  { env: { HTTPS_PROXY: 'http://proxy.internal:8080', NO_PROXY: 'localhost,.internal.local,example.com:8443' }, url: 'https://sub.internal.local/x' },
-  { env: { HTTPS_PROXY: 'http://proxy.internal:8080', NO_PROXY: 'localhost,.internal.local,example.com:8443' }, url: 'https://example.com:8443/x' },
-  { env: { HTTPS_PROXY: 'http://proxy.internal:8080', NO_PROXY: 'localhost,.internal.local,example.com:8443' }, url: 'https://example.com:443/x' },
-  { env: { HTTPS_PROXY: 'http://proxy.internal:8080', NO_PROXY: '*' }, url: 'https://api.stripe.com/v1' },
+  {
+    env: {
+      HTTPS_PROXY: 'http://proxy.internal:8080',
+      NO_PROXY: 'localhost,.internal.local,example.com:8443',
+    },
+    url: 'https://sub.internal.local/x',
+  },
+  {
+    env: {
+      HTTPS_PROXY: 'http://proxy.internal:8080',
+      NO_PROXY: 'localhost,.internal.local,example.com:8443',
+    },
+    url: 'https://example.com:8443/x',
+  },
+  {
+    env: {
+      HTTPS_PROXY: 'http://proxy.internal:8080',
+      NO_PROXY: 'localhost,.internal.local,example.com:8443',
+    },
+    url: 'https://example.com:443/x',
+  },
+  {
+    env: { HTTPS_PROXY: 'http://proxy.internal:8080', NO_PROXY: '*' },
+    url: 'https://api.stripe.com/v1',
+  },
 ]
 
 const rows = scenarios.map(({ env, url }) =>

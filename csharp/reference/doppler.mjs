@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { bond, unbond } from '@molecule/api-bond'
-import { createDopplerProvider, secretsDopplerSecretDefinitions } from '@molecule/api-secrets-doppler'
+import {
+  createDopplerProvider,
+  secretsDopplerSecretDefinitions,
+} from '@molecule/api-secrets-doppler'
 
 const values = [],
   requests = [],
@@ -83,18 +86,27 @@ const captureErr = async (fn) => {
 delete process.env.DOPPLER_TOKEN
 process.env[key] = 'env-val'
 const noTokFallback = await createDopplerProvider({ fallbackToEnv: true }).get(key)
-const noTokStrictErr = await captureErr(() => createDopplerProvider({ fallbackToEnv: false }).get(key))
+const noTokStrictErr = await captureErr(() =>
+  createDopplerProvider({ fallbackToEnv: false }).get(key),
+)
 
 // getMany fallback vs strict
 status = 502
-const getManyFallback = await createDopplerProvider({ ...options, fallbackToEnv: true }).getMany([key, 'MISSING_KEY_XYZ'])
-const getManyStrictErr = await captureErr(() => createDopplerProvider({ ...options, fallbackToEnv: false }).getMany([key]))
+const getManyFallback = await createDopplerProvider({ ...options, fallbackToEnv: true }).getMany([
+  key,
+  'MISSING_KEY_XYZ',
+])
+const getManyStrictErr = await captureErr(() =>
+  createDopplerProvider({ ...options, fallbackToEnv: false }).getMany([key]),
+)
 
 // Network failure -> "Doppler network request failed."
 customFetch = async () => {
   throw new TypeError('connect ECONNREFUSED')
 }
-const networkErr = await captureErr(() => createDopplerProvider({ ...options, fallbackToEnv: false }).get(key))
+const networkErr = await captureErr(() =>
+  createDopplerProvider({ ...options, fallbackToEnv: false }).get(key),
+)
 
 // syncToEnv swallows error and warns
 warnings.length = 0
@@ -138,27 +150,29 @@ customFetch = null
 
 unbond('analytics')
 
-console.log(JSON.stringify({
-  values,
-  requests: coreRequests,
-  extended: {
-    noTokFallback,
-    noTokStrictErr,
-    getManyFallback,
-    getManyStrictErr,
-    networkErr,
-    syncWarnCount,
-    denialErr,
-    raceErr,
-    fallbackEnvResults,
-    trackedCount: tracked.length,
-    trackedSample: tracked.map((e) => ({
-      name: e.name,
-      bond: e.properties.bond,
-      operation: e.properties.operation,
-      message: e.properties.message,
-      hasDetail: 'detail' in e.properties,
-    })),
-    secrets: secretsDopplerSecretDefinitions,
-  },
-}))
+console.log(
+  JSON.stringify({
+    values,
+    requests: coreRequests,
+    extended: {
+      noTokFallback,
+      noTokStrictErr,
+      getManyFallback,
+      getManyStrictErr,
+      networkErr,
+      syncWarnCount,
+      denialErr,
+      raceErr,
+      fallbackEnvResults,
+      trackedCount: tracked.length,
+      trackedSample: tracked.map((e) => ({
+        name: e.name,
+        bond: e.properties.bond,
+        operation: e.properties.operation,
+        message: e.properties.message,
+        hasDetail: 'detail' in e.properties,
+      })),
+      secrets: secretsDopplerSecretDefinitions,
+    },
+  }),
+)

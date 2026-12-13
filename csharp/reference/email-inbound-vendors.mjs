@@ -65,10 +65,7 @@ const resendResult = {
     capture(() =>
       resend.sendMail({
         from: { name: 'Alice\r\nSmith', address: 'alice@example.com' },
-        to: [
-          'bob@example.com',
-          { name: 'Doe, Jane', address: 'jane@example.com' },
-        ],
+        to: ['bob@example.com', { name: 'Doe, Jane', address: 'jane@example.com' }],
         cc: [{ name: 'Carol', address: 'carol@example.com' }],
         bcc: ['audit@example.com'],
         replyTo: { name: 'Support', address: 'support@example.com' },
@@ -195,7 +192,10 @@ const resendResult = {
 // =========================================================================
 const svixRawKey = Buffer.from('0123456789abcdef0123456789abcdef', 'utf8')
 const svixSecret = `whsec_${svixRawKey.toString('base64')}`
-const svixBody = JSON.stringify({ event_type: 'message.received', message: { inbox_id: 'ibx-1', message_id: '<m1@agentmail.to>' } })
+const svixBody = JSON.stringify({
+  event_type: 'message.received',
+  message: { inbox_id: 'ibx-1', message_id: '<m1@agentmail.to>' },
+})
 const nowSec = Math.floor(Date.now() / 1000)
 
 function signSvix(id, ts, rawBody, keyBuf = svixRawKey) {
@@ -319,7 +319,10 @@ const agentmailResult = {
   ),
   parseWrongEventType: await withEnv(agentmailEnv, () =>
     capture(() =>
-      agentmail.parseWebhookPayload({}, { event_type: 'message.sent', message: { inbox_id: 'ibx-1', message_id: '<x@y>' } }),
+      agentmail.parseWebhookPayload(
+        {},
+        { event_type: 'message.sent', message: { inbox_id: 'ibx-1', message_id: '<x@y>' } },
+      ),
     ),
   ),
   parseInvalidJson: await withEnv(agentmailEnv, () =>
@@ -336,16 +339,18 @@ const agentmailResult = {
       ),
     ),
   ),
-  parseMissingApiKeyOnHydrate: await withEnv({ ...agentmailEnv, AGENTMAIL_API_KEY: undefined }, () =>
-    capture(() =>
-      agentmail.parseWebhookPayload(
-        {},
-        {
-          event_type: 'message.received',
-          message: { inbox_id: 'ibx-1', message_id: '<no-body@agentmail.to>' },
-        },
+  parseMissingApiKeyOnHydrate: await withEnv(
+    { ...agentmailEnv, AGENTMAIL_API_KEY: undefined },
+    () =>
+      capture(() =>
+        agentmail.parseWebhookPayload(
+          {},
+          {
+            event_type: 'message.received',
+            message: { inbox_id: 'ibx-1', message_id: '<no-body@agentmail.to>' },
+          },
+        ),
       ),
-    ),
   ),
   supportsReply: agentmail.supportsReply(),
   replyMemoized: await withEnv(agentmailEnv, () =>
@@ -405,7 +410,10 @@ const certUrl = 'https://sns.us-east-1.amazonaws.com/SimpleNotificationService-t
 const originalFetch = globalThis.fetch
 globalThis.fetch = async (url, init) => {
   if (String(url) === certUrl) {
-    return new Response(snsCertPem, { status: 200, headers: { 'content-type': 'application/x-pem-file' } })
+    return new Response(snsCertPem, {
+      status: 200,
+      headers: { 'content-type': 'application/x-pem-file' },
+    })
   }
   return originalFetch(url, init)
 }
@@ -426,7 +434,15 @@ const baseNotification = {
   MessageId: 'sns-msg-1',
   TopicArn: topicArn,
   Subject: 'Amazon SES Email Receipt Notification',
-  Message: JSON.stringify({ notificationType: 'Received', mail: { timestamp: '2026-04-01T10:00:00.000Z', source: 'sender@example.com', messageId: 'ses-id-1', destination: ['inbox@app.example'] } }),
+  Message: JSON.stringify({
+    notificationType: 'Received',
+    mail: {
+      timestamp: '2026-04-01T10:00:00.000Z',
+      source: 'sender@example.com',
+      messageId: 'ses-id-1',
+      destination: ['inbox@app.example'],
+    },
+  }),
   Timestamp: '2026-04-01T10:00:01.000Z',
 }
 
@@ -530,7 +546,9 @@ setTransport({
       ...msg,
       attachments: msg.attachments?.map((a) => ({
         filename: a.filename,
-        contentBase64: Buffer.isBuffer(a.content) ? a.content.toString('base64') : String(a.content),
+        contentBase64: Buffer.isBuffer(a.content)
+          ? a.content.toString('base64')
+          : String(a.content),
         contentType: a.contentType,
         cid: a.cid,
       })),
@@ -553,8 +571,12 @@ const certUrlTests = [
   'not-a-url',
 ]
 
-const parsedHeaderOnly = await capture(() => sesInbound.parseWebhookPayload({}, JSON.stringify(sesHeaderOnlyNotification)))
-const parsedMime = await capture(() => sesInbound.parseWebhookPayload({}, JSON.stringify(sesMimeNotification)))
+const parsedHeaderOnly = await capture(() =>
+  sesInbound.parseWebhookPayload({}, JSON.stringify(sesHeaderOnlyNotification)),
+)
+const parsedMime = await capture(() =>
+  sesInbound.parseWebhookPayload({}, JSON.stringify(sesMimeNotification)),
+)
 
 const sesResult = {
   certUrlChecks: certUrlTests.map((u) => [u, sesInbound.isAllowedSigningCertUrl(u)]),
@@ -573,22 +595,41 @@ const sesResult = {
     () => capture(() => sesInbound.verifySignature({}, JSON.stringify(signedV1))),
   ),
   verifyWrongTopic: await withEnv(
-    { AWS_SES_INBOUND_TOPIC_ARN: 'arn:aws:sns:us-east-1:999999999999:other', AWS_SES_INBOUND_ACCOUNT_ID: undefined },
+    {
+      AWS_SES_INBOUND_TOPIC_ARN: 'arn:aws:sns:us-east-1:999999999999:other',
+      AWS_SES_INBOUND_ACCOUNT_ID: undefined,
+    },
     () => capture(() => sesInbound.verifySignature({}, JSON.stringify(signedV2))),
   ),
   verifyTampered: await withEnv(
     { AWS_SES_INBOUND_TOPIC_ARN: topicArn, AWS_SES_INBOUND_ACCOUNT_ID: undefined },
-    () => capture(() => sesInbound.verifySignature({}, JSON.stringify({ ...signedV2, Message: 'tampered' }))),
+    () =>
+      capture(() =>
+        sesInbound.verifySignature({}, JSON.stringify({ ...signedV2, Message: 'tampered' })),
+      ),
   ),
   verifyBadCertUrl: await withEnv(
     { AWS_SES_INBOUND_TOPIC_ARN: topicArn, AWS_SES_INBOUND_ACCOUNT_ID: undefined },
-    () => capture(() => sesInbound.verifySignature({}, JSON.stringify({ ...signedV2, SigningCertURL: 'https://attacker.s3.us-east-1.amazonaws.com/x.pem' }))),
+    () =>
+      capture(() =>
+        sesInbound.verifySignature(
+          {},
+          JSON.stringify({
+            ...signedV2,
+            SigningCertURL: 'https://attacker.s3.us-east-1.amazonaws.com/x.pem',
+          }),
+        ),
+      ),
   ),
-  parseSubscriptionConfirm: await capture(() => sesInbound.parseWebhookPayload({}, JSON.stringify(subConfirmation))),
+  parseSubscriptionConfirm: await capture(() =>
+    sesInbound.parseWebhookPayload({}, JSON.stringify(subConfirmation)),
+  ),
   parseHeaderOnly: parsedHeaderOnly,
   parseMime: parsedMime,
   parseInvalidJson: await capture(() => sesInbound.parseWebhookPayload({}, 'bad{')),
-  parseNotSns: await capture(() => sesInbound.parseWebhookPayload({}, JSON.stringify({ hello: 'world' }))),
+  parseNotSns: await capture(() =>
+    sesInbound.parseWebhookPayload({}, JSON.stringify({ hello: 'world' })),
+  ),
   supportsReply: sesInbound.supportsReply(),
   replySuccess: await capture(() =>
     sesInbound.replyTo(parsedHeaderOnly.value, {
@@ -616,4 +657,12 @@ const sesResult = {
 }
 
 globalThis.fetch = originalFetch
-console.log(JSON.stringify({ resend: resendResult, agentmail: agentmailResult, ses: sesResult, nowSec, fixedNowSec }))
+console.log(
+  JSON.stringify({
+    resend: resendResult,
+    agentmail: agentmailResult,
+    ses: sesResult,
+    nowSec,
+    fixedNowSec,
+  }),
+)

@@ -62,7 +62,17 @@ function createMemoryStore() {
         list = [...list].sort((a, b) => {
           const av = String(a[field] ?? '')
           const bv = String(b[field] ?? '')
-          return direction === 'desc' ? (bv > av ? 1 : bv < av ? -1 : 0) : (av > bv ? 1 : av < bv ? -1 : 0)
+          return direction === 'desc'
+            ? bv > av
+              ? 1
+              : bv < av
+                ? -1
+                : 0
+            : av > bv
+              ? 1
+              : av < bv
+                ? -1
+                : 0
         })
       }
       const offset = options.offset ?? 0
@@ -142,7 +152,10 @@ setStore(createMemoryStore())
 if (kind === 'reputation') {
   const levels = [-50, 0, 99, 100, 500, 1000, 5000, 9999].map((s) => reputation.computeLevel(s))
   const empty = await reputation.getScore('u1')
-  const s1 = await reputation.recordEvent('u1', 'post', 120, { sourceId: 'p1', metadata: { topic: 'ai' } })
+  const s1 = await reputation.recordEvent('u1', 'post', 120, {
+    sourceId: 'p1',
+    metadata: { topic: 'ai' },
+  })
   const s2 = await reputation.recordEvent('u1', 'vote', 400, { sourceId: 'v1' })
   const events = await reputation.getEvents('u1', 10)
   const b1 = await reputation.awardBadge('u1', 'first-post')
@@ -213,11 +226,26 @@ if (kind === 'reputation') {
 
   console.log(
     JSON.stringify({
-      r1: { cur: r1.state.current_streak, longest: r1.state.longest_streak, reset: r1.reset, freeze: r1.freezeConsumed },
+      r1: {
+        cur: r1.state.current_streak,
+        longest: r1.state.longest_streak,
+        reset: r1.reset,
+        freeze: r1.freezeConsumed,
+      },
       rSame: { cur: rSame.state.current_streak, longest: rSame.state.longest_streak },
       rNext: { cur: rNext.state.current_streak, longest: rNext.state.longest_streak },
-      rFreezeGap: { cur: rFreezeGap.state.current_streak, longest: rFreezeGap.state.longest_streak, freeze: rFreezeGap.freezeConsumed, used: rFreezeGap.state.freezes_used },
-      rReset: { cur: rReset.state.current_streak, longest: rReset.state.longest_streak, reset: rReset.reset, used: rReset.state.freezes_used },
+      rFreezeGap: {
+        cur: rFreezeGap.state.current_streak,
+        longest: rFreezeGap.state.longest_streak,
+        freeze: rFreezeGap.freezeConsumed,
+        used: rFreezeGap.state.freezes_used,
+      },
+      rReset: {
+        cur: rReset.state.current_streak,
+        longest: rReset.state.longest_streak,
+        reset: rReset.reset,
+        used: rReset.state.freezes_used,
+      },
       manualFreeze1: { ok: manualFreeze1.freezeConsumed, used: manualFreeze1.state.freezes_used },
       manualFreeze2: { ok: manualFreeze2.freezeConsumed, used: manualFreeze2.state.freezes_used },
       staleBefore,

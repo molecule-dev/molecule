@@ -9,7 +9,10 @@ function startServer(handler) {
   return new Promise((resolve) => {
     const server = http.createServer(async (req, res) => {
       const result = await handler(req)
-      res.writeHead(result.status ?? 200, { 'Content-Type': 'application/json', ...(result.headers ?? {}) })
+      res.writeHead(result.status ?? 200, {
+        'Content-Type': 'application/json',
+        ...(result.headers ?? {}),
+      })
       res.end(result.body ?? '')
     })
     server.listen(0, '127.0.0.1', () => {
@@ -38,7 +41,9 @@ async function capture(fn) {
       role: err?.role ?? null,
       failed: err?.failed ?? null,
       rolledBack: err?.rolledBack ?? null,
-      rollbackFailureCount: Array.isArray(err?.rollbackFailures) ? err.rollbackFailures.length : null,
+      rollbackFailureCount: Array.isArray(err?.rollbackFailures)
+        ? err.rollbackFailures.length
+        : null,
       outcomeStatus: err?.outcome?.status ?? null,
     }
   }
@@ -50,7 +55,10 @@ if (input.mode === 'rollout-default') {
   const policies = {
     defaults: mod.resolveRolloutPolicy(undefined, 3),
     maxUnavail: mod.resolveRolloutPolicy({ maxUnavailable: 1, soakMs: 3000 }, 4),
-    explicit: mod.resolveRolloutPolicy({ replicas: 2, minHealthy: 2, drainMs: 5000, rollback: 'none', resume: false }, 3),
+    explicit: mod.resolveRolloutPolicy(
+      { replicas: 2, minHealthy: 2, drainMs: 5000, rollback: 'none', resume: false },
+      3,
+    ),
   }
 
   const descriptions = {
@@ -66,27 +74,50 @@ if (input.mode === 'rollout-default') {
   const gtsHappy = await mod.runGrowThenShrink({
     current: [{ id: 'old-1' }, { id: 'old-2' }],
     primaryServing: true,
-    policy: { replicas: 3, minHealthy: 2, soakMs: 2000, soakProbeMs: 1000, soakGraceMs: 10000, drainMs: 500 },
+    policy: {
+      replicas: 3,
+      minHealthy: 2,
+      soakMs: 2000,
+      soakProbeMs: 1000,
+      soakGraceMs: 10000,
+      drainMs: 500,
+    },
     now: () => clock,
-    sleep: async (ms) => { clock += ms },
-    log: (line) => { events.push(`log:${line}`) },
+    sleep: async (ms) => {
+      clock += ms
+    },
+    log: (line) => {
+      events.push(`log:${line}`)
+    },
     provider: {
       name: 'fake',
-      async create(i) { events.push(`create:${i}`); return { id: `new-${i + 1}` } },
-      async waitReady(inst) { events.push(`ready:${inst.id}`); return true },
-      async join(inst) { events.push(`join:${inst.id}`) },
+      async create(i) {
+        events.push(`create:${i}`)
+        return { id: `new-${i + 1}` }
+      },
+      async waitReady(inst) {
+        events.push(`ready:${inst.id}`)
+        return true
+      },
+      async join(inst) {
+        events.push(`join:${inst.id}`)
+      },
       async isServing(inst) {
         probeCalls++
         // Flap once on first instance to verify soak restart
         if (inst.id === 'new-1' && probeCalls === 2) return false
         return true
       },
-      async leave(inst) { events.push(`leave:${inst.id}`) },
+      async leave(inst) {
+        events.push(`leave:${inst.id}`)
+      },
       async drain(inst, ms) {
         events.push(`drain:${inst.id}:${ms}`)
         if (inst.id === 'old-1') throw new Error('drain timeout')
       },
-      async destroy(inst) { events.push(`destroy:${inst.id}`) },
+      async destroy(inst) {
+        events.push(`destroy:${inst.id}`)
+      },
     },
   })
 
@@ -96,10 +127,18 @@ if (input.mode === 'rollout-default') {
     policy: { replicas: 2, resume: true },
     provider: {
       name: 'fake',
-      async list() { return [{ id: 'cur-1' }, { id: 'cur-2' }] },
-      async isServing() { return true },
-      async create() { throw new Error('should not create') },
-      async waitReady() { return true },
+      async list() {
+        return [{ id: 'cur-1' }, { id: 'cur-2' }]
+      },
+      async isServing() {
+        return true
+      },
+      async create() {
+        throw new Error('should not create')
+      },
+      async waitReady() {
+        return true
+      },
       async join() {},
       async leave() {},
       async drain() {},
@@ -109,35 +148,55 @@ if (input.mode === 'rollout-default') {
 
   // Grow-then-shrink abort + reverse rollback (including possiblyJoined leave)
   const abortEvents = []
-  const gtsAbort = await capture(() => mod.runGrowThenShrink({
-    current: [{ id: 'old-1' }],
-    policy: { replicas: 3 },
-    provider: {
-      name: 'fake',
-      async create(i) { abortEvents.push(`create:${i}`); return { id: `new-${i + 1}` } },
-      async waitReady(inst) { abortEvents.push(`ready:${inst.id}`); return inst.id === 'new-1' },
-      async join(inst) { abortEvents.push(`join:${inst.id}`) },
-      async leave(inst) { abortEvents.push(`leave:${inst.id}`) },
-      async drain() {},
-      async destroy(inst) { abortEvents.push(`destroy:${inst.id}`) },
-    },
-  }))
+  const gtsAbort = await capture(() =>
+    mod.runGrowThenShrink({
+      current: [{ id: 'old-1' }],
+      policy: { replicas: 3 },
+      provider: {
+        name: 'fake',
+        async create(i) {
+          abortEvents.push(`create:${i}`)
+          return { id: `new-${i + 1}` }
+        },
+        async waitReady(inst) {
+          abortEvents.push(`ready:${inst.id}`)
+          return inst.id === 'new-1'
+        },
+        async join(inst) {
+          abortEvents.push(`join:${inst.id}`)
+        },
+        async leave(inst) {
+          abortEvents.push(`leave:${inst.id}`)
+        },
+        async drain() {},
+        async destroy(inst) {
+          abortEvents.push(`destroy:${inst.id}`)
+        },
+      },
+    }),
+  )
 
   // Grow-then-shrink capacity floor refusal
-  const gtsCapRefusal = await capture(() => mod.runGrowThenShrink({
-    current: [{ id: 'old-1' }],
-    primaryServing: false,
-    policy: { replicas: 2, minHealthy: 2 },
-    provider: {
-      name: 'fake',
-      async create(i) { return { id: `c-${i}` } },
-      async waitReady() { return true },
-      async join() {},
-      async leave() {},
-      async drain() {},
-      async destroy() {},
-    },
-  }))
+  const gtsCapRefusal = await capture(() =>
+    mod.runGrowThenShrink({
+      current: [{ id: 'old-1' }],
+      primaryServing: false,
+      policy: { replicas: 2, minHealthy: 2 },
+      provider: {
+        name: 'fake',
+        async create(i) {
+          return { id: `c-${i}` }
+        },
+        async waitReady() {
+          return true
+        },
+        async join() {},
+        async leave() {},
+        async drain() {},
+        async destroy() {},
+      },
+    }),
+  )
 
   // In-place happy path + failure reverse rollback + capacity refusal
   const ipApplied = await mod.runInPlace({
@@ -148,60 +207,72 @@ if (input.mode === 'rollout-default') {
   })
 
   const ipRollbackOrder = []
-  const ipAbort = await capture(() => mod.runInPlace({
-    machines: [{ id: 'm1' }, { id: 'm2' }],
-    probeServing: async () => true,
-    apply: async (m) => { if (m.id === 'm2') throw new Error('boom') },
-    rollback: async (m) => { ipRollbackOrder.push(m.id) },
-  }))
+  const ipAbort = await capture(() =>
+    mod.runInPlace({
+      machines: [{ id: 'm1' }, { id: 'm2' }],
+      probeServing: async () => true,
+      apply: async (m) => {
+        if (m.id === 'm2') throw new Error('boom')
+      },
+      rollback: async (m) => {
+        ipRollbackOrder.push(m.id)
+      },
+    }),
+  )
 
-  const ipCapRefusal = await capture(() => mod.runInPlace({
-    machines: [{ id: 'm1' }, { id: 'm2' }],
-    probeServing: async () => false,
-    apply: async () => {},
-    rollback: async () => {},
-  }))
+  const ipCapRefusal = await capture(() =>
+    mod.runInPlace({
+      machines: [{ id: 'm1' }, { id: 'm2' }],
+      probeServing: async () => false,
+      apply: async () => {},
+      rollback: async () => {},
+    }),
+  )
 
   const ipMissing = await capture(() => mod.runInPlace({ machines: [] }))
-  const ipDup = await capture(() => mod.runInPlace({
-    machines: [{ id: 'm1' }, { id: 'm1' }],
-    probeServing: async () => true,
-    apply: async () => {},
-    rollback: async () => {},
-  }))
+  const ipDup = await capture(() =>
+    mod.runInPlace({
+      machines: [{ id: 'm1' }, { id: 'm1' }],
+      probeServing: async () => true,
+      apply: async () => {},
+      rollback: async () => {},
+    }),
+  )
 
-  console.log(JSON.stringify({
-    constants: {
-      drain: mod.DEFAULT_ROLLOUT_DRAIN_MS,
-      readiness: mod.DEFAULT_ROLLOUT_READINESS_TIMEOUT_MS,
-      soakProbe: mod.DEFAULT_SOAK_PROBE_MS,
-      minHealthy: mod.DEFAULT_MIN_HEALTHY,
-      providerName: mod.provider.name,
-    },
-    policies,
-    descriptions,
-    gtsHappy: {
-      status: gtsHappy.status,
-      created: gtsHappy.created.map((x) => x.id),
-      upstreams: gtsHappy.upstreams.map((x) => x.id),
-      retired: gtsHappy.retired.map((x) => x.id),
-      failureSteps: gtsHappy.failures.map((f) => `${f.instance.id}:${f.step}:${f.error.message}`),
-      events,
-    },
-    gtsResume: {
-      status: gtsResume.status,
-      upstreams: gtsResume.upstreams.map((x) => x.id),
-    },
-    gtsAbort,
-    abortEvents,
-    gtsCapRefusal,
-    ipApplied: { applied: ipApplied.applied, ids: ipApplied.instances.map((x) => x.id) },
-    ipAbort,
-    ipRollbackOrder,
-    ipCapRefusal,
-    ipMissing,
-    ipDup,
-  }))
+  console.log(
+    JSON.stringify({
+      constants: {
+        drain: mod.DEFAULT_ROLLOUT_DRAIN_MS,
+        readiness: mod.DEFAULT_ROLLOUT_READINESS_TIMEOUT_MS,
+        soakProbe: mod.DEFAULT_SOAK_PROBE_MS,
+        minHealthy: mod.DEFAULT_MIN_HEALTHY,
+        providerName: mod.provider.name,
+      },
+      policies,
+      descriptions,
+      gtsHappy: {
+        status: gtsHappy.status,
+        created: gtsHappy.created.map((x) => x.id),
+        upstreams: gtsHappy.upstreams.map((x) => x.id),
+        retired: gtsHappy.retired.map((x) => x.id),
+        failureSteps: gtsHappy.failures.map((f) => `${f.instance.id}:${f.step}:${f.error.message}`),
+        events,
+      },
+      gtsResume: {
+        status: gtsResume.status,
+        upstreams: gtsResume.upstreams.map((x) => x.id),
+      },
+      gtsAbort,
+      abortEvents,
+      gtsCapRefusal,
+      ipApplied: { applied: ipApplied.applied, ids: ipApplied.instances.map((x) => x.id) },
+      ipAbort,
+      ipRollbackOrder,
+      ipCapRefusal,
+      ipMissing,
+      ipDup,
+    }),
+  )
 } else if (input.mode === 'rollout-fly') {
   const mod = await import('@molecule/api-deploy-rollout-fly')
 
@@ -233,14 +304,32 @@ if (input.mode === 'rollout-default') {
   ])
 
   const parsed = mod.parseFlyMachineList(rawList)
-  const digestList = mod.parseFlyMachineList(JSON.stringify([
-    { id: '0123456789abcd', state: 'started', instance_id: 'v1', image_ref: { registry: 'r.io', repository: 'a', digest: 'sha256:abc' } },
-  ]))
+  const digestList = mod.parseFlyMachineList(
+    JSON.stringify([
+      {
+        id: '0123456789abcd',
+        state: 'started',
+        instance_id: 'v1',
+        image_ref: { registry: 'r.io', repository: 'a', digest: 'sha256:abc' },
+      },
+    ]),
+  )
   const homoOk = mod.assertHomogeneousFlyMachines(parsed, { appName: 'demo-app' })
-  const homoEmpty = await capture(() => mod.assertHomogeneousFlyMachines([], { appName: 'demo-app' }))
-  const homoStopped = await capture(() => mod.assertHomogeneousFlyMachines([{ ...parsed[0], state: 'stopped' }], { appName: 'demo-app' }))
-  const homoMixed = await capture(() => mod.assertHomogeneousFlyMachines([parsed[0], { ...parsed[1], imageRef: 'registry.fly.io/app:v2' }], { appName: 'demo-app' }))
-  const homoBadId = await capture(() => mod.assertHomogeneousFlyMachines([{ ...parsed[0], id: 'bad-id' }], { appName: 'demo-app' }))
+  const homoEmpty = await capture(() =>
+    mod.assertHomogeneousFlyMachines([], { appName: 'demo-app' }),
+  )
+  const homoStopped = await capture(() =>
+    mod.assertHomogeneousFlyMachines([{ ...parsed[0], state: 'stopped' }], { appName: 'demo-app' }),
+  )
+  const homoMixed = await capture(() =>
+    mod.assertHomogeneousFlyMachines(
+      [parsed[0], { ...parsed[1], imageRef: 'registry.fly.io/app:v2' }],
+      { appName: 'demo-app' },
+    ),
+  )
+  const homoBadId = await capture(() =>
+    mod.assertHomogeneousFlyMachines([{ ...parsed[0], id: 'bad-id' }], { appName: 'demo-app' }),
+  )
   const badJson = await capture(() => mod.parseFlyMachineList('{not-json'))
   const notArray = await capture(() => mod.parseFlyMachineList('{}'))
 
@@ -251,24 +340,51 @@ if (input.mode === 'rollout-default') {
     if (args[1] === 'list') {
       pollTurn++
       if (pollTurn === 1) {
-        return { status: 0, stdout: JSON.stringify([{ id: '0123456789abcd', state: 'stopped', instance_id: 'v1', config: { image: 'img:1' } }]) }
+        return {
+          status: 0,
+          stdout: JSON.stringify([
+            {
+              id: '0123456789abcd',
+              state: 'stopped',
+              instance_id: 'v1',
+              config: { image: 'img:1' },
+            },
+          ]),
+        }
       }
-      return { status: 0, stdout: JSON.stringify([{ id: '0123456789abcd', state: 'started', instance_id: 'v1', config: { image: 'img:1' } }]) }
+      return {
+        status: 0,
+        stdout: JSON.stringify([
+          { id: '0123456789abcd', state: 'started', instance_id: 'v1', config: { image: 'img:1' } },
+        ]),
+      }
     }
     return { status: 0, stdout: '' }
   }
 
-  const restarted = await mod.restartFlyMachine({ app: 'my-app', run: runner, restartBudgetMs: 5000, pollMs: 1 }, '0123456789abcd')
+  const restarted = await mod.restartFlyMachine(
+    { app: 'my-app', run: runner, restartBudgetMs: 5000, pollMs: 1 },
+    '0123456789abcd',
+  )
 
   const badAppErr = await capture(() => mod.listFlyMachines({ app: 'Bad App!', run: runner }))
-  const inPlaceProv = mod.createFlyInPlaceProvider({ app: 'my-app', run: runner, isServing: async () => true })
+  const inPlaceProv = mod.createFlyInPlaceProvider({
+    app: 'my-app',
+    run: runner,
+    isServing: async () => true,
+  })
   const noRestoreErr = await capture(() => inPlaceProv.restore(parsed[0]))
 
   const gtsCmds = []
   const gtsRunner = async (args) => {
     gtsCmds.push(args)
     if (args[1] === 'list') {
-      return { status: 0, stdout: JSON.stringify([{ id: '0123456789abcd', state: 'stopped', instance_id: 'v1', config: { image: 'img:1' } }]) }
+      return {
+        status: 0,
+        stdout: JSON.stringify([
+          { id: '0123456789abcd', state: 'stopped', instance_id: 'v1', config: { image: 'img:1' } },
+        ]),
+      }
     }
     return { status: 0, stdout: '' }
   }
@@ -283,26 +399,28 @@ if (input.mode === 'rollout-default') {
   await gtsProv.drain(createdMachine, 2000)
   await gtsProv.destroy(createdMachine)
 
-  console.log(JSON.stringify({
-    durations,
-    parsed,
-    digestImageRef: digestList[0].imageRef,
-    homoOk,
-    homoEmpty,
-    homoStopped,
-    homoMixed,
-    homoBadId,
-    badJson,
-    notArray,
-    restarted,
-    cmds,
-    badAppErr,
-    inPlaceName: inPlaceProv.name,
-    noRestoreErr,
-    gtsName: gtsProv.name,
-    readyOk,
-    gtsCmds,
-  }))
+  console.log(
+    JSON.stringify({
+      durations,
+      parsed,
+      digestImageRef: digestList[0].imageRef,
+      homoOk,
+      homoEmpty,
+      homoStopped,
+      homoMixed,
+      homoBadId,
+      badJson,
+      notArray,
+      restarted,
+      cmds,
+      badAppErr,
+      inPlaceName: inPlaceProv.name,
+      noRestoreErr,
+      gtsName: gtsProv.name,
+      readyOk,
+      gtsCmds,
+    }),
+  )
 } else if (input.mode === 'rollout-sandbox') {
   const mod = await import('@molecule/api-deploy-rollout-sandbox')
 
@@ -311,7 +429,8 @@ if (input.mode === 'rollout-default') {
 
   let mode = 'ready200'
   const srv = await startServer((req) => {
-    if (mode === 'ready200' && req.url === '/health/ready') return { status: 200, body: '{"ok":true}' }
+    if (mode === 'ready200' && req.url === '/health/ready')
+      return { status: 200, body: '{"ok":true}' }
     if (mode === 'fallback404') {
       if (req.url === '/health/ready') return { status: 404, body: '' }
       if (req.url === '/health') return { status: 200, body: '{"ok":true}' }
@@ -322,12 +441,28 @@ if (input.mode === 'rollout-default') {
 
   try {
     mode = 'ready200'
-    const probeReady = await mod.probeSandboxReadiness({ id: 'sb1', upstreamUrl: srv.url, sandbox: null })
+    const probeReady = await mod.probeSandboxReadiness({
+      id: 'sb1',
+      upstreamUrl: srv.url,
+      sandbox: null,
+    })
     mode = 'fallback404'
-    const probeFallback = await mod.probeSandboxReadiness({ id: 'sb1', upstreamUrl: srv.url, sandbox: null })
+    const probeFallback = await mod.probeSandboxReadiness({
+      id: 'sb1',
+      upstreamUrl: srv.url,
+      sandbox: null,
+    })
     mode = 'notReady503'
-    const probe503 = await mod.probeSandboxReadiness({ id: 'sb1', upstreamUrl: srv.url, sandbox: null })
-    const probeEmpty = await mod.probeSandboxReadiness({ id: 'sb1', upstreamUrl: undefined, sandbox: null })
+    const probe503 = await mod.probeSandboxReadiness({
+      id: 'sb1',
+      upstreamUrl: srv.url,
+      sandbox: null,
+    })
+    const probeEmpty = await mod.probeSandboxReadiness({
+      id: 'sb1',
+      upstreamUrl: undefined,
+      sandbox: null,
+    })
 
     const execCalls = []
     const destroyed = []
@@ -342,7 +477,9 @@ if (input.mode === 'rollout-default') {
     const instProv = mod.createSandboxInstanceProvider({
       provider: {
         name: 'docker',
-        async destroy(id) { destroyed.push(id) },
+        async destroy(id) {
+          destroyed.push(id)
+        },
       },
       launch: async () => ({ sandbox: fakeSandbox, upstreamUrl: srv.url }),
       readinessPollMs: 5,
@@ -356,20 +493,22 @@ if (input.mode === 'rollout-default') {
     const drainErr = await capture(() => instProv.drain(created, 1500))
     await instProv.destroy(created)
 
-    console.log(JSON.stringify({
-      constants: {
-        timeout: mod.DEFAULT_SANDBOX_READINESS_TIMEOUT_MS,
-        poll: mod.DEFAULT_SANDBOX_READINESS_POLL_MS,
-      },
-      sigterm500,
-      sigterm2500,
-      probes: { probeReady, probeFallback, probe503, probeEmpty },
-      providerName: instProv.name,
-      waited,
-      execCalls,
-      drainErr,
-      destroyed,
-    }))
+    console.log(
+      JSON.stringify({
+        constants: {
+          timeout: mod.DEFAULT_SANDBOX_READINESS_TIMEOUT_MS,
+          poll: mod.DEFAULT_SANDBOX_READINESS_POLL_MS,
+        },
+        sigterm500,
+        sigterm2500,
+        probes: { probeReady, probeFallback, probe503, probeEmpty },
+        providerName: instProv.name,
+        waited,
+        execCalls,
+        drainErr,
+        destroyed,
+      }),
+    )
   } finally {
     await srv.close()
   }
@@ -395,8 +534,12 @@ if (input.mode === 'rollout-default') {
     emptySeg: mod.invalidSitePath('/a//b'),
   }
 
-  const missingBucket = await capture(() => mod.createS3DeployTarget({ bucket: '', publicBaseUrl: 'https://cdn.example.com' }))
-  const missingUrl = await capture(() => mod.createS3DeployTarget({ bucket: 'b', publicBaseUrl: '' }))
+  const missingBucket = await capture(() =>
+    mod.createS3DeployTarget({ bucket: '', publicBaseUrl: 'https://cdn.example.com' }),
+  )
+  const missingUrl = await capture(() =>
+    mod.createS3DeployTarget({ bucket: 'b', publicBaseUrl: '' }),
+  )
 
   const store = new Map()
   const puts = []
@@ -414,11 +557,22 @@ if (input.mode === 'rollout-default') {
       if (name === 'PutObjectCommand') {
         if (failOnKey && inp.Key === failOnKey) throw new Error('disk full')
         if (inp.IfNoneMatch === '*' && store.has(inp.Key)) {
-          throw Object.assign(new Error('Precondition Failed'), { $metadata: { httpStatusCode: 412 } })
+          throw Object.assign(new Error('Precondition Failed'), {
+            $metadata: { httpStatusCode: 412 },
+          })
         }
         const buf = Buffer.isBuffer(inp.Body) ? inp.Body : Buffer.from(inp.Body)
-        store.set(inp.Key, { body: buf, contentType: inp.ContentType, cacheControl: inp.CacheControl })
-        puts.push({ key: inp.Key, contentType: inp.ContentType, cacheControl: inp.CacheControl, ifNoneMatch: inp.IfNoneMatch })
+        store.set(inp.Key, {
+          body: buf,
+          contentType: inp.ContentType,
+          cacheControl: inp.CacheControl,
+        })
+        puts.push({
+          key: inp.Key,
+          contentType: inp.ContentType,
+          cacheControl: inp.CacheControl,
+          ifNoneMatch: inp.IfNoneMatch,
+        })
         return {}
       }
       if (name === 'ListObjectsV2Command') {
@@ -450,34 +604,46 @@ if (input.mode === 'rollout-default') {
       { path: '/assets/app.js', body: Buffer.from('console.log(1)') },
     ],
     routing: { basePath: '/docs/', unmatchedPaths: 'spa-index' },
-    onPhase: (p) => { phases.push(p) },
-    log: (l) => { logs.push(l) },
+    onPhase: (p) => {
+      phases.push(p)
+    },
+    log: (l) => {
+      logs.push(l)
+    },
   })
 
-  const manifestRaw = JSON.parse(store.get('my-sites/site_1/rel_1/manifest.json').body.toString('utf8'))
+  const manifestRaw = JSON.parse(
+    store.get('my-sites/site_1/rel_1/manifest.json').body.toString('utf8'),
+  )
   delete manifestRaw.publishedAt
 
-  const dupReleaseErr = await capture(() => target.deploy({
-    siteId: 'site_1',
-    releaseId: 'rel_1',
-    files: [{ path: '/index.html', body: Buffer.from('x') }],
-    routing: { basePath: null, unmatchedPaths: '404' },
-  }))
+  const dupReleaseErr = await capture(() =>
+    target.deploy({
+      siteId: 'site_1',
+      releaseId: 'rel_1',
+      files: [{ path: '/index.html', body: Buffer.from('x') }],
+      routing: { basePath: null, unmatchedPaths: '404' },
+    }),
+  )
 
-  const noIndexErr = await capture(() => target.deploy({
-    siteId: 'site_1',
-    releaseId: 'rel_2',
-    files: [{ path: '/app.js', body: Buffer.from('x') }],
-    routing: { basePath: null, unmatchedPaths: '404' },
-  }))
+  const noIndexErr = await capture(() =>
+    target.deploy({
+      siteId: 'site_1',
+      releaseId: 'rel_2',
+      files: [{ path: '/app.js', body: Buffer.from('x') }],
+      routing: { basePath: null, unmatchedPaths: '404' },
+    }),
+  )
 
   failOnKey = 'my-sites/site_1/rel_fail/manifest.json'
-  const abandonErr = await capture(() => target.deploy({
-    siteId: 'site_1',
-    releaseId: 'rel_fail',
-    files: [{ path: '/index.html', body: Buffer.from('hi') }],
-    routing: { basePath: null, unmatchedPaths: '404' },
-  }))
+  const abandonErr = await capture(() =>
+    target.deploy({
+      siteId: 'site_1',
+      releaseId: 'rel_fail',
+      files: [{ path: '/index.html', body: Buffer.from('hi') }],
+      routing: { basePath: null, unmatchedPaths: '404' },
+    }),
+  )
   failOnKey = null
   const remainingAfterAbandon = [...store.keys()].sort()
 
@@ -490,22 +656,24 @@ if (input.mode === 'rollout-default') {
   await target.remove('site_1', { keepReleaseIds: ['rel_2'] })
   const remainingAfterRemove = [...store.keys()].sort()
 
-  console.log(JSON.stringify({
-    contentTypes,
-    pathChecks,
-    missingBucket,
-    missingUrl,
-    release,
-    phases,
-    logs,
-    puts: puts.slice(0, 3).sort((a, b) => a.key.localeCompare(b.key)),
-    manifestRaw,
-    dupReleaseErr,
-    noIndexErr,
-    abandonErr,
-    remainingAfterAbandon,
-    remainingAfterRemove,
-  }))
+  console.log(
+    JSON.stringify({
+      contentTypes,
+      pathChecks,
+      missingBucket,
+      missingUrl,
+      release,
+      phases,
+      logs,
+      puts: puts.slice(0, 3).sort((a, b) => a.key.localeCompare(b.key)),
+      manifestRaw,
+      dupReleaseErr,
+      noIndexErr,
+      abandonErr,
+      remainingAfterAbandon,
+      remainingAfterRemove,
+    }),
+  )
 } else if (input.mode === 'staging-docker-compose') {
   const mod = await import('@molecule/api-staging-docker-compose')
 
@@ -527,7 +695,10 @@ if (input.mode === 'rollout-default') {
     runtimePackages: ['libvips'],
     port: 8080,
   })
-  const appDocker = mod.generateAppDockerfile({ VITE_API_URL: 'http://localhost:4010/api', VITE_APP_NAME: 'Demo' })
+  const appDocker = mod.generateAppDockerfile({
+    VITE_API_URL: 'http://localhost:4010/api',
+    VITE_APP_NAME: 'Demo',
+  })
   const nginx = mod.generateNginxConf()
   const composeYaml = mod.generateComposeFile(env, { apiPort: 4010, appPort: 5180, dbPort: 5440 })
 
@@ -547,19 +718,38 @@ if (input.mode === 'rollout-default') {
   }
 
   const containerChecks = {
-    healthy: [mod.isContainerHealthy({ Service: 'api', State: 'running', Health: 'healthy' }), mod.containerStatus({ Service: 'api', State: 'running', Health: 'healthy' })],
-    unhealthy: [mod.isContainerHealthy({ Service: 'api', State: 'running', Health: 'unhealthy' }), mod.containerStatus({ Service: 'api', State: 'running', Health: 'unhealthy' })],
-    noHealthRunning: [mod.isContainerHealthy({ Service: 'api', State: 'running', Health: '' }), mod.containerStatus({ Service: 'api', State: 'running', Health: '' })],
+    healthy: [
+      mod.isContainerHealthy({ Service: 'api', State: 'running', Health: 'healthy' }),
+      mod.containerStatus({ Service: 'api', State: 'running', Health: 'healthy' }),
+    ],
+    unhealthy: [
+      mod.isContainerHealthy({ Service: 'api', State: 'running', Health: 'unhealthy' }),
+      mod.containerStatus({ Service: 'api', State: 'running', Health: 'unhealthy' }),
+    ],
+    noHealthRunning: [
+      mod.isContainerHealthy({ Service: 'api', State: 'running', Health: '' }),
+      mod.containerStatus({ Service: 'api', State: 'running', Health: '' }),
+    ],
     missing: [mod.isContainerHealthy(undefined), mod.containerStatus(undefined)],
   }
 
-  const badImg = await capture(() => mod.generateApiDeploymentArtifacts({ nodeImage: 'node:22; rm -rf /' }))
+  const badImg = await capture(() =>
+    mod.generateApiDeploymentArtifacts({ nodeImage: 'node:22; rm -rf /' }),
+  )
   const badPort = await capture(() => mod.generateApiDeploymentArtifacts({ port: 70000 }))
-  const badPath = await capture(() => mod.generateApiDeploymentArtifacts({ runtimePaths: ['../etc'] }))
+  const badPath = await capture(() =>
+    mod.generateApiDeploymentArtifacts({ runtimePaths: ['../etc'] }),
+  )
   const dotPath = await capture(() => mod.generateApiDeploymentArtifacts({ runtimePaths: ['.'] }))
-  const badPkg = await capture(() => mod.generateApiDeploymentArtifacts({ buildPackages: ['Bad_Pkg!'] }))
-  const followErr = await capture(() => mod.provider.logs(env, { projectPath: '/tmp' }, { follow: true }))
-  const badSlugErr = await capture(() => mod.provider.up({ ...env, slug: 'bad/slug' }, { projectPath: '/tmp' }))
+  const badPkg = await capture(() =>
+    mod.generateApiDeploymentArtifacts({ buildPackages: ['Bad_Pkg!'] }),
+  )
+  const followErr = await capture(() =>
+    mod.provider.logs(env, { projectPath: '/tmp' }, { follow: true }),
+  )
+  const badSlugErr = await capture(() =>
+    mod.provider.up({ ...env, slug: 'bad/slug' }, { projectPath: '/tmp' }),
+  )
 
   // Real list() on temp staging dir
   const dir = mkdtempSync(join(tmpdir(), 'mol-stage-ref-'))
@@ -567,24 +757,31 @@ if (input.mode === 'rollout-default') {
   try {
     mkdirSync(join(dir, '.molecule/staging'), { recursive: true })
     writeFileSync(join(dir, '.molecule/staging/docker-compose.staging-feat-login.yml'), composeYaml)
-    writeFileSync(join(dir, '.molecule/staging/docker-compose.staging-raw-only.yml'), 'services:\n  api: {}\n')
-    listed = (await mod.provider.list({ projectPath: dir })).sort((a, b) => a.slug.localeCompare(b.slug))
+    writeFileSync(
+      join(dir, '.molecule/staging/docker-compose.staging-raw-only.yml'),
+      'services:\n  api: {}\n',
+    )
+    listed = (await mod.provider.list({ projectPath: dir })).sort((a, b) =>
+      a.slug.localeCompare(b.slug),
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 
-  console.log(JSON.stringify({
-    nodeImage: mod.NODE_DEPLOYMENT_IMAGE,
-    providerName: mod.provider.name,
-    artifactsDefault,
-    artifactsCustom,
-    appDocker,
-    nginx,
-    composeYaml,
-    versions,
-    ports,
-    containerChecks,
-    errors: { badImg, badPort, badPath, dotPath, badPkg, followErr, badSlugErr },
-    listed,
-  }))
+  console.log(
+    JSON.stringify({
+      nodeImage: mod.NODE_DEPLOYMENT_IMAGE,
+      providerName: mod.provider.name,
+      artifactsDefault,
+      artifactsCustom,
+      appDocker,
+      nginx,
+      composeYaml,
+      versions,
+      ports,
+      containerChecks,
+      errors: { badImg, badPort, badPath, dotPath, badPkg, followErr, badSlugErr },
+      listed,
+    }),
+  )
 }

@@ -49,17 +49,59 @@ for (const [kind, extra] of [
       html: '<b>Hi</b><img src="cid:logo1">',
       headers: { 'X-Receipt': 'one' },
       attachments: [
-        { filename: 'raw.bin', contentKind: 'bytes', contentData: [1, 2, 255], contentType: 'application/octet-stream' },
-        { filename: 'plain.txt', contentKind: 'string', contentData: 'hello-text', contentType: 'text/plain' },
-        { filename: 'b64.txt', contentKind: 'base64', contentData: Buffer.from('b64-data').toString('base64'), encoding: 'base64', contentType: 'text/plain' },
-        { filename: 'hex.txt', contentKind: 'hex', contentData: Buffer.from('hex-data').toString('hex'), encoding: 'hex', contentType: 'text/plain' },
-        { filename: 'lat.bin', contentKind: 'latin1', contentData: 'A\u00e9', encoding: 'latin1', contentType: 'application/octet-stream' },
-        { filename: 'stream.txt', contentKind: 'stream', contentData: 'streamed', contentType: 'text/plain' },
-        { filename: 'logo.png', contentKind: 'bytes', contentData: [9, 8, 7], contentType: 'image/png', cid: 'logo1' },
+        {
+          filename: 'raw.bin',
+          contentKind: 'bytes',
+          contentData: [1, 2, 255],
+          contentType: 'application/octet-stream',
+        },
+        {
+          filename: 'plain.txt',
+          contentKind: 'string',
+          contentData: 'hello-text',
+          contentType: 'text/plain',
+        },
+        {
+          filename: 'b64.txt',
+          contentKind: 'base64',
+          contentData: Buffer.from('b64-data').toString('base64'),
+          encoding: 'base64',
+          contentType: 'text/plain',
+        },
+        {
+          filename: 'hex.txt',
+          contentKind: 'hex',
+          contentData: Buffer.from('hex-data').toString('hex'),
+          encoding: 'hex',
+          contentType: 'text/plain',
+        },
+        {
+          filename: 'lat.bin',
+          contentKind: 'latin1',
+          contentData: 'A\u00e9',
+          encoding: 'latin1',
+          contentType: 'application/octet-stream',
+        },
+        {
+          filename: 'stream.txt',
+          contentKind: 'stream',
+          contentData: 'streamed',
+          contentType: 'text/plain',
+        },
+        {
+          filename: 'logo.png',
+          contentKind: 'bytes',
+          contentData: [9, 8, 7],
+          contentType: 'image/png',
+          cid: 'logo1',
+        },
       ],
     },
   ],
-  ['blocked-file', { attachments: [{ filename: 'secret.txt', contentKind: 'path', path: sampleFile }] }],
+  [
+    'blocked-file',
+    { attachments: [{ filename: 'secret.txt', contentKind: 'path', path: sampleFile }] },
+  ],
   ['exit:0', { to: ['-bad@example.invalid'] }],
   ['exit:0', { from: '-sender@example.invalid' }],
   ['exit:1', {}],
@@ -81,7 +123,9 @@ for (const [kind, extra] of [
     )
     chmodSync(path, 0o700)
   } else if (kind === 'signal:TERM') {
-    writeFileSync(path, '#!/bin/sh\nprintf "%s\\n" "$@" > "$0.args"\nkill -TERM $$\n', { mode: 0o700 })
+    writeFileSync(path, '#!/bin/sh\nprintf "%s\\n" "$@" > "$0.args"\nkill -TERM $$\n', {
+      mode: 0o700,
+    })
     chmodSync(path, 0o700)
   } else if (kind === 'pipe') {
     writeFileSync(path, '#!/bin/sh\nexec 0<&-\nexit 0\n', { mode: 0o700 })
@@ -95,10 +139,28 @@ for (const [kind, extra] of [
   const wireMessage = {
     ...descriptor,
     attachments: descriptor.attachments?.map((a) => {
-      if (a.contentKind === 'bytes') return { filename: a.filename, content: Buffer.from(a.contentData), contentType: a.contentType, cid: a.cid }
-      if (a.contentKind === 'stream') return { filename: a.filename, content: Readable.from([a.contentData]), contentType: a.contentType, cid: a.cid }
+      if (a.contentKind === 'bytes')
+        return {
+          filename: a.filename,
+          content: Buffer.from(a.contentData),
+          contentType: a.contentType,
+          cid: a.cid,
+        }
+      if (a.contentKind === 'stream')
+        return {
+          filename: a.filename,
+          content: Readable.from([a.contentData]),
+          contentType: a.contentType,
+          cid: a.cid,
+        }
       if (a.contentKind === 'path') return { filename: a.filename, path: a.path }
-      return { filename: a.filename, content: a.contentData, encoding: a.encoding, contentType: a.contentType, cid: a.cid }
+      return {
+        filename: a.filename,
+        content: a.contentData,
+        encoding: a.encoding,
+        contentType: a.contentType,
+        cid: a.cid,
+      }
     }),
   }
   const row = { message: descriptor, kind }
@@ -110,7 +172,9 @@ for (const [kind, extra] of [
   }
   row.telemetry = takeTelemetry()
   if (existsSync(path + '.args')) {
-    row.args = readFileSync(path + '.args', 'utf8').trim().split('\n')
+    row.args = readFileSync(path + '.args', 'utf8')
+      .trim()
+      .split('\n')
   }
   if (existsSync(path + '.eml')) row.mime = readFileSync(path + '.eml', 'utf8')
   results.push(row)

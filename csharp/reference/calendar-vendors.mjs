@@ -91,7 +91,11 @@ const googleResult = {
     google.listCalendars({ accessToken: 'expired-g-401', refreshToken: 'g-refresh-fail' }),
   ),
   errorEmptyTokenProactive: await capture(() =>
-    google.listCalendars({ accessToken: 'stale', refreshToken: 'g-refresh-empty', expiresAt: 1000 }),
+    google.listCalendars({
+      accessToken: 'stale',
+      refreshToken: 'g-refresh-empty',
+      expiresAt: 1000,
+    }),
   ),
   computeFreeSlotsCases: [
     googleCal.computeFreeSlots(
@@ -180,7 +184,11 @@ const microsoftResult = {
     }),
   ),
   proactiveRefreshRotated: await capture(() =>
-    ms.listCalendars({ accessToken: 'stale-ms', refreshToken: 'ms-refresh-rotate', expiresAt: 1000 }),
+    ms.listCalendars({
+      accessToken: 'stale-ms',
+      refreshToken: 'ms-refresh-rotate',
+      expiresAt: 1000,
+    }),
   ),
   reactive401RefreshKeepRt: await capture(() =>
     ms.listCalendars({ accessToken: 'expired-ms-401', refreshToken: 'ms-refresh-keep' }),

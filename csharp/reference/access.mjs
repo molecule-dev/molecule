@@ -263,5 +263,15 @@ for (const wildcards of [true, false]) {
   traces.push({ wildcards, steps })
 }
 console.log(
-  JSON.stringify({ values, all: env.getAll(), required, checks, nonFinite, live, facade, localized, traces }),
+  JSON.stringify({
+    values,
+    all: env.getAll(),
+    required,
+    checks,
+    nonFinite,
+    live,
+    facade,
+    localized,
+    traces,
+  }),
 )

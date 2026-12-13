@@ -34,14 +34,16 @@ if (input.mode === 'document-text-pdfjs') {
   const longPwErr = await capture(() => p.extract({ data: pdfBytes, password: 'a'.repeat(257) }))
   const badMaxPagesErr = await capture(() => p.extract({ data: pdfBytes }, { maxPages: 0 }))
 
-  console.log(JSON.stringify({
-    limits: mod.DOCUMENT_TEXT_LIMITS,
-    pdfB64: pdfBytes.toString('base64'),
-    full,
-    onePage,
-    noPages,
-    errors: { emptyErr, emptyPwErr, longPwErr, badMaxPagesErr },
-  }))
+  console.log(
+    JSON.stringify({
+      limits: mod.DOCUMENT_TEXT_LIMITS,
+      pdfB64: pdfBytes.toString('base64'),
+      full,
+      onePage,
+      noPages,
+      errors: { emptyErr, emptyPwErr, longPwErr, badMaxPagesErr },
+    }),
+  )
 } else if (input.mode === 'pdf-pdfkit') {
   const mod = await import('@molecule/api-pdf-pdfkit')
   const p = mod.createProvider()
@@ -52,16 +54,18 @@ if (input.mode === 'document-text-pdfjs') {
   const countMerged = await p.getPageCount(merged)
   const meta1 = await p.getMetadata(pdf1)
 
-  console.log(JSON.stringify({
-    isPdf1: pdf1.subarray(0, 5).toString('latin1') === '%PDF-',
-    isPdf2: pdf2.subarray(0, 5).toString('latin1') === '%PDF-',
-    count1: await p.getPageCount(pdf1),
-    countMerged,
-    watermarkedCount: await p.getPageCount(watermarked),
-    meta1PageCount: meta1.pageCount,
-    pdf1B64: pdf1.toString('base64'),
-    pdf2B64: pdf2.toString('base64'),
-  }))
+  console.log(
+    JSON.stringify({
+      isPdf1: pdf1.subarray(0, 5).toString('latin1') === '%PDF-',
+      isPdf2: pdf2.subarray(0, 5).toString('latin1') === '%PDF-',
+      count1: await p.getPageCount(pdf1),
+      countMerged,
+      watermarkedCount: await p.getPageCount(watermarked),
+      meta1PageCount: meta1.pageCount,
+      pdf1B64: pdf1.toString('base64'),
+      pdf2B64: pdf2.toString('base64'),
+    }),
+  )
 } else if (input.mode === 'pdf-puppeteer') {
   const mod = await import('@molecule/api-pdf-puppeteer')
   const { PDFDocument } = await import('pdf-lib')
@@ -77,13 +81,15 @@ if (input.mode === 'document-text-pdfjs') {
   const pageCount = await p.getPageCount(merged)
   const meta = await p.getMetadata(pdf1)
 
-  console.log(JSON.stringify({
-    pdf1B64: pdf1.toString('base64'),
-    pageCount,
-    watermarkedPages: await p.getPageCount(watermarked),
-    metaTitle: meta.title,
-    metaPageCount: meta.pageCount,
-  }))
+  console.log(
+    JSON.stringify({
+      pdf1B64: pdf1.toString('base64'),
+      pageCount,
+      watermarkedPages: await p.getPageCount(watermarked),
+      metaTitle: meta.title,
+      metaPageCount: meta.pageCount,
+    }),
+  )
 } else if (input.mode === 'screenshots-puppeteer') {
   const mod = await import('@molecule/api-screenshots-puppeteer')
   const { Jimp } = await import('jimp')
@@ -102,17 +108,32 @@ if (input.mode === 'document-text-pdfjs') {
   const badFormatErr = await capture(() => p.capture({ html: '<p>x</p>' }, { format: 'webp' }))
   const badQualityErr = await capture(() => p.capture({ html: '<p>x</p>' }, { quality: 101 }))
   const badDelayErr = await capture(() => p.capture({ html: '<p>x</p>' }, { delayMs: 6000 }))
-  const tooManyPixelsErr = await capture(() => p.capture({ html: '<p>x</p>' }, { width: 3840, height: 3840, scale: 3 }))
+  const tooManyPixelsErr = await capture(() =>
+    p.capture({ html: '<p>x</p>' }, { width: 3840, height: 3840, scale: 3 }),
+  )
 
-  console.log(JSON.stringify({
-    limits: mod.SCREENSHOT_LIMITS,
-    pngB64: pngBytes.toString('base64'),
-    jpgB64: jpgBytes.toString('base64'),
-    pngDims: mod.imageDimensions(pngBytes),
-    jpgDims: mod.imageDimensions(jpgBytes),
-    badDims: mod.imageDimensions(Buffer.from('not-an-image')) ?? null,
-    errors: { bothErr, neitherErr, badUrlErr, emptyHtmlErr, badWidthErr, badScaleErr, badFormatErr, badQualityErr, badDelayErr, tooManyPixelsErr },
-  }))
+  console.log(
+    JSON.stringify({
+      limits: mod.SCREENSHOT_LIMITS,
+      pngB64: pngBytes.toString('base64'),
+      jpgB64: jpgBytes.toString('base64'),
+      pngDims: mod.imageDimensions(pngBytes),
+      jpgDims: mod.imageDimensions(jpgBytes),
+      badDims: mod.imageDimensions(Buffer.from('not-an-image')) ?? null,
+      errors: {
+        bothErr,
+        neitherErr,
+        badUrlErr,
+        emptyHtmlErr,
+        badWidthErr,
+        badScaleErr,
+        badFormatErr,
+        badQualityErr,
+        badDelayErr,
+        tooManyPixelsErr,
+      },
+    }),
+  )
 } else if (input.mode === 'image-jimp') {
   const mod = await import('@molecule/api-image-jimp')
   const { Jimp } = await import('jimp')
@@ -123,7 +144,9 @@ if (input.mode === 'document-text-pdfjs') {
   const p = mod.createProvider()
   const meta = await p.getMetadata(pngBytes)
   const resized = await p.getMetadata(await p.resize(pngBytes, { width: 20, height: 10 }))
-  const cropped = await p.getMetadata(await p.crop(pngBytes, { left: 5, top: 2, width: 12, height: 8 }))
+  const cropped = await p.getMetadata(
+    await p.crop(pngBytes, { left: 5, top: 2, width: 12, height: 8 }),
+  )
   const thumb = await p.getMetadata(await p.thumbnail(pngBytes, 16))
   const jpeg = await p.getMetadata(await p.convert(pngBytes, 'jpeg', 75))
   const rotated = await p.getMetadata(await p.rotate(pngBytes, { angle: 90 }))
@@ -132,36 +155,47 @@ if (input.mode === 'document-text-pdfjs') {
 
   const webpOutErr = await capture(() => p.convert(pngBytes, 'webp'))
   const avifOutErr = await capture(() => p.optimize(pngBytes, { format: 'avif' }))
-  const fakeWebp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(8)])
+  const fakeWebp = Buffer.concat([
+    Buffer.from('RIFF'),
+    Buffer.alloc(4),
+    Buffer.from('WEBP'),
+    Buffer.alloc(8),
+  ])
   const webpInErr = await capture(() => p.getMetadata(fakeWebp))
   const fakeAvif = Buffer.concat([Buffer.alloc(4), Buffer.from('ftypavif'), Buffer.alloc(8)])
   const avifInErr = await capture(() => p.getMetadata(fakeAvif))
 
-  console.log(JSON.stringify({
-    supportedFormats: mod.getSupportedFormats(),
-    pngB64: pngBytes.toString('base64'),
-    meta,
-    resized,
-    cropped,
-    thumb,
-    jpeg,
-    rotated,
-    flipped,
-    flopped,
-    errors: { webpOutErr, avifOutErr, webpInErr, avifInErr },
-  }))
+  console.log(
+    JSON.stringify({
+      supportedFormats: mod.getSupportedFormats(),
+      pngB64: pngBytes.toString('base64'),
+      meta,
+      resized,
+      cropped,
+      thumb,
+      jpeg,
+      rotated,
+      flipped,
+      flopped,
+      errors: { webpOutErr, avifOutErr, webpInErr, avifInErr },
+    }),
+  )
 } else if (input.mode === 'image-sharp') {
   const mod = await import('@molecule/api-image-sharp')
   const sharp = (await import('sharp')).default
 
   const pngBytes = await sharp({
     create: { width: 40, height: 20, channels: 4, background: { r: 50, g: 100, b: 150, alpha: 1 } },
-  }).png().toBuffer()
+  })
+    .png()
+    .toBuffer()
 
   const p = mod.createProvider()
   const meta = await p.getMetadata(pngBytes)
   const resized = await p.getMetadata(await p.resize(pngBytes, { width: 20, height: 10 }))
-  const cropped = await p.getMetadata(await p.crop(pngBytes, { left: 4, top: 2, width: 12, height: 8 }))
+  const cropped = await p.getMetadata(
+    await p.crop(pngBytes, { left: 4, top: 2, width: 12, height: 8 }),
+  )
   const thumb = await p.getMetadata(await p.thumbnail(pngBytes, 16))
   const webp = await p.getMetadata(await p.convert(pngBytes, 'webp', 75))
   const jpeg = await p.getMetadata(await p.optimize(pngBytes, { format: 'jpeg', quality: 70 }))
@@ -169,16 +203,18 @@ if (input.mode === 'document-text-pdfjs') {
   const flipped = await p.getMetadata(await p.flip(pngBytes))
   const flopped = await p.getMetadata(await p.flop(pngBytes))
 
-  console.log(JSON.stringify({
-    pngB64: pngBytes.toString('base64'),
-    meta,
-    resized,
-    cropped,
-    thumb,
-    webp,
-    jpeg,
-    rotated,
-    flipped,
-    flopped,
-  }))
+  console.log(
+    JSON.stringify({
+      pngB64: pngBytes.toString('base64'),
+      meta,
+      resized,
+      cropped,
+      thumb,
+      webp,
+      jpeg,
+      rotated,
+      flipped,
+      flopped,
+    }),
+  )
 }

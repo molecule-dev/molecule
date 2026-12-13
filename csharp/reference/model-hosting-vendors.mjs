@@ -106,13 +106,21 @@ if (input.vendor === 'cloud-run') {
   })
   const deployLogs = []
   const updateLogs = []
-  const deployNew = await capture(() => provider.deploy(cpuSpec, { log: (l) => deployLogs.push(l) }))
-  const deployUpdate = await capture(() => provider.deploy(cpuSpec, { log: (l) => updateLogs.push(l) }))
+  const deployNew = await capture(() =>
+    provider.deploy(cpuSpec, { log: (l) => deployLogs.push(l) }),
+  )
+  const deployUpdate = await capture(() =>
+    provider.deploy(cpuSpec, { log: (l) => updateLogs.push(l) }),
+  )
   const deployTimeout = await capture(() =>
     provider.deploy({ ...cpuSpec, name: 'slow-svc' }, { timeoutMs: 25 }),
   )
-  const getFound = await capture(() => provider.get('projects/acme/locations/us-central1/services/laya'))
-  const getMissing = await capture(() => provider.get('projects/acme/locations/us-central1/services/missing'))
+  const getFound = await capture(() =>
+    provider.get('projects/acme/locations/us-central1/services/laya'),
+  )
+  const getMissing = await capture(() =>
+    provider.get('projects/acme/locations/us-central1/services/missing'),
+  )
   const listed = await capture(() => provider.list())
   const scaled = await capture(() =>
     provider.scale('projects/acme/locations/us-central1/services/laya', {
@@ -184,7 +192,9 @@ if (input.vendor === 'cloud-run') {
       parseNoKid: captureSync(() => cloudRun.parseServiceAccountKey(JSON.stringify(keyNoKid))),
       parseMissing: captureSync(() => cloudRun.parseServiceAccountKey(undefined)),
       parseBadJson: captureSync(() => cloudRun.parseServiceAccountKey('{not-json')),
-      parseMissingFields: captureSync(() => cloudRun.parseServiceAccountKey('{"client_email":"a"}')),
+      parseMissingFields: captureSync(() =>
+        cloudRun.parseServiceAccountKey('{"client_email":"a"}'),
+      ),
       jwtWithKid: cloudRun.signServiceAccountJwt(
         parsedKey,
         { scope: cloudRun.CLOUD_PLATFORM_SCOPE },
@@ -215,12 +225,14 @@ if (input.vendor === 'cloud-run') {
       fromDeploying: cloudRun.fromRunService({ ...readySvc, reconciling: true }),
       fromFailed: cloudRun.fromRunService({
         ...readySvc,
-        terminalCondition: { type: 'Ready', state: 'CONDITION_FAILED', message: 'image pull failed' },
+        terminalCondition: {
+          type: 'Ready',
+          state: 'CONDITION_FAILED',
+          message: 'image pull failed',
+        },
       }),
       fromGpu: cloudRun.fromRunService(gpuSvc),
-      badGpuRegion: await capture(() =>
-        provider.deploy({ ...gpuSpec, region: 'us-west1' }),
-      ),
+      badGpuRegion: await capture(() => provider.deploy({ ...gpuSpec, region: 'us-west1' })),
       missingProject: await capture(() =>
         cloudRun.createProvider({ serviceAccountJson }).deploy(cpuSpec),
       ),
@@ -305,14 +317,15 @@ if (input.vendor === 'cloud-run') {
   const deployPullSingleErr = await capture(() =>
     provider.deploy({ ...gpuSpec, name: 'pull-single', image: 'ghcr.io/acme/bad-single:1' }),
   )
-  const deployVanished = await capture(() =>
-    provider.deploy({ ...gpuSpec, name: 'vanished' }),
-  )
+  const deployVanished = await capture(() => provider.deploy({ ...gpuSpec, name: 'vanished' }))
   const deployFailedState = await capture(() =>
     provider.deploy({ ...gpuSpec, name: 'oom-crashed' }),
   )
   const deployTimeout = await capture(() =>
-    provider.deploy({ ...gpuSpec, name: 'unhealthy-slow', healthPath: '/never-healthy' }, { timeoutMs: 25 }),
+    provider.deploy(
+      { ...gpuSpec, name: 'unhealthy-slow', healthPath: '/never-healthy' },
+      { timeoutMs: 25 },
+    ),
   )
   const getRunning = await capture(() => provider.get('molecule-model-laya'))
   const getExited = await capture(() => provider.get('molecule-model-exited'))
@@ -320,13 +333,25 @@ if (input.vendor === 'cloud-run') {
   const getMissing = await capture(() => provider.get('molecule-model-missing'))
   const listed = await capture(() => provider.list())
   const scaleStop = await capture(() =>
-    provider.scale('molecule-model-laya', { minInstances: 0, maxInstances: 1, idleTimeoutSeconds: 0 }),
+    provider.scale('molecule-model-laya', {
+      minInstances: 0,
+      maxInstances: 1,
+      idleTimeoutSeconds: 0,
+    }),
   )
   const scaleStart = await capture(() =>
-    provider.scale('molecule-model-laya', { minInstances: 1, maxInstances: 1, idleTimeoutSeconds: 0 }),
+    provider.scale('molecule-model-laya', {
+      minInstances: 1,
+      maxInstances: 1,
+      idleTimeoutSeconds: 0,
+    }),
   )
   const scaleMissing = await capture(() =>
-    provider.scale('molecule-model-missing', { minInstances: 1, maxInstances: 1, idleTimeoutSeconds: 0 }),
+    provider.scale('molecule-model-missing', {
+      minInstances: 1,
+      maxInstances: 1,
+      idleTimeoutSeconds: 0,
+    }),
   )
   const removed = await capture(() => provider.remove('molecule-model-laya'))
   const auth = await capture(() => provider.authHeaders('molecule-model-laya'))
@@ -345,7 +370,10 @@ if (input.vendor === 'cloud-run') {
       createBodyGpuAll: docker.toCreateBody(gpuSpec, '0.0.0.0', -1),
       createBodyCpu: docker.toCreateBody(cpuSpec, '0.0.0.0', 1),
       refuseScaleZero: await capture(() =>
-        provider.deploy({ ...gpuSpec, scaling: { minInstances: 0, maxInstances: 1, idleTimeoutSeconds: 0 } }),
+        provider.deploy({
+          ...gpuSpec,
+          scaling: { minInstances: 0, maxInstances: 1, idleTimeoutSeconds: 0 },
+        }),
       ),
       refusePrivateNoAuth: await capture(() =>
         provider.deploy({ ...gpuSpec, serverEnforcesAuth: false }),
@@ -405,11 +433,13 @@ if (input.vendor === 'cloud-run') {
   })
   const createLogs = []
   const updateLogs = []
-  const deployCreate = await capture(() => provider.deploy(spec, { log: (l) => createLogs.push(l) }))
-  const deployUpdate = await capture(() => provider.deploy(spec, { log: (l) => updateLogs.push(l) }))
-  const deployUnhealthy = await capture(() =>
-    provider.deploy({ ...spec, name: 'broken-svc' }),
+  const deployCreate = await capture(() =>
+    provider.deploy(spec, { log: (l) => createLogs.push(l) }),
   )
+  const deployUpdate = await capture(() =>
+    provider.deploy(spec, { log: (l) => updateLogs.push(l) }),
+  )
+  const deployUnhealthy = await capture(() => provider.deploy({ ...spec, name: 'broken-svc' }))
   const deployTimeout = await capture(() =>
     provider.deploy({ ...spec, name: 'slow-svc' }, { timeoutMs: 20 }),
   )
@@ -417,7 +447,12 @@ if (input.vendor === 'cloud-run') {
   const getMissing = await capture(() => provider.get('missing'))
   const listed = await capture(() => provider.list())
   const scaled = await capture(() =>
-    provider.scale('s1', { minInstances: 0, maxInstances: 4, idleTimeoutSeconds: 900, concurrency: 8 }),
+    provider.scale('s1', {
+      minInstances: 0,
+      maxInstances: 4,
+      idleTimeoutSeconds: 900,
+      concurrency: 8,
+    }),
   )
   const scaleMissing = await capture(() =>
     provider.scale('missing', { minInstances: 1, maxInstances: 2, idleTimeoutSeconds: 300 }),
@@ -436,11 +471,23 @@ if (input.vendor === 'cloud-run') {
       defCpu: koyeb.toDefinition(spec, 'fra', 'large'),
       defGpu: koyeb.toDefinition(gpuSpec, 'was', 'large'),
       instCpu: koyeb.instanceTypeFor(spec, 'large'),
-      instL4: koyeb.instanceTypeFor({ ...spec, accelerator: { kind: 'gpu', minVramGb: 16 } }, 'large'),
-      instA100: koyeb.instanceTypeFor({ ...spec, accelerator: { kind: 'gpu', minVramGb: 40 } }, 'large'),
-      instH200: koyeb.instanceTypeFor({ ...spec, accelerator: { kind: 'gpu', minVramGb: 100 } }, 'large'),
+      instL4: koyeb.instanceTypeFor(
+        { ...spec, accelerator: { kind: 'gpu', minVramGb: 16 } },
+        'large',
+      ),
+      instA100: koyeb.instanceTypeFor(
+        { ...spec, accelerator: { kind: 'gpu', minVramGb: 40 } },
+        'large',
+      ),
+      instH200: koyeb.instanceTypeFor(
+        { ...spec, accelerator: { kind: 'gpu', minVramGb: 100 } },
+        'large',
+      ),
       instNamed: koyeb.instanceTypeFor(
-        { ...spec, accelerator: { kind: 'gpu', minVramGb: 16, model: 'gpu-nvidia-rtx-4000-sff-ada' } },
+        {
+          ...spec,
+          accelerator: { kind: 'gpu', minVramGb: 16, model: 'gpu-nvidia-rtx-4000-sff-ada' },
+        },
         'large',
       ),
       instTooBig: captureSync(() =>
@@ -538,7 +585,12 @@ if (input.vendor === 'cloud-run') {
   let appListPayload = JSON.stringify([
     { app_id: 'ap-1', description: 'kev', state: 'deployed', created_at: '2026-09-30T00:00:00Z' },
     { app_id: 'ap-2', description: 'old', state: 'stopped' },
-    { app_id: 'ap-3', description: 'pub-cpu', state: 'deployed', created_at: '2026-09-30T01:00:00Z' },
+    {
+      app_id: 'ap-3',
+      description: 'pub-cpu',
+      state: 'deployed',
+      created_at: '2026-09-30T01:00:00Z',
+    },
   ])
   let deployFail = false
   let stopResult = { code: 0, stdout: '', stderr: '' }
@@ -596,7 +648,12 @@ if (input.vendor === 'cloud-run') {
     provider.scale('kev', { minInstances: 1, maxInstances: 4, idleTimeoutSeconds: 600 }),
   )
   const scaleConcurrency = await capture(() =>
-    provider.scale('kev', { minInstances: 1, maxInstances: 4, idleTimeoutSeconds: 600, concurrency: 2 }),
+    provider.scale('kev', {
+      minInstances: 1,
+      maxInstances: 4,
+      idleTimeoutSeconds: 600,
+      concurrency: 2,
+    }),
   )
   const scaleBadBounds = await capture(() =>
     provider.scale('kev', { minInstances: 5, maxInstances: 2, idleTimeoutSeconds: 600 }),
@@ -607,7 +664,9 @@ if (input.vendor === 'cloud-run') {
   const authPriv = await capture(() => provider.authHeaders('kev'))
   const authPub = await capture(() => provider.authHeaders('pub-cpu'))
   const authUnknownNoProxy = await capture(() =>
-    modal.createProvider({ tokenId: 'ak', tokenSecret: 'as', workspace: 'acme', runner }).authHeaders('unknown'),
+    modal
+      .createProvider({ tokenId: 'ak', tokenSecret: 'as', workspace: 'acme', runner })
+      .authHeaders('unknown'),
   )
   const removed = await capture(() => provider.remove('kev'))
   stopResult = { code: 1, stdout: '', stderr: 'App already stopped' }
@@ -621,7 +680,10 @@ if (input.vendor === 'cloud-run') {
   deployFail = false
 
   const deployTimeout = await capture(() =>
-    provider.deploy({ ...pubSpec, name: 'slow-ep', healthPath: '/never-healthy' }, { timeoutMs: 25 }),
+    provider.deploy(
+      { ...pubSpec, name: 'slow-ep', healthPath: '/never-healthy' },
+      { timeoutMs: 25 },
+    ),
   )
 
   appListPayload = '{not-json'
@@ -633,7 +695,11 @@ if (input.vendor === 'cloud-run') {
   )
   const estimateGpuWarm = await capture(() =>
     provider.estimate(
-      { ...spec, accelerator: { kind: 'gpu', minVramGb: 20 }, scaling: { ...spec.scaling, minInstances: 1 } },
+      {
+        ...spec,
+        accelerator: { kind: 'gpu', minVramGb: 20 },
+        scaling: { ...spec.scaling, minInstances: 1 },
+      },
       { requestsPerDay: 5000, busyMsPerRequest: 200 },
     ),
   )
@@ -677,12 +743,19 @@ if (input.vendor === 'cloud-run') {
         modal.endpointUrl({}, 'kev'),
       ],
       badUrl: captureSync(() => modal.endpointUrl({ workspace: 'bad_ws' }, 'kev')),
-      multipliers: [modal.regionMultiplier('us'), modal.regionMultiplier('eu'), modal.regionMultiplier('us-east')],
+      multipliers: [
+        modal.regionMultiplier('us'),
+        modal.regionMultiplier('eu'),
+        modal.regionMultiplier('us-east'),
+      ],
       fromAppDeployed: modal.fromAppRow(
         { description: 'kev', state: 'deployed', created_at: '2026-09-30T00:00:00Z' },
         { workspace: 'acme' },
       ),
-      fromAppStopped: modal.fromAppRow({ description: 'old', state: 'stopped' }, { workspace: 'acme' }),
+      fromAppStopped: modal.fromAppRow(
+        { description: 'old', state: 'stopped' },
+        { workspace: 'acme' },
+      ),
       fromAppEmpty: modal.fromAppRow({ state: 'deployed' }, { workspace: 'acme' }),
       appSourcePriv: modal.appSource(spec, { addPython: '3.12', startupTimeoutSeconds: 600 }),
       appSourcePub: modal.appSource(pubSpec, { startupTimeoutSeconds: 300 }),
@@ -696,7 +769,9 @@ if (input.vendor === 'cloud-run') {
         modal.createProvider({ tokenId: 'ak', tokenSecret: 'as', runner }).deploy(pubSpec),
       ),
       missingProxyTokens: await capture(() =>
-        modal.createProvider({ tokenId: 'ak', tokenSecret: 'as', workspace: 'acme', runner }).deploy(spec),
+        modal
+          .createProvider({ tokenId: 'ak', tokenSecret: 'as', workspace: 'acme', runner })
+          .deploy(spec),
       ),
       tempCleaned,
       runs: runs.map(({ rawCwd: _drop, ...rest }) => rest),
@@ -753,7 +828,9 @@ if (input.vendor === 'cloud-run') {
 
   const createLogs = []
   const updateLogs = []
-  const deployCreate = await capture(() => provider.deploy(spec, { log: (l) => createLogs.push(l) }))
+  const deployCreate = await capture(() =>
+    provider.deploy(spec, { log: (l) => createLogs.push(l) }),
+  )
   const deployUpdate = await capture(() =>
     provider.deploy({ ...spec, region: 'eu' }, { log: (l) => updateLogs.push(l) }),
   )
@@ -765,7 +842,12 @@ if (input.vendor === 'cloud-run') {
   const getMissing = await capture(() => provider.get('missing'))
   const listed = await capture(() => provider.list())
   const scaled = await capture(() =>
-    provider.scale('ep1', { minInstances: 1, maxInstances: 4, idleTimeoutSeconds: 9999, concurrency: 6 }),
+    provider.scale('ep1', {
+      minInstances: 1,
+      maxInstances: 4,
+      idleTimeoutSeconds: 9999,
+      concurrency: 6,
+    }),
   )
   const scaleMissing = await capture(() =>
     provider.scale('missing', { minInstances: 1, maxInstances: 2, idleTimeoutSeconds: 60 }),

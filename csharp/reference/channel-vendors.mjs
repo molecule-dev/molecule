@@ -10,7 +10,9 @@ import * as whatsapp from '@molecule/api-channel-whatsapp'
 const input = JSON.parse(fs.readFileSync(0, 'utf8'))
 const { baseUrl, nowSeconds } = input
 
-const { WebClient } = createRequire(import.meta.resolve('@molecule/api-channel-slack'))('@slack/web-api')
+const { WebClient } = createRequire(import.meta.resolve('@molecule/api-channel-slack'))(
+  '@slack/web-api',
+)
 
 async function capture(fn) {
   try {
@@ -151,7 +153,11 @@ const discordResult = {
   ],
   verify: discordSigCases.map((c) => {
     const p =
-      c.provider === 'main' ? discordProvider : c.provider === 'noToken' ? discordNoToken : discordBadKey
+      c.provider === 'main'
+        ? discordProvider
+        : c.provider === 'noToken'
+          ? discordNoToken
+          : discordBadKey
     return { name: c.name, ok: p.verifyWebhookSignature(c.headers, c.body) }
   }),
   inbound: [
@@ -179,7 +185,11 @@ const discordResult = {
         content: 'Relay text',
         message: {
           attachments: [
-            { filename: 'img.png', content_type: 'image/png', url: 'https://cdn.example.test/img.png' },
+            {
+              filename: 'img.png',
+              content_type: 'image/png',
+              url: 'https://cdn.example.test/img.png',
+            },
           ],
         },
       }),
@@ -212,7 +222,9 @@ const messengerResult = {
   sends: [
     await capture(() => messengerProvider.sendMessage('', { kind: 'text', text: 'hi' })),
     await capture(() => messengerNoConfig.sendMessage('psid-1', { kind: 'text', text: 'hi' })),
-    await capture(() => messengerProvider.sendMessage('psid-text', { kind: 'text', text: 'Hello Messenger' })),
+    await capture(() =>
+      messengerProvider.sendMessage('psid-text', { kind: 'text', text: 'Hello Messenger' }),
+    ),
     await capture(() =>
       messengerProvider.sendMessage('psid-buttons', {
         kind: 'rich',
@@ -259,14 +271,28 @@ const messengerResult = {
     await capture(() => messengerProvider.sendMessage('err-array', { kind: 'text', text: 'x' })),
   ],
   verify: [
-    messengerProvider.verifyWebhookSignature({ 'x-hub-signature-256': messengerSig }, messengerRawBody),
     messengerProvider.verifyWebhookSignature(
-      { 'X-Hub-Signature-256': `  sha256=${hmac256(messengerSecret, messengerRawBody).toUpperCase()}  ` },
+      { 'x-hub-signature-256': messengerSig },
       messengerRawBody,
     ),
-    messengerProvider.verifyWebhookSignature({ 'x-hub-signature-256': 'sha1=deadbeef' }, messengerRawBody),
-    messengerProvider.verifyWebhookSignature({ 'x-hub-signature-256': messengerSig }, '{"tampered":true}'),
-    messengerNoConfig.verifyWebhookSignature({ 'x-hub-signature-256': messengerSig }, messengerRawBody),
+    messengerProvider.verifyWebhookSignature(
+      {
+        'X-Hub-Signature-256': `  sha256=${hmac256(messengerSecret, messengerRawBody).toUpperCase()}  `,
+      },
+      messengerRawBody,
+    ),
+    messengerProvider.verifyWebhookSignature(
+      { 'x-hub-signature-256': 'sha1=deadbeef' },
+      messengerRawBody,
+    ),
+    messengerProvider.verifyWebhookSignature(
+      { 'x-hub-signature-256': messengerSig },
+      '{"tampered":true}',
+    ),
+    messengerNoConfig.verifyWebhookSignature(
+      { 'x-hub-signature-256': messengerSig },
+      messengerRawBody,
+    ),
   ],
   inbound: [
     captureSync(() =>
@@ -355,7 +381,9 @@ const messengerResult = {
     ),
     captureSync(() => messengerProvider.parseInbound(null)),
     captureSync(() => messengerProvider.parseInbound({ entry: [] })),
-    captureSync(() => messengerProvider.parseInbound({ entry: [{ messaging: [{ sender: { id: 'x' } }] }] })),
+    captureSync(() =>
+      messengerProvider.parseInbound({ entry: [{ messaging: [{ sender: { id: 'x' } }] }] }),
+    ),
   ],
   secrets: messenger.channelMessengerSecretDefinitions,
 }
@@ -552,11 +580,20 @@ const telegramResult = {
     await capture(() => telegramProvider.sendMessage('err-array', { kind: 'text', text: 'x' })),
   ],
   verify: [
-    telegramProvider.verifyWebhookSignature({ 'x-telegram-bot-api-secret-token': telegramWebhookSecret }, '{}'),
-    telegramProvider.verifyWebhookSignature({ 'X-Telegram-Bot-Api-Secret-Token': telegramWebhookSecret }, '{}'),
+    telegramProvider.verifyWebhookSignature(
+      { 'x-telegram-bot-api-secret-token': telegramWebhookSecret },
+      '{}',
+    ),
+    telegramProvider.verifyWebhookSignature(
+      { 'X-Telegram-Bot-Api-Secret-Token': telegramWebhookSecret },
+      '{}',
+    ),
     telegramProvider.verifyWebhookSignature({ 'x-telegram-bot-api-secret-token': 'wrong' }, '{}'),
     telegramProvider.verifyWebhookSignature({}, '{}'),
-    telegramNoConfig.verifyWebhookSignature({ 'x-telegram-bot-api-secret-token': telegramWebhookSecret }, '{}'),
+    telegramNoConfig.verifyWebhookSignature(
+      { 'x-telegram-bot-api-secret-token': telegramWebhookSecret },
+      '{}',
+    ),
   ],
   inbound: [
     captureSync(() =>
@@ -723,7 +760,13 @@ const whatsappResult = {
               {
                 value: {
                   messages: [
-                    { id: 'w1', from: '1555111', timestamp: '1750000300', type: 'text', text: { body: 'Hi' } },
+                    {
+                      id: 'w1',
+                      from: '1555111',
+                      timestamp: '1750000300',
+                      type: 'text',
+                      text: { body: 'Hi' },
+                    },
                   ],
                 },
               },
@@ -768,7 +811,10 @@ const whatsappResult = {
                       from: '1555111',
                       timestamp: '1750000302',
                       type: 'interactive',
-                      interactive: { type: 'list_reply', list_reply: { id: 'opt_2', title: 'Two' } },
+                      interactive: {
+                        type: 'list_reply',
+                        list_reply: { id: 'opt_2', title: 'Two' },
+                      },
                     },
                   ],
                 },
@@ -791,7 +837,12 @@ const whatsappResult = {
                       from: '1555111',
                       timestamp: '1750000303',
                       type: 'location',
-                      location: { latitude: 37.7749, longitude: -122.4194, name: 'SF', address: 'Market St' },
+                      location: {
+                        latitude: 37.7749,
+                        longitude: -122.4194,
+                        name: 'SF',
+                        address: 'Market St',
+                      },
                     },
                   ],
                 },
@@ -814,7 +865,11 @@ const whatsappResult = {
                       from: '1555111',
                       timestamp: '1750000304',
                       type: 'document',
-                      document: { filename: 'f.pdf', mime_type: 'application/pdf', caption: 'Doc cap' },
+                      document: {
+                        filename: 'f.pdf',
+                        mime_type: 'application/pdf',
+                        caption: 'Doc cap',
+                      },
                     },
                   ],
                 },

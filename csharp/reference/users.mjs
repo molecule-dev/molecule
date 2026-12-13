@@ -292,7 +292,11 @@ for (const body of [
   { email: 'long@example.org', password: 'x'.repeat(1025) },
 ]) {
   const r = await createH({ body, headers: {}, cookies: {} }, makeRes())
-  out.signupErrors.push({ statusCode: r.statusCode, errorKey: r.body?.errorKey, error: r.body?.error })
+  out.signupErrors.push({
+    statusCode: r.statusCode,
+    errorKey: r.body?.errorKey,
+    error: r.body?.error,
+  })
 }
 
 // Valid signup + duplicate checks + analytics
@@ -316,23 +320,40 @@ const aliceRes = await createH(
 )
 const aliceId = aliceRes.body.props.id
 const aliceDupUser = await createH(
-  { body: { username: 'alice', email: 'other@example.org', password: 'password123' }, headers: {}, cookies: {} },
+  {
+    body: { username: 'alice', email: 'other@example.org', password: 'password123' },
+    headers: {},
+    cookies: {},
+  },
   makeRes(),
 )
 const aliceDupEmail = await createH(
-  { body: { username: 'alice2', email: 'alice@example.org', password: 'password123' }, headers: {}, cookies: {} },
+  {
+    body: { username: 'alice2', email: 'alice@example.org', password: 'password123' },
+    headers: {},
+    cookies: {},
+  },
   makeRes(),
 )
 out.signup = {
   statusCode: aliceRes.statusCode,
-  hasAccessToken: typeof aliceRes.body.accessToken === 'string' && aliceRes.body.accessToken.length > 0,
+  hasAccessToken:
+    typeof aliceRes.body.accessToken === 'string' && aliceRes.body.accessToken.length > 0,
   hasUserEqualProps: JSON.stringify(aliceRes.body.user) === JSON.stringify(aliceRes.body.props),
   emailNormalized: aliceRes.body.props.email,
   emailVerifiedPresent: 'emailVerified' in aliceRes.body.props,
   twoFactorPresent: 'twoFactorEnabled' in aliceRes.body.props,
   planKeyPresent: 'planKey' in aliceRes.body.props,
-  dupUser: { statusCode: aliceDupUser.statusCode, errorKey: aliceDupUser.body.errorKey, error: aliceDupUser.body.error },
-  dupEmail: { statusCode: aliceDupEmail.statusCode, errorKey: aliceDupEmail.body.errorKey, error: aliceDupEmail.body.error },
+  dupUser: {
+    statusCode: aliceDupUser.statusCode,
+    errorKey: aliceDupUser.body.errorKey,
+    error: aliceDupUser.body.error,
+  },
+  dupEmail: {
+    statusCode: aliceDupEmail.statusCode,
+    errorKey: aliceDupEmail.body.errorKey,
+    error: aliceDupEmail.body.error,
+  },
   analytics: drainEvents(),
 }
 
@@ -349,7 +370,11 @@ for (const body of [
   { email: 'alice@example.org', password: 'wrongpassword' },
 ]) {
   const r = await logInH({ body, headers: {}, cookies: {} }, makeRes())
-  out.loginErrors.push({ statusCode: r.statusCode, errorKey: r.body?.errorKey, error: r.body?.error })
+  out.loginErrors.push({
+    statusCode: r.statusCode,
+    errorKey: r.body?.errorKey,
+    error: r.body?.error,
+  })
 }
 out.loginErrorAnalytics = drainEvents()
 
@@ -361,7 +386,11 @@ alicePhone.pushSubscription = {
 }
 sentPushes.splice(0)
 const pwLogin = await logInH(
-  { body: { email: 'ALICE@EXAMPLE.ORG', password: 'password123', deviceName: 'Work Laptop' }, headers: {}, cookies: {} },
+  {
+    body: { email: 'ALICE@EXAMPLE.ORG', password: 'password123', deviceName: 'Work Laptop' },
+    headers: {},
+    cookies: {},
+  },
   makeRes(),
 )
 await new Promise((r) => setTimeout(r, 10))
@@ -374,20 +403,33 @@ out.passwordLogin = {
 // Reset token login: expired, future, password-preferred (no burn), 2FA 206 (no burn) -> 200 (burn) -> reuse 403
 const rawReset = 'a'.repeat(64)
 tables.usersSecrets.get(aliceId).passwordResetToken = hashToken(rawReset)
-tables.usersSecrets.get(aliceId).passwordResetTokenAt = new Date(Date.now() - 2 * 3600_000).toISOString()
-const expiredReset = await logInH({ body: { email: 'alice@example.org', passwordResetToken: rawReset }, headers: {}, cookies: {} }, makeRes())
+tables.usersSecrets.get(aliceId).passwordResetTokenAt = new Date(
+  Date.now() - 2 * 3600_000,
+).toISOString()
+const expiredReset = await logInH(
+  { body: { email: 'alice@example.org', passwordResetToken: rawReset }, headers: {}, cookies: {} },
+  makeRes(),
+)
 
 tables.usersSecrets.get(aliceId).passwordResetTokenAt = new Date(Date.now() + 60_000).toISOString()
-const futureReset = await logInH({ body: { email: 'alice@example.org', passwordResetToken: rawReset }, headers: {}, cookies: {} }, makeRes())
+const futureReset = await logInH(
+  { body: { email: 'alice@example.org', passwordResetToken: rawReset }, headers: {}, cookies: {} },
+  makeRes(),
+)
 
 tables.usersSecrets.get(aliceId).passwordResetTokenAt = new Date().toISOString()
 drainEvents()
 const pwWithReset = await logInH(
-  { body: { email: 'alice@example.org', password: 'password123', passwordResetToken: rawReset }, headers: {}, cookies: {} },
+  {
+    body: { email: 'alice@example.org', password: 'password123', passwordResetToken: rawReset },
+    headers: {},
+    cookies: {},
+  },
   makeRes(),
 )
 const pwWithResetAnalytics = drainEvents()
-const resetStillLiveAfterPw = tables.usersSecrets.get(aliceId).passwordResetToken === hashToken(rawReset)
+const resetStillLiveAfterPw =
+  tables.usersSecrets.get(aliceId).passwordResetToken === hashToken(rawReset)
 
 // Enable 2FA on Alice and test deferred reset-token consumption
 tables.users.get(aliceId).twoFactorEnabled = true
@@ -398,11 +440,16 @@ const reset2faChallenge = await logInH(
   makeRes(),
 )
 const reset2faChallengeAnalytics = drainEvents()
-const resetStillLiveAfter206 = tables.usersSecrets.get(aliceId).passwordResetToken === hashToken(rawReset)
+const resetStillLiveAfter206 =
+  tables.usersSecrets.get(aliceId).passwordResetToken === hashToken(rawReset)
 
 const reset2faComplete = await logInH(
   {
-    body: { email: 'alice@example.org', passwordResetToken: rawReset, twoFactorToken: activeTwoFactorCode },
+    body: {
+      email: 'alice@example.org',
+      passwordResetToken: rawReset,
+      twoFactorToken: activeTwoFactorCode,
+    },
     headers: {},
     cookies: {},
   },
@@ -412,7 +459,11 @@ const reset2faCompleteAnalytics = drainEvents()
 activeTwoFactorStep++
 const resetReused = await logInH(
   {
-    body: { email: 'alice@example.org', passwordResetToken: rawReset, twoFactorToken: activeTwoFactorCode },
+    body: {
+      email: 'alice@example.org',
+      passwordResetToken: rawReset,
+      twoFactorToken: activeTwoFactorCode,
+    },
     headers: {},
     cookies: {},
   },
@@ -446,7 +497,8 @@ out.resetTokenLogin = {
 bond('plans', {
   findPlan(key) {
     if (key === '') return { planKey: '' }
-    if (key === 'pro') return { planKey: 'pro', platformKey: 'stripe', platformProductId: 'prod_pro' }
+    if (key === 'pro')
+      return { planKey: 'pro', platformKey: 'stripe', platformProductId: 'prod_pro' }
     return null
   },
   getDefaultPlan() {
@@ -466,7 +518,10 @@ const meHeader = await readSelfH(
 )
 const meCookie = await readSelfH({}, makeRes({ session: { userId: aliceId } }))
 const readById = await readH({ params: { id: aliceId } }, makeRes({ session: { userId: aliceId } }))
-const readMissing = await readH({ params: { id: randomUUID() } }, makeRes({ session: { userId: aliceId } }))
+const readMissing = await readH(
+  { params: { id: randomUUID() } },
+  makeRes({ session: { userId: aliceId } }),
+)
 
 tables.users.get(aliceId).planExpiresAt = pastExp
 const meExpiredPlan = await readSelfH({}, makeRes({ session: { userId: aliceId } }))
@@ -490,14 +545,22 @@ out.reads = {
   readByIdKeys: Object.keys(readById.body).sort(),
   readByIdHasUser: 'user' in readById.body,
   readByIdHasToken: 'accessToken' in readById.body,
-  readMissing: { statusCode: readMissing.statusCode, errorKey: readMissing.body.errorKey, error: readMissing.body.error },
+  readMissing: {
+    statusCode: readMissing.statusCode,
+    errorKey: readMissing.body.errorKey,
+    error: readMissing.body.error,
+  },
   expiredPlanIsExpired: meExpiredPlan.body.plan.isExpired,
   fallbackPlan: meFallbackPlan.body.plan,
 }
 
 // 4. PATCH /:id — all fields, errors, email re-auth, oauthData, noUpdatableFields, analytics, rateLimitEmailChange
 const bobRes = await createH(
-  { body: { username: 'bob', email: 'bob@example.org', password: 'password123' }, headers: {}, cookies: {} },
+  {
+    body: { username: 'bob', email: 'bob@example.org', password: 'password123' },
+    headers: {},
+    cookies: {},
+  },
   makeRes(),
 )
 const bobId = bobRes.body.props.id
@@ -664,7 +727,9 @@ out.publicProfiles = {
 }
 
 // 8. provisionUser
-const p1 = await provisionUser(resource, { props: { username: 'seed_author', name: 'Seed Author' } })
+const p1 = await provisionUser(resource, {
+  props: { username: 'seed_author', name: 'Seed Author' },
+})
 const p1Again = await provisionUser(resource, {
   props: { username: 'seed_author', name: 'Ignored' },
   password: 'should-not-overwrite',
@@ -679,7 +744,10 @@ const pConflict = await provisionUser(resource, {
 const pNoId = await provisionUser(resource, { props: { name: 'Anon' } })
 const pBadUser = await provisionUser(resource, { props: { username: 'bad!user' } })
 const pShortPw = await provisionUser(resource, { props: { username: 'pw_short' }, password: '123' })
-const pLongPw = await provisionUser(resource, { props: { username: 'pw_long' }, password: 'a'.repeat(1025) })
+const pLongPw = await provisionUser(resource, {
+  props: { username: 'pw_long' },
+  password: 'a'.repeat(1025),
+})
 const pBadEmail = await provisionUser(resource, { props: { email: 'not-email' } })
 const pCompleteMissing = await provisionUser(resource, {
   props: { username: 'seed_author' },
@@ -738,7 +806,12 @@ const accCreateFail = await createAccount(
   { req: { headers: {}, cookies: {} }, res: makeRes() },
 )
 const accCreated = await createAccount(
-  { username: 'helper_user', email: 'helper@example.org', password: 'password123', deviceName: 'Helper' },
+  {
+    username: 'helper_user',
+    email: 'helper@example.org',
+    password: 'password123',
+    deviceName: 'Helper',
+  },
   { req: { headers: {}, cookies: {} }, res: makeRes() },
 )
 const accDup = await createAccount(
@@ -773,8 +846,20 @@ const issuedTok = await issueSession(
 )
 
 function trimAcc(r) {
-  if (r.ok) return { ok: true, hasToken: typeof r.token === 'string' && r.token.length > 0, username: r.user.username }
-  return { ok: false, reason: r.reason, field: r.field, statusCode: r.statusCode, errorKey: r.errorKey, message: r.message }
+  if (r.ok)
+    return {
+      ok: true,
+      hasToken: typeof r.token === 'string' && r.token.length > 0,
+      username: r.user.username,
+    }
+  return {
+    ok: false,
+    reason: r.reason,
+    field: r.field,
+    statusCode: r.statusCode,
+    errorKey: r.errorKey,
+    message: r.message,
+  }
 }
 
 out.accounts = {
@@ -794,7 +879,10 @@ addTranslations('en', {
   'user.error.invalidCredentials': 'Custom invalid login message.',
   'resource.error.unauthorized': 'Custom unauthorized message.',
 })
-const customLogin = await logInH({ body: { email: 'none@example.org', password: 'wrong' }, headers: {}, cookies: {} }, makeRes())
+const customLogin = await logInH(
+  { body: { email: 'none@example.org', password: 'wrong' }, headers: {}, cookies: {} },
+  makeRes(),
+)
 const customMe = await readSelfH({}, makeRes({}))
 out.i18n = {
   loginError: customLogin.body.error,

@@ -16,13 +16,21 @@ const mutating = {
   pragma: isMutating('PRAGMA table_info("users")'),
 }
 
-const pgPublic = await serverTarget('postgresql://u:p@db.example.com:5432/app?sslmode=require', 'postgresql', {
-  resolve: async () => [{ address: '93.184.216.34', family: 4 }],
-})
+const pgPublic = await serverTarget(
+  'postgresql://u:p@db.example.com:5432/app?sslmode=require',
+  'postgresql',
+  {
+    resolve: async () => [{ address: '93.184.216.34', family: 4 }],
+  },
+)
 
-const pgVerifyFull = await serverTarget('postgresql://u:p@db.example.com:5432/app?sslmode=verify-full', 'postgresql', {
-  resolve: async () => [{ address: '93.184.216.34', family: 4 }],
-})
+const pgVerifyFull = await serverTarget(
+  'postgresql://u:p@db.example.com:5432/app?sslmode=verify-full',
+  'postgresql',
+  {
+    resolve: async () => [{ address: '93.184.216.34', family: 4 }],
+  },
+)
 
 let privateErr = null
 try {
@@ -64,15 +72,20 @@ try {
 const allowedMemory = sqliteFileWithin(':memory:', [])
 const allowedInside = sqliteFileWithin(input.insideFile, [input.rootDir])
 
-process.stdout.write(JSON.stringify({
-  mutating,
-  pgPublic: pgPublic.connectionString,
-  pgVerifyFull: { connectionString: pgVerifyFull.connectionString, hasSsl: Boolean(pgVerifyFull.ssl?.rejectUnauthorized) },
-  privateErr,
-  socketErr,
-  extraParamErr,
-  noRootsErr,
-  outsideErr,
-  allowedMemory,
-  allowedInside,
-}))
+process.stdout.write(
+  JSON.stringify({
+    mutating,
+    pgPublic: pgPublic.connectionString,
+    pgVerifyFull: {
+      connectionString: pgVerifyFull.connectionString,
+      hasSsl: Boolean(pgVerifyFull.ssl?.rejectUnauthorized),
+    },
+    privateErr,
+    socketErr,
+    extraParamErr,
+    noRootsErr,
+    outsideErr,
+    allowedMemory,
+    allowedInside,
+  }),
+)

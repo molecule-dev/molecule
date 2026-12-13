@@ -192,7 +192,11 @@ const extended = {}
   })
   const weekAfterPartial = await store.verifySubscription(weekSub.id)
 
-  await store.updateSubscription({ userId: 'u_unlisted', newProductId: 'unlisted_plan', quantity: 1 })
+  await store.updateSubscription({
+    userId: 'u_unlisted',
+    newProductId: 'unlisted_plan',
+    quantity: 1,
+  })
   const unlistedSub = ledger.records.subscriptions[2]
   const unlistedRefund = store.refund({ subscriptionId: unlistedSub.id, cancelSubscription: false })
 
@@ -257,7 +261,10 @@ const extended = {}
   })
   const handledForged = await store.handleWebhookEvent(forgedWebhookReq)
   const handledStale = await store.handleWebhookEvent(staleWebhookReq)
-  const handledMissingSig = await store.handleWebhookEvent({ rawBody: subWebhookReq.rawBody, headers: {} })
+  const handledMissingSig = await store.handleWebhookEvent({
+    rawBody: subWebhookReq.rawBody,
+    headers: {},
+  })
   const badJsonBody = '{not-json'
   const handledBadJson = await store.handleWebhookEvent({
     rawBody: badJsonBody,
@@ -298,10 +305,16 @@ const extended = {}
     confirmMissing: await captureErr(() => store.confirmSetupIntent('seti_missing')),
     confirmAlready: await captureErr(() => store.confirmSetupIntent(autoSetup.id)),
     webhookSubMissing: await captureErr(() =>
-      store.buildWebhookRequest({ type: 'customer.subscription.updated', subscriptionId: 'sub_missing' }),
+      store.buildWebhookRequest({
+        type: 'customer.subscription.updated',
+        subscriptionId: 'sub_missing',
+      }),
     ),
     webhookSessionMissing: await captureErr(() =>
-      store.buildWebhookRequest({ type: 'checkout.session.completed', checkoutSessionId: 'cs_missing' }),
+      store.buildWebhookRequest({
+        type: 'checkout.session.completed',
+        checkoutSessionId: 'cs_missing',
+      }),
     ),
     webhookEmpty: await captureErr(() => store.buildWebhookRequest({ type: 'x' })),
     verifyReceipt: await captureErr(() => store.verifyReceipt('rcpt', 'prod_1')),

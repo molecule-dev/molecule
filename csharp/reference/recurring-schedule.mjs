@@ -1,8 +1,4 @@
-import {
-  expandOccurrences,
-  nextOccurrence,
-  validateRule,
-} from '@molecule/api-recurring-schedule'
+import { expandOccurrences, nextOccurrence, validateRule } from '@molecule/api-recurring-schedule'
 
 const rules = [
   { frequency: 'DAILY', startDate: '2026-01-01T09:30:00.000Z', interval: 2, count: 5 },
@@ -74,13 +70,35 @@ console.log(
       nextOccurrence(rules[0], undefined, { maxOccurrences: 0 }),
     ],
     expand: [
-      expandOccurrences(rules[0], { start: '2026-01-01T00:00:00.000Z', end: '2026-02-01T00:00:00.000Z' }),
-      expandOccurrences(rules[1], { start: '2026-01-01T00:00:00.000Z', end: '2026-02-15T00:00:00.000Z' }),
-      expandOccurrences(rules[2], { start: '2026-01-01T00:00:00.000Z', end: '2026-08-01T00:00:00.000Z' }),
-      expandOccurrences(rules[3], { start: '2026-01-01T00:00:00.000Z', end: '2028-01-01T00:00:00.000Z' }),
-      expandOccurrences(rules[4], { start: '2024-01-01T00:00:00.000Z', end: '2029-01-01T00:00:00.000Z' }),
-      expandOccurrences(rules[5], { start: '2026-06-01T00:00:00.000Z', end: '2026-06-05T00:00:00.000Z' }, { maxOccurrences: 3 }),
-      expandOccurrences(rules[0], { start: '2026-02-01T00:00:00.000Z', end: '2026-01-01T00:00:00.000Z' }),
+      expandOccurrences(rules[0], {
+        start: '2026-01-01T00:00:00.000Z',
+        end: '2026-02-01T00:00:00.000Z',
+      }),
+      expandOccurrences(rules[1], {
+        start: '2026-01-01T00:00:00.000Z',
+        end: '2026-02-15T00:00:00.000Z',
+      }),
+      expandOccurrences(rules[2], {
+        start: '2026-01-01T00:00:00.000Z',
+        end: '2026-08-01T00:00:00.000Z',
+      }),
+      expandOccurrences(rules[3], {
+        start: '2026-01-01T00:00:00.000Z',
+        end: '2028-01-01T00:00:00.000Z',
+      }),
+      expandOccurrences(rules[4], {
+        start: '2024-01-01T00:00:00.000Z',
+        end: '2029-01-01T00:00:00.000Z',
+      }),
+      expandOccurrences(
+        rules[5],
+        { start: '2026-06-01T00:00:00.000Z', end: '2026-06-05T00:00:00.000Z' },
+        { maxOccurrences: 3 },
+      ),
+      expandOccurrences(rules[0], {
+        start: '2026-02-01T00:00:00.000Z',
+        end: '2026-01-01T00:00:00.000Z',
+      }),
     ],
   }),
 )

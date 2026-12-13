@@ -48,7 +48,11 @@ const helperChecks = {}
 {
   const p = createProcessLifecycleProvider({ now: () => 1 })
   const headersBefore = {}
-  applyDrainingResponseHeaders(p, { setHeader: (k, v) => (headersBefore[k.toLowerCase()] = v) }, { 'X-Handoff': '1' })
+  applyDrainingResponseHeaders(
+    p,
+    { setHeader: (k, v) => (headersBefore[k.toLowerCase()] = v) },
+    { 'X-Handoff': '1' },
+  )
   const drainMw = createDrainHeaderMiddleware(p)
   const mwHeadersBefore = {}
   let nextBefore = false

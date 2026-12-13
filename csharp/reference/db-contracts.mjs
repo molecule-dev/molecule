@@ -67,7 +67,7 @@ if (input.mode === 'sqlite-contract') {
     `"data" JSONB DEFAULT '{}'::jsonb`,
     'ON "t" USING GIN ("col")',
     'ON "t" USING BTREE ("col")',
-    'CREATE TABLE recipes (\n  id TEXT PRIMARY KEY,\n  created_at TEXT DEFAULT (datetime(\'now\'))\n)',
+    "CREATE TABLE recipes (\n  id TEXT PRIMARY KEY,\n  created_at TEXT DEFAULT (datetime('now'))\n)",
   ]
 
   const placeholderCases = [
@@ -83,7 +83,7 @@ if (input.mode === 'sqlite-contract') {
     ["SELECT '\\', col$2, [na?me], /* /* $8 */ $1", [7]],
     ["SELECT 'it''s $4?' /* ? */", [7]],
     ["SELECT E'it\\'s $9?', $1", [7]],
-    ["SELECT $tag$ $1 ? $tag$, $$ $2 $$, $1::int", [7]],
+    ['SELECT $tag$ $1 ? $tag$, $$ $2 $$, $1::int', [7]],
     ['SELECT ?, $1', [7]],
     ['SELECT * FROM t WHERE a = $1 AND b = $2', ['x']],
     ['SELECT * FROM t WHERE a = $0', ['x']],
@@ -112,30 +112,24 @@ if (input.mode === 'sqlite-contract') {
     ],
   )
 
-  const coerced = [
-    true,
-    false,
-    null,
-    42,
-    'hello',
-    { a: 1 },
-    ['x', 'y'],
-  ].map((v) => sqliteBond.coerceSqliteParam(v))
+  const coerced = [true, false, null, 42, 'hello', { a: 1 }, ['x', 'y']].map((v) =>
+    sqliteBond.coerceSqliteParam(v),
+  )
 
   emit({
     capabilities: sqliteBond.sqlCapabilities,
-      ledger: sqliteBond.MIGRATION_LEDGER,
-      ddl: ddlCases.map((sql) => ({ sql, translated: sqliteBond.translateDdlToSqlite(sql) })),
-      placeholders: placeholderCases.map(([sql, values]) => ({
-        sql,
-        values,
-        outcome: capture(() => sqliteBond.convertPlaceholders(sql, values)),
-      })),
-      masks: maskCases.map(([sql, keep]) => ({
-        sql,
-        keep,
-        masked: sqliteSqlCode.maskSql(sql, keep),
-      })),
+    ledger: sqliteBond.MIGRATION_LEDGER,
+    ddl: ddlCases.map((sql) => ({ sql, translated: sqliteBond.translateDdlToSqlite(sql) })),
+    placeholders: placeholderCases.map(([sql, values]) => ({
+      sql,
+      values,
+      outcome: capture(() => sqliteBond.convertPlaceholders(sql, values)),
+    })),
+    masks: maskCases.map(([sql, keep]) => ({
+      sql,
+      keep,
+      masked: sqliteSqlCode.maskSql(sql, keep),
+    })),
     coerced,
     normalizedRows,
   })
@@ -186,20 +180,42 @@ ALTER TABLE "projects" DROP COLUMN IF EXISTS "nonexistent_col";`,
 
       // Insert bare row relying on translated defaults
       await pool.query('INSERT INTO "projects" ("userId") VALUES ($1)', ['u1'])
-      const proj = (await pool.query('SELECT * FROM "projects" WHERE "userId" = $1', ['u1'])).rows[0]
+      const proj = (await pool.query('SELECT * FROM "projects" WHERE "userId" = $1', ['u1']))
+        .rows[0]
 
       // Foreign key cascade check
-      await pool.query('INSERT INTO "items" ("projectId", "title") VALUES ($1, $2)', [proj.id, 'child'])
+      await pool.query('INSERT INTO "items" ("projectId", "title") VALUES ($1, $2)', [
+        proj.id,
+        'child',
+      ])
       await pool.query('DELETE FROM "projects" WHERE "id" = $1', [proj.id])
       const itemsAfterCascade = (await pool.query('SELECT COUNT(*) AS n FROM "items"')).rows[0].n
 
       // Unique partial index check
-      await pool.query('INSERT INTO "projects" ("id", "userId", "active") VALUES ($1, $2, $3)', ['p1', 'u2', false])
-      await pool.query('INSERT INTO "projects" ("id", "userId", "active") VALUES ($1, $2, $3)', ['p2', 'u2', false])
-      const inactiveCount = (await pool.query('SELECT COUNT(*) AS n FROM "projects" WHERE "userId" = $1', ['u2'])).rows[0].n
-      await pool.query('INSERT INTO "projects" ("id", "userId", "active") VALUES ($1, $2, $3)', ['p3', 'u2', true])
+      await pool.query('INSERT INTO "projects" ("id", "userId", "active") VALUES ($1, $2, $3)', [
+        'p1',
+        'u2',
+        false,
+      ])
+      await pool.query('INSERT INTO "projects" ("id", "userId", "active") VALUES ($1, $2, $3)', [
+        'p2',
+        'u2',
+        false,
+      ])
+      const inactiveCount = (
+        await pool.query('SELECT COUNT(*) AS n FROM "projects" WHERE "userId" = $1', ['u2'])
+      ).rows[0].n
+      await pool.query('INSERT INTO "projects" ("id", "userId", "active") VALUES ($1, $2, $3)', [
+        'p3',
+        'u2',
+        true,
+      ])
       const dupActiveErr = await captureAsync(() =>
-        pool.query('INSERT INTO "projects" ("id", "userId", "active") VALUES ($1, $2, $3)', ['p4', 'u2', true]),
+        pool.query('INSERT INTO "projects" ("id", "userId", "active") VALUES ($1, $2, $3)', [
+          'p4',
+          'u2',
+          true,
+        ]),
       )
 
       // Standalone BEGIN rejected
@@ -225,7 +241,11 @@ ALTER TABLE "projects" DROP COLUMN IF EXISTS "nonexistent_col";`,
         store.findMany('projects', { where: [{ field: 'missing_col', operator: '=', value: 1 }] }),
       )
 
-      const ledgerRows = (await pool.query(`SELECT "file", "namespace" FROM "${sqliteBond.MIGRATION_LEDGER}" ORDER BY "file"`)).rows
+      const ledgerRows = (
+        await pool.query(
+          `SELECT "file", "namespace" FROM "${sqliteBond.MIGRATION_LEDGER}" ORDER BY "file"`,
+        )
+      ).rows
       await pool.end()
 
       // Bad migration errors
@@ -244,8 +264,13 @@ ALTER TABLE "projects" DROP COLUMN IF EXISTS "nonexistent_col";`,
       const ambDb = join(dir, 'amb.db')
       process.env.SQLITE_PATH = ambDb
       const ambPool = sqliteBond.createPool({ path: ambDb })
-      await ambPool.query(`CREATE TABLE "${sqliteBond.MIGRATION_LEDGER}" ("file" TEXT PRIMARY KEY, "applied_at" TEXT NOT NULL)`)
-      await ambPool.query(`INSERT INTO "${sqliteBond.MIGRATION_LEDGER}" ("file", "applied_at") VALUES ($1, $2)`, ['001_init.sql', '2026-01-01T00:00:00.000Z'])
+      await ambPool.query(
+        `CREATE TABLE "${sqliteBond.MIGRATION_LEDGER}" ("file" TEXT PRIMARY KEY, "applied_at" TEXT NOT NULL)`,
+      )
+      await ambPool.query(
+        `INSERT INTO "${sqliteBond.MIGRATION_LEDGER}" ("file", "applied_at") VALUES ($1, $2)`,
+        ['001_init.sql', '2026-01-01T00:00:00.000Z'],
+      )
       await ambPool.end()
       const ambiguousErr = await captureAsync(() =>
         sqliteBond.createMigrator(ambDir1, { namespace: 'pkg', legacyDirectories: [ambDir2] })(),
@@ -253,24 +278,24 @@ ALTER TABLE "projects" DROP COLUMN IF EXISTS "nonexistent_col";`,
 
       emit({
         stats,
-          fkPragma: fkPragma.rows[0],
-          busyPragma: busyPragma.rows[0],
-          walPragma: walPragma.rows[0],
-          generatedIdPattern: /^[0-9a-f]{32}$/.test(proj.id),
-          generatedIsoPattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(proj.createdAt),
-          projActive: proj.active,
-          projPackages: proj.packages,
-          itemsAfterCascade,
-          inactiveCount,
-          dupActiveFailed: Boolean(dupActiveErr.error),
-          standaloneBeginErr: standaloneBeginErr.error,
-          nestedConnectErr: nestedConnectErr.error,
-          nestedEndErr: nestedEndErr.error,
-          releasedErr: releasedErr.error,
-          finishedTxErr: finishedTxErr.error,
-          doubleCommitErr: doubleCommitErr.error,
-          badColErrHasTable: badColErr.error?.includes('(table "projects")') ?? false,
-          ledgerRows,
+        fkPragma: fkPragma.rows[0],
+        busyPragma: busyPragma.rows[0],
+        walPragma: walPragma.rows[0],
+        generatedIdPattern: /^[0-9a-f]{32}$/.test(proj.id),
+        generatedIsoPattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(proj.createdAt),
+        projActive: proj.active,
+        projPackages: proj.packages,
+        itemsAfterCascade,
+        inactiveCount,
+        dupActiveFailed: Boolean(dupActiveErr.error),
+        standaloneBeginErr: standaloneBeginErr.error,
+        nestedConnectErr: nestedConnectErr.error,
+        nestedEndErr: nestedEndErr.error,
+        releasedErr: releasedErr.error,
+        finishedTxErr: finishedTxErr.error,
+        doubleCommitErr: doubleCommitErr.error,
+        badColErrHasTable: badColErr.error?.includes('(table "projects")') ?? false,
+        ledgerRows,
         badTxErr: badTxErr.error,
         ambiguousErr: ambiguousErr.error,
       })
@@ -397,43 +422,37 @@ ALTER TABLE "projects" DROP COLUMN IF EXISTS "nonexistent_col";`,
     ],
   )
 
-  const coerced = [
-    { a: 1 },
-    ['x'],
-    null,
-    false,
-    true,
-    7,
-    'hi',
-  ].map((v) => mysqlUtilities.coerceMysqlParam(v))
+  const coerced = [{ a: 1 }, ['x'], null, false, true, 7, 'hi'].map((v) =>
+    mysqlUtilities.coerceMysqlParam(v),
+  )
 
   emit({
     capabilities: mysqlBond.sqlCapabilities,
-      ledger: mysqlBond.MIGRATION_LEDGER,
-      ddl: ddlCases.map(([sql, source]) => ({
-        sql,
-        source,
-        outcome: capture(() => mysqlUtilities.translateDdlToMysql(sql, source ? { source } : {})),
-      })),
-      placeholders: placeholderCases.map(([sql, values, escapeId, syntax]) => ({
-        sql,
-        values,
-        escapeId,
-        syntax,
-        outcome: capture(() =>
-          mysqlUtilities.convertPlaceholders(
-            sql,
-            values,
-            escapeId ? (id) => '`' + id.replace(/`/g, '``').replace(/\./g, '`.`') + '`' : undefined,
-            syntax,
-          ),
+    ledger: mysqlBond.MIGRATION_LEDGER,
+    ddl: ddlCases.map(([sql, source]) => ({
+      sql,
+      source,
+      outcome: capture(() => mysqlUtilities.translateDdlToMysql(sql, source ? { source } : {})),
+    })),
+    placeholders: placeholderCases.map(([sql, values, escapeId, syntax]) => ({
+      sql,
+      values,
+      escapeId,
+      syntax,
+      outcome: capture(() =>
+        mysqlUtilities.convertPlaceholders(
+          sql,
+          values,
+          escapeId ? (id) => '`' + id.replace(/`/g, '``').replace(/\./g, '`.`') + '`' : undefined,
+          syntax,
         ),
-      })),
-      findPartial: findPartialCases.map((sql) => ({
-        sql,
-        found: mysqlDialect.findUniquePartialIndex(sql),
-      })),
-      missingConfig,
+      ),
+    })),
+    findPartial: findPartialCases.map((sql) => ({
+      sql,
+      found: mysqlDialect.findUniquePartialIndex(sql),
+    })),
+    missingConfig,
     coerced,
     normalizedRows,
   })
@@ -444,8 +463,12 @@ ALTER TABLE "projects" DROP COLUMN IF EXISTS "nonexistent_col";`,
     trace() {},
     debug() {},
     info() {},
-    warn(...args) { warnings.push(args.map(String).join(' ')) },
-    error(...args) { errors.push(args.map(String).join(' ')) },
+    warn(...args) {
+      warnings.push(args.map(String).join(' '))
+    },
+    error(...args) {
+      errors.push(args.map(String).join(' '))
+    },
   })
 
   const localUrls = [
@@ -482,7 +505,9 @@ ALTER TABLE "projects" DROP COLUMN IF EXISTS "nonexistent_col";`,
     const missingCaErrors = errors.length
 
     delete process.env.PGSSLROOTCERT
-    const noVerifyUrl = pgBond.deriveSsl('postgres://user:pw@db.example-cloud.com:5432/app?sslmode=no-verify')
+    const noVerifyUrl = pgBond.deriveSsl(
+      'postgres://user:pw@db.example-cloud.com:5432/app?sslmode=no-verify',
+    )
     process.env.DATABASE_SSL_REJECT_UNAUTHORIZED = 'false'
     const envOptOut = pgBond.deriveSsl('postgres://user:pw@db.example-cloud.com:5432/app')
     const warningCountAfterTwoCalls = warnings.length
@@ -492,14 +517,14 @@ ALTER TABLE "projects" DROP COLUMN IF EXISTS "nonexistent_col";`,
 
     emit({
       capabilities: pgBond.sqlCapabilities,
-        ledger: pgBond.MIGRATION_LEDGER,
-        localResults,
-        withCa,
-        missingCa,
-        missingCaErrors,
-        noVerifyUrl,
-        envOptOut,
-        warningCountAfterTwoCalls,
+      ledger: pgBond.MIGRATION_LEDGER,
+      localResults,
+      withCa,
+      missingCa,
+      missingCaErrors,
+      noVerifyUrl,
+      envOptOut,
+      warningCountAfterTwoCalls,
       warningText: warnings[0],
       missingDbUrl,
     })
@@ -537,13 +562,16 @@ ALTER TABLE "projects" DROP COLUMN IF EXISTS "nonexistent_col";`,
 
     emit({
       stmtTimeout,
-        idleTimeout,
-        hasStats: typeof stats?.total === 'number' && typeof stats?.idle === 'number' && typeof stats?.waiting === 'number',
-        standaloneBeginErr: standaloneBeginErr.error,
-        nestedConnectErr: nestedConnectErr.error,
-        nestedEndErr: nestedEndErr.error,
-        releasedErr: releasedErr.error,
-        finishedTxErr: finishedTxErr.error,
+      idleTimeout,
+      hasStats:
+        typeof stats?.total === 'number' &&
+        typeof stats?.idle === 'number' &&
+        typeof stats?.waiting === 'number',
+      standaloneBeginErr: standaloneBeginErr.error,
+      nestedConnectErr: nestedConnectErr.error,
+      nestedEndErr: nestedEndErr.error,
+      releasedErr: releasedErr.error,
+      finishedTxErr: finishedTxErr.error,
       commitAfterRollbackErr: commitAfterRollbackErr.error,
       abortedCommitErr: abortedCommitErr.error,
     })
@@ -569,11 +597,11 @@ ALTER TABLE "projects" DROP COLUMN IF EXISTS "nonexistent_col";`,
 
     emit({
       hasStats,
-        standaloneBeginErr: standaloneBeginErr.error,
-        standaloneAutocommitErr: standaloneAutocommitErr.error,
-        nestedConnectErr: nestedConnectErr.error,
-        nestedEndErr: nestedEndErr.error,
-        releasedErr: releasedErr.error,
+      standaloneBeginErr: standaloneBeginErr.error,
+      standaloneAutocommitErr: standaloneAutocommitErr.error,
+      nestedConnectErr: nestedConnectErr.error,
+      nestedEndErr: nestedEndErr.error,
+      releasedErr: releasedErr.error,
       finishedTxErr: finishedTxErr.error,
       commitAfterRollbackErr: commitAfterRollbackErr.error,
     })

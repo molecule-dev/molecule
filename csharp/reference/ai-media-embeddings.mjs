@@ -16,7 +16,9 @@ async function capture(fn) {
     return {
       error: err instanceof Error ? err.message : String(err),
       ...(err && typeof err === 'object' && 'status' in err ? { status: err.status } : {}),
-      ...(err && typeof err === 'object' && 'statusCode' in err ? { statusCode: err.statusCode } : {}),
+      ...(err && typeof err === 'object' && 'statusCode' in err
+        ? { statusCode: err.statusCode }
+        : {}),
       ...(err && typeof err === 'object' && 'errorKey' in err ? { errorKey: err.errorKey } : {}),
       ...(err && typeof err === 'object' && 'code' in err && err.code !== undefined
         ? { code: err.code }
@@ -45,7 +47,14 @@ const WEBP_BYTES = Buffer.from([
   0x52, 0x49, 0x46, 0x46, 0x10, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20,
 ])
 
-function buildWav({ sampleRate, channels, bitsPerSample, audioFormat = 1, frames, extensiblePcm = false }) {
+function buildWav({
+  sampleRate,
+  channels,
+  bitsPerSample,
+  audioFormat = 1,
+  frames,
+  extensiblePcm = false,
+}) {
   const bytesPerSample = bitsPerSample / 8
   const dataBytes = frames * channels * bytesPerSample
   const fmtSize = extensiblePcm ? 40 : 16
@@ -139,9 +148,11 @@ if (mode === 'vllm-omni') {
           vllmOmni.nearestQwenImage21Size,
         ),
         transparent: vllmOmni.transparentPrompt('  A red sneaker, side view...  '),
-        isH3: ['MiniMaxAI/MiniMax-H3-Image', 'MiniMax-H3-Image-Highspeed', 'Qwen/Qwen-Image-2.1'].map(
-          vllmOmni.isMinimaxH3Image,
-        ),
+        isH3: [
+          'MiniMaxAI/MiniMax-H3-Image',
+          'MiniMax-H3-Image-Highspeed',
+          'Qwen/Qwen-Image-2.1',
+        ].map(vllmOmni.isMinimaxH3Image),
         nearestH3: ['1024x1024', '1920x1080', '2520x1080', 'auto'].map(
           vllmOmni.nearestMinimaxH3ImageSize,
         ),
@@ -201,9 +212,7 @@ if (mode === 'vllm-omni') {
           }),
         ),
       },
-      generateQwen: await capture(() =>
-        pOk.generate({ prompt: 'a fox', size: '1024x1024', n: 2 }),
-      ),
+      generateQwen: await capture(() => pOk.generate({ prompt: 'a fox', size: '1024x1024', n: 2 })),
       generateH3Default: await capture(() =>
         pOk.generate({ prompt: 'a castle', model: 'MiniMaxAI/MiniMax-H3-Image' }),
       ),
@@ -315,8 +324,12 @@ if (mode === 'vllm-omni') {
       },
       validations: {
         missingBaseUrl: await capture(() => pNoUrl.generate({ prompt: 'a' })),
-        nanDuration: await capture(() => pNoAuth.generate({ prompt: 'a', durationSeconds: Number.NaN })),
-        infFps: await capture(() => pNoAuth.generate({ prompt: 'a', fps: Number.POSITIVE_INFINITY })),
+        nanDuration: await capture(() =>
+          pNoAuth.generate({ prompt: 'a', durationSeconds: Number.NaN }),
+        ),
+        infFps: await capture(() =>
+          pNoAuth.generate({ prompt: 'a', fps: Number.POSITIVE_INFINITY }),
+        ),
         distillGuidance: await capture(() => pNoAuth.generate({ prompt: 'a', guidanceScale: 5 })),
         badIds: ['', '..', 'a/../b', '%2e%2e', 'a?x=1', 'a#f', 'a//b'].map((id) => ({ id })),
         badIdResults: await Promise.all(
@@ -343,18 +356,26 @@ if (mode === 'vllm-omni') {
       statusQueued: await capture(() => pNoAuth.getStatus('job-queued')),
       statusInProgress: await capture(() => pNoAuth.getStatus('job-progress')),
       statusCompletedNoAuth: await capture(() => pNoAuth.getStatus('job-done')),
-      statusCompletedAuth1: await capture(async () => normalizeKStatus(await pAuth.getStatus('job-done'))),
-      statusCompletedAuth2: await capture(async () => normalizeKStatus(await pAuth.getStatus('job-done'))),
+      statusCompletedAuth1: await capture(async () =>
+        normalizeKStatus(await pAuth.getStatus('job-done')),
+      ),
+      statusCompletedAuth2: await capture(async () =>
+        normalizeKStatus(await pAuth.getStatus('job-done')),
+      ),
       statusFailedSafe: await capture(() => pAuth.getStatus('job-fail-safe')),
       statusFailedRedacted: await capture(() => pAuth.getStatus('job-fail-leak')),
       statusUnknown: await capture(() => pNoAuth.getStatus('job-unknown')),
       http500: await capture(() => pAuth.getStatus('job-500')),
       nonJson200: await capture(() => pNoAuth.getStatus('job-nonjson')),
       missingJobId: await capture(() =>
-        kandinsky.createProvider({ baseUrl: `${baseUrl}/kandinsky-noid` }).generate({ prompt: 'x' }),
+        kandinsky
+          .createProvider({ baseUrl: `${baseUrl}/kandinsky-noid` })
+          .generate({ prompt: 'x' }),
       ),
       unpollableMintedId: await capture(() =>
-        kandinsky.createProvider({ baseUrl: `${baseUrl}/kandinsky-badid` }).generate({ prompt: 'x' }),
+        kandinsky
+          .createProvider({ baseUrl: `${baseUrl}/kandinsky-badid` })
+          .generate({ prompt: 'x' }),
       ),
     }),
   )
@@ -391,8 +412,12 @@ if (mode === 'vllm-omni') {
       validations: {
         missingKey: await capture(() => pNoKey.generate({ prompt: 'a' })),
         badModel: await capture(() => pOk.generate({ prompt: 'a', model: 'ltx-1' })),
-        missingDuration23: await capture(() => pOk.generate({ prompt: 'a', model: 'ltx-2-3-fast' })),
-        nanDuration: await capture(() => pOk.generate({ prompt: 'a', durationSeconds: Number.NaN })),
+        missingDuration23: await capture(() =>
+          pOk.generate({ prompt: 'a', model: 'ltx-2-3-fast' }),
+        ),
+        nanDuration: await capture(() =>
+          pOk.generate({ prompt: 'a', durationSeconds: Number.NaN }),
+        ),
         infFps: await capture(() => pOk.generate({ prompt: 'a', fps: Number.POSITIVE_INFINITY })),
         badResolution: await capture(() => pOk.generate({ prompt: 'a', resolution: '1080p' })),
         badCamera: await capture(() => pOk.generate({ prompt: 'a', cameraMotion: 'pan_left' })),
@@ -417,11 +442,17 @@ if (mode === 'vllm-omni') {
       generateI2VLtxUri: await capture(() =>
         pOk.generate({ prompt: 'animate', image: 'ltx://storage/abc' }),
       ),
-      generateI2VUpload: await capture(() => pOk.generate({ prompt: 'animate', image: JPEG_BYTES })),
+      generateI2VUpload: await capture(() =>
+        pOk.generate({ prompt: 'animate', image: JPEG_BYTES }),
+      ),
       statusPending: await capture(() => pOk.getStatus('ltx/text-to-video/ltx-2-5-fast/j-pending')),
-      statusProcessing: await capture(() => pOk.getStatus('ltx/text-to-video/ltx-2-5-fast/j-processing')),
+      statusProcessing: await capture(() =>
+        pOk.getStatus('ltx/text-to-video/ltx-2-5-fast/j-processing'),
+      ),
       statusCompleted: await capture(() => pOk.getStatus('ltx/text-to-video/ltx-2-5-fast/j-done')),
-      statusCompletedNoUrl: await capture(() => pOk.getStatus('ltx/text-to-video/ltx-2-5-fast/j-nourl')),
+      statusCompletedNoUrl: await capture(() =>
+        pOk.getStatus('ltx/text-to-video/ltx-2-5-fast/j-nourl'),
+      ),
       statusFailed: await capture(() => pOk.getStatus('ltx/text-to-video/ltx-2-5-fast/j-fail')),
       statusUnknown: await capture(() => pOk.getStatus('ltx/text-to-video/ltx-2-5-fast/j-unknown')),
       http402: await capture(() => pOk.getStatus('ltx/text-to-video/ltx-2-5-fast/j-402')),
@@ -479,13 +510,19 @@ if (mode === 'vllm-omni') {
         badModel: await capture(() => pOk.generate({ prompt: 'a', model: 'MiniMax-H1' })),
         expansionOnNonMax: await capture(() =>
           minimaxVideo
-            .createProvider({ apiKey: 'mm-key', baseUrl: `${baseUrl}/minimax`, promptExpansionMode: 'quality' })
+            .createProvider({
+              apiKey: 'mm-key',
+              baseUrl: `${baseUrl}/minimax`,
+              promptExpansionMode: 'quality',
+            })
             .generate({ prompt: 'a', model: 'MiniMax-H3' }),
         ),
         durationTooLowH3: await capture(() => pOk.generate({ prompt: 'a', durationSeconds: 3 })),
         durationTooLowMax: await capture(() => pMax.generate({ prompt: 'a', durationSeconds: 4 })),
         durationTooHigh: await capture(() => pOk.generate({ prompt: 'a', durationSeconds: 16 })),
-        durationNaN: await capture(() => pOk.generate({ prompt: 'a', durationSeconds: Number.NaN })),
+        durationNaN: await capture(() =>
+          pOk.generate({ prompt: 'a', durationSeconds: Number.NaN }),
+        ),
         badResolution: await capture(() => pOk.generate({ prompt: 'a', resolution: 'hd' })),
         twoKOnLite: await capture(() =>
           pOk.generate({ prompt: 'a', model: 'MiniMax-H3-Lite', resolution: '2560x1440' }),
@@ -627,8 +664,20 @@ if (mode === 'vllm-omni') {
   const wav16Stereo = buildWav({ sampleRate: 48000, channels: 2, bitsPerSample: 16, frames: 24 })
   const wav24 = buildWav({ sampleRate: 16000, channels: 1, bitsPerSample: 24, frames: 8 })
   const wav32Int = buildWav({ sampleRate: 16000, channels: 1, bitsPerSample: 32, frames: 8 })
-  const wav32Float = buildWav({ sampleRate: 16000, channels: 1, bitsPerSample: 32, audioFormat: 3, frames: 8 })
-  const wav64Float = buildWav({ sampleRate: 16000, channels: 1, bitsPerSample: 64, audioFormat: 3, frames: 8 })
+  const wav32Float = buildWav({
+    sampleRate: 16000,
+    channels: 1,
+    bitsPerSample: 32,
+    audioFormat: 3,
+    frames: 8,
+  })
+  const wav64Float = buildWav({
+    sampleRate: 16000,
+    channels: 1,
+    bitsPerSample: 64,
+    audioFormat: 3,
+    frames: 8,
+  })
   const wavExtensible = buildWav({
     sampleRate: 16000,
     channels: 1,
@@ -637,7 +686,13 @@ if (mode === 'vllm-omni') {
     frames: 8,
     extensiblePcm: true,
   })
-  const badFormatWav = buildWav({ sampleRate: 16000, channels: 1, bitsPerSample: 8, audioFormat: 7, frames: 8 })
+  const badFormatWav = buildWav({
+    sampleRate: 16000,
+    channels: 1,
+    bitsPerSample: 8,
+    audioFormat: 7,
+    frames: 8,
+  })
 
   const localWavPath = path.join(tmpDir, 'gemma-clip.wav')
   fs.writeFileSync(localWavPath, wav16Stereo)
@@ -682,10 +737,14 @@ if (mode === 'vllm-omni') {
         wavExtensible: roundNums(gemma.decodeWav(wavExtensible).samples),
         nonWavErr: captureSync(() => gemma.decodeWav(new Uint8Array([1, 2, 3, 4]))),
         badFormatErr: captureSync(() => gemma.decodeWav(badFormatWav)),
-        httpBytes: Buffer.from(await gemma.readMediaBytes(`${baseUrl}/media/clip.wav`)).toString('base64'),
+        httpBytes: Buffer.from(await gemma.readMediaBytes(`${baseUrl}/media/clip.wav`)).toString(
+          'base64',
+        ),
         http404: await capture(() => gemma.readMediaBytes(`${baseUrl}/media/missing.wav`)),
         loadAudioFile: roundNums(await gemma.loadAudio(localWavPath)),
-        loadAudioHttp: roundNums(await gemma.loadAudio({ data: `${baseUrl}/media/clip.wav`, mimeType: 'audio/x-wav' })),
+        loadAudioHttp: roundNums(
+          await gemma.loadAudio({ data: `${baseUrl}/media/clip.wav`, mimeType: 'audio/x-wav' }),
+        ),
         loadAudioBadMime: await capture(() =>
           gemma.loadAudio({ data: wav8, mimeType: 'audio/mpeg' }),
         ),
@@ -699,7 +758,9 @@ if (mode === 'vllm-omni') {
         badDimensions: captureSync(() => gemma.createProvider({ dimensions: 64 })),
         emptyEmbed: await pDefault.embed({ input: [] }),
         emptyDocs: await pDefault.embedDocuments([]),
-        contentVideo: await capture(() => pDefault.embedContent({ inputs: [{ video: new Uint8Array([1]) }] })),
+        contentVideo: await capture(() =>
+          pDefault.embedContent({ inputs: [{ video: new Uint8Array([1]) }] }),
+        ),
         contentEmpty: await capture(() => pDefault.embedContent({ inputs: [{}] })),
         contentImageDisabled: await capture(() =>
           pDefault.embedContent({ inputs: [{ image: new Uint8Array([1]) }] }),

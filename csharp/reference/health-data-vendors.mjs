@@ -143,12 +143,18 @@ await fbVerifiers.put('code-fb-1', fbVerifier)
 
 const fbConnect = await capture(() => fb.connect('user-1', 'code-fb-1'))
 const fbConnectMissingVerifier = await capture(() => fb.connect('user-1', 'code-missing'))
-const fbConnectPublic = await capture(() => fbPublic.connectWithVerifier('user-pub', 'code-pub', 'manual-verifier'))
-const fbConnectMalformed = await capture(() => fb.connectWithVerifier('user-bad', 'code-malformed', 'v'))
+const fbConnectPublic = await capture(() =>
+  fbPublic.connectWithVerifier('user-pub', 'code-pub', 'manual-verifier'),
+)
+const fbConnectMalformed = await capture(() =>
+  fb.connectWithVerifier('user-bad', 'code-malformed', 'v'),
+)
 const fbActivity = await capture(() => fb.getDailyActivity('user-1', '2026-05-01'))
 const fbSleep = await capture(() => fb.getDailySleep('user-1', '2026-05-01'))
 const fbHr = await capture(() => fb.getDailyHeartRate('user-1', '2026-05-01'))
-const fbWeight = await capture(() => fb.getWeight('user-1', { start: '2026-04-20', end: '2026-05-01' }))
+const fbWeight = await capture(() =>
+  fb.getWeight('user-1', { start: '2026-04-20', end: '2026-05-01' }),
+)
 const fbRefresh = await capture(() => fb.refreshConnection('user-1'))
 
 // Reactive 401 refresh
@@ -221,7 +227,9 @@ const ouraActivityEmpty = await capture(() => ouraP.getDailyActivity('user-1', '
 const ouraSleep = await capture(() => ouraP.getDailySleep('user-1', '2026-05-01'))
 const ouraHr = await capture(() => ouraP.getDailyHeartRate('user-1', '2026-05-01'))
 const ouraHrEmpty = await capture(() => ouraP.getDailyHeartRate('user-1', '2026-05-02'))
-const ouraWeight = await capture(() => ouraP.getWeight('user-1', { start: '2026-04-01', end: '2026-05-01' }))
+const ouraWeight = await capture(() =>
+  ouraP.getWeight('user-1', { start: '2026-04-01', end: '2026-05-01' }),
+)
 const ouraRefresh = await capture(() => ouraP.refreshConnection('user-1'))
 
 await ouraStore.write('oura', {

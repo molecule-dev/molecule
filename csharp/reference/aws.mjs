@@ -114,9 +114,26 @@ for (const code of [200, 201, 204, 400, 403, 429, 500, 503, 0, -1])
       replyTo: { address: 'reply@example.invalid', name: 'Support' },
       html: '<strong>Hello</strong><img src="cid:badge1">',
       attachments: [
-        { filename: 'raw.bin', contentKind: 'bytes', contentData: [1, 2, 255], contentType: 'application/octet-stream' },
-        { filename: 'hex.txt', contentKind: 'hex', contentData: Buffer.from('ok').toString('hex'), encoding: 'hex', contentType: 'text/plain' },
-        { filename: 'badge.png', contentKind: 'bytes', contentData: [7, 8], contentType: 'image/png', cid: 'badge1' },
+        {
+          filename: 'raw.bin',
+          contentKind: 'bytes',
+          contentData: [1, 2, 255],
+          contentType: 'application/octet-stream',
+        },
+        {
+          filename: 'hex.txt',
+          contentKind: 'hex',
+          contentData: Buffer.from('ok').toString('hex'),
+          encoding: 'hex',
+          contentType: 'text/plain',
+        },
+        {
+          filename: 'badge.png',
+          contentKind: 'bytes',
+          contentData: [7, 8],
+          contentType: 'image/png',
+          cid: 'badge1',
+        },
       ],
     },
   ]) {
@@ -131,8 +148,19 @@ for (const code of [200, 201, 204, 400, 403, 429, 500, 503, 0, -1])
       ...message,
       attachments: message.attachments?.map((a) =>
         a.contentKind === 'bytes'
-          ? { filename: a.filename, content: Buffer.from(a.contentData), contentType: a.contentType, cid: a.cid }
-          : { filename: a.filename, content: a.contentData, encoding: a.encoding, contentType: a.contentType, cid: a.cid },
+          ? {
+              filename: a.filename,
+              content: Buffer.from(a.contentData),
+              contentType: a.contentType,
+              cid: a.cid,
+            }
+          : {
+              filename: a.filename,
+              content: a.contentData,
+              encoding: a.encoding,
+              contentType: a.contentType,
+              cid: a.cid,
+            },
       ),
     }
     const row = { message, code }
@@ -161,10 +189,26 @@ for (const code of [200, 201, 204, 400, 403, 429, 500, 503, 0, -1])
 
 // Blocked file-path attachment
 {
-  const row = { message: { from: 'sender@example.invalid', to: ['one@example.invalid'], subject: 'blocked', text: 'Hi', attachments: [{ filename: 'secret.txt', contentKind: 'path', path: '/etc/hosts' }] }, code: 200, blockedFile: true }
+  const row = {
+    message: {
+      from: 'sender@example.invalid',
+      to: ['one@example.invalid'],
+      subject: 'blocked',
+      text: 'Hi',
+      attachments: [{ filename: 'secret.txt', contentKind: 'path', path: '/etc/hosts' }],
+    },
+    code: 200,
+    blockedFile: true,
+  }
   getSesClient().send = async () => ({ MessageId: 'should-not-run' })
   try {
-    await mail.sendMail({ from: 'sender@example.invalid', to: ['one@example.invalid'], subject: 'blocked', text: 'Hi', attachments: [{ filename: 'secret.txt', path: '/etc/hosts' }] })
+    await mail.sendMail({
+      from: 'sender@example.invalid',
+      to: ['one@example.invalid'],
+      subject: 'blocked',
+      text: 'Hi',
+      attachments: [{ filename: 'secret.txt', path: '/etc/hosts' }],
+    })
   } catch (e) {
     row.error = e.message
     row.status = e.status

@@ -69,7 +69,10 @@ function createMemoryStore() {
             const av = a[field] ?? ''
             const bv = b[field] ?? ''
             if (av !== bv) {
-              const cmp = typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av).localeCompare(String(bv))
+              const cmp =
+                typeof av === 'number' && typeof bv === 'number'
+                  ? av - bv
+                  : String(av).localeCompare(String(bv))
               return direction === 'desc' ? -cmp : cmp
             }
           }
@@ -206,7 +209,11 @@ if (kind === 'payment') {
     conflictMsg = e.message
   }
   const byTx = await payment.paymentRecordService.findByTransaction('stripe', 'tx-1')
-  const byCustomer = await payment.paymentRecordService.findByCustomerData('stripe', 'customerId', 'cus_1')
+  const byCustomer = await payment.paymentRecordService.findByCustomerData(
+    'stripe',
+    'customerId',
+    'cus_1',
+  )
   const byUser = await payment.paymentRecordService.findByUserId('u1', 'stripe')
   await payment.paymentRecordService.deleteByUserId('u1')
   const byUserAfterDelete = await payment.paymentRecordService.findByUserId('u1', 'stripe')
@@ -229,12 +236,30 @@ if (kind === 'payment') {
     }),
   )
 } else if (kind === 'feature-flag') {
-  const f1 = await featureFlag.createFlagForUser('u1', { key: 'dark_mode', name: 'Dark Mode', environment: 'staging' })
-  const f2 = await featureFlag.createFlagForUser('u1', { key: 'beta', name: 'Beta', project_id: 'p1' })
+  const f1 = await featureFlag.createFlagForUser('u1', {
+    key: 'dark_mode',
+    name: 'Dark Mode',
+    environment: 'staging',
+  })
+  const f2 = await featureFlag.createFlagForUser('u1', {
+    key: 'beta',
+    name: 'Beta',
+    project_id: 'p1',
+  })
   const listed = await featureFlag.listFlagsForUser('u1', { environment: 'staging' })
   const otherUserRead = await featureFlag.getFlagForUser(f1.id, 'u2')
-  const updated = await featureFlag.updateFlagForUser(f1.id, 'u1', { is_enabled: true, state: 'on', rollout_percentage: 50 })
-  const rule = await featureFlag.addRuleToFlag(f1.id, 'u1', { attribute: 'plan', operator: 'eq', value: 'pro', serve_value: true, priority: 10 })
+  const updated = await featureFlag.updateFlagForUser(f1.id, 'u1', {
+    is_enabled: true,
+    state: 'on',
+    rollout_percentage: 50,
+  })
+  const rule = await featureFlag.addRuleToFlag(f1.id, 'u1', {
+    attribute: 'plan',
+    operator: 'eq',
+    value: 'pro',
+    serve_value: true,
+    priority: 10,
+  })
   const rules = await featureFlag.listRulesForFlag(f1.id, 'u1')
   const delRuleOther = await featureFlag.deleteRule(rule.id, f1.id, 'u2')
   const delRuleOk = await featureFlag.deleteRule(rule.id, f1.id, 'u1')
@@ -255,13 +280,35 @@ if (kind === 'payment') {
     }),
   )
 } else if (kind === 'readings') {
-  const r1 = await readings.ingestReading('u1', { sensor_id: 's1', metric: 'temp', value: 20.5, unit: 'C', recorded_at: '2026-01-01T10:00:00.000Z' })
+  const r1 = await readings.ingestReading('u1', {
+    sensor_id: 's1',
+    metric: 'temp',
+    value: 20.5,
+    unit: 'C',
+    recorded_at: '2026-01-01T10:00:00.000Z',
+  })
   const bulkCount = await readings.ingestBulk('u1', [
-    { sensor_id: 's1', metric: 'temp', value: 25.5, unit: 'C', recorded_at: '2026-01-01T10:05:00.000Z' },
-    { sensor_id: 's2', metric: 'humidity', value: 60, unit: '%', recorded_at: '2026-01-01T10:10:00.000Z' },
+    {
+      sensor_id: 's1',
+      metric: 'temp',
+      value: 25.5,
+      unit: 'C',
+      recorded_at: '2026-01-01T10:05:00.000Z',
+    },
+    {
+      sensor_id: 's2',
+      metric: 'humidity',
+      value: 60,
+      unit: '%',
+      recorded_at: '2026-01-01T10:10:00.000Z',
+    },
   ])
   const rawFiltered = await readings.listRawReadings('u1', { sensor_id: 's1', metric: 'temp' })
-  const agg = await readings.listAggregatedReadings('u1', { granularity: 'hour', sensor_id: 's1', metric: 'temp' })
+  const agg = await readings.listAggregatedReadings('u1', {
+    granularity: 'hour',
+    sensor_id: 's1',
+    metric: 'temp',
+  })
   const total = await readings.countReadings('u1')
   console.log(
     JSON.stringify({
@@ -274,8 +321,17 @@ if (kind === 'payment') {
     }),
   )
 } else if (kind === 'event-type') {
-  const et1 = await eventType.createEventTypeForOwner('host1', { name: '30 Min Chat', slug: 'chat-30', duration_minutes: 30, buffer_after_minutes: 15 })
-  const et2 = await eventType.createEventTypeForOwner('host1', { name: 'Archived', slug: 'old', is_active: false })
+  const et1 = await eventType.createEventTypeForOwner('host1', {
+    name: '30 Min Chat',
+    slug: 'chat-30',
+    duration_minutes: 30,
+    buffer_after_minutes: 15,
+  })
+  const et2 = await eventType.createEventTypeForOwner('host1', {
+    name: 'Archived',
+    slug: 'old',
+    is_active: false,
+  })
   const activeList = await eventType.listEventTypesForOwner('host1')
   const allList = await eventType.listEventTypesForOwner('host1', { include_inactive: true })
   const bySlug = await eventType.getEventTypeBySlug('chat-30')
@@ -303,7 +359,10 @@ if (kind === 'payment') {
     }),
   )
 } else if (kind === 'meeting') {
-  const m1 = await meeting.createMeetingForOwner('u1', { title: 'Kickoff', scheduled_at: '2026-02-01T14:00:00.000Z' })
+  const m1 = await meeting.createMeetingForOwner('u1', {
+    title: 'Kickoff',
+    scheduled_at: '2026-02-01T14:00:00.000Z',
+  })
   const m2 = await meeting.createMeetingForOwner('u1', { title: 'Ad-hoc' })
   const updated = await meeting.updateMeetingForOwner(m1.id, 'u1', {
     started_at: '2026-02-01T14:00:00.000Z',
@@ -311,7 +370,11 @@ if (kind === 'payment') {
     status: 'completed',
   })
   const listed = await meeting.listMeetingsForOwner('u1', { status: 'completed' })
-  const item = await meeting.createActionItem(m1.id, 'u1', { description: 'Send recap', assignee: 'Alice', due_date: '2026-02-03' })
+  const item = await meeting.createActionItem(m1.id, 'u1', {
+    description: 'Send recap',
+    assignee: 'Alice',
+    due_date: '2026-02-03',
+  })
   const itemUpdated = await meeting.updateActionItem(item.id, m1.id, 'u1', { is_completed: true })
   const itemsOther = await meeting.listActionItems(m1.id, 'u2')
   const itemsOwner = await meeting.listActionItems(m1.id, 'u1')

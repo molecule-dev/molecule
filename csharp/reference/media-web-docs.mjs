@@ -12,7 +12,10 @@ function startServer(handler) {
       for await (const c of req) chunks.push(c)
       const body = Buffer.concat(chunks).toString('utf8')
       const result = await handler(req, body)
-      res.writeHead(result.status ?? 200, { 'Content-Type': result.contentType ?? 'application/json', ...(result.headers ?? {}) })
+      res.writeHead(result.status ?? 200, {
+        'Content-Type': result.contentType ?? 'application/json',
+        ...(result.headers ?? {}),
+      })
       res.end(result.body ?? '')
     })
     server.listen(0, '127.0.0.1', () => {
@@ -32,7 +35,12 @@ async function capture(fn) {
   try {
     return { ok: true, value: await fn() }
   } catch (err) {
-    return { ok: false, message: err?.message ?? String(err), status: err?.status ?? null, errorKey: err?.errorKey ?? null }
+    return {
+      ok: false,
+      message: err?.message ?? String(err),
+      status: err?.status ?? null,
+      errorKey: err?.errorKey ?? null,
+    }
   }
 }
 
@@ -55,11 +63,19 @@ if (input.mode === 'pdf-molecule') {
     const parsed = body ? JSON.parse(body) : {}
     requests.push({ path: req.url, auth: req.headers.authorization, body: parsed })
     if (req.url === '/pdf/from-html' && parsed.html === 'fail-402') {
-      return { status: 402, body: JSON.stringify({ error: 'quota exceeded', errorKey: 'billing.quotaExceeded' }) }
+      return {
+        status: 402,
+        body: JSON.stringify({ error: 'quota exceeded', errorKey: 'billing.quotaExceeded' }),
+      }
     }
     return {
       status: 200,
-      body: JSON.stringify({ data: pdfBytes.toString('base64'), mimeType: 'application/pdf', pageCount: 2, bytes: pdfBytes.length }),
+      body: JSON.stringify({
+        data: pdfBytes.toString('base64'),
+        mimeType: 'application/pdf',
+        pageCount: 2,
+        bytes: pdfBytes.length,
+      }),
     }
   })
 
@@ -76,27 +92,42 @@ if (input.mode === 'pdf-molecule') {
     const emptyMergeErr = await capture(() => p.merge([]))
     const badWatermarkErr = await capture(() => p.addWatermark(pdfBytes, '   '))
     const err402 = await capture(() => p.fromHTML('fail-402'))
-    const noKeyErr = await capture(() => new mod.MoleculePdfProvider({ apiKey: '', servicesUrl: srv.url }).fromHTML('<p>x</p>'))
-    const cleartextErr = await capture(() => new mod.MoleculePdfProvider({ apiKey: 'k', servicesUrl: 'http://example.com/services' }))
+    const noKeyErr = await capture(() =>
+      new mod.MoleculePdfProvider({ apiKey: '', servicesUrl: srv.url }).fromHTML('<p>x</p>'),
+    )
+    const cleartextErr = await capture(
+      () =>
+        new mod.MoleculePdfProvider({ apiKey: 'k', servicesUrl: 'http://example.com/services' }),
+    )
 
-    console.log(JSON.stringify({
-      defaultUrl: mod.DEFAULT_SERVICES_URL,
-      limits: mod.PDF_SERVICE_LIMITS,
-      samplePdfB64: pdfBytes.toString('base64'),
-      rendered,
-      mergedLen: merged.length,
-      watermarkedLen: watermarked.length,
-      pageCount,
-      meta: {
-        pageCount: meta.pageCount,
-        title: meta.title,
-        author: meta.author,
-        subject: meta.subject,
-        creator: meta.creator,
-      },
-      requests,
-      errors: { emptyHtmlErr, fromTemplateErr, emptyMergeErr, badWatermarkErr, err402, noKeyErr, cleartextErr },
-    }))
+    console.log(
+      JSON.stringify({
+        defaultUrl: mod.DEFAULT_SERVICES_URL,
+        limits: mod.PDF_SERVICE_LIMITS,
+        samplePdfB64: pdfBytes.toString('base64'),
+        rendered,
+        mergedLen: merged.length,
+        watermarkedLen: watermarked.length,
+        pageCount,
+        meta: {
+          pageCount: meta.pageCount,
+          title: meta.title,
+          author: meta.author,
+          subject: meta.subject,
+          creator: meta.creator,
+        },
+        requests,
+        errors: {
+          emptyHtmlErr,
+          fromTemplateErr,
+          emptyMergeErr,
+          badWatermarkErr,
+          err402,
+          noKeyErr,
+          cleartextErr,
+        },
+      }),
+    )
   } finally {
     await srv.close()
   }
@@ -119,16 +150,20 @@ if (input.mode === 'pdf-molecule') {
     const manifest = p.generateManifest(segs)
     const badStreamErr = await capture(() => p.getSegment('../etc', 0))
     const badSegIdxErr = await capture(() => p.getSegment('stream-1', -1))
-    const ssrfUrlErr = await capture(() => p.createStream('http://169.254.169.254/latest/meta-data/'))
+    const ssrfUrlErr = await capture(() =>
+      p.createStream('http://169.254.169.254/latest/meta-data/'),
+    )
     const ssrfSchemeErr = await capture(() => p.createStream('http:host/video.mp4'))
     const relPathErr = await capture(() => p.createStream('relative/video.mp4'))
 
-    console.log(JSON.stringify({
-      mediaPlaylist,
-      masterPlaylist,
-      manifest,
-      errors: { badStreamErr, badSegIdxErr, ssrfUrlErr, ssrfSchemeErr, relPathErr },
-    }))
+    console.log(
+      JSON.stringify({
+        mediaPlaylist,
+        masterPlaylist,
+        manifest,
+        errors: { badStreamErr, badSegIdxErr, ssrfUrlErr, ssrfSchemeErr, relPathErr },
+      }),
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -140,24 +175,35 @@ if (input.mode === 'pdf-molecule') {
     helpers: { upper: (v) => String(v).toUpperCase() },
     partials: { greeting: '<mj-text>Hello {{upper team}} {{name}}</mj-text>' },
   })
-  const tpl = '<mjml><mj-head><mj-title>Welcome Mail</mj-title><mj-preview>Short preview</mj-preview></mj-head><mj-body><mj-section><mj-column>{{> greeting}}<mj-button href="https://example.com">Go</mj-button></mj-column></mj-section></mj-body></mjml>'
+  const tpl =
+    '<mjml><mj-head><mj-title>Welcome Mail</mj-title><mj-preview>Short preview</mj-preview></mj-head><mj-body><mj-section><mj-column>{{> greeting}}<mj-button href="https://example.com">Go</mj-button></mj-column></mj-section></mj-body></mjml>'
   const rendered = await p.render(tpl, { team: 'molecule', name: '<Alice>' })
-  const unescaped = await p.render('<mjml><mj-body><mj-section><mj-column><mj-text>{{raw}}</mj-text></mj-column></mj-section></mj-body></mjml>', { raw: '<b>Bold</b>' }, { escape: false })
-  const compiled = await p.compile('<mjml><mj-body><mj-section><mj-column><mj-text>Hi {{who}}</mj-text></mj-column></mj-section></mj-body></mjml>')
+  const unescaped = await p.render(
+    '<mjml><mj-body><mj-section><mj-column><mj-text>{{raw}}</mj-text></mj-column></mj-section></mj-body></mjml>',
+    { raw: '<b>Bold</b>' },
+    { escape: false },
+  )
+  const compiled = await p.compile(
+    '<mjml><mj-body><mj-section><mj-column><mj-text>Hi {{who}}</mj-text></mj-column></mj-section></mj-body></mjml>',
+  )
   const compiledHtml = await p.renderCompiled(compiled, { who: 'Bob' })
-  const badStrictErr = await capture(() => p.render('<mjml><mj-body><mj-bogus>x</mj-bogus></mj-body></mjml>', {}))
+  const badStrictErr = await capture(() =>
+    p.render('<mjml><mj-body><mj-bogus>x</mj-bogus></mj-body></mjml>', {}),
+  )
 
-  console.log(JSON.stringify({
-    renderedHasDoctype: rendered.toLowerCase().includes('<!doctype html>'),
-    renderedHasTitle: rendered.includes('<title>Welcome Mail</title>'),
-    renderedHasEscapedName: rendered.includes('Hello MOLECULE &lt;Alice&gt;'),
-    renderedHasButton: rendered.includes('https://example.com') && rendered.includes('Go'),
-    unescapedHasBold: unescaped.includes('<b>Bold</b>'),
-    compiledIdPrefix: compiled.id.startsWith('mjml-'),
-    compiledHasBob: compiledHtml.includes('Hi Bob'),
-    badStrictThrew: !badStrictErr.ok,
-    badStrictMentionsBogus: badStrictErr.message?.includes('mj-bogus'),
-  }))
+  console.log(
+    JSON.stringify({
+      renderedHasDoctype: rendered.toLowerCase().includes('<!doctype html>'),
+      renderedHasTitle: rendered.includes('<title>Welcome Mail</title>'),
+      renderedHasEscapedName: rendered.includes('Hello MOLECULE &lt;Alice&gt;'),
+      renderedHasButton: rendered.includes('https://example.com') && rendered.includes('Go'),
+      unescapedHasBold: unescaped.includes('<b>Bold</b>'),
+      compiledIdPrefix: compiled.id.startsWith('mjml-'),
+      compiledHasBob: compiledHtml.includes('Hi Bob'),
+      badStrictThrew: !badStrictErr.ok,
+      badStrictMentionsBogus: badStrictErr.message?.includes('mj-bogus'),
+    }),
+  )
 } else if (input.mode === 'readability') {
   const mod = await import('@molecule/api-web-content-readability')
 
@@ -174,9 +220,15 @@ if (input.mode === 'pdf-molecule') {
     const publicOnly = mod.createProvider()
     const privateAllowed = mod.createProvider({ allowPrivateNetworks: true })
 
-    const extMd = await publicOnly.extract({ html, baseUrl: 'https://docs.example.com/start' }, { format: 'markdown', includeLinks: true })
+    const extMd = await publicOnly.extract(
+      { html, baseUrl: 'https://docs.example.com/start' },
+      { format: 'markdown', includeLinks: true },
+    )
     const extTxt = await publicOnly.extract({ html }, { format: 'text' })
-    const fetched = await privateAllowed.fetch({ url: `${srv.url}/redirect` }, { format: 'markdown', includeLinks: true })
+    const fetched = await privateAllowed.fetch(
+      { url: `${srv.url}/redirect` },
+      { format: 'markdown', includeLinks: true },
+    )
 
     const privateRefused = await capture(() => publicOnly.fetch({ url: `${srv.url}/article` }))
     const browserModeErr = await capture(() => publicOnly.extract({ html }, { mode: 'browser' }))
@@ -184,36 +236,38 @@ if (input.mode === 'pdf-molecule') {
     const bothErr = await capture(() => publicOnly.extract({ url: 'https://example.com', html }))
     const badFmtErr = await capture(() => publicOnly.extract({ html }, { format: 'xml' }))
 
-    console.log(JSON.stringify({
-      limits: mod.WEB_CONTENT_LIMITS,
-      fetchLimits: mod.FETCH_LIMITS,
-      extMd: {
-        url: extMd.url,
-        title: extMd.title,
-        description: extMd.description,
-        format: extMd.format,
-        links: extMd.links,
-        truncated: extMd.truncated,
-        bytes: extMd.bytes,
-        hasHeading: extMd.content.includes('Getting Started'),
-        noScript: !extMd.content.includes('window.evil'),
-      },
-      extTxt: {
-        title: extTxt.title,
-        format: extTxt.format,
-        bytes: extTxt.bytes,
-        hasPhrase: extTxt.content.includes('composable full-stack packages'),
-      },
-      fetched: {
-        url: fetched.url,
-        finalUrl: fetched.finalUrl,
-        statusCode: fetched.statusCode,
-        title: fetched.title,
-        bytes: fetched.bytes,
-        linksCount: fetched.links?.length ?? 0,
-      },
-      errors: { privateRefused, browserModeErr, settleErr, bothErr, badFmtErr },
-    }))
+    console.log(
+      JSON.stringify({
+        limits: mod.WEB_CONTENT_LIMITS,
+        fetchLimits: mod.FETCH_LIMITS,
+        extMd: {
+          url: extMd.url,
+          title: extMd.title,
+          description: extMd.description,
+          format: extMd.format,
+          links: extMd.links,
+          truncated: extMd.truncated,
+          bytes: extMd.bytes,
+          hasHeading: extMd.content.includes('Getting Started'),
+          noScript: !extMd.content.includes('window.evil'),
+        },
+        extTxt: {
+          title: extTxt.title,
+          format: extTxt.format,
+          bytes: extTxt.bytes,
+          hasPhrase: extTxt.content.includes('composable full-stack packages'),
+        },
+        fetched: {
+          url: fetched.url,
+          finalUrl: fetched.finalUrl,
+          statusCode: fetched.statusCode,
+          title: fetched.title,
+          bytes: fetched.bytes,
+          linksCount: fetched.links?.length ?? 0,
+        },
+        errors: { privateRefused, browserModeErr, settleErr, bothErr, badFmtErr },
+      }),
+    )
   } finally {
     await srv.close()
   }

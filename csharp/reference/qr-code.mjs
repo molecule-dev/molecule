@@ -69,7 +69,14 @@ for (const fn of [
   }
 }
 
-const pngBuf = await generateQrCode('TICKET-2026-XYZ', { format: 'png', size: 220, errorCorrection: 'H', margin: 3, fgColor: '#123', bgColor: '#fafafa' })
+const pngBuf = await generateQrCode('TICKET-2026-XYZ', {
+  format: 'png',
+  size: 220,
+  errorCorrection: 'H',
+  margin: 3,
+  fgColor: '#123',
+  bgColor: '#fafafa',
+})
 const pngParsed = PNG.sync.read(pngBuf)
 const pngDecoded = jsQR(new Uint8ClampedArray(pngParsed.data), pngParsed.width, pngParsed.height)
 
@@ -81,14 +88,27 @@ console.log(
     pngMeta: { width: pngParsed.width, height: pngParsed.height, data: pngDecoded?.data ?? null },
     handlerCases: [
       await runHandler({}, '', {}),
-      await runHandler({ validate: (v) => { if (v.startsWith('bad')) throw new Error('blocked') } }, 'bad-code', {}),
+      await runHandler(
+        {
+          validate: (v) => {
+            if (v.startsWith('bad')) throw new Error('blocked')
+          },
+        },
+        'bad-code',
+        {},
+      ),
       await runHandler({}, 'ok', { format: 'bmp' }),
       await runHandler({}, 'ok', { size: '0' }),
       await runHandler({ maxSize: 300 }, 'ok', { size: '301' }),
       await runHandler({}, 'ok', { errorCorrection: 'Z' }),
       await runHandler({}, 'ok', { margin: '-2' }),
       await runHandler({}, 'https%3A%2F%2Fmolecule.dev%2Fqr', { format: 'png', size: '240' }),
-      await runHandler({}, 'HELLO-SVG', { format: 'svg', size: '180', fgColor: '#111', bgColor: '#eee' }),
+      await runHandler({}, 'HELLO-SVG', {
+        format: 'svg',
+        size: '180',
+        fgColor: '#111',
+        bgColor: '#eee',
+      }),
       await runHandler({}, 'HELLO-URL', { format: 'dataUrl', size: '180' }),
     ],
   }),

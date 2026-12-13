@@ -69,9 +69,7 @@ if (input.mode === 'duckdb') {
         ),
       ),
       refusedIndexOpts: await captureError(() =>
-        duckdb.translateDdlToDuckdb(
-          'CREATE INDEX ix ON t (a) WITH (fillfactor = 70) WHERE a > 0;',
-        ),
+        duckdb.translateDdlToDuckdb('CREATE INDEX ix ON t (a) WITH (fillfactor = 70) WHERE a > 0;'),
       ),
     }
 
@@ -136,9 +134,7 @@ if (input.mode === 'duckdb') {
       [4, 5],
     ])
     const valRow = (await p.query('SELECT ts, j, l FROM vals')).rows[0]
-    const hugeInt = (
-      await p.query('SELECT 170141183460469231731687303715884105727 AS v')
-    ).rows[0]
+    const hugeInt = (await p.query('SELECT 170141183460469231731687303715884105727 AS v')).rows[0]
     const missingErr = await captureError(() => p.query('SELECT * FROM missing_table'))
 
     // Transactions & connect()
@@ -183,17 +179,34 @@ if (input.mode === 'duckdb') {
       created_at TIMESTAMPTZ DEFAULT now()
     )`)
     const store = duckdb.createStore(p)
-    const c1 = await store.create('items', { name: 'Duck', score: 3, flag: true, meta: { nested: [1, 2] } })
+    const c1 = await store.create('items', {
+      name: 'Duck',
+      score: 3,
+      flag: true,
+      meta: { nested: [1, 2] },
+    })
     const c2 = await store.create('items', { name: 'duckling', score: 1, flag: false })
     const c3 = await store.create('items', { name: 'GOOSE', score: 2, flag: true })
     const foundById = await store.findById('items', c1.data.id)
     const missById = await store.findById('items', '0b6d3f1e-4c1a-4d6e-9a52-9e64bf0a9999')
-    const gt1 = (await store.findMany('items', { where: [{ field: 'score', operator: '>', value: 1 }] })).length
-    const inEmpty = (await store.findMany('items', { where: [{ field: 'score', operator: 'in', value: [] }] })).length
-    const notInEmpty = (await store.findMany('items', { where: [{ field: 'score', operator: 'not_in', value: [] }] })).length
-    const likeCount = (await store.findMany('items', { where: [{ field: 'name', operator: 'like', value: 'duck%' }] })).length
+    const gt1 = (
+      await store.findMany('items', { where: [{ field: 'score', operator: '>', value: 1 }] })
+    ).length
+    const inEmpty = (
+      await store.findMany('items', { where: [{ field: 'score', operator: 'in', value: [] }] })
+    ).length
+    const notInEmpty = (
+      await store.findMany('items', { where: [{ field: 'score', operator: 'not_in', value: [] }] })
+    ).length
+    const likeCount = (
+      await store.findMany('items', {
+        where: [{ field: 'name', operator: 'like', value: 'duck%' }],
+      })
+    ).length
     await store.create('items', { name: 'a%b', score: 0 })
-    const ilikePctCount = (await store.findMany('items', { where: [{ field: 'name', operator: 'ilike', value: '%' }] })).length
+    const ilikePctCount = (
+      await store.findMany('items', { where: [{ field: 'name', operator: 'ilike', value: '%' }] })
+    ).length
     const orderedScores = (
       await store.findMany('items', {
         orderBy: [{ field: 'score', direction: 'desc' }],
@@ -204,7 +217,11 @@ if (input.mode === 'duckdb') {
     ).map((r) => r.score)
     const emptyUpdate = await store.updateById('items', c1.data.id, {})
     const realUpdate = await store.updateById('items', c2.data.id, { name: 'updated-duckling' })
-    const updateManyRes = await store.updateMany('items', [{ field: 'score', operator: '=', value: 2 }], { flag: false })
+    const updateManyRes = await store.updateMany(
+      'items',
+      [{ field: 'score', operator: '=', value: 2 }],
+      { flag: false },
+    )
     const deleteByIdRes = await store.deleteById('items', c3.data.id)
     const storeErrors = {
       emptyUpdateMany: await captureError(() => store.updateMany('items', [], { name: 'x' })),
@@ -245,18 +262,23 @@ if (input.mode === 'duckdb') {
     await duckdb.applyMigrations(fp, migDir)
     await duckdb.applyMigrations(fp, migDir)
     await duckdb.applyMigrations(fp, otherDir, { namespace: 'other' })
-    const ledgerFiles = (await fp.query(`SELECT file FROM "${duckdb.MIGRATION_LEDGER}" ORDER BY file`)).rows.map(
-      (r) => r.file,
-    )
+    const ledgerFiles = (
+      await fp.query(`SELECT file FROM "${duckdb.MIGRATION_LEDGER}" ORDER BY file`)
+    ).rows.map((r) => r.file)
     const pgRowCount = (await fp.query('SELECT count(*) AS n FROM pg')).rows[0].n
 
     // Interior commit rejection
     const badDir = join(workDir, 'bad-mig')
     mkdirSync(badDir, { recursive: true })
-    writeFileSync(join(badDir, '0001_broken.sql'), 'BEGIN; CREATE TABLE partial (v INT); COMMIT; SELECT missing;')
+    writeFileSync(
+      join(badDir, '0001_broken.sql'),
+      'BEGIN; CREATE TABLE partial (v INT); COMMIT; SELECT missing;',
+    )
     const interiorCommitErr = await captureError(() => duckdb.applyMigrations(fp, badDir))
     const partialTables = (
-      await fp.query("SELECT table_name FROM information_schema.tables WHERE table_name = 'partial'")
+      await fp.query(
+        "SELECT table_name FROM information_schema.tables WHERE table_name = 'partial'",
+      )
     ).rows.length
     await fp.end()
 
@@ -336,7 +358,9 @@ if (input.mode === 'duckdb') {
     const defaultConn = md.chooseConnectionString()
     process.env.MOTHERDUCK_DATABASE = 'md:from_env'
     const envConn = md.chooseConnectionString()
-    const explicitConn = md.chooseConnectionString({ connectionString: 'md:explicit?session_name=s' })
+    const explicitConn = md.chooseConnectionString({
+      connectionString: 'md:explicit?session_name=s',
+    })
     delete process.env.MOTHERDUCK_DATABASE
 
     const unsetToken = md.resolveToken() ?? null
@@ -470,16 +494,32 @@ if (input.mode === 'duckdb') {
       );
     `)
     const store = pglite.createStore(lp)
-    const sc1 = await store.create('items', { name: 'Alpha', meta: { tags: ['a', 'b'] }, score: 10 })
+    const sc1 = await store.create('items', {
+      name: 'Alpha',
+      meta: { tags: ['a', 'b'] },
+      score: 10,
+    })
     const sc2 = await store.create('items', { name: 'beta%', meta: { k: 2 }, score: 20 })
     const badUuidFind = await store.findById('items', 'not-a-uuid')
     const badUuidUpdate = await store.updateById('items', 'not-a-uuid', { name: 'x' })
     const badUuidDelete = await store.deleteById('items', 'not-a-uuid')
-    const inRes = (await store.findMany('items', { where: [{ field: 'score', operator: 'in', value: [10] }] })).length
-    const inEmpty = (await store.findMany('items', { where: [{ field: 'score', operator: 'in', value: [] }] })).length
-    const notInEmpty = (await store.findMany('items', { where: [{ field: 'score', operator: 'not_in', value: [] }] })).length
-    const ilikePct = (await store.findMany('items', { where: [{ field: 'name', operator: 'ilike', value: '%' }] })).length
-    const likePat = (await store.findMany('items', { where: [{ field: 'name', operator: 'like', value: 'alph%' }] })).length
+    const inRes = (
+      await store.findMany('items', { where: [{ field: 'score', operator: 'in', value: [10] }] })
+    ).length
+    const inEmpty = (
+      await store.findMany('items', { where: [{ field: 'score', operator: 'in', value: [] }] })
+    ).length
+    const notInEmpty = (
+      await store.findMany('items', { where: [{ field: 'score', operator: 'not_in', value: [] }] })
+    ).length
+    const ilikePct = (
+      await store.findMany('items', { where: [{ field: 'name', operator: 'ilike', value: '%' }] })
+    ).length
+    const likePat = (
+      await store.findMany('items', {
+        where: [{ field: 'name', operator: 'like', value: 'alph%' }],
+      })
+    ).length
     const emptyUpdate = await store.updateById('items', sc1.data.id, {})
 
     // Migrations & idempotency
@@ -501,9 +541,9 @@ if (input.mode === 'duckdb') {
       { name: '0002_tags.sql', sql: tagsSql },
       { name: '0001_init.sql', sql: initSql },
     ])
-    const ledger = (await mp.query(`SELECT "file" FROM "${pglite.MIGRATION_LEDGER}" ORDER BY "file"`)).rows.map(
-      (r) => r.file,
-    )
+    const ledger = (
+      await mp.query(`SELECT "file" FROM "${pglite.MIGRATION_LEDGER}" ORDER BY "file"`)
+    ).rows.map((r) => r.file)
     const brokenMigErr = await captureError(() =>
       pglite.applyMigrations(mp, [
         { name: '0003_bad.sql', sql: 'CREATE TABLE oops (' },
@@ -520,9 +560,13 @@ if (input.mode === 'duckdb') {
         Object.assign(new Error('invalid partition key'), { code: '42P16' }),
       ),
       multiPk42P16: pglite.isIdempotencyError(
-        Object.assign(new Error('multiple primary keys for table "tags" are not allowed'), { code: '42P16' }),
+        Object.assign(new Error('multiple primary keys for table "tags" are not allowed'), {
+          code: '42P16',
+        }),
       ),
-      syntax42601: pglite.isIdempotencyError(Object.assign(new Error('syntax error'), { code: '42601' })),
+      syntax42601: pglite.isIdempotencyError(
+        Object.assign(new Error('syntax error'), { code: '42601' }),
+      ),
     }
 
     const endPool = pglite.createPool({ dataDir: 'memory://' })

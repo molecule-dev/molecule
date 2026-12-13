@@ -88,14 +88,19 @@ const edgeCases = {}
 {
   globalThis.fetch = async () => new Response('<html>interstitial</html>', { status: 200 })
   try {
-    await createProvider({ apiKey: 'fixture', baseUrl: 'https://images.example.invalid' }).generate({
-      prompt: 'fox',
-    })
+    await createProvider({ apiKey: 'fixture', baseUrl: 'https://images.example.invalid' }).generate(
+      {
+        prompt: 'fox',
+      },
+    )
   } catch (e) {
     edgeCases.nonJson200 = {
       status: e.status,
       code: e.code ?? null,
-      prefix: e.message.slice(0, 'MiniMax Images API error (502): 2xx response with a non-JSON body (HTTP 200):'.length),
+      prefix: e.message.slice(
+        0,
+        'MiniMax Images API error (502): 2xx response with a non-JSON body (HTTP 200):'.length,
+      ),
     }
   }
 }
@@ -106,14 +111,19 @@ const edgeCases = {}
     throw new Error('connect ECONNREFUSED')
   }
   try {
-    await createProvider({ apiKey: 'fixture', baseUrl: 'https://images.example.invalid' }).generate({
-      prompt: 'fox',
-    })
+    await createProvider({ apiKey: 'fixture', baseUrl: 'https://images.example.invalid' }).generate(
+      {
+        prompt: 'fox',
+      },
+    )
   } catch (e) {
     edgeCases.networkFail = {
       status: e.status,
       code: e.code ?? null,
-      prefix: e.message.slice(0, 'MiniMax request to https://images.example.invalid/v1/images/generations failed:'.length),
+      prefix: e.message.slice(
+        0,
+        'MiniMax request to https://images.example.invalid/v1/images/generations failed:'.length,
+      ),
     }
   }
 }
@@ -128,9 +138,11 @@ const edgeCases = {}
     },
   })
   try {
-    await createProvider({ apiKey: 'fixture', baseUrl: 'https://images.example.invalid' }).generate({
-      prompt: 'fox',
-    })
+    await createProvider({ apiKey: 'fixture', baseUrl: 'https://images.example.invalid' }).generate(
+      {
+        prompt: 'fox',
+      },
+    )
   } catch (e) {
     edgeCases.unreadableErrorBody = {
       status: e.status,

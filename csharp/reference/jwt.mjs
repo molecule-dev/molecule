@@ -4,7 +4,18 @@ import assert from 'node:assert/strict'
 const input = JSON.parse(readFileSync(0, 'utf8'))
 
 if (input.mode === 'contract') {
-  const { rsaPrivate, rsaPublic, ec256Private, ec256Public, ec384Private, ec384Public, ec512Private, ec512Public, hsSecret, csharpTokens } = input
+  const {
+    rsaPrivate,
+    rsaPublic,
+    ec256Private,
+    ec256Public,
+    ec384Private,
+    ec384Public,
+    ec512Private,
+    ec512Public,
+    hsSecret,
+    csharpTokens,
+  } = input
   process.env.JWT_PRIVATE_KEY = rsaPrivate
   process.env.JWT_PUBLIC_KEY = rsaPublic
   delete process.env.JWT_EXPIRES_TIME
@@ -13,7 +24,8 @@ if (input.mode === 'contract') {
 
   const jwt = await import('@molecule/api-jwt')
   const session = await import('@molecule/api-jwt/session.js')
-  const { provider, jwtJsonwebtokenSecretDefinitions } = await import('@molecule/api-jwt-jsonwebtoken')
+  const { provider, jwtJsonwebtokenSecretDefinitions } =
+    await import('@molecule/api-jwt-jsonwebtoken')
   const { createProvider: createWebCrypto } = await import('@molecule/api-jwt-webcrypto')
   const { unbond } = await import('@molecule/api-bond')
 
@@ -28,16 +40,32 @@ if (input.mode === 'contract') {
 
   // Verify C#-signed tokens across all 12 algorithms
   const keyMap = {
-    RS256: rsaPublic, RS384: rsaPublic, RS512: rsaPublic,
-    PS256: rsaPublic, PS384: rsaPublic, PS512: rsaPublic,
-    HS256: hsSecret, HS384: hsSecret, HS512: hsSecret,
-    ES256: ec256Public, ES384: ec384Public, ES512: ec512Public,
+    RS256: rsaPublic,
+    RS384: rsaPublic,
+    RS512: rsaPublic,
+    PS256: rsaPublic,
+    PS384: rsaPublic,
+    PS512: rsaPublic,
+    HS256: hsSecret,
+    HS384: hsSecret,
+    HS512: hsSecret,
+    ES256: ec256Public,
+    ES384: ec384Public,
+    ES512: ec512Public,
   }
   const privMap = {
-    RS256: rsaPrivate, RS384: rsaPrivate, RS512: rsaPrivate,
-    PS256: rsaPrivate, PS384: rsaPrivate, PS512: rsaPrivate,
-    HS256: hsSecret, HS384: hsSecret, HS512: hsSecret,
-    ES256: ec256Private, ES384: ec384Private, ES512: ec512Private,
+    RS256: rsaPrivate,
+    RS384: rsaPrivate,
+    RS512: rsaPrivate,
+    PS256: rsaPrivate,
+    PS384: rsaPrivate,
+    PS512: rsaPrivate,
+    HS256: hsSecret,
+    HS384: hsSecret,
+    HS512: hsSecret,
+    ES256: ec256Private,
+    ES384: ec384Private,
+    ES512: ec512Private,
   }
 
   const verifiedFromCsharp = {}
@@ -47,7 +75,11 @@ if (input.mode === 'contract') {
     assert.equal(v.alg, alg)
     assert.equal(v.role, 'admin')
     verifiedFromCsharp[alg] = v
-    signedByJs[alg] = provider.sign({ alg, from: 'js', nested: { ok: true } }, { algorithm: alg, expiresIn: '15m' }, privMap[alg])
+    signedByJs[alg] = provider.sign(
+      { alg, from: 'js', nested: { ok: true } },
+      { algorithm: alg, expiresIn: '15m' },
+      privMap[alg],
+    )
   }
 
   // Default HS256 when alg unset
@@ -86,11 +118,25 @@ if (input.mode === 'contract') {
   // Validation error messages
   const signErrors = {
     missingKey: captureError(() => provider.sign({ a: 1 }, { algorithm: 'HS256' })),
-    protoHeader: captureError(() => provider.sign({ a: 1 }, { algorithm: 'HS256', header: JSON.parse('{"__proto__":{"x":1}}') }, hsSecret)),
+    protoHeader: captureError(() =>
+      provider.sign(
+        { a: 1 },
+        { algorithm: 'HS256', header: JSON.parse('{"__proto__":{"x":1}}') },
+        hsSecret,
+      ),
+    ),
     noneAlg: captureError(() => provider.sign({ a: 1 }, { algorithm: 'none' }, hsSecret)),
     badAlg: captureError(() => provider.sign({ a: 1 }, { algorithm: 'RS128' }, rsaPrivate)),
-    headerAlgMismatch: captureError(() => provider.sign({ a: 1 }, { algorithm: 'HS256', header: { alg: 'HS512' } }, hsSecret)),
-    expConflict: captureError(() => provider.sign({ a: 1, exp: Math.floor(Date.now() / 1000) + 60 }, { algorithm: 'HS256', expiresIn: 60 }, hsSecret)),
+    headerAlgMismatch: captureError(() =>
+      provider.sign({ a: 1 }, { algorithm: 'HS256', header: { alg: 'HS512' } }, hsSecret),
+    ),
+    expConflict: captureError(() =>
+      provider.sign(
+        { a: 1, exp: Math.floor(Date.now() / 1000) + 60 },
+        { algorithm: 'HS256', expiresIn: 60 },
+        hsSecret,
+      ),
+    ),
   }
 
   const validHs = provider.sign({ a: 1 }, { algorithm: 'HS256', expiresIn: 60 }, hsSecret)
@@ -100,20 +146,44 @@ if (input.mode === 'contract') {
     missingKey: captureError(() => provider.verify(validHs, { algorithms: ['HS256'] })),
     emptyAlgs: captureError(() => provider.verify(validHs, { algorithms: [] }, hsSecret)),
     noneAlgs: captureError(() => provider.verify(validHs, { algorithms: ['none'] }, hsSecret)),
-    badIssuer: captureError(() => provider.verify(validHs, { algorithms: ['HS256'], issuer: '   ' }, hsSecret)),
-    badIssuerArray: captureError(() => provider.verify(validHs, { algorithms: ['HS256'], issuer: ['ok', ''] }, hsSecret)),
-    badAudience: captureError(() => provider.verify(validHs, { algorithms: ['HS256'], audience: [] }, hsSecret)),
-    badSubject: captureError(() => provider.verify(validHs, { algorithms: ['HS256'], subject: '' }, hsSecret)),
-    badMaxAge: captureError(() => provider.verify(validHs, { algorithms: ['HS256'], maxAge: '' }, hsSecret)),
-    badMaxAgeNaN: captureError(() => provider.verify(validHs, { algorithms: ['HS256'], maxAge: Number.NaN }, hsSecret)),
-    negClockTol: captureError(() => provider.verify(validHs, { algorithms: ['HS256'], clockTolerance: -1 }, hsSecret)),
-    ignoreExpRefused: captureError(() => provider.verify(expiredHs, { algorithms: ['HS256'], ignoreExpiration: true }, hsSecret)),
-    ignoreNbfRefused: captureError(() => provider.verify(futureHs, { algorithms: ['HS256'], ignoreNotBefore: true }, hsSecret)),
-    maxAgeZeroRejected: captureError(() => provider.verify(validHs, { algorithms: ['HS256'], maxAge: 0 }, hsSecret)),
+    badIssuer: captureError(() =>
+      provider.verify(validHs, { algorithms: ['HS256'], issuer: '   ' }, hsSecret),
+    ),
+    badIssuerArray: captureError(() =>
+      provider.verify(validHs, { algorithms: ['HS256'], issuer: ['ok', ''] }, hsSecret),
+    ),
+    badAudience: captureError(() =>
+      provider.verify(validHs, { algorithms: ['HS256'], audience: [] }, hsSecret),
+    ),
+    badSubject: captureError(() =>
+      provider.verify(validHs, { algorithms: ['HS256'], subject: '' }, hsSecret),
+    ),
+    badMaxAge: captureError(() =>
+      provider.verify(validHs, { algorithms: ['HS256'], maxAge: '' }, hsSecret),
+    ),
+    badMaxAgeNaN: captureError(() =>
+      provider.verify(validHs, { algorithms: ['HS256'], maxAge: Number.NaN }, hsSecret),
+    ),
+    negClockTol: captureError(() =>
+      provider.verify(validHs, { algorithms: ['HS256'], clockTolerance: -1 }, hsSecret),
+    ),
+    ignoreExpRefused: captureError(() =>
+      provider.verify(expiredHs, { algorithms: ['HS256'], ignoreExpiration: true }, hsSecret),
+    ),
+    ignoreNbfRefused: captureError(() =>
+      provider.verify(futureHs, { algorithms: ['HS256'], ignoreNotBefore: true }, hsSecret),
+    ),
+    maxAgeZeroRejected: captureError(() =>
+      provider.verify(validHs, { algorithms: ['HS256'], maxAge: 0 }, hsSecret),
+    ),
   }
 
   // Decode edge cases
-  const rawNonJson = Buffer.from(JSON.stringify({ alg: 'HS256' })).toString('base64url') + '.' + Buffer.from('plain-text').toString('base64url') + '.sig'
+  const rawNonJson =
+    Buffer.from(JSON.stringify({ alg: 'HS256' })).toString('base64url') +
+    '.' +
+    Buffer.from('plain-text').toString('base64url') +
+    '.sig'
   const decodeCases = {
     malformedEmpty: provider.decode(''),
     malformedTwo: provider.decode('a.b'),
@@ -145,22 +215,24 @@ if (input.mode === 'contract') {
   assert.ok(generated.publicKey.includes('BEGIN PUBLIC KEY'))
   assert.ok(generated.privateKey.includes('BEGIN PRIVATE KEY'))
 
-  console.log(JSON.stringify({
-    defaults: {
-      algorithm: jwt.JWT_ALGORITHM,
-      expiresTime: jwt.JWT_EXPIRES_TIME,
-      refreshTime: jwt.JWT_REFRESH_TIME,
-    },
-    signedByJs,
-    defaultHs,
-    richToken,
-    richComplete,
-    signErrors,
-    verifyErrors,
-    decodeCases,
-    asyncSignSyncErr,
-    secrets: jwtJsonwebtokenSecretDefinitions,
-  }))
+  console.log(
+    JSON.stringify({
+      defaults: {
+        algorithm: jwt.JWT_ALGORITHM,
+        expiresTime: jwt.JWT_EXPIRES_TIME,
+        refreshTime: jwt.JWT_REFRESH_TIME,
+      },
+      signedByJs,
+      defaultHs,
+      richToken,
+      richComplete,
+      signErrors,
+      verifyErrors,
+      decodeCases,
+      asyncSignSyncErr,
+      secrets: jwtJsonwebtokenSecretDefinitions,
+    }),
+  )
 } else {
   // Short-lived test material from the local xUnit caller. No ambient signing credentials.
   const { key, items } = input

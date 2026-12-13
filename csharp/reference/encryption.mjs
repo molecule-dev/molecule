@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { Readable } from 'node:stream'
 import { buffer } from 'node:stream/consumers'
-import { createProvider as aes, provider as defaultAesProvider, encryptionAesSecretDefinitions } from '@molecule/api-encryption-aes'
+import {
+  createProvider as aes,
+  provider as defaultAesProvider,
+  encryptionAesSecretDefinitions,
+} from '@molecule/api-encryption-aes'
 import { createProvider as web } from '@molecule/api-encryption-webcrypto'
 
 const { key, other, context, strings, frames } = JSON.parse(readFileSync(0, 'utf8'))
@@ -121,13 +125,26 @@ const nullCtxPlain = Buffer.from('null-context-stream-payload-0123456789')
 const nullCtxEncrypted = await run(nullCtxPlain, bond.encryptStream({ chunkBytes: 8192 }))
 const nullCtxDecrypted = await run(nullCtxEncrypted, bond.decryptStream())
 
-const rotateBond = aes({ key, keyVersion: 1, priorKeys: [{ version: 0, key: other }], streamChunkBytes: 4096 })
-const preRotateStream = await run(Buffer.from('before-rotation'), rotateBond.encryptStream({ context }))
+const rotateBond = aes({
+  key,
+  keyVersion: 1,
+  priorKeys: [{ version: 0, key: other }],
+  streamChunkBytes: 4096,
+})
+const preRotateStream = await run(
+  Buffer.from('before-rotation'),
+  rotateBond.encryptStream({ context }),
+)
 const priorBond = aes({ key: other, keyVersion: 0, streamChunkBytes: 4096 })
 const priorStream = await run(Buffer.from('from-prior-key'), priorBond.encryptStream({ context }))
-const thirdKey = Array.from({ length: 16 }, (_, i) => i.toString(16)).join('').repeat(4)
+const thirdKey = Array.from({ length: 16 }, (_, i) => i.toString(16))
+  .join('')
+  .repeat(4)
 await rotateBond.rotateKey(key, thirdKey)
-const postRotateStream = await run(Buffer.from('after-rotation'), rotateBond.encryptStream({ context }))
+const postRotateStream = await run(
+  Buffer.from('after-rotation'),
+  rotateBond.encryptStream({ context }),
+)
 const streamAfterRotate = {
   prior: (await run(priorStream, rotateBond.decryptStream({ context }))).toString('utf8'),
   pre: (await run(preRotateStream, rotateBond.decryptStream({ context }))).toString('utf8'),

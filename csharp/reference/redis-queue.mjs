@@ -95,7 +95,11 @@ try {
   const fromCs = await dq.receive({ maxMessages: 1 })
   assert.equal(fromCs.length, 1)
   await fromCs[0].ack()
-  await dq.send({ id: 'from-node-default', body: { ok: true, src: 'bullmq' }, attributes: { v: 1 } })
+  await dq.send({
+    id: 'from-node-default',
+    body: { ok: true, src: 'bullmq' },
+    attributes: { v: 1 },
+  })
 
   // 2. Legacy non-envelope job decoding
   const lq = provider.queue(legacyQueue)

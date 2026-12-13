@@ -75,7 +75,8 @@ async function runCase({
       })
       const spec = responses[Math.min(idx++, responses.length - 1)]
       if (spec.throw) throw new Error(spec.throw)
-      if (spec.nullBody) return new Response(null, { status: spec.status ?? 200, headers: spec.headers })
+      if (spec.nullBody)
+        return new Response(null, { status: spec.status ?? 200, headers: spec.headers })
       if (spec.chunks) {
         return new Response(makeChunkedStream(spec.chunks), {
           status: spec.status ?? 200,
@@ -178,7 +179,11 @@ const dsConfigs = [
   { apiKey: 'k', baseUrl: 'https://api.deepseek.com/', completionsPath: '/v1/chat/completions' },
   { apiKey: 'k', baseUrl: 'https://api.deepseek.com:8443' },
   { apiKey: 'k', baseUrl: 'http://api.deepseek.com' },
-  { apiKey: 'k', baseUrl: 'https://api.deepseek.com', completionsPath: '/v1/chat/completions?foo=1' },
+  {
+    apiKey: 'k',
+    baseUrl: 'https://api.deepseek.com',
+    completionsPath: '/v1/chat/completions?foo=1',
+  },
   { apiKey: 'k', baseUrl: 'https://proxy.example.invalid' },
   { apiKey: 'k', modelMap: { 'alias-flash': 'deepseek-flash', 'deepseek-flash': 'other-model' } },
 ]
@@ -201,19 +206,34 @@ for (const config of dsConfigs) {
 // 3. Constructor & validation error messages
 const validationErrors = {}
 for (const [key, fn] of [
-  ['minimax-unknown-m5', async () => {
-    const p = providers.minimax.createProvider({ apiKey: 'k', baseUrl: 'http://127.0.0.1:39999' })
-    for await (const _e of p.chat({ model: 'minimax-m5', messages: [{ role: 'user', content: 'hi' }] })) {
-      // noop
-    }
-  }],
-  ['moonshot-negative-retries', () => providers.moonshot.createProvider({ apiKey: 'k', rateLimitRetries: -1 })],
-  ['moonshot-until-aborted-no-signal', async () => {
-    const p = providers.moonshot.createProvider({ apiKey: 'k', rateLimitRetries: 'until-aborted' })
-    for await (const _e of p.chat({ messages: [{ role: 'user', content: 'hi' }] })) {
-      // noop
-    }
-  }],
+  [
+    'minimax-unknown-m5',
+    async () => {
+      const p = providers.minimax.createProvider({ apiKey: 'k', baseUrl: 'http://127.0.0.1:39999' })
+      for await (const _e of p.chat({
+        model: 'minimax-m5',
+        messages: [{ role: 'user', content: 'hi' }],
+      })) {
+        // noop
+      }
+    },
+  ],
+  [
+    'moonshot-negative-retries',
+    () => providers.moonshot.createProvider({ apiKey: 'k', rateLimitRetries: -1 }),
+  ],
+  [
+    'moonshot-until-aborted-no-signal',
+    async () => {
+      const p = providers.moonshot.createProvider({
+        apiKey: 'k',
+        rateLimitRetries: 'until-aborted',
+      })
+      for await (const _e of p.chat({ messages: [{ role: 'user', content: 'hi' }] })) {
+        // noop
+      }
+    },
+  ],
 ]) {
   try {
     await fn()
@@ -273,7 +293,12 @@ for (const name of ['openai', 'alibaba', 'deepseek', 'minimax', 'moonshot', 'xai
         requestId: 'req-rich',
         stream: false,
         system: 'Sys prompt',
-        model: name === 'minimax' ? 'minimax-m2' : name !== 'openai' && name !== 'xai' ? 'mapped-model' : undefined,
+        model:
+          name === 'minimax'
+            ? 'minimax-m2'
+            : name !== 'openai' && name !== 'xai'
+              ? 'mapped-model'
+              : undefined,
         endUserId: 'user-hash-1',
         cacheControl: { type: 'ephemeral' },
         tools: [{ name: 'lookup', description: 'Look up', parameters: { type: 'object' } }],
@@ -400,10 +425,41 @@ cases.push(
 )
 
 for (const [errId, stream, payload] of [
-  ['deepseek-strict-length', false, JSON.stringify({ choices: [{ message: { content: 'cut' }, finish_reason: 'length' }] })],
-  ['deepseek-strict-bad-tool-json', false, JSON.stringify({ choices: [{ message: { tool_calls: [{ id: 't1', function: { name: 'f', arguments: '{bad' } }] }, finish_reason: 'tool_calls' }] })],
-  ['deepseek-strict-eof-no-finish', true, sse({ choices: [{ delta: { content: 'partial' } }] }) + 'data: [DONE]\n\n'],
-  ['deepseek-strict-stream-tool-array-args', true, sse({ choices: [{ delta: { tool_calls: [{ index: 0, id: 't1', function: { name: 'f', arguments: '[1,2]' } }] } }] }) + sse({ choices: [{ delta: {}, finish_reason: 'tool_calls' }] })],
+  [
+    'deepseek-strict-length',
+    false,
+    JSON.stringify({ choices: [{ message: { content: 'cut' }, finish_reason: 'length' }] }),
+  ],
+  [
+    'deepseek-strict-bad-tool-json',
+    false,
+    JSON.stringify({
+      choices: [
+        {
+          message: { tool_calls: [{ id: 't1', function: { name: 'f', arguments: '{bad' } }] },
+          finish_reason: 'tool_calls',
+        },
+      ],
+    }),
+  ],
+  [
+    'deepseek-strict-eof-no-finish',
+    true,
+    sse({ choices: [{ delta: { content: 'partial' } }] }) + 'data: [DONE]\n\n',
+  ],
+  [
+    'deepseek-strict-stream-tool-array-args',
+    true,
+    sse({
+      choices: [
+        {
+          delta: {
+            tool_calls: [{ index: 0, id: 't1', function: { name: 'f', arguments: '[1,2]' } }],
+          },
+        },
+      ],
+    }) + sse({ choices: [{ delta: {}, finish_reason: 'tool_calls' }] }),
+  ],
 ]) {
   cases.push(
     await runCase({
@@ -465,7 +521,12 @@ cases.push(
 
 // Moonshot: kimi-k3 effort, kimi-k2.7-code, kimi-k2.5 with KIMI_REASONING_EFFORT
 for (const [msId, model, thinking, env] of [
-  ['moonshot-k3-effort', 'kimi-k3.1-pro', { type: 'enabled', budgetTokens: 5000, effort: 'low' }, {}],
+  [
+    'moonshot-k3-effort',
+    'kimi-k3.1-pro',
+    { type: 'enabled', budgetTokens: 5000, effort: 'low' },
+    {},
+  ],
   ['moonshot-k27-code', 'kimi-k2.7-code', undefined, {}],
   ['moonshot-k25-env-medium', 'kimi-k2.5', undefined, { KIMI_REASONING_EFFORT: 'medium' }],
   ['moonshot-k25-env-disabled', 'kimi-k2.5', undefined, { KIMI_REASONING_EFFORT: 'disabled' }],
@@ -544,7 +605,14 @@ cases.push(
 
 // 5. Responses API across all 5 providers (openai, alibaba, minimax, moonshot, xai)
 const responsesReplayHistory = (prefix, model) => [
-  { role: 'user', content: [{ type: 'text', text: 'Search it' }, { type: 'image', mediaType: 'image/png', data: 'iVBOR' }, { type: 'document', mediaType: 'application/pdf', data: 'JVBER' }] },
+  {
+    role: 'user',
+    content: [
+      { type: 'text', text: 'Search it' },
+      { type: 'image', mediaType: 'image/png', data: 'iVBOR' },
+      { type: 'document', mediaType: 'application/pdf', data: 'JVBER' },
+    ],
+  },
   {
     role: 'assistant',
     content: [
@@ -591,9 +659,21 @@ const responsesReplayHistory = (prefix, model) => [
 
 const responsesConfigs = [
   ['openai', 'https://api.openai.com', 'gpt-6-luna', 'openai-responses-items:v1:', 'data: '],
-  ['alibaba', 'https://dashscope-us.aliyuncs.com/compatible-mode', 'qwen4-max', 'alibaba-responses-items:v1:', 'data:'],
+  [
+    'alibaba',
+    'https://dashscope-us.aliyuncs.com/compatible-mode',
+    'qwen4-max',
+    'alibaba-responses-items:v1:',
+    'data:',
+  ],
   ['minimax', 'https://api.minimax.io', 'minimax-m4', 'minimax-responses-items:v1:', 'data: '],
-  ['moonshot', 'https://api.moonshot.ai', 'kimi-k3.1-pro', 'moonshot-responses-items:v1:', 'data: '],
+  [
+    'moonshot',
+    'https://api.moonshot.ai',
+    'kimi-k3.1-pro',
+    'moonshot-responses-items:v1:',
+    'data: ',
+  ],
   ['xai', 'https://api.x.ai', 'grok-4.7', 'xai-responses-items:v1:', 'data: '],
 ]
 
@@ -629,7 +709,9 @@ for (const [name, baseUrl, model, prefix, ssePrefix] of responsesConfigs) {
                 response: {
                   id: `resp_${name}`,
                   model: `${model}-snap`,
-                  ...(name === 'minimax' ? { metadata: { mol_request_id: `req-resp-${name}` } } : {}),
+                  ...(name === 'minimax'
+                    ? { metadata: { mol_request_id: `req-resp-${name}` } }
+                    : {}),
                 },
               },
               ssePrefix,
@@ -638,13 +720,52 @@ for (const [name, baseUrl, model, prefix, ssePrefix] of responsesConfigs) {
             sse({ type: 'response.in_progress' }, ssePrefix),
             sse({ type: 'response.reasoning_text.delta', delta: 'think-rt' }, ssePrefix) +
               sse({ type: 'response.reasoning_summary_text.delta', delta: 'think-st' }, ssePrefix) +
-              sse({ type: 'response.output_item.done', item: { type: 'reasoning', id: 'rs_new' } }, ssePrefix) +
-              sse({ type: 'response.output_item.added', item: { type: 'web_search_call', id: 'ws_new' } }, ssePrefix) +
-              sse({ type: 'response.output_item.done', item: { type: 'web_search_call', id: 'ws_new', status: 'completed' } }, ssePrefix) +
-              sse({ type: 'response.output_item.added', item: { type: 'function_call', id: 'fc_1', call_id: 'c_1', name: 'lookup' } }, ssePrefix) +
-              sse({ type: 'response.function_call_arguments.delta', item_id: 'fc_1', delta: '{"a":' }, ssePrefix) +
-              sse({ type: 'response.function_call_arguments.delta', item_id: 'fc_1', delta: '1}' }, ssePrefix) +
-              sse({ type: 'response.output_item.done', item: { type: 'function_call', id: 'fc_1', call_id: 'c_1', name: 'lookup', arguments: '{"a":1}' } }, ssePrefix) +
+              sse(
+                { type: 'response.output_item.done', item: { type: 'reasoning', id: 'rs_new' } },
+                ssePrefix,
+              ) +
+              sse(
+                {
+                  type: 'response.output_item.added',
+                  item: { type: 'web_search_call', id: 'ws_new' },
+                },
+                ssePrefix,
+              ) +
+              sse(
+                {
+                  type: 'response.output_item.done',
+                  item: { type: 'web_search_call', id: 'ws_new', status: 'completed' },
+                },
+                ssePrefix,
+              ) +
+              sse(
+                {
+                  type: 'response.output_item.added',
+                  item: { type: 'function_call', id: 'fc_1', call_id: 'c_1', name: 'lookup' },
+                },
+                ssePrefix,
+              ) +
+              sse(
+                { type: 'response.function_call_arguments.delta', item_id: 'fc_1', delta: '{"a":' },
+                ssePrefix,
+              ) +
+              sse(
+                { type: 'response.function_call_arguments.delta', item_id: 'fc_1', delta: '1}' },
+                ssePrefix,
+              ) +
+              sse(
+                {
+                  type: 'response.output_item.done',
+                  item: {
+                    type: 'function_call',
+                    id: 'fc_1',
+                    call_id: 'c_1',
+                    name: 'lookup',
+                    arguments: '{"a":1}',
+                  },
+                },
+                ssePrefix,
+              ) +
               sse({ type: 'response.output_text.delta', delta: 'Done!' }, ssePrefix) +
               sse(
                 {
@@ -657,9 +778,13 @@ for (const [name, baseUrl, model, prefix, ssePrefix] of responsesConfigs) {
                       output_tokens: 30,
                       input_tokens_details: { cached_tokens: 20, cache_write_tokens: 10 },
                       output_tokens_details: { reasoning_tokens: 12 },
-                      ...(name === 'xai' ? { server_side_tool_usage_details: { web_search_calls: 2 } } : {}),
+                      ...(name === 'xai'
+                        ? { server_side_tool_usage_details: { web_search_calls: 2 } }
+                        : {}),
                     },
-                    ...(name === 'alibaba' ? { tool_usage: { web_search: { num_requests: 3 } } } : {}),
+                    ...(name === 'alibaba'
+                      ? { tool_usage: { web_search: { num_requests: 3 } } }
+                      : {}),
                   },
                 },
                 ssePrefix,
@@ -703,7 +828,9 @@ for (const [name, baseUrl, model, prefix, ssePrefix] of responsesConfigs) {
               output_tokens: 10,
               input_tokens_details: { cached_tokens: 5 },
               output_tokens_details: { reasoning_tokens: 4 },
-              ...(name === 'xai' ? { server_side_tool_usage_details: { web_search_calls: 1 } } : {}),
+              ...(name === 'xai'
+                ? { server_side_tool_usage_details: { web_search_calls: 1 } }
+                : {}),
             },
           }),
         },
@@ -722,7 +849,10 @@ cases.push(
     responses: [
       {
         status: 200,
-        payload: sse({ type: 'response.failed', response: { error: { code: 'rate_limit', message: 'slow' } } }),
+        payload: sse({
+          type: 'response.failed',
+          response: { error: { code: 'rate_limit', message: 'slow' } },
+        }),
       },
     ],
   }),
@@ -769,7 +899,12 @@ cases.push(
   await runCase({
     id: 'stream-split-tool-deltas-and-keepalive',
     name: 'openai',
-    options: { requestId: 'req-split', stream: true, endUserId: 'u1', messages: [{ role: 'user', content: 'hi' }] },
+    options: {
+      requestId: 'req-split',
+      stream: true,
+      endUserId: 'u1',
+      messages: [{ role: 'user', content: 'hi' }],
+    },
     responses: [
       {
         status: 200,
@@ -777,12 +912,31 @@ cases.push(
         chunks: [
           ': keepalive\n\n',
           'data: {broken}\n\n' +
-            sse({ id: 'cmpl_1', model: 'gpt-6-luna-snap', choices: [{ delta: { reasoning_content: 'r1' } }] }) +
+            sse({
+              id: 'cmpl_1',
+              model: 'gpt-6-luna-snap',
+              choices: [{ delta: { reasoning_content: 'r1' } }],
+            }) +
             sse({ choices: [{ delta: { tool_calls: [{ index: 0, id: 'call_split' }] } }] }) +
-            sse({ choices: [{ delta: { tool_calls: [{ index: 0, function: { name: 'lookup' } }] } }] }) +
-            sse({ choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '{"k":' } }] } }] }) +
-            sse({ choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '2}' } }] } }] }) +
-            sse({ choices: [], usage: { prompt_tokens: 12, completion_tokens: 4, prompt_tokens_details: { cached_tokens: 2 } } }) +
+            sse({
+              choices: [{ delta: { tool_calls: [{ index: 0, function: { name: 'lookup' } }] } }],
+            }) +
+            sse({
+              choices: [
+                { delta: { tool_calls: [{ index: 0, function: { arguments: '{"k":' } }] } },
+              ],
+            }) +
+            sse({
+              choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '2}' } }] } }],
+            }) +
+            sse({
+              choices: [],
+              usage: {
+                prompt_tokens: 12,
+                completion_tokens: 4,
+                prompt_tokens_details: { cached_tokens: 2 },
+              },
+            }) +
             'data: [DONE]\n\n',
         ],
       },
@@ -794,7 +948,12 @@ cases.push(
   await runCase({
     id: 'stream-echoed-user-mismatch',
     name: 'alibaba',
-    options: { requestId: 'req-eu', stream: true, endUserId: 'u-ours', messages: [{ role: 'user', content: 'hi' }] },
+    options: {
+      requestId: 'req-eu',
+      stream: true,
+      endUserId: 'u-ours',
+      messages: [{ role: 'user', content: 'hi' }],
+    },
     responses: [
       {
         status: 200,
@@ -828,9 +987,18 @@ try {
       id: 'quota-openai-fastfail',
       name: 'openai',
       config: { apiKey: 'fixture', baseUrl: 'https://api.openai.com', api: 'chat-completions' },
-      options: { requestId: 'req-q-oai', stream: false, messages: [{ role: 'user', content: 'hi' }] },
+      options: {
+        requestId: 'req-q-oai',
+        stream: false,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
       responses: [
-        { status: 429, payload: JSON.stringify({ error: { code: 'insufficient_quota', message: 'out of quota' } }) },
+        {
+          status: 429,
+          payload: JSON.stringify({
+            error: { code: 'insufficient_quota', message: 'out of quota' },
+          }),
+        },
       ],
     }),
   )
@@ -839,9 +1007,18 @@ try {
     await runCase({
       id: 'quota-alibaba-fastfail',
       name: 'alibaba',
-      options: { requestId: 'req-q-ali', stream: false, messages: [{ role: 'user', content: 'hi' }] },
+      options: {
+        requestId: 'req-q-ali',
+        stream: false,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
       responses: [
-        { status: 429, payload: JSON.stringify({ error: { type: 'BudgetLimitExceeded', message: 'budget exceeded' } }) },
+        {
+          status: 429,
+          payload: JSON.stringify({
+            error: { type: 'BudgetLimitExceeded', message: 'budget exceeded' },
+          }),
+        },
       ],
     }),
   )
@@ -850,9 +1027,18 @@ try {
     await runCase({
       id: 'quota-moonshot-fastfail',
       name: 'moonshot',
-      options: { requestId: 'req-q-ms', stream: false, messages: [{ role: 'user', content: 'hi' }] },
+      options: {
+        requestId: 'req-q-ms',
+        stream: false,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
       responses: [
-        { status: 429, payload: JSON.stringify({ error: { type: 'exceeded_current_quota_error', message: 'recharge' } }) },
+        {
+          status: 429,
+          payload: JSON.stringify({
+            error: { type: 'exceeded_current_quota_error', message: 'recharge' },
+          }),
+        },
       ],
     }),
   )
@@ -860,11 +1046,24 @@ try {
     await runCase({
       id: 'quota-moonshot-until-aborted-recovers',
       name: 'moonshot',
-      config: { apiKey: 'fixture', baseUrl: 'http://127.0.0.1:39999', rateLimitRetries: 'until-aborted' },
+      config: {
+        apiKey: 'fixture',
+        baseUrl: 'http://127.0.0.1:39999',
+        rateLimitRetries: 'until-aborted',
+      },
       useSignal: true,
-      options: { requestId: 'req-q-ms-ua', stream: false, messages: [{ role: 'user', content: 'hi' }] },
+      options: {
+        requestId: 'req-q-ms-ua',
+        stream: false,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
       responses: [
-        { status: 429, payload: JSON.stringify({ error: { type: 'exceeded_current_quota_error', message: 'recharge' } }) },
+        {
+          status: 429,
+          payload: JSON.stringify({
+            error: { type: 'exceeded_current_quota_error', message: 'recharge' },
+          }),
+        },
         {
           status: 200,
           payload: JSON.stringify({
@@ -880,9 +1079,16 @@ try {
     await runCase({
       id: 'quota-zhipu-fastfail',
       name: 'zhipu',
-      options: { requestId: 'req-q-zp', stream: false, messages: [{ role: 'user', content: 'hi' }] },
+      options: {
+        requestId: 'req-q-zp',
+        stream: false,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
       responses: [
-        { status: 429, payload: JSON.stringify({ error: { code: '1113', message: 'insufficient balance' } }) },
+        {
+          status: 429,
+          payload: JSON.stringify({ error: { code: '1113', message: 'insufficient balance' } }),
+        },
       ],
     }),
   )
@@ -893,7 +1099,11 @@ try {
       name: 'deepseek',
       config: { apiKey: 'fixture', baseUrl: 'http://127.0.0.1:39999', waitForCredit: true },
       useSignal: true,
-      options: { requestId: 'req-ds-402', stream: false, messages: [{ role: 'user', content: 'hi' }] },
+      options: {
+        requestId: 'req-ds-402',
+        stream: false,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
       responses: [
         { status: 402, payload: JSON.stringify({ error: { message: 'Insufficient Balance' } }) },
         {
@@ -911,7 +1121,11 @@ try {
     await runCase({
       id: 'deepseek-402-immediate-fail',
       name: 'deepseek',
-      options: { requestId: 'req-ds-402-fail', stream: false, messages: [{ role: 'user', content: 'hi' }] },
+      options: {
+        requestId: 'req-ds-402-fail',
+        stream: false,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
       responses: [
         { status: 402, payload: JSON.stringify({ error: { message: 'Insufficient Balance' } }) },
       ],
@@ -922,15 +1136,31 @@ try {
     await runCase({
       id: 'retry-after-clamp-and-nan-fallback',
       name: 'xai',
-      options: { requestId: 'req-xai-rl', stream: false, messages: [{ role: 'user', content: 'hi' }] },
+      options: {
+        requestId: 'req-xai-rl',
+        stream: false,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
       responses: [
-        { status: 429, headers: { 'retry-after': '120' }, payload: JSON.stringify({ code: 'rate_limit', error: 'too fast' }) },
-        { status: 503, headers: { 'retry-after': 'Wed, 21 Oct 2026 07:28:00 GMT' }, payload: 'busy' },
+        {
+          status: 429,
+          headers: { 'retry-after': '120' },
+          payload: JSON.stringify({ code: 'rate_limit', error: 'too fast' }),
+        },
+        {
+          status: 503,
+          headers: { 'retry-after': 'Wed, 21 Oct 2026 07:28:00 GMT' },
+          payload: 'busy',
+        },
         {
           status: 200,
           payload: JSON.stringify({
             choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }],
-            usage: { prompt_tokens: 5, completion_tokens: 3, completion_tokens_details: { reasoning_tokens: 2 } },
+            usage: {
+              prompt_tokens: 5,
+              completion_tokens: 3,
+              completion_tokens_details: { reasoning_tokens: 2 },
+            },
           }),
         },
       ],
@@ -941,9 +1171,16 @@ try {
     await runCase({
       id: 'xai-400-invalid-image',
       name: 'xai',
-      options: { requestId: 'req-xai-img', stream: false, messages: [{ role: 'user', content: 'hi' }] },
+      options: {
+        requestId: 'req-xai-img',
+        stream: false,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
       responses: [
-        { status: 400, payload: JSON.stringify({ code: 'invalid_image', error: 'image dimensions too small' }) },
+        {
+          status: 400,
+          payload: JSON.stringify({ code: 'invalid_image', error: 'image dimensions too small' }),
+        },
       ],
     }),
   )
@@ -951,9 +1188,18 @@ try {
     await runCase({
       id: 'alibaba-400-context-length',
       name: 'alibaba',
-      options: { requestId: 'req-ali-ctx', stream: false, messages: [{ role: 'user', content: 'hi' }] },
+      options: {
+        requestId: 'req-ali-ctx',
+        stream: false,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
       responses: [
-        { status: 400, payload: JSON.stringify({ error: { message: 'Range of input length should be [1, 129024]' } }) },
+        {
+          status: 400,
+          payload: JSON.stringify({
+            error: { message: 'Range of input length should be [1, 129024]' },
+          }),
+        },
       ],
     }),
   )
@@ -961,9 +1207,16 @@ try {
     await runCase({
       id: 'openai-400-context-length',
       name: 'openai',
-      options: { requestId: 'req-oai-ctx', stream: false, messages: [{ role: 'user', content: 'hi' }] },
+      options: {
+        requestId: 'req-oai-ctx',
+        stream: false,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
       responses: [
-        { status: 400, payload: JSON.stringify({ error: { message: 'maximum context length exceeded' } }) },
+        {
+          status: 400,
+          payload: JSON.stringify({ error: { message: 'maximum context length exceeded' } }),
+        },
       ],
     }),
   )
@@ -971,7 +1224,11 @@ try {
     await runCase({
       id: 'minimax-nonjson-200',
       name: 'minimax',
-      options: { requestId: 'req-mm-nj', stream: false, messages: [{ role: 'user', content: 'hi' }] },
+      options: {
+        requestId: 'req-mm-nj',
+        stream: false,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
       responses: [{ status: 200, payload: '<html>proxy</html>' }],
     }),
   )

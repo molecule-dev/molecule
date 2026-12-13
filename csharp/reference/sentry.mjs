@@ -105,4 +105,14 @@ console.log(JSON.stringify({ init: initCalls[0], warns }))
   ),
 )
 
-console.log(JSON.stringify({ calls, disabled, contexts, user, afterClear, fallbackProbe, secrets: sentrySecretDefinitions }))
+console.log(
+  JSON.stringify({
+    calls,
+    disabled,
+    contexts,
+    user,
+    afterClear,
+    fallbackProbe,
+    secrets: sentrySecretDefinitions,
+  }),
+)

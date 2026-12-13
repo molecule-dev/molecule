@@ -20,7 +20,11 @@ async function startServer(handler) {
       await handler(req, res, body)
     } catch (error) {
       res.writeHead(500, { 'content-type': 'application/json' })
-      res.end(JSON.stringify({ error: { type: 'internal_error', reason: String(error?.message ?? error) } }))
+      res.end(
+        JSON.stringify({
+          error: { type: 'internal_error', reason: String(error?.message ?? error) },
+        }),
+      )
     }
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -72,7 +76,14 @@ if (kind === 'elasticsearch') {
         const doc = JSON.parse(lines[i + 1])
         const { _index, _id } = meta.index
         if (_id === 'bad') {
-          items.push({ index: { _index, _id, status: 400, error: { type: 'mapper_parsing_exception', reason: 'bad' } } })
+          items.push({
+            index: {
+              _index,
+              _id,
+              status: 400,
+              error: { type: 'mapper_parsing_exception', reason: 'bad' },
+            },
+          })
         } else {
           if (!indices.has(_index)) indices.set(_index, { mappings: null, docs: new Map() })
           indices.get(_index).docs.set(_id, doc)
@@ -86,7 +97,9 @@ if (kind === 'elasticsearch') {
     if (parts.length === 1 && req.method === 'PUT') {
       const index = parts[0]
       if (indices.has(index)) {
-        sendEs(400, { error: { type: 'resource_already_exists_exception', reason: 'already exists' } })
+        sendEs(400, {
+          error: { type: 'resource_already_exists_exception', reason: 'already exists' },
+        })
         return
       }
       const parsed = body ? JSON.parse(body) : {}
@@ -148,7 +161,9 @@ if (kind === 'elasticsearch') {
       if (Array.isArray(payload.sort) && payload.sort.length > 0) {
         const [field, spec] = Object.entries(payload.sort[0])[0]
         const dir = spec.order === 'desc' ? -1 : 1
-        filtered.sort(([, a], [, b]) => (a[field] < b[field] ? -dir : a[field] > b[field] ? dir : 0))
+        filtered.sort(([, a], [, b]) =>
+          a[field] < b[field] ? -dir : a[field] > b[field] ? dir : 0,
+        )
       }
 
       const from = payload.from ?? 0
@@ -167,7 +182,8 @@ if (kind === 'elasticsearch') {
           const counts = new Map()
           for (const [, doc] of filtered) {
             const v = doc[cfg.terms.field]
-            if (v !== undefined && v !== null) counts.set(String(v), (counts.get(String(v)) ?? 0) + 1)
+            if (v !== undefined && v !== null)
+              counts.set(String(v), (counts.get(String(v)) ?? 0) + 1)
           }
           aggregations[facetName] = {
             buckets: [...counts.entries()]
@@ -216,7 +232,12 @@ if (kind === 'elasticsearch') {
     })
 
     const mappings = indices.get('app-items')?.mappings
-    await provider.index('items', '1', { title: 'Alpha Widget', category: 'tools', price: 10, active: true })
+    await provider.index('items', '1', {
+      title: 'Alpha Widget',
+      category: 'tools',
+      price: 10,
+      active: true,
+    })
     const bulkEmpty = await provider.bulkIndex('items', [])
     const bulkResult = await provider.bulkIndex('items', [
       { id: '2', document: { title: 'Beta Widget', category: 'tools', price: 25, active: true } },
@@ -246,7 +267,11 @@ if (kind === 'elasticsearch') {
     }
 
     const suggestPrefix = await provider.suggest('items', 'widget', { limit: 5 })
-    const suggestFuzzy = await provider.suggest('items', 'gadget', { fuzzy: true, fields: ['title'], limit: 2 })
+    const suggestFuzzy = await provider.suggest('items', 'gadget', {
+      fuzzy: true,
+      fields: ['title'],
+      limit: 2,
+    })
     const doc1 = await provider.getDocument('items', '1')
     const docMissing = await provider.getDocument('items', 'missing')
     await provider.delete('items', '1')
@@ -306,7 +331,11 @@ if (kind === 'elasticsearch') {
     async query(text, values = []) {
       calls.push({ text: text.trim().replace(/\s+/g, ' '), values })
       if (text.includes('pg_advisory_xact_lock')) return { rows: [], rowCount: 0 }
-      if (text.includes('CREATE TABLE') || text.includes('ALTER TABLE') || text.includes('CREATE INDEX')) {
+      if (
+        text.includes('CREATE TABLE') ||
+        text.includes('ALTER TABLE') ||
+        text.includes('CREATE INDEX')
+      ) {
         return { rows: [], rowCount: 0 }
       }
       if (text.includes('INSERT INTO "search_schema_meta"')) {
@@ -346,7 +375,10 @@ if (kind === 'elasticsearch') {
       }
       if (text.includes('SELECT document FROM "search_items"')) {
         const entry = docs.get(values[0])
-        return { rows: entry ? [{ document: JSON.stringify(entry.doc) }] : [], rowCount: entry ? 1 : 0 }
+        return {
+          rows: entry ? [{ document: JSON.stringify(entry.doc) }] : [],
+          rowCount: entry ? 1 : 0,
+        }
       }
       if (text.includes('SELECT COUNT(*) AS total')) {
         return { rows: [{ total: String(docs.size) }], rowCount: 1 }
@@ -355,7 +387,8 @@ if (kind === 'elasticsearch') {
         const field = values[values.length - 1]
         const counts = new Map()
         for (const { doc } of docs.values()) {
-          if (doc[field] != null) counts.set(String(doc[field]), (counts.get(String(doc[field])) ?? 0) + 1)
+          if (doc[field] != null)
+            counts.set(String(doc[field]), (counts.get(String(doc[field])) ?? 0) + 1)
         }
         const rows = [...counts.entries()]
           .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
@@ -366,7 +399,9 @@ if (kind === 'elasticsearch') {
         const isHeadline = text.includes('ts_headline')
         let marker = ''
         if (isHeadline) {
-          const opts = String(values.find((v) => typeof v === 'string' && v.startsWith('StartSel=')) ?? '')
+          const opts = String(
+            values.find((v) => typeof v === 'string' && v.startsWith('StartSel=')) ?? '',
+          )
           marker = opts.slice('StartSel='.length, opts.indexOf('['))
         }
         const rows = [...docs.entries()]
@@ -396,9 +431,21 @@ if (kind === 'elasticsearch') {
 
   setPool(fakePool)
   try {
-    const provider = createPostgresSearch({ searchConfig: 'english', tablePrefix: 'search_', useGinIndex: true })
-    await provider.createIndex('items', { fields: { title: 'text', price: 'number', category: 'keyword' } })
-    await provider.index('items', '1', { id: '1', title: 'Alpha <Widget>', tags: ['red', 'fast'], category: 'tools', price: 10 })
+    const provider = createPostgresSearch({
+      searchConfig: 'english',
+      tablePrefix: 'search_',
+      useGinIndex: true,
+    })
+    await provider.createIndex('items', {
+      fields: { title: 'text', price: 'number', category: 'keyword' },
+    })
+    await provider.index('items', '1', {
+      id: '1',
+      title: 'Alpha <Widget>',
+      tags: ['red', 'fast'],
+      category: 'tools',
+      price: 10,
+    })
 
     failBatchInsert = true
     failDocId = 'bad'
@@ -478,10 +525,19 @@ if (kind === 'elasticsearch') {
       sort: [{ field: 'price', direction: 'asc' }],
     })
     const secretMiss = await provider.search('Catalog-V1', { text: 'hiddenword' })
-    const numericFilter = await provider.search('Catalog-V1', { text: '', filters: { price: 25.0 } })
-    const browseAll = await provider.search('Catalog-V1', { text: '  ', sort: [{ field: 'price', direction: 'desc' }] })
+    const numericFilter = await provider.search('Catalog-V1', {
+      text: '',
+      filters: { price: 25.0 },
+    })
+    const browseAll = await provider.search('Catalog-V1', {
+      text: '  ',
+      sort: [{ field: 'price', direction: 'desc' }],
+    })
     const suggestDefault = await provider.suggest('Catalog-V1', 'wid', { limit: 5 })
-    const suggestFields = await provider.suggest('Catalog-V1', 'wid', { fields: ['category', 'title'], limit: 5 })
+    const suggestFields = await provider.suggest('Catalog-V1', 'wid', {
+      fields: ['category', 'title'],
+      limit: 5,
+    })
     const suggestEmpty = await provider.suggest('Catalog-V1', '   ')
     const doc1 = await provider.getDocument('Catalog-V1', '1')
     await provider.bulkDelete('Catalog-V1', ['1', '3'])
@@ -546,7 +602,10 @@ if (kind === 'elasticsearch') {
     if (action === 'GetQueueUrl') {
       const found = [...queues.values()].find((q) => q.name === payload.QueueName)
       if (!found) {
-        sendJson(400, { __type: 'com.amazonaws.sqs#QueueDoesNotExist', message: 'Queue does not exist' })
+        sendJson(400, {
+          __type: 'com.amazonaws.sqs#QueueDoesNotExist',
+          message: 'Queue does not exist',
+        })
         return
       }
       sendJson(200, { QueueUrl: found.url })
@@ -581,7 +640,9 @@ if (kind === 'elasticsearch') {
       })
       sendJson(200, {
         MessageId: id,
-        MD5OfMessageBody: createHash('md5').update(payload.MessageBody ?? '', 'utf8').digest('hex'),
+        MD5OfMessageBody: createHash('md5')
+          .update(payload.MessageBody ?? '', 'utf8')
+          .digest('hex'),
       })
       return
     }
@@ -602,7 +663,9 @@ if (kind === 'elasticsearch') {
         Successful.push({
           Id: entry.Id,
           MessageId: id,
-          MD5OfMessageBody: createHash('md5').update(entry.MessageBody ?? '', 'utf8').digest('hex'),
+          MD5OfMessageBody: createHash('md5')
+            .update(entry.MessageBody ?? '', 'utf8')
+            .digest('hex'),
         })
       }
       sendJson(200, { Successful, Failed: [] })
@@ -619,7 +682,9 @@ if (kind === 'elasticsearch') {
         return {
           MessageId: m.id,
           Body: m.body,
-          MD5OfBody: createHash('md5').update(m.body ?? '', 'utf8').digest('hex'),
+          MD5OfBody: createHash('md5')
+            .update(m.body ?? '', 'utf8')
+            .digest('hex'),
           ReceiptHandle: m.receipt,
           MessageAttributes: Object.keys(m.attrs).length ? m.attrs : undefined,
           Attributes: {
@@ -711,7 +776,9 @@ if (kind === 'elasticsearch') {
     const sendCalls = calls.filter((c) => c.action === 'SendMessage')
     const batchCalls = calls.filter((c) => c.action === 'SendMessageBatch')
     const deleteCalls = calls.filter((c) => c.action === 'DeleteMessage')
-    const createMainAttrs = calls.find((c) => c.action === 'CreateQueue' && c.payload.QueueName === 'jobs')?.payload.Attributes
+    const createMainAttrs = calls.find(
+      (c) => c.action === 'CreateQueue' && c.payload.QueueName === 'jobs',
+    )?.payload.Attributes
 
     console.log(
       JSON.stringify({

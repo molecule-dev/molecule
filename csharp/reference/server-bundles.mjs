@@ -30,10 +30,23 @@ function makeMockRes(session) {
     statusCode: 200,
     headersSent: false,
     body: null,
-    status(code) { this.statusCode = code; return this },
-    setHeader(k, v) { headers[k.toLowerCase()] = v },
-    json(data) { this.body = data; this.headersSent = true; return this },
-    send(data) { this.body = data; this.headersSent = true; return this },
+    status(code) {
+      this.statusCode = code
+      return this
+    },
+    setHeader(k, v) {
+      headers[k.toLowerCase()] = v
+    },
+    json(data) {
+      this.body = data
+      this.headersSent = true
+      return this
+    },
+    send(data) {
+      this.body = data
+      this.headersSent = true
+      return this
+    },
     headers,
   }
   return res
@@ -64,17 +77,23 @@ if (input.mode === 'bonds-default-express') {
 
     const authNext = { called: false }
     const authPassRes = makeMockRes({ userId: 'u-42' })
-    requireAuth({}, authPassRes, () => { authNext.called = true })
+    requireAuth({}, authPassRes, () => {
+      authNext.called = true
+    })
     const authFailRes = makeMockRes(null)
     let authFailNext = false
-    requireAuth({}, authFailRes, () => { authFailNext = true })
+    requireAuth({}, authFailRes, () => {
+      authFailNext = true
+    })
 
     const rows = new Map([
       ['r1', { id: 'r1', owner_id: 'u-42', user_id: 'u-42', title: 'mine' }],
       ['r2', { id: 'r2', owner_id: 'u-99', user_id: 'u-99', title: 'other' }],
     ])
     setStore({
-      async findById(_t, id) { return rows.get(id) ?? null },
+      async findById(_t, id) {
+        return rows.get(id) ?? null
+      },
     })
     const ownHit = await requireOwnership('items', 'r1', 'u-42')
     const ownOther = await requireOwnership('items', 'r2', 'u-42')
@@ -84,44 +103,56 @@ if (input.mode === 'bonds-default-express') {
 
     const validId = idParamSchema.safeParse({ id: 'abc' }).success
     const emptyId = idParamSchema.safeParse({ id: '' }).success
-    const validUuid = uuidParamSchema.safeParse({ id: '550e8400-e29b-41d4-a716-446655440000' }).success
+    const validUuid = uuidParamSchema.safeParse({
+      id: '550e8400-e29b-41d4-a716-446655440000',
+    }).success
     const badUuid = uuidParamSchema.safeParse({ id: 'not-a-uuid' }).success
 
-    console.log(JSON.stringify({
-      uidAuthed,
-      uidUnauthed,
-      reqAuthed,
-      reqUnauthed,
-      unauthedStatus: unauthedRes.statusCode,
-      unauthedError: unauthedRes.body?.error,
-      authPassCalled: authNext.called,
-      authFailCalled: authFailNext,
-      authFailStatus: authFailRes.statusCode,
-      ownHit: { ok: ownHit.ok, title: ownHit.ok ? ownHit.row.title : null },
-      ownOther: { ok: ownOther.ok, status: ownOther.ok ? 200 : ownOther.status },
-      ownMissing: { ok: ownMissing.ok, status: ownMissing.ok ? 200 : ownMissing.status },
-      userOwnHit: { ok: userOwnHit.ok },
-      userOwnOther: { ok: userOwnOther.ok, status: userOwnOther.ok ? 200 : userOwnOther.status },
-      validId,
-      emptyId,
-      validUuid,
-      badUuid,
-    }))
+    console.log(
+      JSON.stringify({
+        uidAuthed,
+        uidUnauthed,
+        reqAuthed,
+        reqUnauthed,
+        unauthedStatus: unauthedRes.statusCode,
+        unauthedError: unauthedRes.body?.error,
+        authPassCalled: authNext.called,
+        authFailCalled: authFailNext,
+        authFailStatus: authFailRes.statusCode,
+        ownHit: { ok: ownHit.ok, title: ownHit.ok ? ownHit.row.title : null },
+        ownOther: { ok: ownOther.ok, status: ownOther.ok ? 200 : ownOther.status },
+        ownMissing: { ok: ownMissing.ok, status: ownMissing.ok ? 200 : ownMissing.status },
+        userOwnHit: { ok: userOwnHit.ok },
+        userOwnOther: { ok: userOwnOther.ok, status: userOwnOther.ok ? 200 : userOwnOther.status },
+        validId,
+        emptyId,
+        validUuid,
+        badUuid,
+      }),
+    )
   } finally {
     process.chdir(origCwd)
     rmSync(tmpDir, { recursive: true, force: true })
   }
 } else if (input.mode === 'bonds-default-hono') {
-  const { setupDefaultBonds: setupHonoBonds } = await quietImport('@molecule/api-bonds-default-hono')
-  const testJwtSecret = Array.from({ length: 16 }, (_, i) => i.toString(16)).join('').repeat(2)
+  const { setupDefaultBonds: setupHonoBonds } = await quietImport(
+    '@molecule/api-bonds-default-hono',
+  )
+  const testJwtSecret = Array.from({ length: 16 }, (_, i) => i.toString(16))
+    .join('')
+    .repeat(2)
   resetBonds()
   const errors = {}
   try {
     setupHonoBonds({ pool: {}, env: { JWT_HMAC_SECRET: testJwtSecret } })
-  } catch (e) { errors.mismatchedDb = e.message }
+  } catch (e) {
+    errors.mismatchedDb = e.message
+  }
   try {
     setupHonoBonds({ env: {} })
-  } catch (e) { errors.missingSecret = e.message }
+  } catch (e) {
+    errors.missingSecret = e.message
+  }
 
   setupHonoBonds({
     env: {
@@ -149,7 +180,11 @@ if (input.mode === 'bonds-default-express') {
   } = await quietImport('@molecule/api-server-default-express')
   bond('logger', silentLogger)
   const prevEnv = process.env.NODE_ENV
-  const tagged = classifyExpressError({ statusCode: 503, errorKey: 'config.notConfigured', message: 'Set STRIPE_SECRET_KEY' })
+  const tagged = classifyExpressError({
+    statusCode: 503,
+    errorKey: 'config.notConfigured',
+    message: 'Set STRIPE_SECRET_KEY',
+  })
   const partialTagged = classifyExpressError({ statusCode: 502, message: 'aws error' })
   const parseFailed = classifyExpressError({ type: 'entity.parse.failed' })
   const tooLarge = classifyExpressError({ type: 'entity.too.large' })
@@ -157,11 +192,26 @@ if (input.mode === 'bonds-default-express') {
   const badCharset = classifyExpressError({ type: 'charset.unsupported' })
 
   const unauthRes = makeMockRes()
-  expressErrorMiddleware('Unauthorized.', { method: 'GET', originalUrl: '/api/me' }, unauthRes, () => {})
+  expressErrorMiddleware(
+    'Unauthorized.',
+    { method: 'GET', originalUrl: '/api/me' },
+    unauthRes,
+    () => {},
+  )
   const taggedRes = makeMockRes()
-  expressErrorMiddleware({ statusCode: 503, errorKey: 'config.notConfigured', message: 'Missing key' }, { method: 'POST', originalUrl: '/api/pay' }, taggedRes, () => {})
+  expressErrorMiddleware(
+    { statusCode: 503, errorKey: 'config.notConfigured', message: 'Missing key' },
+    { method: 'POST', originalUrl: '/api/pay' },
+    taggedRes,
+    () => {},
+  )
   const internalRes = makeMockRes()
-  expressErrorMiddleware(new Error('secret db password leaked'), { method: 'GET', originalUrl: '/api/secret' }, internalRes, () => {})
+  expressErrorMiddleware(
+    new Error('secret db password leaked'),
+    { method: 'GET', originalUrl: '/api/secret' },
+    internalRes,
+    () => {},
+  )
 
   process.env.NODE_ENV = 'development'
   const devSecRes = makeMockRes()
@@ -172,32 +222,42 @@ if (input.mode === 'bonds-default-express') {
   process.env.NODE_ENV = prevEnv
 
   let hookRegistered = false
-  registerExpressHook(() => { hookRegistered = true })
+  registerExpressHook(() => {
+    hookRegistered = true
+  })
 
-  console.log(JSON.stringify({
-    tagged,
-    partialTagged,
-    parseFailed,
-    tooLarge,
-    badEncoding,
-    badCharset,
-    unauth: { status: unauthRes.statusCode, body: unauthRes.body },
-    taggedResp: { status: taggedRes.statusCode, body: taggedRes.body },
-    internal: { status: internalRes.statusCode, body: internalRes.body },
-    devHeaders: devSecRes.headers,
-    prodHeaders: prodSecRes.headers,
-    hookRegistered,
-  }))
+  console.log(
+    JSON.stringify({
+      tagged,
+      partialTagged,
+      parseFailed,
+      tooLarge,
+      badEncoding,
+      badCharset,
+      unauth: { status: unauthRes.statusCode, body: unauthRes.body },
+      taggedResp: { status: taggedRes.statusCode, body: taggedRes.body },
+      internal: { status: internalRes.statusCode, body: internalRes.body },
+      devHeaders: devSecRes.headers,
+      prodHeaders: prodSecRes.headers,
+      hookRegistered,
+    }),
+  )
 } else if (input.mode === 'server-default-hono') {
-  const { setupDefaultBonds: setupHonoBonds } = await quietImport('@molecule/api-bonds-default-hono')
+  const { setupDefaultBonds: setupHonoBonds } = await quietImport(
+    '@molecule/api-bonds-default-hono',
+  )
   const { createServer: createHonoServer } = await quietImport('@molecule/api-server-default-hono')
   resetBonds()
   let missingBondsError = null
   try {
     await createHonoServer({ mount: () => {} })
-  } catch (e) { missingBondsError = e.message }
+  } catch (e) {
+    missingBondsError = e.message
+  }
 
-  const testJwtSecret = Array.from({ length: 16 }, (_, i) => i.toString(16)).join('').repeat(2)
+  const testJwtSecret = Array.from({ length: 16 }, (_, i) => i.toString(16))
+    .join('')
+    .repeat(2)
   const devApp = await createHonoServer({
     setup: () => setupHonoBonds({ env: { JWT_HMAC_SECRET: testJwtSecret } }),
     mount: (router) => {
@@ -217,21 +277,24 @@ if (input.mode === 'bonds-default-express') {
   })
   const prodHealth = await prodApp.fetch(new Request('http://localhost/health'))
 
-  console.log(JSON.stringify({
-    missingBondsError,
-    healthStatus: healthRes.status,
-    healthStatusField: healthJson.status,
-    hasTimestamp: typeof healthJson.timestamp === 'string' && !Number.isNaN(Date.parse(healthJson.timestamp)),
-    devHeaders: {
-      nosniff: healthRes.headers.get('x-content-type-options'),
-      frame: healthRes.headers.get('x-frame-options'),
-      xss: healthRes.headers.get('x-xss-protection'),
-      referrer: healthRes.headers.get('referrer-policy'),
-      csp: healthRes.headers.get('content-security-policy'),
-      hsts: healthRes.headers.get('strict-transport-security'),
-    },
-    prodHsts: prodHealth.headers.get('strict-transport-security'),
-    pingStatus: pingRes.status,
-    pingBody: pingJson,
-  }))
+  console.log(
+    JSON.stringify({
+      missingBondsError,
+      healthStatus: healthRes.status,
+      healthStatusField: healthJson.status,
+      hasTimestamp:
+        typeof healthJson.timestamp === 'string' && !Number.isNaN(Date.parse(healthJson.timestamp)),
+      devHeaders: {
+        nosniff: healthRes.headers.get('x-content-type-options'),
+        frame: healthRes.headers.get('x-frame-options'),
+        xss: healthRes.headers.get('x-xss-protection'),
+        referrer: healthRes.headers.get('referrer-policy'),
+        csp: healthRes.headers.get('content-security-policy'),
+        hsts: healthRes.headers.get('strict-transport-security'),
+      },
+      prodHsts: prodHealth.headers.get('strict-transport-security'),
+      pingStatus: pingRes.status,
+      pingBody: pingJson,
+    }),
+  )
 }

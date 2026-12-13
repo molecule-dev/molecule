@@ -71,7 +71,10 @@ function createMemoryStore() {
             const av = a[field] ?? ''
             const bv = b[field] ?? ''
             if (av !== bv) {
-              const cmp = typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av).localeCompare(String(bv))
+              const cmp =
+                typeof av === 'number' && typeof bv === 'number'
+                  ? av - bv
+                  : String(av).localeCompare(String(bv))
               return direction === 'desc' ? -cmp : cmp
             }
           }
@@ -132,11 +135,24 @@ if (kind === 'firmware') {
   await store.create('iot_devices', { id: dev1, owner_id: 'u1', firmware_version: '0.9.0' })
   await store.create('iot_devices', { id: dev2, owner_id: 'u2', firmware_version: '0.9.0' })
 
-  const fw = await firmware.createFirmwareForOwner('u1', { version: '1.2.0', device_type: 'sensor', file_size: 4096 })
-  const draftRollout = await firmware.createRolloutForOwner('u1', { firmware_id: fw.id, device_ids: [dev1] })
+  const fw = await firmware.createFirmwareForOwner('u1', {
+    version: '1.2.0',
+    device_type: 'sensor',
+    file_size: 4096,
+  })
+  const draftRollout = await firmware.createRolloutForOwner('u1', {
+    firmware_id: fw.id,
+    device_ids: [dev1],
+  })
   const published = await firmware.publishFirmwareForOwner('u1', fw.id)
-  const noTargets = await firmware.createRolloutForOwner('u1', { firmware_id: fw.id, device_ids: [dev2] })
-  const okRollout = await firmware.createRolloutForOwner('u1', { firmware_id: fw.id, device_ids: [dev1, dev2] })
+  const noTargets = await firmware.createRolloutForOwner('u1', {
+    firmware_id: fw.id,
+    device_ids: [dev2],
+  })
+  const okRollout = await firmware.createRolloutForOwner('u1', {
+    firmware_id: fw.id,
+    device_ids: [dev1, dev2],
+  })
   const reportRes = await firmware.recordRolloutDeviceStatus({
     rolloutId: okRollout.rollout.id,
     deviceId: dev1,
@@ -248,7 +264,17 @@ if (kind === 'firmware') {
   })
   const streakDays = await journalEntry.computeStreak('u1')
   const csv = journalEntry.formatExport(
-    [{ id: '1', date: '2026-01-01T00:00:00.000Z', title: 'Hi, "World"', mood: 'radiant', tags: ['a', 'b'], word_count: 2, body: 'line1\nline2' }],
+    [
+      {
+        id: '1',
+        date: '2026-01-01T00:00:00.000Z',
+        title: 'Hi, "World"',
+        mood: 'radiant',
+        tags: ['a', 'b'],
+        word_count: 2,
+        body: 'line1\nline2',
+      },
+    ],
     'csv',
   )
   console.log(
@@ -264,15 +290,27 @@ if (kind === 'firmware') {
     }),
   )
 } else if (kind === 'medication') {
-  const m1 = await medication.createMedicationForOwner('u1', { name: 'Vitamin D', dosage: '2000', unit: 'IU' })
-  const m2 = await medication.createMedicationForOwner('u1', { name: 'Old Med', dosage: '10', unit: 'mg' })
+  const m1 = await medication.createMedicationForOwner('u1', {
+    name: 'Vitamin D',
+    dosage: '2000',
+    unit: 'IU',
+  })
+  const m2 = await medication.createMedicationForOwner('u1', {
+    name: 'Old Med',
+    dosage: '10',
+    unit: 'mg',
+  })
   await medication.updateMedicationForOwner(m2.id, 'u1', { is_active: false })
   const active = await medication.listMedicationsForOwner('u1')
   const all = await medication.listMedicationsForOwner('u1', { include_inactive: true })
   await medication.logDose(m1.id, 'u1', { taken_at: '2026-03-01T08:00:00.000Z', status: 'taken' })
   await medication.logDose(m1.id, 'u1', { taken_at: '2026-03-02T08:00:00.000Z', status: 'taken' })
   await medication.logDose(m1.id, 'u1', { taken_at: '2026-03-03T08:00:00.000Z', status: 'skipped' })
-  const adh = await medication.adherenceRate('u1', '2026-03-01T00:00:00.000Z', '2026-03-04T00:00:00.000Z')
+  const adh = await medication.adherenceRate(
+    'u1',
+    '2026-03-01T00:00:00.000Z',
+    '2026-03-04T00:00:00.000Z',
+  )
   const logs = await medication.listLogs(m1.id, 'u1')
   console.log(
     JSON.stringify({
@@ -289,9 +327,24 @@ if (kind === 'firmware') {
   const accPrivateOther = await wikiPage.getAccessibleSpace('sp1', 'u2')
   const accPublicOther = await wikiPage.getAccessibleSpace('sp2', 'u1')
 
-  const root = await wikiPage.createPage({ space_id: 'sp1', slug: 'home', title: 'Home', body: 'Welcome' })
-  const child = await wikiPage.createPage({ space_id: 'sp1', parent_id: root.id, slug: 'guide', title: 'Guide' })
-  const grand = await wikiPage.createPage({ space_id: 'sp1', parent_id: child.id, slug: 'faq', title: 'FAQ' })
+  const root = await wikiPage.createPage({
+    space_id: 'sp1',
+    slug: 'home',
+    title: 'Home',
+    body: 'Welcome',
+  })
+  const child = await wikiPage.createPage({
+    space_id: 'sp1',
+    parent_id: root.id,
+    slug: 'guide',
+    title: 'Guide',
+  })
+  const grand = await wikiPage.createPage({
+    space_id: 'sp1',
+    parent_id: child.id,
+    slug: 'faq',
+    title: 'FAQ',
+  })
   const crumbs = await wikiPage.getBreadcrumbs(grand.id)
 
   let dupSlugErr = ''

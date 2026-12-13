@@ -2,25 +2,58 @@ import http from 'node:http'
 import express from 'express'
 import { bond, reset as resetBonds } from '@molecule/api-bond'
 import { setStore } from '@molecule/api-database'
-import { createBillingRoutes, defineTiers, billingRoutesSecretDefinitions } from '@molecule/api-billing-routes'
+import {
+  createBillingRoutes,
+  defineTiers,
+  billingRoutesSecretDefinitions,
+} from '@molecule/api-billing-routes'
 
 const silentLogger = { trace() {}, debug() {}, info() {}, warn() {}, error() {} }
 resetBonds()
 bond('logger', silentLogger)
 
 let emptyErr = null
-try { defineTiers([]) } catch (e) { emptyErr = e.message }
+try {
+  defineTiers([])
+} catch (e) {
+  emptyErr = e.message
+}
 let dupErr = null
-try { defineTiers([{ id: 'a', name: 'A', features: [] }, { id: 'a', name: 'A2', features: [] }]) } catch (e) { dupErr = e.message }
+try {
+  defineTiers([
+    { id: 'a', name: 'A', features: [] },
+    { id: 'a', name: 'A2', features: [] },
+  ])
+} catch (e) {
+  dupErr = e.message
+}
 
 const tiers = defineTiers([
   { id: 'free', name: 'Free', features: ['5 projects'], priceMonthly: 0, limits: { projects: 5 } },
-  { id: 'pro_monthly', name: 'Pro Monthly', features: ['Unlimited'], priceMonthly: 1200, stripePriceId: 'price_pro_mo', limits: { projects: 100 } },
-  { id: 'pro_yearly', name: 'Pro Yearly', features: ['Unlimited'], priceYearly: 9950, stripePriceId: 'price_pro_yr', limits: { projects: 100 } },
+  {
+    id: 'pro_monthly',
+    name: 'Pro Monthly',
+    features: ['Unlimited'],
+    priceMonthly: 1200,
+    stripePriceId: 'price_pro_mo',
+    limits: { projects: 100 },
+  },
+  {
+    id: 'pro_yearly',
+    name: 'Pro Yearly',
+    features: ['Unlimited'],
+    priceYearly: 9950,
+    stripePriceId: 'price_pro_yr',
+    limits: { projects: 100 },
+  },
 ])
 
 let unknownTierErr = null
-try { tiers.requireTier('missing') } catch (e) { unknownTierErr = e.message }
+try {
+  tiers.requireTier('missing')
+} catch (e) {
+  unknownTierErr = e.message
+}
 
 const tierChecks = {
   emptyErr,
@@ -36,7 +69,11 @@ const users = new Map([
   ['u-pro', { id: 'u-pro', planKey: 'pro_monthly', planExpiresAt: '2099-01-01T00:00:00Z' }],
   ['u-expired', { id: 'u-expired', planKey: 'pro_monthly', planExpiresAt: '2020-01-01T00:00:00Z' }],
 ])
-setStore({ async findById(_t, id) { return users.get(id) ?? null } })
+setStore({
+  async findById(_t, id) {
+    return users.get(id) ?? null
+  },
+})
 
 const portalReturnUrls = []
 const provider = {
@@ -48,7 +85,10 @@ const provider = {
       throw err
     }
     if (newProductId === 'price_pro_yr') {
-      return { updated: true, subscription: { expiresAt: '2099-01-01T00:00:00Z', autoRenews: true } }
+      return {
+        updated: true,
+        subscription: { expiresAt: '2099-01-01T00:00:00Z', autoRenews: true },
+      }
     }
     return { checkoutUrl: `https://checkout.stripe.test/${userId}/${newProductId}` }
   },
@@ -72,13 +112,20 @@ app.use((req, res, next) => {
 })
 app.use('/billing', createBillingRoutes({ tiers, provider }))
 app.use('/billing-no-provider', createBillingRoutes({ tiers }))
-app.use('/billing-no-portal', createBillingRoutes({
-  tiers,
-  provider: {
-    async updateSubscription() { return { checkoutUrl: 'https://x' } },
-    async cancelSubscription() { return true },
-  },
-}))
+app.use(
+  '/billing-no-portal',
+  createBillingRoutes({
+    tiers,
+    provider: {
+      async updateSubscription() {
+        return { checkoutUrl: 'https://x' }
+      },
+      async cancelSubscription() {
+        return true
+      },
+    },
+  }),
+)
 
 const server = http.createServer(app)
 await new Promise((r) => server.listen(0, '127.0.0.1', r))
@@ -109,7 +156,9 @@ const results = {
   checkoutUnauthed: await call('POST', '/billing/checkout', null, { priceId: 'price_pro_mo' }),
   checkoutInvalid: await call('POST', '/billing/checkout', 'u-free', {}),
   checkoutUnknown: await call('POST', '/billing/checkout', 'u-free', { priceId: 'price_bogus' }),
-  checkoutUnavailable: await call('POST', '/billing-no-provider/checkout', 'u-free', { priceId: 'price_pro_mo' }),
+  checkoutUnavailable: await call('POST', '/billing-no-provider/checkout', 'u-free', {
+    priceId: 'price_pro_mo',
+  }),
   checkoutRedirect: await call('POST', '/billing/checkout', 'u-free', { priceId: 'price_pro_mo' }),
   checkoutUpdated: await call('POST', '/billing/checkout', 'u-pro', { priceId: 'price_pro_yr' }),
   checkoutConfigErr: await call('POST', '/billing/checkout', 'u-cfg', { priceId: 'price_pro_mo' }),
@@ -117,11 +166,19 @@ const results = {
   cancelOk: await call('POST', '/billing/cancel', 'u-pro'),
   cancelNone: await call('POST', '/billing/cancel', 'u-free'),
   portalUnauthed: await call('POST', '/billing/portal'),
-  portalNotSupported: await call('POST', '/billing-no-portal/portal', 'u-pro', { returnPath: '/billing' }),
+  portalNotSupported: await call('POST', '/billing-no-portal/portal', 'u-pro', {
+    returnPath: '/billing',
+  }),
   portalRelativePath: await call('POST', '/billing/portal', 'u-pro', { returnPath: '/billing' }),
-  portalSameOriginUrl: await call('POST', '/billing/portal', 'u-pro', { returnUrl: 'https://app.example.com/settings' }),
-  portalOpenRedirectBlocked: await call('POST', '/billing/portal', 'u-pro', { returnUrl: 'https://evil.example.com/phish' }),
-  portalProtocolRelativeBlocked: await call('POST', '/billing/portal', 'u-pro', { returnPath: '//evil.example.com/phish' }),
+  portalSameOriginUrl: await call('POST', '/billing/portal', 'u-pro', {
+    returnUrl: 'https://app.example.com/settings',
+  }),
+  portalOpenRedirectBlocked: await call('POST', '/billing/portal', 'u-pro', {
+    returnUrl: 'https://evil.example.com/phish',
+  }),
+  portalProtocolRelativeBlocked: await call('POST', '/billing/portal', 'u-pro', {
+    returnPath: '//evil.example.com/phish',
+  }),
   portalReturnUrls,
 }
 

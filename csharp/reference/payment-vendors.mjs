@@ -1,13 +1,26 @@
 import http from 'node:http'
 import { execFileSync } from 'node:child_process'
-import { createHmac, createHash, createPrivateKey, generateKeyPairSync, sign as cryptoSign } from 'node:crypto'
+import {
+  createHmac,
+  createHash,
+  createPrivateKey,
+  generateKeyPairSync,
+  sign as cryptoSign,
+} from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { bond, unbond } from '@molecule/api-bond'
 import { isConfigNotConfiguredError } from '@molecule/api-payments'
 
-for (const key of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) {
+for (const key of [
+  'HTTP_PROXY',
+  'HTTPS_PROXY',
+  'ALL_PROXY',
+  'http_proxy',
+  'https_proxy',
+  'all_proxy',
+]) {
   delete process.env[key]
 }
 
@@ -20,9 +33,15 @@ bond('logger', {
 })
 
 bond('config', {
-  get(key) { return process.env[key] },
-  has(key) { return process.env[key] !== undefined },
-  getAll() { return { ...process.env } },
+  get(key) {
+    return process.env[key]
+  },
+  has(key) {
+    return process.env[key] !== undefined
+  },
+  getAll() {
+    return { ...process.env }
+  },
 })
 
 const input = JSON.parse(readFileSync(0, 'utf8') || '{}')
@@ -101,36 +120,102 @@ function buildAppleTestPki() {
     }
     const reqRoot = (key, cn, out) =>
       ossl(
-        'req', '-x509', '-new', '-key', `${key}.key`, '-sha256', '-days', '3650',
-        '-subj', `/CN=${cn}/O=Test/C=US`,
-        '-addext', 'basicConstraints=critical,CA:TRUE',
-        '-addext', 'keyUsage=critical,keyCertSign',
-        '-out', out,
+        'req',
+        '-x509',
+        '-new',
+        '-key',
+        `${key}.key`,
+        '-sha256',
+        '-days',
+        '3650',
+        '-subj',
+        `/CN=${cn}/O=Test/C=US`,
+        '-addext',
+        'basicConstraints=critical,CA:TRUE',
+        '-addext',
+        'keyUsage=critical,keyCertSign',
+        '-out',
+        out,
       )
     reqRoot('root', 'Test Root CA', 'root.pem')
     reqRoot('untrusted', 'Untrusted Root CA', 'untrusted.pem')
 
-    ossl('req', '-new', '-key', 'int.key', '-subj', '/CN=Test Intermediate/O=Test/C=US', '-out', 'int.csr')
+    ossl(
+      'req',
+      '-new',
+      '-key',
+      'int.key',
+      '-subj',
+      '/CN=Test Intermediate/O=Test/C=US',
+      '-out',
+      'int.csr',
+    )
     writeFileSync(
       join(dir, 'ca-ext.cnf'),
       'basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign\n1.2.840.113635.100.6.2.1=ASN1:NULL\n',
     )
     ossl(
-      'x509', '-req', '-in', 'int.csr', '-CA', 'root.pem', '-CAkey', 'root.key',
-      '-CAcreateserial', '-sha256', '-days', '3650', '-extfile', 'ca-ext.cnf', '-out', 'int.pem',
+      'x509',
+      '-req',
+      '-in',
+      'int.csr',
+      '-CA',
+      'root.pem',
+      '-CAkey',
+      'root.key',
+      '-CAcreateserial',
+      '-sha256',
+      '-days',
+      '3650',
+      '-extfile',
+      'ca-ext.cnf',
+      '-out',
+      'int.pem',
     )
 
-    ossl('req', '-new', '-key', 'leaf.key', '-subj', '/CN=Test Leaf/O=Test/C=US', '-out', 'leaf.csr')
+    ossl(
+      'req',
+      '-new',
+      '-key',
+      'leaf.key',
+      '-subj',
+      '/CN=Test Leaf/O=Test/C=US',
+      '-out',
+      'leaf.csr',
+    )
     writeFileSync(
       join(dir, 'leaf-ext.cnf'),
       'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\n1.2.840.113635.100.6.11.1=ASN1:NULL\n',
     )
     ossl(
-      'x509', '-req', '-in', 'leaf.csr', '-CA', 'int.pem', '-CAkey', 'int.key',
-      '-CAcreateserial', '-sha256', '-days', '3650', '-extfile', 'leaf-ext.cnf', '-out', 'leaf.pem',
+      'x509',
+      '-req',
+      '-in',
+      'leaf.csr',
+      '-CA',
+      'int.pem',
+      '-CAkey',
+      'int.key',
+      '-CAcreateserial',
+      '-sha256',
+      '-days',
+      '3650',
+      '-extfile',
+      'leaf-ext.cnf',
+      '-out',
+      'leaf.pem',
     )
 
-    ossl('req', '-new', '-key', 'expired.key', '-subj', '/CN=Expired Leaf/O=Test/C=US', '-out', 'expired.csr')
+    ossl(
+      'req',
+      '-new',
+      '-key',
+      'expired.key',
+      '-subj',
+      '/CN=Expired Leaf/O=Test/C=US',
+      '-out',
+      'expired.csr',
+    )
     writeFileSync(join(dir, 'index.txt'), '')
     writeFileSync(join(dir, 'serial'), '1000\n')
     writeFileSync(
@@ -160,9 +245,18 @@ function buildAppleTestPki() {
       ].join('\n'),
     )
     ossl(
-      'ca', '-batch', '-config', 'ca.cnf',
-      '-startdate', '20200101000000Z', '-enddate', '20210101000000Z',
-      '-in', 'expired.csr', '-out', 'expired.pem',
+      'ca',
+      '-batch',
+      '-config',
+      'ca.cnf',
+      '-startdate',
+      '20200101000000Z',
+      '-enddate',
+      '20210101000000Z',
+      '-in',
+      'expired.csr',
+      '-out',
+      'expired.pem',
     )
 
     return {
@@ -186,10 +280,14 @@ if (input.mode === 'apple') {
 
   const apple = await import('@molecule/api-payments-apple')
 
-  const missingSecretErr = await captureError(() => apple.paymentProvider.verifyReceipt('rcpt', 'com.app.pro'))
+  const missingSecretErr = await captureError(() =>
+    apple.paymentProvider.verifyReceipt('rcpt', 'com.app.pro'),
+  )
 
   const statuses = [21000, 21002, 21003, 21004, 21005, 21006, 21007, 21008, 21009, 21010, 99999]
-  const statusDescriptions = Object.fromEntries(statuses.map((s) => [String(s), apple.describeAppleStatus(s)]))
+  const statusDescriptions = Object.fromEntries(
+    statuses.map((s) => [String(s), apple.describeAppleStatus(s)]),
+  )
 
   const activeSub = {
     quantity: '1',
@@ -279,15 +377,27 @@ if (input.mode === 'apple') {
   })
 
   const verifiedActive = await apple.paymentProvider.verifyReceipt('rcpt_active', 'com.app.pro')
-  const verifiedWrongProduct = await apple.paymentProvider.verifyReceipt('rcpt_active', 'com.app.other')
+  const verifiedWrongProduct = await apple.paymentProvider.verifyReceipt(
+    'rcpt_active',
+    'com.app.other',
+  )
   const sandboxRawErr = await captureError(() => apple.verifyReceipt('rcpt_sandbox'))
-  const verifiedSandboxBlocked = await apple.paymentProvider.verifyReceipt('rcpt_sandbox', 'com.app.pro')
+  const verifiedSandboxBlocked = await apple.paymentProvider.verifyReceipt(
+    'rcpt_sandbox',
+    'com.app.pro',
+  )
   process.env.APPLE_ALLOW_SANDBOX_RECEIPTS = 'true'
-  const verifiedSandboxAllowed = await apple.paymentProvider.verifyReceipt('rcpt_sandbox', 'com.app.pro')
+  const verifiedSandboxAllowed = await apple.paymentProvider.verifyReceipt(
+    'rcpt_sandbox',
+    'com.app.pro',
+  )
   delete process.env.APPLE_ALLOW_SANDBOX_RECEIPTS
 
   const wrongBundleRawErr = await captureError(() => apple.verifyReceipt('rcpt_wrong_bundle'))
-  const verifiedWrongBundle = await apple.paymentProvider.verifyReceipt('rcpt_wrong_bundle', 'com.app.pro')
+  const verifiedWrongBundle = await apple.paymentProvider.verifyReceipt(
+    'rcpt_wrong_bundle',
+    'com.app.pro',
+  )
   const verified21004 = await apple.paymentProvider.verifyReceipt('rcpt_21004', 'com.app.pro')
   const verifiedCanceled = await apple.paymentProvider.verifyReceipt('rcpt_canceled', 'com.app.pro')
 
@@ -314,10 +424,18 @@ if (input.mode === 'apple') {
   const untrustedDer = Buffer.from(pki.untrustedRootDerB64, 'base64')
   const validChain = [pki.leafDerB64, pki.intDerB64, pki.rootDerB64]
 
-  const sampleJws = signEs256Jws({ alg: 'ES256', x5c: validChain }, { hello: 'apple', n: 42 }, pki.leafKeyPem)
+  const sampleJws = signEs256Jws(
+    { alg: 'ES256', x5c: validChain },
+    { hello: 'apple', n: 42 },
+    pki.leafKeyPem,
+  )
   const jwsParts = sampleJws.split('.')
   const tamperedJws = `${jwsParts[0]}.${Buffer.from(JSON.stringify({ hello: 'tampered', n: 42 })).toString('base64url')}.${jwsParts[2]}`
-  const wrongAlgJws = signEs256Jws({ alg: 'RS256', x5c: validChain }, { hello: 'bad' }, pki.leafKeyPem)
+  const wrongAlgJws = signEs256Jws(
+    { alg: 'RS256', x5c: validChain },
+    { hello: 'bad' },
+    pki.leafKeyPem,
+  )
   const expiredLeafJws = signEs256Jws(
     { alg: 'ES256', x5c: [pki.expiredLeafDerB64, pki.intDerB64, pki.rootDerB64] },
     { hello: 'expired' },
@@ -391,7 +509,9 @@ if (input.mode === 'apple') {
   const tamperedErr = await captureError(() => apple.decodeAndVerifyJWS(tamperedJws, rootDer))
   const wrongAlgErr = await captureError(() => apple.decodeAndVerifyJWS(wrongAlgJws, rootDer))
   const expiredLeafErr = await captureError(() => apple.decodeAndVerifyJWS(expiredLeafJws, rootDer))
-  const untrustedRootErr = await captureError(() => apple.decodeAndVerifyJWS(sampleJws, untrustedDer))
+  const untrustedRootErr = await captureError(() =>
+    apple.decodeAndVerifyJWS(sampleJws, untrustedDer),
+  )
 
   const v2Renew = apple.parseV2Notification(v2RenewJws, rootDer)
   const v2Test = apple.parseV2Notification(v2TestJws, rootDer)
@@ -402,68 +522,72 @@ if (input.mode === 'apple') {
 
   unbond('http-client')
 
-  console.log(JSON.stringify({
-    meta: {
-      providerName: apple.paymentProvider.providerName,
-      verifyFlow: apple.paymentProvider.verifyFlow,
-      notificationFlow: apple.paymentProvider.notificationFlow,
-      rootCaSha256: createHash('sha256').update(apple.APPLE_ROOT_CA_G3_DER).digest('hex'),
-    },
-    missingSecretErr,
-    statusDescriptions,
-    helpers: {
-      latestTxId: latestSub?.transaction_id ?? null,
-      autoRenewFalse,
-      isActiveTrue: apple.isSubscriptionActive(activeSub),
-      isActiveCanceled: apple.isSubscriptionActive(canceledSub),
-      isActiveExpired: apple.isSubscriptionActive(expiredSub),
-      normActiveWithRenewal,
-      normActiveInferred,
-      normTrial,
-      normCanceled,
-      normExpired,
-    },
-    verify: {
-      verifiedActive,
-      verifiedWrongProduct,
-      sandboxRawErr,
-      verifiedSandboxBlocked,
-      verifiedSandboxAllowed,
-      wrongBundleRawErr,
-      verifiedWrongBundle,
-      verified21004,
-      verifiedCanceled,
-      requestCount: postedRequests.length,
-    },
-    v1: { v1Renew, v1Cancel, v1Test, v1RenewExpired },
-    v2: {
-      rootDerB64: pki.rootDerB64,
-      untrustedRootDerB64: pki.untrustedRootDerB64,
-      sampleJws,
-      tamperedJws,
-      wrongAlgJws,
-      expiredLeafJws,
-      v2RenewJws,
-      v2TestJws,
-      v2SandboxJws,
-      decodedSample,
-      tamperedErr,
-      wrongAlgErr,
-      expiredLeafErr,
-      untrustedRootErr,
-      v2Renew,
-      v2Test,
-      v2SandboxBlocked,
-      v2SandboxAllowed,
-    },
-  }))
+  console.log(
+    JSON.stringify({
+      meta: {
+        providerName: apple.paymentProvider.providerName,
+        verifyFlow: apple.paymentProvider.verifyFlow,
+        notificationFlow: apple.paymentProvider.notificationFlow,
+        rootCaSha256: createHash('sha256').update(apple.APPLE_ROOT_CA_G3_DER).digest('hex'),
+      },
+      missingSecretErr,
+      statusDescriptions,
+      helpers: {
+        latestTxId: latestSub?.transaction_id ?? null,
+        autoRenewFalse,
+        isActiveTrue: apple.isSubscriptionActive(activeSub),
+        isActiveCanceled: apple.isSubscriptionActive(canceledSub),
+        isActiveExpired: apple.isSubscriptionActive(expiredSub),
+        normActiveWithRenewal,
+        normActiveInferred,
+        normTrial,
+        normCanceled,
+        normExpired,
+      },
+      verify: {
+        verifiedActive,
+        verifiedWrongProduct,
+        sandboxRawErr,
+        verifiedSandboxBlocked,
+        verifiedSandboxAllowed,
+        wrongBundleRawErr,
+        verifiedWrongBundle,
+        verified21004,
+        verifiedCanceled,
+        requestCount: postedRequests.length,
+      },
+      v1: { v1Renew, v1Cancel, v1Test, v1RenewExpired },
+      v2: {
+        rootDerB64: pki.rootDerB64,
+        untrustedRootDerB64: pki.untrustedRootDerB64,
+        sampleJws,
+        tamperedJws,
+        wrongAlgJws,
+        expiredLeafJws,
+        v2RenewJws,
+        v2TestJws,
+        v2SandboxJws,
+        decodedSample,
+        tamperedErr,
+        wrongAlgErr,
+        expiredLeafErr,
+        untrustedRootErr,
+        v2Renew,
+        v2Test,
+        v2SandboxBlocked,
+        v2SandboxAllowed,
+      },
+    }),
+  )
 } else if (input.mode === 'google') {
   delete process.env.GOOGLE_API_SERVICE_KEY_OBJECT
   delete process.env.GOOGLE_PLAY_PACKAGE_NAME
 
   const google = await import('@molecule/api-payments-google')
 
-  const missingKeyErr = await captureError(() => google.paymentProvider.verifyPurchase('tok', 'pro_monthly'))
+  const missingKeyErr = await captureError(() =>
+    google.paymentProvider.verifyPurchase('tok', 'pro_monthly'),
+  )
   process.env.GOOGLE_API_SERVICE_KEY_OBJECT = '{not-json'
   const badKeyJsonErr = await captureError(() => google.verifySubscription('pro_monthly', 'tok'))
 
@@ -479,7 +603,9 @@ if (input.mode === 'apple') {
     token_uri: 'https://oauth2.googleapis.com/token',
   }
   process.env.GOOGLE_API_SERVICE_KEY_OBJECT = JSON.stringify(serviceKeyObj)
-  const missingPkgErr = await captureError(() => google.paymentProvider.verifyPurchase('tok', 'pro_monthly'))
+  const missingPkgErr = await captureError(() =>
+    google.paymentProvider.verifyPurchase('tok', 'pro_monthly'),
+  )
   process.env.GOOGLE_PLAY_PACKAGE_NAME = 'com.example.app'
 
   const activeGoogleSub = {
@@ -524,7 +650,9 @@ if (input.mode === 'apple') {
   }
   const graceGoogleSub = {
     subscriptionState: 'SUBSCRIPTION_STATE_IN_GRACE_PERIOD',
-    lineItems: [{ productId: 'pro_monthly', expiryTime: FUTURE_ISO, latestSuccessfulOrderId: 'GPA.GRACE' }],
+    lineItems: [
+      { productId: 'pro_monthly', expiryTime: FUTURE_ISO, latestSuccessfulOrderId: 'GPA.GRACE' },
+    ],
   }
 
   let subAcknowledged = false
@@ -539,41 +667,62 @@ if (input.mode === 'apple') {
 
     const api = nock('https://androidpublisher.googleapis.com')
     api
-      .get('/androidpublisher/v3/applications/com.example.app/purchases/subscriptionsv2/tokens/tok_active')
+      .get(
+        '/androidpublisher/v3/applications/com.example.app/purchases/subscriptionsv2/tokens/tok_active',
+      )
       .times(5)
       .reply(200, activeGoogleSub)
     api
-      .post(/^\/androidpublisher\/v3\/applications\/com\.example\.app\/purchases\/subscriptions\/pro_monthly\/tokens\/tok_active(%3A|:)acknowledge$/)
+      .post(
+        /^\/androidpublisher\/v3\/applications\/com\.example\.app\/purchases\/subscriptions\/pro_monthly\/tokens\/tok_active(%3A|:)acknowledge$/,
+      )
       .reply(() => {
         subAcknowledged = true
         return [204, '']
       })
     api
-      .get('/androidpublisher/v3/applications/com.example.app/purchases/subscriptionsv2/tokens/tok_canceled')
+      .get(
+        '/androidpublisher/v3/applications/com.example.app/purchases/subscriptionsv2/tokens/tok_canceled',
+      )
       .times(5)
       .reply(200, canceledPaidSub)
     api
-      .get('/androidpublisher/v3/applications/com.example.app/purchases/subscriptionsv2/tokens/tok_expired')
+      .get(
+        '/androidpublisher/v3/applications/com.example.app/purchases/subscriptionsv2/tokens/tok_expired',
+      )
       .times(5)
       .reply(200, expiredGoogleSub)
     api
-      .get('/androidpublisher/v3/applications/com.example.app/purchases/products/coins_100/tokens/tok_otp')
+      .get(
+        '/androidpublisher/v3/applications/com.example.app/purchases/products/coins_100/tokens/tok_otp',
+      )
       .reply(200, {
         orderId: 'GPA.OTP-1',
         purchaseState: 0,
         acknowledgementState: 0,
       })
     api
-      .post(/^\/androidpublisher\/v3\/applications\/com\.example\.app\/purchases\/products\/coins_100\/tokens\/tok_otp(%3A|:)acknowledge$/)
+      .post(
+        /^\/androidpublisher\/v3\/applications\/com\.example\.app\/purchases\/products\/coins_100\/tokens\/tok_otp(%3A|:)acknowledge$/,
+      )
       .reply(() => {
         prodAcknowledged = true
         return [204, '']
       })
 
     const verifiedActive = await google.paymentProvider.verifyPurchase('tok_active', 'pro_monthly')
-    const verifiedCanceled = await google.paymentProvider.verifyPurchase('tok_canceled', 'pro_monthly')
-    const verifiedExpired = await google.paymentProvider.verifyPurchase('tok_expired', 'pro_monthly')
-    const verifiedWrongProduct = await google.paymentProvider.verifyPurchase('tok_active', 'other_sku')
+    const verifiedCanceled = await google.paymentProvider.verifyPurchase(
+      'tok_canceled',
+      'pro_monthly',
+    )
+    const verifiedExpired = await google.paymentProvider.verifyPurchase(
+      'tok_expired',
+      'pro_monthly',
+    )
+    const verifiedWrongProduct = await google.paymentProvider.verifyPurchase(
+      'tok_active',
+      'other_sku',
+    )
 
     const rtdn = (obj) => ({
       message: { data: Buffer.from(JSON.stringify(obj)).toString('base64') },
@@ -585,88 +734,125 @@ if (input.mode === 'apple') {
     const notifWrongPkg = await google.paymentProvider.parseNotification(
       rtdn({
         packageName: 'com.other.app',
-        voidedPurchaseNotification: { purchaseToken: 't', orderId: 'GPA.X', productType: 1, refundType: 1 },
+        voidedPurchaseNotification: {
+          purchaseToken: 't',
+          orderId: 'GPA.X',
+          productType: 1,
+          refundType: 1,
+        },
       }),
     )
     const notifBadFieldType = await google.paymentProvider.parseNotification(
       rtdn({
         packageName: 'com.example.app',
-        subscriptionNotification: { notificationType: 2, purchaseToken: 12345, subscriptionId: 'pro_monthly' },
+        subscriptionNotification: {
+          notificationType: 2,
+          purchaseToken: 12345,
+          subscriptionId: 'pro_monthly',
+        },
       }),
     )
     const notifVoided = await google.paymentProvider.parseNotification(
       rtdn({
         packageName: 'com.example.app',
-        voidedPurchaseNotification: { purchaseToken: 'tok_v', orderId: 'GPA.VOID-1', productType: 1, refundType: 1 },
+        voidedPurchaseNotification: {
+          purchaseToken: 'tok_v',
+          orderId: 'GPA.VOID-1',
+          productType: 1,
+          refundType: 1,
+        },
       }),
     )
     const notifOtp = await google.paymentProvider.parseNotification(
       rtdn({
         packageName: 'com.example.app',
-        oneTimeProductNotification: { version: '1.0', notificationType: 1, purchaseToken: 'tok_otp', sku: 'coins_100' },
+        oneTimeProductNotification: {
+          version: '1.0',
+          notificationType: 1,
+          purchaseToken: 'tok_otp',
+          sku: 'coins_100',
+        },
       }),
     )
     const notifSubRenew = await google.paymentProvider.parseNotification(
       rtdn({
         packageName: 'com.example.app',
-        subscriptionNotification: { notificationType: 2, purchaseToken: 'tok_active', subscriptionId: 'pro_monthly' },
+        subscriptionNotification: {
+          notificationType: 2,
+          purchaseToken: 'tok_active',
+          subscriptionId: 'pro_monthly',
+        },
       }),
     )
     const notifSubCancel = await google.paymentProvider.parseNotification(
       rtdn({
         packageName: 'com.example.app',
-        subscriptionNotification: { notificationType: 3, purchaseToken: 'tok_canceled', subscriptionId: 'pro_monthly' },
+        subscriptionNotification: {
+          notificationType: 3,
+          purchaseToken: 'tok_canceled',
+          subscriptionId: 'pro_monthly',
+        },
       }),
     )
     const notifSubExpired = await google.paymentProvider.parseNotification(
       rtdn({
         packageName: 'com.example.app',
-        subscriptionNotification: { notificationType: 13, purchaseToken: 'tok_expired', subscriptionId: 'pro_monthly' },
+        subscriptionNotification: {
+          notificationType: 13,
+          purchaseToken: 'tok_expired',
+          subscriptionId: 'pro_monthly',
+        },
       }),
     )
     const notifSubExpiredForged = await google.paymentProvider.parseNotification(
       rtdn({
         packageName: 'com.example.app',
-        subscriptionNotification: { notificationType: 13, purchaseToken: 'tok_active', subscriptionId: 'pro_monthly' },
+        subscriptionNotification: {
+          notificationType: 13,
+          purchaseToken: 'tok_active',
+          subscriptionId: 'pro_monthly',
+        },
       }),
     )
 
-    console.log(JSON.stringify({
-      meta: {
-        providerName: google.paymentProvider.providerName,
-        verifyFlow: google.paymentProvider.verifyFlow,
-        notificationFlow: google.paymentProvider.notificationFlow,
-      },
-      configErrors: { missingPkgErr, missingKeyErr, badKeyJsonErr },
-      helpers: {
-        isActiveTrue: google.isSubscriptionActive(activeGoogleSub),
-        isActiveGrace: google.isSubscriptionActive(graceGoogleSub),
-        isActiveCanceled: google.isSubscriptionActive(canceledPaidSub),
-        normActive: google.normalizeSubscription(activeGoogleSub, 'pro_monthly'),
-        normCanceled: google.normalizeSubscription(canceledPaidSub, 'pro_monthly'),
-        normExpired: google.normalizeSubscription(expiredGoogleSub, 'pro_monthly'),
-        normGrace: google.normalizeSubscription(graceGoogleSub, 'pro_monthly'),
-      },
-      verify: {
-        verifiedActive,
-        subAcknowledged,
-        verifiedCanceled,
-        verifiedExpired,
-        verifiedWrongProduct,
-      },
-      notifications: {
-        notifTest,
-        notifWrongPkg,
-        notifBadFieldType,
-        notifVoided,
-        notifOtp,
-        prodAcknowledged,
-        notifSubRenew,
-        notifSubCancel,
-        notifSubExpired,
-        notifSubExpiredForged,
-      },
-    }))
+    console.log(
+      JSON.stringify({
+        meta: {
+          providerName: google.paymentProvider.providerName,
+          verifyFlow: google.paymentProvider.verifyFlow,
+          notificationFlow: google.paymentProvider.notificationFlow,
+        },
+        configErrors: { missingPkgErr, missingKeyErr, badKeyJsonErr },
+        helpers: {
+          isActiveTrue: google.isSubscriptionActive(activeGoogleSub),
+          isActiveGrace: google.isSubscriptionActive(graceGoogleSub),
+          isActiveCanceled: google.isSubscriptionActive(canceledPaidSub),
+          normActive: google.normalizeSubscription(activeGoogleSub, 'pro_monthly'),
+          normCanceled: google.normalizeSubscription(canceledPaidSub, 'pro_monthly'),
+          normExpired: google.normalizeSubscription(expiredGoogleSub, 'pro_monthly'),
+          normGrace: google.normalizeSubscription(graceGoogleSub, 'pro_monthly'),
+        },
+        verify: {
+          verifiedActive,
+          subAcknowledged,
+          verifiedCanceled,
+          verifiedExpired,
+          verifiedWrongProduct,
+        },
+        notifications: {
+          notifTest,
+          notifWrongPkg,
+          notifBadFieldType,
+          notifVoided,
+          notifOtp,
+          prodAcknowledged,
+          notifSubRenew,
+          notifSubCancel,
+          notifSubExpired,
+          notifSubExpiredForged,
+        },
+      }),
+    )
   } finally {
     nock.cleanAll()
     nock.enableNetConnect()
@@ -679,7 +865,9 @@ if (input.mode === 'apple') {
 
   const paypal = await import('@molecule/api-payments-paypal')
 
-  const missingClientIdErr = await captureError(() => paypal.paymentProvider.verifySubscription('I-MISS'))
+  const missingClientIdErr = await captureError(() =>
+    paypal.paymentProvider.verifySubscription('I-MISS'),
+  )
   const missingWebhookIdErr = await captureError(() =>
     paypal.verifyWebhookSignature({
       authAlgo: 'SHA256withRSA',
@@ -691,8 +879,18 @@ if (input.mode === 'apple') {
     }),
   )
 
-  const statuses = ['APPROVAL_PENDING', 'APPROVED', 'ACTIVE', 'SUSPENDED', 'CANCELLED', 'EXPIRED', 'OTHER']
-  const normalizedStatuses = Object.fromEntries(statuses.map((s) => [s, paypal.normalizeSubscriptionStatus(s)]))
+  const statuses = [
+    'APPROVAL_PENDING',
+    'APPROVED',
+    'ACTIVE',
+    'SUSPENDED',
+    'CANCELLED',
+    'EXPIRED',
+    'OTHER',
+  ]
+  const normalizedStatuses = Object.fromEntries(
+    statuses.map((s) => [s, paypal.normalizeSubscriptionStatus(s)]),
+  )
 
   const sampleSub = {
     id: 'I-ACTIVE-1',
@@ -719,7 +917,15 @@ if (input.mode === 'apple') {
 
   const srv = await startServer((req, body) => {
     const u = new URL(req.url, 'http://127.0.0.1')
-    const p = body ? (() => { try { return JSON.parse(body) } catch { return body } })() : null
+    const p = body
+      ? (() => {
+          try {
+            return JSON.parse(body)
+          } catch {
+            return body
+          }
+        })()
+      : null
     if (u.pathname === '/v1/oauth2/token') {
       return { body: { access_token: 'pp_tok_1', token_type: 'Bearer', expires_in: 3600 } }
     }
@@ -737,7 +943,12 @@ if (input.mode === 'apple') {
       return {
         body: {
           id: 'I-NEW-1',
-          links: [{ rel: 'approve', href: 'https://www.sandbox.paypal.com/webapps/billing/subscriptions?ba_token=BA-1' }],
+          links: [
+            {
+              rel: 'approve',
+              href: 'https://www.sandbox.paypal.com/webapps/billing/subscriptions?ba_token=BA-1',
+            },
+          ],
         },
       }
     }
@@ -812,13 +1023,16 @@ if (input.mode === 'apple') {
     process.env.PAYPAL_WEBHOOK_ID = 'WH_PP_1'
     process.env.APP_ORIGIN = 'https://app.example.com'
 
-    const createdProd = (await paypal.createProduct({ name: 'Pro Software', description: 'Suite' })).id
-    const createdPlan = (await paypal.createPlan({
-      productId: createdProd,
-      name: 'Pro Monthly',
-      interval: 'MONTH',
-      price: '19.99',
-    })).id
+    const createdProd = (await paypal.createProduct({ name: 'Pro Software', description: 'Suite' }))
+      .id
+    const createdPlan = (
+      await paypal.createPlan({
+        productId: createdProd,
+        name: 'Pro Monthly',
+        interval: 'MONTH',
+        price: '19.99',
+      })
+    ).id
 
     const verifiedSub = await paypal.paymentProvider.verifySubscription('I-ACTIVE-1')
     const verifiedPending = await paypal.paymentProvider.verifySubscription('I-PENDING-1')
@@ -849,7 +1063,9 @@ if (input.mode === 'apple') {
       userId: 'user-existing-1',
       newProductId: 'P-TEAM-1',
     })
-    const cancelResult = await paypal.paymentProvider.cancelSubscription({ userId: 'user-existing-1' })
+    const cancelResult = await paypal.paymentProvider.cancelSubscription({
+      userId: 'user-existing-1',
+    })
     unbond('paymentRecords')
 
     const makeHeaders = (sig) => ({
@@ -860,7 +1076,11 @@ if (input.mode === 'apple') {
       'paypal-auth-algo': 'SHA256withRSA',
     })
     const whActivated = await paypal.paymentProvider.handleWebhookEvent({
-      rawBody: JSON.stringify({ id: 'WH-1', event_type: 'BILLING.SUBSCRIPTION.ACTIVATED', resource: sampleSub }),
+      rawBody: JSON.stringify({
+        id: 'WH-1',
+        event_type: 'BILLING.SUBSCRIPTION.ACTIVATED',
+        resource: sampleSub,
+      }),
       headers: makeHeaders('good_sig'),
     })
     const whSale = await paypal.paymentProvider.handleWebhookEvent({
@@ -872,42 +1092,48 @@ if (input.mode === 'apple') {
       headers: makeHeaders('good_sig'),
     })
     const whBadSig = await paypal.paymentProvider.handleWebhookEvent({
-      rawBody: JSON.stringify({ id: 'WH-3', event_type: 'BILLING.SUBSCRIPTION.ACTIVATED', resource: sampleSub }),
+      rawBody: JSON.stringify({
+        id: 'WH-3',
+        event_type: 'BILLING.SUBSCRIPTION.ACTIVATED',
+        resource: sampleSub,
+      }),
       headers: makeHeaders('bad_sig'),
     })
 
-    console.log(JSON.stringify({
-      meta: {
-        defaultBaseUrl: paypal.DEFAULT_BASE_URL,
-        providerName: paypal.paymentProvider.providerName,
-        verifyFlow: paypal.paymentProvider.verifyFlow,
-        notificationFlow: paypal.paymentProvider.notificationFlow,
-      },
-      configErrors: { missingClientIdErr, missingWebhookIdErr },
-      helpers: {
-        normalizedStatuses,
-        normActive: paypal.normalizeSubscription(sampleSub, samplePlan),
-        normCancelled: paypal.normalizeSubscription(sampleCancelled),
-      },
-      api: {
-        createdProd,
-        createdPlan,
-        verifiedSub,
-        verifiedPending,
-        verifiedOrder,
-        capturedOrder,
-        verifiedCreatedOrder,
-        updateNew,
-        checkoutBody: capturedCheckoutReq?.body ?? null,
-        checkoutHasRequestId: Boolean(capturedCheckoutReq?.requestId),
-        updateReviseApprove,
-        updateReviseDirect,
-        capturedReviseReq,
-        cancelResult,
-        canceledId,
-      },
-      webhooks: { whActivated, whSale, whBadSig },
-    }))
+    console.log(
+      JSON.stringify({
+        meta: {
+          defaultBaseUrl: paypal.DEFAULT_BASE_URL,
+          providerName: paypal.paymentProvider.providerName,
+          verifyFlow: paypal.paymentProvider.verifyFlow,
+          notificationFlow: paypal.paymentProvider.notificationFlow,
+        },
+        configErrors: { missingClientIdErr, missingWebhookIdErr },
+        helpers: {
+          normalizedStatuses,
+          normActive: paypal.normalizeSubscription(sampleSub, samplePlan),
+          normCancelled: paypal.normalizeSubscription(sampleCancelled),
+        },
+        api: {
+          createdProd,
+          createdPlan,
+          verifiedSub,
+          verifiedPending,
+          verifiedOrder,
+          capturedOrder,
+          verifiedCreatedOrder,
+          updateNew,
+          checkoutBody: capturedCheckoutReq?.body ?? null,
+          checkoutHasRequestId: Boolean(capturedCheckoutReq?.requestId),
+          updateReviseApprove,
+          updateReviseDirect,
+          capturedReviseReq,
+          cancelResult,
+          canceledId,
+        },
+        webhooks: { whActivated, whSale, whBadSig },
+      }),
+    )
   } finally {
     await srv.close()
   }
@@ -920,7 +1146,9 @@ if (input.mode === 'apple') {
 
   const rc = await import('@molecule/api-payments-revenuecat')
 
-  const missingApiKeyErr = await captureError(() => rc.paymentProvider.verifyReceipt('user_1', 'pro'))
+  const missingApiKeyErr = await captureError(() =>
+    rc.paymentProvider.verifyReceipt('user_1', 'pro'),
+  )
   const missingWebhookAuthErr = await captureError(() => rc.authenticateWebhook('{}', {}))
 
   const subActive = {
@@ -1073,82 +1301,99 @@ if (input.mode === 'apple') {
       },
     })
 
-    console.log(JSON.stringify({
-      meta: {
-        baseUrl: rc.REVENUECAT_API_BASE_URL,
-        sigHeader: rc.REVENUECAT_SIGNATURE_HEADER,
-        defaultTolerance: rc.DEFAULT_SIGNATURE_TOLERANCE_SECONDS,
-        providerName: rc.paymentProvider.providerName,
-        verifyFlow: rc.paymentProvider.verifyFlow,
-        notificationFlow: rc.paymentProvider.notificationFlow,
-      },
-      configErrors: { missingApiKeyErr, missingWebhookAuthErr },
-      helpers: {
-        effectiveExpiry: rc.getEffectiveExpiry(subActive),
-        txIdNumber: rc.getStoreTransactionId(subActive),
-        txIdString: rc.getStoreTransactionId(subTrial),
-        findByEntitlement: rc.findSubscription(subscriber, 'pro')?.productId ?? null,
-        findByProduct: rc.findSubscription(subscriber, 'com.app.pro.monthly')?.entitlementId ?? null,
-        findOneTime: rc.findSubscription(subscriber, 'lifetime'),
-        latestProductId: rc.getLatestSubscription(subscriber)?.productId ?? null,
-        isActiveTrue: rc.isSubscriptionActive(subActive),
-        isActiveRefunded: rc.isSubscriptionActive(subRefunded),
-        isActiveExpired: rc.isSubscriptionActive(subExpired),
-        willRenewActive: rc.willSubscriptionRenew(subActive),
-        willRenewExpired: rc.willSubscriptionRenew(subExpired),
-        statuses: {
-          active: rc.normalizeSubscriptionStatus(subActive),
-          trial: rc.normalizeSubscriptionStatus(subTrial),
-          paused: rc.normalizeSubscriptionStatus(subPaused),
-          pastDue: rc.normalizeSubscriptionStatus(subPastDue),
-          refunded: rc.normalizeSubscriptionStatus(subRefunded),
-          expired: rc.normalizeSubscriptionStatus(subExpired),
+    console.log(
+      JSON.stringify({
+        meta: {
+          baseUrl: rc.REVENUECAT_API_BASE_URL,
+          sigHeader: rc.REVENUECAT_SIGNATURE_HEADER,
+          defaultTolerance: rc.DEFAULT_SIGNATURE_TOLERANCE_SECONDS,
+          providerName: rc.paymentProvider.providerName,
+          verifyFlow: rc.paymentProvider.verifyFlow,
+          notificationFlow: rc.paymentProvider.notificationFlow,
         },
-        normActive: rc.normalizeSubscription('com.app.pro.monthly', subActive),
-      },
-      signatures: {
-        parsed: rc.parseSignatureHeader(goodHeader),
-        verifyValid: rc.verifyWebhookSignature(rawPayload, goodHeader, secret),
-        verifyTampered: rc.verifyWebhookSignature(rawPayload + ' ', goodHeader, secret),
-        verifyStale: rc.verifyWebhookSignature(rawPayload, `t=${staleTs},v1=${staleSig}`, secret),
-        authBothOk,
-        authWrongAuth,
-        authWrongSig,
-      },
-      events: {
-        mapCancelNormal: rc.mapEventType({ type: 'CANCELLATION', cancel_reason: 'UNSUBSCRIBE' }),
-        mapCancelRefund: rc.mapEventType({ type: 'CANCELLATION', cancel_reason: 'CUSTOMER_SUPPORT' }),
-        mapRenewal: rc.mapEventType({ type: 'RENEWAL' }),
-        statusCancelRefund: rc.mapEventStatus({ type: 'CANCELLATION', cancel_reason: 'CUSTOMER_SUPPORT' }),
-        statusTrial: rc.mapEventStatus({ type: 'INITIAL_PURCHASE', period_type: 'TRIAL', expiration_at_ms: FUTURE_MS }),
-        parseTest: rc.parseWebhookEvent({ event: { type: 'TEST' } }),
-        parseSandboxBlocked: rc.parseWebhookEvent({ event: { type: 'RENEWAL', environment: 'SANDBOX' } }),
-        parseTransfer: rc.parseWebhookEvent({ event: { type: 'TRANSFER', environment: 'PRODUCTION' } }),
-        parseCancelNormal: rc.parseWebhookEvent({
-          event: {
-            type: 'CANCELLATION',
-            cancel_reason: 'UNSUBSCRIBE',
-            environment: 'PRODUCTION',
-            original_app_user_id: 'orig_user_1',
-            product_id: 'com.app.pro.monthly',
-            entitlement_ids: ['pro'],
-            expiration_at_ms: FUTURE_MS,
+        configErrors: { missingApiKeyErr, missingWebhookAuthErr },
+        helpers: {
+          effectiveExpiry: rc.getEffectiveExpiry(subActive),
+          txIdNumber: rc.getStoreTransactionId(subActive),
+          txIdString: rc.getStoreTransactionId(subTrial),
+          findByEntitlement: rc.findSubscription(subscriber, 'pro')?.productId ?? null,
+          findByProduct:
+            rc.findSubscription(subscriber, 'com.app.pro.monthly')?.entitlementId ?? null,
+          findOneTime: rc.findSubscription(subscriber, 'lifetime'),
+          latestProductId: rc.getLatestSubscription(subscriber)?.productId ?? null,
+          isActiveTrue: rc.isSubscriptionActive(subActive),
+          isActiveRefunded: rc.isSubscriptionActive(subRefunded),
+          isActiveExpired: rc.isSubscriptionActive(subExpired),
+          willRenewActive: rc.willSubscriptionRenew(subActive),
+          willRenewExpired: rc.willSubscriptionRenew(subExpired),
+          statuses: {
+            active: rc.normalizeSubscriptionStatus(subActive),
+            trial: rc.normalizeSubscriptionStatus(subTrial),
+            paused: rc.normalizeSubscriptionStatus(subPaused),
+            pastDue: rc.normalizeSubscriptionStatus(subPastDue),
+            refunded: rc.normalizeSubscriptionStatus(subRefunded),
+            expired: rc.normalizeSubscriptionStatus(subExpired),
           },
-        }),
-        parseCancelRefund: rc.parseWebhookEvent({
-          event: {
+          normActive: rc.normalizeSubscription('com.app.pro.monthly', subActive),
+        },
+        signatures: {
+          parsed: rc.parseSignatureHeader(goodHeader),
+          verifyValid: rc.verifyWebhookSignature(rawPayload, goodHeader, secret),
+          verifyTampered: rc.verifyWebhookSignature(rawPayload + ' ', goodHeader, secret),
+          verifyStale: rc.verifyWebhookSignature(rawPayload, `t=${staleTs},v1=${staleSig}`, secret),
+          authBothOk,
+          authWrongAuth,
+          authWrongSig,
+        },
+        events: {
+          mapCancelNormal: rc.mapEventType({ type: 'CANCELLATION', cancel_reason: 'UNSUBSCRIBE' }),
+          mapCancelRefund: rc.mapEventType({
             type: 'CANCELLATION',
             cancel_reason: 'CUSTOMER_SUPPORT',
-            environment: 'PRODUCTION',
-            original_app_user_id: 'orig_user_1',
-            product_id: 'com.app.pro.monthly',
-            entitlement_ids: ['pro'],
+          }),
+          mapRenewal: rc.mapEventType({ type: 'RENEWAL' }),
+          statusCancelRefund: rc.mapEventStatus({
+            type: 'CANCELLATION',
+            cancel_reason: 'CUSTOMER_SUPPORT',
+          }),
+          statusTrial: rc.mapEventStatus({
+            type: 'INITIAL_PURCHASE',
+            period_type: 'TRIAL',
             expiration_at_ms: FUTURE_MS,
-          },
-        }),
-      },
-      api: { verifiedActive, verifiedSandbox, verifiedRefunded, whValid, whBad },
-    }))
+          }),
+          parseTest: rc.parseWebhookEvent({ event: { type: 'TEST' } }),
+          parseSandboxBlocked: rc.parseWebhookEvent({
+            event: { type: 'RENEWAL', environment: 'SANDBOX' },
+          }),
+          parseTransfer: rc.parseWebhookEvent({
+            event: { type: 'TRANSFER', environment: 'PRODUCTION' },
+          }),
+          parseCancelNormal: rc.parseWebhookEvent({
+            event: {
+              type: 'CANCELLATION',
+              cancel_reason: 'UNSUBSCRIBE',
+              environment: 'PRODUCTION',
+              original_app_user_id: 'orig_user_1',
+              product_id: 'com.app.pro.monthly',
+              entitlement_ids: ['pro'],
+              expiration_at_ms: FUTURE_MS,
+            },
+          }),
+          parseCancelRefund: rc.parseWebhookEvent({
+            event: {
+              type: 'CANCELLATION',
+              cancel_reason: 'CUSTOMER_SUPPORT',
+              environment: 'PRODUCTION',
+              original_app_user_id: 'orig_user_1',
+              product_id: 'com.app.pro.monthly',
+              entitlement_ids: ['pro'],
+              expiration_at_ms: FUTURE_MS,
+            },
+          }),
+        },
+        api: { verifiedActive, verifiedSandbox, verifiedRefunded, whValid, whBad },
+      }),
+    )
   } finally {
     await srv.close()
   }
@@ -1159,11 +1404,27 @@ if (input.mode === 'apple') {
 
   const stripeBond = await import('@molecule/api-payments-stripe')
 
-  const missingSecretErr = await captureError(() => stripeBond.paymentProvider.verifySubscription('sub_miss'))
-  const missingWhSecretErr = await captureError(() => stripeBond.verifyWebhookSignature('{}', 't=1,v1=00'))
+  const missingSecretErr = await captureError(() =>
+    stripeBond.paymentProvider.verifySubscription('sub_miss'),
+  )
+  const missingWhSecretErr = await captureError(() =>
+    stripeBond.verifyWebhookSignature('{}', 't=1,v1=00'),
+  )
 
-  const statuses = ['active', 'trialing', 'past_due', 'canceled', 'unpaid', 'incomplete', 'incomplete_expired', 'paused', 'other']
-  const normalizedStatuses = Object.fromEntries(statuses.map((s) => [s, stripeBond.normalizeSubscriptionStatus(s)]))
+  const statuses = [
+    'active',
+    'trialing',
+    'past_due',
+    'canceled',
+    'unpaid',
+    'incomplete',
+    'incomplete_expired',
+    'paused',
+    'other',
+  ]
+  const normalizedStatuses = Object.fromEntries(
+    statuses.map((s) => [s, stripeBond.normalizeSubscriptionStatus(s)]),
+  )
 
   const subResSample = {
     id: 'sub_active_1',
@@ -1243,7 +1504,8 @@ if (input.mode === 'apple') {
         mode: f.mode ?? null,
         clientReferenceId: f.client_reference_id ?? null,
         metadataUserId: f['metadata[userId]'] ?? f.metadata?.userId ?? null,
-        subMetadataUserId: f['subscription_data[metadata][userId]'] ?? f.subscription_data?.metadata?.userId ?? null,
+        subMetadataUserId:
+          f['subscription_data[metadata][userId]'] ?? f.subscription_data?.metadata?.userId ?? null,
         successUrl: f.success_url ?? null,
         cancelUrl: f.cancel_url ?? null,
         priceId: f['line_items[0][price]'] ?? f.line_items?.[0]?.price ?? null,
@@ -1268,7 +1530,8 @@ if (input.mode === 'apple') {
       return { body: { id: 'bps_1', url: 'https://billing.stripe.com/p/bps_1' } }
     }
     if (m === 'POST' && p === '/v1/customers') return { body: { id: 'cus_auto_1' } }
-    if (m === 'POST' && p === '/v1/setup_intents') return { body: { id: 'seti_1', client_secret: 'seti_1_secret_abc' } }
+    if (m === 'POST' && p === '/v1/setup_intents')
+      return { body: { id: 'seti_1', client_secret: 'seti_1_secret_abc' } }
     if (m === 'GET' && p === '/v1/payment_methods/pm_card_1') {
       return {
         body: {
@@ -1278,7 +1541,8 @@ if (input.mode === 'apple') {
         },
       }
     }
-    if (m === 'POST' && p === '/v1/payment_methods/pm_card_1/detach') return { body: { id: 'pm_card_1' } }
+    if (m === 'POST' && p === '/v1/payment_methods/pm_card_1/detach')
+      return { body: { id: 'pm_card_1' } }
     if (m === 'POST' && p === '/v1/invoiceitems') return { body: { id: 'ii_1', amount: 450 } }
     if (m === 'GET' && p === '/v1/customers/cus_ok') {
       return { body: { id: 'cus_ok', invoice_settings: { default_payment_method: 'pm_saved_1' } } }
@@ -1301,19 +1565,36 @@ if (input.mode === 'apple') {
         },
       }
     }
-    if (m === 'GET' && p === '/v1/customers/cus_empty') return { body: { id: 'cus_empty', invoice_settings: {} } }
+    if (m === 'GET' && p === '/v1/customers/cus_empty')
+      return { body: { id: 'cus_empty', invoice_settings: {} } }
     if (m === 'GET' && p === '/v1/payment_methods') return { body: { data: [] } }
     if (m === 'POST' && p === '/v1/accounts') return { body: { id: 'acct_1' } }
     if (m === 'POST' && p === '/v1/account_links') {
       return { body: { url: 'https://connect.stripe.com/setup/acct_1', expires_at: FUTURE_SEC } }
     }
     if (m === 'POST' && p === '/v1/transfers') {
-      return { body: { id: 'tr_1', amount: 5000, currency: 'usd', destination: 'acct_1', transfer_group: 'ORDER_1' } }
+      return {
+        body: {
+          id: 'tr_1',
+          amount: 5000,
+          currency: 'usd',
+          destination: 'acct_1',
+          transfer_group: 'ORDER_1',
+        },
+      }
     }
     if (m === 'POST' && p === '/v1/payouts') {
       const h = req.headers['stripe-account']
       payoutAccountHeader = Array.isArray(h) ? h[0] : (h ?? null)
-      return { body: { id: 'po_1', amount: 4000, currency: 'usd', status: 'pending', arrival_date: FUTURE_SEC } }
+      return {
+        body: {
+          id: 'po_1',
+          amount: 4000,
+          currency: 'usd',
+          status: 'pending',
+          arrival_date: FUTURE_SEC,
+        },
+      }
     }
     if (m === 'GET' && p === '/v1/accounts/acct_1') {
       return {
@@ -1348,8 +1629,10 @@ if (input.mode === 'apple') {
     bond('paymentRecords', {
       async findByUserId(userId, platform) {
         if (platform !== 'stripe') return null
-        if (userId === 'user_active') return { data: { subscriptionId: 'sub_active_1', customerId: 'cus_1' } }
-        if (userId === 'user_past_due') return { data: { subscriptionId: 'sub_past_due', customerId: 'cus_2' } }
+        if (userId === 'user_active')
+          return { data: { subscriptionId: 'sub_active_1', customerId: 'cus_1' } }
+        if (userId === 'user_past_due')
+          return { data: { subscriptionId: 'sub_past_due', customerId: 'cus_2' } }
         return null
       },
     })
@@ -1362,7 +1645,9 @@ if (input.mode === 'apple') {
       userId: 'user_past_due',
       newProductId: 'price_team',
     })
-    const canceledOk = await stripeBond.paymentProvider.cancelSubscription({ userId: 'user_active' })
+    const canceledOk = await stripeBond.paymentProvider.cancelSubscription({
+      userId: 'user_active',
+    })
     const portalSession = await stripeBond.paymentProvider.createPortalSession({
       userId: 'user_active',
       returnUrl: 'https://app.example.com/billing',
@@ -1456,47 +1741,49 @@ if (input.mode === 'apple') {
       connWhBody,
     )
 
-    console.log(JSON.stringify({
-      meta: {
-        providerName: stripeBond.paymentProvider.providerName,
-        verifyFlow: stripeBond.paymentProvider.verifyFlow,
-        notificationFlow: stripeBond.paymentProvider.notificationFlow,
-      },
-      configErrors: { missingSecretErr, missingWhSecretErr },
-      helpers: {
-        normalizedStatuses,
-        normSub: stripeBond.normalizeSubscription(subResSample),
-      },
-      api: {
-        verifiedDirect,
-        verifiedSession,
-        verifiedPastDue,
-        updateNewCheckout,
-        checkoutSummary,
-        updateUpgrade,
-        upgradeSummary,
-        updateRefusedPastDue,
-        canceledOk,
-        portalSession,
-        setupIntent,
-        paymentMethod,
-        detached,
-        overage,
-        chargeOk,
-        chargeDeclined,
-        chargeNoCard,
-      },
-      webhooks: { whValid, whInvalid },
-      connect: {
-        connAcct,
-        connLink,
-        connTransfer,
-        connPayout,
-        payoutAccountHeader,
-        connStatus,
-        connWebhook,
-      },
-    }))
+    console.log(
+      JSON.stringify({
+        meta: {
+          providerName: stripeBond.paymentProvider.providerName,
+          verifyFlow: stripeBond.paymentProvider.verifyFlow,
+          notificationFlow: stripeBond.paymentProvider.notificationFlow,
+        },
+        configErrors: { missingSecretErr, missingWhSecretErr },
+        helpers: {
+          normalizedStatuses,
+          normSub: stripeBond.normalizeSubscription(subResSample),
+        },
+        api: {
+          verifiedDirect,
+          verifiedSession,
+          verifiedPastDue,
+          updateNewCheckout,
+          checkoutSummary,
+          updateUpgrade,
+          upgradeSummary,
+          updateRefusedPastDue,
+          canceledOk,
+          portalSession,
+          setupIntent,
+          paymentMethod,
+          detached,
+          overage,
+          chargeOk,
+          chargeDeclined,
+          chargeNoCard,
+        },
+        webhooks: { whValid, whInvalid },
+        connect: {
+          connAcct,
+          connLink,
+          connTransfer,
+          connPayout,
+          payoutAccountHeader,
+          connStatus,
+          connWebhook,
+        },
+      }),
+    )
   } finally {
     await srv.close()
   }

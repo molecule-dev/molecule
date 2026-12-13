@@ -13,7 +13,10 @@ let capturedToolIdBody
 globalThis.fetch = async (_url, init) => {
   capturedToolIdBody = JSON.parse(init.body)
   return new Response(
-    JSON.stringify({ content: [{ type: 'text', text: 'ok' }], usage: { input_tokens: 1, output_tokens: 1 } }),
+    JSON.stringify({
+      content: [{ type: 'text', text: 'ok' }],
+      usage: { input_tokens: 1, output_tokens: 1 },
+    }),
     { status: 200 },
   )
 }
@@ -87,12 +90,7 @@ function makeChunkedStream(chunks) {
   })
 }
 
-async function runCase({
-  id,
-  config = { baseUrl: endpoint, apiKey: '' },
-  options,
-  responses,
-}) {
+async function runCase({ id, config = { baseUrl: endpoint, apiKey: '' }, options, responses }) {
   const rateLimits = []
   const requests = []
   const provider = createProvider({
@@ -112,7 +110,8 @@ async function runCase({
     })
     const spec = responses[Math.min(idx++, responses.length - 1)]
     if (spec.throw) throw new Error(spec.throw)
-    if (spec.nullBody) return new Response(null, { status: spec.status ?? 200, headers: spec.headers })
+    if (spec.nullBody)
+      return new Response(null, { status: spec.status ?? 200, headers: spec.headers })
     if (spec.chunks) {
       return new Response(makeChunkedStream(spec.chunks), {
         status: spec.status ?? 200,
@@ -205,7 +204,12 @@ for (const stream of [false, true]) {
 cases.push(
   await runCase({
     id: 'blocks-adaptive-effort-and-streaming-features',
-    config: { baseUrl: endpoint, apiKey: 'sk-test', defaultModel: 'claude-custom', maxTokens: 2048 },
+    config: {
+      baseUrl: endpoint,
+      apiKey: 'sk-test',
+      defaultModel: 'claude-custom',
+      maxTokens: 2048,
+    },
     options: {
       requestId: 'req-rich',
       stream: true,
@@ -330,8 +334,16 @@ cases.push(
 
 // 5. Status-specific error messages (400 billing, 400 context length, 400 invalid, 401, 500) + non-JSON 200 + null body + mid-stream SSE errors + echoed request_id mismatch
 for (const [errId, status, body] of [
-  ['err-400-billing', 400, JSON.stringify({ error: { message: 'Your credit balance is too low' } })],
-  ['err-400-context', 400, JSON.stringify({ error: { message: 'prompt is too long: 210000 tokens' } })],
+  [
+    'err-400-billing',
+    400,
+    JSON.stringify({ error: { message: 'Your credit balance is too low' } }),
+  ],
+  [
+    'err-400-context',
+    400,
+    JSON.stringify({ error: { message: 'prompt is too long: 210000 tokens' } }),
+  ],
   ['err-400-invalid', 400, JSON.stringify({ error: { message: 'bad param foo' } })],
   ['err-401', 401, JSON.stringify({ error: { message: 'invalid x-api-key' } })],
   ['err-500', 500, 'internal error'],
@@ -339,7 +351,11 @@ for (const [errId, status, body] of [
   cases.push(
     await runCase({
       id: errId,
-      options: { requestId: 'req-' + errId, stream: false, messages: [{ role: 'user', content: 'hi' }] },
+      options: {
+        requestId: 'req-' + errId,
+        stream: false,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
       responses: [{ status, payload: body }],
     }),
   )
@@ -348,7 +364,11 @@ for (const [errId, status, body] of [
 cases.push(
   await runCase({
     id: 'err-nonjson-200',
-    options: { requestId: 'req-nonjson', stream: false, messages: [{ role: 'user', content: 'hi' }] },
+    options: {
+      requestId: 'req-nonjson',
+      stream: false,
+      messages: [{ role: 'user', content: 'hi' }],
+    },
     responses: [{ status: 200, payload: '<html>waf</html>' }],
   }),
 )
@@ -369,7 +389,11 @@ for (const [sseErrId, errType] of [
   cases.push(
     await runCase({
       id: sseErrId,
-      options: { requestId: 'req-' + sseErrId, stream: true, messages: [{ role: 'user', content: 'hi' }] },
+      options: {
+        requestId: 'req-' + sseErrId,
+        stream: true,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
       responses: [
         {
           status: 200,
@@ -405,7 +429,11 @@ try {
   cases.push(
     await runCase({
       id: 'retry-429-529-recovery',
-      options: { requestId: 'req-retry', stream: false, messages: [{ role: 'user', content: 'hi' }] },
+      options: {
+        requestId: 'req-retry',
+        stream: false,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
       responses: [
         {
           status: 429,
@@ -430,9 +458,16 @@ try {
   cases.push(
     await runCase({
       id: 'retry-529-exhausted',
-      options: { requestId: 'req-exhaust', stream: false, messages: [{ role: 'user', content: 'hi' }] },
+      options: {
+        requestId: 'req-exhaust',
+        stream: false,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
       responses: [
-        { status: 529, payload: JSON.stringify({ error: { type: 'overloaded_error', message: 'busy' } }) },
+        {
+          status: 529,
+          payload: JSON.stringify({ error: { type: 'overloaded_error', message: 'busy' } }),
+        },
       ],
     }),
   )

@@ -2,12 +2,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Readable } from 'node:stream'
 import { buffer } from 'node:stream/consumers'
-import { setProvider as setAnalytics, resetBondFailureThrottleForTests } from '@molecule/api-analytics'
 import {
-  createProvider,
-  configFromEnv,
-  bucketProtectionMeets,
-} from '@molecule/api-uploads-s3'
+  setProvider as setAnalytics,
+  resetBondFailureThrottleForTests,
+} from '@molecule/api-analytics'
+import { createProvider, configFromEnv, bucketProtectionMeets } from '@molecule/api-uploads-s3'
 
 const input = JSON.parse(readFileSync(0, 'utf8'))
 
@@ -84,7 +83,11 @@ const protectionCases = [
     { mode: 'GOVERNANCE', minDays: 30 },
   ],
   [
-    { versioning: 'Suspended', objectLock: { enabled: true }, checkedAt: '2026-01-01T00:00:00.000Z' },
+    {
+      versioning: 'Suspended',
+      objectLock: { enabled: true },
+      checkedAt: '2026-01-01T00:00:00.000Z',
+    },
     { mode: 'COMPLIANCE', minDays: 30 },
   ],
   [

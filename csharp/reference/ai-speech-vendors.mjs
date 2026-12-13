@@ -117,7 +117,12 @@ if (mode === 'audio8') {
   delete process.env.AUDIO8_REALTIME_URL
   delete process.env.AUDIO8_TARGET_DELAY_MS
 
-  const wav48Stereo = buildPcmWav({ sampleRate: 48000, channels: 2, bitsPerSample: 16, frames: 480 })
+  const wav48Stereo = buildPcmWav({
+    sampleRate: 48000,
+    channels: 2,
+    bitsPerSample: 16,
+    frames: 480,
+  })
   const wav8Bit = buildPcmWav({ sampleRate: 16000, channels: 1, bitsPerSample: 8, frames: 16 })
   const pcm48 = makePcm16Bytes(4800)
 
@@ -136,7 +141,12 @@ if (mode === 'audio8') {
     model: 'custom-audio8',
   })
   const streamOk = await capture(() =>
-    drainStream(pOk.transcribeStream(chunkIterable(pcm48, [3001, 6599]), { sampleRate: 48000, language: 'zh-CN' })),
+    drainStream(
+      pOk.transcribeStream(chunkIterable(pcm48, [3001, 6599]), {
+        sampleRate: 48000,
+        language: 'zh-CN',
+      }),
+    ),
   )
 
   const pTranscribe = audio8.createProvider({
@@ -166,7 +176,11 @@ if (mode === 'audio8') {
 
   process.env.AUDIO8_TARGET_DELAY_MS = '300'
   const envDelayInvalid = await capture(() =>
-    drainStream(audio8.createProvider({ realtimeUrl: `${wsBaseUrl}/audio8/ok` }).transcribeStream(chunkIterable(makePcm16Bytes(1600), [3200]))),
+    drainStream(
+      audio8
+        .createProvider({ realtimeUrl: `${wsBaseUrl}/audio8/ok` })
+        .transcribeStream(chunkIterable(makePcm16Bytes(1600), [3200])),
+    ),
   )
   delete process.env.AUDIO8_TARGET_DELAY_MS
 
@@ -224,7 +238,9 @@ if (mode === 'audio8') {
 
   const missingKey = await capture(() =>
     drainStream(
-      confucius4.createProvider({ wsUrl: `${wsBaseUrl}/confucius4/ok` }).transcribeStream(chunkIterable(pcm16, [5120])),
+      confucius4
+        .createProvider({ wsUrl: `${wsBaseUrl}/confucius4/ok` })
+        .transcribeStream(chunkIterable(pcm16, [5120])),
     ),
   )
   const promptTooLong = await capture(() =>
@@ -243,22 +259,35 @@ if (mode === 'audio8') {
     smooth: true,
   })
   const streamOk = await capture(() =>
-    drainStream(pOk.transcribeStream(chunkIterable(pcm16, [5120]), { language: 'en', prompt: 'Molecule' })),
+    drainStream(
+      pOk.transcribeStream(chunkIterable(pcm16, [5120]), { language: 'en', prompt: 'Molecule' }),
+    ),
   )
-  const transcribeOk = await capture(() => pOk.transcribe({ audio: wav16, language: 'en', prompt: 'Molecule' }))
+  const transcribeOk = await capture(() =>
+    pOk.transcribe({ audio: wav16, language: 'en', prompt: 'Molecule' }),
+  )
 
-  const pBadKey = confucius4.createProvider({ wsUrl: `${wsBaseUrl}/confucius4/bad-key`, secretKey: 'wrong' })
+  const pBadKey = confucius4.createProvider({
+    wsUrl: `${wsBaseUrl}/confucius4/bad-key`,
+    secretKey: 'wrong',
+  })
   const streamBadKey = await capture(() =>
     drainStream(pBadKey.transcribeStream(chunkIterable(pcm16, [5120]))),
   )
   const transcribeBadKey = await capture(() => pBadKey.transcribe({ audio: wav16 }))
 
-  const pErr = confucius4.createProvider({ wsUrl: `${wsBaseUrl}/confucius4/server-error`, secretKey: 'sec-123' })
+  const pErr = confucius4.createProvider({
+    wsUrl: `${wsBaseUrl}/confucius4/server-error`,
+    secretKey: 'sec-123',
+  })
   const streamServerError = await capture(() =>
     drainStream(pErr.transcribeStream(chunkIterable(pcm16, [5120]))),
   )
 
-  const pClose = confucius4.createProvider({ wsUrl: `${wsBaseUrl}/confucius4/abnormal-close`, secretKey: 'sec-123' })
+  const pClose = confucius4.createProvider({
+    wsUrl: `${wsBaseUrl}/confucius4/abnormal-close`,
+    secretKey: 'sec-123',
+  })
   const streamAbnormalClose = await capture(() =>
     drainStream(pClose.transcribeStream(chunkIterable(pcm16, [5120]))),
   )
@@ -320,7 +349,10 @@ if (mode === 'audio8') {
   const pErr400 = nemo.createProvider({ baseUrl: `${baseUrl}/nemo-err400` })
   const pErr502 = nemo.createProvider({ baseUrl: `${baseUrl}/nemo-err502` })
   const pWsErr = nemo.createProvider({ baseUrl: `${baseUrl}/nemo-ws-error` })
-  const pWsNoCreated = nemo.createProvider({ baseUrl: `${baseUrl}/nemo-ws-nocreated`, finalTimeoutMs: 80 })
+  const pWsNoCreated = nemo.createProvider({
+    baseUrl: `${baseUrl}/nemo-ws-nocreated`,
+    finalTimeoutMs: 80,
+  })
   const pWsClose = nemo.createProvider({ baseUrl: `${baseUrl}/nemo-ws-close` })
 
   console.log(
@@ -350,10 +382,18 @@ if (mode === 'audio8') {
       transcribeHttp400: await capture(() => pErr400.transcribe({ audio: wav48 })),
       transcribeHttp502: await capture(() => pErr502.transcribe({ audio: wav48 })),
       diarizeOk: await capture(() => pOk.diarize({ audio: wav48, maxSpeakers: 4 })),
-      streamOk: await capture(() => drainStream(pOk.transcribeStream(chunkIterable(pcm16, [3200])))),
-      streamServerError: await capture(() => drainStream(pWsErr.transcribeStream(chunkIterable(pcm16, [3200])))),
-      streamReadyTimeout: await capture(() => drainStream(pWsNoCreated.transcribeStream(chunkIterable(pcm16, [3200])))),
-      streamAbnormalClose: await capture(() => drainStream(pWsClose.transcribeStream(chunkIterable(pcm16, [3200])))),
+      streamOk: await capture(() =>
+        drainStream(pOk.transcribeStream(chunkIterable(pcm16, [3200]))),
+      ),
+      streamServerError: await capture(() =>
+        drainStream(pWsErr.transcribeStream(chunkIterable(pcm16, [3200]))),
+      ),
+      streamReadyTimeout: await capture(() =>
+        drainStream(pWsNoCreated.transcribeStream(chunkIterable(pcm16, [3200]))),
+      ),
+      streamAbnormalClose: await capture(() =>
+        drainStream(pWsClose.transcribeStream(chunkIterable(pcm16, [3200]))),
+      ),
     }),
   )
 } else if (mode === 'whistle') {
@@ -371,23 +411,58 @@ if (mode === 'audio8') {
   const wav16Stereo = buildPcmWav({ sampleRate: 48000, channels: 2, bitsPerSample: 16, frames: 24 })
   const wav24 = buildPcmWav({ sampleRate: 16000, channels: 1, bitsPerSample: 24, frames: 8 })
   const wav32Int = buildPcmWav({ sampleRate: 16000, channels: 1, bitsPerSample: 32, frames: 8 })
-  const wav32Float = buildPcmWav({ sampleRate: 16000, channels: 1, bitsPerSample: 32, audioFormat: 3, frames: 8 })
+  const wav32Float = buildPcmWav({
+    sampleRate: 16000,
+    channels: 1,
+    bitsPerSample: 32,
+    audioFormat: 3,
+    frames: 8,
+  })
   const wav1s = buildPcmWav({ sampleRate: 16000, channels: 1, bitsPerSample: 16, frames: 16000 })
   const wav2s = buildPcmWav({ sampleRate: 16000, channels: 1, bitsPerSample: 16, frames: 32000 })
-  const wav61s = buildPcmWav({ sampleRate: 16000, channels: 1, bitsPerSample: 16, frames: 61 * 16000 })
+  const wav61s = buildPcmWav({
+    sampleRate: 16000,
+    channels: 1,
+    bitsPerSample: 16,
+    frames: 61 * 16000,
+  })
 
   const riffAvi = new Uint8Array(12)
   riffAvi.set([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x41, 0x56, 0x49, 0x20])
   const shortFmt = new Uint8Array(24)
-  shortFmt.set([0x52, 0x49, 0x46, 0x46, 16, 0, 0, 0, 0x57, 0x41, 0x56, 0x45, 0x66, 0x6d, 0x74, 0x20, 16, 0, 0, 0])
+  shortFmt.set([
+    0x52, 0x49, 0x46, 0x46, 16, 0, 0, 0, 0x57, 0x41, 0x56, 0x45, 0x66, 0x6d, 0x74, 0x20, 16, 0, 0,
+    0,
+  ])
   const noFmt = new Uint8Array(24)
-  noFmt.set([0x52, 0x49, 0x46, 0x46, 16, 0, 0, 0, 0x57, 0x41, 0x56, 0x45, 0x64, 0x61, 0x74, 0x61, 4, 0, 0, 0, 1, 2, 3, 4])
+  noFmt.set([
+    0x52, 0x49, 0x46, 0x46, 16, 0, 0, 0, 0x57, 0x41, 0x56, 0x45, 0x64, 0x61, 0x74, 0x61, 4, 0, 0, 0,
+    1, 2, 3, 4,
+  ])
   const noData = wav8.slice(0, 36)
-  const mulawWav = buildPcmWav({ sampleRate: 16000, channels: 1, bitsPerSample: 8, audioFormat: 0x0007, frames: 8 })
-  const extWav = buildPcmWav({ sampleRate: 16000, channels: 1, bitsPerSample: 16, audioFormat: 0xfffe, frames: 8 })
+  const mulawWav = buildPcmWav({
+    sampleRate: 16000,
+    channels: 1,
+    bitsPerSample: 8,
+    audioFormat: 0x0007,
+    frames: 8,
+  })
+  const extWav = buildPcmWav({
+    sampleRate: 16000,
+    channels: 1,
+    bitsPerSample: 16,
+    audioFormat: 0xfffe,
+    frames: 8,
+  })
   const pcm12Wav = buildPcmWav({ sampleRate: 16000, channels: 1, bitsPerSample: 16, frames: 8 })
   new DataView(pcm12Wav.buffer).setUint16(34, 12, true)
-  const float64Wav = buildPcmWav({ sampleRate: 16000, channels: 1, bitsPerSample: 64, audioFormat: 3, frames: 8 })
+  const float64Wav = buildPcmWav({
+    sampleRate: 16000,
+    channels: 1,
+    bitsPerSample: 64,
+    audioFormat: 3,
+    frames: 8,
+  })
   const rateLowWav = buildPcmWav({ sampleRate: 1000, channels: 1, bitsPerSample: 16, frames: 8 })
   const rateHighWav = buildPcmWav({ sampleRate: 500000, channels: 1, bitsPerSample: 16, frames: 8 })
 
@@ -405,7 +480,10 @@ if (mode === 'audio8') {
   const fracFlush2 = rFrac.flush()
 
   const weightsLocalPath = path.join(tmpDir, 'local-whistle.cact')
-  fs.writeFileSync(weightsLocalPath, Uint8Array.from({ length: 64 }, (_, i) => (i * 3 + 5) & 0xff))
+  fs.writeFileSync(
+    weightsLocalPath,
+    Uint8Array.from({ length: 64 }, (_, i) => (i * 3 + 5) & 0xff),
+  )
 
   const pNormal = whistle.createProvider({
     engineUrl: `${baseUrl}/whistle/normal/needle.js`,
@@ -434,7 +512,9 @@ if (mode === 'audio8') {
     pWindowed.transcribe({ audio: wav61s, timestampGranularity: 'word' }),
   )
 
-  const unsupportedLanguage = await capture(() => pNormal.transcribe({ audio: wav1s, language: 'pt' }))
+  const unsupportedLanguage = await capture(() =>
+    pNormal.transcribe({ audio: wav1s, language: 'pt' }),
+  )
   const engineWithoutWasm = await capture(() =>
     whistle.createProvider({ enginePath: '/opt/needle.js' }).transcribe({ audio: wav1s }),
   )
@@ -448,7 +528,13 @@ if (mode === 'audio8') {
   const streamBadRates = []
   for (const rate of [0, -8000, Number.NaN]) {
     streamBadRates.push(
-      await capture(() => drainStream(pNormal.transcribeStream(chunkIterable(pcm2s.subarray(0, 3200), [1600]), { sampleRate: rate }))),
+      await capture(() =>
+        drainStream(
+          pNormal.transcribeStream(chunkIterable(pcm2s.subarray(0, 3200), [1600]), {
+            sampleRate: rate,
+          }),
+        ),
+      ),
     )
   }
 

@@ -142,6 +142,9 @@ process.stdout.write(
     checks,
     zeroTolerance,
     eventTypeMap: eventTypeInputs.map((t) => ({ input: t, output: mapCaptureEventType(t) })),
-    statusMap: statusInputs.map((s) => ({ input: s, output: normalizeCaptureStatus(s ?? undefined) })),
+    statusMap: statusInputs.map((s) => ({
+      input: s,
+      output: normalizeCaptureStatus(s ?? undefined),
+    })),
   }),
 )

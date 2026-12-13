@@ -30,10 +30,12 @@ const handler = createPodcastFeedHandler({
 const ok = await handler({ params: { id: 'show-1' } })
 const missing = await handler({ params: { id: 'missing' } })
 
-process.stdout.write(JSON.stringify({
-  withPodcastNs,
-  withoutPodcastNs,
-  helpers,
-  ok,
-  missing,
-}))
+process.stdout.write(
+  JSON.stringify({
+    withPodcastNs,
+    withoutPodcastNs,
+    helpers,
+    ok,
+    missing,
+  }),
+)
