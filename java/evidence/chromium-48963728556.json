@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "apiServer": "spring-boot",
+  "appServer": "vite",
+  "framework": "react",
+  "cliCommit": "26d5d40b2052266023424cfb33e7ab45bb75e8ee",
+  "runtimeCommit": "d29e9d75597c1e5351a5d0f826fdcfab7e008a44",
+  "playwrightVersion": "1.64.1",
+  "run": "https://github.com/molecule-dev/mlcl/actions/runs/48963728556",
+  "cases": [
+    {
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 1,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "authJourney": "passed",
+      "sessionRenewal": "passed",
+      "realtimePresence": "passed",
+      "commentCrud": "passed"
+    },
+    {
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 1,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "authJourney": "passed",
+      "sessionRenewal": "passed",
+      "realtimePresence": "passed",
+      "commentCrud": "passed"
+    }
+  ],
+  "artifact": "https://github.com/molecule-dev/mlcl/actions/runs/48963728556/artifacts/16613631221",
+  "archiveSha256": "592f93d98170fb5069617d8488218edc352fd47bd0c8d4a3c7191849cb5b7bf2",
+  "independentCloudReportSha256": "87915ca71da00e87e3dedff35c447e80483e443004b7c29348dc9c6d4e137eab"
+}
