@@ -18,19 +18,33 @@ function mockFetch(routes) {
     const method = (init.method || 'GET').toUpperCase()
     const headers = {}
     if (init.headers instanceof Headers) {
-      init.headers.forEach((v, k) => { headers[k.toLowerCase()] = v })
+      init.headers.forEach((v, k) => {
+        headers[k.toLowerCase()] = v
+      })
     } else if (init.headers) {
       for (const [k, v] of Object.entries(init.headers)) {
         headers[k.toLowerCase()] = String(v)
       }
     }
-    const body = typeof init.body === 'string' ? init.body : (init.body instanceof FormData ? '[multipart]' : null)
+    const body =
+      typeof init.body === 'string'
+        ? init.body
+        : init.body instanceof FormData
+          ? '[multipart]'
+          : null
     calls.push({ method, url: String(url), headers, body })
     const next = routes.shift()
     if (!next) throw new Error(`Unexpected fetch: ${method} ${url}`)
     const status = next.status ?? 200
     const respHeaders = new Headers(next.headers ?? { 'content-type': 'application/json' })
-    const text = status === 204 ? null : (next.raw !== undefined ? next.raw : (typeof next.body === 'string' ? next.body : JSON.stringify(next.body ?? {})))
+    const text =
+      status === 204
+        ? null
+        : next.raw !== undefined
+          ? next.raw
+          : typeof next.body === 'string'
+            ? next.body
+            : JSON.stringify(next.body ?? {})
     return new Response(text, { status, headers: respHeaders })
   }
   return calls
@@ -56,9 +70,21 @@ if (kind === 'video-meetings-zoom') {
     },
     { status: 404, body: { message: 'Meeting not found' } },
     { status: 204, body: '' },
-    { body: { id: 123456, topic: 'Updated Sprint', join_url: 'https://zoom.test/j/123456', type: 2 } },
+    {
+      body: {
+        id: 123456,
+        topic: 'Updated Sprint',
+        join_url: 'https://zoom.test/j/123456',
+        type: 2,
+      },
+    },
     { status: 204, body: '' },
-    { body: { meetings: [{ id: 777, topic: 'Standup', join_url: 'https://zoom.test/j/777', type: 8 }], next_page_token: 'pg2' } },
+    {
+      body: {
+        meetings: [{ id: 777, topic: 'Standup', join_url: 'https://zoom.test/j/777', type: 8 }],
+        next_page_token: 'pg2',
+      },
+    },
   ])
   const p = createZoom({
     accountId: 'acc1',
@@ -68,19 +94,31 @@ if (kind === 'video-meetings-zoom') {
     oauthUrl: 'https://zoom.test/oauth/token',
     now: () => 1700000000000,
   })
-  const created = await p.createMeeting({
-    topic: 'Sprint Planning',
-    agenda: 'Q4 roadmap',
-    startTime: new Date('2026-12-20T15:00:00.000Z'),
-    durationMinutes: 45,
-    timezone: 'UTC',
-    password: 'pw1',
-    settings: { hostVideo: true, waitingRoom: true, autoRecording: 'cloud', extra: { custom_flag: 1 } },
-  }, 'host@example.com')
+  const created = await p.createMeeting(
+    {
+      topic: 'Sprint Planning',
+      agenda: 'Q4 roadmap',
+      startTime: new Date('2026-12-20T15:00:00.000Z'),
+      durationMinutes: 45,
+      timezone: 'UTC',
+      password: 'pw1',
+      settings: {
+        hostVideo: true,
+        waitingRoom: true,
+        autoRecording: 'cloud',
+        extra: { custom_flag: 1 },
+      },
+    },
+    'host@example.com',
+  )
   const missing = await p.getMeeting('999')
   const updated = await p.updateMeeting('123456', { topic: 'Updated Sprint' })
   await p.deleteMeeting('123456')
-  const listed = await p.listMeetings('host@example.com', { type: 'instant', pageSize: 10, pageToken: 'pg1' })
+  const listed = await p.listMeetings('host@example.com', {
+    type: 'instant',
+    pageSize: 10,
+    pageToken: 'pg1',
+  })
   console.log(JSON.stringify(normalize({ created, missing, updated, listed, calls })))
 } else if (kind === 'video-rooms-daily-co') {
   const calls = mockFetch([
@@ -119,7 +157,11 @@ if (kind === 'video-meetings-zoom') {
     recording: true,
   })
   const missing = await p.getRoom('ghost')
-  const token = await p.createMeetingToken('standup-1', { isOwner: true, userName: 'Alice', expiresAt: new Date(1800000000 * 1000) })
+  const token = await p.createMeetingToken('standup-1', {
+    isOwner: true,
+    userName: 'Alice',
+    expiresAt: new Date(1800000000 * 1000),
+  })
   const recordings = await p.listRecordings('standup-1')
   await p.deleteRoom('ghost')
   console.log(JSON.stringify(normalize({ room, missing, token, recordings, calls })))
@@ -129,7 +171,11 @@ if (kind === 'video-meetings-zoom') {
     apiKey: 'lk_key',
     apiSecret: 'super_secret_livekit_key_1234567890',
     roomServiceClient: {
-      createRoom: async (opts) => ({ name: opts.name, maxParticipants: opts.maxParticipants ?? 0, activeRecording: false }),
+      createRoom: async (opts) => ({
+        name: opts.name,
+        maxParticipants: opts.maxParticipants ?? 0,
+        activeRecording: false,
+      }),
       deleteRoom: async () => {},
       listRooms: async (names) => [{ name: names[0], maxParticipants: 12, activeRecording: true }],
     },
@@ -151,32 +197,118 @@ if (kind === 'video-meetings-zoom') {
   const tokPayload = JSON.parse(Buffer.from(tok.split('.')[1], 'base64url').toString('utf8'))
   const recordings = await p.listRecordings('lk-room')
   let pubErr = ''
-  try { await p.createRoom({ name: 'bad', privacy: 'public' }) } catch (e) { pubErr = e.message }
+  try {
+    await p.createRoom({ name: 'bad', privacy: 'public' })
+  } catch (e) {
+    pubErr = e.message
+  }
   let recErr = ''
-  try { await p.createRoom({ name: 'bad2', recording: true }) } catch (e) { recErr = e.message }
+  try {
+    await p.createRoom({ name: 'bad2', recording: true })
+  } catch (e) {
+    recErr = e.message
+  }
   const createdNoTok = { ...created }
   delete createdNoTok.token
-  console.log(JSON.stringify(normalize({
-    created: createdNoTok,
-    hasToken: typeof created.token === 'string' && created.token.split('.').length === 3,
-    fetched,
-    tokClaims: { iss: tokPayload.iss, sub: tokPayload.sub, name: tokPayload.name, video: tokPayload.video },
-    recordings,
-    pubErr,
-    recErr,
-  })))
+  console.log(
+    JSON.stringify(
+      normalize({
+        created: createdNoTok,
+        hasToken: typeof created.token === 'string' && created.token.split('.').length === 3,
+        fetched,
+        tokClaims: {
+          iss: tokPayload.iss,
+          sub: tokPayload.sub,
+          name: tokPayload.name,
+          video: tokPayload.video,
+        },
+        recordings,
+        pubErr,
+        recErr,
+      }),
+    ),
+  )
 } else if (kind === 'wearable-fitbit') {
   const calls = []
   const queue = [
-    { data: { access_token: 'fb_at_1', refresh_token: 'fb_rt_1', expires_in: 3600, scope: 'activity sleep', user_id: 'FB123' } },
-    { data: { summary: { steps: 9500, distances: [{ activity: 'total', distance: 7.2 }], caloriesOut: 2200, fairlyActiveMinutes: 20, veryActiveMinutes: 15, lightlyActiveMinutes: 45, floors: 10, elevation: 30, restingHeartRate: 58 } } },
-    { data: { sleep: [{ logId: 55, dateOfSleep: '2026-12-10', startTime: '2026-12-09T23:00:00.000Z', endTime: '2026-12-10T07:00:00.000Z', duration: 28800000, efficiency: 94, isMainSleep: true, minutesAsleep: 450, timeInBed: 480, levels: { summary: { wake: { minutes: 30 }, deep: { minutes: 90 }, rem: { minutes: 100 }, light: { minutes: 260 } }, data: [{ dateTime: '2026-12-09T23:00:00.000Z', level: 'light', seconds: 600 }] } }] } },
-    { data: { 'activities-heart': [{ dateTime: '2026-12-10', value: { restingHeartRate: 58, heartRateZones: [{ name: 'Fat Burn', min: 100, max: 135, minutes: 32, caloriesOut: 210 }] } }] } },
-    { data: { weight: [{ logId: 99, date: '2026-12-10', time: '08:00:00', weight: 74.5, bmi: 22.8, fat: 16.2 }] } },
+    {
+      data: {
+        access_token: 'fb_at_1',
+        refresh_token: 'fb_rt_1',
+        expires_in: 3600,
+        scope: 'activity sleep',
+        user_id: 'FB123',
+      },
+    },
+    {
+      data: {
+        summary: {
+          steps: 9500,
+          distances: [{ activity: 'total', distance: 7.2 }],
+          caloriesOut: 2200,
+          fairlyActiveMinutes: 20,
+          veryActiveMinutes: 15,
+          lightlyActiveMinutes: 45,
+          floors: 10,
+          elevation: 30,
+          restingHeartRate: 58,
+        },
+      },
+    },
+    {
+      data: {
+        sleep: [
+          {
+            logId: 55,
+            dateOfSleep: '2026-12-10',
+            startTime: '2026-12-09T23:00:00.000Z',
+            endTime: '2026-12-10T07:00:00.000Z',
+            duration: 28800000,
+            efficiency: 94,
+            isMainSleep: true,
+            minutesAsleep: 450,
+            timeInBed: 480,
+            levels: {
+              summary: {
+                wake: { minutes: 30 },
+                deep: { minutes: 90 },
+                rem: { minutes: 100 },
+                light: { minutes: 260 },
+              },
+              data: [{ dateTime: '2026-12-09T23:00:00.000Z', level: 'light', seconds: 600 }],
+            },
+          },
+        ],
+      },
+    },
+    {
+      data: {
+        'activities-heart': [
+          {
+            dateTime: '2026-12-10',
+            value: {
+              restingHeartRate: 58,
+              heartRateZones: [
+                { name: 'Fat Burn', min: 100, max: 135, minutes: 32, caloriesOut: 210 },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    {
+      data: {
+        weight: [
+          { logId: 99, date: '2026-12-10', time: '08:00:00', weight: 74.5, bmi: 22.8, fat: 16.2 },
+        ],
+      },
+    },
     { data: {} },
   ]
   setHttpClient({
-    request: async () => { throw new Error('unused') },
+    request: async () => {
+      throw new Error('unused')
+    },
     get: async (url, config) => {
       calls.push({ method: 'GET', url, headers: config?.headers })
       return { status: 200, statusText: 'OK', headers: {}, data: queue.shift().data }
@@ -185,9 +317,15 @@ if (kind === 'video-meetings-zoom') {
       calls.push({ method: 'POST', url, body: data, headers: config?.headers })
       return { status: 200, statusText: 'OK', headers: {}, data: queue.shift().data }
     },
-    put: async () => { throw new Error('unused') },
-    patch: async () => { throw new Error('unused') },
-    delete: async () => { throw new Error('unused') },
+    put: async () => {
+      throw new Error('unused')
+    },
+    patch: async () => {
+      throw new Error('unused')
+    },
+    delete: async () => {
+      throw new Error('unused')
+    },
     setAuthToken: () => {},
     getAuthToken: () => null,
     onAuthError: () => () => {},
@@ -200,12 +338,22 @@ if (kind === 'video-meetings-zoom') {
     redirectUri: 'https://app.test/cb',
     credentialsStore: {
       read: async (uid, prov) => conns.get(`${uid}:${prov}`) ?? null,
-      write: async (prov, c) => { conns.set(`${c.userId}:${prov}`, c) },
-      remove: async (uid, prov) => { conns.delete(`${uid}:${prov}`) },
+      write: async (prov, c) => {
+        conns.set(`${c.userId}:${prov}`, c)
+      },
+      remove: async (uid, prov) => {
+        conns.delete(`${uid}:${prov}`)
+      },
     },
     codeVerifierStore: {
-      put: async (k, v) => { verifiers.set(k, v) },
-      take: async (k) => { const v = verifiers.get(k) ?? null; verifiers.delete(k); return v },
+      put: async (k, v) => {
+        verifiers.set(k, v)
+      },
+      take: async (k) => {
+        const v = verifiers.get(k) ?? null
+        verifiers.delete(k)
+        return v
+      },
     },
     randomBytes: (n) => new Uint8Array(n).fill(7),
     now: () => 1700000000000,
@@ -219,18 +367,72 @@ if (kind === 'video-meetings-zoom') {
   const hr = await p.getDailyHeartRate('u1', '2026-12-10')
   const weight = await p.getWeight('u1', { start: '2026-12-01', end: '2026-12-10' })
   await p.disconnect('u1')
-  console.log(JSON.stringify(normalize({ auth, conn, activity, sleep, hr, weight, remaining: conns.size, calls })))
+  console.log(
+    JSON.stringify(
+      normalize({ auth, conn, activity, sleep, hr, weight, remaining: conns.size, calls }),
+    ),
+  )
 } else if (kind === 'wearable-oura') {
   const calls = []
   const queue = [
-    { data: { access_token: 'ou_at_1', refresh_token: 'ou_rt_1', expires_in: 3600, scope: 'daily heartrate' } },
-    { data: { data: [{ day: '2026-12-10', steps: 8100, equivalent_walking_distance: 6200, total_calories: 2100, high_activity_time: 600, medium_activity_time: 1200, low_activity_time: 1800 }] } },
-    { data: { data: [{ id: 'sl_1', day: '2026-12-10', bedtime_start: '2026-12-09T23:00:00.000Z', bedtime_end: '2026-12-10T06:30:00.000Z', type: 'long_sleep', total_sleep_duration: 24000, time_in_bed: 27000, awake_time: 1800, light_sleep_duration: 12000, deep_sleep_duration: 6000, rem_sleep_duration: 6000, efficiency: 89, sleep_phase_5_min: '221134' }] } },
-    { data: { data: [{ bpm: 72, timestamp: '2026-12-10T08:00:00Z' }, { bpm: 54, timestamp: '2026-12-10T04:00:00Z' }] } },
+    {
+      data: {
+        access_token: 'ou_at_1',
+        refresh_token: 'ou_rt_1',
+        expires_in: 3600,
+        scope: 'daily heartrate',
+      },
+    },
+    {
+      data: {
+        data: [
+          {
+            day: '2026-12-10',
+            steps: 8100,
+            equivalent_walking_distance: 6200,
+            total_calories: 2100,
+            high_activity_time: 600,
+            medium_activity_time: 1200,
+            low_activity_time: 1800,
+          },
+        ],
+      },
+    },
+    {
+      data: {
+        data: [
+          {
+            id: 'sl_1',
+            day: '2026-12-10',
+            bedtime_start: '2026-12-09T23:00:00.000Z',
+            bedtime_end: '2026-12-10T06:30:00.000Z',
+            type: 'long_sleep',
+            total_sleep_duration: 24000,
+            time_in_bed: 27000,
+            awake_time: 1800,
+            light_sleep_duration: 12000,
+            deep_sleep_duration: 6000,
+            rem_sleep_duration: 6000,
+            efficiency: 89,
+            sleep_phase_5_min: '221134',
+          },
+        ],
+      },
+    },
+    {
+      data: {
+        data: [
+          { bpm: 72, timestamp: '2026-12-10T08:00:00Z' },
+          { bpm: 54, timestamp: '2026-12-10T04:00:00Z' },
+        ],
+      },
+    },
     { data: {} },
   ]
   setHttpClient({
-    request: async () => { throw new Error('unused') },
+    request: async () => {
+      throw new Error('unused')
+    },
     get: async (url, config) => {
       calls.push({ method: 'GET', url, headers: config?.headers })
       return { status: 200, statusText: 'OK', headers: {}, data: queue.shift().data }
@@ -239,9 +441,15 @@ if (kind === 'video-meetings-zoom') {
       calls.push({ method: 'POST', url, body: data, headers: config?.headers })
       return { status: 200, statusText: 'OK', headers: {}, data: queue.shift().data }
     },
-    put: async () => { throw new Error('unused') },
-    patch: async () => { throw new Error('unused') },
-    delete: async () => { throw new Error('unused') },
+    put: async () => {
+      throw new Error('unused')
+    },
+    patch: async () => {
+      throw new Error('unused')
+    },
+    delete: async () => {
+      throw new Error('unused')
+    },
     setAuthToken: () => {},
     getAuthToken: () => null,
     onAuthError: () => () => {},
@@ -253,8 +461,12 @@ if (kind === 'video-meetings-zoom') {
     redirectUri: 'https://app.test/oura',
     credentialsStore: {
       read: async (uid, prov) => conns.get(`${uid}:${prov}`) ?? null,
-      write: async (prov, c) => { conns.set(`${c.userId}:${prov}`, c) },
-      remove: async (uid, prov) => { conns.delete(`${uid}:${prov}`) },
+      write: async (prov, c) => {
+        conns.set(`${c.userId}:${prov}`, c)
+      },
+      remove: async (uid, prov) => {
+        conns.delete(`${uid}:${prov}`)
+      },
     },
     randomBytes: (n) => new Uint8Array(n).fill(5),
     now: () => 1700000000000,
@@ -266,15 +478,27 @@ if (kind === 'video-meetings-zoom') {
   const hr = await p.getDailyHeartRate('u1', '2026-12-10')
   const weight = await p.getWeight('u1', { start: '2026-12-01', end: '2026-12-10' })
   await p.disconnect('u1')
-  console.log(JSON.stringify(normalize({ auth, conn, activity, sleep, hr, weight, remaining: conns.size, calls })))
+  console.log(
+    JSON.stringify(
+      normalize({ auth, conn, activity, sleep, hr, weight, remaining: conns.size, calls }),
+    ),
+  )
 } else if (kind === 'drug-database-rxnorm') {
   const calls = mockFetch([
     {
       body: {
         drugGroup: {
           conceptGroup: [
-            { tty: 'SCD', conceptProperties: [{ rxcui: '860975', name: 'metformin 500 MG Oral Tablet', tty: 'SCD' }] },
-            { tty: 'SBD', conceptProperties: [{ rxcui: '860976', name: 'Glucophage 500 MG', tty: 'SBD' }] },
+            {
+              tty: 'SCD',
+              conceptProperties: [
+                { rxcui: '860975', name: 'metformin 500 MG Oral Tablet', tty: 'SCD' },
+              ],
+            },
+            {
+              tty: 'SBD',
+              conceptProperties: [{ rxcui: '860976', name: 'Glucophage 500 MG', tty: 'SBD' }],
+            },
           ],
         },
       },
@@ -299,9 +523,7 @@ if (kind === 'video-meetings-zoom') {
             fullInteractionType: [
               {
                 minConcept: [{ rxcui: '6809' }, { rxcui: '11289' }],
-                interactionPair: [
-                  { severity: 'high', description: 'Increased risk of bleeding' },
-                ],
+                interactionPair: [{ severity: 'high', description: 'Increased risk of bleeding' }],
               },
             ],
           },
@@ -326,7 +548,14 @@ if (kind === 'video-meetings-zoom') {
         signature_request: {
           signature_request_id: 'sr_1',
           is_complete: false,
-          signatures: [{ signer_name: 'Alice', signer_email_address: 'alice@example.com', signer_role: 'Client', status_code: 'awaiting_signature' }],
+          signatures: [
+            {
+              signer_name: 'Alice',
+              signer_email_address: 'alice@example.com',
+              signer_role: 'Client',
+              status_code: 'awaiting_signature',
+            },
+          ],
         },
       },
     },
@@ -335,7 +564,14 @@ if (kind === 'video-meetings-zoom') {
         signature_request: {
           signature_request_id: 'sr_1',
           is_complete: true,
-          signatures: [{ signer_name: 'Alice', signer_email_address: 'alice@example.com', status_code: 'signed', signed_at: 1700000000 }],
+          signatures: [
+            {
+              signer_name: 'Alice',
+              signer_email_address: 'alice@example.com',
+              status_code: 'signed',
+              signed_at: 1700000000,
+            },
+          ],
         },
       },
     },
@@ -354,17 +590,30 @@ if (kind === 'video-meetings-zoom') {
   await hellosign.cancelSignatureRequest('sr_1')
   const eventTime = '1700000001'
   const eventType = 'signature_request_all_signed'
-  const eventHash = createHmac('sha256', 'hs_test_secret_key').update(eventTime + eventType).digest('hex')
-  const webhook = await hellosign.processWebhook({}, {
-    json: JSON.stringify({
-      event: { event_time: eventTime, event_type: eventType, event_hash: eventHash },
-      signature_request: { signature_request_id: 'sr_1', signatures: [{ signer_email_address: 'alice@example.com', status_code: 'signed' }] },
-    }),
-  })
+  const eventHash = createHmac('sha256', 'hs_test_secret_key')
+    .update(eventTime + eventType)
+    .digest('hex')
+  const webhook = await hellosign.processWebhook(
+    {},
+    {
+      json: JSON.stringify({
+        event: { event_time: eventTime, event_type: eventType, event_hash: eventHash },
+        signature_request: {
+          signature_request_id: 'sr_1',
+          signatures: [{ signer_email_address: 'alice@example.com', status_code: 'signed' }],
+        },
+      }),
+    },
+  )
   let badHashErr = ''
   try {
-    await hellosign.processWebhook({}, { event: { event_time: eventTime, event_type: eventType, event_hash: '00'.repeat(32) } })
-  } catch (e) { badHashErr = e.message }
+    await hellosign.processWebhook(
+      {},
+      { event: { event_time: eventTime, event_type: eventType, event_hash: '00'.repeat(32) } },
+    )
+  } catch (e) {
+    badHashErr = e.message
+  }
   console.log(JSON.stringify(normalize({ created, fetched, pdf, webhook, badHashErr, calls })))
 } else if (kind === 'nutrition-database-open-food-facts') {
   const calls = mockFetch([
@@ -415,6 +664,10 @@ if (kind === 'video-meetings-zoom') {
   const byBarcode = await p.getFoodByBarcode('5449000000996')
   const missing = await p.getFood('000000')
   let rateErr = null
-  try { await p.getFood('999') } catch (e) { rateErr = { code: e.code, retryAfterSeconds: e.retryAfterSeconds } }
+  try {
+    await p.getFood('999')
+  } catch (e) {
+    rateErr = { code: e.code, retryAfterSeconds: e.retryAfterSeconds }
+  }
   console.log(JSON.stringify(normalize({ search, byBarcode, missing, rateErr, calls })))
 }

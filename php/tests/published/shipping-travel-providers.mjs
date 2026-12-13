@@ -12,7 +12,9 @@ function mockFetch(routes) {
     const method = (init.method || 'GET').toUpperCase()
     const headers = {}
     if (init.headers instanceof Headers) {
-      init.headers.forEach((v, k) => { headers[k.toLowerCase()] = v })
+      init.headers.forEach((v, k) => {
+        headers[k.toLowerCase()] = v
+      })
     } else if (init.headers) {
       for (const [k, v] of Object.entries(init.headers)) {
         headers[k.toLowerCase()] = String(v)
@@ -57,7 +59,13 @@ if (kind === 'shipping-easypost') {
         id: 'shp_101',
         tracking_code: '9400111899223',
         postage_label: { label_url: 'https://labels.test/shp_101.png' },
-        selected_rate: { id: 'rate_1', carrier: 'USPS', service: 'Priority', rate: '9.45', currency: 'USD' },
+        selected_rate: {
+          id: 'rate_1',
+          carrier: 'USPS',
+          service: 'Priority',
+          rate: '9.45',
+          currency: 'USD',
+        },
       },
     },
     { body: {} },
@@ -81,9 +89,25 @@ if (kind === 'shipping-easypost') {
   ])
   const carriers = await easypost.listSupportedCarriers()
   const quote = await easypost.createShipment({
-    from: { name: 'Alice', street1: '1 Main', city: 'SF', state: 'CA', postalCode: '94105', country: 'US' },
-    to: { name: 'Bob', street1: '2 Oak', city: 'NYC', state: 'NY', postalCode: '10001', country: 'US' },
-    parcels: [{ length: 25.4, width: 12.7, height: 10.16, distanceUnit: 'cm', weight: 1, massUnit: 'kg' }],
+    from: {
+      name: 'Alice',
+      street1: '1 Main',
+      city: 'SF',
+      state: 'CA',
+      postalCode: '94105',
+      country: 'US',
+    },
+    to: {
+      name: 'Bob',
+      street1: '2 Oak',
+      city: 'NYC',
+      state: 'NY',
+      postalCode: '10001',
+      country: 'US',
+    },
+    parcels: [
+      { length: 25.4, width: 12.7, height: 10.16, distanceUnit: 'cm', weight: 1, massUnit: 'kg' },
+    ],
   })
   const label = await easypost.createLabel(quote.shipmentId, quote.rates[0])
   await easypost.voidLabel(label.id)
@@ -98,14 +122,20 @@ if (kind === 'shipping-easypost') {
         { length: 2, width: 2, height: 2, weight: 2 },
       ],
     })
-  } catch (e) { multiError = e.message }
+  } catch (e) {
+    multiError = e.message
+  }
   let apiError = ''
   try {
     await easypost.voidLabel('shp_bad')
-  } catch (e) { apiError = e.message }
-  console.log(JSON.stringify(normalize({ carriers, quote, label, tracking, multiError, apiError, calls })))
+  } catch (e) {
+    apiError = e.message
+  }
+  console.log(
+    JSON.stringify(normalize({ carriers, quote, label, tracking, multiError, apiError, calls })),
+  )
 } else if (kind === 'shipping-shippo') {
-  process.env.SHIPPO_API_KEY = 'shippo_test_abc123'
+  process.env.SHIPPO_API_KEY = 'shippo_test_aaaaaa'
   process.env.SHIPPO_API_URL = 'https://shippo.test'
   const calls = mockFetch([
     {
@@ -148,7 +178,7 @@ if (kind === 'shipping-easypost') {
         ],
       },
     },
-    { status: 403, body: 'Rejected shippo_test_abc123' },
+    { status: 403, body: 'Rejected shippo_test_aaaaaa' },
   ])
   const carriers = await shippo.listSupportedCarriers()
   const quote = await shippo.createShipment({
@@ -165,7 +195,9 @@ if (kind === 'shipping-easypost') {
   let apiError = ''
   try {
     await shippo.voidLabel('tx_bad')
-  } catch (e) { apiError = e.message }
+  } catch (e) {
+    apiError = e.message
+  }
   console.log(JSON.stringify(normalize({ carriers, quote, label, tracking, apiError, calls })))
 } else if (kind === 'flights-amadeus') {
   const calls = mockFetch([
@@ -276,11 +308,17 @@ if (kind === 'shipping-easypost') {
   const priced = await p.priceOffer('off_1')
   delete priced.pricedAt
   let unknownCode = ''
-  try { await p.getOffer('missing') } catch (e) { unknownCode = e.code }
+  try {
+    await p.getOffer('missing')
+  } catch (e) {
+    unknownCode = e.code
+  }
   let rateErr = null
   try {
     await p.searchFlights({ origin: 'SFO', destination: 'LAX', departureDate: '2026-12-26' })
-  } catch (e) { rateErr = { code: e.code, retryAfterSeconds: e.retryAfterSeconds } }
+  } catch (e) {
+    rateErr = { code: e.code, retryAfterSeconds: e.retryAfterSeconds }
+  }
   console.log(JSON.stringify(normalize({ offers, detail, priced, unknownCode, rateErr, calls })))
 } else if (kind === 'hotels-amadeus') {
   const calls = mockFetch([
@@ -294,7 +332,12 @@ if (kind === 'shipping-easypost') {
             iataCode: 'PAR',
             rating: '5',
             geoCode: { latitude: 48.8566, longitude: 2.3522 },
-            address: { countryCode: 'FR', cityName: 'Paris', lines: ['1 Rue de Rivoli'], postalCode: '75001' },
+            address: {
+              countryCode: 'FR',
+              cityName: 'Paris',
+              lines: ['1 Rue de Rivoli'],
+              postalCode: '75001',
+            },
             distance: { value: 1.2, unit: 'KM' },
           },
         ],
@@ -306,8 +349,19 @@ if (kind === 'shipping-easypost') {
           {
             hotel: { hotelId: 'HTPAR001', name: 'Grand Hotel Paris' },
             offers: [
-              { id: 'ho_2', checkInDate: '2026-12-25', checkOutDate: '2026-12-27', price: { total: '420.00', currency: 'EUR' } },
-              { id: 'ho_1', checkInDate: '2026-12-25', checkOutDate: '2026-12-27', price: { total: '350.00', currency: 'EUR' }, policies: { cancellations: [{ numberOfNights: 0 }] } },
+              {
+                id: 'ho_2',
+                checkInDate: '2026-12-25',
+                checkOutDate: '2026-12-27',
+                price: { total: '420.00', currency: 'EUR' },
+              },
+              {
+                id: 'ho_1',
+                checkInDate: '2026-12-25',
+                checkOutDate: '2026-12-27',
+                price: { total: '350.00', currency: 'EUR' },
+                policies: { cancellations: [{ numberOfNights: 0 }] },
+              },
             ],
           },
         ],
@@ -335,7 +389,11 @@ if (kind === 'shipping-easypost') {
       },
     },
   ])
-  const p = createAmadeusHotels({ clientId: 'cid', clientSecret: 'csec', baseUrl: 'https://amadeus.test' })
+  const p = createAmadeusHotels({
+    clientId: 'cid',
+    clientSecret: 'csec',
+    baseUrl: 'https://amadeus.test',
+  })
   const hotels = await p.searchHotels({
     cityCode: 'PAR',
     checkInDate: '2026-12-25',
@@ -344,9 +402,17 @@ if (kind === 'shipping-easypost') {
     rooms: 1,
     ratings: [4, 5],
   })
-  const offers = await p.getHotelOffers('HTPAR001', { checkInDate: '2026-12-25', checkOutDate: '2026-12-27', adults: 2 })
+  const offers = await p.getHotelOffers('HTPAR001', {
+    checkInDate: '2026-12-25',
+    checkOutDate: '2026-12-27',
+    adults: 2,
+  })
   let bookErr = ''
-  try { await p.bookHotel('ho_1', { firstName: 'A', lastName: 'B', email: 'a@b.c' }) } catch (e) { bookErr = e.cause?.code ?? '' }
+  try {
+    await p.bookHotel('ho_1', { firstName: 'A', lastName: 'B', email: 'a@b.c' })
+  } catch (e) {
+    bookErr = e.cause?.code ?? ''
+  }
   console.log(JSON.stringify(normalize({ hotels, offers, bookErr, calls })))
 } else if (kind === 'travel-amadeus') {
   const calls = mockFetch([
@@ -413,7 +479,11 @@ if (kind === 'shipping-easypost') {
       },
     },
   ])
-  const p = createAmadeusTravel({ clientId: 'cid', clientSecret: 'csec', baseUrl: 'https://amadeus.test' })
+  const p = createAmadeusTravel({
+    clientId: 'cid',
+    clientSecret: 'csec',
+    baseUrl: 'https://amadeus.test',
+  })
   const trip = await p.searchTripOptions({
     origin: 'LHR',
     destination: 'CDG',
@@ -425,6 +495,14 @@ if (kind === 'shipping-easypost') {
     includeActivities: true,
     maxResultsPerCategory: 5,
   })
-  const cars = await p.searchCars({ pickupLocation: 'CDG', pickupDate: '2026-12-25', dropoffDate: '2026-12-28' })
-  console.log(JSON.stringify(normalize({ trip, cars, callUrls: calls.map((c) => `${c.method} ${c.url}`).sort() })))
+  const cars = await p.searchCars({
+    pickupLocation: 'CDG',
+    pickupDate: '2026-12-25',
+    dropoffDate: '2026-12-28',
+  })
+  console.log(
+    JSON.stringify(
+      normalize({ trip, cars, callUrls: calls.map((c) => `${c.method} ${c.url}`).sort() }),
+    ),
+  )
 }

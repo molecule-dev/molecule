@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-realtime-rooms",
+  "description": "Authenticated, capacity-bounded, role-aware named pub/sub rooms built over @molecule/api-realtime and @molecule/api-database.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-database": "^0.1",
+    "molecule/api-realtime": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

@@ -9,17 +9,21 @@ import {
   retrieve,
   answerQuestion,
 } from '@molecule/api-ai-rag-qa'
-import {
-  createWorkflowEngine,
-  safeEvaluateCondition,
-} from '@molecule/api-ai-workflow-engine'
+import { createWorkflowEngine, safeEvaluateCondition } from '@molecule/api-ai-workflow-engine'
 import { provider as llmAgents, AgentRunError } from '@molecule/api-ai-agents-llm'
 
 const out = {}
 
 // 1. ai-rag-qa
 {
-  const ragCalls = { embedDocuments: [], embedQuery: [], upsert: [], delete: [], query: [], chat: [] }
+  const ragCalls = {
+    embedDocuments: [],
+    embedQuery: [],
+    upsert: [],
+    delete: [],
+    query: [],
+    chat: [],
+  }
   let nextHits = []
   let nextChatEvents = []
 
@@ -64,8 +68,15 @@ const out = {}
 
   const chunks = {
     short: chunkText('short text', { maxChars: 50 }),
-    para: chunkText('First paragraph here.\n\nSecond paragraph has more words to split nicely.\n\nThird paragraph ends.', { maxChars: 55, overlap: 10 }),
-    sentence: chunkText('Alpha one. Beta two! Gamma three? Delta four and five and six.', { maxChars: 35, overlap: 5, preferParagraphs: false }),
+    para: chunkText(
+      'First paragraph here.\n\nSecond paragraph has more words to split nicely.\n\nThird paragraph ends.',
+      { maxChars: 55, overlap: 10 },
+    ),
+    sentence: chunkText('Alpha one. Beta two! Gamma three? Delta four and five and six.', {
+      maxChars: 35,
+      overlap: 5,
+      preferParagraphs: false,
+    }),
     hardCut: chunkText('abcdefghijklmnopqrstuvwxyz0123456789', { maxChars: 12, overlap: 4 }),
     boundaryPara: chunkText('1234567890\n\nabcdefghij', { maxChars: 11, overlap: 2 }),
   }
@@ -79,7 +90,14 @@ const out = {}
   })
 
   nextHits = [
-    { record: { id: 'doc-1::0', content: 'Alpha paragraph.', metadata: { source: 'guide.md', chunk_index: 0 } }, score: 0.92 },
+    {
+      record: {
+        id: 'doc-1::0',
+        content: 'Alpha paragraph.',
+        metadata: { source: 'guide.md', chunk_index: 0 },
+      },
+      score: 0.92,
+    },
     { record: { id: 'doc-1::1' }, score: 0.71 },
   ]
   const retrieved = await retrieve({
@@ -96,8 +114,14 @@ const out = {}
   })
 
   nextHits = [
-    { record: { id: 'doc-1::0', content: 'Alpha is 42.', metadata: { source: 'guide.md' } }, score: 0.95 },
-    { record: { id: 'doc-1::1', content: 'Beta is 99.', metadata: { source: 'guide.md' } }, score: 0.8 },
+    {
+      record: { id: 'doc-1::0', content: 'Alpha is 42.', metadata: { source: 'guide.md' } },
+      score: 0.95,
+    },
+    {
+      record: { id: 'doc-1::1', content: 'Beta is 99.', metadata: { source: 'guide.md' } },
+      score: 0.8,
+    },
   ]
   nextChatEvents = [
     { type: 'thinking', content: 'hmm' },
@@ -182,13 +206,28 @@ const out = {}
     async request(url, options) {
       httpCalls.push({ url, options })
       if (httpShouldFail) throw new Error('HTTP 502 Bad Gateway')
-      return { status: 201, statusText: 'Created', headers: { 'x-id': '7' }, data: { ok: true, id: 7 } }
+      return {
+        status: 201,
+        statusText: 'Created',
+        headers: { 'x-id': '7' },
+        data: { ok: true, id: 7 },
+      }
     },
-    async get() { throw new Error('unused') },
-    async post() { throw new Error('unused') },
-    async put() { throw new Error('unused') },
-    async patch() { throw new Error('unused') },
-    async delete() { throw new Error('unused') },
+    async get() {
+      throw new Error('unused')
+    },
+    async post() {
+      throw new Error('unused')
+    },
+    async put() {
+      throw new Error('unused')
+    },
+    async patch() {
+      throw new Error('unused')
+    },
+    async delete() {
+      throw new Error('unused')
+    },
   })
 
   const wfAiCalls = []
@@ -205,20 +244,28 @@ const out = {}
   const engine = createWorkflowEngine({
     triggers: {
       'order.created': async (ctx) => ({ total: ctx.amount * 2, flag: true }),
-      'boom.trigger': async () => { throw new Error('trigger exploded') },
+      'boom.trigger': async () => {
+        throw new Error('trigger exploded')
+      },
     },
     actions: {
       notify: async (params) => {
         actionCalls.push(params)
         return { sent: true, to: params.channel }
       },
-      fail: async () => { throw new Error('action boom') },
+      fail: async () => {
+        throw new Error('action boom')
+      },
     },
   })
 
   const runs = {}
   runs.unknownTrigger = await engine.execute({ trigger: 'nope', steps: [] })
-  runs.throwingTrigger = await engine.execute({ trigger: 'boom.trigger', triggerInput: { id: 1 }, steps: [] })
+  runs.throwingTrigger = await engine.execute({
+    trigger: 'boom.trigger',
+    triggerInput: { id: 1 },
+    steps: [],
+  })
   runs.conditionSkipped = await engine.execute({
     trigger: 'order.created',
     triggerInput: { amount: 10 },
@@ -348,9 +395,13 @@ const out = {}
     llmAgents.run({ task: 'hi', messages: [{ role: 'user', content: 'hi' }] }),
   )
   cases.badToolLimitZero = await runCase(() => llmAgents.run({ task: 'hi', maxToolResultChars: 0 }))
-  cases.badToolLimitFrac = await runCase(() => llmAgents.run({ task: 'hi', maxToolResultChars: 0.9 }))
+  cases.badToolLimitFrac = await runCase(() =>
+    llmAgents.run({ task: 'hi', maxToolResultChars: 0.9 }),
+  )
   cases.badMaxSteps = await runCase(() => llmAgents.run({ task: 'hi', maxSteps: Infinity }))
-  cases.missingNamedProvider = await runCase(() => llmAgents.run({ task: 'hi', provider: 'no-such-ai' }))
+  cases.missingNamedProvider = await runCase(() =>
+    llmAgents.run({ task: 'hi', provider: 'no-such-ai' }),
+  )
 
   // Multi-turn with tools (ok, unknown, throwing), thinking, cacheControl, onEvent, truncation with surrogate pair
   bindScripted([
@@ -361,7 +412,15 @@ const out = {}
         { type: 'tool_use', id: 'c1', name: 'echo', input: { text: '1234😀567890' } },
         { type: 'tool_use', id: 'c2', name: 'missing_tool', input: {} },
         { type: 'tool_use', id: 'c3', name: 'boom', input: { x: 1 } },
-        { type: 'done', usage: { inputTokens: 10, outputTokens: 20, cacheCreationInputTokens: 3, cacheReadInputTokens: 4 } },
+        {
+          type: 'done',
+          usage: {
+            inputTokens: 10,
+            outputTokens: 20,
+            cacheCreationInputTokens: 3,
+            cacheReadInputTokens: 4,
+          },
+        },
       ],
     },
     {
@@ -383,8 +442,20 @@ const out = {}
       cacheControl: { type: 'ephemeral' },
       maxToolResultChars: 5.9, // floors to 5, splits surrogate pair '😀' at index 4-5 -> cuts to 4!
       tools: [
-        { name: 'echo', description: 'Echo', parameters: { type: 'object' }, execute: async (inp) => inp.text },
-        { name: 'boom', description: 'Boom', parameters: { type: 'object' }, execute: async () => { throw new Error('tool exploded') } },
+        {
+          name: 'echo',
+          description: 'Echo',
+          parameters: { type: 'object' },
+          execute: async (inp) => inp.text,
+        },
+        {
+          name: 'boom',
+          description: 'Boom',
+          parameters: { type: 'object' },
+          execute: async () => {
+            throw new Error('tool exploded')
+          },
+        },
       ],
       onEvent: (ev) => seenEvents.push(ev),
     }),
@@ -414,7 +485,14 @@ const out = {}
       provider: 'named-ai',
       messages: [{ role: 'user', content: 'from history' }],
       stream: false,
-      tools: [{ name: 'obj', description: 'Obj', parameters: { type: 'object' }, execute: async () => ({ a: 1, b: 'ok' }) }],
+      tools: [
+        {
+          name: 'obj',
+          description: 'Obj',
+          parameters: { type: 'object' },
+          execute: async () => ({ a: 1, b: 'ok' }),
+        },
+      ],
     }),
   )
   cases.namedMessages = { result: namedRes, requests: recordedRequests }
@@ -438,7 +516,14 @@ const out = {}
   cases.providerErrorMidRun = await runCase(() =>
     llmAgents.run({
       task: 'fail mid run',
-      tools: [{ name: 'noop', description: 'Noop', parameters: { type: 'object' }, execute: async () => 'ok' }],
+      tools: [
+        {
+          name: 'noop',
+          description: 'Noop',
+          parameters: { type: 'object' },
+          execute: async () => 'ok',
+        },
+      ],
     }),
   )
 
@@ -457,7 +542,14 @@ const out = {}
     llmAgents.run({
       task: 'abort me',
       signal: ac.signal,
-      tools: [{ name: 'noop', description: 'Noop', parameters: { type: 'object' }, execute: async () => 'never' }],
+      tools: [
+        {
+          name: 'noop',
+          description: 'Noop',
+          parameters: { type: 'object' },
+          execute: async () => 'never',
+        },
+      ],
     }),
   )
 
@@ -475,7 +567,14 @@ const out = {}
     llmAgents.run({
       task: 'loop',
       maxSteps: 1,
-      tools: [{ name: 'noop', description: 'Noop', parameters: { type: 'object' }, execute: async () => 'ok' }],
+      tools: [
+        {
+          name: 'noop',
+          description: 'Noop',
+          parameters: { type: 'object' },
+          execute: async () => 'ok',
+        },
+      ],
     }),
   )
 
@@ -491,7 +590,14 @@ const out = {}
     llmAgents.run({
       task: 'loop',
       maxSteps: 1,
-      tools: [{ name: 'noop', description: 'Noop', parameters: { type: 'object' }, execute: async () => 'ok' }],
+      tools: [
+        {
+          name: 'noop',
+          description: 'Noop',
+          parameters: { type: 'object' },
+          execute: async () => 'ok',
+        },
+      ],
     }),
   )
 
@@ -515,39 +621,86 @@ const out = {}
       task: 'synth ok',
       maxSteps: 1,
       finalSynthesisOnBudgetExhaustion: true,
-      tools: [{ name: 'noop', description: 'Noop', parameters: { type: 'object' }, execute: async () => 'evidence' }],
+      tools: [
+        {
+          name: 'noop',
+          description: 'Noop',
+          parameters: { type: 'object' },
+          execute: async () => 'evidence',
+        },
+      ],
     }),
   )
   cases.synthOk = { result: synthOk, requests: recordedRequests }
 
   bindScripted([
-    { events: [{ type: 'tool_use', id: 's2', name: 'noop', input: {} }, { type: 'done', usage: { inputTokens: 1, outputTokens: 1 } }] },
-    { events: [{ type: 'text', content: 'want tool' }, { type: 'tool_use', id: 's3', name: 'noop', input: {} }, { type: 'done', usage: { inputTokens: 2, outputTokens: 2 } }] },
+    {
+      events: [
+        { type: 'tool_use', id: 's2', name: 'noop', input: {} },
+        { type: 'done', usage: { inputTokens: 1, outputTokens: 1 } },
+      ],
+    },
+    {
+      events: [
+        { type: 'text', content: 'want tool' },
+        { type: 'tool_use', id: 's3', name: 'noop', input: {} },
+        { type: 'done', usage: { inputTokens: 2, outputTokens: 2 } },
+      ],
+    },
   ])
   cases.synthToolReq = await runCase(() =>
     llmAgents.run({
       task: 'synth tool',
       maxSteps: 1,
       finalSynthesisOnBudgetExhaustion: true,
-      tools: [{ name: 'noop', description: 'Noop', parameters: { type: 'object' }, execute: async () => 'ok' }],
+      tools: [
+        {
+          name: 'noop',
+          description: 'Noop',
+          parameters: { type: 'object' },
+          execute: async () => 'ok',
+        },
+      ],
     }),
   )
 
   bindScripted([
-    { events: [{ type: 'tool_use', id: 's4', name: 'noop', input: {} }, { type: 'done', usage: { inputTokens: 1, outputTokens: 1 } }] },
-    { events: [{ type: 'thinking', content: 'still thinking' }, { type: 'done', usage: { inputTokens: 2, outputTokens: 2 } }] },
+    {
+      events: [
+        { type: 'tool_use', id: 's4', name: 'noop', input: {} },
+        { type: 'done', usage: { inputTokens: 1, outputTokens: 1 } },
+      ],
+    },
+    {
+      events: [
+        { type: 'thinking', content: 'still thinking' },
+        { type: 'done', usage: { inputTokens: 2, outputTokens: 2 } },
+      ],
+    },
   ])
   cases.synthReasoningOnly = await runCase(() =>
     llmAgents.run({
       task: 'synth reasoning',
       maxSteps: 1,
       finalSynthesisOnBudgetExhaustion: true,
-      tools: [{ name: 'noop', description: 'Noop', parameters: { type: 'object' }, execute: async () => 'ok' }],
+      tools: [
+        {
+          name: 'noop',
+          description: 'Noop',
+          parameters: { type: 'object' },
+          execute: async () => 'ok',
+        },
+      ],
     }),
   )
 
   bindScripted([
-    { events: [{ type: 'tool_use', id: 's5', name: 'noop', input: {} }, { type: 'done', usage: { inputTokens: 1, outputTokens: 1 } }] },
+    {
+      events: [
+        { type: 'tool_use', id: 's5', name: 'noop', input: {} },
+        { type: 'done', usage: { inputTokens: 1, outputTokens: 1 } },
+      ],
+    },
     { events: [{ type: 'done', usage: { inputTokens: 2, outputTokens: 2 } }] },
   ])
   cases.synthEmpty = await runCase(() =>
@@ -555,7 +708,14 @@ const out = {}
       task: 'synth empty',
       maxSteps: 1,
       finalSynthesisOnBudgetExhaustion: true,
-      tools: [{ name: 'noop', description: 'Noop', parameters: { type: 'object' }, execute: async () => 'ok' }],
+      tools: [
+        {
+          name: 'noop',
+          description: 'Noop',
+          parameters: { type: 'object' },
+          execute: async () => 'ok',
+        },
+      ],
     }),
   )
 

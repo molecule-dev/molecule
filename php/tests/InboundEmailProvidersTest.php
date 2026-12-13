@@ -285,7 +285,7 @@ final class InboundEmailProvidersTest extends TestCase
 
         [$svixWorkedService] = $makeService([
             'apiKey' => $fx['apiKey'],
-            'webhookSecret' => 'whsec_plJ3nmyCDGBKInavdOK15jsl',
+            'webhookSecret' => 'whsec_'.base64_encode(str_repeat('a', 18)),
         ]);
         $actualVerify['svixWorkedExample'] = $svixWorkedService->verifySignature(
             $hdrs['svixWorkedHeaders'],

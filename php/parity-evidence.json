@@ -1243,6 +1243,32 @@
       }
     ]
   },
+  "@molecule/api-animation-renderer": {
+    "implementation": [
+      "php/packages/animation-renderer/src/Utilities/AnimationRenderer.php",
+      "php/packages/animation-renderer/src/Utilities/RenderQueue.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MediaRenderUtilitiesTest.php",
+        "case": "test_animation_renderer"
+      }
+    ]
+  },
+  "@molecule/api-audio-render": {
+    "implementation": [
+      "php/packages/audio-render/src/Utilities/AudioJobStore.php",
+      "php/packages/audio-render/src/Utilities/AudioRender.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MediaRenderUtilitiesTest.php",
+        "case": "test_audio_render"
+      }
+    ]
+  },
   "@molecule/api-audit": {
     "implementation": [
       "php/packages/audit/src/Core/Audit.php",
@@ -1446,6 +1472,19 @@
         "mode": "contract",
         "path": "php/tests/CalendarProvidersTest.php",
         "case": "test_calendar_microsoft"
+      }
+    ]
+  },
+  "@molecule/api-canvas-render": {
+    "implementation": [
+      "php/packages/canvas-render/src/Utilities/CanvasRender.php",
+      "php/packages/canvas-render/src/Utilities/SoftwareCanvas2D.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MediaRenderUtilitiesTest.php",
+        "case": "test_canvas_render"
       }
     ]
   },
@@ -1883,6 +1922,20 @@
         "mode": "contract",
         "path": "php/tests/DatabaseTest.php",
         "case": "test_postgresql"
+      }
+    ]
+  },
+  "@molecule/api-database-remote": {
+    "implementation": [
+      "php/packages/database-remote/src/Utilities/RemoteDatabase.php",
+      "php/packages/database-remote/src/Utilities/RemoteDb.php",
+      "php/packages/database-remote/src/Utilities/RemoteDbError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DataWorkflowUtilitiesTest.php",
+        "case": "test_database_remote"
       }
     ]
   },
@@ -2364,6 +2417,18 @@
       }
     ]
   },
+  "@molecule/api-export-pptx": {
+    "implementation": [
+      "php/packages/export-pptx/src/Utilities/ExportPptx.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MediaRenderUtilitiesTest.php",
+        "case": "test_export_pptx"
+      }
+    ]
+  },
   "@molecule/api-external-auth": {
     "implementation": [
       "php/packages/external-auth/src/Core/ExternalAuth.php"
@@ -2413,6 +2478,44 @@
       }
     ]
   },
+  "@molecule/api-feed-podcast": {
+    "implementation": [
+      "php/packages/feed-podcast/src/Utilities/FeedPodcast.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/FeedUtilitiesTest.php",
+        "case": "test_feed_podcast"
+      }
+    ]
+  },
+  "@molecule/api-feed-rss": {
+    "implementation": [
+      "php/packages/feed-rss/src/Utilities/FeedRss.php",
+      "php/packages/feed-rss/src/Utilities/FeedSerializeError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/FeedUtilitiesTest.php",
+        "case": "test_feed_rss"
+      }
+    ]
+  },
+  "@molecule/api-feed-rss-parser": {
+    "implementation": [
+      "php/packages/feed-rss-parser/src/Utilities/FeedParseError.php",
+      "php/packages/feed-rss-parser/src/Utilities/FeedRssParser.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/FeedUtilitiesTest.php",
+        "case": "test_feed_rss_parser"
+      }
+    ]
+  },
   "@molecule/api-flights": {
     "implementation": [
       "php/packages/flights/src/Core/Flights.php",
@@ -2436,6 +2539,19 @@
         "mode": "contract",
         "path": "php/tests/ShippingTravelProvidersTest.php",
         "case": "test_flights_amadeus"
+      }
+    ]
+  },
+  "@molecule/api-formula-engine": {
+    "implementation": [
+      "php/packages/formula-engine/src/Utilities/FormulaEngine.php",
+      "php/packages/formula-engine/src/Utilities/FormulaSheet.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DataWorkflowUtilitiesTest.php",
+        "case": "test_formula_engine"
       }
     ]
   },
@@ -2616,6 +2732,18 @@
       }
     ]
   },
+  "@molecule/api-git-workspace": {
+    "implementation": [
+      "php/packages/git-workspace/src/Utilities/GitWorkspace.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DataWorkflowUtilitiesTest.php",
+        "case": "test_git_workspace"
+      }
+    ]
+  },
   "@molecule/api-hotels": {
     "implementation": [
       "php/packages/hotels/src/Core/Hotels.php",
@@ -2735,6 +2863,19 @@
       }
     ]
   },
+  "@molecule/api-image-compositor": {
+    "implementation": [
+      "php/packages/image-compositor/src/Utilities/ImageCompositor.php",
+      "php/packages/image-compositor/src/Utilities/RasterCodec.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MediaRenderUtilitiesTest.php",
+        "case": "test_image_compositor"
+      }
+    ]
+  },
   "@molecule/api-image-jimp": {
     "implementation": [
       "php/packages/image-jimp/src/Providers/JimpCodec.php",
@@ -2770,6 +2911,22 @@
         "mode": "contract",
         "path": "php/tests/ImageMediaPdfScreenshotsTest.php",
         "case": "test_image_sharp"
+      }
+    ]
+  },
+  "@molecule/api-imap": {
+    "implementation": [
+      "php/packages/imap/src/Utilities/ImapClient.php",
+      "php/packages/imap/src/Utilities/ImapDriver.php",
+      "php/packages/imap/src/Utilities/ImapDriverException.php",
+      "php/packages/imap/src/Utilities/ImapError.php",
+      "php/packages/imap/src/Utilities/SocketImapDriver.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/NetworkMailUtilitiesTest.php",
+        "case": "test_imap"
       }
     ]
   },
@@ -2887,6 +3044,31 @@
         "mode": "contract",
         "path": "php/tests/PaymentsKycProvidersTest.php",
         "case": "test_kyc_stripe_identity"
+      }
+    ]
+  },
+  "@molecule/api-leaderboard": {
+    "implementation": [
+      "php/packages/leaderboard/src/Utilities/Leaderboard.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DataWorkflowUtilitiesTest.php",
+        "case": "test_leaderboard"
+      }
+    ]
+  },
+  "@molecule/api-link-preview": {
+    "implementation": [
+      "php/packages/link-preview/src/Utilities/LinkPreview.php",
+      "php/packages/link-preview/src/Utilities/LinkPreviewError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/NetworkMailUtilitiesTest.php",
+        "case": "test_link_preview"
       }
     ]
   },
@@ -4091,6 +4273,31 @@
       }
     ]
   },
+  "@molecule/api-oembed": {
+    "implementation": [
+      "php/packages/oembed/src/Utilities/OEmbed.php",
+      "php/packages/oembed/src/Utilities/OEmbedError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/NetworkMailUtilitiesTest.php",
+        "case": "test_oembed"
+      }
+    ]
+  },
+  "@molecule/api-openapi": {
+    "implementation": [
+      "php/packages/openapi/src/Utilities/OpenApi.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DataWorkflowUtilitiesTest.php",
+        "case": "test_openapi"
+      }
+    ]
+  },
   "@molecule/api-paracrine": {
     "implementation": [
       "php/packages/paracrine/src/Core/Paracrine.php"
@@ -4484,6 +4691,19 @@
       }
     ]
   },
+  "@molecule/api-proxy-agent": {
+    "implementation": [
+      "php/packages/proxy-agent/src/Utilities/ProxyAgent.php",
+      "php/packages/proxy-agent/src/Utilities/ProxyAgentConfig.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/NetworkMailUtilitiesTest.php",
+        "case": "test_proxy_agent"
+      }
+    ]
+  },
   "@molecule/api-push-capture": {
     "implementation": [
       "php/packages/push-capture/src/Providers/PushCapture.php"
@@ -4543,6 +4763,19 @@
         "mode": "contract",
         "path": "php/tests/WebPushTest.php",
         "case": "test_web_push"
+      }
+    ]
+  },
+  "@molecule/api-qr-code": {
+    "implementation": [
+      "php/packages/qr-code/src/Utilities/QrCode.php",
+      "php/packages/qr-code/src/Utilities/QrEncoder.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MediaRenderUtilitiesTest.php",
+        "case": "test_qr_code"
       }
     ]
   },
@@ -4695,6 +4928,23 @@
       }
     ]
   },
+  "@molecule/api-realtime-rooms": {
+    "implementation": [
+      "php/packages/realtime-rooms/src/Utilities/InvalidJoinCodeError.php",
+      "php/packages/realtime-rooms/src/Utilities/RealtimeRooms.php",
+      "php/packages/realtime-rooms/src/Utilities/RoomCapacityExceededError.php",
+      "php/packages/realtime-rooms/src/Utilities/RoomError.php",
+      "php/packages/realtime-rooms/src/Utilities/RoomNotFoundError.php",
+      "php/packages/realtime-rooms/src/Utilities/UnauthorizedRoomActionError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DataWorkflowUtilitiesTest.php",
+        "case": "test_realtime_rooms"
+      }
+    ]
+  },
   "@molecule/api-realtime-socketio": {
     "implementation": [
       "php/packages/realtime-socketio/src/Realtime/SocketIoProvider.php"
@@ -4791,6 +5041,18 @@
       }
     ]
   },
+  "@molecule/api-reputation": {
+    "implementation": [
+      "php/packages/reputation/src/Resources/ReputationResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6AContentTest.php",
+        "case": "test_reputation"
+      }
+    ]
+  },
   "@molecule/api-resource": {
     "implementation": [
       "php/packages/resource/src/Core/ResourceManager.php",
@@ -4804,6 +5066,18 @@
       }
     ]
   },
+  "@molecule/api-resource-activity-feed": {
+    "implementation": [
+      "php/packages/resource-activity-feed/src/Resources/ActivityFeedResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6AContentTest.php",
+        "case": "test_resource_activity_feed"
+      }
+    ]
+  },
   "@molecule/api-resource-address": {
     "implementation": [
       "php/packages/resource-address/src/Addresses.php"
@@ -4813,6 +5087,18 @@
         "mode": "contract",
         "path": "php/tests/UsersTest.php",
         "case": "test_address_routes"
+      }
+    ]
+  },
+  "@molecule/api-resource-ai-conversation": {
+    "implementation": [
+      "php/packages/resource-ai-conversation/src/Resources/AiConversationResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6AContentTest.php",
+        "case": "test_resource_ai_conversation"
       }
     ]
   },
@@ -4840,6 +5126,42 @@
       }
     ]
   },
+  "@molecule/api-resource-api-key": {
+    "implementation": [
+      "php/packages/resource-api-key/src/Resources/ApiKeyResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6AOpsHealthTest.php",
+        "case": "test_resource_api_key"
+      }
+    ]
+  },
+  "@molecule/api-resource-article": {
+    "implementation": [
+      "php/packages/resource-article/src/Resources/ArticleResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6AContentTest.php",
+        "case": "test_resource_article"
+      }
+    ]
+  },
+  "@molecule/api-resource-booking": {
+    "implementation": [
+      "php/packages/resource-booking/src/Resources/BookingResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6ACommerceTest.php",
+        "case": "test_resource_booking"
+      }
+    ]
+  },
   "@molecule/api-resource-bookmark": {
     "implementation": [
       "php/packages/resource-bookmark/src/Bookmarks.php"
@@ -4849,6 +5171,18 @@
         "mode": "contract",
         "path": "php/tests/UsersTest.php",
         "case": "test_bookmarks"
+      }
+    ]
+  },
+  "@molecule/api-resource-cart": {
+    "implementation": [
+      "php/packages/resource-cart/src/Resources/CartResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6ACommerceTest.php",
+        "case": "test_resource_cart"
       }
     ]
   },
@@ -4870,6 +5204,21 @@
       }
     ]
   },
+  "@molecule/api-resource-course": {
+    "implementation": [
+      "php/packages/resource-course/src/Resources/CourseNotFoundError.php",
+      "php/packages/resource-course/src/Resources/CourseResource.php",
+      "php/packages/resource-course/src/Resources/NotCourseStaffError.php",
+      "php/packages/resource-course/src/Resources/NotEnrolledError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6AContentTest.php",
+        "case": "test_resource_course"
+      }
+    ]
+  },
   "@molecule/api-resource-device": {
     "implementation": [
       "php/packages/resource-device/src/DeviceService.php",
@@ -4881,6 +5230,30 @@
         "mode": "contract",
         "path": "php/tests/UsersTest.php",
         "case": "test_devices_and_ownership"
+      }
+    ]
+  },
+  "@molecule/api-resource-device-auth-token": {
+    "implementation": [
+      "php/packages/resource-device-auth-token/src/Resources/DeviceAuthTokenResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6AOpsHealthTest.php",
+        "case": "test_resource_device_auth_token"
+      }
+    ]
+  },
+  "@molecule/api-resource-event-type": {
+    "implementation": [
+      "php/packages/resource-event-type/src/Resources/EventTypeResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6AOpsHealthTest.php",
+        "case": "test_resource_event_type"
       }
     ]
   },
@@ -4896,6 +5269,18 @@
       }
     ]
   },
+  "@molecule/api-resource-firmware": {
+    "implementation": [
+      "php/packages/resource-firmware/src/Resources/FirmwareResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6AOpsHealthTest.php",
+        "case": "test_resource_firmware"
+      }
+    ]
+  },
   "@molecule/api-resource-follow": {
     "implementation": [
       "php/packages/resource-follow/src/Follows.php"
@@ -4908,6 +5293,102 @@
       }
     ]
   },
+  "@molecule/api-resource-forum-thread": {
+    "implementation": [
+      "php/packages/resource-forum-thread/src/Resources/ForumThreadResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6AContentTest.php",
+        "case": "test_resource_forum_thread"
+      }
+    ]
+  },
+  "@molecule/api-resource-grade": {
+    "implementation": [
+      "php/packages/resource-grade/src/Resources/GradeResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6ACommerceTest.php",
+        "case": "test_resource_grade"
+      }
+    ]
+  },
+  "@molecule/api-resource-inventory": {
+    "implementation": [
+      "php/packages/resource-inventory/src/Resources/InventoryResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6ACommerceTest.php",
+        "case": "test_resource_inventory"
+      }
+    ]
+  },
+  "@molecule/api-resource-invoice": {
+    "implementation": [
+      "php/packages/resource-invoice/src/Resources/InvoiceResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6ACommerceTest.php",
+        "case": "test_resource_invoice"
+      }
+    ]
+  },
+  "@molecule/api-resource-journal-entry": {
+    "implementation": [
+      "php/packages/resource-journal-entry/src/Resources/JournalEntryResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6ACommerceTest.php",
+        "case": "test_resource_journal_entry"
+      }
+    ]
+  },
+  "@molecule/api-resource-medication": {
+    "implementation": [
+      "php/packages/resource-medication/src/Resources/MedicationResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6AOpsHealthTest.php",
+        "case": "test_resource_medication"
+      }
+    ]
+  },
+  "@molecule/api-resource-meeting": {
+    "implementation": [
+      "php/packages/resource-meeting/src/Resources/MeetingResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6AOpsHealthTest.php",
+        "case": "test_resource_meeting"
+      }
+    ]
+  },
+  "@molecule/api-resource-message": {
+    "implementation": [
+      "php/packages/resource-message/src/Resources/MessageResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BCollabTest.php",
+        "case": "test_resource_message"
+      }
+    ]
+  },
   "@molecule/api-resource-notification": {
     "implementation": [
       "php/packages/resource-notification/src/Notifications.php"
@@ -4917,6 +5398,45 @@
         "mode": "contract",
         "path": "php/tests/UsersTest.php",
         "case": "test_notification_http"
+      }
+    ]
+  },
+  "@molecule/api-resource-order": {
+    "implementation": [
+      "php/packages/resource-order/src/Resources/OrderResource.php",
+      "php/packages/resource-order/src/Resources/OrderUnknownProductException.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BCommerceTest.php",
+        "case": "test_resource_order"
+      }
+    ]
+  },
+  "@molecule/api-resource-payment": {
+    "implementation": [
+      "php/packages/resource-payment/src/Resources/PaymentRecordConflictError.php",
+      "php/packages/resource-payment/src/Resources/PaymentResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BCommerceTest.php",
+        "case": "test_resource_payment"
+      }
+    ]
+  },
+  "@molecule/api-resource-payment-method": {
+    "implementation": [
+      "php/packages/resource-payment-method/src/Resources/PaymentMethodError.php",
+      "php/packages/resource-payment-method/src/Resources/PaymentMethodResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BCommerceTest.php",
+        "case": "test_resource_payment_method"
       }
     ]
   },
@@ -4968,6 +5488,90 @@
       }
     ]
   },
+  "@molecule/api-resource-readings": {
+    "implementation": [
+      "php/packages/resource-readings/src/Resources/ReadingsResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BPlatformTest.php",
+        "case": "test_resource_readings"
+      }
+    ]
+  },
+  "@molecule/api-resource-review": {
+    "implementation": [
+      "php/packages/resource-review/src/Resources/ReviewResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BCommerceTest.php",
+        "case": "test_resource_review"
+      }
+    ]
+  },
+  "@molecule/api-resource-room-type": {
+    "implementation": [
+      "php/packages/resource-room-type/src/Resources/RoomTypeResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BCommerceTest.php",
+        "case": "test_resource_room_type"
+      }
+    ]
+  },
+  "@molecule/api-resource-share": {
+    "implementation": [
+      "php/packages/resource-share/src/Resources/ShareResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BCollabTest.php",
+        "case": "test_resource_share"
+      }
+    ]
+  },
+  "@molecule/api-resource-status-page": {
+    "implementation": [
+      "php/packages/resource-status-page/src/Resources/StatusPageResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BPlatformTest.php",
+        "case": "test_resource_status_page"
+      }
+    ]
+  },
+  "@molecule/api-resource-subscriber": {
+    "implementation": [
+      "php/packages/resource-subscriber/src/Resources/SubscriberResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BCommerceTest.php",
+        "case": "test_resource_subscriber"
+      }
+    ]
+  },
+  "@molecule/api-resource-tag": {
+    "implementation": [
+      "php/packages/resource-tag/src/Resources/TagResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BPlatformTest.php",
+        "case": "test_resource_tag"
+      }
+    ]
+  },
   "@molecule/api-resource-task": {
     "implementation": [
       "php/packages/resource-task/src/TaskInput.php",
@@ -4978,6 +5582,30 @@
         "mode": "contract",
         "path": "php/tests/UsersTest.php",
         "case": "test_tasks"
+      }
+    ]
+  },
+  "@molecule/api-resource-template": {
+    "implementation": [
+      "php/packages/resource-template/src/Resources/TemplateResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BPlatformTest.php",
+        "case": "test_resource_template"
+      }
+    ]
+  },
+  "@molecule/api-resource-thread": {
+    "implementation": [
+      "php/packages/resource-thread/src/Resources/ThreadResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BCollabTest.php",
+        "case": "test_resource_thread"
       }
     ]
   },
@@ -5020,6 +5648,45 @@
         "mode": "contract",
         "path": "php/tests/UsersTest.php",
         "case": "test_user_provisioning_and_public_profiles"
+      }
+    ]
+  },
+  "@molecule/api-resource-version-history": {
+    "implementation": [
+      "php/packages/resource-version-history/src/Resources/VersionHistoryResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BCollabTest.php",
+        "case": "test_resource_version_history"
+      }
+    ]
+  },
+  "@molecule/api-resource-wiki-page": {
+    "implementation": [
+      "php/packages/resource-wiki-page/src/Resources/InvalidWikiParentError.php",
+      "php/packages/resource-wiki-page/src/Resources/WikiPageResource.php",
+      "php/packages/resource-wiki-page/src/Resources/WikiSlugConflictError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BCollabTest.php",
+        "case": "test_resource_wiki_page"
+      }
+    ]
+  },
+  "@molecule/api-resource-workspace": {
+    "implementation": [
+      "php/packages/resource-workspace/src/Resources/WorkspaceError.php",
+      "php/packages/resource-workspace/src/Resources/WorkspaceResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BCollabTest.php",
+        "case": "test_resource_workspace"
       }
     ]
   },
@@ -5407,6 +6074,22 @@
       }
     ]
   },
+  "@molecule/api-smtp": {
+    "implementation": [
+      "php/packages/smtp/src/Utilities/SmtpClient.php",
+      "php/packages/smtp/src/Utilities/SmtpError.php",
+      "php/packages/smtp/src/Utilities/SmtpTransport.php",
+      "php/packages/smtp/src/Utilities/SmtpTransportException.php",
+      "php/packages/smtp/src/Utilities/SocketSmtpTransport.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/NetworkMailUtilitiesTest.php",
+        "case": "test_smtp"
+      }
+    ]
+  },
   "@molecule/api-spaced-repetition": {
     "implementation": [
       "php/packages/spaced-repetition/src/Utilities/SpacedRepetition.php"
@@ -5464,6 +6147,18 @@
         "mode": "contract",
         "path": "php/tests/RuntimeUtilityTest.php",
         "case": "test_staging"
+      }
+    ]
+  },
+  "@molecule/api-streak": {
+    "implementation": [
+      "php/packages/streak/src/Resources/StreakResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BPlatformTest.php",
+        "case": "test_streak"
       }
     ]
   },
@@ -5546,6 +6241,18 @@
         "mode": "contract",
         "path": "php/tests/OverlapTest.php",
         "case": "test_overlap"
+      }
+    ]
+  },
+  "@molecule/api-trash": {
+    "implementation": [
+      "php/packages/trash/src/Resources/TrashResource.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceWave6BPlatformTest.php",
+        "case": "test_trash"
       }
     ]
   },
@@ -5766,6 +6473,19 @@
       }
     ]
   },
+  "@molecule/api-video-render": {
+    "implementation": [
+      "php/packages/video-render/src/Utilities/VideoJobStore.php",
+      "php/packages/video-render/src/Utilities/VideoRender.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MediaRenderUtilitiesTest.php",
+        "case": "test_video_render"
+      }
+    ]
+  },
   "@molecule/api-video-rooms": {
     "implementation": [
       "php/packages/video-rooms/src/Core/VideoRooms.php",
@@ -5800,6 +6520,18 @@
         "mode": "contract",
         "path": "php/tests/VideoWearableHealthEsignTest.php",
         "case": "test_video_rooms_livekit"
+      }
+    ]
+  },
+  "@molecule/api-wallet-pass": {
+    "implementation": [
+      "php/packages/wallet-pass/src/Utilities/WalletPass.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MediaRenderUtilitiesTest.php",
+        "case": "test_wallet_pass"
       }
     ]
   },

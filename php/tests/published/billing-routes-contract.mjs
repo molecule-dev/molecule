@@ -115,7 +115,11 @@ bond('plans', {
 const users = {
   user_free: { id: 'user_free', planKey: '' },
   user_pro: { id: 'user_pro', planKey: 'pro_monthly', planExpiresAt: '2099-01-01T00:00:00.000Z' },
-  user_expired: { id: 'user_expired', planKey: 'pro_monthly', planExpiresAt: '2020-01-01T00:00:00.000Z' },
+  user_expired: {
+    id: 'user_expired',
+    planKey: 'pro_monthly',
+    planExpiresAt: '2020-01-01T00:00:00.000Z',
+  },
   user_legacy: { id: 'user_legacy', planKey: 'legacy_plus' },
 }
 bond('datastore', {
@@ -134,7 +138,8 @@ let cancelMode = 'ok'
 const provider = {
   providerName: 'stripe',
   async updateSubscription({ newProductId }) {
-    if (checkoutMode === 'url') return { updated: false, checkoutUrl: `https://checkout.test/${newProductId}` }
+    if (checkoutMode === 'url')
+      return { updated: false, checkoutUrl: `https://checkout.test/${newProductId}` }
     if (checkoutMode === 'updated') return { updated: true, subscription: { autoRenews: true } }
     if (checkoutMode === 'config') throw configErr
     return { updated: false }
@@ -182,10 +187,18 @@ out.routes.cancelFalse = await hit(router, 'POST', '/cancel', {})
 cancelMode = 'config'
 out.routes.cancelConfigErr = await hit(router, 'POST', '/cancel', {})
 
-out.routes.portalSafePath = await hit(router, 'POST', '/portal', { returnPath: '/settings/billing' })
-out.routes.portalProtocolRel = await hit(router, 'POST', '/portal', { returnPath: '//evil.com/phish' })
-out.routes.portalEvilUrl = await hit(router, 'POST', '/portal', { returnUrl: 'https://evil.com/phish' })
-out.routes.portalSameOriginUrl = await hit(router, 'POST', '/portal', { returnUrl: 'https://app.example.com/account' })
+out.routes.portalSafePath = await hit(router, 'POST', '/portal', {
+  returnPath: '/settings/billing',
+})
+out.routes.portalProtocolRel = await hit(router, 'POST', '/portal', {
+  returnPath: '//evil.com/phish',
+})
+out.routes.portalEvilUrl = await hit(router, 'POST', '/portal', {
+  returnUrl: 'https://evil.com/phish',
+})
+out.routes.portalSameOriginUrl = await hit(router, 'POST', '/portal', {
+  returnUrl: 'https://app.example.com/account',
+})
 out.portalReturnUrls = portalReturnUrls
 
 // 3. Receipt-only provider (no updateSubscription, no createPortalSession)

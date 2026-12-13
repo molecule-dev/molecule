@@ -19,7 +19,9 @@ import * as stripe from '@molecule/api-payments-stripe'
 import Stripe from 'stripe'
 
 const require = createRequire(import.meta.url)
-const { Gaxios } = createRequire(require.resolve('@googleapis/androidpublisher'))('googleapis-common')
+const { Gaxios } = createRequire(require.resolve('@googleapis/androidpublisher'))(
+  'googleapis-common',
+)
 
 const silentLogger = {
   trace: () => {},
@@ -297,16 +299,30 @@ async function runKycStripeIdentity() {
       body: canceledPayload,
     },
     rotatedSig: {
-      headers: { 'stripe-signature': `t=${nowSec},v1=deadbeef,v1=${createHmac('sha256', webhookSecret).update(`${nowSec}.${verifiedPayload}`).digest('hex')}` },
+      headers: {
+        'stripe-signature': `t=${nowSec},v1=deadbeef,v1=${createHmac('sha256', webhookSecret).update(`${nowSec}.${verifiedPayload}`).digest('hex')}`,
+      },
       body: verifiedPayload,
     },
     missingSig: { headers: {}, body: verifiedPayload },
     malformedSig: { headers: { 'stripe-signature': 'not-valid' }, body: verifiedPayload },
-    expiredSig: { headers: { 'stripe-signature': sign(verifiedPayload, nowSec - 400) }, body: verifiedPayload },
-    wrongSig: { headers: { 'stripe-signature': sign(verifiedPayload, nowSec, 'whsec_wrong') }, body: verifiedPayload },
+    expiredSig: {
+      headers: { 'stripe-signature': sign(verifiedPayload, nowSec - 400) },
+      body: verifiedPayload,
+    },
+    wrongSig: {
+      headers: { 'stripe-signature': sign(verifiedPayload, nowSec, 'whsec_wrong') },
+      body: verifiedPayload,
+    },
     invalidJson: { headers: { 'stripe-signature': sign('{bad') }, body: '{bad' },
-    unsupportedType: { headers: { 'stripe-signature': sign(unsupportedPayload) }, body: unsupportedPayload },
-    missingSessionId: { headers: { 'stripe-signature': sign(missingIdPayload) }, body: missingIdPayload },
+    unsupportedType: {
+      headers: { 'stripe-signature': sign(unsupportedPayload) },
+      body: unsupportedPayload,
+    },
+    missingSessionId: {
+      headers: { 'stripe-signature': sign(missingIdPayload) },
+      body: missingIdPayload,
+    },
   }
 
   const webhookResults = {}
@@ -316,7 +332,13 @@ async function runKycStripeIdentity() {
 
   // Also test direct verifyStripeSignature
   const directSigOk = await runCase(() => {
-    verifyIdentitySignature(verifiedPayload, sign(verifiedPayload, nowSec), webhookSecret, 300, nowSec * 1000)
+    verifyIdentitySignature(
+      verifiedPayload,
+      sign(verifiedPayload, nowSec),
+      webhookSecret,
+      300,
+      nowSec * 1000,
+    )
     return true
   })
 
@@ -468,7 +490,9 @@ async function runPaymentsRevenueCat() {
   cases.missingKey = await runCase(() => revenuecat.paymentProvider.verifyReceipt('u1', 'pro'))
 
   process.env.REVENUECAT_SECRET_API_KEY = apiKey
-  cases.verifyEntitlement = await runCase(() => revenuecat.paymentProvider.verifyReceipt('u1', 'pro'))
+  cases.verifyEntitlement = await runCase(() =>
+    revenuecat.paymentProvider.verifyReceipt('u1', 'pro'),
+  )
   cases.verifyProductGrace = await runCase(() =>
     revenuecat.paymentProvider.verifyReceipt('u2', 'com.app.plus.annual'),
   )
@@ -488,10 +512,19 @@ async function runPaymentsRevenueCat() {
 
   // Normalization cases
   const normInputs = {
-    active: { expires_date: futureIso, purchase_date: purchaseIso, store_transaction_id: 99, period_type: 'normal' },
+    active: {
+      expires_date: futureIso,
+      purchase_date: purchaseIso,
+      store_transaction_id: 99,
+      period_type: 'normal',
+    },
     trial: { expires_date: futureIso, purchase_date: purchaseIso, period_type: 'trial' },
     intro: { expires_date: futureIso, purchase_date: purchaseIso, period_type: 'intro' },
-    pastDue: { expires_date: futureIso, purchase_date: purchaseIso, billing_issues_detected_at: purchaseIso },
+    pastDue: {
+      expires_date: futureIso,
+      purchase_date: purchaseIso,
+      billing_issues_detected_at: purchaseIso,
+    },
     paused: { expires_date: futureIso, purchase_date: purchaseIso, auto_resume_date: futureIso },
     expired: { expires_date: pastIso, purchase_date: purchaseIso },
     refunded: { expires_date: futureIso, purchase_date: purchaseIso, refunded_at: purchaseIso },
@@ -619,8 +652,14 @@ async function runPaymentsRevenueCat() {
     transfer: { rawBody: events.transfer, headers: dualHeaders(events.transfer) },
     testEvent: { rawBody: events.testEvent, headers: dualHeaders(events.testEvent) },
     sandboxBlocked: { rawBody: events.sandbox, headers: dualHeaders(events.sandbox) },
-    badAuth: { rawBody: events.initial, headers: dualHeaders(events.initial, nowSec, 'Bearer wrong') },
-    badHmac: { rawBody: events.initial, headers: dualHeaders(events.initial, nowSec, webhookAuth, 'wrong_sec') },
+    badAuth: {
+      rawBody: events.initial,
+      headers: dualHeaders(events.initial, nowSec, 'Bearer wrong'),
+    },
+    badHmac: {
+      rawBody: events.initial,
+      headers: dualHeaders(events.initial, nowSec, webhookAuth, 'wrong_sec'),
+    },
     expiredHmac: { rawBody: events.initial, headers: dualHeaders(events.initial, nowSec - 400) },
     missingHmac: { rawBody: events.initial, headers: { Authorization: webhookAuth } },
   }
@@ -688,13 +727,23 @@ async function runPaymentsPayPal() {
     // 4. verifySubscription APPROVED (rejected) -> getSubscription + getPlan
     {
       status: 200,
-      body: { id: 'I-SUB2', status: 'APPROVED', plan_id: 'P-1', billing_info: { next_billing_time: futureIso } },
+      body: {
+        id: 'I-SUB2',
+        status: 'APPROVED',
+        plan_id: 'P-1',
+        billing_info: { next_billing_time: futureIso },
+      },
     },
     { status: 200, body: { id: 'P-1', product_id: 'PROD-1' } },
     // 5. verifySubscription expired next_billing_time -> getSubscription + getPlan
     {
       status: 200,
-      body: { id: 'I-SUB3', status: 'ACTIVE', plan_id: 'P-1', billing_info: { next_billing_time: pastIso } },
+      body: {
+        id: 'I-SUB3',
+        status: 'ACTIVE',
+        plan_id: 'P-1',
+        billing_info: { next_billing_time: pastIso },
+      },
     },
     { status: 200, body: { id: 'P-1', product_id: 'PROD-1' } },
     // 6. verifySubscription one-time APPROVED order -> getOrder + captureOrder
@@ -796,19 +845,28 @@ async function runPaymentsPayPal() {
 
   cases.missingClientId = await runCase(() => paypal.paymentProvider.verifySubscription('I-SUB1'))
   process.env.PAYPAL_CLIENT_ID = clientId
-  cases.missingClientSecret = await runCase(() => paypal.paymentProvider.verifySubscription('I-SUB1'))
+  cases.missingClientSecret = await runCase(() =>
+    paypal.paymentProvider.verifySubscription('I-SUB1'),
+  )
   process.env.PAYPAL_CLIENT_SECRET = clientSecret
 
   cases.createProduct = await runCase(() =>
     paypal.createProduct({ name: 'Pro App', description: 'Great app', type: 'SERVICE' }),
   )
   cases.createPlan = await runCase(() =>
-    paypal.createPlan({ productId: 'PROD-1', name: 'Pro Monthly', interval: 'MONTH', price: '12.00' }),
+    paypal.createPlan({
+      productId: 'PROD-1',
+      name: 'Pro Monthly',
+      interval: 'MONTH',
+      price: '12.00',
+    }),
   )
   cases.verifyActiveSub = await runCase(() => paypal.paymentProvider.verifySubscription('I-SUB1'))
   cases.verifyApprovedSub = await runCase(() => paypal.paymentProvider.verifySubscription('I-SUB2'))
   cases.verifyExpiredSub = await runCase(() => paypal.paymentProvider.verifySubscription('I-SUB3'))
-  cases.verifyApprovedOrder = await runCase(() => paypal.paymentProvider.verifySubscription('ORD-1'))
+  cases.verifyApprovedOrder = await runCase(() =>
+    paypal.paymentProvider.verifySubscription('ORD-1'),
+  )
   cases.verifyCreatedOrder = await runCase(() => paypal.paymentProvider.verifySubscription('ORD-2'))
   cases.createOrder = await runCase(() =>
     paypal.createOrder({
@@ -858,16 +916,28 @@ async function runPaymentsPayPal() {
   )
   process.env.PAYPAL_WEBHOOK_ID = webhookId
   cases.webhookActivated = await runCase(() =>
-    paypal.paymentProvider.handleWebhookEvent({ rawBody: JSON.stringify(whActivated), headers: ppHeaders }),
+    paypal.paymentProvider.handleWebhookEvent({
+      rawBody: JSON.stringify(whActivated),
+      headers: ppHeaders,
+    }),
   )
   cases.webhookSale = await runCase(() =>
-    paypal.paymentProvider.handleWebhookEvent({ rawBody: JSON.stringify(whSale), headers: ppHeaders }),
+    paypal.paymentProvider.handleWebhookEvent({
+      rawBody: JSON.stringify(whSale),
+      headers: ppHeaders,
+    }),
   )
   cases.webhookFailure = await runCase(() =>
-    paypal.paymentProvider.handleWebhookEvent({ rawBody: JSON.stringify(whActivated), headers: ppHeaders }),
+    paypal.paymentProvider.handleWebhookEvent({
+      rawBody: JSON.stringify(whActivated),
+      headers: ppHeaders,
+    }),
   )
   cases.webhookMissingHeaders = await runCase(() =>
-    paypal.paymentProvider.handleWebhookEvent({ rawBody: JSON.stringify(whActivated), headers: {} }),
+    paypal.paymentProvider.handleWebhookEvent({
+      rawBody: JSON.stringify(whActivated),
+      headers: {},
+    }),
   )
 
   // updateSubscription & cancelSubscription with paymentRecords bond
@@ -876,7 +946,11 @@ async function runPaymentsPayPal() {
     findByUserId: async () => storedRecord,
   })
   cases.updateNew = await runCase(() =>
-    paypal.paymentProvider.updateSubscription({ userId: 'u_new', newProductId: 'P-2', quantity: 3 }),
+    paypal.paymentProvider.updateSubscription({
+      userId: 'u_new',
+      newProductId: 'P-2',
+      quantity: 3,
+    }),
   )
   storedRecord = { data: { subscriptionId: 'I-SUB1' } }
   cases.updateReviseApprove = await runCase(() =>
@@ -942,7 +1016,10 @@ async function runPaymentsGoogle() {
   const pushWithToken = (apiFixture) => {
     // Node's getPublisher creates a fresh JWT client on each call, so each call requests an OAuth token.
     // We record only non-token API fixtures separately too, while PHP caches tokens.
-    queue.push({ status: 200, body: { access_token: 'g_tok', expires_in: 3600, token_type: 'Bearer' } })
+    queue.push({
+      status: 200,
+      body: { access_token: 'g_tok', expires_in: 3600, token_type: 'Bearer' },
+    })
     queue.push(apiFixture)
     fixtures.push(apiFixture)
   }
@@ -1177,7 +1254,9 @@ async function runPaymentsGoogle() {
         sku: 'coins_500',
       },
     }),
-    malformed: { message: { data: Buffer.from('{"subscriptionNotification":"bad"}').toString('base64') } },
+    malformed: {
+      message: { data: Buffer.from('{"subscriptionNotification":"bad"}').toString('base64') },
+    },
   }
 
   const rtdnResults = {}
@@ -1253,18 +1332,90 @@ function buildAppleTestPki() {
       join(dir, 'int.cnf'),
       'basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign\n1.2.840.113635.100.6.2.1=ASN1:NULL\n',
     )
-    ossl('x509', '-req', '-in', 'int.csr', '-CA', 'root.pem', '-CAkey', 'root.key', '-CAcreateserial', '-days', '1825', '-sha256', '-extfile', 'int.cnf', '-out', 'int.pem')
+    ossl(
+      'x509',
+      '-req',
+      '-in',
+      'int.csr',
+      '-CA',
+      'root.pem',
+      '-CAkey',
+      'root.key',
+      '-CAcreateserial',
+      '-days',
+      '1825',
+      '-sha256',
+      '-extfile',
+      'int.cnf',
+      '-out',
+      'int.pem',
+    )
 
-    ossl('req', '-new', '-key', 'leaf.key', '-subj', '/CN=Test Leaf/O=Test/C=US', '-out', 'leaf.csr')
+    ossl(
+      'req',
+      '-new',
+      '-key',
+      'leaf.key',
+      '-subj',
+      '/CN=Test Leaf/O=Test/C=US',
+      '-out',
+      'leaf.csr',
+    )
     writeFileSync(
       join(dir, 'leaf.cnf'),
       'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\n1.2.840.113635.100.6.11.1=ASN1:NULL\n',
     )
-    ossl('x509', '-req', '-in', 'leaf.csr', '-CA', 'int.pem', '-CAkey', 'int.key', '-CAcreateserial', '-days', '365', '-sha256', '-extfile', 'leaf.cnf', '-out', 'leaf.pem')
+    ossl(
+      'x509',
+      '-req',
+      '-in',
+      'leaf.csr',
+      '-CA',
+      'int.pem',
+      '-CAkey',
+      'int.key',
+      '-CAcreateserial',
+      '-days',
+      '365',
+      '-sha256',
+      '-extfile',
+      'leaf.cnf',
+      '-out',
+      'leaf.pem',
+    )
 
-    ossl('req', '-new', '-key', 'badleaf.key', '-subj', '/CN=Bad Leaf/O=Test/C=US', '-out', 'badleaf.csr')
-    writeFileSync(join(dir, 'badleaf.cnf'), 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\n')
-    ossl('x509', '-req', '-in', 'badleaf.csr', '-CA', 'int.pem', '-CAkey', 'int.key', '-CAcreateserial', '-days', '365', '-sha256', '-extfile', 'badleaf.cnf', '-out', 'badleaf.pem')
+    ossl(
+      'req',
+      '-new',
+      '-key',
+      'badleaf.key',
+      '-subj',
+      '/CN=Bad Leaf/O=Test/C=US',
+      '-out',
+      'badleaf.csr',
+    )
+    writeFileSync(
+      join(dir, 'badleaf.cnf'),
+      'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\n',
+    )
+    ossl(
+      'x509',
+      '-req',
+      '-in',
+      'badleaf.csr',
+      '-CA',
+      'int.pem',
+      '-CAkey',
+      'int.key',
+      '-CAcreateserial',
+      '-days',
+      '365',
+      '-sha256',
+      '-extfile',
+      'badleaf.cnf',
+      '-out',
+      'badleaf.pem',
+    )
 
     const pemToDerB64 = (f) =>
       readFileSync(join(dir, f), 'utf8')
@@ -1279,7 +1430,10 @@ function buildAppleTestPki() {
     const leafB64 = pemToDerB64('leaf.pem')
     const badLeafB64 = pemToDerB64('badleaf.pem')
 
-    const signJws = (payload, { chain = [leafB64, intB64, rootB64], keyPem = leafKeyPem, alg = 'ES256' } = {}) => {
+    const signJws = (
+      payload,
+      { chain = [leafB64, intB64, rootB64], keyPem = leafKeyPem, alg = 'ES256' } = {},
+    ) => {
       const h = Buffer.from(JSON.stringify({ alg, x5c: chain })).toString('base64url')
       const p = Buffer.from(JSON.stringify(payload)).toString('base64url')
       const sig = cryptoSign('sha256', Buffer.from(`${h}.${p}`), {
@@ -1289,7 +1443,16 @@ function buildAppleTestPki() {
       return `${h}.${p}.${sig}`
     }
 
-    return { rootB64, untrustedRootB64, intB64, leafB64, badLeafB64, leafKeyPem, badLeafKeyPem, signJws }
+    return {
+      rootB64,
+      untrustedRootB64,
+      intB64,
+      leafB64,
+      badLeafB64,
+      leafKeyPem,
+      badLeafKeyPem,
+      signJws,
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -1429,16 +1592,28 @@ async function runPaymentsApple() {
   delete process.env.APPLE_SHARED_SECRET
   delete process.env.APPLE_ALLOW_SANDBOX_RECEIPTS
   process.env.APPLE_IAP_BUNDLE_ID = bundleId
-  cases.missingSecret = await runCase(() => apple.paymentProvider.verifyReceipt('rcpt', 'com.app.pro'))
+  cases.missingSecret = await runCase(() =>
+    apple.paymentProvider.verifyReceipt('rcpt', 'com.app.pro'),
+  )
 
   process.env.APPLE_SHARED_SECRET = sharedSecret
-  cases.verifyActive = await runCase(() => apple.paymentProvider.verifyReceipt('rcpt_1', 'com.app.pro'))
-  cases.verifyRefunded = await runCase(() => apple.paymentProvider.verifyReceipt('rcpt_2', 'com.app.pro'))
-  cases.verifySandboxBlocked = await runCase(() => apple.paymentProvider.verifyReceipt('rcpt_3', 'com.app.pro'))
+  cases.verifyActive = await runCase(() =>
+    apple.paymentProvider.verifyReceipt('rcpt_1', 'com.app.pro'),
+  )
+  cases.verifyRefunded = await runCase(() =>
+    apple.paymentProvider.verifyReceipt('rcpt_2', 'com.app.pro'),
+  )
+  cases.verifySandboxBlocked = await runCase(() =>
+    apple.paymentProvider.verifyReceipt('rcpt_3', 'com.app.pro'),
+  )
   process.env.APPLE_ALLOW_SANDBOX_RECEIPTS = 'true'
-  cases.verifySandboxAllowed = await runCase(() => apple.paymentProvider.verifyReceipt('rcpt_4', 'com.app.pro'))
+  cases.verifySandboxAllowed = await runCase(() =>
+    apple.paymentProvider.verifyReceipt('rcpt_4', 'com.app.pro'),
+  )
   delete process.env.APPLE_ALLOW_SANDBOX_RECEIPTS
-  cases.verifyWrongBundle = await runCase(() => apple.paymentProvider.verifyReceipt('rcpt_5', 'com.app.pro'))
+  cases.verifyWrongBundle = await runCase(() =>
+    apple.paymentProvider.verifyReceipt('rcpt_5', 'com.app.pro'),
+  )
   cases.v1Renew = await runCase(() =>
     apple.paymentProvider.parseNotification({
       notification_type: 'DID_RENEW',
@@ -1492,11 +1667,17 @@ async function runPaymentsApple() {
     data: { bundleId, environment: 'Sandbox', signedTransactionInfo: sandboxTx },
   })
   const badAlgV2 = pki.signJws(
-    { notificationType: 'DID_RENEW', data: { bundleId, environment: 'Production', signedTransactionInfo: validTx } },
+    {
+      notificationType: 'DID_RENEW',
+      data: { bundleId, environment: 'Production', signedTransactionInfo: validTx },
+    },
     { alg: 'HS256' },
   )
   const missingOidV2 = pki.signJws(
-    { notificationType: 'DID_RENEW', data: { bundleId, environment: 'Production', signedTransactionInfo: validTx } },
+    {
+      notificationType: 'DID_RENEW',
+      data: { bundleId, environment: 'Production', signedTransactionInfo: validTx },
+    },
     { chain: [pki.badLeafB64, pki.intB64, pki.rootB64], keyPem: pki.badLeafKeyPem },
   )
   const testV2 = pki.signJws({ notificationType: 'TEST' })
@@ -1615,7 +1796,13 @@ async function runPaymentsStripe() {
   mockStripe('POST', /^\/v1\/subscriptions\/sub_1$/, 200, {
     ...activeSubObj,
     items: {
-      data: [{ ...activeSubObj.items.data[0], quantity: 5, price: { id: 'price_team', product: 'prod_team' } }],
+      data: [
+        {
+          ...activeSubObj.items.data[0],
+          quantity: 5,
+          price: { id: 'price_team', product: 'prod_team' },
+        },
+      ],
     },
   })
 
@@ -1717,35 +1904,59 @@ async function runPaymentsStripe() {
   process.env.STRIPE_SECRET_KEY = secretKey
   stripe.getClient()._api.httpClient = Stripe.createFetchHttpClient(makeFakeFetch(queue, requests))
 
-  cases.verifyCheckoutSession = await runCase(() => stripe.paymentProvider.verifySubscription('cs_1'))
-  cases.verifyPastDue = await runCase(() => stripe.paymentProvider.verifySubscription('sub_past_due'))
-  cases.verifyExpired = await runCase(() => stripe.paymentProvider.verifySubscription('sub_expired'))
+  cases.verifyCheckoutSession = await runCase(() =>
+    stripe.paymentProvider.verifySubscription('cs_1'),
+  )
+  cases.verifyPastDue = await runCase(() =>
+    stripe.paymentProvider.verifySubscription('sub_past_due'),
+  )
+  cases.verifyExpired = await runCase(() =>
+    stripe.paymentProvider.verifySubscription('sub_expired'),
+  )
 
   let storedRecord = null
   bond('paymentRecords', { findByUserId: async () => storedRecord })
   cases.updateNew = await runCase(() =>
-    stripe.paymentProvider.updateSubscription({ userId: 'u_s1', newProductId: 'price_pro', quantity: 3 }),
+    stripe.paymentProvider.updateSubscription({
+      userId: 'u_s1',
+      newProductId: 'price_pro',
+      quantity: 3,
+    }),
   )
   storedRecord = { data: { subscriptionId: 'sub_1', customerId: 'cus_1' } }
   cases.updateExisting = await runCase(() =>
-    stripe.paymentProvider.updateSubscription({ userId: 'u_s1', newProductId: 'price_team', quantity: 5 }),
+    stripe.paymentProvider.updateSubscription({
+      userId: 'u_s1',
+      newProductId: 'price_team',
+      quantity: 5,
+    }),
   )
   storedRecord = { data: { subscriptionId: 'sub_pd', customerId: 'cus_1' } }
   cases.updatePastDueRefused = await runCase(() =>
     stripe.paymentProvider.updateSubscription({ userId: 'u_s1', newProductId: 'price_team' }),
   )
   storedRecord = { data: { subscriptionId: 'sub_1', customerId: 'cus_1' } }
-  cases.cancelExisting = await runCase(() => stripe.paymentProvider.cancelSubscription({ userId: 'u_s1' }))
+  cases.cancelExisting = await runCase(() =>
+    stripe.paymentProvider.cancelSubscription({ userId: 'u_s1' }),
+  )
   cases.portalSession = await runCase(() =>
-    stripe.paymentProvider.createPortalSession({ userId: 'u_s1', returnUrl: 'https://app.example/billing' }),
+    stripe.paymentProvider.createPortalSession({
+      userId: 'u_s1',
+      returnUrl: 'https://app.example/billing',
+    }),
   )
   unbond('paymentRecords')
 
   cases.setupIntent = await runCase(() =>
-    stripe.paymentProvider.createSetupIntent({ metadata: { userId: 'u_s1' }, idempotencyKey: 'seti_idem_1' }),
+    stripe.paymentProvider.createSetupIntent({
+      metadata: { userId: 'u_s1' },
+      idempotencyKey: 'seti_idem_1',
+    }),
   )
   cases.getPaymentMethod = await runCase(() => stripe.paymentProvider.getPaymentMethod('pm_1'))
-  cases.detachPaymentMethod = await runCase(() => stripe.paymentProvider.detachPaymentMethod('pm_1'))
+  cases.detachPaymentMethod = await runCase(() =>
+    stripe.paymentProvider.detachPaymentMethod('pm_1'),
+  )
   cases.reportUsageOverage = await runCase(() =>
     stripe.reportUsageOverage({
       customerId: 'cus_1',

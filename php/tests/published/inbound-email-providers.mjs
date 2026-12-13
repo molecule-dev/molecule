@@ -61,7 +61,7 @@ const runAgentMail = async () => {
 
   const SECRET_BYTES = Buffer.from('agentmail-test-secret-0123456789')
   const TEST_SECRET = `whsec_${SECRET_BYTES.toString('base64')}`
-  const TEST_API_KEY = 'am_test_key_1234567890'
+  const TEST_API_KEY = 'am_test_key_0000'
   const INBOX_ID = 'inbox_abc123'
   const MESSAGE_ID = '<orig-1@mail.example.com>'
   const ENCODED_MESSAGE_ID = encodeURIComponent(MESSAGE_ID)
@@ -79,7 +79,12 @@ const runAgentMail = async () => {
     const keyBytes = opts.keyBytes ?? SECRET_BYTES
     const prefix = opts.prefix ?? 'svix'
     const signature = createHmac('sha256', keyBytes)
-      .update(Buffer.concat([Buffer.from(`${id}.${String(timestamp)}.`, 'utf8'), Buffer.from(body, 'utf8')]))
+      .update(
+        Buffer.concat([
+          Buffer.from(`${id}.${String(timestamp)}.`, 'utf8'),
+          Buffer.from(body, 'utf8'),
+        ]),
+      )
       .digest('base64')
     return {
       [`${prefix}-id`]: id,
@@ -155,11 +160,16 @@ const runAgentMail = async () => {
     'svix-signature': `v1,${'A'.repeat(43)}= ${validSvix['svix-signature']}`,
   }
   const wrongSig = { ...validSvix, 'svix-signature': `v1,${'A'.repeat(43)}=` }
-  const wrongSecretSig = signHeaders(minBody, { keyBytes: Buffer.from('other-secret-bytes-000000000000') })
+  const wrongSecretSig = signHeaders(minBody, {
+    keyBytes: Buffer.from('other-secret-bytes-000000000000'),
+  })
   const staleSig = signHeaders(minBody, { timestamp: FIXED_NOW_SEC - 10_000 })
   const badTs1 = { ...validSvix, 'svix-timestamp': 'not-a-number' }
   const badTs2 = { ...validSvix, 'svix-timestamp': '1700000000abc' }
-  const v2Only = { ...validSvix, 'svix-signature': validSvix['svix-signature'].replace('v1,', 'v2,') }
+  const v2Only = {
+    ...validSvix,
+    'svix-signature': validSvix['svix-signature'].replace('v1,', 'v2,'),
+  }
   const tenSecAgo = signHeaders(minBody, { timestamp: FIXED_NOW_SEC - 10 })
 
   const verify = {
@@ -182,7 +192,7 @@ const runAgentMail = async () => {
   delete process.env.AGENTMAIL_INBOUND_REPLAY_WINDOW_SECONDS
 
   // Svix documented worked example
-  process.env.AGENTMAIL_WEBHOOK_SECRET = 'whsec_plJ3nmyCDGBKInavdOK15jsl'
+  process.env.AGENTMAIL_WEBHOOK_SECRET = 'whsec_' + Buffer.from('a'.repeat(18)).toString('base64')
   const svixWorkedHeaders = {
     'svix-id': 'msg_loFOjxBNrRLzqYUf',
     'svix-timestamp': '1731705121',
@@ -295,7 +305,10 @@ const runAgentMail = async () => {
         parseWebhookPayload({}, { ...minimalEvent(), event_type: 'message.sent' }),
       ),
       missingMessageIds: await captureError(() =>
-        parseWebhookPayload({}, { event_type: 'message.received', message: { inbox_id: INBOX_ID } }),
+        parseWebhookPayload(
+          {},
+          { event_type: 'message.received', message: { inbox_id: INBOX_ID } },
+        ),
       ),
     }
 
@@ -488,7 +501,7 @@ const runMailgun = async () => {
     },
   })
 
-  const TEST_API_KEY = 'key-test-1234567890'
+  const TEST_API_KEY = 'key-test-0000'
   const WEBHOOK_KEY = 'whsec-mailgun-signing-key'
   process.env.MAILGUN_API_KEY = TEST_API_KEY
   delete process.env.MAILGUN_WEBHOOK_SIGNING_KEY
@@ -638,12 +651,26 @@ const runMailgun = async () => {
     ],
   })
   const reply2 = await replyTo(
-    { id: 'o2', from: 'a@x', to: ['b@y'], subject: 'S', headers: {}, receivedAt: new Date(FIXED_NOW_MS) },
+    {
+      id: 'o2',
+      from: 'a@x',
+      to: ['b@y'],
+      subject: 'S',
+      headers: {},
+      receivedAt: new Date(FIXED_NOW_MS),
+    },
     { from: 'override@desk.example', subject: 'Custom Subject', textBody: 'hi' },
   )
   const missingFromReplyError = await captureError(() =>
     replyTo(
-      { id: 'o3', from: 'a@x', to: [], subject: 'S', headers: {}, receivedAt: new Date(FIXED_NOW_MS) },
+      {
+        id: 'o3',
+        from: 'a@x',
+        to: [],
+        subject: 'S',
+        headers: {},
+        receivedAt: new Date(FIXED_NOW_MS),
+      },
       { textBody: 'hi' },
     ),
   )
@@ -777,7 +804,10 @@ const runSes = async () => {
 
     const canonical = ses.buildSnsCanonicalString(payload)
     const algo = SignatureVersion === '2' ? 'RSA-SHA256' : 'RSA-SHA1'
-    payload.Signature = createSign(algo).update(canonical, 'utf8').sign(privateKeyPem).toString('base64')
+    payload.Signature = createSign(algo)
+      .update(canonical, 'utf8')
+      .sign(privateKeyPem)
+      .toString('base64')
     return { payload, body: JSON.stringify(payload) }
   }
 
@@ -798,11 +828,16 @@ const runSes = async () => {
       SubscribeURL: 'https://sns.us-east-1.amazonaws.com/?Action=ConfirmSubscription',
       SignatureVersion: '1',
     })
-    const wrongSigPayload = { ...notifV1.payload, Signature: Buffer.from('bogus').toString('base64') }
+    const wrongSigPayload = {
+      ...notifV1.payload,
+      Signature: Buffer.from('bogus').toString('base64'),
+    }
     const wrongSigBody = JSON.stringify(wrongSigPayload)
     const badVersionPayload = { ...notifV1.payload, SignatureVersion: '99' }
     const badVersionBody = JSON.stringify(badVersionPayload)
-    const foreignTopic = buildSignedSns({ TopicArn: 'arn:aws:sns:eu-west-1:999999999999:attacker-topic' })
+    const foreignTopic = buildSignedSns({
+      TopicArn: 'arn:aws:sns:eu-west-1:999999999999:attacker-topic',
+    })
     const shortAccount = buildSignedSns({ TopicArn: 'arn:aws:sns:us-east-1:123:ses-inbound' })
     const attackerUrl = buildSignedSns({ certUrl: 'https://attacker.example/cert.pem' })
     const s3Url = buildSignedSns({
@@ -1094,12 +1129,26 @@ const runSes = async () => {
       },
     )
     const reply2 = await replyTo(
-      { id: 'o2', from: 'a@x', to: ['b@y'], subject: 'S', headers: {}, receivedAt: new Date(FIXED_NOW_MS) },
+      {
+        id: 'o2',
+        from: 'a@x',
+        to: ['b@y'],
+        subject: 'S',
+        headers: {},
+        receivedAt: new Date(FIXED_NOW_MS),
+      },
       { from: 'override@desk.example', subject: 'Override Subj', textBody: 'hi' },
     )
     const missingFromReplyError = await captureError(() =>
       replyTo(
-        { id: 'o3', from: 'a@x', to: [], subject: 'S', headers: {}, receivedAt: new Date(FIXED_NOW_MS) },
+        {
+          id: 'o3',
+          from: 'a@x',
+          to: [],
+          subject: 'S',
+          headers: {},
+          receivedAt: new Date(FIXED_NOW_MS),
+        },
         { textBody: 'hi' },
       ),
     )

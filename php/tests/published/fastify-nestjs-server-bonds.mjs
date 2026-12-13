@@ -93,7 +93,10 @@ const WORKSPACE_MAP = {
 
 const hooks = registerHooks({
   resolve(specifier, context, next) {
-    if (specifier === COOKIE_V2_URL || (specifier === 'cookie' && context.parentURL?.startsWith(apiRoot.href))) {
+    if (
+      specifier === COOKIE_V2_URL ||
+      (specifier === 'cookie' && context.parentURL?.startsWith(apiRoot.href))
+    ) {
       return { url: COOKIE_V2_URL, shortCircuit: true }
     }
     if (specifier === NEST_COMMON_URL || specifier === '@nestjs/common') {
@@ -109,15 +112,21 @@ const hooks = registerHooks({
       if (/^\.\.?\/.*\.js$/.test(specifier)) {
         return next(specifier.slice(0, -3) + '.ts', context)
       }
-      if (!specifier.startsWith('.') && !specifier.startsWith('/') && !specifier.startsWith('node:')) {
+      if (
+        !specifier.startsWith('.') &&
+        !specifier.startsWith('/') &&
+        !specifier.startsWith('node:')
+      ) {
         return next(specifier, { ...context, parentURL: import.meta.url })
       }
     }
     return next(specifier, context)
   },
   load(url, context, next) {
-    if (url === COOKIE_V2_URL) return { format: 'module', source: COOKIE_V2_SOURCE, shortCircuit: true }
-    if (url === NEST_COMMON_URL) return { format: 'module', source: NEST_COMMON_SOURCE, shortCircuit: true }
+    if (url === COOKIE_V2_URL)
+      return { format: 'module', source: COOKIE_V2_SOURCE, shortCircuit: true }
+    if (url === NEST_COMMON_URL)
+      return { format: 'module', source: NEST_COMMON_SOURCE, shortCircuit: true }
     if (url === REFLECT_URL) return { format: 'module', source: 'export {}', shortCircuit: true }
     if (url.startsWith(apiRoot.href) && url.endsWith('.ts')) {
       const raw = readFileSync(fileURLToPath(url), 'utf8')
@@ -142,24 +151,46 @@ try {
   const { getTransport: getEmail } = await import('@molecule/api-emails')
   const { setProvider: setErrorTracker } = await import('@molecule/api-error-tracking')
   const { sign, verify } = await import('@molecule/api-jwt/session.js')
-  const { hasBodyParser, getJsonParserFactory, getUploadParserFactory } = await import(
-    '@molecule/api-middleware-body-parser'
-  )
-  const { hasCookieParser, getCookieParserFactory } = await import('@molecule/api-middleware-cookie-parser')
+  const { hasBodyParser, getJsonParserFactory, getUploadParserFactory } =
+    await import('@molecule/api-middleware-body-parser')
+  const { hasCookieParser, getCookieParserFactory } =
+    await import('@molecule/api-middleware-cookie-parser')
   const { hasCors, getCorsFactory } = await import('@molecule/api-middleware-cors')
   const { getProvider: getPassword } = await import('@molecule/api-password')
 
-  const bondsFastify = await import(new URL('infrastructure/bonds-default-fastify/src/setup.ts', apiRoot).href)
-  const bondsNest = await import(new URL('infrastructure/bonds-default-nestjs/src/setup.ts', apiRoot).href)
-  const fastifyError = await import(new URL('infrastructure/server-default-fastify/src/error.ts', apiRoot).href)
-  const fastifyLifecycle = await import(new URL('infrastructure/server-default-fastify/src/lifecycle.ts', apiRoot).href)
-  const fastifyResponse = await import(new URL('infrastructure/server-default-fastify/src/response.ts', apiRoot).href)
-  const fastifyRouter = await import(new URL('infrastructure/server-default-fastify/src/router.ts', apiRoot).href)
-  const nestError = await import(new URL('infrastructure/server-default-nestjs/src/error.ts', apiRoot).href)
-  const nestLifecycle = await import(new URL('infrastructure/server-default-nestjs/src/lifecycle.ts', apiRoot).href)
-  const nestResponse = await import(new URL('infrastructure/server-default-nestjs/src/response.ts', apiRoot).href)
-  const nestModule = await import(new URL('infrastructure/server-default-nestjs/src/module.ts', apiRoot).href)
-  const nestFilter = await import(new URL('infrastructure/server-default-nestjs/src/exception-filter.ts', apiRoot).href)
+  const bondsFastify = await import(
+    new URL('infrastructure/bonds-default-fastify/src/setup.ts', apiRoot).href
+  )
+  const bondsNest = await import(
+    new URL('infrastructure/bonds-default-nestjs/src/setup.ts', apiRoot).href
+  )
+  const fastifyError = await import(
+    new URL('infrastructure/server-default-fastify/src/error.ts', apiRoot).href
+  )
+  const fastifyLifecycle = await import(
+    new URL('infrastructure/server-default-fastify/src/lifecycle.ts', apiRoot).href
+  )
+  const fastifyResponse = await import(
+    new URL('infrastructure/server-default-fastify/src/response.ts', apiRoot).href
+  )
+  const fastifyRouter = await import(
+    new URL('infrastructure/server-default-fastify/src/router.ts', apiRoot).href
+  )
+  const nestError = await import(
+    new URL('infrastructure/server-default-nestjs/src/error.ts', apiRoot).href
+  )
+  const nestLifecycle = await import(
+    new URL('infrastructure/server-default-nestjs/src/lifecycle.ts', apiRoot).href
+  )
+  const nestResponse = await import(
+    new URL('infrastructure/server-default-nestjs/src/response.ts', apiRoot).href
+  )
+  const nestModule = await import(
+    new URL('infrastructure/server-default-nestjs/src/module.ts', apiRoot).href
+  )
+  const nestFilter = await import(
+    new URL('infrastructure/server-default-nestjs/src/exception-filter.ts', apiRoot).href
+  )
   const { HttpException } = await import('@nestjs/common')
 
   async function exerciseDefaultBonds(setupFn) {
@@ -176,13 +207,13 @@ try {
       errors.shortJwt = e.message
     }
     try {
-      setupFn({ pool: {}, env: { JWT_HMAC_SECRET: '0123456789abcdef0123456789abcdef' } })
+      setupFn({ pool: {}, env: { JWT_HMAC_SECRET: 'a'.repeat(32) } })
     } catch (e) {
       errors.unpairedDb = e.message
     }
     setupFn({
       env: {
-        JWT_HMAC_SECRET: '0123456789abcdef0123456789abcdef',
+        JWT_HMAC_SECRET: 'a'.repeat(32),
         SESSION_SECRET: 'session-secret-0123456789abcdef01',
         NODE_ENV: 'test',
         APP_ORIGIN: 'https://app.example.test',
@@ -240,7 +271,11 @@ try {
       afterMarkReady: afterMark.ready,
       failedReady: failedReady.ready,
       inFlight: [inFlight1, inFlight0],
-      drainingReady: { ready: drainingReady.ready, state: drainingReady.state, draining: drainingReady.draining },
+      drainingReady: {
+        ready: drainingReady.ready,
+        state: drainingReady.state,
+        draining: drainingReady.draining,
+      },
       drainingLive: drainingLive.live,
       drainCount: drainReports.length,
       shutdownState: shutdownReport.state,
@@ -256,7 +291,11 @@ try {
     setErrorTracker({
       init: () => {},
       captureException: (_err, ctx) => {
-        captured.push({ source: ctx?.tags?.source, method: ctx?.request?.method, url: ctx?.request?.url })
+        captured.push({
+          source: ctx?.tags?.source,
+          method: ctx?.request?.method,
+          url: ctx?.request?.url,
+        })
         return 'e1'
       },
       captureMessage: () => 'm1',
@@ -291,10 +330,13 @@ try {
     const sanitized = []
     for (const err of [
       'Unauthorized.',
-      Object.assign(new Error('Stripe key missing'), { statusCode: 503, errorKey: 'config.notConfigured' }),
+      Object.assign(new Error('Stripe key missing'), {
+        statusCode: 503,
+        errorKey: 'config.notConfigured',
+      }),
       new Error('Sensitive DB query failed'),
     ]) {
-      const req = { method: 'GET', path: '/api/test', secret: '0123456789abcdef0123456789abcdef' }
+      const req = { method: 'GET', path: '/api/test', secret: 'a'.repeat(32) }
       const res = new ResClass(req)
       res.setHeader('authorization', 'Bearer leak')
       res.cookie('session', 'leak', { httpOnly: true })
@@ -311,7 +353,7 @@ try {
     // Response validation check
     let badStatusMsg = null
     try {
-      new ResClass({ secret: '0123456789abcdef0123456789abcdef' }).status(199)
+      new ResClass({ secret: 'a'.repeat(32) }).status(199)
     } catch (e) {
       badStatusMsg = e.message
     }
@@ -375,11 +417,17 @@ try {
   bond('payments', 'stripe', { mode: 'live' })
   const bondService = new nestModule.MoleculeBondService()
   const rootMod = nestModule.MoleculeModule.forRoot({
-    bonds: ['greeting', { category: 'payments', name: 'stripe' }, { category: 'missing', optional: true }],
+    bonds: [
+      'greeting',
+      { category: 'payments', name: 'stripe' },
+      { category: 'missing', optional: true },
+    ],
   })
   const featMod = nestModule.MoleculeModule.forFeature(['greeting'])
   const providerByToken = Object.fromEntries(
-    rootMod.providers.filter((p) => p && typeof p === 'object' && 'useFactory' in p).map((p) => [p.provide, p.useFactory()]),
+    rootMod.providers
+      .filter((p) => p && typeof p === 'object' && 'useFactory' in p)
+      .map((p) => [p.provide, p.useFactory()]),
   )
   const serviceChecks = {
     isBonded: bondService.isBonded('greeting'),
@@ -390,7 +438,10 @@ try {
   const filter = new nestFilter.MoleculeExceptionFilter()
   for (const exc of [
     new HttpException('Bad input', 400),
-    new HttpException({ statusCode: 503, errorKey: 'config.notConfigured', message: 'Missing key' }, 503),
+    new HttpException(
+      { statusCode: 503, errorKey: 'config.notConfigured', message: 'Missing key' },
+      503,
+    ),
     new HttpException('Internal leak', 500),
   ]) {
     const req = {

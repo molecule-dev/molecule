@@ -152,7 +152,10 @@ const creds = { accessToken: 'access-1', refreshToken: 'refresh-1' }
 // =========================================================================
 const googleCases = {}
 {
-  const provider = createGoogleProvider({ clientId: 'g-client-id', clientSecret: 'g-client-secret' })
+  const provider = createGoogleProvider({
+    clientId: 'g-client-id',
+    clientSecret: 'g-client-secret',
+  })
   setProvider(provider)
 
   googleCases.listCalendars = await runWithMocks(
@@ -222,15 +225,13 @@ const googleCases = {}
       }),
   )
 
-  googleCases.listEventsDefaultsAndOverrides = await runWithMocks(
-    [{ body: { items: [] } }],
-    () =>
-      listEvents(creds, 'primary', {
-        timeMin: '2026-05-01T00:00:00Z',
-        timeMax: '2026-05-08T00:00:00Z',
-        singleEvents: false,
-        orderBy: 'updated',
-      }),
+  googleCases.listEventsDefaultsAndOverrides = await runWithMocks([{ body: { items: [] } }], () =>
+    listEvents(creds, 'primary', {
+      timeMin: '2026-05-01T00:00:00Z',
+      timeMax: '2026-05-08T00:00:00Z',
+      singleEvents: false,
+      orderBy: 'updated',
+    }),
   )
 
   googleCases.createEventTimed = await runWithMocks(
@@ -450,9 +451,8 @@ const googleCases = {}
     () => listCalendars({ ...creds, expiresAt: FIXED_NOW - 1 }),
   )
 
-  googleCases.networkError = await runWithMocks(
-    [{ networkError: 'socket hang up access-1' }],
-    () => listCalendars(creds),
+  googleCases.networkError = await runWithMocks([{ networkError: 'socket hang up access-1' }], () =>
+    listCalendars(creds),
   )
 
   const prevGId = process.env.OAUTH_GOOGLE_CLIENT_ID
@@ -462,9 +462,8 @@ const googleCases = {}
 
   const noCredsGoogle = createGoogleProvider()
   setProvider(noCredsGoogle)
-  googleCases.missingClientIdOn401 = await runWithMocks(
-    [{ status: 401, body: {} }],
-    () => listCalendars(creds),
+  googleCases.missingClientIdOn401 = await runWithMocks([{ status: 401, body: {} }], () =>
+    listCalendars(creds),
   )
 
   const onlyIdGoogle = createGoogleProvider({ clientId: 'only-id' })
@@ -498,7 +497,10 @@ const googleCases = {}
 // =========================================================================
 const microsoftCases = {}
 {
-  const provider = createMicrosoftProvider({ clientId: 'm-client-id', clientSecret: 'm-client-secret' })
+  const provider = createMicrosoftProvider({
+    clientId: 'm-client-id',
+    clientSecret: 'm-client-secret',
+  })
   setProvider(provider)
 
   microsoftCases.listCalendars = await runWithMocks(
@@ -595,14 +597,12 @@ const microsoftCases = {}
       }),
   )
 
-  microsoftCases.listEventsOrderUpdatedNoTop = await runWithMocks(
-    [{ body: { value: [] } }],
-    () =>
-      listEvents(creds, 'cal-1', {
-        timeMin: '2026-05-01T00:00:00Z',
-        timeMax: '2026-05-08T00:00:00Z',
-        orderBy: 'updated',
-      }),
+  microsoftCases.listEventsOrderUpdatedNoTop = await runWithMocks([{ body: { value: [] } }], () =>
+    listEvents(creds, 'cal-1', {
+      timeMin: '2026-05-01T00:00:00Z',
+      timeMax: '2026-05-08T00:00:00Z',
+      orderBy: 'updated',
+    }),
   )
 
   microsoftCases.createEventTimed = await runWithMocks(
@@ -754,15 +754,13 @@ const microsoftCases = {}
       }),
   )
 
-  microsoftCases.findFreeSlotsCustomTimeZone = await runWithMocks(
-    [{ body: { value: [] } }],
-    () =>
-      findFreeSlots(creds, ['a@example.com'], {
-        timeMin: 'a',
-        timeMax: 'b',
-        durationMinutes: 30,
-        timeZone: 'America/New_York',
-      }),
+  microsoftCases.findFreeSlotsCustomTimeZone = await runWithMocks([{ body: { value: [] } }], () =>
+    findFreeSlots(creds, ['a@example.com'], {
+      timeMin: 'a',
+      timeMax: 'b',
+      durationMinutes: 30,
+      timeZone: 'America/New_York',
+    }),
   )
 
   microsoftCases.reactiveRefresh401RotatedRefreshToken = await runWithMocks(
@@ -843,7 +841,10 @@ const microsoftCases = {}
   microsoftCases.deleteEventWith401Refresh = await runWithMocks(
     [
       { status: 401, body: { error: 'expired' } },
-      { status: 200, body: { access_token: 'access-del', refresh_token: 'refresh-del', expires_in: 1200 } },
+      {
+        status: 200,
+        body: { access_token: 'access-del', refresh_token: 'refresh-del', expires_in: 1200 },
+      },
       { status: 204, body: null },
     ],
     () => deleteEvent(creds, 'cal-1', 'evt-del'),
@@ -878,9 +879,8 @@ const microsoftCases = {}
 
   const noCredsMs = createMicrosoftProvider()
   setProvider(noCredsMs)
-  microsoftCases.missingClientIdOn401 = await runWithMocks(
-    [{ status: 401, body: {} }],
-    () => listCalendars(creds),
+  microsoftCases.missingClientIdOn401 = await runWithMocks([{ status: 401, body: {} }], () =>
+    listCalendars(creds),
   )
 
   const onlyIdMs = createMicrosoftProvider({ clientId: 'only-id' })

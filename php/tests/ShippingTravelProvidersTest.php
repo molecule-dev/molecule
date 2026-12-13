@@ -185,10 +185,10 @@ final class ShippingTravelProvidersTest extends TestCase
                     'location' => ['city' => 'Austin', 'state' => 'TX', 'country' => 'US'],
                 ]],
             ], JSON_THROW_ON_ERROR)),
-            new Response(403, [], 'Rejected shippo_test_abc123'),
+            new Response(403, [], 'Rejected shippo_test_aaaaaa'),
         ], $history);
 
-        $provider = new ShippoShipping(['apiKey' => 'shippo_test_abc123', 'apiUrl' => 'https://shippo.test'], $client);
+        $provider = new ShippoShipping(['apiKey' => 'shippo_test_aaaaaa', 'apiUrl' => 'https://shippo.test'], $client);
         $carriers = $provider->listSupportedCarriers();
         $quote = $provider->createShipment([
             'from' => ['street1' => '1 Main', 'city' => 'SF', 'postalCode' => '94105', 'country' => 'US'],
@@ -214,7 +214,7 @@ final class ShippingTravelProvidersTest extends TestCase
         self::assertSame($ref['label'], $label);
         self::assertSame($ref['tracking'], $tracking);
         self::assertSame($ref['apiError'], $apiError);
-        self::assertStringNotContainsString('shippo_test_abc123', $apiError);
+        self::assertStringNotContainsString('shippo_test_aaaaaa', $apiError);
 
         $calls = $this->extractCalls($history);
         self::assertCount(count($ref['calls']), $calls);

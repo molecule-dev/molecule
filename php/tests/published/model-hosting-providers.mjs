@@ -54,7 +54,12 @@ function mockFetch(routes) {
     if (!next) throw new Error(`Unexpected fetch: ${method} ${url}`)
     const status = next.status ?? 200
     const respHeaders = new Headers(next.headers ?? { 'content-type': 'application/json' })
-    const text = status === 204 ? null : typeof next.body === 'string' ? next.body : JSON.stringify(next.body ?? {})
+    const text =
+      status === 204
+        ? null
+        : typeof next.body === 'string'
+          ? next.body
+          : JSON.stringify(next.body ?? {})
     return new Response(text, { status, headers: respHeaders })
   }
   return calls
@@ -63,7 +68,12 @@ function mockFetch(routes) {
 if (kind === 'model-hosting-cloud-run') {
   const saJson = process.env.TEST_SA_JSON
   const key = parseServiceAccountKey(saJson)
-  const jwt = signServiceAccountJwt(key, { scope: 'https://www.googleapis.com/auth/cloud-platform' }, 'https://oauth.test/token', 1700000000)
+  const jwt = signServiceAccountJwt(
+    key,
+    { scope: 'https://www.googleapis.com/auth/cloud-platform' },
+    'https://oauth.test/token',
+    1700000000,
+  )
 
   const spec = {
     name: 'embed-v1',
@@ -90,7 +100,9 @@ if (kind === 'model-hosting-cloud-run') {
     labels: { 'managed-by': 'molecule-model-hosting' },
     terminalCondition: { state: 'CONDITION_SUCCEEDED' },
     template: {
-      containers: [{ resources: { limits: { cpu: '4', memory: '16384Mi', 'nvidia.com/gpu': '1' } } }],
+      containers: [
+        { resources: { limits: { cpu: '4', memory: '16384Mi', 'nvidia.com/gpu': '1' } } },
+      ],
       scaling: { minInstanceCount: 0, maxInstanceCount: 3 },
       nodeSelector: { accelerator: 'nvidia-l4' },
       maxInstanceRequestConcurrency: 8,
@@ -101,13 +113,31 @@ if (kind === 'model-hosting-cloud-run') {
     { body: { access_token: 'adm_tok_1', expires_in: 3600 } },
     { status: 404, body: {} },
     { body: { name: 'operations/op-1' } },
-    { body: { ...readySvc, reconciling: true, terminalCondition: { state: 'CONDITION_RECONCILING' } } },
+    {
+      body: {
+        ...readySvc,
+        reconciling: true,
+        terminalCondition: { state: 'CONDITION_RECONCILING' },
+      },
+    },
     { body: readySvc },
-    { body: { services: [readySvc, { name: 'projects/my-proj/locations/us-central1/services/unmanaged', labels: {} }] } },
+    {
+      body: {
+        services: [
+          readySvc,
+          { name: 'projects/my-proj/locations/us-central1/services/unmanaged', labels: {} },
+        ],
+      },
+    },
     { body: { services: [] } },
     { body: readySvc },
     { body: {} },
-    { body: { ...readySvc, template: { ...readySvc.template, scaling: { minInstanceCount: 1, maxInstanceCount: 5 } } } },
+    {
+      body: {
+        ...readySvc,
+        template: { ...readySvc.template, scaling: { minInstanceCount: 1, maxInstanceCount: 5 } },
+      },
+    },
     { body: readySvc },
     { body: { id_token: 'id_tok_1', expires_in: 3600 } },
     { body: {} },
@@ -125,7 +155,11 @@ if (kind === 'model-hosting-cloud-run') {
   const logs = []
   const deployed = await p.deploy(spec, { log: (m) => logs.push(m), timeoutMs: 5000 })
   const listed = await p.list()
-  const scaled = await p.scale(fullName, { minInstances: 1, maxInstances: 5, idleTimeoutSeconds: 0 })
+  const scaled = await p.scale(fullName, {
+    minInstances: 1,
+    maxInstances: 5,
+    idleTimeoutSeconds: 0,
+  })
   const headers = await p.authHeaders(fullName)
   await p.remove(fullName)
 
@@ -191,7 +225,10 @@ if (kind === 'model-hosting-cloud-run') {
     HostConfig: { DeviceRequests: [{ Count: 1 }] },
     NetworkSettings: { Ports: { '8000/tcp': [{ HostIp: '127.0.0.1', HostPort: '49152' }] } },
   }
-  const inspectedStopped = { ...inspectedRunning, State: { Status: 'exited', Running: false, Error: '' } }
+  const inspectedStopped = {
+    ...inspectedRunning,
+    State: { Status: 'exited', Running: false, Error: '' },
+  }
   const transportRoutes = [
     { status: 200, body: '{"status":"Pulling"}\n{"status":"Done"}\n' },
     { status: 404, body: '' },
@@ -216,13 +253,20 @@ if (kind === 'model-hosting-cloud-run') {
   const logs = []
   const deployed = await p.deploy(spec, { log: (m) => logs.push(m), timeoutMs: 5000 })
   const listed = await p.list()
-  const scaled = await p.scale('molecule-model-whisper-local', { minInstances: 0, maxInstances: 1, idleTimeoutSeconds: 0 })
+  const scaled = await p.scale('molecule-model-whisper-local', {
+    minInstances: 0,
+    maxInstances: 1,
+    idleTimeoutSeconds: 0,
+  })
   const headers = await p.authHeaders('molecule-model-whisper-local')
   await p.remove('molecule-model-whisper-local')
 
   let scaleZeroErr = ''
   try {
-    await p.deploy({ ...spec, scaling: { minInstances: 0, maxInstances: 1, idleTimeoutSeconds: 0 } })
+    await p.deploy({
+      ...spec,
+      scaling: { minInstances: 0, maxInstances: 1, idleTimeoutSeconds: 0 },
+    })
   } catch (e) {
     scaleZeroErr = e.message
   }
@@ -291,11 +335,19 @@ if (kind === 'model-hosting-cloud-run') {
     { body: {} },
   ])
 
-  const p = createKoyeb({ apiToken: 'koy_tok', apiBaseUrl: 'https://koyeb.test', pollIntervalMs: 0 })
+  const p = createKoyeb({
+    apiToken: 'koy_tok',
+    apiBaseUrl: 'https://koyeb.test',
+    pollIntervalMs: 0,
+  })
   const logs = []
   const deployed = await p.deploy(spec, { log: (m) => logs.push(m), timeoutMs: 5000 })
   const listed = await p.list()
-  const scaled = await p.scale('svc_1', { minInstances: 1, maxInstances: 4, idleTimeoutSeconds: 300 })
+  const scaled = await p.scale('svc_1', {
+    minInstances: 1,
+    maxInstances: 4,
+    idleTimeoutSeconds: 300,
+  })
   const headers = await p.authHeaders('svc_1')
   await p.remove('svc_1')
 
@@ -311,7 +363,11 @@ if (kind === 'model-hosting-cloud-run') {
         listed,
         scaled,
         headers,
-        calls: calls.map((c) => ({ method: c.method, url: c.url, body: c.body ? JSON.parse(c.body) : null })),
+        calls: calls.map((c) => ({
+          method: c.method,
+          url: c.url,
+          body: c.body ? JSON.parse(c.body) : null,
+        })),
       }),
     ),
   )
@@ -336,8 +392,31 @@ if (kind === 'model-hosting-cloud-run') {
   const runCalls = []
   const runRoutes = [
     { code: 0, stdout: 'deployed', stderr: '' },
-    { code: 0, stdout: JSON.stringify([{ app_id: 'ap-1', description: 'vllm-edge', state: 'deployed', created_at: '2026-12-01T00:00:00Z' }, { app_id: 'ap-2', description: 'old', state: 'stopped' }]), stderr: '' },
-    { code: 0, stdout: JSON.stringify([{ app_id: 'ap-1', description: 'vllm-edge', state: 'deployed', created_at: '2026-12-01T00:00:00Z' }]), stderr: '' },
+    {
+      code: 0,
+      stdout: JSON.stringify([
+        {
+          app_id: 'ap-1',
+          description: 'vllm-edge',
+          state: 'deployed',
+          created_at: '2026-12-01T00:00:00Z',
+        },
+        { app_id: 'ap-2', description: 'old', state: 'stopped' },
+      ]),
+      stderr: '',
+    },
+    {
+      code: 0,
+      stdout: JSON.stringify([
+        {
+          app_id: 'ap-1',
+          description: 'vllm-edge',
+          state: 'deployed',
+          created_at: '2026-12-01T00:00:00Z',
+        },
+      ]),
+      stderr: '',
+    },
     { code: 0, stdout: '', stderr: '' },
     { code: 0, stdout: '', stderr: '' },
   ]
@@ -365,14 +444,23 @@ if (kind === 'model-hosting-cloud-run') {
   const logs = []
   const deployed = await p.deploy(spec, { log: (m) => logs.push(m), timeoutMs: 5000 })
   const listed = await p.list()
-  const scaled = await p.scale('vllm-edge', { minInstances: 1, maxInstances: 6, idleTimeoutSeconds: 300 })
+  const scaled = await p.scale('vllm-edge', {
+    minInstances: 1,
+    maxInstances: 6,
+    idleTimeoutSeconds: 300,
+  })
   const headers = await p.authHeaders('vllm-edge')
   const est = await p.estimate(spec, { requestsPerDay: 1000, busyMsPerRequest: 500 })
   await p.remove('vllm-edge')
 
   let concErr = ''
   try {
-    await p.scale('vllm-edge', { minInstances: 1, maxInstances: 2, idleTimeoutSeconds: 60, concurrency: 4 })
+    await p.scale('vllm-edge', {
+      minInstances: 1,
+      maxInstances: 2,
+      idleTimeoutSeconds: 60,
+      concurrency: 4,
+    })
   } catch (e) {
     concErr = e.message
   }
@@ -381,7 +469,15 @@ if (kind === 'model-hosting-cloud-run') {
     JSON.stringify(
       normalize({
         capabilities: p.capabilities,
-        pyLiterals: [toPython(null), toPython(true), toPython(false), toPython(42), toPython('hi'), toPython([1, 'a']), toPython({})],
+        pyLiterals: [
+          toPython(null),
+          toPython(true),
+          toPython(false),
+          toPython(42),
+          toPython('hi'),
+          toPython([1, 'a']),
+          toPython({}),
+        ],
         gpu: gpuFor(spec),
         url: endpointUrl({ workspace: 'acme', environmentSuffix: 'prod' }, 'vllm-edge'),
         fromStopped: fromAppRow({ description: 'x', state: 'stopped' }, { workspace: 'acme' }),
@@ -453,7 +549,12 @@ if (kind === 'model-hosting-cloud-run') {
   const deployed = await p.deploy(spec, { log: (m) => logs.push(m), timeoutMs: 5000 })
   const fetched = await p.get('ep_rp_1')
   const listed = await p.list()
-  const scaled = await p.scale('ep_rp_1', { minInstances: 1, maxInstances: 5, idleTimeoutSeconds: 60, concurrency: 4 })
+  const scaled = await p.scale('ep_rp_1', {
+    minInstances: 1,
+    maxInstances: 5,
+    idleTimeoutSeconds: 60,
+    concurrency: 4,
+  })
   const headers = await p.authHeaders('ep_rp_1')
   await p.remove('ep_rp_1')
 
@@ -470,7 +571,11 @@ if (kind === 'model-hosting-cloud-run') {
         listed,
         scaled,
         headers,
-        calls: calls.map((c) => ({ method: c.method, url: c.url, body: c.body ? JSON.parse(c.body) : null })),
+        calls: calls.map((c) => ({
+          method: c.method,
+          url: c.url,
+          body: c.body ? JSON.parse(c.body) : null,
+        })),
       }),
     ),
   )

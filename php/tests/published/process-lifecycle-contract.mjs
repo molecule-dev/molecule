@@ -54,14 +54,33 @@ cancelBefore()
 registerReadinessCheck({ name: 'db', check: () => ({ ok: true, detail: 'connected' }) })
 registerLivenessCheck({ name: 'loop', check: () => true })
 const hookEvents = []
-registerWarmupStep({ name: 'preload', run: () => { hookEvents.push('warmup') } })
-registerDrainHook({ name: 'checkpoint', run: (r) => { hookEvents.push(`drain:${r}`) } })
-registerShutdownHook({ name: 'pool', run: () => { hookEvents.push('shutdown') } })
+registerWarmupStep({
+  name: 'preload',
+  run: () => {
+    hookEvents.push('warmup')
+  },
+})
+registerDrainHook({
+  name: 'checkpoint',
+  run: (r) => {
+    hookEvents.push(`drain:${r}`)
+  },
+})
+registerShutdownHook({
+  name: 'pool',
+  run: () => {
+    hookEvents.push('shutdown')
+  },
+})
 
 let clock = 1000
 const fakeNow = () => clock
 const silentLogger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} }
-const p = createProcessLifecycleProvider({ now: fakeNow, consecutiveReadyPasses: 1, logger: silentLogger })
+const p = createProcessLifecycleProvider({
+  now: fakeNow,
+  consecutiveReadyPasses: 1,
+  logger: silentLogger,
+})
 setProvider(p)
 p.markReady()
 
@@ -106,7 +125,12 @@ const captureLogger = {
 // WarmupGate standalone
 const gate = createWarmupGate({ consecutivePasses: 2, now, logger: captureLogger })
 gate.registerStep({ name: 'ok-step', run: () => {} })
-gate.registerStep({ name: 'fail-step', run: () => { throw new Error('preload boom') } })
+gate.registerStep({
+  name: 'fail-step',
+  run: () => {
+    throw new Error('preload boom')
+  },
+})
 const preObserve = gate.observe(true)
 const gateReport1 = await gate.run()
 const gateReport2 = await gate.run() // idempotent
@@ -130,7 +154,13 @@ const lp = createProcessLifecycleProvider({ now, consecutiveReadyPasses: 2, logg
 const unregOld = lp.registerReadinessCheck({ name: 'cache', check: () => false })
 lp.registerReadinessCheck({ name: 'cache', check: () => ({ ok: true, detail: 'warm' }) })
 unregOld() // must NOT remove the replacement!
-lp.registerReadinessCheck({ name: 'optional-metrics', critical: false, check: () => { throw new Error('metrics offline') } })
+lp.registerReadinessCheck({
+  name: 'optional-metrics',
+  critical: false,
+  check: () => {
+    throw new Error('metrics offline')
+  },
+})
 lp.registerLivenessCheck({ name: 'heartbeat', check: () => true })
 
 const readyBeforeMark = await lp.isReady()
@@ -144,10 +174,35 @@ const readyDraining = await lp.isReady()
 const liveDraining = await lp.isLive()
 
 const order = []
-lp.registerShutdownHook({ name: 'second', order: 10, run: () => { order.push('second') } })
-lp.registerShutdownHook({ name: 'first-a', order: 0, run: () => { order.push('first-a') } })
-lp.registerShutdownHook({ name: 'first-b', order: 0, run: () => { order.push('first-b'); throw new Error('close failed') } })
-lp.registerShutdownHook({ name: 'last', order: 20, run: () => { order.push('last') } })
+lp.registerShutdownHook({
+  name: 'second',
+  order: 10,
+  run: () => {
+    order.push('second')
+  },
+})
+lp.registerShutdownHook({
+  name: 'first-a',
+  order: 0,
+  run: () => {
+    order.push('first-a')
+  },
+})
+lp.registerShutdownHook({
+  name: 'first-b',
+  order: 0,
+  run: () => {
+    order.push('first-b')
+    throw new Error('close failed')
+  },
+})
+lp.registerShutdownHook({
+  name: 'last',
+  order: 20,
+  run: () => {
+    order.push('last')
+  },
+})
 const shut1 = await lp.runShutdownHooks('SIGINT')
 const shut2 = await lp.runShutdownHooks('SIGTERM') // idempotent
 const liveStopped = await lp.isLive()
@@ -173,27 +228,52 @@ out.express.helpers = {
   derived30s: derivedFlipWaitMs({ intervalMs: 30000, timeoutMs: 5000 }),
   resolvedExplicit: resolveFlipWaitMs({ flipWaitMs: 1234 }),
   resolvedDerived: resolveFlipWaitMs({ declaration: { intervalMs: 10000, timeoutMs: 2000 } }),
-  mismatchWarn: checkHealthcheckConsistency({ declaration: { intervalMs: 30000, timeoutMs: 5000 }, flipWaitMs: 5000 }),
-  mismatchOk: checkHealthcheckConsistency({ declaration: { intervalMs: 10000, timeoutMs: 2000 }, flipWaitMs: 25000 }),
+  mismatchWarn: checkHealthcheckConsistency({
+    declaration: { intervalMs: 30000, timeoutMs: 5000 },
+    flipWaitMs: 5000,
+  }),
+  mismatchOk: checkHealthcheckConsistency({
+    declaration: { intervalMs: 10000, timeoutMs: 2000 },
+    flipWaitMs: 25000,
+  }),
 }
 
 const serverCalls = []
 const exitCodes = []
 const shutdownLp = createProcessLifecycleProvider({ now, logger: captureLogger })
 shutdownLp.markReady()
-shutdownLp.registerDrainHook({ name: 'd1', run: (sig) => { serverCalls.push(`drain:${sig}`) } })
-shutdownLp.registerShutdownHook({ name: 's1', run: () => { serverCalls.push('shutdown:s1') } })
+shutdownLp.registerDrainHook({
+  name: 'd1',
+  run: (sig) => {
+    serverCalls.push(`drain:${sig}`)
+  },
+})
+shutdownLp.registerShutdownHook({
+  name: 's1',
+  run: () => {
+    serverCalls.push('shutdown:s1')
+  },
+})
 const gs = installGracefulShutdown({
   server: {
-    close: (cb) => { serverCalls.push('server.close'); cb?.() },
-    closeIdleConnections: () => { serverCalls.push('server.closeIdle') },
-    closeAllConnections: () => { serverCalls.push('server.closeAll') },
+    close: (cb) => {
+      serverCalls.push('server.close')
+      cb?.()
+    },
+    closeIdleConnections: () => {
+      serverCalls.push('server.closeIdle')
+    },
+    closeAllConnections: () => {
+      serverCalls.push('server.closeAll')
+    },
   },
   provider: shutdownLp,
   flipWaitMs: 0,
   drainTimeoutMs: 50,
   signals: [],
-  exit: (code) => { exitCodes.push(code) },
+  exit: (code) => {
+    exitCodes.push(code)
+  },
   logger: captureLogger,
 })
 await gs.stop('SIGTERM')
@@ -204,7 +284,11 @@ gs.uninstall()
 const hdrs = {}
 applyDrainingResponseHeaders(
   shutdownLp,
-  { setHeader: (k, v) => { hdrs[k] = v } },
+  {
+    setHeader: (k, v) => {
+      hdrs[k] = v
+    },
+  },
   { 'Fly-Replay': 'elsewhere=true' },
 )
 

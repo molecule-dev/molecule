@@ -1,27 +1,6 @@
-import { existsSync } from 'node:fs'
-import { registerHooks } from 'node:module'
-import { fileURLToPath, pathToFileURL } from 'node:url'
-
-const pubUrl = pathToFileURL('/repo/php/tests/published/package.json').href
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (context.parentURL?.includes('/packages/api/infrastructure/resource/src/')) {
-      if (specifier.startsWith('./') || specifier.startsWith('../')) {
-        if (specifier.endsWith('.js')) {
-          const tsUrl = new URL(specifier.slice(0, -3) + '.ts', context.parentURL)
-          if (existsSync(fileURLToPath(tsUrl))) return { url: tsUrl.href, shortCircuit: true }
-        }
-      } else if (!specifier.startsWith('node:') && !specifier.startsWith('file:')) {
-        return nextResolve(specifier, { ...context, parentURL: pubUrl })
-      }
-    }
-    return nextResolve(specifier, context)
-  },
-})
-
-const { bond, reset, unbond } = await import('@molecule/api-bond')
-const { z } = await import('zod')
-const resource = await import('/repo/packages/api/infrastructure/resource/src/index.ts')
+import { bond, reset, unbond } from '@molecule/api-bond'
+import * as resource from '@molecule/api-resource'
+import { z } from 'zod'
 
 const catchMsg = (fn) => {
   try {
@@ -140,7 +119,11 @@ bond('datastore', {
   },
 })
 
-const noteDesc = { name: 'Note', tableName: 'notes', schema: z.object({ title: z.string().min(1) }) }
+const noteDesc = {
+  name: 'Note',
+  tableName: 'notes',
+  schema: z.object({ title: z.string().min(1) }),
+}
 const createNote = resource.create(noteDesc)
 const readNote = resource.read(noteDesc)
 const updateNote = resource.update(noteDesc)
@@ -157,7 +140,10 @@ failNext = Object.assign(new Error('dup'), { statusCode: 409 })
 const createConflict = await createNote({ props: { title: 'Dup' } })
 
 const readHit = await readNote({ id: fixedId })
-const readPassthrough = await readNote({ id: fixedId, props: { id: fixedId, title: 'Cached', createdAt: 'c', updatedAt: 'u' } })
+const readPassthrough = await readNote({
+  id: fixedId,
+  props: { id: fixedId, title: 'Cached', createdAt: 'c', updatedAt: 'u' },
+})
 const readMiss = await readNote({ id: 'missing-id' })
 
 const updated = await updateNote({ id: fixedId, props: { title: 'Edited' } })
@@ -234,10 +220,17 @@ const makeRes = (locals = {}) => {
 const r1 = makeRes({ session: { userId: 'u1' } })
 const req1 = { body: { account: { email: 'a@b.test' } }, params: {}, query: {}, headers: {} }
 await resource.createRequestHandler(
-  (request) => ({ statusCode: 201, headers: { Location: '/u1' }, body: { email: request.body.email } }),
+  (request) => ({
+    statusCode: 201,
+    headers: { Location: '/u1' },
+    body: { email: request.body.email },
+  }),
   {
     mapRequest: async (r) => ({ body: r.body.account }),
-    mapResponse: async (resp, request) => ({ ...resp, body: { wrapped: resp.body, fromAdapted: request.body.email } }),
+    mapResponse: async (resp, request) => ({
+      ...resp,
+      body: { wrapped: resp.body, fromAdapted: request.body.email },
+    }),
   },
 )(req1, r1.res, r1.next)
 
@@ -249,13 +242,19 @@ await resource.createRequestHandler(
     return { statusCode: 201, body: 'nope' }
   },
   {
-    mapRequest: () => ({ response: { statusCode: 422, headers: { 'X-Early': '1' }, body: { reason: 'early' } } }),
+    mapRequest: () => ({
+      response: { statusCode: 422, headers: { 'X-Early': '1' }, body: { reason: 'early' } },
+    }),
     mapResponse: (resp) => ({ ...resp, body: { mapped: resp.body } }),
   },
 )({ body: {}, params: {}, query: {}, headers: {} }, r2.res, r2.next)
 
 const r3 = makeRes()
-await resource.createRequestHandler(() => null)({ body: {}, params: {}, query: {}, headers: {} }, r3.res, r3.next)
+await resource.createRequestHandler(() => null)(
+  { body: {}, params: {}, query: {}, headers: {} },
+  r3.res,
+  r3.next,
+)
 
 const r4 = makeRes()
 await resource.createRequestHandler(() => {
@@ -310,9 +309,22 @@ out.helpers = {
   authMwResp: rhAuthMw.rec,
   paramStr: resource.getParamId({ params: { id: 'p1' } }),
   paramArr: resource.getParamId({ params: { id: ['p2', 'p3'] } }),
-  queryString: [resource.queryString('  hi  '), resource.queryString('   '), resource.queryString(42)].map((v) => v ?? null),
-  queryLimit: [resource.queryLimit('50'), resource.queryLimit('999'), resource.queryLimit('0'), resource.queryLimit('abc')].map((v) => v ?? null),
-  queryOffset: [resource.queryOffset('10'), resource.queryOffset('-5'), resource.queryOffset('abc')].map((v) => v ?? null),
+  queryString: [
+    resource.queryString('  hi  '),
+    resource.queryString('   '),
+    resource.queryString(42),
+  ].map((v) => v ?? null),
+  queryLimit: [
+    resource.queryLimit('50'),
+    resource.queryLimit('999'),
+    resource.queryLimit('0'),
+    resource.queryLimit('abc'),
+  ].map((v) => v ?? null),
+  queryOffset: [
+    resource.queryOffset('10'),
+    resource.queryOffset('-5'),
+    resource.queryOffset('abc'),
+  ].map((v) => v ?? null),
   validationResp: rhVal.rec,
   notFoundResp: rhNotFound.rec,
   forbiddenResp: rhForbidden.rec,
@@ -338,7 +350,13 @@ bond('rate-limit', {
       remaining--
       return { allowed: true, total: 1, remaining: 0, resetAt: new Date(1700000000500) }
     }
-    return { allowed: false, total: 1, remaining: 0, resetAt: new Date(1700000000500), retryAfter: 12 }
+    return {
+      allowed: false,
+      total: 1,
+      remaining: 0,
+      resetAt: new Date(1700000000500),
+      retryAfter: 12,
+    }
   },
 })
 const rlAllow = makeRes({ session: { userId: 'u7' } })

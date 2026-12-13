@@ -2292,7 +2292,19 @@
       "version": "1.0.7",
       "digest": "c40983faddb8fd4c95b0ced654ea0ce7b67a77f002dafb9ccf6d12e6529b0124",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/animation-renderer/src/Utilities/AnimationRenderer.php",
+        "php/packages/animation-renderer/src/Utilities/RenderQueue.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MediaRenderUtilitiesTest.php",
+          "case": "test_animation_renderer"
+        }
+      ],
+      "composer": "molecule/api-animation-renderer"
     },
     "@molecule/api-audio-render": {
       "group": "utilities",
@@ -2302,7 +2314,19 @@
       "dependencies": [
         "@molecule/api-queue"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/audio-render/src/Utilities/AudioJobStore.php",
+        "php/packages/audio-render/src/Utilities/AudioRender.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MediaRenderUtilitiesTest.php",
+          "case": "test_audio_render"
+        }
+      ],
+      "composer": "molecule/api-audio-render"
     },
     "@molecule/api-audit": {
       "group": "core",
@@ -2849,7 +2873,19 @@
       "version": "1.0.6",
       "digest": "3f3919f8751bf4c8a5b977d603af744f6e56f14b609aa7fbdd8ffd640216c47b",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/canvas-render/src/Utilities/CanvasRender.php",
+        "php/packages/canvas-render/src/Utilities/SoftwareCanvas2D.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MediaRenderUtilitiesTest.php",
+          "case": "test_canvas_render"
+        }
+      ],
+      "composer": "molecule/api-canvas-render"
     },
     "@molecule/api-channel": {
       "group": "core",
@@ -3655,7 +3691,20 @@
       "dependencies": [
         "@molecule/api-uptime"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/database-remote/src/Utilities/RemoteDatabase.php",
+        "php/packages/database-remote/src/Utilities/RemoteDb.php",
+        "php/packages/database-remote/src/Utilities/RemoteDbError.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/DataWorkflowUtilitiesTest.php",
+          "case": "test_database_remote"
+        }
+      ],
+      "composer": "molecule/api-database-remote"
     },
     "@molecule/api-database-sqlite": {
       "group": "bonds",
@@ -4523,7 +4572,18 @@
       "version": "2.0.0",
       "digest": "4fae3642f220c545b3bbc2e7d1e52abce8c998c47136b4cff5d19942b2205282",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/export-pptx/src/Utilities/ExportPptx.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MediaRenderUtilitiesTest.php",
+          "case": "test_export_pptx"
+        }
+      ],
+      "composer": "molecule/api-export-pptx"
     },
     "@molecule/api-external-auth": {
       "group": "core",
@@ -4618,7 +4678,18 @@
       "version": "1.0.4",
       "digest": "5b5ab7c7274ffee26eba87342b2185a066867de5df5a355e14a87df56a921fc5",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/feed-podcast/src/Utilities/FeedPodcast.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/FeedUtilitiesTest.php",
+          "case": "test_feed_podcast"
+        }
+      ],
+      "composer": "molecule/api-feed-podcast"
     },
     "@molecule/api-feed-rss": {
       "group": "utilities",
@@ -4626,7 +4697,19 @@
       "version": "1.0.4",
       "digest": "845fae89bb82950deb37ad5a37d0b35c07c2626edb84c8e0ca34be79ac01d1a9",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/feed-rss/src/Utilities/FeedRss.php",
+        "php/packages/feed-rss/src/Utilities/FeedSerializeError.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/FeedUtilitiesTest.php",
+          "case": "test_feed_rss"
+        }
+      ],
+      "composer": "molecule/api-feed-rss"
     },
     "@molecule/api-feed-rss-parser": {
       "group": "utilities",
@@ -4634,7 +4717,19 @@
       "version": "1.0.6",
       "digest": "5cf06cb1d50f41e13ba693c8741b9ab5e913b5d0534b06f7a1037a34032110a2",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/feed-rss-parser/src/Utilities/FeedParseError.php",
+        "php/packages/feed-rss-parser/src/Utilities/FeedRssParser.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/FeedUtilitiesTest.php",
+          "case": "test_feed_rss_parser"
+        }
+      ],
+      "composer": "molecule/api-feed-rss-parser"
     },
     "@molecule/api-flights": {
       "group": "core",
@@ -4688,7 +4783,19 @@
       "version": "1.0.5",
       "digest": "5f1496e554782fedf556c58d71b8aacc33c7966098ff4f86844340062657e732",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/formula-engine/src/Utilities/FormulaEngine.php",
+        "php/packages/formula-engine/src/Utilities/FormulaSheet.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/DataWorkflowUtilitiesTest.php",
+          "case": "test_formula_engine"
+        }
+      ],
+      "composer": "molecule/api-formula-engine"
     },
     "@molecule/api-fx-rates": {
       "group": "core",
@@ -5009,7 +5116,18 @@
       "version": "1.0.4",
       "digest": "5a0ee203bd86170a958f36b6af748874f9fd606620123dc249622665d5bf5089",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/git-workspace/src/Utilities/GitWorkspace.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/DataWorkflowUtilitiesTest.php",
+          "case": "test_git_workspace"
+        }
+      ],
+      "composer": "molecule/api-git-workspace"
     },
     "@molecule/api-hotels": {
       "group": "core",
@@ -5226,7 +5344,19 @@
         "@molecule/api-image",
         "@molecule/api-image-sharp"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/image-compositor/src/Utilities/ImageCompositor.php",
+        "php/packages/image-compositor/src/Utilities/RasterCodec.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MediaRenderUtilitiesTest.php",
+          "case": "test_image_compositor"
+        }
+      ],
+      "composer": "molecule/api-image-compositor"
     },
     "@molecule/api-image-jimp": {
       "group": "bonds",
@@ -5300,7 +5430,22 @@
       "version": "1.0.6",
       "digest": "59c6048cf45ab6257b4eb81938ec4ea42e3c6af5f9074db120f5e646711c6054",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/imap/src/Utilities/ImapClient.php",
+        "php/packages/imap/src/Utilities/ImapDriver.php",
+        "php/packages/imap/src/Utilities/ImapDriverException.php",
+        "php/packages/imap/src/Utilities/ImapError.php",
+        "php/packages/imap/src/Utilities/SocketImapDriver.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/NetworkMailUtilitiesTest.php",
+          "case": "test_imap"
+        }
+      ],
+      "composer": "molecule/api-imap"
     },
     "@molecule/api-import-export": {
       "group": "core",
@@ -5515,7 +5660,18 @@
       "dependencies": [
         "@molecule/api-database"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/leaderboard/src/Utilities/Leaderboard.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/DataWorkflowUtilitiesTest.php",
+          "case": "test_leaderboard"
+        }
+      ],
+      "composer": "molecule/api-leaderboard"
     },
     "@molecule/api-link-preview": {
       "group": "utilities",
@@ -5523,7 +5679,19 @@
       "version": "1.0.6",
       "digest": "895febb73564f76ecd2204fbbed2d0c156c19183b3bdefbe26342baad23f8518",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/link-preview/src/Utilities/LinkPreview.php",
+        "php/packages/link-preview/src/Utilities/LinkPreviewError.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/NetworkMailUtilitiesTest.php",
+          "case": "test_link_preview"
+        }
+      ],
+      "composer": "molecule/api-link-preview"
     },
     "@molecule/api-locales-ai": {
       "group": "locales",
@@ -7741,7 +7909,19 @@
       "version": "1.0.6",
       "digest": "19954a401539a0cfd56a3b41552740e7f32744321b562846d0fa2ecd66965990",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/oembed/src/Utilities/OEmbed.php",
+        "php/packages/oembed/src/Utilities/OEmbedError.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/NetworkMailUtilitiesTest.php",
+          "case": "test_oembed"
+        }
+      ],
+      "composer": "molecule/api-oembed"
     },
     "@molecule/api-openapi": {
       "group": "utilities",
@@ -7749,7 +7929,18 @@
       "version": "1.0.5",
       "digest": "ab41ab43dc5b6453f2bd79d7c6394edea268d12f1493cc377f8bec80ee9f5861",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/openapi/src/Utilities/OpenApi.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/DataWorkflowUtilitiesTest.php",
+          "case": "test_openapi"
+        }
+      ],
+      "composer": "molecule/api-openapi"
     },
     "@molecule/api-paracrine": {
       "group": "core",
@@ -8452,7 +8643,19 @@
       "version": "1.1.2",
       "digest": "2c1c5fa07d845da95a56d6e61ab41403fdc15c0f7215699a13e8263f6bd97b61",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/proxy-agent/src/Utilities/ProxyAgent.php",
+        "php/packages/proxy-agent/src/Utilities/ProxyAgentConfig.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/NetworkMailUtilitiesTest.php",
+          "case": "test_proxy_agent"
+        }
+      ],
+      "composer": "molecule/api-proxy-agent"
     },
     "@molecule/api-push-capture": {
       "group": "bonds",
@@ -8574,7 +8777,19 @@
       "version": "1.0.4",
       "digest": "4d7ff7a2f0e1f97d5ff75c8d78c6e32a257a2d9bc526b9a902cad4a934fdf4ff",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/qr-code/src/Utilities/QrCode.php",
+        "php/packages/qr-code/src/Utilities/QrEncoder.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MediaRenderUtilitiesTest.php",
+          "case": "test_qr_code"
+        }
+      ],
+      "composer": "molecule/api-qr-code"
     },
     "@molecule/api-queue": {
       "group": "core",
@@ -8843,7 +9058,23 @@
         "@molecule/api-database",
         "@molecule/api-realtime"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/realtime-rooms/src/Utilities/InvalidJoinCodeError.php",
+        "php/packages/realtime-rooms/src/Utilities/RealtimeRooms.php",
+        "php/packages/realtime-rooms/src/Utilities/RoomCapacityExceededError.php",
+        "php/packages/realtime-rooms/src/Utilities/RoomError.php",
+        "php/packages/realtime-rooms/src/Utilities/RoomNotFoundError.php",
+        "php/packages/realtime-rooms/src/Utilities/UnauthorizedRoomActionError.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/DataWorkflowUtilitiesTest.php",
+          "case": "test_realtime_rooms"
+        }
+      ],
+      "composer": "molecule/api-realtime-rooms"
     },
     "@molecule/api-realtime-socketio": {
       "group": "bonds",
@@ -9018,7 +9249,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/reputation/src/Resources/ReputationResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6AContentTest.php",
+          "case": "test_reputation"
+        }
+      ],
+      "composer": "molecule/api-reputation"
     },
     "@molecule/api-resource": {
       "group": "infrastructure",
@@ -9057,7 +9299,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-activity-feed/src/Resources/ActivityFeedResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6AContentTest.php",
+          "case": "test_resource_activity_feed"
+        }
+      ],
+      "composer": "molecule/api-resource-activity-feed"
     },
     "@molecule/api-resource-address": {
       "group": "resources",
@@ -9097,7 +9350,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-ai-conversation/src/Resources/AiConversationResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6AContentTest.php",
+          "case": "test_resource_ai_conversation"
+        }
+      ],
+      "composer": "molecule/api-resource-ai-conversation"
     },
     "@molecule/api-resource-ai-models": {
       "group": "resources",
@@ -9145,7 +9409,18 @@
         "@molecule/api-locales-resource-api-key",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-api-key/src/Resources/ApiKeyResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6AOpsHealthTest.php",
+          "case": "test_resource_api_key"
+        }
+      ],
+      "composer": "molecule/api-resource-api-key"
     },
     "@molecule/api-resource-article": {
       "group": "resources",
@@ -9162,7 +9437,18 @@
         "@molecule/api-search",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-article/src/Resources/ArticleResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6AContentTest.php",
+          "case": "test_resource_article"
+        }
+      ],
+      "composer": "molecule/api-resource-article"
     },
     "@molecule/api-resource-booking": {
       "group": "resources",
@@ -9175,7 +9461,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-booking/src/Resources/BookingResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6ACommerceTest.php",
+          "case": "test_resource_booking"
+        }
+      ],
+      "composer": "molecule/api-resource-booking"
     },
     "@molecule/api-resource-bookmark": {
       "group": "resources",
@@ -9212,7 +9509,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-cart/src/Resources/CartResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6ACommerceTest.php",
+          "case": "test_resource_cart"
+        }
+      ],
+      "composer": "molecule/api-resource-cart"
     },
     "@molecule/api-resource-comment": {
       "group": "resources",
@@ -9255,7 +9563,21 @@
         "@molecule/api-locales-resource-course",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-course/src/Resources/CourseNotFoundError.php",
+        "php/packages/resource-course/src/Resources/CourseResource.php",
+        "php/packages/resource-course/src/Resources/NotCourseStaffError.php",
+        "php/packages/resource-course/src/Resources/NotEnrolledError.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6AContentTest.php",
+          "case": "test_resource_course"
+        }
+      ],
+      "composer": "molecule/api-resource-course"
     },
     "@molecule/api-resource-device": {
       "group": "resources",
@@ -9293,7 +9615,18 @@
         "@molecule/api-database",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-device-auth-token/src/Resources/DeviceAuthTokenResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6AOpsHealthTest.php",
+          "case": "test_resource_device_auth_token"
+        }
+      ],
+      "composer": "molecule/api-resource-device-auth-token"
     },
     "@molecule/api-resource-event-type": {
       "group": "resources",
@@ -9306,7 +9639,18 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-event-type/src/Resources/EventTypeResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6AOpsHealthTest.php",
+          "case": "test_resource_event_type"
+        }
+      ],
+      "composer": "molecule/api-resource-event-type"
     },
     "@molecule/api-resource-feature-flag": {
       "group": "resources",
@@ -9345,7 +9689,18 @@
         "@molecule/api-realtime",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-firmware/src/Resources/FirmwareResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6AOpsHealthTest.php",
+          "case": "test_resource_firmware"
+        }
+      ],
+      "composer": "molecule/api-resource-firmware"
     },
     "@molecule/api-resource-follow": {
       "group": "resources",
@@ -9383,7 +9738,18 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-forum-thread/src/Resources/ForumThreadResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6AContentTest.php",
+          "case": "test_resource_forum_thread"
+        }
+      ],
+      "composer": "molecule/api-resource-forum-thread"
     },
     "@molecule/api-resource-grade": {
       "group": "resources",
@@ -9398,7 +9764,18 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-grade/src/Resources/GradeResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6ACommerceTest.php",
+          "case": "test_resource_grade"
+        }
+      ],
+      "composer": "molecule/api-resource-grade"
     },
     "@molecule/api-resource-inventory": {
       "group": "resources",
@@ -9411,7 +9788,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-inventory/src/Resources/InventoryResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6ACommerceTest.php",
+          "case": "test_resource_inventory"
+        }
+      ],
+      "composer": "molecule/api-resource-inventory"
     },
     "@molecule/api-resource-invoice": {
       "group": "resources",
@@ -9424,7 +9812,18 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-invoice/src/Resources/InvoiceResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6ACommerceTest.php",
+          "case": "test_resource_invoice"
+        }
+      ],
+      "composer": "molecule/api-resource-invoice"
     },
     "@molecule/api-resource-journal-entry": {
       "group": "resources",
@@ -9439,7 +9838,18 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-journal-entry/src/Resources/JournalEntryResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6ACommerceTest.php",
+          "case": "test_resource_journal_entry"
+        }
+      ],
+      "composer": "molecule/api-resource-journal-entry"
     },
     "@molecule/api-resource-medication": {
       "group": "resources",
@@ -9452,7 +9862,18 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-medication/src/Resources/MedicationResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6AOpsHealthTest.php",
+          "case": "test_resource_medication"
+        }
+      ],
+      "composer": "molecule/api-resource-medication"
     },
     "@molecule/api-resource-meeting": {
       "group": "resources",
@@ -9465,7 +9886,18 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-meeting/src/Resources/MeetingResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6AOpsHealthTest.php",
+          "case": "test_resource_meeting"
+        }
+      ],
+      "composer": "molecule/api-resource-meeting"
     },
     "@molecule/api-resource-message": {
       "group": "resources",
@@ -9480,7 +9912,18 @@
         "@molecule/api-realtime",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-message/src/Resources/MessageResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BCollabTest.php",
+          "case": "test_resource_message"
+        }
+      ],
+      "composer": "molecule/api-resource-message"
     },
     "@molecule/api-resource-notification": {
       "group": "resources",
@@ -9514,7 +9957,19 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-order/src/Resources/OrderResource.php",
+        "php/packages/resource-order/src/Resources/OrderUnknownProductException.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BCommerceTest.php",
+          "case": "test_resource_order"
+        }
+      ],
+      "composer": "molecule/api-resource-order"
     },
     "@molecule/api-resource-payment": {
       "group": "resources",
@@ -9529,7 +9984,19 @@
         "@molecule/api-payments",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-payment/src/Resources/PaymentRecordConflictError.php",
+        "php/packages/resource-payment/src/Resources/PaymentResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BCommerceTest.php",
+          "case": "test_resource_payment"
+        }
+      ],
+      "composer": "molecule/api-resource-payment"
     },
     "@molecule/api-resource-payment-method": {
       "group": "resources",
@@ -9545,7 +10012,19 @@
         "@molecule/api-resource",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-payment-method/src/Resources/PaymentMethodError.php",
+        "php/packages/resource-payment-method/src/Resources/PaymentMethodResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BCommerceTest.php",
+          "case": "test_resource_payment_method"
+        }
+      ],
+      "composer": "molecule/api-resource-payment-method"
     },
     "@molecule/api-resource-product": {
       "group": "resources",
@@ -9661,7 +10140,18 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-readings/src/Resources/ReadingsResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BPlatformTest.php",
+          "case": "test_resource_readings"
+        }
+      ],
+      "composer": "molecule/api-resource-readings"
     },
     "@molecule/api-resource-review": {
       "group": "resources",
@@ -9674,7 +10164,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-review/src/Resources/ReviewResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BCommerceTest.php",
+          "case": "test_resource_review"
+        }
+      ],
+      "composer": "molecule/api-resource-review"
     },
     "@molecule/api-resource-room-type": {
       "group": "resources",
@@ -9689,7 +10190,18 @@
         "@molecule/api-resource",
         "@molecule/api-resource-property"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-room-type/src/Resources/RoomTypeResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BCommerceTest.php",
+          "case": "test_resource_room_type"
+        }
+      ],
+      "composer": "molecule/api-resource-room-type"
     },
     "@molecule/api-resource-share": {
       "group": "resources",
@@ -9702,7 +10214,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-share/src/Resources/ShareResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BCollabTest.php",
+          "case": "test_resource_share"
+        }
+      ],
+      "composer": "molecule/api-resource-share"
     },
     "@molecule/api-resource-status-page": {
       "group": "resources",
@@ -9717,7 +10240,18 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-status-page/src/Resources/StatusPageResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BPlatformTest.php",
+          "case": "test_resource_status_page"
+        }
+      ],
+      "composer": "molecule/api-resource-status-page"
     },
     "@molecule/api-resource-subscriber": {
       "group": "resources",
@@ -9731,7 +10265,18 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-subscriber/src/Resources/SubscriberResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BCommerceTest.php",
+          "case": "test_resource_subscriber"
+        }
+      ],
+      "composer": "molecule/api-resource-subscriber"
     },
     "@molecule/api-resource-tag": {
       "group": "resources",
@@ -9747,7 +10292,18 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-tag/src/Resources/TagResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BPlatformTest.php",
+          "case": "test_resource_tag"
+        }
+      ],
+      "composer": "molecule/api-resource-tag"
     },
     "@molecule/api-resource-task": {
       "group": "resources",
@@ -9785,7 +10341,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-template/src/Resources/TemplateResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BPlatformTest.php",
+          "case": "test_resource_template"
+        }
+      ],
+      "composer": "molecule/api-resource-template"
     },
     "@molecule/api-resource-thread": {
       "group": "resources",
@@ -9798,7 +10365,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-thread/src/Resources/ThreadResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BCollabTest.php",
+          "case": "test_resource_thread"
+        }
+      ],
+      "composer": "molecule/api-resource-thread"
     },
     "@molecule/api-resource-user": {
       "group": "resources",
@@ -9879,7 +10457,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-version-history/src/Resources/VersionHistoryResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BCollabTest.php",
+          "case": "test_resource_version_history"
+        }
+      ],
+      "composer": "molecule/api-resource-version-history"
     },
     "@molecule/api-resource-wiki-page": {
       "group": "resources",
@@ -9894,7 +10483,20 @@
         "@molecule/api-search",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-wiki-page/src/Resources/InvalidWikiParentError.php",
+        "php/packages/resource-wiki-page/src/Resources/WikiPageResource.php",
+        "php/packages/resource-wiki-page/src/Resources/WikiSlugConflictError.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BCollabTest.php",
+          "case": "test_resource_wiki_page"
+        }
+      ],
+      "composer": "molecule/api-resource-wiki-page"
     },
     "@molecule/api-resource-workspace": {
       "group": "resources",
@@ -9908,7 +10510,19 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-workspace/src/Resources/WorkspaceError.php",
+        "php/packages/resource-workspace/src/Resources/WorkspaceResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BCollabTest.php",
+          "case": "test_resource_workspace"
+        }
+      ],
+      "composer": "molecule/api-resource-workspace"
     },
     "@molecule/api-scheduler": {
       "group": "core",
@@ -10653,7 +11267,22 @@
       "version": "1.0.7",
       "digest": "2dc1cd85811958fdc3dde5ad101a9e030168480abe03882c556ddaea783d17e1",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/smtp/src/Utilities/SmtpClient.php",
+        "php/packages/smtp/src/Utilities/SmtpError.php",
+        "php/packages/smtp/src/Utilities/SmtpTransport.php",
+        "php/packages/smtp/src/Utilities/SmtpTransportException.php",
+        "php/packages/smtp/src/Utilities/SocketSmtpTransport.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/NetworkMailUtilitiesTest.php",
+          "case": "test_smtp"
+        }
+      ],
+      "composer": "molecule/api-smtp"
     },
     "@molecule/api-spaced-repetition": {
       "group": "utilities",
@@ -10765,7 +11394,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/streak/src/Resources/StreakResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BPlatformTest.php",
+          "case": "test_streak"
+        }
+      ],
+      "composer": "molecule/api-streak"
     },
     "@molecule/api-templating": {
       "group": "core",
@@ -10923,7 +11563,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/trash/src/Resources/TrashResource.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ResourceWave6BPlatformTest.php",
+          "case": "test_trash"
+        }
+      ],
+      "composer": "molecule/api-trash"
     },
     "@molecule/api-travel": {
       "group": "core",
@@ -11319,7 +11970,19 @@
       "dependencies": [
         "@molecule/api-queue"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/video-render/src/Utilities/VideoJobStore.php",
+        "php/packages/video-render/src/Utilities/VideoRender.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MediaRenderUtilitiesTest.php",
+          "case": "test_video_render"
+        }
+      ],
+      "composer": "molecule/api-video-render"
     },
     "@molecule/api-video-rooms": {
       "group": "core",
@@ -11394,7 +12057,18 @@
       "version": "1.0.7",
       "digest": "be6f92f53dbeba514fe95e18e9488c83e5d157ba69bb333c262a2e406894b6fa",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/wallet-pass/src/Utilities/WalletPass.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MediaRenderUtilitiesTest.php",
+          "case": "test_wallet_pass"
+        }
+      ],
+      "composer": "molecule/api-wallet-pass"
     },
     "@molecule/api-wearable": {
       "group": "core",

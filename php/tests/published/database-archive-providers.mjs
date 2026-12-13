@@ -120,7 +120,7 @@ if (kind === 'database-d1') {
   )
 } else if (kind === 'database-duckdb') {
   const ddlInput = [
-    'CREATE TABLE items (id UUID PRIMARY KEY, meta JSONB, note TEXT DEFAULT \'jsonb\');',
+    "CREATE TABLE items (id UUID PRIMARY KEY, meta JSONB, note TEXT DEFAULT 'jsonb');",
     'CREATE INDEX idx_items_meta ON items USING gin (meta) WHERE meta IS NOT NULL;',
     'CREATE UNIQUE INDEX idx_items_slug ON items (slug, tenant_id) WHERE deleted_at IS NULL;',
   ].join('\n')
@@ -128,10 +128,9 @@ if (kind === 'database-d1') {
 
   let fkErr = null
   try {
-    translateDdlToDuckdb(
-      'CREATE TABLE child (pid UUID REFERENCES parent(id) ON DELETE CASCADE);',
-      { source: '0002_child.sql' },
-    )
+    translateDdlToDuckdb('CREATE TABLE child (pid UUID REFERENCES parent(id) ON DELETE CASCADE);', {
+      source: '0002_child.sql',
+    })
   } catch (e) {
     if (e instanceof UnsupportedSqlFeatureError) {
       fkErr = { feature: e.feature, detail: e.detail, source: e.source, message: e.message }
@@ -171,7 +170,9 @@ if (kind === 'database-d1') {
         caps: duckdbCaps,
         translated,
         fkErr,
-        idempTrue: isDuckdbIdemp(new Error('Catalog Error: Table with name "items" already exists!')),
+        idempTrue: isDuckdbIdemp(
+          new Error('Catalog Error: Table with name "items" already exists!'),
+        ),
         idempFalse: isDuckdbIdemp(new Error('Binder Error: column not found')),
         found,
         created,
@@ -235,7 +236,8 @@ if (kind === 'database-d1') {
     async query(sql, values = []) {
       executed.push({ sql, values })
       if (sql.includes("column_name = 'id'")) return { rows: [{ '?column?': 1 }], rowCount: 1 }
-      if (sql.includes("data_type IN ('json', 'jsonb')")) return { rows: [{ column_name: 'payload' }], rowCount: 1 }
+      if (sql.includes("data_type IN ('json', 'jsonb')"))
+        return { rows: [{ column_name: 'payload' }], rowCount: 1 }
       if (values[0] === 'not-a-uuid') {
         const err = new Error('invalid input syntax for type uuid: "not-a-uuid"')
         err.code = '22P02'
@@ -267,8 +269,14 @@ if (kind === 'database-d1') {
         caps: pgliteCaps,
         dataDirExplicit: chooseDataDir({ dataDir: 'memory://' }),
         idempCode: isPgliteIdemp(Object.assign(new Error('relation exists'), { code: '42P07' })),
-        idempPk: isPgliteIdemp(Object.assign(new Error('multiple primary keys for table "t" are not allowed'), { code: '42P16' })),
-        idempOther42P16: isPgliteIdemp(Object.assign(new Error('cannot drop column'), { code: '42P16' })),
+        idempPk: isPgliteIdemp(
+          Object.assign(new Error('multiple primary keys for table "t" are not allowed'), {
+            code: '42P16',
+          }),
+        ),
+        idempOther42P16: isPgliteIdemp(
+          Object.assign(new Error('cannot drop column'), { code: '42P16' }),
+        ),
         created,
         found,
         badUuid,
@@ -309,8 +317,19 @@ if (kind === 'database-d1') {
   const archived = await archiver.archive({
     projectId: 'proj-42',
     parts: [
-      { path: 'src/index.ts', content: Buffer.from('export const x = 1\n'), mode: 0o644, kind: 'source', meta: { lang: 'ts' } },
-      { path: 'bin/run.sh', content: Buffer.from('#!/bin/sh\necho hi\n'), mode: 0o4755, kind: 'script' },
+      {
+        path: 'src/index.ts',
+        content: Buffer.from('export const x = 1\n'),
+        mode: 0o644,
+        kind: 'source',
+        meta: { lang: 'ts' },
+      },
+      {
+        path: 'bin/run.sh',
+        content: Buffer.from('#!/bin/sh\necho hi\n'),
+        mode: 0o4755,
+        kind: 'script',
+      },
     ],
     metadata: { env: 'prod', branch: 'main' },
     requiredPaths: ['src/index.ts'],
@@ -329,7 +348,10 @@ if (kind === 'database-d1') {
   }
   let traversalErr = ''
   try {
-    await archiver.archive({ projectId: 'p', parts: [{ path: '../secret', content: Buffer.from('x') }] })
+    await archiver.archive({
+      projectId: 'p',
+      parts: [{ path: '../secret', content: Buffer.from('x') }],
+    })
   } catch (e) {
     traversalErr = e.message
   }
@@ -444,7 +466,9 @@ done
 
     let missingErr = ''
     try {
-      const pMiss = createDuckdbExternalStateProvider({ databasePaths: () => ['/nonexistent/app.duckdb'] })
+      const pMiss = createDuckdbExternalStateProvider({
+        databasePaths: () => ['/nonexistent/app.duckdb'],
+      })
       await pMiss.capture({ projectId: 'proj-2', workDir: dir })
     } catch (e) {
       missingErr = e.message
@@ -455,7 +479,7 @@ done
         normalize({
           kind: DUCKDB_KIND,
           partCount: cap.parts.length,
-          partEnds: cap.parts.map((pt) => pt.path.endsWith('.wal') ? 'wal' : 'main'),
+          partEnds: cap.parts.map((pt) => (pt.path.endsWith('.wal') ? 'wal' : 'main')),
           restoredMain: readFileSync(restoreDb, 'utf8'),
           restoredWal: readFileSync(`${restoreDb}.wal`, 'utf8'),
           missingErr,
@@ -481,7 +505,10 @@ done
 
   let dupErr = ''
   try {
-    const pDup = createMotherduckExternalStateProvider({ databases: () => ['md:my_db', 'my_db'], token: 'tok_1' })
+    const pDup = createMotherduckExternalStateProvider({
+      databases: () => ['md:my_db', 'my_db'],
+      token: 'tok_1',
+    })
     await pDup.capture({ projectId: 'p1', workDir: tmpdir() })
   } catch (e) {
     dupErr = e.message
@@ -489,10 +516,20 @@ done
 
   let badRestoreErr = ''
   try {
-    const pRes = createMotherduckExternalStateProvider({ databases: () => ['db_a'], token: 'tok_1' })
+    const pRes = createMotherduckExternalStateProvider({
+      databases: () => ['db_a'],
+      token: 'tok_1',
+    })
     await pRes.restore({
       projectId: 'p1',
-      records: [{ kind: 'motherduck', id: 'db_b:schema.sql', part: 'database/motherduck/db_b/schema.sql', detail: { database: 'db_b' } }],
+      records: [
+        {
+          kind: 'motherduck',
+          id: 'db_b:schema.sql',
+          part: 'database/motherduck/db_b/schema.sql',
+          detail: { database: 'db_b' },
+        },
+      ],
       partPath: (p) => p,
     })
   } catch (e) {
@@ -517,7 +554,9 @@ done
   try {
     const dataDir = join(dir, 'pgdata')
     const pool = createPglitePool({ dataDir })
-    await pool.exec('CREATE TABLE widgets (id SERIAL PRIMARY KEY, name TEXT); INSERT INTO widgets (name) VALUES (\'alpha\'), (\'beta\');')
+    await pool.exec(
+      "CREATE TABLE widgets (id SERIAL PRIMARY KEY, name TEXT); INSERT INTO widgets (name) VALUES ('alpha'), ('beta');",
+    )
     await pool.end()
 
     const p = createPgliteExternalStateProvider({ dataDirs: () => [dataDir, 'memory://'] })

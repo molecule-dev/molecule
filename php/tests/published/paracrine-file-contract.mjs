@@ -66,9 +66,25 @@ try {
 
   // 2. Register + send + receive + pending + ack + reads
   await store.pending('bob')
-  const mBroad = await store.send({ from: 'alice', to: '*', subject: 'sys:boot', body: 'all hands' })
-  const mDirect1 = await store.send({ from: 'alice', to: 'bob', subject: 'task:1', body: 'first', threadId: 't1' })
-  const mDirect2 = await store.send({ from: 'alice', to: 'bob', subject: 'other:2', body: 'second' })
+  const mBroad = await store.send({
+    from: 'alice',
+    to: '*',
+    subject: 'sys:boot',
+    body: 'all hands',
+  })
+  const mDirect1 = await store.send({
+    from: 'alice',
+    to: 'bob',
+    subject: 'task:1',
+    body: 'first',
+    threadId: 't1',
+  })
+  const mDirect2 = await store.send({
+    from: 'alice',
+    to: 'bob',
+    subject: 'other:2',
+    body: 'second',
+  })
 
   const allForBob = await store.receive({ for: 'bob' })
   const prefixForBob = await store.receive({ for: 'bob', subjectPrefix: 'task:' })
@@ -77,7 +93,11 @@ try {
   const claimed = await store.claimPending('bob', { limit: 2 })
   // Release second claim so it goes back to pending; ack first claim (delivery receipt)
   await store.releaseClaims([
-    { messageId: claimed.claims[1].messageId, recipientId: 'bob', claimToken: claimed.claims[1].claimToken },
+    {
+      messageId: claimed.claims[1].messageId,
+      recipientId: 'bob',
+      claimToken: claimed.claims[1].claimToken,
+    },
   ])
   // Wrong token must be ignored
   await store.acknowledgeClaims(
@@ -87,7 +107,13 @@ try {
   const readsAfterWrong = await store.reads(claimed.claims[0].messageId)
   // Correct token writes delivery receipt
   await store.acknowledgeClaims(
-    [{ messageId: claimed.claims[0].messageId, recipientId: 'bob', claimToken: claimed.claims[0].claimToken }],
+    [
+      {
+        messageId: claimed.claims[0].messageId,
+        recipientId: 'bob',
+        claimToken: claimed.claims[0].claimToken,
+      },
+    ],
     'bob',
   )
   const readsAfterDelivery = await store.reads(claimed.claims[0].messageId)
@@ -114,11 +140,17 @@ try {
   }
 
   // 4. Purge
-  const purgedFuture = await store.purge({ before: '2099-01-01T00:00:00.000Z', includeReceipts: false })
+  const purgedFuture = await store.purge({
+    before: '2099-01-01T00:00:00.000Z',
+    includeReceipts: false,
+  })
   const readsPreserved = (await store.reads(mDirect2.id)).length
   const mNew = await store.send({ from: 'alice', to: 'bob', body: 'fresh' })
   await store.ack(mNew.id, 'bob')
-  const purgedWithReceipts = await store.purge({ before: '2099-01-01T00:00:00.000Z', includeReceipts: true })
+  const purgedWithReceipts = await store.purge({
+    before: '2099-01-01T00:00:00.000Z',
+    includeReceipts: true,
+  })
   const readsGone = (await store.reads(mNew.id)).length
   out.purge = { purgedFuture, readsPreserved, purgedWithReceipts, readsGone }
   store.close()
@@ -159,7 +191,9 @@ try {
       inbox: legacyInbox,
       pending: legacyPending,
       reads: legacyReads,
-      unreadableRelative: legacyStatus.unreadableLegacyFiles.map((p) => p.slice(legacyRoot.length + 1)),
+      unreadableRelative: legacyStatus.unreadableLegacyFiles.map((p) =>
+        p.slice(legacyRoot.length + 1),
+      ),
     }
   } finally {
     rmSync(legacyRoot, { recursive: true, force: true })
@@ -168,13 +202,18 @@ try {
   // 6. CLI
   const cliRoot = mkdtempSync(join(tmpdir(), 'paracrine-cli-'))
   try {
-    const sendOut = await runCli(['send', '--from', 'a1', '--to', 'b1', '--subject', 'hi', 'hello', 'world'], {
-      rootDir: cliRoot,
-    })
+    const sendOut = await runCli(
+      ['send', '--from', 'a1', '--to', 'b1', '--subject', 'hi', 'hello', 'world'],
+      {
+        rootDir: cliRoot,
+      },
+    )
     const sent = JSON.parse(sendOut[0])
     const recvText = await runCli(['recv', '--for', 'b1', '--text'], { rootDir: cliRoot })
     const ackOut = await runCli(['ack', '--for', 'b1', sent.id], { rootDir: cliRoot })
-    const recvUnread = await runCli(['recv', '--for', 'b1', '--unread', '--text'], { rootDir: cliRoot })
+    const recvUnread = await runCli(['recv', '--for', 'b1', '--unread', '--text'], {
+      rootDir: cliRoot,
+    })
     const statusText = await runCli(['status', '--text'], { rootDir: cliRoot })
     const usageErr = await catchAsync(() => runCli(['bogus'], { rootDir: cliRoot }))
     out.cli = {

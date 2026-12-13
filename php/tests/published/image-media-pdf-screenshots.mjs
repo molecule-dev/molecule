@@ -49,36 +49,65 @@ if (kind === 'image-jimp') {
   const optMeta = await jimp.getMetadata(opt)
 
   const errs = {}
-  try { await jimp.convert(png, 'webp') } catch (e) { errs.outWebp = e.message }
-  try { await jimp.optimize(png, { format: 'avif' }) } catch (e) { errs.outAvif = e.message }
-  try { await jimp.getMetadata(Buffer.from('RIFF\x10\x00\x00\x00WEBPVP8 ')) } catch (e) { errs.inWebp = e.message }
-  try { await jimp.getMetadata(Buffer.from('\x00\x00\x00\x14ftypavif\x00\x00\x00\x00')) } catch (e) { errs.inAvif = e.message }
+  try {
+    await jimp.convert(png, 'webp')
+  } catch (e) {
+    errs.outWebp = e.message
+  }
+  try {
+    await jimp.optimize(png, { format: 'avif' })
+  } catch (e) {
+    errs.outAvif = e.message
+  }
+  try {
+    await jimp.getMetadata(Buffer.from('RIFF\x10\x00\x00\x00WEBPVP8 '))
+  } catch (e) {
+    errs.inWebp = e.message
+  }
+  try {
+    await jimp.getMetadata(Buffer.from('\x00\x00\x00\x14ftypavif\x00\x00\x00\x00'))
+  } catch (e) {
+    errs.inAvif = e.message
+  }
 
-  const pickDims = (m) => ({ width: m.width, height: m.height, format: m.format, hasAlpha: m.hasAlpha })
+  const pickDims = (m) => ({
+    width: m.width,
+    height: m.height,
+    format: m.format,
+    hasAlpha: m.hasAlpha,
+  })
 
-  console.log(JSON.stringify(normalize({
-    pngB64: png.toString('base64'),
-    supportedFormats: SUPPORTED_FORMATS,
-    getSupportedFormats: getSupportedFormats(),
-    meta: pickDims(meta),
-    resizedMeta: pickDims(resizedMeta),
-    croppedMeta: pickDims(croppedMeta),
-    thumbMeta: pickDims(thumbMeta),
-    rotatedMeta: pickDims(rotatedMeta),
-    flippedDims: pickDims(await jimp.getMetadata(flipped)),
-    floppedDims: pickDims(await jimp.getMetadata(flopped)),
-    jpegMeta: pickDims(jpegMeta),
-    tiffMeta: pickDims(tiffMeta),
-    optMeta: pickDims(optMeta),
-    errs,
-  })))
+  console.log(
+    JSON.stringify(
+      normalize({
+        pngB64: png.toString('base64'),
+        supportedFormats: SUPPORTED_FORMATS,
+        getSupportedFormats: getSupportedFormats(),
+        meta: pickDims(meta),
+        resizedMeta: pickDims(resizedMeta),
+        croppedMeta: pickDims(croppedMeta),
+        thumbMeta: pickDims(thumbMeta),
+        rotatedMeta: pickDims(rotatedMeta),
+        flippedDims: pickDims(await jimp.getMetadata(flipped)),
+        floppedDims: pickDims(await jimp.getMetadata(flopped)),
+        jpegMeta: pickDims(jpegMeta),
+        tiffMeta: pickDims(tiffMeta),
+        optMeta: pickDims(optMeta),
+        errs,
+      }),
+    ),
+  )
 } else if (kind === 'image-sharp') {
   const sharpProvider = createSharp({ defaultJpegQuality: 82, defaultWebpQuality: 78 })
   const png = await makeTestPng(20, 10, 0x306090cc)
   const meta = await sharpProvider.getMetadata(png)
   const cover = await sharpProvider.resize(png, { width: 8, height: 8, fit: 'cover' })
   const inside = await sharpProvider.resize(png, { width: 10, height: 10, fit: 'inside' })
-  const noEnlarge = await sharpProvider.resize(png, { width: 100, height: 50, withoutEnlargement: true })
+  const noEnlarge = await sharpProvider.resize(png, {
+    width: 100,
+    height: 50,
+    withoutEnlargement: true,
+  })
   const cropped = await sharpProvider.crop(png, { left: 2, top: 2, width: 6, height: 4 })
   const thumb = await sharpProvider.thumbnail(png, 6)
   const rotated = await sharpProvider.rotate(png, { angle: 90 })
@@ -98,23 +127,33 @@ if (kind === 'image-jimp') {
 
   const pick = (m) => ({ width: m.width, height: m.height, format: m.format, hasAlpha: m.hasAlpha })
 
-  console.log(JSON.stringify(normalize({
-    pngB64: png.toString('base64'),
-    meta: { width: meta.width, height: meta.height, format: meta.format, hasAlpha: meta.hasAlpha, channels: meta.channels },
-    cover: pick(await sharpProvider.getMetadata(cover)),
-    inside: pick(await sharpProvider.getMetadata(inside)),
-    noEnlarge: pick(await sharpProvider.getMetadata(noEnlarge)),
-    cropped: pick(await sharpProvider.getMetadata(cropped)),
-    thumb: pick(await sharpProvider.getMetadata(thumb)),
-    rotated: pick(await sharpProvider.getMetadata(rotated)),
-    flipped: pick(await sharpProvider.getMetadata(flipped)),
-    flopped: pick(await sharpProvider.getMetadata(flopped)),
-    webp: pick(await sharpProvider.getMetadata(webp)),
-    jpeg: pick(await sharpProvider.getMetadata(jpeg)),
-    tiff: pick(await sharpProvider.getMetadata(tiff)),
-    opt: pick(await sharpProvider.getMetadata(opt)),
-    limitErr,
-  })))
+  console.log(
+    JSON.stringify(
+      normalize({
+        pngB64: png.toString('base64'),
+        meta: {
+          width: meta.width,
+          height: meta.height,
+          format: meta.format,
+          hasAlpha: meta.hasAlpha,
+          channels: meta.channels,
+        },
+        cover: pick(await sharpProvider.getMetadata(cover)),
+        inside: pick(await sharpProvider.getMetadata(inside)),
+        noEnlarge: pick(await sharpProvider.getMetadata(noEnlarge)),
+        cropped: pick(await sharpProvider.getMetadata(cropped)),
+        thumb: pick(await sharpProvider.getMetadata(thumb)),
+        rotated: pick(await sharpProvider.getMetadata(rotated)),
+        flipped: pick(await sharpProvider.getMetadata(flipped)),
+        flopped: pick(await sharpProvider.getMetadata(flopped)),
+        webp: pick(await sharpProvider.getMetadata(webp)),
+        jpeg: pick(await sharpProvider.getMetadata(jpeg)),
+        tiff: pick(await sharpProvider.getMetadata(tiff)),
+        opt: pick(await sharpProvider.getMetadata(opt)),
+        limitErr,
+      }),
+    ),
+  )
 } else if (kind === 'media-streaming-hls') {
   const segments = [
     { index: 0, duration: 6, uri: '/s1/seg-000.ts' },
@@ -135,46 +174,90 @@ if (kind === 'image-jimp') {
     const seg0 = (await hls.getSegment('stream-1', 0)).toString('utf8')
 
     const errs = {}
-    try { assertSafePathComponent('../etc', 'stream id') } catch (e) { errs.badComp = e.message }
-    try { assertSafePathComponent('..', 'profile name') } catch (e) { errs.dotDot = e.message }
-    try { assertSegmentIndex(-1) } catch (e) { errs.negIdx = e.message }
-    try { resolveWithinBase('/tmp/hls', '../escape') } catch (e) { errs.escape = e.message }
-    try { await hls.createStream('http://169.254.169.254/latest') } catch (e) { errs.ssrfUrl = e.message }
-    try { await hls.createStream('relative/video.mp4') } catch (e) { errs.relPath = e.message }
+    try {
+      assertSafePathComponent('../etc', 'stream id')
+    } catch (e) {
+      errs.badComp = e.message
+    }
+    try {
+      assertSafePathComponent('..', 'profile name')
+    } catch (e) {
+      errs.dotDot = e.message
+    }
+    try {
+      assertSegmentIndex(-1)
+    } catch (e) {
+      errs.negIdx = e.message
+    }
+    try {
+      resolveWithinBase('/tmp/hls', '../escape')
+    } catch (e) {
+      errs.escape = e.message
+    }
+    try {
+      await hls.createStream('http://169.254.169.254/latest')
+    } catch (e) {
+      errs.ssrfUrl = e.message
+    }
+    try {
+      await hls.createStream('relative/video.mp4')
+    } catch (e) {
+      errs.relPath = e.message
+    }
 
-    console.log(JSON.stringify(normalize({
-      mediaPlaylist,
-      masterPlaylist,
-      manifest,
-      seg0,
-      validComp: assertSafePathComponent('stream_1-a.b', 'stream id'),
-      validIdx: assertSegmentIndex(0),
-      resolvedWithin: resolveWithinBase('/tmp/hls', 'stream-1', 'seg-000.ts'),
-      errs,
-    })))
+    console.log(
+      JSON.stringify(
+        normalize({
+          mediaPlaylist,
+          masterPlaylist,
+          manifest,
+          seg0,
+          validComp: assertSafePathComponent('stream_1-a.b', 'stream id'),
+          validIdx: assertSegmentIndex(0),
+          resolvedWithin: resolveWithinBase('/tmp/hls', 'stream-1', 'seg-000.ts'),
+          errs,
+        }),
+      ),
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 } else if (kind === 'pdf-pdfkit') {
   const pdf = createPdfKit({ defaultFont: 'Helvetica', defaultFontSize: 12 })
-  const p1 = await pdf.fromHTML('<h1>Invoice</h1><p>Hello <b>World</b> &amp; friends</p><ul><li>One</li><li>Two</li></ul>', { format: 'A4' })
-  const p2 = await pdf.fromTemplate('<h2>Hi {{user.name}}</h2><p>Note: {{note}}</p>', {
-    user: { name: 'Alice' },
-    note: '<script>alert(1)</script>',
-  }, { format: 'Letter', landscape: true, margin: { top: '1in', left: '20mm' } })
+  const p1 = await pdf.fromHTML(
+    '<h1>Invoice</h1><p>Hello <b>World</b> &amp; friends</p><ul><li>One</li><li>Two</li></ul>',
+    { format: 'A4' },
+  )
+  const p2 = await pdf.fromTemplate(
+    '<h2>Hi {{user.name}}</h2><p>Note: {{note}}</p>',
+    {
+      user: { name: 'Alice' },
+      note: '<script>alert(1)</script>',
+    },
+    { format: 'Letter', landscape: true, margin: { top: '1in', left: '20mm' } },
+  )
   const merged = await pdf.merge([p1, p2])
-  const watermarked = await pdf.addWatermark(p1, 'CONFIDENTIAL', { fontSize: 36, rotation: -45, opacity: 0.2, color: '#ff0000' })
+  const watermarked = await pdf.addWatermark(p1, 'CONFIDENTIAL', {
+    fontSize: 36,
+    rotation: -45,
+    opacity: 0.2,
+    color: '#ff0000',
+  })
 
-  console.log(JSON.stringify(normalize({
-    p1Pages: await pdf.getPageCount(p1),
-    p2Pages: await pdf.getPageCount(p2),
-    mergedPages: await pdf.getPageCount(merged),
-    wmPages: await pdf.getPageCount(watermarked),
-    p1MetaPageCount: (await pdf.getMetadata(p1)).pageCount,
-    p1StartsPdf: p1.subarray(0, 5).toString('latin1'),
-    mergedStartsPdf: merged.subarray(0, 5).toString('latin1'),
-    wmStartsPdf: watermarked.subarray(0, 5).toString('latin1'),
-  })))
+  console.log(
+    JSON.stringify(
+      normalize({
+        p1Pages: await pdf.getPageCount(p1),
+        p2Pages: await pdf.getPageCount(p2),
+        mergedPages: await pdf.getPageCount(merged),
+        wmPages: await pdf.getPageCount(watermarked),
+        p1MetaPageCount: (await pdf.getMetadata(p1)).pageCount,
+        p1StartsPdf: p1.subarray(0, 5).toString('latin1'),
+        mergedStartsPdf: merged.subarray(0, 5).toString('latin1'),
+        wmStartsPdf: watermarked.subarray(0, 5).toString('latin1'),
+      }),
+    ),
+  )
 } else if (kind === 'pdf-puppeteer') {
   const pdfKit = createPdfKit()
   const samplePdf = await pdfKit.fromHTML('<h1>Sample</h1><p>Page One</p>')
@@ -185,7 +268,10 @@ if (kind === 'image-jimp') {
   registerHooks({
     resolve(specifier, context, nextResolve) {
       if (specifier === 'puppeteer') {
-        return { url: 'data:text/javascript,' + encodeURIComponent(`
+        return {
+          url:
+            'data:text/javascript,' +
+            encodeURIComponent(`
           const state = globalThis.__mockPuppeteerPdf
           const pdfBytes = Uint8Array.from(Buffer.from(state.samplePdfB64, 'base64'))
           export default {
@@ -207,7 +293,9 @@ if (kind === 'image-jimp') {
               }
             },
           }
-        `), shortCircuit: true }
+        `),
+          shortCircuit: true,
+        }
       }
       return nextResolve(specifier, context)
     },
@@ -230,20 +318,32 @@ if (kind === 'image-jimp') {
   const wm = await provider.addWatermark(out1, 'DRAFT')
 
   let dpiErr = ''
-  try { await provider.toImages(out1, { dpi: 2000 }) } catch (e) { dpiErr = e.message }
+  try {
+    await provider.toImages(out1, { dpi: 2000 })
+  } catch (e) {
+    dpiErr = e.message
+  }
   let qualityErr = ''
-  try { await provider.toImages(out1, { format: 'jpeg', quality: 120 }) } catch (e) { qualityErr = e.message }
+  try {
+    await provider.toImages(out1, { format: 'jpeg', quality: 120 })
+  } catch (e) {
+    qualityErr = e.message
+  }
 
-  console.log(JSON.stringify(normalize({
-    samplePdfB64: samplePdf.toString('base64'),
-    calls: globalThis.__mockPuppeteerPdf.calls,
-    out1Pages: await provider.getPageCount(out1),
-    mergedPages: await provider.getPageCount(merged),
-    wmPages: await provider.getPageCount(wm),
-    metaPageCount: (await provider.getMetadata(merged)).pageCount,
-    dpiErr,
-    qualityErr,
-  })))
+  console.log(
+    JSON.stringify(
+      normalize({
+        samplePdfB64: samplePdf.toString('base64'),
+        calls: globalThis.__mockPuppeteerPdf.calls,
+        out1Pages: await provider.getPageCount(out1),
+        mergedPages: await provider.getPageCount(merged),
+        wmPages: await provider.getPageCount(wm),
+        metaPageCount: (await provider.getMetadata(merged)).pageCount,
+        dpiErr,
+        qualityErr,
+      }),
+    ),
+  )
 } else if (kind === 'screenshots-puppeteer') {
   const png = await makeTestPng(320, 200, 0x224466ff)
   const jpeg = await (await Jimp.fromBuffer(png)).getBuffer('image/jpeg')
@@ -255,7 +355,10 @@ if (kind === 'image-jimp') {
   registerHooks({
     resolve(specifier, context, nextResolve) {
       if (specifier === 'puppeteer') {
-        return { url: 'data:text/javascript,' + encodeURIComponent(`
+        return {
+          url:
+            'data:text/javascript,' +
+            encodeURIComponent(`
           const state = globalThis.__mockPuppeteerShot
           const pngBytes = Uint8Array.from(Buffer.from(state.pngB64, 'base64'))
           export default {
@@ -280,18 +383,28 @@ if (kind === 'image-jimp') {
               }
             },
           }
-        `), shortCircuit: true }
+        `),
+          shortCircuit: true,
+        }
       }
       return nextResolve(specifier, context)
     },
   })
 
-  const { createProvider: createScreenshots, SCREENSHOT_LIMITS, imageDimensions } = await import('@molecule/api-screenshots-puppeteer')
+  const {
+    createProvider: createScreenshots,
+    SCREENSHOT_LIMITS,
+    imageDimensions,
+  } = await import('@molecule/api-screenshots-puppeteer')
   const shot = createScreenshots({ reuseBrowser: false })
 
   const errs = {}
   const tryCap = async (key, src, opts) => {
-    try { await shot.capture(src, opts) } catch (e) { errs[key] = e.message }
+    try {
+      await shot.capture(src, opts)
+    } catch (e) {
+      errs[key] = e.message
+    }
   }
   await tryCap('neither', {})
   await tryCap('both', { url: 'https://example.com', html: '<p>a</p>' })
@@ -306,16 +419,23 @@ if (kind === 'image-jimp') {
   await tryCap('privateLoopback', { url: 'http://127.0.0.1:8080/secret' })
   await tryCap('privateMetadata', { url: 'http://169.254.169.254/latest/meta-data/' })
 
-  const captured = await shot.capture({ html: '<h1>Hello</h1>' }, { width: 320, height: 200, format: 'png' })
+  const captured = await shot.capture(
+    { html: '<h1>Hello</h1>' },
+    { width: 320, height: 200, format: 'png' },
+  )
 
-  console.log(JSON.stringify(normalize({
-    limits: SCREENSHOT_LIMITS,
-    pngB64: png.toString('base64'),
-    jpegB64: jpeg.toString('base64'),
-    pngDims: imageDimensions(png),
-    jpegDims: imageDimensions(jpeg),
-    invalidDims: imageDimensions(Buffer.from('not-an-image')) ?? null,
-    errs,
-    capturedDims: imageDimensions(captured),
-  })))
+  console.log(
+    JSON.stringify(
+      normalize({
+        limits: SCREENSHOT_LIMITS,
+        pngB64: png.toString('base64'),
+        jpegB64: jpeg.toString('base64'),
+        pngDims: imageDimensions(png),
+        jpegDims: imageDimensions(jpeg),
+        invalidDims: imageDimensions(Buffer.from('not-an-image')) ?? null,
+        errs,
+        capturedDims: imageDimensions(captured),
+      }),
+    ),
+  )
 }

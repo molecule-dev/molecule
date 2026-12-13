@@ -178,7 +178,10 @@ const cases = [
 ]
 
 out.deployable = Object.fromEntries(
-  cases.map(([label, spec, caps, name]) => [label, catchMsg(() => assertDeployable(spec, caps, name))]),
+  cases.map(([label, spec, caps, name]) => [
+    label,
+    catchMsg(() => assertDeployable(spec, caps, name)),
+  ]),
 )
 out.nameRegexMatches = {
   valid: ENDPOINT_NAME_RE.test('a0'),

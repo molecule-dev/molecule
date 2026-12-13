@@ -64,11 +64,18 @@ async function runDocker(input) {
       if (req.method === 'POST' && apiPath.startsWith('/containers/create?name=mol-capture-')) {
         return sendJson(201, { Id: 'capture-container-1' })
       }
-      if (req.method === 'POST' && (apiPath === '/containers/abc123def4567890/start' || apiPath === '/containers/capture-container-1/start')) {
+      if (
+        req.method === 'POST' &&
+        (apiPath === '/containers/abc123def4567890/start' ||
+          apiPath === '/containers/capture-container-1/start')
+      ) {
         res.statusCode = 204
         return res.end()
       }
-      if (req.method === 'POST' && apiPath.startsWith('/containers/abc123def4567890/start?checkpoint=')) {
+      if (
+        req.method === 'POST' &&
+        apiPath.startsWith('/containers/abc123def4567890/start?checkpoint=')
+      ) {
         res.statusCode = 204
         return res.end()
       }
@@ -84,7 +91,10 @@ async function runDocker(input) {
         }
         return sendJson(501, { message: 'checkpoint not implemented' })
       }
-      if (req.method === 'DELETE' && apiPath.startsWith('/containers/abc123def4567890/checkpoints/')) {
+      if (
+        req.method === 'DELETE' &&
+        apiPath.startsWith('/containers/abc123def4567890/checkpoints/')
+      ) {
         res.statusCode = 204
         return res.end()
       }
@@ -311,7 +321,11 @@ async function runDocker(input) {
     const volumes = await provider.listVolumes({ namePrefix: 'mol-' })
     const unattachedVolumes = await provider.listVolumes({ namePrefix: 'mol-', attached: false })
 
-    const tpl = await provider.commitTemplate({ sandboxId: sbx.id, templateId: 'snap-1', label: 'v1' })
+    const tpl = await provider.commitTemplate({
+      sandboxId: sbx.id,
+      templateId: 'snap-1',
+      label: 'v1',
+    })
     let removeInUseError = null
     try {
       await provider.removeTemplate('tpl-in-use')
@@ -323,7 +337,9 @@ async function runDocker(input) {
     await provider.destroy(sbx.id)
 
     const createReq = recorded.find((r) => r.method === 'POST' && r.path === '/containers/create')
-    const updateReq = recorded.find((r) => r.method === 'POST' && r.path === `/containers/${sbx.id}/update`)
+    const updateReq = recorded.find(
+      (r) => r.method === 'POST' && r.path === `/containers/${sbx.id}/update`,
+    )
 
     return {
       name: provider.name,
@@ -472,7 +488,12 @@ async function runE2b(input) {
       return makeSbx(sandboxId)
     },
     list: async () => [
-      { sandboxId: 'sbx-running', state: 'running', name: 'snap-in-use', volumeMounts: [{ name: 'vol-attached', path: '/workspace/app' }] },
+      {
+        sandboxId: 'sbx-running',
+        state: 'running',
+        name: 'snap-in-use',
+        volumeMounts: [{ name: 'vol-attached', path: '/workspace/app' }],
+      },
       { sandboxId: 'sbx-paused', state: 'paused', name: 'base' },
     ],
     kill: async (id) => {
@@ -574,18 +595,29 @@ async function runE2b(input) {
 
   const listed = await provider.list('u1')
   const ro = await provider.readOnly(sbx.id)
-  const roBytes = ro ? Buffer.from(await ro.readFileBytes('/workspace/a.txt')).toString('utf8') : null
+  const roBytes = ro
+    ? Buffer.from(await ro.readFileBytes('/workspace/a.txt')).toString('utf8')
+    : null
 
   const vols = await provider.listVolumes()
   const unattachedVols = await provider.listVolumes({ attached: false })
 
   let shadowedCaptureErr = null
   try {
-    await provider.commitTemplate({ sandboxId: sbx.id, templateId: 'snap-new', capturePaths: ['/workspace/app/src'] })
+    await provider.commitTemplate({
+      sandboxId: sbx.id,
+      templateId: 'snap-new',
+      capturePaths: ['/workspace/app/src'],
+    })
   } catch (e) {
     shadowedCaptureErr = e.message
   }
-  const committed = await provider.commitTemplate({ sandboxId: sbx.id, templateId: 'snap-new', capturePaths: ['/workspace/other'], label: 'fresh' })
+  const committed = await provider.commitTemplate({
+    sandboxId: sbx.id,
+    templateId: 'snap-new',
+    capturePaths: ['/workspace/other'],
+    label: 'fresh',
+  })
   const listedTpls = await provider.listTemplates({ idPrefix: 'snap-' })
   let removeInUseErr = null
   try {
@@ -606,9 +638,21 @@ async function runE2b(input) {
     name: provider.name,
     hostingCapabilities: provider.hostingCapabilities,
     nonPublicCidrs: [...e2bPkg.NON_PUBLIC_IPV4_CIDRS],
-    classifyFiltered: e2bPkg.classifyEgressProbe({ allowed: '200', deniedHost: '000', deniedIp: '000' }),
-    classifyOpen: e2bPkg.classifyEgressProbe({ allowed: '200', deniedHost: '200', deniedIp: '000' }),
-    classifyInconclusive: e2bPkg.classifyEgressProbe({ allowed: '000', deniedHost: '000', deniedIp: '000' }),
+    classifyFiltered: e2bPkg.classifyEgressProbe({
+      allowed: '200',
+      deniedHost: '000',
+      deniedIp: '000',
+    }),
+    classifyOpen: e2bPkg.classifyEgressProbe({
+      allowed: '200',
+      deniedHost: '200',
+      deniedIp: '000',
+    }),
+    classifyInconclusive: e2bPkg.classifyEgressProbe({
+      allowed: '000',
+      deniedHost: '000',
+      deniedIp: '000',
+    }),
     volumeNoMountErr,
     createdId: sbx.id,
     previewUrl: sbx.previewUrl,
@@ -630,7 +674,13 @@ async function runE2b(input) {
     vols,
     unattachedVols,
     shadowedCaptureErr,
-    committed: { id: committed.id, ref: committed.ref, sizeBytes: committed.sizeBytes, label: committed.label, inUse: committed.inUse },
+    committed: {
+      id: committed.id,
+      ref: committed.ref,
+      sizeBytes: committed.sizeBytes,
+      label: committed.label,
+      inUse: committed.inUse,
+    },
     listedTpls,
     removeInUseErr,
     snapshotDeletes,
@@ -691,7 +741,9 @@ async function runFlyio(input) {
         return resp(200, { ip: 'fdaa:0:1::2', network: body.network })
       }
       if (method === 'GET' && path === '/apps/tenant-pg/ip_assignments') {
-        return resp(200, { ips: [{ ip: 'fdaa:0:1::2', network: { name: 'mol-sandbox-proj-1', org_slug: 'acme' } }] })
+        return resp(200, {
+          ips: [{ ip: 'fdaa:0:1::2', network: { name: 'mol-sandbox-proj-1', org_slug: 'acme' } }],
+        })
       }
       if (method === 'DELETE' && path.startsWith('/apps/tenant-pg/ip_assignments/')) {
         return resp(204, null)
@@ -717,7 +769,9 @@ async function runFlyio(input) {
               'molecule-sandbox.projectId': input.projectId,
               'molecule-sandbox.privateRoutes': 'tenant-pg=fdaa:0:1::2',
             },
-            services: [{ protocol: 'tcp', internal_port: 5173, ports: [{ port: 443 }], autostop: 'off' }],
+            services: [
+              { protocol: 'tcp', internal_port: 5173, ports: [{ port: 443 }], autostop: 'off' },
+            ],
           },
         })
       }
@@ -759,7 +813,8 @@ async function runFlyio(input) {
         const cmd = body?.command?.[2] ?? ''
         if (cmd.includes('ls -la')) {
           return resp(200, {
-            stdout: 'total 4\ndrwxr-xr-x 2 root root 4096 1700000000 src\n-rw-r--r-- 1 root root 19 1700000000 readme.md\n',
+            stdout:
+              'total 4\ndrwxr-xr-x 2 root root 4096 1700000000 src\n-rw-r--r-- 1 root root 19 1700000000 readme.md\n',
             stderr: '',
             exit_code: 0,
           })
@@ -788,14 +843,18 @@ async function runFlyio(input) {
     const provider = flyioPkg.createProvider(
       {
         orgSlug: 'acme',
-        egressAllowedPorts: [{ protocol: 'tcp', port: 3128 }, { protocol: 'udp', port: 53 }],
+        egressAllowedPorts: [
+          { protocol: 'tcp', port: 3128 },
+          { protocol: 'udp', port: 53 },
+        ],
         privateServices: [{ app: 'tenant-pg', port: 5432 }],
       },
       client,
       null,
     )
 
-    const longProjectId = 'very-long-project-identifier-that-definitely-exceeds-fly-sixty-three-chars'
+    const longProjectId =
+      'very-long-project-identifier-that-definitely-exceeds-fly-sixty-three-chars'
     const shortApp = flyioPkg.appNameForProject('mol-sandbox', input.projectId)
     const hashedApp = flyioPkg.appNameForProject('mol-sandbox', longProjectId)
 
@@ -835,7 +894,10 @@ async function runFlyio(input) {
       app: 'demo-app',
       targets: [{ host: '1.1.1.1', port: 443 }],
       policyPorts: [{ protocol: 'tcp', port: 3128 }],
-      appliedPolicyPorts: [{ protocol: 'tcp', port: 3128 }, { protocol: 'tcp', port: 443 }],
+      appliedPolicyPorts: [
+        { protocol: 'tcp', port: 3128 },
+        { protocol: 'tcp', port: 443 },
+      ],
     })
 
     return {
@@ -872,16 +934,25 @@ async function runFlyio(input) {
         clamped: flyioPkg.retryDelayMs(1, '99'),
       },
       mergedPorts: flyioPkg.mergeEgressPorts(
-        [{ protocol: 'tcp', port: 3128 }, { protocol: 'udp', port: 53 }],
+        [
+          { protocol: 'tcp', port: 3128 },
+          { protocol: 'udp', port: 53 },
+        ],
         [{ app: 'tenant-pg', port: 5432 }],
       ),
       parsedServices: flyioPkg.parsePrivateServices('tenant-pg:5432,proxy:3129,tenant-pg:5432'),
-      parsedTargets: flyioPkg.parseEgressProbeTargets('1.1.1.1:443,[2606:4700:4700::1111]:443,bad.host:443'),
+      parsedTargets: flyioPkg.parseEgressProbeTargets(
+        '1.1.1.1:443,[2606:4700:4700::1111]:443,bad.host:443',
+      ),
       parsedAllowedPorts: flyioPkg.parseEgressAllowedPorts('tcp:3128,udp:53,8080'),
       encodedRoutes: flyioPkg.encodePrivateRoutes({ 'tenant-pg': 'fdaa:0:1::2' }),
       decodedRoutes: flyioPkg.decodePrivateRoutes('tenant-pg=fdaa:0:1::2'),
       undeclaredFlycastErr,
-      execRejectionResult: flyioPkg.toExecResult({ stdout: '', stderr: 'Unhandled rejection: Rejection([PayloadTooLarge])', exit_code: 0 }),
+      execRejectionResult: flyioPkg.toExecResult({
+        stdout: '',
+        stderr: 'Unhandled rejection: Rejection([PayloadTooLarge])',
+        exit_code: 0,
+      }),
       execSignalResult: flyioPkg.toExecResult({ stdout: '', stderr: '', exit_signal: 9 }),
       execRes,
       dirEntries,
@@ -894,9 +965,19 @@ async function runFlyio(input) {
       egressFiltered,
       driftVerdict,
       archiveMember: flyioPkg.archiveMember('/workspace/app/'),
-      hasLiveLeaseFresh: flyioPkg.hasLiveLease([{ key: 'k', size: 1, lastModified: '2026-10-01T00:05:00.000Z' }], 600_000, Date.parse('2026-10-01T00:10:00.000Z')),
-      hasLiveLeaseStale: flyioPkg.hasLiveLease([{ key: 'k', size: 1, lastModified: '2026-10-01T00:00:00.000Z' }], 600_000, Date.parse('2026-10-01T00:20:00.000Z')),
-      policyApplied: requests.find((r) => r.method === 'POST' && r.path.endsWith('/network_policies'))?.body ?? null,
+      hasLiveLeaseFresh: flyioPkg.hasLiveLease(
+        [{ key: 'k', size: 1, lastModified: '2026-10-01T00:05:00.000Z' }],
+        600_000,
+        Date.parse('2026-10-01T00:10:00.000Z'),
+      ),
+      hasLiveLeaseStale: flyioPkg.hasLiveLease(
+        [{ key: 'k', size: 1, lastModified: '2026-10-01T00:00:00.000Z' }],
+        600_000,
+        Date.parse('2026-10-01T00:20:00.000Z'),
+      ),
+      policyApplied:
+        requests.find((r) => r.method === 'POST' && r.path.endsWith('/network_policies'))?.body ??
+        null,
     }
   } finally {
     if (prevGap === undefined) delete process.env.FLY_API_MIN_REQUEST_GAP_MS
@@ -995,7 +1076,10 @@ async function runSprites(input) {
     listSprites: async (opts) => {
       if (!opts?.continuationToken) {
         return {
-          sprites: [{ name: 'mol-one', status: 'running' }, { name: 'mol-two', status: 'warm' }],
+          sprites: [
+            { name: 'mol-one', status: 'running' },
+            { name: 'mol-two', status: 'warm' },
+          ],
           hasMore: true,
           nextContinuationToken: 'page-2',
         }

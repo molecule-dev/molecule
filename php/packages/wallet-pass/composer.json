@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-wallet-pass",
+  "description": "Apple Wallet (.pkpass CMS-signed ZIP) and Google Wallet (RS256 JWT) pass generators plus HTTP handlers.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "ext-openssl": "*",
+    "ext-mbstring": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

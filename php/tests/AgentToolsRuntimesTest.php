@@ -157,7 +157,7 @@ final class AgentToolsRuntimesTest extends TestCase
     {
         $ref = self::reference()['claude'];
         self::assertSame($ref['hosts'], ClaudeCodeAgentRuntime::RUNTIME_ALLOWED_HOSTS);
-        $ghToken = 'ghp_1234567890abcdefghij123456';
+        $ghToken = 'ghp_'.str_repeat('a', 24);
 
         $okSbx = $this->makeSandbox('ok');
         $bonds = new Bonds;
@@ -215,7 +215,7 @@ final class AgentToolsRuntimesTest extends TestCase
         self::assertSame($ref['recordCount'], count(PiEvents::splitJsonlRecords($jsonl)));
         self::assertSame($ref['summary'], PiEvents::summarizePiEvents($jsonl));
 
-        $ghToken = 'ghp_1234567890abcdefghij123456';
+        $ghToken = 'ghp_'.str_repeat('a', 24);
         $okSbx = $this->makeSandbox('ok', $jsonl);
         $bonds = new Bonds;
         (new CodeSandbox($bonds))->setProvider($okSbx['provider']);

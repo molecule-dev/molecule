@@ -201,7 +201,11 @@ const out = {}
   const synthDefault = await runHttp(
     [
       { status: 429, headers: { 'retry-after': '2' }, raw: 'slow down' },
-      { status: 200, b64: Buffer.from('ID3mp3data').toString('base64'), headers: { 'content-type': 'audio/mpeg' } },
+      {
+        status: 200,
+        b64: Buffer.from('ID3mp3data').toString('base64'),
+        headers: { 'content-type': 'audio/mpeg' },
+      },
     ],
     () =>
       p.synthesize({
@@ -271,7 +275,13 @@ const out = {}
       }),
   )
   const translateSrt = await runHttp(
-    [{ status: 200, raw: '1\n00:00:00,000 --> 00:00:01,000\nHi\n', headers: { 'content-type': 'text/plain' } }],
+    [
+      {
+        status: 200,
+        raw: '1\n00:00:00,000 --> 00:00:01,000\nHi\n',
+        headers: { 'content-type': 'text/plain' },
+      },
+    ],
     () => p.translate({ audio: Buffer.from('RIFFfr'), responseFormat: 'srt' }),
   )
 
@@ -295,7 +305,11 @@ const out = {}
   const synth = await runHttp(
     [
       { status: 503, raw: 'busy' },
-      { status: 200, b64: Buffer.from('pcm-audio-bytes').toString('base64'), headers: { 'content-type': 'audio/pcm' } },
+      {
+        status: 200,
+        b64: Buffer.from('pcm-audio-bytes').toString('base64'),
+        headers: { 'content-type': 'audio/pcm' },
+      },
     ],
     () =>
       p.synthesizeSpeech({
@@ -361,7 +375,11 @@ const out = {}
     targetDelayMs: 480,
     socketFactory: okSock.factory,
   })
-  const transcribeOk = await pOk.transcribe({ audio: sampleWav16k, language: 'en-US', model: 'audio8-custom' })
+  const transcribeOk = await pOk.transcribe({
+    audio: sampleWav16k,
+    language: 'en-US',
+    model: 'audio8-custom',
+  })
 
   const errSock = fakeSocketFactory({
     triggerOnSend: (d) => typeof d === 'string' && d.includes('"final":true'),
@@ -571,7 +589,12 @@ const out = {}
   out.nemo = {
     name: p.name,
     streamingAppendOnly: p.streamingAppendOnly,
-    speakerLabels: [speakerLabel(0), speakerLabel('SPEAKER_2'), speakerLabel('Alice'), speakerLabel(null)],
+    speakerLabels: [
+      speakerLabel(0),
+      speakerLabel('SPEAKER_2'),
+      speakerLabel('Alice'),
+      speakerLabel(null),
+    ],
     segmentsFromNoSpeaker: segmentsFromWords([{ word: 'a', start: 0, end: 1 }]),
     transcribeDiarized,
     transcribeText,
@@ -664,7 +687,9 @@ function createNeedle() {
     })
 
     // 32 seconds -> 2 windows (30s + 2s)
-    const longWav = Buffer.from(encodeWav(makeSamples(32 * WHISTLE_SAMPLE_RATE), WHISTLE_SAMPLE_RATE))
+    const longWav = Buffer.from(
+      encodeWav(makeSamples(32 * WHISTLE_SAMPLE_RATE), WHISTLE_SAMPLE_RATE),
+    )
     const transcribeTwoWin = await p.transcribe({
       audio: longWav,
       language: 'en-US',
@@ -696,7 +721,12 @@ function createNeedle() {
       name: p.name,
       streamingAppendOnly: p.streamingAppendOnly,
       maxClipSeconds: WHISTLE_MAX_CLIP_SECONDS,
-      keywords: [normalizeKeywords(['alpha', 'beta']), normalizeKeywords('single'), normalizeKeywords(''), normalizeKeywords(null)],
+      keywords: [
+        normalizeKeywords(['alpha', 'beta']),
+        normalizeKeywords('single'),
+        normalizeKeywords(''),
+        normalizeKeywords(null),
+      ],
       transcribeTwoWin,
       badLang,
       badPath,

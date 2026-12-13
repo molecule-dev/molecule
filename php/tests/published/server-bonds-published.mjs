@@ -19,13 +19,10 @@ try {
     setBodyParser,
     setJsonParserFactory,
   } = await import('@molecule/api-middleware-body-parser')
-  const {
-    hasCookieParser,
-    getCookieParserFactory,
-    setCookieParser,
-    setCookieParserFactory,
-  } = await import('@molecule/api-middleware-cookie-parser')
-  const { hasCors, getCorsFactory, setCors, setCorsFactory } = await import('@molecule/api-middleware-cors')
+  const { hasCookieParser, getCookieParserFactory, setCookieParser, setCookieParserFactory } =
+    await import('@molecule/api-middleware-cookie-parser')
+  const { hasCors, getCorsFactory, setCors, setCorsFactory } =
+    await import('@molecule/api-middleware-cors')
   const honoBody = await import('@molecule/api-middleware-body-parser-hono')
   const honoCookie = await import('@molecule/api-middleware-cookie-parser-hono')
   const honoCors = await import('@molecule/api-middleware-cors-hono')
@@ -43,9 +40,8 @@ try {
   const { sign, verify } = await import('@molecule/api-jwt/session.js')
   const { getProvider: getDataStore } = await import('@molecule/api-database').catch(() => ({}))
   const { setStore } = await import('@molecule/api-database')
-  const { createServer: createHonoServer, createResourceRouter: createHonoRouter } = await import(
-    '@molecule/api-server-default-hono'
-  )
+  const { createServer: createHonoServer, createResourceRouter: createHonoRouter } =
+    await import('@molecule/api-server-default-hono')
   const { setupDefaultBonds: setupHonoBonds } = await import('@molecule/api-bonds-default-hono')
   const {
     classifyTaggedError: classifyExpressError,
@@ -75,13 +71,9 @@ try {
     process.env.NODE_ENV = envVal
     const hdrs = {}
     let nextCalled = false
-    securityHeadersMiddleware(
-      {},
-      { setHeader: (k, v) => (hdrs[k.toLowerCase()] = v) },
-      () => {
-        nextCalled = true
-      },
-    )
+    securityHeadersMiddleware({}, { setHeader: (k, v) => (hdrs[k.toLowerCase()] = v) }, () => {
+      nextCalled = true
+    })
     secHeaders[envVal] = { headers: hdrs, next: nextCalled }
   }
   process.env.NODE_ENV = 'test'
@@ -92,7 +84,11 @@ try {
   setErrorTracker({
     init: () => {},
     captureException: (err, ctx) => {
-      expressCaptured.push({ source: ctx?.tags?.source, method: ctx?.request?.method, url: ctx?.request?.url })
+      expressCaptured.push({
+        source: ctx?.tags?.source,
+        method: ctx?.request?.method,
+        url: ctx?.request?.url,
+      })
       return 'e1'
     },
     captureMessage: () => 'm1',
@@ -111,7 +107,10 @@ try {
   for (const input of [
     'Unauthorized',
     'Unauthorized.',
-    Object.assign(new Error('Missing Stripe key'), { statusCode: 503, errorKey: 'config.notConfigured' }),
+    Object.assign(new Error('Missing Stripe key'), {
+      statusCode: 503,
+      errorKey: 'config.notConfigured',
+    }),
     { type: 'entity.too.large' },
     new Error('Sensitive DB failure'),
   ]) {
@@ -151,7 +150,7 @@ try {
       bootOrder.push('bonds')
       setBodyParser(expressBody.provider)
       setJsonParserFactory(expressBody.jsonParserFactory)
-      setCookieParser(expressCookie.cookieParserFactory('0123456789abcdef0123456789abcdef'))
+      setCookieParser(expressCookie.cookieParserFactory('a'.repeat(32)))
       setCookieParserFactory(expressCookie.cookieParserFactory)
       setCors(
         expressCors.corsFactory({
@@ -178,10 +177,17 @@ try {
     getRouter: async () => {
       bootOrder.push('router')
       const r = express.Router()
-      r.post('/echo', (req, res) => res.status(201).json({ body: req.body, rawBody: req.rawBody ?? null }))
+      r.post('/echo', (req, res) =>
+        res.status(201).json({ body: req.body, rawBody: req.rawBody ?? null }),
+      )
       r.get('/unauth', (_req, _res, next) => next('Unauthorized.'))
       r.get('/tagged', (_req, _res, next) =>
-        next(Object.assign(new Error('Stripe key missing'), { statusCode: 503, errorKey: 'config.notConfigured' })),
+        next(
+          Object.assign(new Error('Stripe key missing'), {
+            statusCode: 503,
+            errorKey: 'config.notConfigured',
+          }),
+        ),
       )
       r.get('/boom', (_req, _res, next) => next(new Error('leaked db error')))
       return { router: r }
@@ -198,7 +204,9 @@ try {
   }
   await createExpress(0)
   httpMod.createServer = origCreate
-  await new Promise((resolve) => (capturedServer.listening ? resolve() : capturedServer.once('listening', resolve)))
+  await new Promise((resolve) =>
+    capturedServer.listening ? resolve() : capturedServer.once('listening', resolve),
+  )
   const expressPort = capturedServer.address().port
   const expressBase = `http://127.0.0.1:${expressPort}`
 
@@ -218,7 +226,10 @@ try {
       bodyStatus: (await live.json()).status,
     }
     const readyFirst = await fetch(`${expressBase}/health/ready`)
-    expressLive.readyFirst = { status: readyFirst.status, bodyStatus: (await readyFirst.json()).status }
+    expressLive.readyFirst = {
+      status: readyFirst.status,
+      bodyStatus: (await readyFirst.json()).status,
+    }
     const ready = await fetch(`${expressBase}/health/ready`)
     expressLive.ready = { status: ready.status, bodyStatus: (await ready.json()).status }
     const rmCheck = registerReadinessCheck({ name: 'db', check: () => false })
@@ -294,7 +305,11 @@ try {
   setErrorTracker({
     init: () => {},
     captureException: (err, ctx) => {
-      honoCaptured.push({ source: ctx?.tags?.source, method: ctx?.request?.method, url: ctx?.request?.url })
+      honoCaptured.push({
+        source: ctx?.tags?.source,
+        method: ctx?.request?.method,
+        url: ctx?.request?.url,
+      })
       return 'h1'
     },
     captureMessage: () => 'm1',
@@ -314,7 +329,7 @@ try {
     setup: () => {
       setBodyParser(honoBody.provider)
       setJsonParserFactory(honoBody.jsonParserFactory)
-      setCookieParser(honoCookie.cookieParserFactory('0123456789abcdef0123456789abcdef'))
+      setCookieParser(honoCookie.cookieParserFactory('a'.repeat(32)))
       setCookieParserFactory(honoCookie.cookieParserFactory)
       setCors(
         honoCors.corsFactory({
@@ -330,7 +345,9 @@ try {
     },
     mount(router) {
       router.get('/items/:id', (req, res) => res.json({ id: req.params.id, tag: req.query.tag }))
-      router.post('/echo', (req, res) => res.status(201).json({ body: req.body, rawBody: req.rawBody ?? null }))
+      router.post('/echo', (req, res) =>
+        res.status(201).json({ body: req.body, rawBody: req.rawBody ?? null }),
+      )
       router.get('/empty', (_req, res) => res.status(204).end())
       router.get('/stream', (_req, res) => {
         res.setHeader('content-type', 'text/event-stream')
@@ -340,7 +357,12 @@ try {
       })
       router.get('/unauthorized', (_req, _res, next) => next('Unauthorized.'))
       router.get('/tagged-503', (_req, _res, next) =>
-        next(Object.assign(new Error('Stripe key missing'), { statusCode: 503, errorKey: 'config.notConfigured' })),
+        next(
+          Object.assign(new Error('Stripe key missing'), {
+            statusCode: 503,
+            errorKey: 'config.notConfigured',
+          }),
+        ),
       )
       router.get('/boom', (_req, res, next) => {
         res.setHeader('authorization', 'Bearer secret')
@@ -368,7 +390,11 @@ try {
   const hItem = await honoApp.request('/api/items/abc?tag=one&tag=two')
   honoRes.item = { status: hItem.status, body: await hItem.json() }
   const hHead = await honoApp.request('/api/items/abc?tag=one', { method: 'HEAD' })
-  honoRes.head = { status: hHead.status, body: await hHead.text(), hasContentLength: hHead.headers.has('content-length') }
+  honoRes.head = {
+    status: hHead.status,
+    body: await hHead.text(),
+    hasContentLength: hHead.headers.has('content-length'),
+  }
   const hEcho = await honoApp.request('/api/echo', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -382,9 +408,17 @@ try {
   })
   honoRes.raw = { status: hRaw.status, body: await hRaw.json() }
   const hEmpty = await honoApp.request('/api/empty')
-  honoRes.empty = { status: hEmpty.status, text: await hEmpty.text(), contentType: hEmpty.headers.get('content-type') }
+  honoRes.empty = {
+    status: hEmpty.status,
+    text: await hEmpty.text(),
+    contentType: hEmpty.headers.get('content-type'),
+  }
   const hStream = await honoApp.request('/api/stream')
-  honoRes.stream = { status: hStream.status, contentType: hStream.headers.get('content-type'), text: await hStream.text() }
+  honoRes.stream = {
+    status: hStream.status,
+    contentType: hStream.headers.get('content-type'),
+    text: await hStream.text(),
+  }
   const hPreflight = await honoApp.request('/api/echo', {
     method: 'OPTIONS',
     headers: {
@@ -438,11 +472,11 @@ try {
     honoBondErrors.shortJwt = e.message
   }
   try {
-    setupHonoBonds({ pool: {}, env: { JWT_HMAC_SECRET: '0123456789abcdef0123456789abcdef' } })
+    setupHonoBonds({ pool: {}, env: { JWT_HMAC_SECRET: 'a'.repeat(32) } })
   } catch (e) {
     honoBondErrors.unpairedDb = e.message
   }
-  const jwtSecret = '0123456789abcdef0123456789abcdef'
+  const jwtSecret = 'a'.repeat(32)
   setupHonoBonds({
     env: {
       JWT_HMAC_SECRET: jwtSecret,
@@ -495,7 +529,9 @@ try {
     }
   }
   expressHandlersSpec.getUserIdNone = expressBonds.getUserId(makeMockRes({}).res)
-  expressHandlersSpec.getUserIdSome = expressBonds.getUserId(makeMockRes({ session: { userId: 'u-9' } }).res)
+  expressHandlersSpec.getUserIdSome = expressBonds.getUserId(
+    makeMockRes({ session: { userId: 'u-9' } }).res,
+  )
   const rUnauth = makeMockRes({})
   expressHandlersSpec.requireUserNone = {
     ret: expressBonds.requireUser(rUnauth.res),
@@ -507,7 +543,9 @@ try {
     out: rAuth.out,
   }
   expressHandlersSpec.paramIdString = expressBonds.getParamId({ params: { id: 'abc' } })
-  expressHandlersSpec.paramIdArray = expressBonds.getParamId({ params: { id: ['first', 'second'] } })
+  expressHandlersSpec.paramIdArray = expressBonds.getParamId({
+    params: { id: ['first', 'second'] },
+  })
   const rVal = makeMockRes({})
   expressBonds.validationError(rVal.res, [{ path: ['email'], message: 'Invalid' }])
   expressHandlersSpec.validationError = rVal.out
@@ -531,8 +569,8 @@ try {
 
   // Ownership checks against a mock DataStore
   const fakeRows = {
-    '1': { id: '1', owner_id: 'u-9', user_id: 'u-9', title: 'Mine' },
-    '2': { id: '2', owner_id: 'u-other', user_id: 'u-other', title: 'Theirs' },
+    1: { id: '1', owner_id: 'u-9', user_id: 'u-9', title: 'Mine' },
+    2: { id: '2', owner_id: 'u-other', user_id: 'u-other', title: 'Theirs' },
   }
   setStore({
     findById: async (_t, id) => fakeRows[String(id)] ?? null,
@@ -555,7 +593,8 @@ try {
   expressHandlersSpec.schemas = {
     idOk: expressBonds.idParamSchema.safeParse({ id: 'abc' }).success,
     idEmpty: expressBonds.idParamSchema.safeParse({ id: '' }).success,
-    uuidOk: expressBonds.uuidParamSchema.safeParse({ id: '123e4567-e89b-42d3-a456-426614174000' }).success,
+    uuidOk: expressBonds.uuidParamSchema.safeParse({ id: '123e4567-e89b-42d3-a456-426614174000' })
+      .success,
     uuidBad: expressBonds.uuidParamSchema.safeParse({ id: 'not-a-uuid' }).success,
   }
 
@@ -681,7 +720,8 @@ try {
       bondsHono: honoBondsState,
       bondsExpress: {
         handlers: expressHandlersSpec,
-        devEmailCaptured: Array.isArray(devMailResult.accepted) && devMailResult.accepted[0] === 'b@test.com',
+        devEmailCaptured:
+          Array.isArray(devMailResult.accepted) && devMailResult.accepted[0] === 'b@test.com',
         billing: billingSpec,
       },
     }),

@@ -148,19 +148,33 @@ if (kind === 'deploy-rollout-default') {
       const state = restartPoll === 1 ? 'stopped' : 'started'
       return {
         status: 0,
-        stdout: JSON.stringify([{ id: '148ed12345abcd', state, instance_id: '01J1', config: { image: 'registry.fly.io/my-app:v1' } }]),
+        stdout: JSON.stringify([
+          {
+            id: '148ed12345abcd',
+            state,
+            instance_id: '01J1',
+            config: { image: 'registry.fly.io/my-app:v1' },
+          },
+        ]),
         stderr: '',
       }
     }
     return { status: 0, stdout: '', stderr: '' }
   }
-  const restarted = await restartFlyMachine({ app: 'my-app', run, restartBudgetMs: 5000, pollMs: 1 }, '148ed12345abcd')
+  const restarted = await restartFlyMachine(
+    { app: 'my-app', run, restartBudgetMs: 5000, pollMs: 1 },
+    '148ed12345abcd',
+  )
 
   const instCalls = []
   const instRun = async (args) => {
     instCalls.push(args)
     if (args[0] === 'machine' && args[1] === 'list') {
-      return { status: 0, stdout: JSON.stringify([{ id: '148ed12345abcd', state: 'stopped' }]), stderr: '' }
+      return {
+        status: 0,
+        stdout: JSON.stringify([{ id: '148ed12345abcd', state: 'stopped' }]),
+        stderr: '',
+      }
     }
     return { status: 0, stdout: '', stderr: '' }
   }
@@ -193,7 +207,9 @@ if (kind === 'deploy-rollout-default') {
     JSON.stringify(
       normalize({
         durations: ['500ms', '5s', '1m30s', '1h2m3s', 'bad', ' 5s '].map(parseFlyDurationMs),
-        grace: serviceCheckGraceMs({ config: { services: [{ checks: [{ grace_period: '5s' }, { grace_period: '1m' }] }] } }),
+        grace: serviceCheckGraceMs({
+          config: { services: [{ checks: [{ grace_period: '5s' }, { grace_period: '1m' }] }] },
+        }),
         machines,
         homo,
         restarted,
@@ -218,8 +234,14 @@ if (kind === 'deploy-rollout-default') {
     return new Response(next.body, { status: next.status })
   }
 
-  const probeFallback = await probeSandboxReadiness({ id: 'sb-1', upstreamUrl: 'http://sb-1.test/', sandbox: null }, 1000)
-  const probeDirect = await probeSandboxReadiness({ id: 'sb-2', upstreamUrl: 'http://sb-2.test', sandbox: null }, 1000)
+  const probeFallback = await probeSandboxReadiness(
+    { id: 'sb-1', upstreamUrl: 'http://sb-1.test/', sandbox: null },
+    1000,
+  )
+  const probeDirect = await probeSandboxReadiness(
+    { id: 'sb-2', upstreamUrl: 'http://sb-2.test', sandbox: null },
+    1000,
+  )
 
   const execCalls = []
   const destroyed = []
@@ -231,8 +253,16 @@ if (kind === 'deploy-rollout-default') {
     },
   }
   const instProvider = createSandboxInstanceProvider({
-    provider: { name: 'docker', destroy: async (id) => { destroyed.push(id) } },
-    launch: async (i) => ({ sandbox: { ...fakeSandbox, id: `sb-${i}` }, upstreamUrl: `http://sb-${i}.test` }),
+    provider: {
+      name: 'docker',
+      destroy: async (id) => {
+        destroyed.push(id)
+      },
+    },
+    launch: async (i) => ({
+      sandbox: { ...fakeSandbox, id: `sb-${i}` },
+      upstreamUrl: `http://sb-${i}.test`,
+    }),
     readinessProbe: async () => true,
   })
   const created = await instProvider.create(0)
@@ -326,9 +356,13 @@ if (kind === 'deploy-rollout-default') {
   console.log(
     JSON.stringify(
       normalize({
-        contentTypes: ['/index.html', '/a/b.js', '/a/style.CSS', '/a/noext', '/a/icon.svg'].map((p) => contentTypeFor(p)),
+        contentTypes: ['/index.html', '/a/b.js', '/a/style.CSS', '/a/noext', '/a/icon.svg'].map(
+          (p) => contentTypeFor(p),
+        ),
         customCt: contentTypeFor('/x.bin', ' application/custom '),
-        invalidPaths: ['no-slash', '/dir/', '/a\\b', '/a//b', '/a/../b', '/ok.html'].map(invalidSitePath),
+        invalidPaths: ['no-slash', '/dir/', '/a\\b', '/a//b', '/a/../b', '/ok.html'].map(
+          invalidSitePath,
+        ),
         release,
         phases,
         logs,

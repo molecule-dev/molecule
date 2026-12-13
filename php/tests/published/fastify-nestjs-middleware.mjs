@@ -112,7 +112,11 @@ const hooks = registerHooks({
       if (/^\.\.?\/.*\.js$/.test(specifier)) {
         return next(specifier.slice(0, -3) + '.ts', context)
       }
-      if (!specifier.startsWith('.') && !specifier.startsWith('/') && !specifier.startsWith('node:')) {
+      if (
+        !specifier.startsWith('.') &&
+        !specifier.startsWith('/') &&
+        !specifier.startsWith('node:')
+      ) {
         return next(specifier, { ...context, parentURL: import.meta.url })
       }
     }
@@ -150,7 +154,8 @@ try {
     return new Promise((resolve) => {
       res.json = res.send = (payload) => resolve({ ...result, payload })
       const maybePromise = middleware(req, res, (error) => {
-        if (error) resolve({ status: error.statusCode, key: error.errorKey, message: error.message })
+        if (error)
+          resolve({ status: error.statusCode, key: error.errorKey, message: error.message })
         else {
           const out = {
             body: Buffer.isBuffer(req.body) ? req.body.toString('utf8') : req.body,
@@ -204,7 +209,11 @@ try {
 
     const rawCases = []
     for (const [type, body, options] of [
-      ['application/vnd.webhook+json', '{"event":"paid"}', { type: 'application/vnd.webhook+json', limit: '1kb' }],
+      [
+        'application/vnd.webhook+json',
+        '{"event":"paid"}',
+        { type: 'application/vnd.webhook+json', limit: '1kb' },
+      ],
       ['text/plain', 'ignored', { type: 'application/octet-stream', limit: '1kb' }],
       ['application/octet-stream', '0123456789', { limit: '4b' }],
     ]) {

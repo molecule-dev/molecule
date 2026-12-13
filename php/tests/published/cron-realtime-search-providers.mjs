@@ -32,7 +32,10 @@ if (kind === 'cron-bullmq') {
   registerHooks({
     resolve(specifier, context, nextResolve) {
       if (specifier === 'bullmq') {
-        return { url: 'data:text/javascript,' + encodeURIComponent(`
+        return {
+          url:
+            'data:text/javascript,' +
+            encodeURIComponent(`
           const state = globalThis.__mockBullmqState
           export class Queue {
             constructor(name, opts) {
@@ -63,7 +66,9 @@ if (kind === 'cron-bullmq') {
             on() {}
             async close() {}
           }
-        `), shortCircuit: true }
+        `),
+          shortCircuit: true,
+        }
       }
       return nextResolve(specifier, context)
     },
@@ -86,7 +91,14 @@ if (kind === 'cron-bullmq') {
   const capturedConnection = globalThis.__mockBullmqState.capturedConnections[0]
 
   let ran = 0
-  const id = await cron.schedule('nightly-sync', '0 3 * * *', async () => { ran += 1 }, { runOnInit: true })
+  const id = await cron.schedule(
+    'nightly-sync',
+    '0 3 * * *',
+    async () => {
+      ran += 1
+    },
+    { runOnInit: true },
+  )
   const list1 = normalize(await cron.list())
   await cron.pause(id)
   const pausedKeys = [...globalThis.__mockBullmqState.kv.keys()]
@@ -98,56 +110,79 @@ if (kind === 'cron-bullmq') {
   await cron.runNow(id)
   const listAfterRun = normalize(await cron.list())
 
-  const failId = await cron.schedule('failing-job', '0 4 * * *', async () => { throw new Error('private db password') })
+  const failId = await cron.schedule('failing-job', '0 4 * * *', async () => {
+    throw new Error('private db password')
+  })
   let tickFailErr = ''
-  try { await globalThis.__mockBullmqState.lastWorkerProcessor({ name: failId }) } catch (e) { tickFailErr = e.message }
+  try {
+    await globalThis.__mockBullmqState.lastWorkerProcessor({ name: failId })
+  } catch (e) {
+    tickFailErr = e.message
+  }
   await cron.cancel(failId)
 
   await cron.cancel(id)
   const listAfterCancel = normalize(await cron.list())
 
   let missingCancelErr = ''
-  try { await cron.cancel('does-not-exist') } catch (e) { missingCancelErr = e.message }
+  try {
+    await cron.cancel('does-not-exist')
+  } catch (e) {
+    missingCancelErr = e.message
+  }
   let missingPauseErr = ''
-  try { await cron.pause('does-not-exist') } catch (e) { missingPauseErr = e.message }
+  try {
+    await cron.pause('does-not-exist')
+  } catch (e) {
+    missingPauseErr = e.message
+  }
   let missingRunErr = ''
-  try { await cron.runNow('does-not-exist') } catch (e) { missingRunErr = e.message }
+  try {
+    await cron.runNow('does-not-exist')
+  } catch (e) {
+    missingRunErr = e.message
+  }
 
   await cron.close()
 
-  const stripTimes = (jobs) => jobs.map((j) => ({
-    id: j.id,
-    name: j.name,
-    cron: j.cron,
-    status: j.status,
-    runCount: j.runCount,
-    hasLastRun: j.lastRun !== undefined,
-    hasNextRun: j.nextRun !== undefined,
-  }))
+  const stripTimes = (jobs) =>
+    jobs.map((j) => ({
+      id: j.id,
+      name: j.name,
+      cron: j.cron,
+      status: j.status,
+      runCount: j.runCount,
+      hasLastRun: j.lastRun !== undefined,
+      hasNextRun: j.nextRun !== undefined,
+    }))
 
-  console.log(JSON.stringify(normalize({
-    badUrlErr,
-    capturedConnection: {
-      host: capturedConnection.host,
-      port: capturedConnection.port,
-      username: capturedConnection.username,
-      password: capturedConnection.password,
-      db: capturedConnection.db,
-      hasTls: Boolean(capturedConnection.tls),
-    },
-    id,
-    ran,
-    pausedKeys,
-    list1: stripTimes(list1),
-    listPaused: stripTimes(listPaused),
-    listResumed: stripTimes(listResumed),
-    listAfterRun: stripTimes(listAfterRun),
-    tickFailErr,
-    listAfterCancel,
-    missingCancelErr,
-    missingPauseErr,
-    missingRunErr,
-  })))
+  console.log(
+    JSON.stringify(
+      normalize({
+        badUrlErr,
+        capturedConnection: {
+          host: capturedConnection.host,
+          port: capturedConnection.port,
+          username: capturedConnection.username,
+          password: capturedConnection.password,
+          db: capturedConnection.db,
+          hasTls: Boolean(capturedConnection.tls),
+        },
+        id,
+        ran,
+        pausedKeys,
+        list1: stripTimes(list1),
+        listPaused: stripTimes(listPaused),
+        listResumed: stripTimes(listResumed),
+        listAfterRun: stripTimes(listAfterRun),
+        tickFailErr,
+        listAfterCancel,
+        missingCancelErr,
+        missingPauseErr,
+        missingRunErr,
+      }),
+    ),
+  )
 } else if (kind === 'cron-node-cron') {
   const cron = createNodeCron({ timezone: 'UTC' })
   let invalidErr = ''
@@ -158,7 +193,14 @@ if (kind === 'cron-bullmq') {
   }
 
   let ran = 0
-  const id = await cron.schedule('sync-job', '0 3 * * *', async () => { ran += 1 }, { runOnInit: true, maxRuns: 2 })
+  const id = await cron.schedule(
+    'sync-job',
+    '0 3 * * *',
+    async () => {
+      ran += 1
+    },
+    { runOnInit: true, maxRuns: 2 },
+  )
   const list1 = normalize(await cron.list())
   await cron.pause(id)
   const listPaused = normalize(await cron.list())
@@ -168,59 +210,82 @@ if (kind === 'cron-bullmq') {
   const listCompleted = normalize(await cron.list())
 
   let limitErr = ''
-  try { await cron.runNow(id) } catch (e) { limitErr = e.message.replace(id, '<ID>') }
+  try {
+    await cron.runNow(id)
+  } catch (e) {
+    limitErr = e.message.replace(id, '<ID>')
+  }
 
   await cron.resume(id)
   const listStillCompleted = normalize(await cron.list())
 
   await cron.cancel(id)
   let missingErr = ''
-  try { await cron.cancel('missing-id') } catch (e) { missingErr = e.message }
+  try {
+    await cron.cancel('missing-id')
+  } catch (e) {
+    missingErr = e.message
+  }
 
   await cron.schedule('six-field', '*/10 * * * * *', async () => {})
   const list6 = normalize(await cron.list())
   await cron.close()
   const listAfterClose = normalize(await cron.list())
 
-  const stripJob = (jobs) => jobs.map((j) => ({
-    name: j.name,
-    cron: j.cron,
-    status: j.status,
-    runCount: j.runCount,
-    hasLastRun: j.lastRun !== undefined,
-    hasNextRun: j.nextRun !== undefined,
-  }))
+  const stripJob = (jobs) =>
+    jobs.map((j) => ({
+      name: j.name,
+      cron: j.cron,
+      status: j.status,
+      runCount: j.runCount,
+      hasLastRun: j.lastRun !== undefined,
+      hasNextRun: j.nextRun !== undefined,
+    }))
 
-  console.log(JSON.stringify(normalize({
-    invalidErr,
-    ran,
-    list1: stripJob(list1),
-    listPaused: stripJob(listPaused),
-    listResumed: stripJob(listResumed),
-    listCompleted: stripJob(listCompleted),
-    limitErr,
-    listStillCompleted: stripJob(listStillCompleted),
-    missingErr,
-    list6Count: list6.length,
-    list6Name: list6[0]?.name,
-    listAfterClose,
-  })))
+  console.log(
+    JSON.stringify(
+      normalize({
+        invalidErr,
+        ran,
+        list1: stripJob(list1),
+        listPaused: stripJob(listPaused),
+        listResumed: stripJob(listResumed),
+        listCompleted: stripJob(listCompleted),
+        limitErr,
+        listStillCompleted: stripJob(listStillCompleted),
+        missingErr,
+        list6Count: list6.length,
+        list6Name: list6[0]?.name,
+        listAfterClose,
+      }),
+    ),
+  )
 } else if (kind === 'realtime-socketio') {
   const provider = createSocketIo({ deferAttach: true, namespace: '/' })
-  const r1 = normalize(await provider.createRoom('lobby', { metadata: { topic: 'general' }, maxClients: 2 }))
+  const r1 = normalize(
+    await provider.createRoom('lobby', { metadata: { topic: 'general' }, maxClients: 2 }),
+  )
   const r2 = normalize(await provider.createRoom('persist', { persistent: true }))
   await provider.joinRoom(r1.id, 'u1')
   await provider.joinRoom(r1.id, 'u1')
   await provider.joinRoom(r1.id, 'u2')
   let fullErr = ''
-  try { await provider.joinRoom(r1.id, 'u3') } catch (e) { fullErr = e.message }
+  try {
+    await provider.joinRoom(r1.id, 'u3')
+  } catch (e) {
+    fullErr = e.message
+  }
   const roomsBefore = normalize(await provider.getRooms())
   const presenceBefore = (await provider.getPresence(r1.id)).map((p) => p.clientId)
 
   await provider.broadcast('unknown-room', 'ping', { ok: true })
 
   let sendMissingErr = ''
-  try { await provider.sendTo('ghost', 'hi', {}) } catch (e) { sendMissingErr = e.message }
+  try {
+    await provider.sendTo('ghost', 'hi', {})
+  } catch (e) {
+    sendMissingErr = e.message
+  }
 
   await provider.leaveRoom(r1.id, 'u1')
   await provider.leaveRoom(r1.id, 'u2')
@@ -229,7 +294,11 @@ if (kind === 'cron-bullmq') {
   const roomsAfterLeave = normalize(await provider.getRooms())
 
   let missingPresenceErr = ''
-  try { await provider.getPresence(r1.id) } catch (e) { missingPresenceErr = e.message }
+  try {
+    await provider.getPresence(r1.id)
+  } catch (e) {
+    missingPresenceErr = e.message
+  }
 
   const server = createServer()
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -253,43 +322,54 @@ if (kind === 'cron-bullmq') {
   const sendAndRead = async (packet) => {
     await fetch(`${baseUrl}&sid=${sid}`, { method: 'POST', body: packet })
     const raw = await (await fetch(`${baseUrl}&sid=${sid}`)).text()
-    return raw.split('\x1e').filter((p) => p.startsWith('42')).map((p) => JSON.parse(p.slice(2)))
+    return raw
+      .split('\x1e')
+      .filter((p) => p.startsWith('42'))
+      .map((p) => JSON.parse(p.slice(2)))
   }
 
   const invalidJoin = await sendAndRead('42["molecule:join",{"room":""}]')
   const deniedJoin = await sendAndRead('42["molecule:join",{"room":"secret"}]')
   const errorJoin = await sendAndRead('42["molecule:join",{"room":"crash"}]')
   const okJoin = await sendAndRead('42["molecule:join",{"room":"allowed"}]')
-  await fetch(`${baseUrl}&sid=${sid}`, { method: 'POST', body: '42["molecule:room-send",{"room":"allowed","event":"chat","data":{"text":"hi"}}]' })
+  await fetch(`${baseUrl}&sid=${sid}`, {
+    method: 'POST',
+    body: '42["molecule:room-send",{"room":"allowed","event":"chat","data":{"text":"hi"}}]',
+  })
   const leftRes = await sendAndRead('42["molecule:leave",{"room":"allowed"}]')
 
   await provider.close()
   server.closeAllConnections?.()
   await new Promise((resolve) => server.close(resolve))
 
-  const stripClientId = (events) => events.map(([ev, payload]) => {
-    if (ev === 'molecule:presence') {
-      return [ev, { room: payload.room, count: payload.presence.length }]
-    }
-    return [ev, payload]
-  })
+  const stripClientId = (events) =>
+    events.map(([ev, payload]) => {
+      if (ev === 'molecule:presence') {
+        return [ev, { room: payload.room, count: payload.presence.length }]
+      }
+      return [ev, payload]
+    })
 
-  console.log(JSON.stringify(normalize({
-    r1,
-    r2,
-    fullErr,
-    roomsBefore,
-    presenceBefore,
-    sendMissingErr,
-    roomsAfterLeave,
-    missingPresenceErr,
-    invalidJoin: stripClientId(invalidJoin),
-    deniedJoin: stripClientId(deniedJoin),
-    errorJoin: stripClientId(errorJoin),
-    okJoin: stripClientId(okJoin),
-    receivedMessages,
-    leftRes: stripClientId(leftRes),
-  })))
+  console.log(
+    JSON.stringify(
+      normalize({
+        r1,
+        r2,
+        fullErr,
+        roomsBefore,
+        presenceBefore,
+        sendMissingErr,
+        roomsAfterLeave,
+        missingPresenceErr,
+        invalidJoin: stripClientId(invalidJoin),
+        deniedJoin: stripClientId(deniedJoin),
+        errorJoin: stripClientId(errorJoin),
+        okJoin: stripClientId(okJoin),
+        receivedMessages,
+        leftRes: stripClientId(leftRes),
+      }),
+    ),
+  )
 } else if (kind === 'realtime-yjs') {
   const hashChecks = ['alice', 'bob-123', 'user:café', ''].map((s) => [s, clientIdToAwarenessId(s)])
 
@@ -319,11 +399,28 @@ if (kind === 'cron-bullmq') {
   provider.onDisconnection((cid, reason) => disconnected.push([cid, reason]))
   provider.onMessage((room, cid, event, data) => appMessages.push({ room, cid, event, data }))
 
-  const room = normalize(await provider.createRoom('doc-1', { metadata: { kind: 'notes' }, maxClients: 2 }))
+  const room = normalize(
+    await provider.createRoom('doc-1', { metadata: { kind: 'notes' }, maxClients: 2 }),
+  )
   await provider.joinRoom(room.id, 'alice')
-  provider.applyInbound({ roomId: room.id, clientId: 'alice', event: YJS_UPDATE_EVENT, data: updateA })
-  provider.applyInbound({ roomId: room.id, clientId: 'alice', event: YJS_AWARENESS_EVENT, data: awUpdate })
-  provider.applyInbound({ roomId: room.id, clientId: 'alice', event: 'chat', data: { text: 'hey' } })
+  provider.applyInbound({
+    roomId: room.id,
+    clientId: 'alice',
+    event: YJS_UPDATE_EVENT,
+    data: updateA,
+  })
+  provider.applyInbound({
+    roomId: room.id,
+    clientId: 'alice',
+    event: YJS_AWARENESS_EVENT,
+    data: awUpdate,
+  })
+  provider.applyInbound({
+    roomId: room.id,
+    clientId: 'alice',
+    event: 'chat',
+    data: { text: 'hey' },
+  })
 
   const presenceAlice = (await provider.getPresence(room.id)).map((p) => ({
     clientId: p.clientId,
@@ -331,7 +428,12 @@ if (kind === 'cron-bullmq') {
   }))
 
   await provider.joinRoom(room.id, 'bob')
-  provider.applyInbound({ roomId: room.id, clientId: 'bob', event: YJS_UPDATE_EVENT, data: updateB })
+  provider.applyInbound({
+    roomId: room.id,
+    clientId: 'bob',
+    event: YJS_UPDATE_EVENT,
+    data: updateB,
+  })
 
   let badUpdateErr = ''
   try {
@@ -364,28 +466,40 @@ if (kind === 'cron-bullmq') {
     data: m.data instanceof Uint8Array ? Buffer.from(m.data).toString('base64') : m.data,
   })
 
-  console.log(JSON.stringify(normalize({
-    hashChecks,
-    updateAB64: Buffer.from(updateA).toString('base64'),
-    updateBB64: Buffer.from(updateB).toString('base64'),
-    awUpdateB64: Buffer.from(awUpdate).toString('base64'),
-    room,
-    connected,
-    disconnected,
-    appMessages,
-    presenceAlice,
-    presenceAfterLeave,
-    badUpdateErr,
-    fullErr,
-    deliveredEvents: delivered.map((m) => ({ roomId: m.roomId, clientId: m.clientId, event: m.event, isBinary: m.data instanceof Uint8Array })),
-    firstSnapshotB64: serializeMsg(delivered[0]).data,
-    bobSnapshotEventCount: delivered.filter((m) => m.clientId === 'bob').length,
-  })))
+  console.log(
+    JSON.stringify(
+      normalize({
+        hashChecks,
+        updateAB64: Buffer.from(updateA).toString('base64'),
+        updateBB64: Buffer.from(updateB).toString('base64'),
+        awUpdateB64: Buffer.from(awUpdate).toString('base64'),
+        room,
+        connected,
+        disconnected,
+        appMessages,
+        presenceAlice,
+        presenceAfterLeave,
+        badUpdateErr,
+        fullErr,
+        deliveredEvents: delivered.map((m) => ({
+          roomId: m.roomId,
+          clientId: m.clientId,
+          event: m.event,
+          isBinary: m.data instanceof Uint8Array,
+        })),
+        firstSnapshotB64: serializeMsg(delivered[0]).data,
+        bobSnapshotEventCount: delivered.filter((m) => m.clientId === 'bob').length,
+      }),
+    ),
+  )
 } else if (kind === 'search-elasticsearch') {
   const calls = []
   const queue = [
     { status: 200, body: { acknowledged: true, index: 'app-articles' } },
-    { status: 400, body: { error: { type: 'resource_already_exists_exception', reason: 'already exists' } } },
+    {
+      status: 400,
+      body: { error: { type: 'resource_already_exists_exception', reason: 'already exists' } },
+    },
     { status: 201, body: { _id: 'doc-1', result: 'created' } },
     {
       status: 200,
@@ -393,7 +507,13 @@ if (kind === 'cron-bullmq') {
         errors: true,
         items: [
           { index: { _id: 'doc-2', status: 201 } },
-          { index: { _id: 'doc-3', status: 400, error: { type: 'mapper_parsing_exception', reason: 'bad field' } } },
+          {
+            index: {
+              _id: 'doc-3',
+              status: 400,
+              error: { type: 'mapper_parsing_exception', reason: 'bad field' },
+            },
+          },
         ],
       },
     },
@@ -403,7 +523,12 @@ if (kind === 'cron-bullmq') {
         hits: {
           total: { value: 2, relation: 'eq' },
           hits: [
-            { _id: 'doc-1', _score: 1.5, _source: { title: 'Hello Molecule', category: 'news' }, highlight: { title: ['<em>Hello</em> Molecule'] } },
+            {
+              _id: 'doc-1',
+              _score: 1.5,
+              _source: { title: 'Hello Molecule', category: 'news' },
+              highlight: { title: ['<em>Hello</em> Molecule'] },
+            },
           ],
         },
         aggregations: {
@@ -416,7 +541,9 @@ if (kind === 'cron-bullmq') {
       body: {
         hits: {
           total: 1,
-          hits: [{ _id: 'doc-2', _score: 1.0, _source: { title: 'Browse Item', category: 'docs' } }],
+          hits: [
+            { _id: 'doc-2', _score: 1.0, _source: { title: 'Browse Item', category: 'docs' } },
+          ],
         },
       },
     },
@@ -428,7 +555,10 @@ if (kind === 'cron-bullmq') {
         },
       },
     },
-    { status: 200, body: { _id: 'doc-1', found: true, _source: { title: 'Hello Molecule', category: 'news' } } },
+    {
+      status: 200,
+      body: { _id: 'doc-1', found: true, _source: { title: 'Hello Molecule', category: 'news' } },
+    },
     { status: 404, body: { _id: 'missing', found: false } },
     { status: 200, body: { _id: 'doc-1', result: 'deleted' } },
     { status: 200, body: { acknowledged: true } },
@@ -459,7 +589,12 @@ if (kind === 'cron-bullmq') {
   const port = server.address().port
 
   try {
-    const es = createElasticsearch({ node: `http://127.0.0.1:${port}`, apiKey: 'es_secret_key', indexPrefix: 'app', maxRetries: 0 })
+    const es = createElasticsearch({
+      node: `http://127.0.0.1:${port}`,
+      apiKey: 'es_secret_key',
+      indexPrefix: 'app',
+      maxRetries: 0,
+    })
 
     let textFilterErr = ''
     try {
@@ -468,7 +603,17 @@ if (kind === 'cron-bullmq') {
       textFilterErr = e.message
     }
 
-    await es.createIndex('articles', { fields: { title: 'text', category: 'keyword', views: 'number', published: 'boolean', createdAt: 'date', loc: 'geo' }, filterableFields: ['category'] })
+    await es.createIndex('articles', {
+      fields: {
+        title: 'text',
+        category: 'keyword',
+        views: 'number',
+        published: 'boolean',
+        createdAt: 'date',
+        loc: 'geo',
+      },
+      filterableFields: ['category'],
+    })
     await es.createIndex('articles')
     await es.index('articles', 'doc-1', { title: 'Hello Molecule', category: 'news' })
     const bulkRes = await es.bulkIndex('articles', [
@@ -485,7 +630,11 @@ if (kind === 'cron-bullmq') {
       facets: ['category'],
     })
     const browseRes = await es.search('articles', { text: '   ', highlight: true })
-    const suggestRes = await es.suggest('articles', 'Hel', { limit: 3, fuzzy: true, fields: ['title'] })
+    const suggestRes = await es.suggest('articles', 'Hel', {
+      limit: 3,
+      fuzzy: true,
+      fields: ['title'],
+    })
     const docFound = await es.getDocument('articles', 'doc-1')
     const docMissing = await es.getDocument('articles', 'missing')
     await es.delete('articles', 'doc-1')
@@ -508,18 +657,22 @@ if (kind === 'cron-bullmq') {
     delete searchRes.processingTimeMs
     delete browseRes.processingTimeMs
 
-    console.log(JSON.stringify(normalize({
-      textFilterErr,
-      bulkRes,
-      searchRes,
-      browseRes,
-      suggestRes,
-      docFound,
-      docMissing,
-      authErr,
-      rangeErr,
-      calls,
-    })))
+    console.log(
+      JSON.stringify(
+        normalize({
+          textFilterErr,
+          bulkRes,
+          searchRes,
+          browseRes,
+          suggestRes,
+          docFound,
+          docMissing,
+          authErr,
+          rangeErr,
+          calls,
+        }),
+      ),
+    )
   } finally {
     server.closeAllConnections?.()
     await new Promise((resolve) => server.close(resolve))

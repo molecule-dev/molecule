@@ -57,10 +57,20 @@ out.missingCategoryErr = catchMsg(() =>
 
 const tiersConfig = {
   tiers: {
-    anonymous: { planKey: 'anonymous', category: 'anonymous', name: 'Guest', limits: { maxPosts: 1 } },
+    anonymous: {
+      planKey: 'anonymous',
+      category: 'anonymous',
+      name: 'Guest',
+      limits: { maxPosts: 1 },
+    },
     free: { planKey: 'free', category: 'free', name: 'Free', limits: { maxPosts: 5 } },
     proMonthly: { planKey: 'proMonthly', category: 'pro', name: 'Pro', limits: { maxPosts: 100 } },
-    teamMonthly: { planKey: 'teamMonthly', category: 'team', name: 'Team', limits: { maxPosts: 1000 } },
+    teamMonthly: {
+      planKey: 'teamMonthly',
+      category: 'team',
+      name: 'Team',
+      limits: { maxPosts: 1000 },
+    },
   },
   defaultPlanKey: 'free',
   categoryOrder: ['anonymous', 'free', 'pro', 'team'],

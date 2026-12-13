@@ -92,7 +92,12 @@ const avIntradaySeries = {
 
 const avSearchFixture = {
   bestMatches: [
-    { '1. symbol': 'AAPL', '2. name': 'Apple Inc', '4. region': 'United States', '8. currency': 'USD' },
+    {
+      '1. symbol': 'AAPL',
+      '2. name': 'Apple Inc',
+      '4. region': 'United States',
+      '8. currency': 'USD',
+    },
     { '1. symbol': 'AAPL.MX', '2. name': 'Apple Inc', '4. region': 'Mexico', '8. currency': 'MXN' },
     { '1. symbol': 'NO_REGION', '2. name': 'Minimal Corp', '4. region': '', '8. currency': '' },
     { '1. symbol': 'NONAME' },
@@ -166,7 +171,12 @@ const polygonTickers = {
   status: 'OK',
   results: [
     { ticker: 'AAPL', name: 'Apple Inc.', primary_exchange: 'XNAS', currency_name: 'usd' },
-    { ticker: 'AAPL.MX', name: 'Apple Inc. (Mexico)', primary_exchange: 'XMEX', currency_name: 'mxn' },
+    {
+      ticker: 'AAPL.MX',
+      name: 'Apple Inc. (Mexico)',
+      primary_exchange: 'XMEX',
+      currency_name: 'mxn',
+    },
     { ticker: 'MIN', name: 'Minimal Corp' },
     { ticker: 'NONAME' },
     { name: 'Missing Ticker' },
@@ -233,13 +243,25 @@ const scenarios = {
         id: 'quote-rate-limit-note',
         method: 'getQuote',
         args: ['AAPL'],
-        responses: [{ body: { Note: 'Thank you for using Alpha Vantage! Our standard API call frequency is 5 calls per minute.' } }],
+        responses: [
+          {
+            body: {
+              Note: 'Thank you for using Alpha Vantage! Our standard API call frequency is 5 calls per minute.',
+            },
+          },
+        ],
       },
       {
         id: 'quote-rate-limit-info',
         method: 'getQuote',
         args: ['AAPL'],
-        responses: [{ body: { Information: 'Thank you for using Alpha Vantage! Standard rate limit reached.' } }],
+        responses: [
+          {
+            body: {
+              Information: 'Thank you for using Alpha Vantage! Standard rate limit reached.',
+            },
+          },
+        ],
       },
       {
         id: 'quote-empty',
@@ -251,13 +273,33 @@ const scenarios = {
         id: 'quote-non-numeric-price',
         method: 'getQuote',
         args: ['AAPL'],
-        responses: [{ body: { 'Global Quote': { '01. symbol': 'AAPL', '05. price': 'None', '07. latest trading day': '2026-04-30' } } }],
+        responses: [
+          {
+            body: {
+              'Global Quote': {
+                '01. symbol': 'AAPL',
+                '05. price': 'None',
+                '07. latest trading day': '2026-04-30',
+              },
+            },
+          },
+        ],
       },
       {
         id: 'quote-invalid-ts',
         method: 'getQuote',
         args: ['AAPL'],
-        responses: [{ body: { 'Global Quote': { '01. symbol': 'AAPL', '05. price': '189.42', '07. latest trading day': 'not-a-date' } } }],
+        responses: [
+          {
+            body: {
+              'Global Quote': {
+                '01. symbol': 'AAPL',
+                '05. price': '189.42',
+                '07. latest trading day': 'not-a-date',
+              },
+            },
+          },
+        ],
       },
       {
         id: 'quote-error-message',
@@ -269,49 +311,161 @@ const scenarios = {
         id: 'quote-zero-price',
         method: 'getQuote',
         args: ['ZERO'],
-        responses: [{ body: { 'Global Quote': { '01. symbol': 'ZERO', '05. price': '0', '07. latest trading day': '2026-04-30' } } }],
+        responses: [
+          {
+            body: {
+              'Global Quote': {
+                '01. symbol': 'ZERO',
+                '05. price': '0',
+                '07. latest trading day': '2026-04-30',
+              },
+            },
+          },
+        ],
       },
-      { id: 'quote-http-302', method: 'getQuote', args: ['AAPL'], responses: [{ status: 302, body: {} }] },
-      { id: 'quote-http-429', method: 'getQuote', args: ['AAPL'], responses: [{ status: 429, body: {} }] },
-      { id: 'quote-http-302', method: 'getQuote', args: ['AAPL'], responses: [{ status: 302, body: {} }] },
-      { id: 'quote-http-500', method: 'getQuote', args: ['AAPL'], responses: [{ status: 500, body: {} }] },
-      { id: 'quote-invalid-array-body', method: 'getQuote', args: ['AAPL'], responses: [{ body: [] }] },
-      { id: 'quote-invalid-json', method: 'getQuote', args: ['AAPL'], responses: [{ rawBody: 'not-json' }] },
-      { id: 'quote-network-error', method: 'getQuote', args: ['AAPL'], responses: [{ networkError: true }] },
-      { id: 'historical-1m', method: 'getHistorical', args: ['AAPL', '1m'], responses: [{ body: avDailySeries }] },
+      {
+        id: 'quote-http-302',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ status: 302, body: {} }],
+      },
+      {
+        id: 'quote-http-429',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ status: 429, body: {} }],
+      },
+      {
+        id: 'quote-http-302',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ status: 302, body: {} }],
+      },
+      {
+        id: 'quote-http-500',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ status: 500, body: {} }],
+      },
+      {
+        id: 'quote-invalid-array-body',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ body: [] }],
+      },
+      {
+        id: 'quote-invalid-json',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ rawBody: 'not-json' }],
+      },
+      {
+        id: 'quote-network-error',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ networkError: true }],
+      },
+      {
+        id: 'historical-1m',
+        method: 'getHistorical',
+        args: ['AAPL', '1m'],
+        responses: [{ body: avDailySeries }],
+      },
       {
         id: 'historical-1m-slice',
         method: 'getHistorical',
         args: ['AAPL', '1m'],
         responses: [{ body: { 'Time Series (Daily)': makeDailySeries(30) } }],
       },
-      { id: 'historical-3m', method: 'getHistorical', args: ['AAPL', '3m'], responses: [{ body: avDailySeries }] },
-      { id: 'historical-6m', method: 'getHistorical', args: ['AAPL', '6m'], responses: [{ body: avDailySeries }] },
-      { id: 'historical-1y', method: 'getHistorical', args: ['AAPL', '1y'], responses: [{ body: avDailySeries }] },
-      { id: 'historical-5y', method: 'getHistorical', args: ['AAPL', '5y'], responses: [{ body: avDailySeries }] },
-      { id: 'historical-max', method: 'getHistorical', args: ['AAPL', 'max'], responses: [{ body: avDailySeries }] },
-      { id: 'historical-1d-intraday', method: 'getHistorical', args: ['AAPL', '1d'], responses: [{ body: avIntradaySeries }] },
-      { id: 'historical-5d-intraday', method: 'getHistorical', args: ['AAPL', '5d'], responses: [{ body: avIntradaySeries }] },
-      { id: 'historical-daily-missing', method: 'getHistorical', args: ['AAPL', '1m'], responses: [{ body: {} }] },
-      { id: 'historical-intraday-missing', method: 'getHistorical', args: ['AAPL', '1d'], responses: [{ body: {} }] },
-      { id: 'search-ok', method: 'searchSymbol', args: ['apple inc'], responses: [{ body: avSearchFixture }] },
-      { id: 'search-empty', method: 'searchSymbol', args: ['zzz'], responses: [{ body: { bestMatches: [] } }] },
+      {
+        id: 'historical-3m',
+        method: 'getHistorical',
+        args: ['AAPL', '3m'],
+        responses: [{ body: avDailySeries }],
+      },
+      {
+        id: 'historical-6m',
+        method: 'getHistorical',
+        args: ['AAPL', '6m'],
+        responses: [{ body: avDailySeries }],
+      },
+      {
+        id: 'historical-1y',
+        method: 'getHistorical',
+        args: ['AAPL', '1y'],
+        responses: [{ body: avDailySeries }],
+      },
+      {
+        id: 'historical-5y',
+        method: 'getHistorical',
+        args: ['AAPL', '5y'],
+        responses: [{ body: avDailySeries }],
+      },
+      {
+        id: 'historical-max',
+        method: 'getHistorical',
+        args: ['AAPL', 'max'],
+        responses: [{ body: avDailySeries }],
+      },
+      {
+        id: 'historical-1d-intraday',
+        method: 'getHistorical',
+        args: ['AAPL', '1d'],
+        responses: [{ body: avIntradaySeries }],
+      },
+      {
+        id: 'historical-5d-intraday',
+        method: 'getHistorical',
+        args: ['AAPL', '5d'],
+        responses: [{ body: avIntradaySeries }],
+      },
+      {
+        id: 'historical-daily-missing',
+        method: 'getHistorical',
+        args: ['AAPL', '1m'],
+        responses: [{ body: {} }],
+      },
+      {
+        id: 'historical-intraday-missing',
+        method: 'getHistorical',
+        args: ['AAPL', '1d'],
+        responses: [{ body: {} }],
+      },
+      {
+        id: 'search-ok',
+        method: 'searchSymbol',
+        args: ['apple inc'],
+        responses: [{ body: avSearchFixture }],
+      },
+      {
+        id: 'search-empty',
+        method: 'searchSymbol',
+        args: ['zzz'],
+        responses: [{ body: { bestMatches: [] } }],
+      },
       { id: 'search-missing', method: 'searchSymbol', args: ['zzz'], responses: [{ body: {} }] },
-      { id: 'fundamentals-ok', method: 'getFundamentals', args: ['AAPL'], responses: [{ body: avOverviewFixture }] },
+      {
+        id: 'fundamentals-ok',
+        method: 'getFundamentals',
+        args: ['AAPL'],
+        responses: [{ body: avOverviewFixture }],
+      },
       {
         id: 'fundamentals-none',
         method: 'getFundamentals',
         args: ['XYZ'],
-        responses: [{
-          body: {
-            Symbol: '',
-            Currency: 'None',
-            MarketCapitalization: 'None',
-            PERatio: 'None',
-            EPS: 'None',
-            DividendYield: 'None',
+        responses: [
+          {
+            body: {
+              Symbol: '',
+              Currency: 'None',
+              MarketCapitalization: 'None',
+              PERatio: 'None',
+              EPS: 'None',
+              DividendYield: 'None',
+            },
           },
-        }],
+        ],
       },
       { id: 'exchanges-static', method: 'listSupportedExchanges', args: [], responses: [] },
       {
@@ -350,7 +504,12 @@ const scenarios = {
     ],
     sanitizeFn: sanitizeIexUrl,
     cases: [
-      { id: 'quote-ok', method: 'getQuote', args: ['AAPL'], responses: [{ body: iexQuoteFixture }] },
+      {
+        id: 'quote-ok',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ body: iexQuoteFixture }],
+      },
       {
         id: 'quote-close-fallback',
         method: 'getQuote',
@@ -361,7 +520,17 @@ const scenarios = {
         id: 'quote-zero-latest-price',
         method: 'getQuote',
         args: ['BRK/B'],
-        responses: [{ body: { symbol: 'BRK/B', latestPrice: 0, close: 100, currency: 'USD', latestUpdate: 1_745_000_000_000 } }],
+        responses: [
+          {
+            body: {
+              symbol: 'BRK/B',
+              latestPrice: 0,
+              close: 100,
+              currency: 'USD',
+              latestUpdate: 1_745_000_000_000,
+            },
+          },
+        ],
       },
       {
         id: 'quote-no-price',
@@ -369,20 +538,90 @@ const scenarios = {
         args: ['AAPL'],
         responses: [{ body: { symbol: 'AAPL', currency: 'USD' } }],
       },
-      { id: 'quote-http-402', method: 'getQuote', args: ['AAPL'], responses: [{ status: 402, body: {} }] },
-      { id: 'quote-http-302', method: 'getQuote', args: ['AAPL'], responses: [{ status: 302, body: {} }] },
-      { id: 'quote-http-500', method: 'getQuote', args: ['AAPL'], responses: [{ status: 500, body: {} }] },
-      { id: 'historical-1m', method: 'getHistorical', args: ['AAPL', '1m'], responses: [{ body: iexDailyFixture }] },
-      { id: 'historical-1d', method: 'getHistorical', args: ['AAPL', '1d'], responses: [{ body: iexIntradayFixture }] },
-      { id: 'historical-5d', method: 'getHistorical', args: ['AAPL', '5d'], responses: [{ body: iexDailyFixture }] },
-      { id: 'historical-3m', method: 'getHistorical', args: ['AAPL', '3m'], responses: [{ body: iexDailyFixture }] },
-      { id: 'historical-6m', method: 'getHistorical', args: ['AAPL', '6m'], responses: [{ body: iexDailyFixture }] },
-      { id: 'historical-1y', method: 'getHistorical', args: ['AAPL', '1y'], responses: [{ body: iexDailyFixture }] },
-      { id: 'historical-5y', method: 'getHistorical', args: ['AAPL', '5y'], responses: [{ body: iexDailyFixture }] },
-      { id: 'historical-max', method: 'getHistorical', args: ['AAPL', 'max'], responses: [{ body: iexDailyFixture }] },
-      { id: 'historical-non-array', method: 'getHistorical', args: ['AAPL', '1m'], responses: [{ body: {} }] },
-      { id: 'historical-http-402', method: 'getHistorical', args: ['AAPL', '1m'], responses: [{ status: 402, body: {} }] },
-      { id: 'search-ok', method: 'searchSymbol', args: ['apple inc'], responses: [{ body: iexSearchFixture }] },
+      {
+        id: 'quote-http-402',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ status: 402, body: {} }],
+      },
+      {
+        id: 'quote-http-302',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ status: 302, body: {} }],
+      },
+      {
+        id: 'quote-http-500',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ status: 500, body: {} }],
+      },
+      {
+        id: 'historical-1m',
+        method: 'getHistorical',
+        args: ['AAPL', '1m'],
+        responses: [{ body: iexDailyFixture }],
+      },
+      {
+        id: 'historical-1d',
+        method: 'getHistorical',
+        args: ['AAPL', '1d'],
+        responses: [{ body: iexIntradayFixture }],
+      },
+      {
+        id: 'historical-5d',
+        method: 'getHistorical',
+        args: ['AAPL', '5d'],
+        responses: [{ body: iexDailyFixture }],
+      },
+      {
+        id: 'historical-3m',
+        method: 'getHistorical',
+        args: ['AAPL', '3m'],
+        responses: [{ body: iexDailyFixture }],
+      },
+      {
+        id: 'historical-6m',
+        method: 'getHistorical',
+        args: ['AAPL', '6m'],
+        responses: [{ body: iexDailyFixture }],
+      },
+      {
+        id: 'historical-1y',
+        method: 'getHistorical',
+        args: ['AAPL', '1y'],
+        responses: [{ body: iexDailyFixture }],
+      },
+      {
+        id: 'historical-5y',
+        method: 'getHistorical',
+        args: ['AAPL', '5y'],
+        responses: [{ body: iexDailyFixture }],
+      },
+      {
+        id: 'historical-max',
+        method: 'getHistorical',
+        args: ['AAPL', 'max'],
+        responses: [{ body: iexDailyFixture }],
+      },
+      {
+        id: 'historical-non-array',
+        method: 'getHistorical',
+        args: ['AAPL', '1m'],
+        responses: [{ body: {} }],
+      },
+      {
+        id: 'historical-http-402',
+        method: 'getHistorical',
+        args: ['AAPL', '1m'],
+        responses: [{ status: 402, body: {} }],
+      },
+      {
+        id: 'search-ok',
+        method: 'searchSymbol',
+        args: ['apple inc'],
+        responses: [{ body: iexSearchFixture }],
+      },
       { id: 'search-empty', method: 'searchSymbol', args: ['zzz'], responses: [{ body: [] }] },
       { id: 'search-non-array', method: 'searchSymbol', args: ['zzz'], responses: [{ body: {} }] },
       {
@@ -391,7 +630,14 @@ const scenarios = {
         args: ['AAPL'],
         responses: [
           { body: { symbol: 'AAPL', companyName: 'Apple Inc' } },
-          { body: { marketcap: 2_950_000_000_000, peRatio: 31.42, ttmEPS: 6.03, dividendYield: 0.46 } },
+          {
+            body: {
+              marketcap: 2_950_000_000_000,
+              peRatio: 31.42,
+              ttmEPS: 6.03,
+              dividendYield: 0.46,
+            },
+          },
         ],
       },
       {
@@ -437,7 +683,12 @@ const scenarios = {
     ],
     sanitizeFn: sanitizePolygonUrl,
     cases: [
-      { id: 'quote-ok', method: 'getQuote', args: ['AAPL'], responses: [{ body: polygonLastTrade }] },
+      {
+        id: 'quote-ok',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ body: polygonLastTrade }],
+      },
       {
         id: 'quote-delayed-fallbacks',
         method: 'getQuote',
@@ -478,13 +729,25 @@ const scenarios = {
         id: 'quote-429-retry-http-date',
         method: 'getQuote',
         args: ['AAPL'],
-        responses: [{ status: 429, body: {}, headers: { 'Retry-After': new RealDate(NOW + 30_000).toUTCString() } }],
+        responses: [
+          {
+            status: 429,
+            body: {},
+            headers: { 'Retry-After': new RealDate(NOW + 30_000).toUTCString() },
+          },
+        ],
       },
       {
         id: 'quote-429-retry-past-date',
         method: 'getQuote',
         args: ['AAPL'],
-        responses: [{ status: 429, body: {}, headers: { 'Retry-After': new RealDate(NOW - 30_000).toUTCString() } }],
+        responses: [
+          {
+            status: 429,
+            body: {},
+            headers: { 'Retry-After': new RealDate(NOW - 30_000).toUTCString() },
+          },
+        ],
       },
       {
         id: 'quote-429-no-header',
@@ -492,28 +755,108 @@ const scenarios = {
         args: ['AAPL'],
         responses: [{ status: 429, body: {} }],
       },
-      { id: 'quote-http-302', method: 'getQuote', args: ['AAPL'], responses: [{ status: 302, body: {} }] },
-      { id: 'quote-http-500', method: 'getQuote', args: ['AAPL'], responses: [{ status: 500, body: {} }] },
-      { id: 'quote-invalid-array-body', method: 'getQuote', args: ['AAPL'], responses: [{ body: [] }] },
-      { id: 'quote-invalid-json', method: 'getQuote', args: ['AAPL'], responses: [{ rawBody: '{bad' }] },
-      { id: 'quote-network-error', method: 'getQuote', args: ['AAPL'], responses: [{ networkError: true }] },
-      { id: 'historical-1m', method: 'getHistorical', args: ['AAPL', '1m'], responses: [{ body: polygonAggs }] },
+      {
+        id: 'quote-http-302',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ status: 302, body: {} }],
+      },
+      {
+        id: 'quote-http-500',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ status: 500, body: {} }],
+      },
+      {
+        id: 'quote-invalid-array-body',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ body: [] }],
+      },
+      {
+        id: 'quote-invalid-json',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ rawBody: '{bad' }],
+      },
+      {
+        id: 'quote-network-error',
+        method: 'getQuote',
+        args: ['AAPL'],
+        responses: [{ networkError: true }],
+      },
+      {
+        id: 'historical-1m',
+        method: 'getHistorical',
+        args: ['AAPL', '1m'],
+        responses: [{ body: polygonAggs }],
+      },
       {
         id: 'historical-1m-slice',
         method: 'getHistorical',
         args: ['AAPL', '1m'],
         responses: [{ body: { status: 'OK', results: makePolygonAggs(30) } }],
       },
-      { id: 'historical-1d', method: 'getHistorical', args: ['AAPL', '1d'], responses: [{ body: polygonAggs }] },
-      { id: 'historical-5d', method: 'getHistorical', args: ['AAPL', '5d'], responses: [{ body: polygonAggs }] },
-      { id: 'historical-3m', method: 'getHistorical', args: ['AAPL', '3m'], responses: [{ body: polygonAggs }] },
-      { id: 'historical-6m', method: 'getHistorical', args: ['AAPL', '6m'], responses: [{ body: polygonAggs }] },
-      { id: 'historical-1y', method: 'getHistorical', args: ['AAPL', '1y'], responses: [{ body: polygonAggs }] },
-      { id: 'historical-5y', method: 'getHistorical', args: ['AAPL', '5y'], responses: [{ body: polygonAggs }] },
-      { id: 'historical-max', method: 'getHistorical', args: ['AAPL', 'max'], responses: [{ body: polygonAggs }] },
-      { id: 'historical-missing', method: 'getHistorical', args: ['AAPL', '1m'], responses: [{ body: { status: 'OK' } }] },
-      { id: 'search-ok', method: 'searchSymbol', args: ['apple inc'], responses: [{ body: polygonTickers }] },
-      { id: 'search-empty', method: 'searchSymbol', args: ['zzz'], responses: [{ body: { status: 'OK', results: [] } }] },
+      {
+        id: 'historical-1d',
+        method: 'getHistorical',
+        args: ['AAPL', '1d'],
+        responses: [{ body: polygonAggs }],
+      },
+      {
+        id: 'historical-5d',
+        method: 'getHistorical',
+        args: ['AAPL', '5d'],
+        responses: [{ body: polygonAggs }],
+      },
+      {
+        id: 'historical-3m',
+        method: 'getHistorical',
+        args: ['AAPL', '3m'],
+        responses: [{ body: polygonAggs }],
+      },
+      {
+        id: 'historical-6m',
+        method: 'getHistorical',
+        args: ['AAPL', '6m'],
+        responses: [{ body: polygonAggs }],
+      },
+      {
+        id: 'historical-1y',
+        method: 'getHistorical',
+        args: ['AAPL', '1y'],
+        responses: [{ body: polygonAggs }],
+      },
+      {
+        id: 'historical-5y',
+        method: 'getHistorical',
+        args: ['AAPL', '5y'],
+        responses: [{ body: polygonAggs }],
+      },
+      {
+        id: 'historical-max',
+        method: 'getHistorical',
+        args: ['AAPL', 'max'],
+        responses: [{ body: polygonAggs }],
+      },
+      {
+        id: 'historical-missing',
+        method: 'getHistorical',
+        args: ['AAPL', '1m'],
+        responses: [{ body: { status: 'OK' } }],
+      },
+      {
+        id: 'search-ok',
+        method: 'searchSymbol',
+        args: ['apple inc'],
+        responses: [{ body: polygonTickers }],
+      },
+      {
+        id: 'search-empty',
+        method: 'searchSymbol',
+        args: ['zzz'],
+        responses: [{ body: { status: 'OK', results: [] } }],
+      },
       {
         id: 'fundamentals-ok',
         method: 'getFundamentals',
@@ -530,7 +873,14 @@ const scenarios = {
         args: ['AAPL'],
         responses: [
           { body: polygonDetails },
-          { body: { status: 'OK', results: [{ financials: { income_statement: { basic_earnings_per_share: { value: 6.21 } } } }] } },
+          {
+            body: {
+              status: 'OK',
+              results: [
+                { financials: { income_statement: { basic_earnings_per_share: { value: 6.21 } } } },
+              ],
+            },
+          },
           { body: polygonLastTrade },
         ],
       },
@@ -560,12 +910,29 @@ const scenarios = {
         args: ['AAPL'],
         responses: [
           { body: polygonDetails },
-          { body: { status: 'OK', results: [{ financials: { income_statement: { diluted_earnings_per_share: { value: 0 } } } }] } },
+          {
+            body: {
+              status: 'OK',
+              results: [
+                { financials: { income_statement: { diluted_earnings_per_share: { value: 0 } } } },
+              ],
+            },
+          },
           { body: polygonLastTrade },
         ],
       },
-      { id: 'exchanges-ok', method: 'listSupportedExchanges', args: [], responses: [{ body: polygonExchanges }] },
-      { id: 'exchanges-missing', method: 'listSupportedExchanges', args: [], responses: [{ body: { status: 'OK' } }] },
+      {
+        id: 'exchanges-ok',
+        method: 'listSupportedExchanges',
+        args: [],
+        responses: [{ body: polygonExchanges }],
+      },
+      {
+        id: 'exchanges-missing',
+        method: 'listSupportedExchanges',
+        args: [],
+        responses: [{ body: { status: 'OK' } }],
+      },
       {
         id: 'custom-baseurl-slashes',
         config: { apiKey: 'poly-secret-key', baseUrl: 'https://proxy.example/polygon///' },

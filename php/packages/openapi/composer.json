@@ -1,0 +1,14 @@
+{
+  "name": "molecule/api-openapi",
+  "description": "OpenAPI 3.1 schema generator, runtime request validator, and HTTP JSON handler for molecule.dev.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

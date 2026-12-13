@@ -127,7 +127,11 @@ const out = {}
 
 // 1. ai-image-generation-openai
 {
-  const p = createOpenAIImg({ apiKey: 'oa-img-key', baseUrl: 'https://oa-img.invalid', defaultQuality: 'high' })
+  const p = createOpenAIImg({
+    apiKey: 'oa-img-key',
+    baseUrl: 'https://oa-img.invalid',
+    defaultQuality: 'high',
+  })
   const cases = { name: p.name }
   cases.genGpt = await runHttp(
     [{ status: 200, json: { data: [{ b64_json: pngB64, revised_prompt: 'clean cat' }] } }],
@@ -135,11 +139,17 @@ const out = {}
   )
   cases.genDalle3 = await runHttp(
     [{ status: 200, json: { data: [{ url: 'https://cdn.invalid/1.png', b64_json: pngB64 }] } }],
-    () => p.generate({ model: 'dall-e-3', prompt: 'tall tower', size: '600x900', responseFormat: 'base64', quality: 'hd' }),
+    () =>
+      p.generate({
+        model: 'dall-e-3',
+        prompt: 'tall tower',
+        size: '600x900',
+        responseFormat: 'base64',
+        quality: 'hd',
+      }),
   )
-  cases.edit = await runHttp(
-    [{ status: 200, json: { data: [{ b64_json: pngB64 }] } }],
-    () => p.edit({ image: pngB64, mask: pngB64, prompt: 'add hat', n: 1, size: '1024x1024' }),
+  cases.edit = await runHttp([{ status: 200, json: { data: [{ b64_json: pngB64 }] } }], () =>
+    p.edit({ image: pngB64, mask: pngB64, prompt: 'add hat', n: 1, size: '1024x1024' }),
   )
   cases.retry429 = await runHttp(
     [
@@ -158,13 +168,19 @@ const out = {}
 // 2. ai-image-generation-minimax
 {
   const noKey = createMiniMaxImg({ apiKey: '', baseUrl: 'https://mm-img.invalid' })
-  const p = createMiniMaxImg({ apiKey: 'mm-img-key', baseUrl: 'https://mm-img.invalid/v1/', disablePromptEnhanced: true })
+  const p = createMiniMaxImg({
+    apiKey: 'mm-img-key',
+    baseUrl: 'https://mm-img.invalid/v1/',
+    disablePromptEnhanced: true,
+  })
   const cases = { name: p.name }
   cases.noKey = await runHttp([], () => noKey.generate({ prompt: 'hi' }))
   cases.badModel = await runHttp([], () => p.generate({ model: 'unknown', prompt: 'hi' }))
   cases.badN = await runHttp([], () => p.generate({ prompt: 'hi', n: 11 }))
   cases.badSize = await runHttp([], () => p.generate({ prompt: 'hi', size: 'wide' }))
-  cases.maskRejected = await runHttp([], () => p.edit({ image: pngB64, mask: pngB64, prompt: 'edit' }))
+  cases.maskRejected = await runHttp([], () =>
+    p.edit({ image: pngB64, mask: pngB64, prompt: 'edit' }),
+  )
   cases.tooManyRefs = await runHttp([], () =>
     p.edit({ image: pngB64, images: Array.from({ length: 16 }, () => pngB64), prompt: 'edit' }),
   )
@@ -196,9 +212,8 @@ const out = {}
     [{ status: 200, json: { data: [{ error: { code: 'E1', message: 'blocked' } }] } }],
     () => p.generate({ prompt: 'blocked' }),
   )
-  cases.err500 = await runHttp(
-    [{ status: 500, json: { error: { message: 'boom' } } }],
-    () => p.generate({ prompt: 'err' }),
+  cases.err500 = await runHttp([{ status: 500, json: { error: { message: 'boom' } } }], () =>
+    p.generate({ prompt: 'err' }),
   )
   out.minimaxImg = cases
 }
@@ -216,8 +231,16 @@ const out = {}
   cases.name = p.name
   cases.genSd3 = await runHttp(
     [
-      { status: 200, headers: { 'content-type': 'application/json' }, json: { image: pngB64, seed: 100 } },
-      { status: 200, headers: { 'content-type': 'application/json' }, json: { image: pngB64, seed: 101 } },
+      {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+        json: { image: pngB64, seed: 100 },
+      },
+      {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+        json: { image: pngB64, seed: 101 },
+      },
     ],
     () =>
       p.generate({
@@ -245,12 +268,32 @@ const out = {}
       }),
   )
   cases.img2img = await runHttp(
-    [{ status: 200, headers: { 'content-type': 'application/json' }, json: { image: pngB64, seed: 7 } }],
-    () => p.imageToImage({ image: pngB64, prompt: 'oil painting', strength: 0.65, negativePrompt: 'blur', seed: 7 }),
+    [
+      {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+        json: { image: pngB64, seed: 7 },
+      },
+    ],
+    () =>
+      p.imageToImage({
+        image: pngB64,
+        prompt: 'oil painting',
+        strength: 0.65,
+        negativePrompt: 'blur',
+        seed: 7,
+      }),
   )
   cases.upscale = await runHttp(
     [{ status: 200, headers: { 'content-type': 'application/json' }, json: { image: pngB64 } }],
-    () => p.upscale({ image: pngB64, prompt: 'sharp details', width: 2048, height: 2048, outputFormat: 'jpeg' }),
+    () =>
+      p.upscale({
+        image: pngB64,
+        prompt: 'sharp details',
+        width: 2048,
+        height: 2048,
+        outputFormat: 'jpeg',
+      }),
   )
   cases.retry429 = await runHttp(
     [
@@ -260,7 +303,13 @@ const out = {}
     () => p.generate({ prompt: 'retry' }),
   )
   cases.err400 = await runHttp(
-    [{ status: 400, headers: { 'content-type': 'application/json' }, json: { message: 'invalid aspect ratio' } }],
+    [
+      {
+        status: 400,
+        headers: { 'content-type': 'application/json' },
+        json: { message: 'invalid aspect ratio' },
+      },
+    ],
     () => p.generate({ prompt: 'bad' }),
   )
   out.stabilityImg = cases
@@ -283,9 +332,8 @@ const out = {}
     },
   }
   cases.noBase = await runHttp([], () => noBase.generate({ prompt: 'hi' }))
-  cases.genQwen = await runHttp(
-    [{ status: 200, json: { data: [{ b64_json: pngB64 }] } }],
-    () => p.generate({ prompt: 'city', size: '1920x1080', n: 1 }),
+  cases.genQwen = await runHttp([{ status: 200, json: { data: [{ b64_json: pngB64 }] } }], () =>
+    p.generate({ prompt: 'city', size: '1920x1080', n: 1 }),
   )
   cases.genH3DefaultSize = await runHttp(
     [{ status: 200, json: { data: [{ b64_json: pngB64 }] } }],
@@ -313,9 +361,15 @@ const out = {}
   cases.h3NegPrompt = await runHttp([], () =>
     p.generateImage({ model: 'MiniMaxAI/MiniMax-H3-Image', prompt: 'x', negativePrompt: 'no' }),
   )
-  cases.editQwen = await runHttp(
-    [{ status: 200, json: { data: [{ b64_json: pngB64 }] } }],
-    () => p.edit({ image: jpegB64, images: [pngB64], mask: pngB64, prompt: 'inpaint', size: '1024x1024', n: 1 }),
+  cases.editQwen = await runHttp([{ status: 200, json: { data: [{ b64_json: pngB64 }] } }], () =>
+    p.edit({
+      image: jpegB64,
+      images: [pngB64],
+      mask: pngB64,
+      prompt: 'inpaint',
+      size: '1024x1024',
+      n: 1,
+    }),
   )
   cases.editH3MaskErr = await runHttp([], () =>
     p.edit({ model: 'MiniMaxAI/MiniMax-H3-Image', image: pngB64, mask: pngB64, prompt: 'no mask' }),
@@ -323,24 +377,27 @@ const out = {}
   cases.editQwenTooMany = await runHttp([], () =>
     p.edit({ image: pngB64, images: Array.from({ length: 10 }, () => pngB64), prompt: 'many' }),
   )
-  cases.img2imgQwen = await runHttp(
-    [{ status: 200, json: { data: [{ b64_json: pngB64 }] } }],
-    () =>
-      p.imageToImage({
-        image: pngB64,
-        prompt: 'sketch',
-        width: 1600,
-        height: 900,
-        outputFormat: 'webp',
-        negativePrompt: 'noise',
-        steps: 15,
-        guidanceScale: 3,
-        seed: 12,
-        count: 1,
-      }),
+  cases.img2imgQwen = await runHttp([{ status: 200, json: { data: [{ b64_json: pngB64 }] } }], () =>
+    p.imageToImage({
+      image: pngB64,
+      prompt: 'sketch',
+      width: 1600,
+      height: 900,
+      outputFormat: 'webp',
+      negativePrompt: 'noise',
+      steps: 15,
+      guidanceScale: 3,
+      seed: 12,
+      count: 1,
+    }),
   )
   cases.img2imgH3FormatErr = await runHttp([], () =>
-    p.imageToImage({ model: 'MiniMaxAI/MiniMax-H3-Image', image: pngB64, prompt: 'x', outputFormat: 'jpeg' }),
+    p.imageToImage({
+      model: 'MiniMaxAI/MiniMax-H3-Image',
+      image: pngB64,
+      prompt: 'x',
+      outputFormat: 'jpeg',
+    }),
   )
   out.vllmImg = cases
 }
@@ -362,8 +419,12 @@ const out = {}
     },
   }
   cases.noBase = await runHttp([], () => noBase.generate({ prompt: 'wave' }))
-  cases.badGuidanceDistill = await runHttp([], () => pKey.generate({ prompt: 'wave', guidanceScale: 5 }))
-  cases.nonFinite = await runHttp([], () => pKey.generate({ prompt: 'wave', durationSeconds: Infinity }))
+  cases.badGuidanceDistill = await runHttp([], () =>
+    pKey.generate({ prompt: 'wave', guidanceScale: 5 }),
+  )
+  cases.nonFinite = await runHttp([], () =>
+    pKey.generate({ prompt: 'wave', durationSeconds: Infinity }),
+  )
   cases.generateDistill = await runHttp(
     [{ status: 200, json: { id: 'job-123', created_at: 1700000000 } }],
     () =>
@@ -381,17 +442,57 @@ const out = {}
   )
   cases.generateNonDistill = await runHttp(
     [{ status: 200, json: { id: 'job-456', created_at: '2026-01-01T00:00:00Z' } }],
-    () => pKey.generate({ model: 'kandinskylab/Kandinsky-6.0-Base', prompt: 'sunset', resolution: '1280x720', steps: 40, guidanceScale: 5 }),
+    () =>
+      pKey.generate({
+        model: 'kandinskylab/Kandinsky-6.0-Base',
+        prompt: 'sunset',
+        resolution: '1280x720',
+        steps: 40,
+        guidanceScale: 5,
+      }),
   )
   cases.statusPending = await runHttp(
-    [{ status: 200, json: { id: 'job-123', status: 'queued', model: 'kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers', created_at: 1700000000 } }],
+    [
+      {
+        status: 200,
+        json: {
+          id: 'job-123',
+          status: 'queued',
+          model: 'kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers',
+          created_at: 1700000000,
+        },
+      },
+    ],
     () => pKey.getStatus('job-123'),
   )
   cases.statusCompletedWithKeyCached = await runHttp(
     [
-      { status: 200, json: { id: 'job-123', status: 'completed', created_at: 1700000000, completed_at: 1700000010, expires_at: 1700003600, duration_s: 5, media_type: 'video/mp4' } },
-      { status: 200, headers: { 'content-type': 'video/mp4' }, b64: Buffer.from('MP4BYTES').toString('base64') },
-      { status: 200, json: { id: 'job-123', status: 'completed', created_at: 1700000000, completed_at: 1700000010 } },
+      {
+        status: 200,
+        json: {
+          id: 'job-123',
+          status: 'completed',
+          created_at: 1700000000,
+          completed_at: 1700000010,
+          expires_at: 1700003600,
+          duration_s: 5,
+          media_type: 'video/mp4',
+        },
+      },
+      {
+        status: 200,
+        headers: { 'content-type': 'video/mp4' },
+        b64: Buffer.from('MP4BYTES').toString('base64'),
+      },
+      {
+        status: 200,
+        json: {
+          id: 'job-123',
+          status: 'completed',
+          created_at: 1700000000,
+          completed_at: 1700000010,
+        },
+      },
     ],
     async () => [await pKey.getStatus('job-123'), await pKey.getStatus('job-123')],
   )
@@ -404,7 +505,12 @@ const out = {}
     () => pKey.getStatus('job-bad'),
   )
   cases.statusFailedKeyLeak = await runHttp(
-    [{ status: 200, json: { id: 'job-leak', status: 'failed', error: { code: 'err-k-secret-key' } } }],
+    [
+      {
+        status: 200,
+        json: { id: 'job-leak', status: 'failed', error: { code: 'err-k-secret-key' } },
+      },
+    ],
     () => pKey.getStatus('job-leak'),
   )
   cases.badJobId = await runHttp([], () => pKey.getStatus('../etc/passwd'))
@@ -418,8 +524,12 @@ const out = {}
   const cases = { name: p.name }
   cases.noKey = await runHttp([], () => noKey.generate({ prompt: 'hi' }))
   cases.badModel = await runHttp([], () => p.generate({ model: 'ltx-1', prompt: 'hi' }))
-  cases.missingDurationOldModel = await runHttp([], () => p.generate({ model: 'ltx-2-3-fast', prompt: 'hi' }))
-  cases.badCameraMotion = await runHttp([], () => p.generate({ prompt: 'hi', cameraMotion: 'barrel_roll' }))
+  cases.missingDurationOldModel = await runHttp([], () =>
+    p.generate({ model: 'ltx-2-3-fast', prompt: 'hi' }),
+  )
+  cases.badCameraMotion = await runHttp([], () =>
+    p.generate({ prompt: 'hi', cameraMotion: 'barrel_roll' }),
+  )
   cases.badResolution = await runHttp([], () => p.generate({ prompt: 'hi', resolution: '4K' }))
   cases.textToVideo = await runHttp(
     [{ status: 200, json: { id: 'vid_001', created_at: '2026-12-01T00:00:00Z' } }],
@@ -435,14 +545,32 @@ const out = {}
   )
   cases.imageToVideoUpload = await runHttp(
     [
-      { status: 200, json: { upload_url: 'https://upload.invalid/signed', storage_uri: 'ltx:file/abc', required_headers: { 'x-amz-acl': 'private' } } },
+      {
+        status: 200,
+        json: {
+          upload_url: 'https://upload.invalid/signed',
+          storage_uri: 'ltx:file/abc',
+          required_headers: { 'x-amz-acl': 'private' },
+        },
+      },
       { status: 200, raw: '' },
       { status: 200, json: { id: 'vid_002' } },
     ],
-    () => p.generate({ model: 'ltx-2-3-pro', prompt: 'animate', durationSeconds: 6, image: jpegB64 }),
+    () =>
+      p.generate({ model: 'ltx-2-3-pro', prompt: 'animate', durationSeconds: 6, image: jpegB64 }),
   )
   cases.statusCompleted = await runHttp(
-    [{ status: 200, json: { status: 'completed', created_at: '2026-12-01T00:00:00Z', completed_at: '2026-12-01T00:01:00Z', result: { video_url: 'https://cdn.invalid/v.mp4' } } }],
+    [
+      {
+        status: 200,
+        json: {
+          status: 'completed',
+          created_at: '2026-12-01T00:00:00Z',
+          completed_at: '2026-12-01T00:01:00Z',
+          result: { video_url: 'https://cdn.invalid/v.mp4' },
+        },
+      },
+    ],
     () => p.getStatus('ltx/text-to-video/ltx-2-5-fast/vid_001'),
   )
   cases.statusFailed = await runHttp(
@@ -457,22 +585,35 @@ const out = {}
 {
   const noKey = createMiniMaxVid({ apiKey: '' })
   const p = createMiniMaxVid({ apiKey: 'mmv-key', baseUrl: 'https://mmv.invalid/' })
-  const pMax = createMiniMaxVid({ apiKey: 'mmv-key', baseUrl: 'https://mmv.invalid/', defaultModel: 'MiniMax-H3-Max', promptExpansionMode: 'auto' })
+  const pMax = createMiniMaxVid({
+    apiKey: 'mmv-key',
+    baseUrl: 'https://mmv.invalid/',
+    defaultModel: 'MiniMax-H3-Max',
+    promptExpansionMode: 'auto',
+  })
   const cases = { name: p.name }
   cases.noKey = await runHttp([], () => noKey.generate({ prompt: 'hi' }))
   cases.badModel = await runHttp([], () => p.generate({ model: 'bad', prompt: 'hi' }))
-  cases.expansionWrongModel = await runHttp([], () => pMax.generate({ model: 'MiniMax-H3', prompt: 'hi' }))
-  cases.liteImageRejected = await runHttp([], () => p.generate({ model: 'MiniMax-H3-Lite', prompt: 'hi', image: pngB64 }))
-  cases.res480OnH3Rejected = await runHttp([], () => p.generate({ model: 'MiniMax-H3', prompt: 'hi', resolution: '854x480' }))
-  cases.res2kOnLiteRejected = await runHttp([], () => p.generate({ model: 'MiniMax-H3-Lite', prompt: 'hi', resolution: '2560x1440' }))
-  cases.durationTooShort = await runHttp([], () => pMax.generate({ prompt: 'hi', durationSeconds: 4 }))
-  cases.textToVideo = await runHttp(
-    [{ status: 200, json: { task_id: 'task_001' } }],
-    () => p.generate({ prompt: 'sunrise over mountains', width: 2560, height: 1440, durationSeconds: 8 }),
+  cases.expansionWrongModel = await runHttp([], () =>
+    pMax.generate({ model: 'MiniMax-H3', prompt: 'hi' }),
   )
-  cases.imageToVideoMax = await runHttp(
-    [{ status: 200, json: { task_id: 'task_002' } }],
-    () => pMax.generate({ prompt: 'camera pan', image: jpegB64, durationSeconds: 6 }),
+  cases.liteImageRejected = await runHttp([], () =>
+    p.generate({ model: 'MiniMax-H3-Lite', prompt: 'hi', image: pngB64 }),
+  )
+  cases.res480OnH3Rejected = await runHttp([], () =>
+    p.generate({ model: 'MiniMax-H3', prompt: 'hi', resolution: '854x480' }),
+  )
+  cases.res2kOnLiteRejected = await runHttp([], () =>
+    p.generate({ model: 'MiniMax-H3-Lite', prompt: 'hi', resolution: '2560x1440' }),
+  )
+  cases.durationTooShort = await runHttp([], () =>
+    pMax.generate({ prompt: 'hi', durationSeconds: 4 }),
+  )
+  cases.textToVideo = await runHttp([{ status: 200, json: { task_id: 'task_001' } }], () =>
+    p.generate({ prompt: 'sunrise over mountains', width: 2560, height: 1440, durationSeconds: 8 }),
+  )
+  cases.imageToVideoMax = await runHttp([{ status: 200, json: { task_id: 'task_002' } }], () =>
+    pMax.generate({ prompt: 'camera pan', image: jpegB64, durationSeconds: 6 }),
   )
   cases.statusSucceeded = await runHttp(
     [
@@ -494,7 +635,12 @@ const out = {}
     () => p.getStatus('task_001'),
   )
   cases.statusCancelled = await runHttp(
-    [{ status: 200, json: { task: { id: 'task_002', status: 'cancelled', updated_at: 1700000050 } } }],
+    [
+      {
+        status: 200,
+        json: { task: { id: 'task_002', status: 'cancelled', updated_at: 1700000050 } },
+      },
+    ],
     () => p.getStatus('task_002'),
   )
   cases.badTaskId = await runHttp([], () => p.getStatus('a/%2e%2e/b'))

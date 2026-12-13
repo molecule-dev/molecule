@@ -17,8 +17,16 @@ const runCatch = async (fn) => {
 }
 
 const sampleQuestions = {
-  urgent: { type: 'yesNo', instructions: 'Is this urgent?', criteria: { yes: 'Needs immediate action', no: 'Can wait' } },
-  route: { type: 'choice', instructions: 'Pick queue', criteria: { billing: 'Payment issue', tech: 'Bug report' } },
+  urgent: {
+    type: 'yesNo',
+    instructions: 'Is this urgent?',
+    criteria: { yes: 'Needs immediate action', no: 'Can wait' },
+  },
+  route: {
+    type: 'choice',
+    instructions: 'Pick queue',
+    criteria: { billing: 'Payment issue', tech: 'Bug report' },
+  },
   quality: { type: 'score', instructions: 'Rate clarity', criteria: ['Poor', 'Fair', 'Great'] },
 }
 
@@ -27,7 +35,7 @@ const sampleWireResponse = {
   answers: {
     urgent: { noul: 0.85 },
     route: { choice: 'tech', probabilities: { billing: 0.2, tech: 0.8 } },
-    quality: { score: 1.7, probabilities: { '0': 0.1, '1': 0.2, '2': 0.7 } },
+    quality: { score: 1.7, probabilities: { 0: 0.1, 1: 0.2, 2: 0.7 } },
   },
   usage: { input_tokens: 42, output_tokens: 11 },
 }
@@ -98,7 +106,9 @@ const out = {}
   cases.name = llmDefault.name
   cases.noState = await runCatch(() => llmDefault.decide({ questions: sampleQuestions }))
   cases.noQuestions = await runCatch(() => llmDefault.decide({ state: 'hello', questions: {} }))
-  cases.missingNamedAi = await runCatch(() => llmMissing.decide({ state: 'hello', questions: sampleQuestions }))
+  cases.missingNamedAi = await runCatch(() =>
+    llmMissing.decide({ state: 'hello', questions: sampleQuestions }),
+  )
 
   nextReply = {
     text: '```json\n{"urgent":{"probability":0.8},"route":{"probabilities":{"billing":0.1,"tech":0.3}},"quality":{"probabilities":[0,0,0]}}\n```',
@@ -136,16 +146,24 @@ const out = {}
   )
 
   nextReply = { text: 'not valid json at all', usage: null, error: null }
-  cases.badJson = await runCatch(() => llmDefault.decide({ state: 'x', questions: { q: { type: 'yesNo', instructions: 'y?' } } }))
+  cases.badJson = await runCatch(() =>
+    llmDefault.decide({ state: 'x', questions: { q: { type: 'yesNo', instructions: 'y?' } } }),
+  )
 
   nextReply = { text: '{}', usage: null, error: null }
-  cases.missingAnswer = await runCatch(() => llmDefault.decide({ state: 'x', questions: { q: { type: 'yesNo', instructions: 'y?' } } }))
+  cases.missingAnswer = await runCatch(() =>
+    llmDefault.decide({ state: 'x', questions: { q: { type: 'yesNo', instructions: 'y?' } } }),
+  )
 
   nextReply = { text: '{"q":{}}', usage: null, error: null }
-  cases.missingProb = await runCatch(() => llmDefault.decide({ state: 'x', questions: { q: { type: 'yesNo', instructions: 'y?' } } }))
+  cases.missingProb = await runCatch(() =>
+    llmDefault.decide({ state: 'x', questions: { q: { type: 'yesNo', instructions: 'y?' } } }),
+  )
 
   nextReply = { text: '', usage: null, error: 'upstream 500' }
-  cases.providerError = await runCatch(() => llmDefault.decide({ state: 'x', questions: { q: { type: 'yesNo', instructions: 'y?' } } }))
+  cases.providerError = await runCatch(() =>
+    llmDefault.decide({ state: 'x', questions: { q: { type: 'yesNo', instructions: 'y?' } } }),
+  )
 
   out.llm = { extracted, cases, chatCalls }
 }
@@ -164,7 +182,12 @@ const out = {}
   const tooManyQ = {}
   for (let i = 0; i < 17; i++) tooManyQ['q' + i] = { type: 'yesNo', instructions: 'ok?' }
   cases.tooManyQuestions = await runCatch(() => p.decide({ state: 'x', questions: tooManyQ }))
-  cases.zeroOptions = await runCatch(() => p.decide({ state: 'x', questions: { c: { type: 'choice', instructions: 'pick', criteria: {} } } }))
+  cases.zeroOptions = await runCatch(() =>
+    p.decide({
+      state: 'x',
+      questions: { c: { type: 'choice', instructions: 'pick', criteria: {} } },
+    }),
+  )
   cases.tooManyImages = await runCatch(() =>
     p.decide({
       state: 'x',
@@ -199,9 +222,8 @@ const out = {}
         minConfidence: 0.82,
       }),
   )
-  cases.errorDetail = await mockHttpRun(
-    [{ status: 422, json: { detail: 'invalid schema' } }],
-    () => p.decide({ state: 'x', questions: { q: { type: 'yesNo', instructions: '?' } } }),
+  cases.errorDetail = await mockHttpRun([{ status: 422, json: { detail: 'invalid schema' } }], () =>
+    p.decide({ state: 'x', questions: { q: { type: 'yesNo', instructions: '?' } } }),
   )
   out.internDecision = cases
 }
@@ -217,10 +239,16 @@ const out = {}
   const cases = {}
   cases.name = p.name
   cases.tooManyChoices = await runCatch(() =>
-    p.decide({ state: 'x', questions: { c: { type: 'choice', instructions: 'p', criteria: { a: '1', b: '2', c: '3' } } } }),
+    p.decide({
+      state: 'x',
+      questions: { c: { type: 'choice', instructions: 'p', criteria: { a: '1', b: '2', c: '3' } } },
+    }),
   )
   cases.tooFewScores = await runCatch(() =>
-    p.decide({ state: 'x', questions: { s: { type: 'score', instructions: 'r', criteria: ['only one'] } } }),
+    p.decide({
+      state: 'x',
+      questions: { s: { type: 'score', instructions: 'r', criteria: ['only one'] } },
+    }),
   )
   cases.tooManyImages = await runCatch(() =>
     p.decide({
@@ -267,7 +295,9 @@ const out = {}
   })
   const cases = {}
   cases.name = p.name
-  cases.noKey = await runCatch(() => noKey.decide({ state: 'x', questions: { q: { type: 'yesNo', instructions: '?' } } }))
+  cases.noKey = await runCatch(() =>
+    noKey.decide({ state: 'x', questions: { q: { type: 'yesNo', instructions: '?' } } }),
+  )
   cases.imagesRejected = await runCatch(() =>
     p.decide({
       state: 'x',
@@ -275,13 +305,11 @@ const out = {}
       images: [{ mimeType: 'image/png', data: 'AQID' }],
     }),
   )
-  cases.success = await mockHttpRun(
-    [{ status: 200, json: sampleWireResponse }],
-    () => p.decide({ state: 'jev state', questions: sampleQuestions, minConfidence: 0.75 }),
+  cases.success = await mockHttpRun([{ status: 200, json: sampleWireResponse }], () =>
+    p.decide({ state: 'jev state', questions: sampleQuestions, minConfidence: 0.75 }),
   )
-  cases.errorResp = await mockHttpRun(
-    [{ status: 401, json: { detail: 'bad token' } }],
-    () => p.decide({ state: 'x', questions: { q: { type: 'yesNo', instructions: '?' } } }),
+  cases.errorResp = await mockHttpRun([{ status: 401, json: { detail: 'bad token' } }], () =>
+    p.decide({ state: 'x', questions: { q: { type: 'yesNo', instructions: '?' } } }),
   )
   out.jev = cases
 }
@@ -304,14 +332,21 @@ const out = {}
     }),
   )
   cases.tooManyChoices = await runCatch(() =>
-    p.decide({ state: 'x', questions: { c: { type: 'choice', instructions: 'p', criteria: { a: '1', b: '2', c: '3', d: '4' } } } }),
+    p.decide({
+      state: 'x',
+      questions: {
+        c: { type: 'choice', instructions: 'p', criteria: { a: '1', b: '2', c: '3', d: '4' } },
+      },
+    }),
   )
   cases.tooManyScores = await runCatch(() =>
-    p.decide({ state: 'x', questions: { s: { type: 'score', instructions: 'r', criteria: ['0', '1', '2', '3'] } } }),
+    p.decide({
+      state: 'x',
+      questions: { s: { type: 'score', instructions: 'r', criteria: ['0', '1', '2', '3'] } },
+    }),
   )
-  cases.success = await mockHttpRun(
-    [{ status: 200, json: sampleWireResponse }],
-    () => p.decide({ state: 'kev state', questions: sampleQuestions }),
+  cases.success = await mockHttpRun([{ status: 200, json: sampleWireResponse }], () =>
+    p.decide({ state: 'kev state', questions: sampleQuestions }),
   )
   out.kev = cases
 }
@@ -319,7 +354,11 @@ const out = {}
 // 6. ai-decisions-laya
 {
   const pNoModel = createLaya({ baseUrl: 'https://laya.invalid/', apiKey: 'laya-key' })
-  const pWithModel = createLaya({ baseUrl: 'https://laya.invalid/', model: 'laya-v1', headers: () => ({ 'x-laya': 'ok' }) })
+  const pWithModel = createLaya({
+    baseUrl: 'https://laya.invalid/',
+    model: 'laya-v1',
+    headers: () => ({ 'x-laya': 'ok' }),
+  })
   const cases = {}
   cases.name = pNoModel.name
   cases.imagesRejected = await runCatch(() =>
@@ -329,13 +368,11 @@ const out = {}
       images: [{ mimeType: 'image/png', data: 'AQID' }],
     }),
   )
-  cases.noModelSuccess = await mockHttpRun(
-    [{ status: 200, json: sampleWireResponse }],
-    () => pNoModel.decide({ state: 'laya state', questions: sampleQuestions }),
+  cases.noModelSuccess = await mockHttpRun([{ status: 200, json: sampleWireResponse }], () =>
+    pNoModel.decide({ state: 'laya state', questions: sampleQuestions }),
   )
-  cases.withModelSuccess = await mockHttpRun(
-    [{ status: 200, json: sampleWireResponse }],
-    () => pWithModel.decide({ state: 'laya state 2', questions: sampleQuestions }),
+  cases.withModelSuccess = await mockHttpRun([{ status: 200, json: sampleWireResponse }], () =>
+    pWithModel.decide({ state: 'laya state 2', questions: sampleQuestions }),
   )
   out.laya = cases
 }
@@ -366,7 +403,10 @@ const out = {}
     }),
   )
   cases.scoreTooFew = await runCatch(() =>
-    hosted.decide({ state: 'x', questions: { s: { type: 'score', instructions: 'r', criteria: ['one'] } } }),
+    hosted.decide({
+      state: 'x',
+      questions: { s: { type: 'score', instructions: 'r', criteria: ['one'] } },
+    }),
   )
   cases.tooManyImages = await runCatch(() =>
     hosted.decide({
@@ -389,15 +429,13 @@ const out = {}
       images: [{ mimeType: 'image/png', data: '' }],
     }),
   )
-  cases.hostedWithImages = await mockHttpRun(
-    [{ status: 200, json: sampleWireResponse }],
-    () =>
-      hosted.decide({
-        state: 'hosted state',
-        questions: sampleQuestions,
-        images: [{ mimeType: 'image/jpeg', data: 'AQID' }],
-        minConfidence: 0.8,
-      }),
+  cases.hostedWithImages = await mockHttpRun([{ status: 200, json: sampleWireResponse }], () =>
+    hosted.decide({
+      state: 'hosted state',
+      questions: sampleQuestions,
+      images: [{ mimeType: 'image/jpeg', data: 'AQID' }],
+      minConfidence: 0.8,
+    }),
   )
   cases.selfHostedNoKey = await mockHttpRun(
     [

@@ -41,7 +41,12 @@ const schema = {
   },
 }
 
-const norm1 = normalizeToolInput(schema, { cmd: 'echo hi', dir: '/app', oldPath: 'a.ts', timeout: 10 })
+const norm1 = normalizeToolInput(schema, {
+  cmd: 'echo hi',
+  dir: '/app',
+  oldPath: 'a.ts',
+  timeout: 10,
+})
 const norm2 = normalizeToolInput(schema, { command: 42 })
 const norm3 = normalizeToolInput(schema, { cwd: '/tmp' })
 const missingErr = missingParamError(schema, norm3.input, norm3.missing)
@@ -64,7 +69,9 @@ const diffs = [
 ]
 
 const redaction = {
-  env: redactSecrets('DATABASE_URL=postgres://u:p@h/d\nauthor=luke\nAUTH_TOKEN=abc123456\nauth={authClient}\n{"password": "", "apiKey": "sk-live-999999", "jsonwebtoken": "9.0.2", "mode": "current-password"}'),
+  env: redactSecrets(
+    'DATABASE_URL=postgres://u:p@h/d\nauthor=luke\nAUTH_TOKEN=abc123456\nauth={authClient}\n{"password": "", "apiKey": "sk-live-999999", "jsonwebtoken": "9.0.2", "mode": "current-password"}',
+  ),
   code: redactSecretsInCode("export SECRET_KEY=xyz123\nconst apiKeys = 'API keys'\nconst x = 1"),
   masks: [
     addedRedactionMask("KEY='[REDACTED]'", 'KEY=abc'),
@@ -72,13 +79,28 @@ const redaction = {
     addedRedactionMask('prose [REDACTED] here', ''),
   ],
   quoted: shellQuote("it's a $test"),
-  stripped: stripControlChars("a\x00b\tc\nd\x1fe"),
+  stripped: stripControlChars('a\x00b\tc\nd\x1fe'),
 }
 
 const allTools = [
-  { name: 'read_file', description: 'Read a file. More details.', parameters: { type: 'object' }, execute: async () => ({ ok: true }) },
-  { name: 'git_push', description: 'Push branch to remote.\nSecond line.', parameters: { type: 'object' }, execute: async () => ({ ok: true }) },
-  { name: 'deploy_app', description: 'Deploy application.', parameters: { type: 'object' }, execute: async () => ({ ok: true }) },
+  {
+    name: 'read_file',
+    description: 'Read a file. More details.',
+    parameters: { type: 'object' },
+    execute: async () => ({ ok: true }),
+  },
+  {
+    name: 'git_push',
+    description: 'Push branch to remote.\nSecond line.',
+    parameters: { type: 'object' },
+    execute: async () => ({ ok: true }),
+  },
+  {
+    name: 'deploy_app',
+    description: 'Deploy application.',
+    parameters: { type: 'object' },
+    execute: async () => ({ ok: true }),
+  },
 ]
 let persisted = []
 const catalog = createDeferredToolCatalog({
@@ -100,7 +122,9 @@ const prompt = buildAgentPrompt({
   projectRoot: '/workspace',
   tools: ['read_file', 'edit_file'],
   projectDocs: 'Follow strict types.',
-  discoveredSkills: [{ name: 'auth', description: 'Auth guide', path: '.agents/skills/auth/SKILL.md' }],
+  discoveredSkills: [
+    { name: 'auth', description: 'Auth guide', path: '.agents/skills/auth/SKILL.md' },
+  ],
   skills: ['Inline reference'],
   customSections: ['## Extra\nDetails'],
 })
@@ -118,27 +142,39 @@ for (const bad of ['unmapped-model', 'unknownprov/foo']) {
   }
 }
 
-const jsonl = [
-  JSON.stringify({ type: 'session', version: 3 }),
-  'not-json-noise',
-  JSON.stringify({ type: 'tool_execution_start', toolName: 'bash', args: { command: 'npm test' } }),
-  JSON.stringify({ type: 'tool_execution_end', toolName: 'bash', isError: true }),
-  JSON.stringify({ type: 'auto_retry_start', attempt: 1, maxAttempts: 3, errorMessage: '429' }),
-  JSON.stringify({ type: 'auto_retry_end', success: true }),
-  JSON.stringify({ type: 'compaction_end', reason: 'limit', result: { usage: { input: 10, output: 5, cacheRead: 2, cacheWrite: 1 } } }),
-  JSON.stringify({
-    type: 'message_end',
-    message: {
-      role: 'assistant',
-      provider: 'deepseek',
-      model: 'deepseek-v4-pro',
-      stopReason: 'stop',
-      usage: { input: 100, output: 40, cacheRead: 20, cacheWrite: 5 },
-      content: [{ type: 'text', text: 'Line 1\u2028kept' }, { type: 'text', text: 'Done.' }],
-    },
-  }),
-  JSON.stringify({ type: 'agent_settled' }),
-].join('\r\n') + '\n'
+const jsonl =
+  [
+    JSON.stringify({ type: 'session', version: 3 }),
+    'not-json-noise',
+    JSON.stringify({
+      type: 'tool_execution_start',
+      toolName: 'bash',
+      args: { command: 'npm test' },
+    }),
+    JSON.stringify({ type: 'tool_execution_end', toolName: 'bash', isError: true }),
+    JSON.stringify({ type: 'auto_retry_start', attempt: 1, maxAttempts: 3, errorMessage: '429' }),
+    JSON.stringify({ type: 'auto_retry_end', success: true }),
+    JSON.stringify({
+      type: 'compaction_end',
+      reason: 'limit',
+      result: { usage: { input: 10, output: 5, cacheRead: 2, cacheWrite: 1 } },
+    }),
+    JSON.stringify({
+      type: 'message_end',
+      message: {
+        role: 'assistant',
+        provider: 'deepseek',
+        model: 'deepseek-v4-pro',
+        stopReason: 'stop',
+        usage: { input: 100, output: 40, cacheRead: 20, cacheWrite: 5 },
+        content: [
+          { type: 'text', text: 'Line 1\u2028kept' },
+          { type: 'text', text: 'Done.' },
+        ],
+      },
+    }),
+    JSON.stringify({ type: 'agent_settled' }),
+  ].join('\r\n') + '\n'
 const piRecords = splitJsonlRecords(jsonl)
 const piSummary = summarizePiEvents(jsonl)
 
@@ -147,11 +183,13 @@ function makeSandbox(mode) {
   let destroyed = null
   const handle = {
     id: 'sbx-123',
-    ...(mode === 'no-network' ? {} : {
-      applyNetwork: async (hosts) => {
-        events.push({ op: 'applyNetwork', hosts })
-      },
-    }),
+    ...(mode === 'no-network'
+      ? {}
+      : {
+          applyNetwork: async (hosts) => {
+            events.push({ op: 'applyNetwork', hosts })
+          },
+        }),
     writeFile: async (path, content) => {
       events.push({ op: 'writeFile', path, content })
     },
@@ -168,7 +206,14 @@ function makeSandbox(mode) {
           stdout: JSON.stringify({
             is_error: false,
             result: 'Fixed using sk-ant-secret-token-value',
-            modelUsage: { 'claude-sonnet-5-5': { inputTokens: 120, outputTokens: 30, cacheReadInputTokens: 10, cacheCreationInputTokens: 5 } },
+            modelUsage: {
+              'claude-sonnet-5-5': {
+                inputTokens: 120,
+                outputTokens: 30,
+                cacheReadInputTokens: 10,
+                cacheCreationInputTokens: 5,
+              },
+            },
           }),
           stderr: '',
           exitCode: 0,
@@ -178,7 +223,11 @@ function makeSandbox(mode) {
         return { stdout: jsonl, stderr: '', exitCode: 0 }
       }
       if (cmd.includes('git diff --cached')) {
-        return { stdout: ' 1 file changed\ndiff --git a/a.txt b/a.txt\n+ok', stderr: '', exitCode: 0 }
+        return {
+          stdout: ' 1 file changed\ndiff --git a/a.txt b/a.txt\n+ok',
+          stderr: '',
+          exitCode: 0,
+        }
       }
       return { stdout: '', stderr: '', exitCode: 0 }
     },
@@ -198,22 +247,40 @@ function makeSandbox(mode) {
   }
 }
 
-const ghToken = 'ghp_1234567890abcdefghij123456'
+const ghToken = 'ghp_' + 'a'.repeat(24)
 const claudeOkSbx = makeSandbox('ok')
 setSandboxProvider(claudeOkSbx.provider)
 const claude = createClaudeCode()
 const claudeOk = await claude.run(
   { repoUrl: 'https://github.com/acme/widgets', instructions: 'Fix bug', baseBranch: 'main' },
-  { env: { ANTHROPIC_API_KEY: 'sk-ant-secret-token-value', GITHUB_TOKEN: ghToken, UNUSED_SECRET: 'must-not-pass' } },
+  {
+    env: {
+      ANTHROPIC_API_KEY: 'sk-ant-secret-token-value',
+      GITHUB_TOKEN: ghToken,
+      UNUSED_SECRET: 'must-not-pass',
+    },
+  },
 )
-const claudeBadUrl = await claude.run({ repoUrl: 'http://evil.test/repo', instructions: 'x' }, { env: {} })
-const claudeBadTok = await claude.run({ repoUrl: 'https://github.com/acme/widgets', instructions: 'x' }, { env: { GITHUB_TOKEN: 'bad' } })
+const claudeBadUrl = await claude.run(
+  { repoUrl: 'http://evil.test/repo', instructions: 'x' },
+  { env: {} },
+)
+const claudeBadTok = await claude.run(
+  { repoUrl: 'https://github.com/acme/widgets', instructions: 'x' },
+  { env: { GITHUB_TOKEN: 'bad' } },
+)
 const claudeNoNetSbx = makeSandbox('no-network')
 setSandboxProvider(claudeNoNetSbx.provider)
-const claudeNoNet = await claude.run({ repoUrl: 'https://github.com/acme/widgets', instructions: 'x' }, { env: { ANTHROPIC_API_KEY: 'sk-ant-secret-token-value' } })
+const claudeNoNet = await claude.run(
+  { repoUrl: 'https://github.com/acme/widgets', instructions: 'x' },
+  { env: { ANTHROPIC_API_KEY: 'sk-ant-secret-token-value' } },
+)
 const claudeCanarySbx = makeSandbox('canary-open')
 setSandboxProvider(claudeCanarySbx.provider)
-const claudeCanary = await claude.run({ repoUrl: 'https://github.com/acme/widgets', instructions: 'x' }, { env: { ANTHROPIC_API_KEY: 'sk-ant-secret-token-value' } })
+const claudeCanary = await claude.run(
+  { repoUrl: 'https://github.com/acme/widgets', instructions: 'x' },
+  { env: { ANTHROPIC_API_KEY: 'sk-ant-secret-token-value' } },
+)
 
 const piOkSbx = makeSandbox('ok')
 setSandboxProvider(piOkSbx.provider)
@@ -247,14 +314,23 @@ process.stdout.write(
       guardedSecretErr,
       diffs,
       redaction,
-      catalog: { initialSelected, loaderDesc, loadBad, loadDenied, loadOk, afterSelected, persisted },
+      catalog: {
+        initialSelected,
+        loaderDesc,
+        loadBad,
+        loadDenied,
+        loadOk,
+        afterSelected,
+        persisted,
+      },
       prompt,
     },
     claude: {
       hosts: [...CLAUDE_HOSTS],
       ok: normArtifact(claudeOk),
       okDestroyed: claudeOkSbx.getDestroyed(),
-      agentEnvKeys: claudeOkSbx.events.find((e) => e.op === 'exec' && e.cmd.includes('claude -p'))?.envKeys,
+      agentEnvKeys: claudeOkSbx.events.find((e) => e.op === 'exec' && e.cmd.includes('claude -p'))
+        ?.envKeys,
       badUrl: normArtifact(claudeBadUrl),
       badTok: normArtifact(claudeBadTok),
       noNet: normArtifact(claudeNoNet),
@@ -272,7 +348,8 @@ process.stdout.write(
       summary: piSummary,
       ok: normArtifact(piOk),
       okDestroyed: piOkSbx.getDestroyed(),
-      agentEnvKeys: piOkSbx.events.find((e) => e.op === 'exec' && e.cmd.includes('pi --mode json'))?.envKeys,
+      agentEnvKeys: piOkSbx.events.find((e) => e.op === 'exec' && e.cmd.includes('pi --mode json'))
+        ?.envKeys,
       missingKey: normArtifact(piMissingKey),
     },
   }),

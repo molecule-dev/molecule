@@ -125,7 +125,7 @@ if (mode === 'document-text-pdfjs') {
     errProvider.recognize({ mimeType: 'image/png', data: sampleBytes }),
   )
 
-  const otslSimple = '<fcel>Name<fcel>Score<nl><fcel>A & B<fcel>9\'5<nl>'
+  const otslSimple = "<fcel>Name<fcel>Score<nl><fcel>A & B<fcel>9'5<nl>"
   const otslMerged =
     '<fcel>Header<lcel><fcel>Total<nl><fcel>Row1<fcel>10<fcel>10<nl><ucel><fcel>20<ecel><nl>'
   const otslXcel = '<fcel>Top<lcel><nl><ucel><xcel><nl>'
@@ -407,21 +407,15 @@ if (mode === 'document-text-pdfjs') {
     browserMode: await captureError(() =>
       provider.extract({ html: '<p>hi</p>' }, { mode: 'browser' }),
     ),
-    badFormat: await captureError(() =>
-      provider.extract({ html: '<p>hi</p>' }, { format: 'xml' }),
-    ),
+    badFormat: await captureError(() => provider.extract({ html: '<p>hi</p>' }, { format: 'xml' })),
     badIncludeLinks: await captureError(() =>
       provider.extract({ html: '<p>hi</p>' }, { includeLinks: 'yes' }),
     ),
-    settleNeg: await captureError(() =>
-      provider.extract({ html: '<p>hi</p>' }, { settleMs: -1 }),
-    ),
+    settleNeg: await captureError(() => provider.extract({ html: '<p>hi</p>' }, { settleMs: -1 })),
     settleHigh: await captureError(() =>
       provider.extract({ html: '<p>hi</p>' }, { settleMs: 5001 }),
     ),
-    settlePos: await captureError(() =>
-      provider.extract({ html: '<p>hi</p>' }, { settleMs: 100 }),
-    ),
+    settlePos: await captureError(() => provider.extract({ html: '<p>hi</p>' }, { settleMs: 100 })),
   }
 
   server.closeAllConnections?.()

@@ -1,0 +1,14 @@
+{
+  "name": "molecule/api-animation-renderer",
+  "description": "Keyframe interpolation, per-frame canvas snapshotting, Lottie 5.x serialization, render queue, and HTTP handlers.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

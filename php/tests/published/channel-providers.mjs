@@ -70,7 +70,11 @@ async function runDiscord() {
   const wrongPair = generateKeyPairSync('ed25519')
 
   const signDiscord = (key, body, ts) => {
-    const sig = cryptoSign(null, Buffer.concat([Buffer.from(ts, 'utf8'), Buffer.from(body, 'utf8')]), key)
+    const sig = cryptoSign(
+      null,
+      Buffer.concat([Buffer.from(ts, 'utf8'), Buffer.from(body, 'utf8')]),
+      key,
+    )
     return Buffer.from(sig).toString('hex')
   }
 
@@ -159,7 +163,9 @@ async function runDiscord() {
 
   const validationErrors = {
     emptyTo: await captureError(() => bonded.sendMessage('', { kind: 'text', text: 'hi' })),
-    missingToken: await captureError(() => createDiscord({}).sendMessage('123', { kind: 'text', text: 'hi' })),
+    missingToken: await captureError(() =>
+      createDiscord({}).sendMessage('123', { kind: 'text', text: 'hi' }),
+    ),
   }
 
   const ts = '1700000000'
@@ -168,29 +174,55 @@ async function runDiscord() {
   const wrongKeySig = signDiscord(wrongPair.privateKey, sigBody, ts)
 
   const webhookCases = [
-    { name: 'valid', headers: { 'x-signature-ed25519': validSig, 'x-signature-timestamp': ts }, body: sigBody },
+    {
+      name: 'valid',
+      headers: { 'x-signature-ed25519': validSig, 'x-signature-timestamp': ts },
+      body: sigBody,
+    },
     {
       name: 'upperHeadersAndWhitespace',
       headers: { 'X-Signature-Ed25519': `  ${validSig}  `, 'X-Signature-Timestamp': ts },
       body: sigBody,
     },
-    { name: 'tamperedBody', headers: { 'x-signature-ed25519': validSig, 'x-signature-timestamp': ts }, body: '{"type":99}' },
-    { name: 'tamperedTs', headers: { 'x-signature-ed25519': validSig, 'x-signature-timestamp': '1700000001' }, body: sigBody },
-    { name: 'wrongKey', headers: { 'x-signature-ed25519': wrongKeySig, 'x-signature-timestamp': ts }, body: sigBody },
+    {
+      name: 'tamperedBody',
+      headers: { 'x-signature-ed25519': validSig, 'x-signature-timestamp': ts },
+      body: '{"type":99}',
+    },
+    {
+      name: 'tamperedTs',
+      headers: { 'x-signature-ed25519': validSig, 'x-signature-timestamp': '1700000001' },
+      body: sigBody,
+    },
+    {
+      name: 'wrongKey',
+      headers: { 'x-signature-ed25519': wrongKeySig, 'x-signature-timestamp': ts },
+      body: sigBody,
+    },
     { name: 'missingSig', headers: { 'x-signature-timestamp': ts }, body: sigBody },
     { name: 'missingTs', headers: { 'x-signature-ed25519': validSig }, body: sigBody },
-    { name: 'trailingNonHex', headers: { 'x-signature-ed25519': `${validSig}zzzz`, 'x-signature-timestamp': ts }, body: sigBody },
-    { name: 'shortSig', headers: { 'x-signature-ed25519': 'ab'.repeat(10), 'x-signature-timestamp': ts }, body: sigBody },
+    {
+      name: 'trailingNonHex',
+      headers: { 'x-signature-ed25519': `${validSig}zzzz`, 'x-signature-timestamp': ts },
+      body: sigBody,
+    },
+    {
+      name: 'shortSig',
+      headers: { 'x-signature-ed25519': 'ab'.repeat(10), 'x-signature-timestamp': ts },
+      body: sigBody,
+    },
   ]
   const webhookResults = {}
   for (const c of webhookCases) {
     webhookResults[c.name] = bonded.verifyWebhookSignature(c.headers, c.body)
   }
-  webhookResults.noPublicKey = createDiscord({}).verifyWebhookSignature(webhookCases[0].headers, webhookCases[0].body)
-  webhookResults.malformedPublicKey = createDiscord({ publicKey: 'not-hex' }).verifyWebhookSignature(
+  webhookResults.noPublicKey = createDiscord({}).verifyWebhookSignature(
     webhookCases[0].headers,
     webhookCases[0].body,
   )
+  webhookResults.malformedPublicKey = createDiscord({
+    publicKey: 'not-hex',
+  }).verifyWebhookSignature(webhookCases[0].headers, webhookCases[0].body)
 
   const inboundPayloads = {
     slash: { type: 2, channel_id: 'C1', member: { user: { id: 'U1' } }, data: { name: 'help' } },
@@ -220,10 +252,16 @@ async function runDiscord() {
   process.env.CHANNEL_DISCORD_BOT_TOKEN = 'env-discord-tok'
   process.env.CHANNEL_DISCORD_PUBLIC_KEY = publicKeyHex
   const envProvider = createDiscord({ apiBaseUrl: 'https://discord.test/api/v10' })
-  const { calls: envCalls } = await withMockFetch([{ status: 200, body: { id: 'env-1', timestamp: '2026-05-01T00:00:00.000Z' } }], async () => {
-    await envProvider.sendMessage('C9', { kind: 'text', text: 'env' })
-  })
-  const envVerify = envProvider.verifyWebhookSignature(webhookCases[0].headers, webhookCases[0].body)
+  const { calls: envCalls } = await withMockFetch(
+    [{ status: 200, body: { id: 'env-1', timestamp: '2026-05-01T00:00:00.000Z' } }],
+    async () => {
+      await envProvider.sendMessage('C9', { kind: 'text', text: 'env' })
+    },
+  )
+  const envVerify = envProvider.verifyWebhookSignature(
+    webhookCases[0].headers,
+    webhookCases[0].body,
+  )
 
   return {
     name: bonded.name,
@@ -251,7 +289,8 @@ async function runMessenger() {
   const token = 'EAA_MESSENGER_SECRET+TOK/1'
   const appSecret = 'messenger-app-secret-42'
 
-  const signHub = (secret, body) => `sha256=${createHmac('sha256', secret).update(Buffer.from(body, 'utf8')).digest('hex')}`
+  const signHub = (secret, body) =>
+    `sha256=${createHmac('sha256', secret).update(Buffer.from(body, 'utf8')).digest('hex')}`
 
   const outboundCases = [
     {
@@ -370,7 +409,9 @@ async function runMessenger() {
 
   const validationErrors = {
     emptyTo: await captureError(() => bonded.sendMessage('', { kind: 'text', text: 'hi' })),
-    missingToken: await captureError(() => createMessenger({}).sendMessage('psid-1', { kind: 'text', text: 'hi' })),
+    missingToken: await captureError(() =>
+      createMessenger({}).sendMessage('psid-1', { kind: 'text', text: 'hi' }),
+    ),
   }
 
   const body = '{"object":"page","entry":[{"id":"p1","text":"🚀"}]}'
@@ -380,7 +421,11 @@ async function runMessenger() {
     { name: 'valid', headers: { 'x-hub-signature-256': validSig }, body },
     { name: 'upperHeaderAndHex', headers: { 'X-Hub-Signature-256': upperSig }, body },
     { name: 'wrongSecret', headers: { 'x-hub-signature-256': signHub('wrong', body) }, body },
-    { name: 'tamperedBody', headers: { 'x-hub-signature-256': validSig }, body: '{"object":"page","entry":[]}' },
+    {
+      name: 'tamperedBody',
+      headers: { 'x-hub-signature-256': validSig },
+      body: '{"object":"page","entry":[]}',
+    },
     { name: 'missingHeader', headers: {}, body },
     { name: 'bogusHeader', headers: { 'x-hub-signature-256': 'bogus' }, body },
     { name: 'sha1Header', headers: { 'x-hub-signature-256': 'sha1=abcd' }, body },
@@ -398,11 +443,28 @@ async function runMessenger() {
   const inboundPayloads = {
     text: {
       object: 'page',
-      entry: [{ id: 'p1', messaging: [{ sender: { id: 'u1' }, timestamp: 1700000000123, message: { mid: 'm1', text: 'hi' } }] }],
+      entry: [
+        {
+          id: 'p1',
+          messaging: [
+            { sender: { id: 'u1' }, timestamp: 1700000000123, message: { mid: 'm1', text: 'hi' } },
+          ],
+        },
+      ],
     },
     quickReply: {
       object: 'page',
-      entry: [{ messaging: [{ sender: { id: 'u2' }, timestamp: 1700000000000, message: { text: 'Label', quick_reply: { payload: 'QR_VAL' } } }] }],
+      entry: [
+        {
+          messaging: [
+            {
+              sender: { id: 'u2' },
+              timestamp: 1700000000000,
+              message: { text: 'Label', quick_reply: { payload: 'QR_VAL' } },
+            },
+          ],
+        },
+      ],
     },
     attachments: {
       object: 'page',
@@ -428,19 +490,55 @@ async function runMessenger() {
     },
     postbackPayload: {
       object: 'page',
-      entry: [{ messaging: [{ sender: { id: 'u4' }, timestamp: 1700000000000, postback: { title: 'Go', payload: 'GO_PAYLOAD' } }] }],
+      entry: [
+        {
+          messaging: [
+            {
+              sender: { id: 'u4' },
+              timestamp: 1700000000000,
+              postback: { title: 'Go', payload: 'GO_PAYLOAD' },
+            },
+          ],
+        },
+      ],
     },
     postbackTitleFallback: {
       object: 'page',
-      entry: [{ messaging: [{ sender: { id: 'u5' }, timestamp: 1700000000000, postback: { title: 'Fallback Title' } }] }],
+      entry: [
+        {
+          messaging: [
+            {
+              sender: { id: 'u5' },
+              timestamp: 1700000000000,
+              postback: { title: 'Fallback Title' },
+            },
+          ],
+        },
+      ],
     },
     delivery: {
       object: 'page',
-      entry: [{ messaging: [{ sender: { id: 'u6' }, timestamp: 1700000000000, delivery: { mids: ['m1'], watermark: 1700000000000 } }] }],
+      entry: [
+        {
+          messaging: [
+            {
+              sender: { id: 'u6' },
+              timestamp: 1700000000000,
+              delivery: { mids: ['m1'], watermark: 1700000000000 },
+            },
+          ],
+        },
+      ],
     },
     read: {
       object: 'page',
-      entry: [{ messaging: [{ sender: { id: 'u7' }, timestamp: 1700000000000, read: { watermark: 1700000000000 } }] }],
+      entry: [
+        {
+          messaging: [
+            { sender: { id: 'u7' }, timestamp: 1700000000000, read: { watermark: 1700000000000 } },
+          ],
+        },
+      ],
     },
   }
   const inboundResults = {}
@@ -452,17 +550,27 @@ async function runMessenger() {
     stringPayload: captureSyncError(() => bonded.parseInbound('hi')),
     arrayPayload: captureSyncError(() => bonded.parseInbound([])),
     noEntry: captureSyncError(() => bonded.parseInbound({ object: 'page', entry: [] })),
-    noMessaging: captureSyncError(() => bonded.parseInbound({ object: 'page', entry: [{ id: 'p1' }] })),
-    unknownVariant: captureSyncError(() => bonded.parseInbound({ object: 'page', entry: [{ messaging: [{ sender: { id: 'a' } }] }] })),
+    noMessaging: captureSyncError(() =>
+      bonded.parseInbound({ object: 'page', entry: [{ id: 'p1' }] }),
+    ),
+    unknownVariant: captureSyncError(() =>
+      bonded.parseInbound({ object: 'page', entry: [{ messaging: [{ sender: { id: 'a' } }] }] }),
+    ),
   }
 
   process.env.CHANNEL_MESSENGER_PAGE_ACCESS_TOKEN = 'EAA_ENV_TOKEN'
   process.env.CHANNEL_MESSENGER_APP_SECRET = appSecret
   const envProvider = createMessenger({ apiBaseUrl: 'https://graph.test' })
-  const { calls: envCalls } = await withMockFetch([{ status: 200, body: { message_id: 'mid.env' } }], async () => {
-    await envProvider.sendMessage('psid-env', { kind: 'text', text: 'env' })
-  })
-  const envVerify = envProvider.verifyWebhookSignature(webhookCases[0].headers, webhookCases[0].body)
+  const { calls: envCalls } = await withMockFetch(
+    [{ status: 200, body: { message_id: 'mid.env' } }],
+    async () => {
+      await envProvider.sendMessage('psid-env', { kind: 'text', text: 'env' })
+    },
+  )
+  const envVerify = envProvider.verifyWebhookSignature(
+    webhookCases[0].headers,
+    webhookCases[0].body,
+  )
 
   return {
     name: bonded.name,
@@ -522,8 +630,18 @@ async function runSlack() {
         kind: 'media',
         text: 'Files attached',
         attachments: [
-          { filename: 'pic.png', caption: 'Nice pic', url: 'https://cdn.example/pic.png', contentType: 'image/png' },
-          { filename: 'doc.pdf', caption: 'Report', url: 'https://cdn.example/doc.pdf', contentType: 'application/pdf' },
+          {
+            filename: 'pic.png',
+            caption: 'Nice pic',
+            url: 'https://cdn.example/pic.png',
+            contentType: 'image/png',
+          },
+          {
+            filename: 'doc.pdf',
+            caption: 'Report',
+            url: 'https://cdn.example/doc.pdf',
+            contentType: 'application/pdf',
+          },
           {},
         ],
       },
@@ -573,21 +691,25 @@ async function runSlack() {
   }
 
   const realErrors = {
-    missingToken: await captureError(() => createSlack({}).sendMessage('C1', { kind: 'text', text: 'hi' })),
-    okFalse: await makeRealErrorCase(async () =>
-      new Response(JSON.stringify({ ok: false, error: 'channel_not_found' }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      }),
+    missingToken: await captureError(() =>
+      createSlack({}).sendMessage('C1', { kind: 'text', text: 'hi' }),
     ),
-    missingTs: await makeRealErrorCase(async () =>
-      new Response(JSON.stringify({ ok: true }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      }),
+    okFalse: await makeRealErrorCase(
+      async () =>
+        new Response(JSON.stringify({ ok: false, error: 'channel_not_found' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
     ),
-    http429: await makeRealErrorCase(async () =>
-      new Response('rate limited', { status: 429, headers: { 'retry-after': '1' } }),
+    missingTs: await makeRealErrorCase(
+      async () =>
+        new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+    ),
+    http429: await makeRealErrorCase(
+      async () => new Response('rate limited', { status: 429, headers: { 'retry-after': '1' } }),
     ),
     http500: await makeRealErrorCase(async () => new Response('boom', { status: 500 })),
     network: await makeRealErrorCase(async () => {
@@ -603,7 +725,10 @@ async function runSlack() {
   const webhookCases = [
     {
       name: 'valid',
-      headers: { 'x-slack-signature': signSlack(signingSecret, sigBody, nowSeconds), 'x-slack-request-timestamp': String(nowSeconds) },
+      headers: {
+        'x-slack-signature': signSlack(signingSecret, sigBody, nowSeconds),
+        'x-slack-request-timestamp': String(nowSeconds),
+      },
       body: sigBody,
     },
     {
@@ -632,18 +757,27 @@ async function runSlack() {
     },
     {
       name: 'wrongSig',
-      headers: { 'x-slack-signature': 'v0=deadbeef', 'x-slack-request-timestamp': String(nowSeconds) },
+      headers: {
+        'x-slack-signature': 'v0=deadbeef',
+        'x-slack-request-timestamp': String(nowSeconds),
+      },
       body: sigBody,
     },
     {
       name: 'wrongSecret',
-      headers: { 'x-slack-signature': signSlack('other-secret', sigBody, nowSeconds), 'x-slack-request-timestamp': String(nowSeconds) },
+      headers: {
+        'x-slack-signature': signSlack('other-secret', sigBody, nowSeconds),
+        'x-slack-request-timestamp': String(nowSeconds),
+      },
       body: sigBody,
     },
     { name: 'missingHeaders', headers: {}, body: sigBody },
     {
       name: 'nonNumericTs',
-      headers: { 'x-slack-signature': signSlack(signingSecret, sigBody, 'abc'), 'x-slack-request-timestamp': 'abc' },
+      headers: {
+        'x-slack-signature': signSlack(signingSecret, sigBody, 'abc'),
+        'x-slack-request-timestamp': 'abc',
+      },
       body: sigBody,
     },
     {
@@ -661,19 +795,31 @@ async function runSlack() {
   }
   const tightTs = String(nowSeconds - 90)
   const tightCase = {
-    headers: { 'x-slack-signature': signSlack(signingSecret, sigBody, tightTs), 'x-slack-request-timestamp': tightTs },
+    headers: {
+      'x-slack-signature': signSlack(signingSecret, sigBody, tightTs),
+      'x-slack-request-timestamp': tightTs,
+    },
     body: sigBody,
   }
   webhookResults.customTolerance = createSlack({
     signingSecret,
     signatureToleranceSeconds: 60,
   }).verifyWebhookSignature(tightCase.headers, tightCase.body)
-  webhookResults.noSecret = createSlack({}).verifyWebhookSignature(webhookCases[0].headers, webhookCases[0].body)
+  webhookResults.noSecret = createSlack({}).verifyWebhookSignature(
+    webhookCases[0].headers,
+    webhookCases[0].body,
+  )
 
   const inboundPayloads = {
     messageEvent: {
       type: 'event_callback',
-      event: { type: 'message', channel: 'C123', user: 'U456', text: 'hello world', ts: '1700000000.123456' },
+      event: {
+        type: 'message',
+        channel: 'C123',
+        user: 'U456',
+        text: 'hello world',
+        ts: '1700000000.123456',
+      },
     },
     appMentionThread: {
       type: 'event_callback',
@@ -690,7 +836,8 @@ async function runSlack() {
       type: 'event_callback',
       event: { type: 'message', channel: 'C123', ts: '1700000000.000000' },
     },
-    slashFormBody: 'token=abc&team_id=T1&channel_id=C1&user_id=U2&command=%2Fhelp&text=topics+billing',
+    slashFormBody:
+      'token=abc&team_id=T1&channel_id=C1&user_id=U2&command=%2Fhelp&text=topics+billing',
     slashPreParsed: { command: '/deploy', user_id: 'U7', text: 'staging', channel_id: 'C99' },
   }
   const inboundResults = {}
@@ -704,7 +851,10 @@ async function runSlack() {
   }
 
   process.env.SLACK_SIGNING_SECRET = signingSecret
-  const envVerify = createSlack().verifyWebhookSignature(webhookCases[0].headers, webhookCases[0].body)
+  const envVerify = createSlack().verifyWebhookSignature(
+    webhookCases[0].headers,
+    webhookCases[0].body,
+  )
 
   return {
     name: bonded.name,
@@ -749,7 +899,9 @@ async function runTelegram() {
       to: '100',
       message: {
         kind: 'media',
-        attachments: [{ url: 'https://example.com/pic.JPG', filename: 'pic.JPG', caption: 'att cap' }],
+        attachments: [
+          { url: 'https://example.com/pic.JPG', filename: 'pic.JPG', caption: 'att cap' },
+        ],
       },
       response: { status: 200, body: { ok: true, result: { message_id: 44 } } },
     },
@@ -800,7 +952,11 @@ async function runTelegram() {
     },
   )
 
-  const mdProvider = createTelegram({ botToken, defaultParseMode: 'MarkdownV2', apiBaseUrl: 'https://tg.test' })
+  const mdProvider = createTelegram({
+    botToken,
+    defaultParseMode: 'MarkdownV2',
+    apiBaseUrl: 'https://tg.test',
+  })
   const { calls: mdCalls } = await withMockFetch(
     [{ status: 200, body: { ok: true, result: { message_id: 48, date: 1700000005 } } }],
     async () => {
@@ -824,12 +980,18 @@ async function runTelegram() {
   })
 
   const validationErrors = {
-    missingToken: await captureError(() => createTelegram({}).sendMessage('100', { kind: 'text', text: 'x' })),
+    missingToken: await captureError(() =>
+      createTelegram({}).sendMessage('100', { kind: 'text', text: 'x' }),
+    ),
   }
 
   const webhookCases = [
     { name: 'valid', headers: { 'x-telegram-bot-api-secret-token': webhookSecret }, body: '{}' },
-    { name: 'upperHeader', headers: { 'X-Telegram-Bot-Api-Secret-Token': webhookSecret }, body: '{}' },
+    {
+      name: 'upperHeader',
+      headers: { 'X-Telegram-Bot-Api-Secret-Token': webhookSecret },
+      body: '{}',
+    },
     { name: 'wrongSecret', headers: { 'x-telegram-bot-api-secret-token': 'wrong' }, body: '{}' },
     { name: 'missingHeader', headers: {}, body: '{}' },
   ]
@@ -845,19 +1007,41 @@ async function runTelegram() {
   const inboundPayloads = {
     message: {
       update_id: 1,
-      message: { message_id: 5, date: 1700000000, from: { id: 99, is_bot: false }, chat: { id: 99, type: 'private' }, text: 'hello' },
+      message: {
+        message_id: 5,
+        date: 1700000000,
+        from: { id: 99, is_bot: false },
+        chat: { id: 99, type: 'private' },
+        text: 'hello',
+      },
     },
     editedMessage: {
       update_id: 2,
-      edited_message: { message_id: 5, date: 1700000001, from: { id: 99 }, chat: { id: 99 }, text: 'edited' },
+      edited_message: {
+        message_id: 5,
+        date: 1700000001,
+        from: { id: 99 },
+        chat: { id: 99 },
+        text: 'edited',
+      },
     },
     channelPostFallbackChat: {
       update_id: 3,
-      channel_post: { message_id: 6, date: 1700000002, chat: { id: -100123, type: 'channel' }, text: 'announcement' },
+      channel_post: {
+        message_id: 6,
+        date: 1700000002,
+        chat: { id: -100123, type: 'channel' },
+        text: 'announcement',
+      },
     },
     editedChannelPost: {
       update_id: 4,
-      edited_channel_post: { message_id: 6, date: 1700000003, chat: { id: -100123, type: 'channel' }, text: 'edited post' },
+      edited_channel_post: {
+        message_id: 6,
+        date: 1700000003,
+        chat: { id: -100123, type: 'channel' },
+        text: 'edited post',
+      },
     },
     photoMessage: {
       update_id: 5,
@@ -907,16 +1091,24 @@ async function runTelegram() {
     stringPayload: captureSyncError(() => bonded.parseInbound('hi')),
     arrayPayload: captureSyncError(() => bonded.parseInbound([])),
     unsupportedVariant: captureSyncError(() => bonded.parseInbound({ update_id: 1 })),
-    missingSenderId: captureSyncError(() => bonded.parseInbound({ message: { chat: {}, text: 'hello' } })),
+    missingSenderId: captureSyncError(() =>
+      bonded.parseInbound({ message: { chat: {}, text: 'hello' } }),
+    ),
   }
 
   process.env.CHANNEL_TELEGRAM_BOT_TOKEN = '999:ENV_TG_TOK'
   process.env.CHANNEL_TELEGRAM_WEBHOOK_SECRET = webhookSecret
   const envProvider = createTelegram({ apiBaseUrl: 'https://tg.test' })
-  const { calls: envCalls } = await withMockFetch([{ status: 200, body: { ok: true, result: { message_id: 9 } } }], async () => {
-    await envProvider.sendMessage('100', { kind: 'text', text: 'env' })
-  })
-  const envVerify = envProvider.verifyWebhookSignature(webhookCases[0].headers, webhookCases[0].body)
+  const { calls: envCalls } = await withMockFetch(
+    [{ status: 200, body: { ok: true, result: { message_id: 9 } } }],
+    async () => {
+      await envProvider.sendMessage('100', { kind: 'text', text: 'env' })
+    },
+  )
+  const envVerify = envProvider.verifyWebhookSignature(
+    webhookCases[0].headers,
+    webhookCases[0].body,
+  )
 
   return {
     name: bonded.name,
@@ -944,13 +1136,17 @@ async function runWhatsApp() {
   const phoneNumberId = '1234567890'
   const appSecret = 'wa-meta-app-secret'
 
-  const signHub = (secret, body) => `sha256=${createHmac('sha256', secret).update(Buffer.from(body, 'utf8')).digest('hex')}`
+  const signHub = (secret, body) =>
+    `sha256=${createHmac('sha256', secret).update(Buffer.from(body, 'utf8')).digest('hex')}`
 
   const outboundCases = [
     {
       to: '15551234567',
       message: { kind: 'text', text: 'hello whatsapp' },
-      response: { status: 200, body: { messaging_product: 'whatsapp', messages: [{ id: 'wamid.1' }] } },
+      response: {
+        status: 200,
+        body: { messaging_product: 'whatsapp', messages: [{ id: 'wamid.1' }] },
+      },
     },
     {
       to: '15551234567',
@@ -1012,7 +1208,13 @@ async function runWhatsApp() {
       to: '15551234567',
       message: {
         kind: 'media',
-        attachments: [{ url: 'https://example.com/x.pdf', contentType: 'application/pdf', filename: 'invoice.pdf' }],
+        attachments: [
+          {
+            url: 'https://example.com/x.pdf',
+            contentType: 'application/pdf',
+            filename: 'invoice.pdf',
+          },
+        ],
       },
       response: { status: 200, body: { messages: [{ id: 'wamid.7' }] } },
     },
@@ -1058,14 +1260,20 @@ async function runWhatsApp() {
   const { result: httpErrors } = await withMockFetch(errorResponders, async () => {
     const out = []
     for (let i = 0; i < errorResponders.length; i++) {
-      out.push(await captureError(() => bonded.sendMessage('15551234567', { kind: 'text', text: 'x' })))
+      out.push(
+        await captureError(() => bonded.sendMessage('15551234567', { kind: 'text', text: 'x' })),
+      )
     }
     return out
   })
 
   const validationErrors = {
-    missingToken: await captureError(() => createWhatsApp({ phoneNumberId }).sendMessage('15551234567', { kind: 'text', text: 'x' })),
-    missingPhoneId: await captureError(() => createWhatsApp({ accessToken }).sendMessage('15551234567', { kind: 'text', text: 'x' })),
+    missingToken: await captureError(() =>
+      createWhatsApp({ phoneNumberId }).sendMessage('15551234567', { kind: 'text', text: 'x' }),
+    ),
+    missingPhoneId: await captureError(() =>
+      createWhatsApp({ accessToken }).sendMessage('15551234567', { kind: 'text', text: 'x' }),
+    ),
   }
 
   const body = '{"entry":[{"text":"🚀"}]}'
@@ -1107,11 +1315,41 @@ async function runWhatsApp() {
   })
 
   const inboundPayloads = {
-    text: envWrap({ id: 'w1', from: '15551234567', timestamp: '1700000000', type: 'text', text: { body: 'hello' } }),
-    image: envWrap({ id: 'w2', from: '15551234567', timestamp: '1700000001', type: 'image', image: { id: 'm1', mime_type: 'image/jpeg', caption: 'look' } }),
-    document: envWrap({ id: 'w3', from: '15551234567', timestamp: '1700000002', type: 'document', document: { id: 'm2', filename: 'report.pdf', mime_type: 'application/pdf' } }),
-    audio: envWrap({ id: 'w4', from: '15551234567', timestamp: '1700000003', type: 'audio', audio: { id: 'a1', mime_type: 'audio/ogg' } }),
-    sticker: envWrap({ id: 'w5', from: '15551234567', timestamp: '1700000004', type: 'sticker', sticker: { id: 's1', mime_type: 'image/webp' } }),
+    text: envWrap({
+      id: 'w1',
+      from: '15551234567',
+      timestamp: '1700000000',
+      type: 'text',
+      text: { body: 'hello' },
+    }),
+    image: envWrap({
+      id: 'w2',
+      from: '15551234567',
+      timestamp: '1700000001',
+      type: 'image',
+      image: { id: 'm1', mime_type: 'image/jpeg', caption: 'look' },
+    }),
+    document: envWrap({
+      id: 'w3',
+      from: '15551234567',
+      timestamp: '1700000002',
+      type: 'document',
+      document: { id: 'm2', filename: 'report.pdf', mime_type: 'application/pdf' },
+    }),
+    audio: envWrap({
+      id: 'w4',
+      from: '15551234567',
+      timestamp: '1700000003',
+      type: 'audio',
+      audio: { id: 'a1', mime_type: 'audio/ogg' },
+    }),
+    sticker: envWrap({
+      id: 'w5',
+      from: '15551234567',
+      timestamp: '1700000004',
+      type: 'sticker',
+      sticker: { id: 's1', mime_type: 'image/webp' },
+    }),
     location: envWrap({
       id: 'w6',
       from: '15551234567',
@@ -1119,7 +1357,13 @@ async function runWhatsApp() {
       type: 'location',
       location: { latitude: 37.7, longitude: -122.4, name: 'SF', address: '1 Market St' },
     }),
-    button: envWrap({ id: 'w7', from: '15551234567', timestamp: '1700000006', type: 'button', button: { payload: 'YES_PAYLOAD', text: 'Yes' } }),
+    button: envWrap({
+      id: 'w7',
+      from: '15551234567',
+      timestamp: '1700000006',
+      type: 'button',
+      button: { payload: 'YES_PAYLOAD', text: 'Yes' },
+    }),
     interactiveButton: envWrap({
       id: 'w8',
       from: '15551234567',
@@ -1134,7 +1378,12 @@ async function runWhatsApp() {
       type: 'interactive',
       interactive: { type: 'list_reply', list_reply: { title: 'Row Title' } },
     }),
-    unknownType: envWrap({ id: 'w10', from: '15551234567', timestamp: '1700000009', type: 'reaction' }),
+    unknownType: envWrap({
+      id: 'w10',
+      from: '15551234567',
+      timestamp: '1700000009',
+      type: 'reaction',
+    }),
     statusUpdate: {
       object: 'whatsapp_business_account',
       entry: [
@@ -1162,17 +1411,25 @@ async function runWhatsApp() {
     nullPayload: captureSyncError(() => bonded.parseInbound(null)),
     stringPayload: captureSyncError(() => bonded.parseInbound('hi')),
     arrayPayload: captureSyncError(() => bonded.parseInbound([])),
-    unsupported: captureSyncError(() => bonded.parseInbound({ object: 'whatsapp_business_account' })),
+    unsupported: captureSyncError(() =>
+      bonded.parseInbound({ object: 'whatsapp_business_account' }),
+    ),
   }
 
   process.env.CHANNEL_WHATSAPP_ACCESS_TOKEN = 'EAA_WA_ENV'
   process.env.CHANNEL_WHATSAPP_PHONE_NUMBER_ID = '99999'
   process.env.CHANNEL_WHATSAPP_APP_SECRET = appSecret
   const envProvider = createWhatsApp({ apiBaseUrl: 'https://wa.test' })
-  const { calls: envCalls } = await withMockFetch([{ status: 200, body: { messages: [{ id: 'wamid.env' }] } }], async () => {
-    await envProvider.sendMessage('15551234567', { kind: 'text', text: 'env' })
-  })
-  const envVerify = envProvider.verifyWebhookSignature(webhookCases[0].headers, webhookCases[0].body)
+  const { calls: envCalls } = await withMockFetch(
+    [{ status: 200, body: { messages: [{ id: 'wamid.env' }] } }],
+    async () => {
+      await envProvider.sendMessage('15551234567', { kind: 'text', text: 'env' })
+    },
+  )
+  const envVerify = envProvider.verifyWebhookSignature(
+    webhookCases[0].headers,
+    webhookCases[0].body,
+  )
 
   return {
     name: bonded.name,

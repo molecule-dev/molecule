@@ -233,7 +233,7 @@ final class ServerAndBondsDefaultTest extends TestCase
                 $bodyReg->setJsonParserFactory($bp->jsonParserFactory(...));
                 $cp = new ExpressCookies;
                 $cookieReg = new CookieParser($serverBonds);
-                $cookieReg->setCookieParser($cp->cookieParserFactory('0123456789abcdef0123456789abcdef'));
+                $cookieReg->setCookieParser($cp->cookieParserFactory(str_repeat('a', 32)));
                 $cookieReg->setCookieParserFactory($cp->cookieParserFactory(...));
                 $cors = new ExpressCors;
                 $corsReg = new Cors($serverBonds);
@@ -405,7 +405,7 @@ final class ServerAndBondsDefaultTest extends TestCase
                 $bodyReg->setJsonParserFactory($bp->jsonParserFactory(...));
                 $cp = new HonoCookies;
                 $cookieReg = new CookieParser($bonds);
-                $cookieReg->setCookieParser($cp->cookieParserFactory('0123456789abcdef0123456789abcdef'));
+                $cookieReg->setCookieParser($cp->cookieParserFactory(str_repeat('a', 32)));
                 $cookieReg->setCookieParserFactory($cp->cookieParserFactory(...));
                 $cors = new HonoCors;
                 $corsReg = new Cors($bonds);
@@ -564,7 +564,7 @@ final class ServerAndBondsDefaultTest extends TestCase
         $sanitized = [];
         foreach (['Unauthorized.', $tagged503, new RuntimeException('Sensitive DB query failed')] as $err) {
             $req = SymfonyRequest::create('/api/test', 'GET');
-            $req->attributes->set('secret', '0123456789abcdef0123456789abcdef');
+            $req->attributes->set('secret', str_repeat('a', 32));
             $res = new FastifyResourceResponse($req);
             $res->setHeader('authorization', 'Bearer leak');
             $res->cookie('session', 'leak', ['httpOnly' => true]);
@@ -660,7 +660,7 @@ final class ServerAndBondsDefaultTest extends TestCase
                 $b->setUploadParserFactory($bp->uploadParserFactory(...));
                 $cp = new FastifyCookies;
                 $c = new CookieParser($srvBonds);
-                $c->setCookieParser($cp->cookieParserFactory('0123456789abcdef0123456789abcdef'));
+                $c->setCookieParser($cp->cookieParserFactory(str_repeat('a', 32)));
                 $c->setCookieParserFactory($cp->cookieParserFactory(...));
                 $cors = new FastifyCors;
                 $cr = new Cors($srvBonds);
@@ -752,7 +752,7 @@ final class ServerAndBondsDefaultTest extends TestCase
         $sanitized = [];
         foreach (['Unauthorized.', $tagged503, new RuntimeException('Sensitive DB query failed')] as $err) {
             $req = SymfonyRequest::create('/api/test', 'GET');
-            $req->attributes->set('secret', '0123456789abcdef0123456789abcdef');
+            $req->attributes->set('secret', str_repeat('a', 32));
             $res = new NestResourceResponse($req);
             $res->setHeader('authorization', 'Bearer leak');
             $res->cookie('session', 'leak', ['httpOnly' => true]);
@@ -905,7 +905,7 @@ final class ServerAndBondsDefaultTest extends TestCase
                 $b->setUploadParserFactory($bp->uploadParserFactory(...));
                 $cp = new NestCookies;
                 $c = new CookieParser($srvBonds);
-                $c->setCookieParser($cp->cookieParserFactory('0123456789abcdef0123456789abcdef'));
+                $c->setCookieParser($cp->cookieParserFactory(str_repeat('a', 32)));
                 $c->setCookieParserFactory($cp->cookieParserFactory(...));
                 $cors = new NestCors;
                 $cr = new Cors($srvBonds);
@@ -1201,14 +1201,14 @@ final class ServerAndBondsDefaultTest extends TestCase
         }
         $db = self::makeSqlite();
         try {
-            self::setupBondsFor($kind, new Bonds, ['pool' => $db['pool'], 'env' => ['JWT_HMAC_SECRET' => '0123456789abcdef0123456789abcdef']]);
+            self::setupBondsFor($kind, new Bonds, ['pool' => $db['pool'], 'env' => ['JWT_HMAC_SECRET' => str_repeat('a', 32)]]);
         } catch (InvalidArgumentException $e) {
             $errors['unpairedDb'] = $e->getMessage();
         }
         self::assertSame($ref['errors'], $errors);
 
         $bonds = self::silentBonds();
-        $jwtSecret = '0123456789abcdef0123456789abcdef';
+        $jwtSecret = str_repeat('a', 32);
         self::setupBondsFor($kind, $bonds, [
             'pool' => $db['pool'],
             'store' => $db['store'],

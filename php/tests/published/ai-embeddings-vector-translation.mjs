@@ -21,7 +21,10 @@ globalThis.__MOL_TEST_HOOKS__ = {
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier === 'node:worker_threads' && context.parentURL?.includes('api-ai-embeddings-local')) {
+    if (
+      specifier === 'node:worker_threads' &&
+      context.parentURL?.includes('api-ai-embeddings-local')
+    ) {
       return { shortCircuit: true, url: 'mol-stub://worker_threads' }
     }
     if (specifier === '@huggingface/transformers') {
@@ -156,29 +159,64 @@ const out = {}
   const origFetch = globalThis.fetch
   globalThis.fetch = async (input, init = {}) => {
     const url = typeof input === 'string' ? input : input.url
-    const method = (init.method ?? (typeof input === 'object' ? input.method : 'GET') ?? 'GET').toUpperCase()
+    const method = (
+      init.method ??
+      (typeof input === 'object' ? input.method : 'GET') ??
+      'GET'
+    ).toUpperCase()
     const rawBody = init.body ?? null
     const body = typeof rawBody === 'string' && rawBody.length > 0 ? JSON.parse(rawBody) : null
     const headersObj =
       init.headers instanceof Headers
         ? Object.fromEntries(init.headers.entries())
         : { ...(init.headers ?? {}) }
-    requests.push({ url, method, body, apiKey: headersObj['Api-Key'] ?? headersObj['api-key'] ?? null })
+    requests.push({
+      url,
+      method,
+      body,
+      apiKey: headersObj['Api-Key'] ?? headersObj['api-key'] ?? null,
+    })
 
     if (method === 'POST' && url.endsWith('/indexes')) {
-      return new Response(JSON.stringify({ name: body.name, dimension: body.dimension, metric: body.metric, host, status: { ready: true, state: 'Ready' } }), { status: 201, headers: { 'content-type': 'application/json' } })
+      return new Response(
+        JSON.stringify({
+          name: body.name,
+          dimension: body.dimension,
+          metric: body.metric,
+          host,
+          status: { ready: true, state: 'Ready' },
+        }),
+        { status: 201, headers: { 'content-type': 'application/json' } },
+      )
     }
     if (method === 'GET' && url.endsWith('/indexes')) {
-      return new Response(JSON.stringify({ indexes: [{ name: 'mol-zebra' }, { name: 'other-ignore' }, { name: 'mol-alpha' }] }), { status: 200, headers: { 'content-type': 'application/json' } })
+      return new Response(
+        JSON.stringify({
+          indexes: [{ name: 'mol-zebra' }, { name: 'other-ignore' }, { name: 'mol-alpha' }],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )
     }
     if (method === 'GET' && url.includes('/indexes/mol-')) {
-      return new Response(JSON.stringify({ name: 'mol-docs', dimension: 3, metric: 'euclidean', host, status: { ready: true, state: 'Ready' } }), { status: 200, headers: { 'content-type': 'application/json' } })
+      return new Response(
+        JSON.stringify({
+          name: 'mol-docs',
+          dimension: 3,
+          metric: 'euclidean',
+          host,
+          status: { ready: true, state: 'Ready' },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )
     }
     if (method === 'DELETE' && url.includes('/indexes/mol-')) {
       return new Response('', { status: 202 })
     }
     if (method === 'POST' && url.endsWith('/vectors/upsert')) {
-      return new Response(JSON.stringify({ upsertedCount: body.vectors.length }), { status: 200, headers: { 'content-type': 'application/json' } })
+      return new Response(JSON.stringify({ upsertedCount: body.vectors.length }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
     }
     if (method === 'POST' && url.endsWith('/query')) {
       return new Response(
@@ -202,7 +240,10 @@ const out = {}
       )
     }
     if (method === 'POST' && url.endsWith('/vectors/delete')) {
-      return new Response(JSON.stringify({}), { status: 200, headers: { 'content-type': 'application/json' } })
+      return new Response(JSON.stringify({}), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
     }
     throw new Error(`Unhandled Pinecone request: ${method} ${url}`)
   }
@@ -252,7 +293,12 @@ const out = {}
 
 // 2. ai-embeddings-local
 {
-  const p = createLocalEmb({ model: 'custom/mini', pooling: 'mean', normalize: false, batchSize: 2 })
+  const p = createLocalEmb({
+    model: 'custom/mini',
+    pooling: 'mean',
+    normalize: false,
+    batchSize: 2,
+  })
   const emptyEmbed = await p.embed({ input: [] })
   const emptyDocs = await p.embedDocuments([])
   const embSingle = await p.embed({ input: 'hello' })
@@ -323,19 +369,31 @@ const out = {}
   const pMulti = createGemma({ modalities: ['text', 'image', 'audio'], dimensions: 128 })
 
   const embedEmpty = await pText.embed({ input: [] })
-  const embedTexts = await pText.embed({ input: ['alpha', 'beta', 'gamma'], inputType: 'query', dimensions: 256 })
+  const embedTexts = await pText.embed({
+    input: ['alpha', 'beta', 'gamma'],
+    inputType: 'query',
+    dimensions: 256,
+  })
   const embedQuery = await pText.embedQuery('find me')
   const embedDocs = await pText.embedDocuments(['doc a', 'doc b'])
   const contentErrors = {
     emptyInput: await runCatch(() => pText.embedContent({ inputs: [{}] })),
     videoInput: await runCatch(() => pText.embedContent({ inputs: [{ video: Buffer.from('x') }] })),
-    unconfiguredImg: await runCatch(() => pText.embedContent({ inputs: [{ image: Buffer.from('x') }] })),
-    badAudioMime: await runCatch(() => pMulti.embedContent({ inputs: [{ audio: { data: wavBuf, mimeType: 'audio/mp3' } }] })),
+    unconfiguredImg: await runCatch(() =>
+      pText.embedContent({ inputs: [{ image: Buffer.from('x') }] }),
+    ),
+    badAudioMime: await runCatch(() =>
+      pMulti.embedContent({ inputs: [{ audio: { data: wavBuf, mimeType: 'audio/mp3' } }] }),
+    ),
   }
   const contentOk = await pMulti.embedContent({
     inputs: [
       { text: 'plain text only' },
-      { text: 'caption', image: { data: Buffer.from([1, 2, 3]), mimeType: 'image/png' }, audio: { data: wavBuf, mimeType: 'audio/wav' } },
+      {
+        text: 'caption',
+        image: { data: Buffer.from([1, 2, 3]), mimeType: 'image/png' },
+        audio: { data: wavBuf, mimeType: 'audio/wav' },
+      },
     ],
   })
 
@@ -386,7 +444,10 @@ const out = {}
     const fakeFetch = async (url) => {
       const u = String(url)
       if (u === 'https://records.invalid/models') {
-        return new Response(JSON.stringify({ data: allRecords }), { status: 200, headers: { 'content-type': 'application/json' } })
+        return new Response(JSON.stringify({ data: allRecords }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
       }
       for (const [loc, content] of fileMap.entries()) {
         if (u.endsWith(loc)) return new Response(content, { status: 200 })
@@ -422,18 +483,44 @@ const out = {}
       maskedTok: maskTokens('Hello {{name}} & API!', ['{{name}}', 'API']),
       intactYes: tokensIntact('Hallo ⟦0⟧ & ⟦ 1 ⟧!', 2),
       intactNo: tokensIntact('Hallo ⟦0⟧!', 2),
-      unmaskedTok: unmaskTokens('Hallo ⟦0⟧ & ⟦ 1 ⟧!', findProtected('Hello {{name}} & API!', ['{{name}}', 'API'])),
+      unmaskedTok: unmaskTokens(
+        'Hallo ⟦0⟧ & ⟦ 1 ⟧!',
+        findProtected('Hello {{name}} & API!', ['{{name}}', 'API']),
+      ),
       maskedHtml: maskHtml('A < B & {{name}}', ['{{name}}'], false),
-      unmaskedHtml: unmaskHtml('A &lt; B &amp; <x id="0"></x>!', findProtected('A < B & {{name}}!', ['{{name}}']), 'A < B & {{name}}!', false),
+      unmaskedHtml: unmaskHtml(
+        'A &lt; B &amp; <x id="0"></x>!',
+        findProtected('A < B & {{name}}!', ['{{name}}']),
+        'A < B & {{name}}!',
+        false,
+      ),
     }
 
     const sameLang = await p.translate({ text: 'same', sourceLang: 'en', targetLang: 'en' })
-    const directProtected = await p.translate({ text: 'Hello {{user}}!', sourceLang: 'en', targetLang: 'de', protect: ['{{user}}'] })
+    const directProtected = await p.translate({
+      text: 'Hello {{user}}!',
+      sourceLang: 'en',
+      targetLang: 'de',
+      protect: ['{{user}}'],
+    })
     dropTokenOnce = true
-    const htmlFallback = await p.translate({ text: 'Hi {{user}} & friends', sourceLang: 'en', targetLang: 'de', protect: ['{{user}}'] })
+    const htmlFallback = await p.translate({
+      text: 'Hi {{user}} & friends',
+      sourceLang: 'en',
+      targetLang: 'de',
+      protect: ['{{user}}'],
+    })
     const pivotRoute = await p.translate({ text: ['Bonjour'], sourceLang: 'fr', targetLang: 'de' })
-    const markupMode = await p.translate({ text: '<b>Hello</b> {{x}}', sourceLang: 'en', targetLang: 'de', tagHandling: 'html', protect: ['{{x}}'] })
-    const missingPair = await runCatch(() => p.translate({ text: 'hola', sourceLang: 'es', targetLang: 'de' }))
+    const markupMode = await p.translate({
+      text: '<b>Hello</b> {{x}}',
+      sourceLang: 'en',
+      targetLang: 'de',
+      tagHandling: 'html',
+      protect: ['{{x}}'],
+    })
+    const missingPair = await runCatch(() =>
+      p.translate({ text: 'hola', sourceLang: 'es', targetLang: 'de' }),
+    )
     const srcLangs = await p.getSupportedLanguages('source')
     const tgtLangs = await p.getSupportedLanguages('target')
     const usage = await p.getUsage()
@@ -449,7 +536,10 @@ const out = {}
       missingPair,
       srcLangs: srcLangs.map((l) => l.language),
       tgtLangs: tgtLangs.map((l) => l.language),
-      usage: { characterCount: usage.characterCount, infinite: usage.characterLimit === Number.POSITIVE_INFINITY },
+      usage: {
+        characterCount: usage.characterCount,
+        infinite: usage.characterLimit === Number.POSITIVE_INFINITY,
+      },
       engineCalls,
     }
   } finally {
@@ -488,7 +578,9 @@ const out = {}
           fail503Once = false
           return new Response(JSON.stringify({ error: 'starting up' }), { status: 503 })
         }
-        return new Response(JSON.stringify({ languages: ['en', 'fr', 'de', 'zh_Hant'] }), { status: 200 })
+        return new Response(JSON.stringify({ languages: ['en', 'fr', 'de', 'zh_Hant'] }), {
+          status: 200,
+        })
       }
       if (String(url).endsWith('/translate')) {
         translateCall++
@@ -500,7 +592,10 @@ const out = {}
         // Call 3 (⟦0⟧ form): break it again so it falls back to piece-by-piece
         // Call 4 (pieces): translate each piece cleanly
         const translations = body.texts.map((t) => {
-          if (t.includes('ESCALATE') && (t.includes('[0]') || t.includes('<x0/>') || t.includes('⟦0⟧'))) {
+          if (
+            t.includes('ESCALATE') &&
+            (t.includes('[0]') || t.includes('<x0/>') || t.includes('⟦0⟧'))
+          ) {
             return 'BROKEN_MARKER'
           }
           return `FR(${t})`
@@ -536,7 +631,10 @@ const out = {}
       tr,
       badLang,
       err400,
-      usage: { characterCount: usage.characterCount, infinite: usage.characterLimit === Number.POSITIVE_INFINITY },
+      usage: {
+        characterCount: usage.characterCount,
+        infinite: usage.characterLimit === Number.POSITIVE_INFINITY,
+      },
       requests,
       delays,
     }

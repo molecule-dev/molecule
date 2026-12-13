@@ -170,8 +170,12 @@ out.core.derive = {
   ok200: stripUndef(deriveProbeStatus({ httpStatus: 200, latencyMs: 50 }, normBase)),
   redirect302: stripUndef(deriveProbeStatus({ httpStatus: 302, latencyMs: 50 }, normBase)),
   err503: stripUndef(deriveProbeStatus({ httpStatus: 503, latencyMs: 50 }, normBase)),
-  expectStatusMatch: stripUndef(deriveProbeStatus({ httpStatus: 201, latencyMs: 50 }, normExpectStatus)),
-  expectStatusMiss: stripUndef(deriveProbeStatus({ httpStatus: 200, latencyMs: 50 }, normExpectStatus)),
+  expectStatusMatch: stripUndef(
+    deriveProbeStatus({ httpStatus: 201, latencyMs: 50 }, normExpectStatus),
+  ),
+  expectStatusMiss: stripUndef(
+    deriveProbeStatus({ httpStatus: 200, latencyMs: 50 }, normExpectStatus),
+  ),
   expectTextMissing200: stripUndef(
     deriveProbeStatus({ httpStatus: 200, expectTextMatched: false, latencyMs: 50 }, normExpectText),
   ),
@@ -185,7 +189,11 @@ out.core.derive = {
 // --- PART 2: Fetch bond (@molecule/api-uptime-fetch) ---
 const server = http.createServer((req, res) => {
   if (req.url === '/ok') {
-    res.writeHead(200, { 'content-type': 'application/json', server: 'test-srv', 'x-secret': 'hide' })
+    res.writeHead(200, {
+      'content-type': 'application/json',
+      server: 'test-srv',
+      'x-secret': 'hide',
+    })
     res.end(req.method === 'HEAD' ? '' : '{"status":"ok"}')
   } else if (req.url === '/r1') {
     res.writeHead(301, { location: '/r2' })
@@ -236,12 +244,16 @@ out.fetch = {
   okTextMiss: sanitizeProbe(await fetchPrivate.probe({ url: `${base}/ok`, expectText: 'missing' })),
   headOk: sanitizeProbe(await fetchPrivate.probe({ url: `${base}/ok`, method: 'HEAD' })),
   redirects2: sanitizeProbe(await fetchPrivate.probe({ url: `${base}/r1` })),
-  redirect303HeadToGet: sanitizeProbe(await fetchPrivate.probe({ url: `${base}/see-other`, method: 'HEAD' })),
+  redirect303HeadToGet: sanitizeProbe(
+    await fetchPrivate.probe({ url: `${base}/see-other`, method: 'HEAD' }),
+  ),
   redirectLoop: sanitizeProbe(await fetchPrivate.probe({ url: `${base}/loop` })),
   redirectNonHttp: sanitizeProbe(await fetchPrivate.probe({ url: `${base}/bad-scheme` })),
   hugeBodyCap: sanitizeProbe(await fetchPrivate.probe({ url: `${base}/huge` })),
   status503: sanitizeProbe(await fetchPrivate.probe({ url: `${base}/err` })),
-  expectStatus404: sanitizeProbe(await fetchPrivate.probe({ url: `${base}/missing`, expectStatus: 404 })),
+  expectStatus404: sanitizeProbe(
+    await fetchPrivate.probe({ url: `${base}/missing`, expectStatus: 404 }),
+  ),
 }
 await new Promise((r) => server.close(r))
 
@@ -267,7 +279,10 @@ globalThis.fetch = async (url, opts) => {
   }
 }
 
-const hosted = createMoleculeProvider({ apiKey: 'mk_test_123', servicesUrl: 'https://services.test/v1/' })
+const hosted = createMoleculeProvider({
+  apiKey: 'mk_test_123',
+  servicesUrl: 'https://services.test/v1/',
+})
 const noKey = createMoleculeProvider({ apiKey: '', servicesUrl: 'https://services.test/v1' })
 
 mockResponses.push(
@@ -285,7 +300,13 @@ mockResponses.push(
   {
     status: 200,
     body: JSON.stringify({
-      monitor: { id: 'mon_1', url: 'https://example.com', intervalSeconds: 300, alerting: false, paused: false },
+      monitor: {
+        id: 'mon_1',
+        url: 'https://example.com',
+        intervalSeconds: 300,
+        alerting: false,
+        paused: false,
+      },
     }),
   },
   { status: 200, body: JSON.stringify({}) },
@@ -313,7 +334,9 @@ out.molecule.cases = {
   invalidSpecLocal: await catchAsync(() => hosted.probe({ url: 'ftp://bad' })),
   probeOk: await catchAsync(() => hosted.probe({ url: 'https://example.com', expectText: 'hi' })),
   probeBadVerdict: await catchAsync(() => hosted.probe({ url: 'https://example.com' })),
-  schedBadInterval: await catchAsync(() => hosted.scheduleMonitor({ url: 'https://example.com', intervalSeconds: 10 })),
+  schedBadInterval: await catchAsync(() =>
+    hosted.scheduleMonitor({ url: 'https://example.com', intervalSeconds: 10 }),
+  ),
   schedOk: await catchAsync(() =>
     hosted.scheduleMonitor({
       id: 'mon_1',

@@ -11,8 +11,10 @@ import { createProvider as createLocal } from '@molecule/api-ai-local'
 const realSetTimeout = globalThis.setTimeout
 const realRandom = Math.random
 
-const sse = (frames) => frames.map((f) => 'data: ' + (typeof f === 'string' ? f : JSON.stringify(f)) + '\n\n').join('')
-const namedSse = (frames) => frames.map(([ev, data]) => `event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`).join('')
+const sse = (frames) =>
+  frames.map((f) => 'data: ' + (typeof f === 'string' ? f : JSON.stringify(f)) + '\n\n').join('')
+const namedSse = (frames) =>
+  frames.map(([ev, data]) => `event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`).join('')
 
 const commonMessages = [
   { role: 'system', content: [{ type: 'text', text: 'sys-extra' }] },
@@ -34,7 +36,11 @@ const commonMessages = [
   { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'call_1', content: 'found' }] },
 ]
 const commonTools = [
-  { name: 'lookup', description: 'Find item', parameters: { type: 'object', properties: { id: { type: 'number' } } } },
+  {
+    name: 'lookup',
+    description: 'Find item',
+    parameters: { type: 'object', properties: { id: { type: 'number' } } },
+  },
 ]
 
 const chatNonStreamJson = (extra = {}) => ({
@@ -47,7 +53,9 @@ const chatNonStreamJson = (extra = {}) => ({
         role: 'assistant',
         reasoning_content: 'thought text',
         content: 'hello world',
-        tool_calls: [{ id: 'tc_1', type: 'function', function: { name: 'lookup', arguments: '{"id":9}' } }],
+        tool_calls: [
+          { id: 'tc_1', type: 'function', function: { name: 'lookup', arguments: '{"id":9}' } },
+        ],
       },
       finish_reason: 'tool_calls',
     },
@@ -63,18 +71,46 @@ const chatNonStreamJson = (extra = {}) => ({
 
 const chatStreamSse = (usageExtra = {}) =>
   sse([
-    { id: 'cmpl-s1', model: 'stream-model', choices: [{ index: 0, delta: { reasoning_content: 'think1' }, finish_reason: null }] },
-    { id: 'cmpl-s1', model: 'stream-model', choices: [{ index: 0, delta: { content: 'hi ' }, finish_reason: null }] },
-    { id: 'cmpl-s1', model: 'stream-model', choices: [{ index: 0, delta: { content: 'there' }, finish_reason: null }] },
     {
       id: 'cmpl-s1',
       model: 'stream-model',
-      choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'tc_s1', function: { name: 'lookup', arguments: '{"id":' } }] }, finish_reason: null }],
+      choices: [{ index: 0, delta: { reasoning_content: 'think1' }, finish_reason: null }],
     },
     {
       id: 'cmpl-s1',
       model: 'stream-model',
-      choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: '5}' } }] }, finish_reason: 'tool_calls' }],
+      choices: [{ index: 0, delta: { content: 'hi ' }, finish_reason: null }],
+    },
+    {
+      id: 'cmpl-s1',
+      model: 'stream-model',
+      choices: [{ index: 0, delta: { content: 'there' }, finish_reason: null }],
+    },
+    {
+      id: 'cmpl-s1',
+      model: 'stream-model',
+      choices: [
+        {
+          index: 0,
+          delta: {
+            tool_calls: [
+              { index: 0, id: 'tc_s1', function: { name: 'lookup', arguments: '{"id":' } },
+            ],
+          },
+          finish_reason: null,
+        },
+      ],
+    },
+    {
+      id: 'cmpl-s1',
+      model: 'stream-model',
+      choices: [
+        {
+          index: 0,
+          delta: { tool_calls: [{ index: 0, function: { arguments: '5}' } }] },
+          finish_reason: 'tool_calls',
+        },
+      ],
     },
     {
       id: 'cmpl-s1',
@@ -109,13 +145,36 @@ const responsesNonStreamJson = () => ({
 
 const responsesStreamSse = () =>
   namedSse([
-    ['response.created', { type: 'response.created', response: { id: 'resp_s1', model: 'resp-stream-model' } }],
-    ['response.reasoning_summary_text.delta', { type: 'response.reasoning_summary_text.delta', delta: 'step1' }],
+    [
+      'response.created',
+      { type: 'response.created', response: { id: 'resp_s1', model: 'resp-stream-model' } },
+    ],
+    [
+      'response.reasoning_summary_text.delta',
+      { type: 'response.reasoning_summary_text.delta', delta: 'step1' },
+    ],
     ['response.output_text.delta', { type: 'response.output_text.delta', delta: 'hello ' }],
     ['response.output_text.delta', { type: 'response.output_text.delta', delta: 'world' }],
-    ['response.output_item.added', { type: 'response.output_item.added', output_index: 1, item: { type: 'function_call', call_id: 'fc_s1', name: 'lookup' } }],
-    ['response.function_call_arguments.delta', { type: 'response.function_call_arguments.delta', output_index: 1, delta: '{"id":8}' }],
-    ['response.output_item.done', { type: 'response.output_item.done', output_index: 1, item: { type: 'function_call', call_id: 'fc_s1', name: 'lookup', arguments: '{"id":8}' } }],
+    [
+      'response.output_item.added',
+      {
+        type: 'response.output_item.added',
+        output_index: 1,
+        item: { type: 'function_call', call_id: 'fc_s1', name: 'lookup' },
+      },
+    ],
+    [
+      'response.function_call_arguments.delta',
+      { type: 'response.function_call_arguments.delta', output_index: 1, delta: '{"id":8}' },
+    ],
+    [
+      'response.output_item.done',
+      {
+        type: 'response.output_item.done',
+        output_index: 1,
+        item: { type: 'function_call', call_id: 'fc_s1', name: 'lookup', arguments: '{"id":8}' },
+      },
+    ],
     [
       'response.completed',
       {
@@ -218,10 +277,17 @@ const out = {}
       tools: commonTools,
       toolChoice: { type: 'tool', name: 'lookup' },
     },
-    [{ status: 200, headers: { 'x-request-id': 'tr-oa-2', 'content-type': 'text/event-stream' }, raw: chatStreamSse() }],
+    [
+      {
+        status: 200,
+        headers: { 'x-request-id': 'tr-oa-2', 'content-type': 'text/event-stream' },
+        raw: chatStreamSse(),
+      },
+    ],
   )
   cases.responsesNonStream = await runChat(
-    (onRateLimit) => createOpenAI({ apiKey: 'oa-key', baseUrl: 'https://api.openai.com', onRateLimit }),
+    (onRateLimit) =>
+      createOpenAI({ apiKey: 'oa-key', baseUrl: 'https://api.openai.com', onRateLimit }),
     {
       requestId: 'req-oa-3',
       stream: false,
@@ -235,24 +301,36 @@ const out = {}
     [{ status: 200, json: responsesNonStreamJson() }],
   )
   cases.responsesStream = await runChat(
-    (onRateLimit) => createOpenAI({ apiKey: 'oa-key', baseUrl: 'https://api.openai.com', onRateLimit }),
+    (onRateLimit) =>
+      createOpenAI({ apiKey: 'oa-key', baseUrl: 'https://api.openai.com', onRateLimit }),
     {
       requestId: 'req-oa-4',
       stream: true,
       messages: [{ role: 'user', content: 'stream resp' }],
     },
-    [{ status: 200, headers: { 'x-request-id': 'tr-oa-4', 'content-type': 'text/event-stream' }, raw: responsesStreamSse() }],
+    [
+      {
+        status: 200,
+        headers: { 'x-request-id': 'tr-oa-4', 'content-type': 'text/event-stream' },
+        raw: responsesStreamSse(),
+      },
+    ],
   )
   cases.retry429 = await runChat(
     (onRateLimit) => createOpenAI({ apiKey: 'oa-key', baseUrl: 'https://oa.invalid', onRateLimit }),
     { requestId: 'req-oa-5', stream: false, messages: [{ role: 'user', content: 'retry' }] },
     [
-      { status: 429, headers: { 'retry-after': '1' }, json: { error: { code: 'rate_limit_exceeded', message: 'slow down' } } },
+      {
+        status: 429,
+        headers: { 'retry-after': '1' },
+        json: { error: { code: 'rate_limit_exceeded', message: 'slow down' } },
+      },
       { status: 200, json: chatNonStreamJson() },
     ],
   )
   cases.quota429 = await runChat(
-    (onRateLimit) => createOpenAI({ apiKey: 'oa-key', baseUrl: 'https://api.openai.com', onRateLimit }),
+    (onRateLimit) =>
+      createOpenAI({ apiKey: 'oa-key', baseUrl: 'https://api.openai.com', onRateLimit }),
     { requestId: 'req-oa-6', stream: false, messages: [{ role: 'user', content: 'quota' }] },
     [{ status: 429, json: { error: { code: 'insufficient_quota', message: 'out of credits' } } }],
   )
@@ -275,12 +353,24 @@ const out = {}
   cases.missingKey = catchCtor(() => createGoogle({ apiKey: '' }))
   const googleMessages = [
     { role: 'system', content: [{ type: 'text', text: 'extra-sys' }] },
-    { role: 'user', content: [{ type: 'text', text: 'look' }, { type: 'image', mediaType: 'image/png', data: 'AQID' }] },
+    {
+      role: 'user',
+      content: [
+        { type: 'text', text: 'look' },
+        { type: 'image', mediaType: 'image/png', data: 'AQID' },
+      ],
+    },
     {
       role: 'assistant',
       content: [
         { type: 'tool_use', id: 'c1', name: 'lookup', input: { id: 1 }, signature: 'YWJjZA==' },
-        { type: 'tool_use', id: 'c2', name: 'lookup', input: { id: 2 }, signature: 'not valid sig!' },
+        {
+          type: 'tool_use',
+          id: 'c2',
+          name: 'lookup',
+          input: { id: 2 },
+          signature: 'not valid sig!',
+        },
       ],
     },
     { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'c1', content: 'ok' }] },
@@ -299,7 +389,12 @@ const out = {}
         groundingMetadata: { webSearchQueries: ['q1'] },
       },
     ],
-    usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 30, thoughtsTokenCount: 12, cachedContentTokenCount: 25 },
+    usageMetadata: {
+      promptTokenCount: 100,
+      candidatesTokenCount: 30,
+      thoughtsTokenCount: 12,
+      cachedContentTokenCount: 25,
+    },
   }
   const googleStreamSse = sse([
     {
@@ -311,16 +406,26 @@ const out = {}
     {
       candidates: [
         {
-          content: { parts: [{ functionCall: { name: 'lookup', args: { id: 9 } }, thoughtSignature: 'c2lnMg==' }] },
+          content: {
+            parts: [
+              { functionCall: { name: 'lookup', args: { id: 9 } }, thoughtSignature: 'c2lnMg==' },
+            ],
+          },
           groundingMetadata: { webSearchQueries: ['search1'] },
         },
       ],
-      usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 20, thoughtsTokenCount: 5, cachedContentTokenCount: 10 },
+      usageMetadata: {
+        promptTokenCount: 50,
+        candidatesTokenCount: 20,
+        thoughtsTokenCount: 5,
+        cachedContentTokenCount: 10,
+      },
     },
   ])
 
   cases.nonStream = await runChat(
-    (onRateLimit) => createGoogle({ apiKey: 'g-key', baseUrl: 'https://google.invalid/v1beta/', onRateLimit }),
+    (onRateLimit) =>
+      createGoogle({ apiKey: 'g-key', baseUrl: 'https://google.invalid/v1beta/', onRateLimit }),
     {
       requestId: 'req-g-1',
       model: 'gemini-4-hydrogen',
@@ -337,7 +442,8 @@ const out = {}
     [{ status: 200, json: googleNonStreamResp }],
   )
   cases.stream = await runChat(
-    (onRateLimit) => createGoogle({ apiKey: 'g-key', baseUrl: 'https://google.invalid/v1beta', onRateLimit }),
+    (onRateLimit) =>
+      createGoogle({ apiKey: 'g-key', baseUrl: 'https://google.invalid/v1beta', onRateLimit }),
     {
       requestId: 'req-g-2',
       model: 'gemini-2.5-pro',
@@ -345,13 +451,24 @@ const out = {}
       messages: [{ role: 'user', content: 'search' }],
       thinking: { budgetTokens: 2048 },
     },
-    [{ status: 200, headers: { 'x-request-id': 'tr-g-2', 'content-type': 'text/event-stream' }, raw: googleStreamSse }],
+    [
+      {
+        status: 200,
+        headers: { 'x-request-id': 'tr-g-2', 'content-type': 'text/event-stream' },
+        raw: googleStreamSse,
+      },
+    ],
   )
   cases.retryAnd400 = await runChat(
-    (onRateLimit) => createGoogle({ apiKey: 'g-key', baseUrl: 'https://google.invalid/v1beta', onRateLimit }),
+    (onRateLimit) =>
+      createGoogle({ apiKey: 'g-key', baseUrl: 'https://google.invalid/v1beta', onRateLimit }),
     { requestId: 'req-g-3', stream: false, messages: [{ role: 'user', content: 'err' }] },
     [
-      { status: 429, headers: { 'retry-after': '1' }, json: { error: { status: 'RESOURCE_EXHAUSTED', message: 'quota' } } },
+      {
+        status: 429,
+        headers: { 'retry-after': '1' },
+        json: { error: { status: 'RESOURCE_EXHAUSTED', message: 'quota' } },
+      },
       { status: 400, json: { error: { message: 'input token count exceeds the maximum' } } },
     ],
   )
@@ -365,14 +482,36 @@ const out = {}
   const dsNative = createDeepSeek({ apiKey: 'ds-key', modelMap: { 'alias-v': 'deepseek-flash' } })
   const dsCustom = createDeepSeek({ apiKey: 'ds-key', baseUrl: 'https://ds.invalid' })
   cases.estimateImages = {
-    nativeOk: dsNative.estimateImageInputTokens({ model: 'alias-v', mediaType: 'image/png', data: 'AQID' }),
-    nativeBadModel: dsNative.estimateImageInputTokens({ model: 'other', mediaType: 'image/png', data: 'AQID' }),
-    nativeBadMime: dsNative.estimateImageInputTokens({ model: 'deepseek-flash', mediaType: 'image/bmp', data: 'AQID' }),
-    customEndpoint: dsCustom.estimateImageInputTokens({ model: 'deepseek-flash', mediaType: 'image/png', data: 'AQID' }),
+    nativeOk: dsNative.estimateImageInputTokens({
+      model: 'alias-v',
+      mediaType: 'image/png',
+      data: 'AQID',
+    }),
+    nativeBadModel: dsNative.estimateImageInputTokens({
+      model: 'other',
+      mediaType: 'image/png',
+      data: 'AQID',
+    }),
+    nativeBadMime: dsNative.estimateImageInputTokens({
+      model: 'deepseek-flash',
+      mediaType: 'image/bmp',
+      data: 'AQID',
+    }),
+    customEndpoint: dsCustom.estimateImageInputTokens({
+      model: 'deepseek-flash',
+      mediaType: 'image/png',
+      data: 'AQID',
+    }),
   }
   const dsHttpErrors = []
   cases.nonStreamThinking = await runChat(
-    (onRateLimit) => createDeepSeek({ apiKey: 'ds-key', baseUrl: 'https://ds.invalid', modelMap: { 'ds-alias': 'deepseek-flash' }, onRateLimit }),
+    (onRateLimit) =>
+      createDeepSeek({
+        apiKey: 'ds-key',
+        baseUrl: 'https://ds.invalid',
+        modelMap: { 'ds-alias': 'deepseek-flash' },
+        onRateLimit,
+      }),
     {
       requestId: 'req-ds-1',
       model: 'ds-alias',
@@ -391,13 +530,19 @@ const out = {}
         status: 200,
         headers: { 'x-ds-trace-id': 'ds-tr-1' },
         json: chatNonStreamJson({
-          usage: { prompt_tokens: 100, completion_tokens: 30, prompt_cache_hit_tokens: 40, completion_tokens_details: { reasoning_tokens: 10 } },
+          usage: {
+            prompt_tokens: 100,
+            completion_tokens: 30,
+            prompt_cache_hit_tokens: 40,
+            completion_tokens_details: { reasoning_tokens: 10 },
+          },
         }),
       },
     ],
   )
   cases.streamNoThinking = await runChat(
-    (onRateLimit) => createDeepSeek({ apiKey: 'ds-key', baseUrl: 'https://ds.invalid', onRateLimit }),
+    (onRateLimit) =>
+      createDeepSeek({ apiKey: 'ds-key', baseUrl: 'https://ds.invalid', onRateLimit }),
     {
       requestId: 'req-ds-2',
       stream: true,
@@ -407,10 +552,17 @@ const out = {}
       serverTools: [{ type: 'web_search' }],
       temperature: 0.5,
     },
-    [{ status: 200, headers: { 'x-ds-trace-id': 'ds-tr-2', 'content-type': 'text/event-stream' }, raw: chatStreamSse({ prompt_cache_hit_tokens: 15 }) }],
+    [
+      {
+        status: 200,
+        headers: { 'x-ds-trace-id': 'ds-tr-2', 'content-type': 'text/event-stream' },
+        raw: chatStreamSse({ prompt_cache_hit_tokens: 15 }),
+      },
+    ],
   )
   cases.err402 = await runChat(
-    (onRateLimit) => createDeepSeek({ apiKey: 'ds-key', baseUrl: 'https://ds.invalid', onRateLimit }),
+    (onRateLimit) =>
+      createDeepSeek({ apiKey: 'ds-key', baseUrl: 'https://ds.invalid', onRateLimit }),
     {
       requestId: 'req-ds-3',
       stream: false,
@@ -449,7 +601,13 @@ const out = {}
       messages: [{ role: 'user', content: 'hi' }],
       temperature: 0.6,
     },
-    [{ status: 200, headers: { 'x-request-id': 'tr-x-2', 'content-type': 'text/event-stream' }, raw: chatStreamSse() }],
+    [
+      {
+        status: 200,
+        headers: { 'x-request-id': 'tr-x-2', 'content-type': 'text/event-stream' },
+        raw: chatStreamSse(),
+      },
+    ],
   )
   cases.responsesOfficial = await runChat(
     (onRateLimit) => createXAI({ apiKey: 'x-key', baseUrl: 'https://api.x.ai', onRateLimit }),
@@ -472,7 +630,13 @@ const out = {}
       messages: [{ role: 'user', content: 'stream search' }],
       serverTools: [{ type: 'web_search' }],
     },
-    [{ status: 200, headers: { 'x-request-id': 'tr-x-3s', 'content-type': 'text/event-stream' }, raw: responsesStreamSse() }],
+    [
+      {
+        status: 200,
+        headers: { 'x-request-id': 'tr-x-3s', 'content-type': 'text/event-stream' },
+        raw: responsesStreamSse(),
+      },
+    ],
   )
   cases.errStringImage = await runChat(
     (onRateLimit) => createXAI({ apiKey: 'x-key', baseUrl: 'https://xai.invalid', onRateLimit }),
@@ -487,7 +651,13 @@ const out = {}
   const cases = {}
   cases.missingKey = catchCtor(() => createAlibaba({ apiKey: '' }))
   cases.chatNonStream = await runChat(
-    (onRateLimit) => createAlibaba({ apiKey: 'ali-key', baseUrl: 'https://ali.invalid', modelMap: { 'q-alias': 'qwen4-max' }, onRateLimit }),
+    (onRateLimit) =>
+      createAlibaba({
+        apiKey: 'ali-key',
+        baseUrl: 'https://ali.invalid',
+        modelMap: { 'q-alias': 'qwen4-max' },
+        onRateLimit,
+      }),
     {
       requestId: 'req-ali-1',
       model: 'q-alias',
@@ -503,17 +673,29 @@ const out = {}
     [{ status: 200, json: chatNonStreamJson() }],
   )
   cases.chatStreamThinking = await runChat(
-    (onRateLimit) => createAlibaba({ apiKey: 'ali-key', baseUrl: 'https://ali.invalid', onRateLimit }),
+    (onRateLimit) =>
+      createAlibaba({ apiKey: 'ali-key', baseUrl: 'https://ali.invalid', onRateLimit }),
     {
       requestId: 'req-ali-2',
       stream: true,
       messages: [{ role: 'user', content: 'think' }],
       thinking: { budgetTokens: 4096 },
     },
-    [{ status: 200, headers: { 'x-request-id': 'tr-ali-2', 'content-type': 'text/event-stream' }, raw: chatStreamSse() }],
+    [
+      {
+        status: 200,
+        headers: { 'x-request-id': 'tr-ali-2', 'content-type': 'text/event-stream' },
+        raw: chatStreamSse(),
+      },
+    ],
   )
   cases.responsesOfficial = await runChat(
-    (onRateLimit) => createAlibaba({ apiKey: 'ali-key', baseUrl: 'https://dashscope-us.aliyuncs.com/compatible-mode', onRateLimit }),
+    (onRateLimit) =>
+      createAlibaba({
+        apiKey: 'ali-key',
+        baseUrl: 'https://dashscope-us.aliyuncs.com/compatible-mode',
+        onRateLimit,
+      }),
     {
       requestId: 'req-ali-3',
       stream: true,
@@ -521,10 +703,21 @@ const out = {}
       messages: [{ role: 'user', content: 'search' }],
       serverTools: [{ type: 'web_search' }],
     },
-    [{ status: 200, headers: { 'x-request-id': 'tr-ali-3', 'content-type': 'text/event-stream' }, raw: responsesStreamSse() }],
+    [
+      {
+        status: 200,
+        headers: { 'x-request-id': 'tr-ali-3', 'content-type': 'text/event-stream' },
+        raw: responsesStreamSse(),
+      },
+    ],
   )
   cases.responsesNonStreamOfficial = await runChat(
-    (onRateLimit) => createAlibaba({ apiKey: 'ali-key', baseUrl: 'https://dashscope-us.aliyuncs.com/compatible-mode', onRateLimit }),
+    (onRateLimit) =>
+      createAlibaba({
+        apiKey: 'ali-key',
+        baseUrl: 'https://dashscope-us.aliyuncs.com/compatible-mode',
+        onRateLimit,
+      }),
     {
       requestId: 'req-ali-3n',
       stream: false,
@@ -535,7 +728,8 @@ const out = {}
     [{ status: 200, json: responsesNonStreamJson() }],
   )
   cases.quota429 = await runChat(
-    (onRateLimit) => createAlibaba({ apiKey: 'ali-key', baseUrl: 'https://ali.invalid', onRateLimit }),
+    (onRateLimit) =>
+      createAlibaba({ apiKey: 'ali-key', baseUrl: 'https://ali.invalid', onRateLimit }),
     { requestId: 'req-ali-4', stream: false, messages: [{ role: 'user', content: 'q' }] },
     [{ status: 429, json: { error: { code: 'BudgetLimitExceeded', message: 'budget exceeded' } } }],
   )
@@ -547,7 +741,8 @@ const out = {}
   const cases = {}
   cases.missingKey = catchCtor(() => createMiniMax({ apiKey: '' }))
   cases.m4EffortNonStream = await runChat(
-    (onRateLimit) => createMiniMax({ apiKey: 'mm-key', baseUrl: 'https://mm.invalid', onRateLimit }),
+    (onRateLimit) =>
+      createMiniMax({ apiKey: 'mm-key', baseUrl: 'https://mm.invalid', onRateLimit }),
     {
       requestId: 'req-mm-1',
       model: 'minimax-m4',
@@ -562,7 +757,8 @@ const out = {}
     [{ status: 200, json: chatNonStreamJson() }],
   )
   cases.m3NoThinkingStream = await runChat(
-    (onRateLimit) => createMiniMax({ apiKey: 'mm-key', baseUrl: 'https://mm.invalid', onRateLimit }),
+    (onRateLimit) =>
+      createMiniMax({ apiKey: 'mm-key', baseUrl: 'https://mm.invalid', onRateLimit }),
     {
       requestId: 'req-mm-2',
       model: 'minimax-m3',
@@ -570,25 +766,47 @@ const out = {}
       messages: [{ role: 'user', content: 'hi' }],
       temperature: 0.5,
     },
-    [{ status: 200, headers: { 'x-request-id': 'tr-mm-2', 'content-type': 'text/event-stream' }, raw: chatStreamSse() }],
+    [
+      {
+        status: 200,
+        headers: { 'x-request-id': 'tr-mm-2', 'content-type': 'text/event-stream' },
+        raw: chatStreamSse(),
+      },
+    ],
   )
   cases.m2ImageStrip = await runChat(
-    (onRateLimit) => createMiniMax({ apiKey: 'mm-key', baseUrl: 'https://mm.invalid', onRateLimit }),
+    (onRateLimit) =>
+      createMiniMax({ apiKey: 'mm-key', baseUrl: 'https://mm.invalid', onRateLimit }),
     {
       requestId: 'req-mm-3',
       model: 'minimax-m2.5',
       stream: false,
-      messages: [{ role: 'user', content: [{ type: 'text', text: 'pic' }, { type: 'image', mediaType: 'image/png', data: 'AQID' }] }],
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'pic' },
+            { type: 'image', mediaType: 'image/png', data: 'AQID' },
+          ],
+        },
+      ],
     },
     [{ status: 200, json: chatNonStreamJson() }],
   )
   cases.unmappedModel = await runChat(
-    (onRateLimit) => createMiniMax({ apiKey: 'mm-key', baseUrl: 'https://mm.invalid', onRateLimit }),
-    { requestId: 'req-mm-4', model: 'minimax-m9', stream: false, messages: [{ role: 'user', content: 'x' }] },
+    (onRateLimit) =>
+      createMiniMax({ apiKey: 'mm-key', baseUrl: 'https://mm.invalid', onRateLimit }),
+    {
+      requestId: 'req-mm-4',
+      model: 'minimax-m9',
+      stream: false,
+      messages: [{ role: 'user', content: 'x' }],
+    },
     [],
   )
   cases.responsesOfficial = await runChat(
-    (onRateLimit) => createMiniMax({ apiKey: 'mm-key', baseUrl: 'https://api.minimax.io', onRateLimit }),
+    (onRateLimit) =>
+      createMiniMax({ apiKey: 'mm-key', baseUrl: 'https://api.minimax.io', onRateLimit }),
     {
       requestId: 'req-mm-5',
       model: 'minimax-m4',
@@ -608,7 +826,8 @@ const out = {}
   cases.missingKey = catchCtor(() => createMoonshot({ apiKey: '' }))
   cases.badRetries = catchCtor(() => createMoonshot({ apiKey: 'ms-key', rateLimitRetries: -1 }))
   cases.k3NonStream = await runChat(
-    (onRateLimit) => createMoonshot({ apiKey: 'ms-key', baseUrl: 'https://ms.invalid', onRateLimit }),
+    (onRateLimit) =>
+      createMoonshot({ apiKey: 'ms-key', baseUrl: 'https://ms.invalid', onRateLimit }),
     {
       requestId: 'req-ms-1',
       model: 'kimi-k3.1-pro-highspeed',
@@ -624,17 +843,25 @@ const out = {}
     [{ status: 200, json: chatNonStreamJson() }],
   )
   cases.k2DisabledStream = await runChat(
-    (onRateLimit) => createMoonshot({ apiKey: 'ms-key', baseUrl: 'https://ms.invalid', onRateLimit }),
+    (onRateLimit) =>
+      createMoonshot({ apiKey: 'ms-key', baseUrl: 'https://ms.invalid', onRateLimit }),
     {
       requestId: 'req-ms-2',
       model: 'kimi-k2.5',
       stream: true,
       messages: [{ role: 'user', content: 'hi' }],
     },
-    [{ status: 200, headers: { 'x-request-id': 'tr-ms-2', 'content-type': 'text/event-stream' }, raw: chatStreamSse() }],
+    [
+      {
+        status: 200,
+        headers: { 'x-request-id': 'tr-ms-2', 'content-type': 'text/event-stream' },
+        raw: chatStreamSse(),
+      },
+    ],
   )
   cases.responsesOfficial = await runChat(
-    (onRateLimit) => createMoonshot({ apiKey: 'ms-key', baseUrl: 'https://api.moonshot.ai', onRateLimit }),
+    (onRateLimit) =>
+      createMoonshot({ apiKey: 'ms-key', baseUrl: 'https://api.moonshot.ai', onRateLimit }),
     {
       requestId: 'req-ms-3',
       stream: false,
@@ -645,7 +872,8 @@ const out = {}
     [{ status: 200, json: responsesNonStreamJson() }],
   )
   cases.responsesStreamOfficial = await runChat(
-    (onRateLimit) => createMoonshot({ apiKey: 'ms-key', baseUrl: 'https://api.moonshot.ai', onRateLimit }),
+    (onRateLimit) =>
+      createMoonshot({ apiKey: 'ms-key', baseUrl: 'https://api.moonshot.ai', onRateLimit }),
     {
       requestId: 'req-ms-3s',
       stream: true,
@@ -653,12 +881,24 @@ const out = {}
       messages: [{ role: 'user', content: 'search stream' }],
       serverTools: [{ type: 'web_search' }],
     },
-    [{ status: 200, headers: { 'x-request-id': 'tr-ms-3s', 'content-type': 'text/event-stream' }, raw: responsesStreamSse() }],
+    [
+      {
+        status: 200,
+        headers: { 'x-request-id': 'tr-ms-3s', 'content-type': 'text/event-stream' },
+        raw: responsesStreamSse(),
+      },
+    ],
   )
   cases.quota429 = await runChat(
-    (onRateLimit) => createMoonshot({ apiKey: 'ms-key', baseUrl: 'https://ms.invalid', onRateLimit }),
+    (onRateLimit) =>
+      createMoonshot({ apiKey: 'ms-key', baseUrl: 'https://ms.invalid', onRateLimit }),
     { requestId: 'req-ms-4', stream: false, messages: [{ role: 'user', content: 'q' }] },
-    [{ status: 429, json: { error: { type: 'exceeded_current_quota_error', message: 'quota reached' } } }],
+    [
+      {
+        status: 429,
+        json: { error: { type: 'exceeded_current_quota_error', message: 'quota reached' } },
+      },
+    ],
   )
   out.moonshot = cases
 }
@@ -668,7 +908,13 @@ const out = {}
   const cases = {}
   cases.missingKey = catchCtor(() => createZhipu({ apiKey: '' }))
   cases.nonStream = await runChat(
-    (onRateLimit) => createZhipu({ apiKey: 'zp-key', baseUrl: 'https://zp.invalid/api/paas', modelMap: { 'z-alias': 'glm-5.4' }, onRateLimit }),
+    (onRateLimit) =>
+      createZhipu({
+        apiKey: 'zp-key',
+        baseUrl: 'https://zp.invalid/api/paas',
+        modelMap: { 'z-alias': 'glm-5.4' },
+        onRateLimit,
+      }),
     {
       requestId: 'req-zp-1',
       model: 'z-alias',
@@ -684,17 +930,25 @@ const out = {}
     [{ status: 200, json: chatNonStreamJson({ web_search: [{ title: 'r1' }, { title: 'r2' }] }) }],
   )
   cases.stream = await runChat(
-    (onRateLimit) => createZhipu({ apiKey: 'zp-key', baseUrl: 'https://zp.invalid/api/paas', onRateLimit }),
+    (onRateLimit) =>
+      createZhipu({ apiKey: 'zp-key', baseUrl: 'https://zp.invalid/api/paas', onRateLimit }),
     {
       requestId: 'req-zp-2',
       stream: true,
       messages: [{ role: 'user', content: 'hi' }],
       temperature: 0.3,
     },
-    [{ status: 200, headers: { 'x-request-id': 'tr-zp-2', 'content-type': 'text/event-stream' }, raw: chatStreamSse() }],
+    [
+      {
+        status: 200,
+        headers: { 'x-request-id': 'tr-zp-2', 'content-type': 'text/event-stream' },
+        raw: chatStreamSse(),
+      },
+    ],
   )
   cases.quota1113 = await runChat(
-    (onRateLimit) => createZhipu({ apiKey: 'zp-key', baseUrl: 'https://zp.invalid/api/paas', onRateLimit }),
+    (onRateLimit) =>
+      createZhipu({ apiKey: 'zp-key', baseUrl: 'https://zp.invalid/api/paas', onRateLimit }),
     { requestId: 'req-zp-3', stream: false, messages: [{ role: 'user', content: 'q' }] },
     [{ status: 429, json: { error: { code: '1113', message: 'insufficient balance' } } }],
   )
@@ -705,7 +959,8 @@ const out = {}
 {
   const cases = {}
   cases.nonStreamKeyless = await runChat(
-    (onRateLimit) => createLocal({ baseUrl: 'http://127.0.0.1:11434/v1', model: 'qwen3:8b', onRateLimit }),
+    (onRateLimit) =>
+      createLocal({ baseUrl: 'http://127.0.0.1:11434/v1', model: 'qwen3:8b', onRateLimit }),
     {
       requestId: 'req-loc-1',
       stream: false,
@@ -722,13 +977,20 @@ const out = {}
     [{ status: 200, headers: { 'x-request-id': 'tr-loc-1' }, json: chatNonStreamJson() }],
   )
   cases.streamWithKey = await runChat(
-    (onRateLimit) => createLocal({ apiKey: 'loc-key', baseUrl: 'http://127.0.0.1:11434/v1', onRateLimit }),
+    (onRateLimit) =>
+      createLocal({ apiKey: 'loc-key', baseUrl: 'http://127.0.0.1:11434/v1', onRateLimit }),
     {
       requestId: 'req-loc-2',
       stream: true,
       messages: [{ role: 'user', content: 'hi' }],
     },
-    [{ status: 200, headers: { 'x-request-id': 'tr-loc-2', 'content-type': 'text/event-stream' }, raw: chatStreamSse() }],
+    [
+      {
+        status: 200,
+        headers: { 'x-request-id': 'tr-loc-2', 'content-type': 'text/event-stream' },
+        raw: chatStreamSse(),
+      },
+    ],
   )
   cases.err404 = await runChat(
     (onRateLimit) => createLocal({ baseUrl: 'http://127.0.0.1:11434/v1', onRateLimit }),

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "91bb3b31c2b405f2b50e0ce1875a791c",
+    "content-hash": "42ed0538c56229bd96333bfe361b62a9",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -5314,6 +5314,60 @@
             }
         },
         {
+            "name": "molecule/api-animation-renderer",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/animation-renderer",
+                "reference": "d918b937b980e5a3ae5fc37713a6b6087fc5740a"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Keyframe interpolation, per-frame canvas snapshotting, Lottie 5.x serialization, render queue, and HTTP handlers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-audio-render",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/audio-render",
+                "reference": "54fe09825be53fc4b516f64071bf08a9dd0f611e"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "molecule/api-queue": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Queue-driven offline multi-track audio mixdown renderer (WAV/MP3/FLAC) with safe ffmpeg argv builder and HTTP routes.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-audit",
             "version": "0.1.0",
             "dist": {
@@ -5888,6 +5942,33 @@
                 "Apache-2.0"
             ],
             "description": "Microsoft Calendar provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-canvas-render",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/canvas-render",
+                "reference": "2375def57517145e77c11444a0077fda5b0344a5"
+            },
+            "require": {
+                "ext-zlib": "*",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Server-side 2D canvas document renderer outputting SVG, pure-PHP PNG, and PDF plus HTTP handler.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -6854,6 +6935,34 @@
                 "Apache-2.0"
             ],
             "description": "PostgreSQL database client for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-database-remote",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/database-remote",
+                "reference": "33a1e61d23ebdeb2beb48411f461903b5af9f41e"
+            },
+            "require": {
+                "ext-pdo": "*",
+                "molecule/api-uptime": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Connect to user-supplied PostgreSQL, MySQL, and SQLite databases for schema browsing and parameterized read/write queries with SSRF and path guards.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -7900,6 +8009,33 @@
             }
         },
         {
+            "name": "molecule/api-export-pptx",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/export-pptx",
+                "reference": "ddd6cb21496aef3fab884a226ee58abeaec3173a"
+            },
+            "require": {
+                "ext-zip": "*",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Pure-PHP OOXML PowerPoint (.pptx) deck exporter with image safety guards and HTTP handler.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-external-auth",
             "version": "0.1.0",
             "dist": {
@@ -8011,6 +8147,87 @@
             }
         },
         {
+            "name": "molecule/api-feed-podcast",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/feed-podcast",
+                "reference": "258225a6967018e551b6676e2f043f54930f7a2f"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Pure-function podcast RSS 2.0 serializer with iTunes and Podcast Index namespaces.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-feed-rss",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/feed-rss",
+                "reference": "698325742d6551809987fb3b706d5cd6771128ed"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "RSS 2.0, Atom 1.0, and JSON Feed 1.1 serializers plus framework-agnostic cached HTTP handler.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-feed-rss-parser",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/feed-rss-parser",
+                "reference": "7554ee416208fad4f67e887b728cbbcd5277f243"
+            },
+            "require": {
+                "ext-dom": "*",
+                "ext-libxml": "*",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Pure-function RSS 2.0, Atom 1.0, RSS 1.0 (RDF), and JSON Feed 1.0/1.1 parser.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-flights",
             "version": "0.1.0",
             "dist": {
@@ -8059,6 +8276,32 @@
             "license": [
                 "Apache-2.0"
             ],
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-formula-engine",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/formula-engine",
+                "reference": "38bb31d267cbbd88cf61d68903c20c4f775399e2"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Pure spreadsheet-style A1 formula parser, evaluator, dependency tracker, and stateful Sheet engine for molecule.dev.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -8454,6 +8697,32 @@
             }
         },
         {
+            "name": "molecule/api-git-workspace",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/git-workspace",
+                "reference": "70e8f9938de42dcc3c9a7a4d75351a04db0b1e16"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Git-based polyrepo workspace discovery, checkpointing, bundling, restoration, and reconstruction verification for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-hotels",
             "version": "0.1.0",
             "dist": {
@@ -8700,6 +8969,34 @@
             }
         },
         {
+            "name": "molecule/api-image-compositor",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/image-compositor",
+                "reference": "8c4bc7668f687eb34b2dfd65e4bbaaf7a65c6902"
+            },
+            "require": {
+                "ext-zlib": "*",
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Pure-PHP layered RGBA image compositor with CSS colors, blend modes, gradients, masks, and HTTP handler.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-image-jimp",
             "version": "0.1.0",
             "dist": {
@@ -8776,6 +9073,33 @@
                 "Apache-2.0"
             ],
             "description": "Sharp-compatible full-format image provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-imap",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/imap",
+                "reference": "ce977ec520a00282b770a26355f388e497a7c22f"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "ext-openssl": "*",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -9026,6 +9350,60 @@
                 "Apache-2.0"
             ],
             "description": "Stripe Identity KYC provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-leaderboard",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/leaderboard",
+                "reference": "cc1daeaffaa85aa502621cc30c6992cf9bfa954c"
+            },
+            "require": {
+                "molecule/api-database": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Generic leaderboard engine with time windows, scope partitioning, competition ranking, and DataStore persistence for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-link-preview",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/link-preview",
+                "reference": "179a8cf4ff414ab98f422e972b0d08160f6c63b8"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "URL link preview and Open Graph / Twitter Card / oEmbed metadata scraper with DNS-aware SSRF guard and manual redirect checks.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -11586,6 +11964,59 @@
             }
         },
         {
+            "name": "molecule/api-oembed",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/oembed",
+                "reference": "4acb1f4f782f3f9d0b5c44d22f58b504894a9391"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "oEmbed 1.0 consumer with built-in provider registry, HTML discovery, XSS HTML sanitization, and DNS-aware SSRF guard.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-openapi",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/openapi",
+                "reference": "71012d29a5cafc350e2f6d36da363e5a91655bf0"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "OpenAPI 3.1 schema generator, runtime request validator, and HTTP JSON handler for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-paracrine",
             "version": "0.1.0",
             "dist": {
@@ -12456,6 +12887,33 @@
             }
         },
         {
+            "name": "molecule/api-proxy-agent",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/proxy-agent",
+                "reference": "57a9de9dccb732fed1b7bac5e3f9cec0f44b02b3"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "CONNECT-capable HTTP/HTTPS proxy resolver and memoized agent config from standard proxy environment variables (HTTPS_PROXY, HTTP_PROXY, ALL_PROXY, NO_PROXY).",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-push-capture",
             "version": "0.1.0",
             "dist": {
@@ -12592,6 +13050,34 @@
                 "Apache-2.0"
             ],
             "description": "Push notification provider using web-push library with VAPID authentication",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-qr-code",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/qr-code",
+                "reference": "82035a42288c28fd126bdead53c58b811ac41957"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "ext-zlib": "*",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Server-side QR code generator producing SVG, pure-PHP PNG, and data URLs plus HTTP handler.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -12911,6 +13397,34 @@
             }
         },
         {
+            "name": "molecule/api-realtime-rooms",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/realtime-rooms",
+                "reference": "57b4fa42165eb676a370c8a2b1762b819fa80caf"
+            },
+            "require": {
+                "molecule/api-database": "^0.1",
+                "molecule/api-realtime": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Authenticated, capacity-bounded, role-aware named pub/sub rooms built over @molecule/api-realtime and @molecule/api-database.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-realtime-socketio",
             "version": "0.1.0",
             "dist": {
@@ -13105,6 +13619,36 @@
             }
         },
         {
+            "name": "molecule/api-reputation",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/reputation",
+                "reference": "0ea750e0fe2574a47d4828ec1334aeca2b3d551d"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Per-user reputation scoring with append-only event history, level computation, and idempotent badge awards.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-resource",
             "version": "0.1.0",
             "dist": {
@@ -13132,6 +13676,36 @@
                 "Apache-2.0"
             ],
             "description": "Base resource CRUD factories, wire-format adapters, schema helpers, tagged error responder, and route utilities",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-activity-feed",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-activity-feed",
+                "reference": "8bb442dbc1dcd6bc3125ced5c685455157875f2d"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Activity timeline resource with logging, paginated global feed, resource timelines, and per-user unseen tracking.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -13168,6 +13742,37 @@
             }
         },
         {
+            "name": "molecule/api-resource-ai-conversation",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-ai-conversation",
+                "reference": "bc8e5711212a21efa6fbc8920275d2a47e6d6b93"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-ai": "^0.1",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Per-project AI chat conversation resource with SSE streaming, message history, AI context updates, and project-owner authorization.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-resource-ai-models",
             "version": "0.1.0",
             "dist": {
@@ -13192,6 +13797,96 @@
                 "Apache-2.0"
             ],
             "description": "Server-side AI model catalog plus GET /ai/models endpoint",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-api-key",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-api-key",
+                "reference": "595598a5a4bab9f9e03b2ab434632c16feb1bc05"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Hashed API key resource with scopes, masking, constant-time verification, rotation, revocation, and last-used tracking.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-article",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-article",
+                "reference": "0c9c89134d90807d0fcc5cff92448139e029b035"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "molecule/api-slug": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Articles and blog posts with unique slugs, draft/publish lifecycle, ordered tags, favorites, followed-author feeds, and search.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-booking",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-booking",
+                "reference": "70c3e77afb42ba144e72bf12faafacd7fae92699"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Booking and reservation resource with slot availability, conflict detection, rescheduling, and status lifecycle transitions.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -13229,6 +13924,36 @@
             }
         },
         {
+            "name": "molecule/api-resource-cart",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-cart",
+                "reference": "c5d7665f5fff4702f82f5d082223b05675a444e2"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "User-scoped singleton shopping cart resource with item merging, coupon discounts, and exact decimal totals.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-resource-comment",
             "version": "0.1.0",
             "dist": {
@@ -13259,6 +13984,35 @@
             }
         },
         {
+            "name": "molecule/api-resource-course",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-course",
+                "reference": "72b23703fc1b619d3643c7a1f3d7173d20633eb3"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Course, module, module-item, and enrollment CRUD service with staff and enrollment access assertions.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-resource-device",
             "version": "0.1.0",
             "dist": {
@@ -13281,6 +14035,65 @@
                 "Apache-2.0"
             ],
             "description": "Device resource types and schema for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-device-auth-token",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-device-auth-token",
+                "reference": "7050c65d2017067ed14e603a2dcc4ae0d134456d"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Per-device hashed bearer token resource with scopes, masking, constant-time verification, rotation, revocation, listing, and last-used IP tracking.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-event-type",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-event-type",
+                "reference": "2d0f8e95833b2d17e6c91b2115037542419b0e0d"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Event types, weekly availability rules, and slot generation resource with public slug lookup and owner-scoped catalog routes.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -13318,6 +14131,36 @@
             }
         },
         {
+            "name": "molecule/api-resource-firmware",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-firmware",
+                "reference": "ec63f374272e442cbfc023d1b3b4a6fce0b96092"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Owner-scoped firmware version lifecycle and OTA rollout resource with per-device tasks, device commands, and status reporting.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-resource-follow",
             "version": "0.1.0",
             "dist": {
@@ -13349,6 +14192,248 @@
             }
         },
         {
+            "name": "molecule/api-resource-forum-thread",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-forum-thread",
+                "reference": "e5877f24b12a1b24278295c562e139897641092b"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "molecule/api-slug": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Forum threads, nested replies, idempotent voting, view counts, and author/moderator authorization.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-grade",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-grade",
+                "reference": "7ea9b92f3ebf61ce4ddc94b501c397940bde877c"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Student grade storage with configurable letter-grade scales, course averages, GPAs, transcripts, and admin/self-or-admin access controls.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-inventory",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-inventory",
+                "reference": "f31783f0e1dac78bd03b5140e293b53182d5e474"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Inventory stock tracking with admin-gated adjustments, order reservations, release/confirm settlement, low-stock alerts, and movement ledger.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-invoice",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-invoice",
+                "reference": "fb9f06133c2f9d8138fe28279dc810cc99e229f4"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Owner-scoped invoice resource with line-item decimal totals, tax computation, auto-numbering, and payment status transitions.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-journal-entry",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-journal-entry",
+                "reference": "f72dac1acb41fa9aef747dec99aefd903eecd9a9"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Owner-scoped private diary and journal entry resource with optional at-rest encryption, mood tracking, UTC write streaks, and JSON/CSV/TXT export.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-medication",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-medication",
+                "reference": "6d5e0f02dec8b1b951640a397160b019d4b8bd72"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Owner-scoped medication schedule, dose logging, and adherence rate calculation resource.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-meeting",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-meeting",
+                "reference": "1e34d0915d3580bb968915cce844448dd9e6a970"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Owner-scoped meeting management and nested action items resource with automatic duration calculation.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-message",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-message",
+                "reference": "e0ede0f8f3efdcbab08acd98c0d19520d688b697"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "1:1 direct messaging resource with canonical participant threads, unread counters, attachments, soft delete, and realtime hooks.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-resource-notification",
             "version": "0.1.0",
             "dist": {
@@ -13372,6 +14457,99 @@
                 "Apache-2.0"
             ],
             "description": "Notification resource handlers for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-order",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-order",
+                "reference": "993a6f21e43f00061124bba6681e4dee58c739e5"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Order management resource with status tracking, lifecycle transitions, cancellation, refunds, and event history.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-payment",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-payment",
+                "reference": "2bd873ab7715ffb350dca8eb89211aa091d0d06b"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Payment resource with subscription plan management and replay-guarded payment record storage.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-payment-method",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-payment-method",
+                "reference": "5dacf7228d905c66b90a69edee18ebb16689b62f"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Saved payment-method resource with SetupIntent flow, per-user default selection, and provider detach.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -13501,6 +14679,222 @@
             }
         },
         {
+            "name": "molecule/api-resource-readings",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-readings",
+                "reference": "f09a24092b52e29d0461b41d55215f7d90dd0bbb"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Time-series sensor readings resource with single/bulk ingestion and 5min/hour/day bucketed aggregations.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-review",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-review",
+                "reference": "5c6168c697788edc0fdbcba4e0afa30425bc0539"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Polymorphic review resource with 1-5 star ratings, aggregate rating statistics, and idempotent helpfulness voting.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-room-type",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-room-type",
+                "reference": "ddf8a6771c659747b979901d69cbf8ea245169ed"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Room-type resource for bookable unit categories with capacity, rates, inventory, amenities, photos, and admin authorization.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-share",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-share",
+                "reference": "1cd59009cc11a476a9e041203cc575375a5af270"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Generic resource ACL and public share-link resource with role hierarchy, expiry enforcement, and default-deny admin authorization.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-status-page",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-status-page",
+                "reference": "5a427c62baaae1fdf04ad7f1cbf413e816fbe3af"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Status page resource with monitored services, health checks, incidents, uptime windows, aggregated overall status, and admin-gated mutations.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-subscriber",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-subscriber",
+                "reference": "dc618b96b7167d06a22fc7d6852c8306f4377ca6"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Tokenized email/sms/webhook subscriber resource with double opt-in confirmation, one-click unsubscribe, and admin-gated PII access.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-tag",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-tag",
+                "reference": "6b14b728e0b90b7b1e9cc19449c66de5e8e31954"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "molecule/api-slug": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Shared tag taxonomy resource with admin-gated CRUD, unique slugs, popular tag aggregation, and fail-closed cross-resource tagging.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-resource-task",
             "version": "0.1.0",
             "dist": {
@@ -13526,6 +14920,67 @@
                 "Apache-2.0"
             ],
             "description": "Owner-scoped task CRUD with subtasks, priorities, due dates, position ordering",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-template",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-template",
+                "reference": "4fa71493b04f9ac89b6fe697fbe00899db975939"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Versioned resource template library with public/private visibility, tag filtering, and {{variable}} snapshot instantiation.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-thread",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-thread",
+                "reference": "645116859550c4ed79703fbb582b4178774069f5"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Threaded discussion resource with private creator-owned threads, messages, close/reopen state, and read tracking.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -13563,6 +15018,101 @@
                 "Apache-2.0"
             ],
             "description": "User registration, login, JWT sessions",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-version-history",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-version-history",
+                "reference": "549af55e0add37a05b1dcff72fd80037a8d17ea8"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Append-only polymorphic version history resource with full snapshots, shallow field diffs, restore, and fail-closed ownership resolvers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-wiki-page",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-wiki-page",
+                "reference": "75f01677f020e853b47e108fbdd2aaca7e310d77"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "molecule/api-slug": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Wiki/docs page CRUD with slugs, nested parents, breadcrumbs, space-scoped permissions, and search-bond indexing.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-workspace",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-workspace",
+                "reference": "302b7e57f4f3da43da92e51a0d51864286d40ecd"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "molecule/api-slug": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Multi-tenant workspace resource with role-based membership, email-bound single-use invites, and last-owner protection.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -14482,6 +16032,32 @@
             }
         },
         {
+            "name": "molecule/api-smtp",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/smtp",
+                "reference": "ea3dbffd118f1e7735a552c6006fe351600201ca"
+            },
+            "require": {
+                "ext-openssl": "*",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-spaced-repetition",
             "version": "0.1.0",
             "dist": {
@@ -14610,6 +16186,36 @@
                 "Apache-2.0"
             ],
             "description": "State management for active staging environments",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-streak",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/streak",
+                "reference": "e199f2b69447c9698a21902d006d8599f3882c84"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Per-user, per-activity streak tracking with consecutive-window calculation, freezes, stale-streak auditing, and server-authoritative HTTP routes.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -14782,6 +16388,36 @@
                 "Apache-2.0"
             ],
             "description": "Attributes paragraphs to agent turns by overlapping word sequences, tolerant of light human edits and never crediting the user's own words to the AI",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-trash",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/trash",
+                "reference": "0596df2c66dfd476997945908df0fbf9eb8d01b2"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Polymorphic soft-delete, restore-callback registry, retention expiry, and audit-preserving purge resource.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -15262,6 +16898,34 @@
             }
         },
         {
+            "name": "molecule/api-video-render",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/video-render",
+                "reference": "d66f92818094e069144f8fb52b4821559ea29e80"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "molecule/api-queue": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Queue-driven timeline video renderer (MP4/WebM) with allow-listed ffmpeg argv builder, job store, worker, and HTTP handlers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-video-rooms",
             "version": "0.1.0",
             "dist": {
@@ -15338,6 +17002,34 @@
             "license": [
                 "Apache-2.0"
             ],
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-wallet-pass",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/wallet-pass",
+                "reference": "a526962f14cf338bd51d9c23acb66907b2e43b94"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "ext-openssl": "*",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Apple Wallet (.pkpass CMS-signed ZIP) and Google Wallet (RS256 JWT) pass generators plus HTTP handlers.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
