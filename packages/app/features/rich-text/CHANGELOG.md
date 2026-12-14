@@ -1,5 +1,11 @@
 # @molecule/app-rich-text
 
+## 1.0.9
+
+### Patch Changes
+
+- Harden HTML sanitization budgets, IPv6/pinned-IP SSRF guards, email validation performance, public status-page field redaction, SSR DOMPurify fail-closed behavior, and default production sourcemap output.
+
 ## 1.0.8
 
 ### Patch Changes

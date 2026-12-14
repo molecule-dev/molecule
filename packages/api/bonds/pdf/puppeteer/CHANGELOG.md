@@ -1,5 +1,12 @@
 # @molecule/api-pdf-puppeteer
 
+## 1.1.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/api-uptime@1.1.1
+
 ## 1.1.1
 
 ### Patch Changes

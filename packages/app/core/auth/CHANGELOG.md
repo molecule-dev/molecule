@@ -1,5 +1,11 @@
 # @molecule/app-auth
 
+## 3.6.2
+
+### Patch Changes
+
+- Prevent background session checks (`validateSession`, in-flight `initialize`, and scheduled `refresh`) from revoking an active `login()` or `register()` request.
+
 ## 3.6.1
 
 ### Patch Changes

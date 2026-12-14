@@ -7457,7 +7457,7 @@
     "@molecule/api-database-remote": {
       "group": "utilities",
       "source": "packages/api/utilities/database-remote",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-uptime"
       ],
@@ -11353,7 +11353,7 @@
     "@molecule/api-link-preview": {
       "group": "utilities",
       "source": "packages/api/utilities/link-preview",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "dependencies": [],
       "status": "verified",
       "evidence": [
@@ -15807,7 +15807,7 @@
     "@molecule/api-pdf-puppeteer": {
       "group": "bonds",
       "source": "packages/api/bonds/pdf/puppeteer",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": [
         "@molecule/api-pdf",
         "@molecule/api-uptime"
@@ -16596,7 +16596,7 @@
     "@molecule/api-push-notifications-web-push": {
       "group": "bonds",
       "source": "packages/api/bonds/push-notifications/web-push",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-push-notifications",
@@ -18518,7 +18518,7 @@
     "@molecule/api-resource-device": {
       "group": "resources",
       "source": "packages/api/resources/device",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -20098,7 +20098,7 @@
     "@molecule/api-resource-status-page": {
       "group": "resources",
       "source": "packages/api/resources/status-page",
-      "version": "1.0.13",
+      "version": "1.0.14",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -20138,7 +20138,7 @@
     "@molecule/api-resource-subscriber": {
       "group": "resources",
       "source": "packages/api/resources/subscriber",
-      "version": "1.0.9",
+      "version": "1.0.10",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -20426,7 +20426,7 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "version": "1.13.0",
+      "version": "1.13.1",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -21448,7 +21448,7 @@
     "@molecule/api-screenshots-puppeteer": {
       "group": "bonds",
       "source": "packages/api/bonds/screenshots/puppeteer",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "dependencies": [
         "@molecule/api-screenshots",
         "@molecule/api-uptime"
@@ -23586,7 +23586,7 @@
     "@molecule/api-uptime": {
       "group": "core",
       "source": "packages/api/core/uptime",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n"
@@ -23692,7 +23692,7 @@
     "@molecule/api-utilities-validation": {
       "group": "utilities",
       "source": "packages/api/utilities/validation",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "dependencies": [],
       "status": "verified",
       "evidence": [
@@ -24186,7 +24186,7 @@
     "@molecule/api-web-content-readability": {
       "group": "bonds",
       "source": "packages/api/bonds/web-content/readability",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "dependencies": [
         "@molecule/api-uptime",
         "@molecule/api-web-content"
@@ -24359,7 +24359,7 @@
     "@molecule/api-webhook-http": {
       "group": "bonds",
       "source": "packages/api/bonds/webhook/http",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [
         "@molecule/api-logger",
         "@molecule/api-webhook"

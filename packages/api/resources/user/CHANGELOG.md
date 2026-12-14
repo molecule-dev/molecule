@@ -1,5 +1,13 @@
 # @molecule/api-resource-user
 
+## 1.13.1
+
+### Patch Changes
+
+- Harden HTML sanitization budgets, IPv6/pinned-IP SSRF guards, email validation performance, public status-page field redaction, SSR DOMPurify fail-closed behavior, and default production sourcemap output.
+- Updated dependencies
+  - @molecule/api-uptime@1.1.1
+
 ## 1.13.0
 
 ### Minor Changes

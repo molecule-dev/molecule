@@ -1,5 +1,12 @@
 # @molecule/api-screenshots-puppeteer
 
+## 1.2.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/api-uptime@1.1.1
+
 ## 1.2.0
 
 ### Minor Changes

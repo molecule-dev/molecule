@@ -10434,7 +10434,7 @@
       "group": "utilities",
       "source": "packages/api/utilities/database-remote",
       "sourceSha256": "40c04fa6328ac349f98b77f792d26c6dd68baba1ae104c430c397d2fb0d6629d",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-uptime"
       ],
@@ -15737,7 +15737,7 @@
       "group": "utilities",
       "source": "packages/api/utilities/link-preview",
       "sourceSha256": "f1e72191971e83f64b245bdd69ae06bfc56e32bd5ee2aa6c9da3d5d9cd70ce6d",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "dependencies": [],
       "status": "verified",
       "evidence": [
@@ -21586,7 +21586,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/pdf/puppeteer",
       "sourceSha256": "8345a559e6e6ec6b88bb71114767d724c536977b1ca0c82fa15b50582c089e45",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": [
         "@molecule/api-pdf",
         "@molecule/api-uptime"
@@ -22487,7 +22487,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/push-notifications/web-push",
       "sourceSha256": "d0d744704746559a437d0fcb9f994032de4be4495dd70cec3dc474475c10f76a",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-push-notifications",
@@ -26332,7 +26332,7 @@
       "group": "resources",
       "source": "packages/api/resources/device",
       "sourceSha256": "df1bf594ef19bed95a368b8979ebb203ac3e2610c0572c95d3c666502b6f59c0",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -29304,7 +29304,7 @@
       "group": "resources",
       "source": "packages/api/resources/status-page",
       "sourceSha256": "11c6c2c55239e2e86b9962cc560312079f95efc8bc5214b89d1be6617be19d47",
-      "version": "1.0.13",
+      "version": "1.0.14",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -29397,7 +29397,7 @@
       "group": "resources",
       "source": "packages/api/resources/subscriber",
       "sourceSha256": "61b5fdfdb625fee3b5f9bc9fa693ada48fccdc7e12e4a516d3a99dee2d9b40c8",
-      "version": "1.0.9",
+      "version": "1.0.10",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -29878,7 +29878,7 @@
       "group": "resources",
       "source": "packages/api/resources/user",
       "sourceSha256": "64b305e1aabeda80b6d54967e7601ba9f664d4f71f7dfe95a83dd0f099cf912a",
-      "version": "1.13.0",
+      "version": "1.13.1",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -31972,7 +31972,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/screenshots/puppeteer",
       "sourceSha256": "eb103e949e68a2e781bcb9bb0cb7dbf88589dad2f53bf622f648368dff010b5a",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "dependencies": [
         "@molecule/api-screenshots",
         "@molecule/api-uptime"
@@ -34957,7 +34957,7 @@
       "group": "core",
       "source": "packages/api/core/uptime",
       "sourceSha256": "f0ba0b5cefef7eadd2095af89b029620497544161db98259a0967ef44017eff0",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n"
@@ -35079,7 +35079,7 @@
       "group": "utilities",
       "source": "packages/api/utilities/validation",
       "sourceSha256": "c7c70972cb93f9317d7549252a9aa78cc21cb115ed02e5d78bc40d6cc1ec0282",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "dependencies": [],
       "status": "verified",
       "evidence": [
@@ -35859,7 +35859,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/web-content/readability",
       "sourceSha256": "b1629797abee4e836620d8acc0933e5298d6ae2efa7548514a9e4ff8a7f8a62f",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "dependencies": [
         "@molecule/api-uptime",
         "@molecule/api-web-content"
@@ -36121,7 +36121,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/webhook/http",
       "sourceSha256": "56da0a2b23a9b216b90f18e47822129b7047b49419134dab9f107ba3dcd7ceaa",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [
         "@molecule/api-logger",
         "@molecule/api-webhook"

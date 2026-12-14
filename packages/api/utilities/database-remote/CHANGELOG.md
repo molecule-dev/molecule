@@ -1,5 +1,12 @@
 # @molecule/api-database-remote
 
+## 1.1.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/api-uptime@1.1.1
+
 ## 1.1.0
 
 ### Minor Changes

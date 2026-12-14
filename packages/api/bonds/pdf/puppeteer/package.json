@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-pdf-puppeteer",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Puppeteer HTML-to-PDF provider for molecule.dev",
   "type": "module",
   "main": "dist/index.js",
@@ -29,7 +29,7 @@
   ],
   "license": "Apache-2.0",
   "dependencies": {
-    "@molecule/api-uptime": "1.1.0",
+    "@molecule/api-uptime": "1.1.1",
     "@napi-rs/canvas": "1.0.13",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",
