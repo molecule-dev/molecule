@@ -199,7 +199,7 @@
       data-state={open ? 'open' : 'closed'}
       onclick={() => trayActivate()}
       onkeydown={(event) => onRowKeydown(event, trayActivate)}
-      style={`display: inline-flex; align-items: center; gap: 6px; min-width: 0px${open ? '; box-shadow: inset 0 0 0 1px currentColor' : ''}`}
+      style={`display: inline-flex; align-items: center; gap: 6px; min-width: 0px${open ? '; box-shadow: inset 0 0 0 1px rgba(128,128,128,0.45); background: rgba(128,128,128,0.12)' : ''}`}
     >
       {#if icon != null}{#if isSnippet(icon)}{@render icon?.()}{:else}{textOf(icon)}{/if}{/if}
       {#if hideLabel}
@@ -222,6 +222,24 @@
             {#if isSnippet(label)}{@render label?.()}{:else}{textOf(label)}{/if}
           {/if}
         </span>
+        {#if !onActivate}
+          <svg
+            aria-hidden="true"
+            width="10"
+            height="10"
+            viewBox="0 0 12 12"
+            style={`flex-shrink: 0; opacity: 0.65; transform: ${open ? 'rotate(180deg)' : 'rotate(0deg)'}; transition: transform 120ms`}
+          >
+            <path
+              d="M3 4.5l3 3 3-3"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        {/if}
       {/if}
     </div>
     {#if actions != null}
@@ -230,7 +248,10 @@
   </div>
   {#if open && (children || given(detailActions)) && tray.detailEl}
     <BodyPortal target={tray.detailEl}
-      ><PresentWhileContent data-mol-id={`${molId}-detail`} style="padding: 2px 10px 8px">
+      ><PresentWhileContent
+        data-mol-id={`${molId}-detail`}
+        style="border-top: 1px solid rgba(128,128,128,0.18); padding: 6px 10px 10px"
+      >
         {#if given(detailActions)}
           <PresentWhileContent
             style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px"

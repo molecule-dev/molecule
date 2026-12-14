@@ -15,7 +15,7 @@
  */
 
 import '@molecule/app-framework-conformance/ui/setup'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, type VNodeChild } from 'vue'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
@@ -138,6 +138,27 @@ describe('latestPlan', () => {
   it('is empty when the transcript has no plan', () => {
     expect(latestPlan([{ toolCalls: [{ name: 'read_file', input: {} }] }, {}])).toEqual([])
   })
+
+  it('skips errored update_task_list calls instead of overwriting the prior valid plan', () => {
+    const messages = [
+      { toolCalls: [{ name: 'update_task_list', status: 'done', input: { todos } }] },
+      {
+        toolCalls: [
+          {
+            name: 'update_task_list',
+            status: 'error',
+            input: { todos: [{ content: 'Errored', status: 'pending' }] },
+            output: { error: 'rejected' },
+          },
+        ],
+      },
+    ]
+    expect(latestPlan(messages).map((r) => r.content)).toEqual([
+      'Write tests',
+      'Fix the card',
+      'Ship it',
+    ])
+  })
 })
 
 describe('PlanCard in the work tray', () => {
@@ -207,6 +228,31 @@ describe('PlanCard in the work tray', () => {
   it('draws nothing for an empty plan', async () => {
     const container = await inTray([])
     expect(container.textContent).toBe('')
+  })
+
+  it('shows a helpful tooltip even when 0 tasks are in progress and renders a disclosure chevron', async () => {
+    const allPending: TaskListRow[] = [
+      { content: 'First pending step', status: 'pending' },
+      { content: 'Second step', status: 'pending' },
+    ]
+    const container = await inTray(allPending)
+    const toggle = container.querySelector('[data-mol-id="task-list-toggle"]')!
+    expect(toggle.getAttribute('title')).toBe('First pending step')
+    expect(toggle.querySelector('svg path[d="M3 4.5l3 3 3-3"]')).not.toBeNull()
+  })
+
+  it('renders an Open plan action in the expanded drawer when planPath and onOpenPlan are provided', async () => {
+    const onOpenPlan = vi.fn()
+    const container = await inTray(plan, { planPath: '.agents/plans/feature.md', onOpenPlan })
+    await clickChip('Plan 1/3')
+    const openBtn = container.querySelector<HTMLButtonElement>(
+      '[data-mol-id="task-list-open-plan"]',
+    )!
+    expect(openBtn).not.toBeNull()
+    expect(openBtn.textContent).toContain('Open plan')
+    openBtn.click()
+    await nextTick()
+    expect(onOpenPlan).toHaveBeenCalledTimes(1)
   })
 })
 

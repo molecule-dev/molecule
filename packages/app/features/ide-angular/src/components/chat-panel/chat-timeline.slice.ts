@@ -48,6 +48,7 @@ import {
   isWorkVisible,
   nativeEffortName,
   planAwaitingUser,
+  resolveWorkingPlan,
   selectQueuedMessages,
   selectVisibleMessages,
   shouldShowTestsBar,
@@ -57,7 +58,6 @@ import {
 import { getLogger } from '@molecule/app-logger'
 
 import { backgroundTaskCommands } from '../../context/background-task-commands.js'
-import { latestPlan } from '../../parts/plan-card.component.js'
 import { ChatActivity } from './chat-activity.slice.js'
 import { ChatAutoCommit } from './chat-auto-commit.slice.js'
 import { ChatChat } from './chat-chat.slice.js'
@@ -401,7 +401,10 @@ export class ChatTimeline implements ChatTimelineSlice {
   )
 
   /** The latest task list (the work card's plan). */
-  readonly plan = computed<TaskListRow[]>(() => latestPlan(this.state.slice(ChatChat).messages()))
+  readonly plan = computed<TaskListRow[]>(() => {
+    const chat = this.state.slice(ChatChat)
+    return resolveWorkingPlan(chat.taskList(), chat.messages())
+  })
 
   /** Whether a turn is running (a plan step spins). */
   readonly planLive = computed(

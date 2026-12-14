@@ -32,7 +32,7 @@ import {
   provideZonelessChangeDetection,
 } from '@angular/core'
 import { createApplication } from '@angular/platform-browser'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { provideDomPlacement, provideTheme } from '@molecule/app-angular'
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
@@ -75,6 +75,27 @@ describe('latestPlan', () => {
   it('is empty when the transcript has no plan', () => {
     expect(latestPlan([{ toolCalls: [{ name: 'read_file', input: {} }] }, {}])).toEqual([])
   })
+
+  it('skips errored update_task_list calls instead of overwriting the prior valid plan', () => {
+    const messages = [
+      { toolCalls: [{ name: 'update_task_list', status: 'done', input: { todos } }] },
+      {
+        toolCalls: [
+          {
+            name: 'update_task_list',
+            status: 'error',
+            input: { todos: [{ content: 'Errored', status: 'pending' }] },
+            output: { error: 'rejected' },
+          },
+        ],
+      },
+    ]
+    expect(latestPlan(messages).map((r) => r.content)).toEqual([
+      'Write tests',
+      'Fix the card',
+      'Ship it',
+    ])
+  })
 })
 
 /**
@@ -89,7 +110,7 @@ const PlanCardHost = Component({
   imports: [WorkCard, PlanCard, DockStrip],
   changeDetection: ChangeDetectionStrategy.Eager,
   // prettier-ignore
-  template: `<div mol-work-card><div mol-plan-card [todos]="p['todos']" [live]="p['live']" [awaitingUser]="p['awaitingUser']"></div>@if (p['withOther']) {<div mol-dock-strip molId="chat-background-tasks" toggleMolId="chat-background-tasks-toggle" [expanded]="false" [onToggle]="noop" label="1 running"><div>npm test</div></div>}</div>`,
+  template: `<div mol-work-card><div mol-plan-card [todos]="p['todos']" [live]="p['live']" [awaitingUser]="p['awaitingUser']" [planPath]="p['planPath']" [onOpenPlan]="p['onOpenPlan']"></div>@if (p['withOther']) {<div mol-dock-strip molId="chat-background-tasks" toggleMolId="chat-background-tasks-toggle" [expanded]="false" [onToggle]="noop" label="1 running"><div>npm test</div></div>}</div>`,
 })(
   class PlanCardHost {
     /** The props the current mount renders with. */
@@ -261,6 +282,31 @@ describe('PlanCard in the work tray', () => {
   it('draws nothing for an empty plan', async () => {
     await renderInTray({ todos: [] })
     expect(document.body.textContent?.trim() ?? '').toBe('')
+  })
+
+  it('shows a helpful tooltip even when 0 tasks are in progress and renders a disclosure chevron', async () => {
+    const allPending = [
+      { content: 'First pending step', status: 'pending' as const },
+      { content: 'Second step', status: 'pending' as const },
+    ]
+    await renderInTray({ todos: allPending })
+    const toggle = document.querySelector('[data-mol-id="task-list-toggle"]')!
+    expect(toggle.getAttribute('title')).toBe('First pending step')
+    expect(toggle.querySelector('svg path[d="M3 4.5l3 3 3-3"]')).not.toBeNull()
+  })
+
+  it('renders an Open plan action in the expanded drawer when planPath and onOpenPlan are provided', async () => {
+    const onOpenPlan = vi.fn()
+    await renderInTray({ planPath: '.agents/plans/feature.md', onOpenPlan })
+    await clickChip('Plan 1/3')
+    const openBtn = document.querySelector<HTMLButtonElement>(
+      '[data-mol-id="task-list-open-plan"]',
+    )!
+    expect(openBtn).not.toBeNull()
+    expect(openBtn.textContent).toContain('Open plan')
+    openBtn.click()
+    await flush()
+    expect(onOpenPlan).toHaveBeenCalledTimes(1)
   })
 })
 

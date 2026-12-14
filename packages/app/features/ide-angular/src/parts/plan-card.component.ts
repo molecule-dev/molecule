@@ -42,7 +42,11 @@ import {
   usePlacement,
   useTranslation,
 } from '@molecule/app-angular'
-import { normalizeTaskListInput, type TaskListRow } from '@molecule/app-ide-panel-logic/panels'
+import {
+  latestPlanFromMessages,
+  type TaskListMessageLike,
+  type TaskListRow,
+} from '@molecule/app-ide-panel-logic/panels'
 import { getClassMap, type UIClassMap } from '@molecule/app-ui'
 import { styleText } from '@molecule/app-ui-angular'
 
@@ -74,20 +78,8 @@ function inProgressMark(live: boolean, awaitingUser: boolean): StatusMarkState {
  * @param messages - The transcript's messages (only their tool calls are read).
  * @returns The latest task list, or an empty list when there is none.
  */
-export function latestPlan(
-  messages: ReadonlyArray<{
-    toolCalls?: ReadonlyArray<{ name?: string; input?: unknown }>
-  }>,
-): TaskListRow[] {
-  for (let m = messages.length - 1; m >= 0; m--) {
-    const calls = messages[m].toolCalls ?? []
-    for (let c = calls.length - 1; c >= 0; c--) {
-      if (calls[c].name !== 'update_task_list') continue
-      const rows = normalizeTaskListInput(calls[c].input)
-      if (rows.length > 0) return rows
-    }
-  }
-  return []
+export function latestPlan(messages: ReadonlyArray<TaskListMessageLike>): TaskListRow[] {
+  return latestPlanFromMessages(messages)
 }
 
 /** Props for {@link PlanCard} — the React prop names, React's own contract. */
@@ -98,6 +90,10 @@ export interface PlanCardProps {
   live?: boolean
   /** Whether the turn is paused on a question to the person. */
   awaitingUser?: boolean
+  /** Workspace-relative active plan file path, when one exists. */
+  planPath?: string | null
+  /** Opens the active plan file in the editor. */
+  onOpenPlan?: () => void
 }
 
 /** The strip's constant inline styles, serialized once through `styleText`. */
@@ -116,11 +112,11 @@ const s = {
   selector: 'div[mol-plan-card]',
   standalone: true,
   imports: [DockStrip, StatusMark],
-  inputs: ['todos', 'live', 'awaitingUser'],
+  inputs: ['todos', 'live', 'awaitingUser', 'planPath', 'onOpenPlan'],
   hostDirectives: [MolPlacement],
   // prettier-ignore
   template: `@if (todos.length > 0) {
-  <div mol-dock-strip [molId]="'task-list-card'" [toggleMolId]="'task-list-toggle'" [expanded]="expanded" [onToggle]="toggleExpanded" [icon]="iconTpl" [label]="label()" [hint]="hint() ?? undefined" [chipLabel]="chipLabel()" [chipTitle]="chipTitle() ?? undefined">
+  <div mol-dock-strip [molId]="'task-list-card'" [toggleMolId]="'task-list-toggle'" [expanded]="expanded" [onToggle]="toggleExpanded" [icon]="iconTpl" [label]="label()" [hint]="hint() ?? undefined" [chipLabel]="chipLabel()" [chipTitle]="chipTitle() ?? undefined" [detailActions]="planPath && onOpenPlan ? openPlanTpl : undefined">
     <div [attr.style]="s.rows">
       @for (todo of todos; track $index) {
         <div data-mol-id="task-list-row" [class]="cm.textSize('xs')" [attr.style]="rowStyle(todo)">
@@ -131,7 +127,8 @@ const s = {
     </div>
   </div>
 }
-<ng-template #iconTpl><span mol-dock-strip-status-mark [state]="headerMark()" [size]="14"></span></ng-template>`,
+<ng-template #iconTpl><span mol-dock-strip-status-mark [state]="headerMark()" [size]="14"></span></ng-template>
+<ng-template #openPlanTpl><button type="button" data-mol-id="task-list-open-plan" [class]="openPlanBtnClasses()" (click)="onOpenPlan?.()">{{ openPlanLabel() }}</button></ng-template>`,
 })
 export class PlanCard {
   /** The component's own host element, which React does not render. */
@@ -158,6 +155,12 @@ export class PlanCard {
 
   /** Whether the turn is paused on a question to the person. */
   awaitingUser = false
+
+  /** Workspace-relative active plan file path, when one exists. */
+  planPath?: string | null
+
+  /** Opens the active plan file in the editor. */
+  onOpenPlan?: () => void
 
   /** The bonded ClassMap (styling tokens resolve at render time). */
   protected readonly cm: UIClassMap = getClassMap()
@@ -257,9 +260,24 @@ export class PlanCard {
    * @returns The chip title, or undefined for none.
    */
   protected chipTitle(): string | undefined {
-    return this.current()
-      ? [this.current()?.content, this.stuckNote()].filter(Boolean).join(' — ')
-      : undefined
+    const cur = this.current()
+    if (cur) return [cur.content, this.stuckNote()].filter(Boolean).join(' — ')
+    const nextPending = this.todos.find((todo) => todo.status === 'pending')
+    if (nextPending) return nextPending.content
+    return this.label()
+  }
+
+  /** Classes for the drawer's Open plan button. */
+  protected openPlanBtnClasses(): string {
+    return this.cm.cn(
+      this.cm.button({ variant: 'ghost', color: 'primary', size: 'xs' }),
+      this.cm.touchTargetCompact,
+    )
+  }
+
+  /** Label for the drawer's Open plan button. */
+  protected openPlanLabel(): string {
+    return this.t('ide.chat.planReview.openPlan', undefined, { defaultValue: 'Open plan' })
   }
 
   /**

@@ -15,6 +15,7 @@ import type {
   ChatMessage,
   ChatProvider,
   ChatStreamEvent,
+  ChatTaskListItem,
 } from './types.js'
 
 /** The agent's working mode: plan (read-only research) or execute (full access). */
@@ -208,6 +209,16 @@ export interface ChatSessionState {
    * so the UI can show work that outlives the tool call that started it.
    */
   backgroundTasks: BackgroundTaskState[]
+  /**
+   * Authoritative server-side working checklist for the conversation, hydrated
+   * from `loadHistory` metadata and kept live by `task_list` stream events.
+   */
+  taskList: ChatTaskListItem[]
+  /**
+   * Workspace-relative path of the active implementation plan file (e.g.
+   * `.agents/plans/01-app.md`), when the server reports one.
+   */
+  activePlan: string | null
   /**
    * Active backoff-retry countdown, or `null` when none is pending. After a
    * backend server error (HTTP 5XX) or a dropped connection the session does NOT

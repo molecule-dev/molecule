@@ -269,7 +269,12 @@ export function DockStrip({
               alignItems: 'center',
               gap: 6,
               minWidth: 0,
-              ...(open ? { boxShadow: 'inset 0 0 0 1px currentColor' } : {}),
+              ...(open
+                ? {
+                    boxShadow: 'inset 0 0 0 1px rgba(128,128,128,0.45)',
+                    background: 'rgba(128,128,128,0.12)',
+                  }
+                : {}),
             }}
           >
             {icon}
@@ -283,19 +288,50 @@ export function DockStrip({
                 />
               </svg>
             ) : (
-              <span
-                className={cm.cn(cm.textMuted, cm.textSize('xs'))}
-                style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-              >
-                {chipLabel ?? label}
-              </span>
+              <>
+                <span
+                  className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+                  style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                >
+                  {chipLabel ?? label}
+                </span>
+                {!onActivate && (
+                  <svg
+                    aria-hidden
+                    width="10"
+                    height="10"
+                    viewBox="0 0 12 12"
+                    style={{
+                      flexShrink: 0,
+                      opacity: 0.65,
+                      transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+                      transition: 'transform 120ms',
+                    }}
+                  >
+                    <path
+                      d="M3 4.5l3 3 3-3"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
+              </>
             )}
           </div>
           {actions}
         </div>
         {open && (children !== undefined || detailActions !== undefined) && tray.detailEl
           ? createPortal(
-              <div data-mol-id={`${molId}-detail`} style={{ padding: '2px 10px 8px' }}>
+              <div
+                data-mol-id={`${molId}-detail`}
+                style={{
+                  borderTop: '1px solid rgba(128,128,128,0.18)',
+                  padding: '6px 10px 10px',
+                }}
+              >
                 {detailActions !== undefined ? (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                     {detailActions}

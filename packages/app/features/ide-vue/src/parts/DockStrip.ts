@@ -373,41 +373,77 @@ export const DockStrip = defineComponent({
                     alignItems: 'center',
                     gap: '6px',
                     minWidth: '0',
-                    ...(open ? { boxShadow: 'inset 0 0 0 1px currentColor' } : {}),
+                    ...(open
+                      ? {
+                          boxShadow: 'inset 0 0 0 1px rgba(128,128,128,0.45)',
+                          background: 'rgba(128,128,128,0.12)',
+                        }
+                      : {}),
                   },
                 },
                 [
                   props.icon ?? null,
-                  props.hideLabel
-                    ? h(
-                        'svg',
-                        {
-                          'aria-hidden': 'true',
-                          width: '12',
-                          height: '12',
-                          viewBox: '0 0 16 16',
-                        },
-                        [
-                          h('path', {
-                            d: open ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4',
-                            fill: 'none',
-                            stroke: 'currentColor',
-                            'stroke-width': '1.5',
-                          }),
-                        ],
-                      )
-                    : h(
-                        'span',
-                        {
-                          class: labelClasses.value,
-                          style: {
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
+                  ...(props.hideLabel
+                    ? [
+                        h(
+                          'svg',
+                          {
+                            'aria-hidden': 'true',
+                            width: '12',
+                            height: '12',
+                            viewBox: '0 0 16 16',
                           },
-                        },
-                        [renders(props.chipLabel) ? props.chipLabel : props.label],
-                      ),
+                          [
+                            h('path', {
+                              d: open ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4',
+                              fill: 'none',
+                              stroke: 'currentColor',
+                              'stroke-width': '1.5',
+                            }),
+                          ],
+                        ),
+                      ]
+                    : [
+                        h(
+                          'span',
+                          {
+                            class: labelClasses.value,
+                            style: {
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            },
+                          },
+                          [renders(props.chipLabel) ? props.chipLabel : props.label],
+                        ),
+                        !props.onActivate
+                          ? h(
+                              'svg',
+                              {
+                                'aria-hidden': 'true',
+                                width: '10',
+                                height: '10',
+                                viewBox: '0 0 12 12',
+                                style: {
+                                  flexShrink: '0',
+                                  opacity: '0.65',
+                                  transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+                                  transition: 'transform 120ms',
+                                },
+                              },
+                              [
+                                h('path', {
+                                  d: 'M3 4.5l3 3 3-3',
+                                  fill: 'none',
+                                  stroke: 'currentColor',
+                                  'stroke-width': '1.5',
+                                  'stroke-linecap': 'round',
+                                  'stroke-linejoin': 'round',
+                                }),
+                              ],
+                            )
+                          : null,
+                      ]),
                 ],
               ),
               props.actions ?? null,
@@ -419,7 +455,10 @@ export const DockStrip = defineComponent({
                   'div',
                   {
                     'data-mol-id': `${props.molId}-detail`,
-                    style: { padding: '2px 10px 8px' },
+                    style: {
+                      borderTop: '1px solid rgba(128,128,128,0.18)',
+                      padding: '6px 10px 10px',
+                    },
                   },
                   [
                     renders(props.detailActions)

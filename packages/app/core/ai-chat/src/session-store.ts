@@ -10,7 +10,13 @@
 
 import { convergeHistory } from './history.js'
 import type { ChatSendOptions, ChatSessionPersistence } from './session-types.js'
-import type { BackgroundTaskState, ChatAttachment, ChatMessage, MessageBlock } from './types.js'
+import type {
+  BackgroundTaskState,
+  ChatAttachment,
+  ChatMessage,
+  ChatTaskListItem,
+  MessageBlock,
+} from './types.js'
 
 // ── Session persistence helpers ──────────────────────────────────────────────
 // Persist the message queue and streaming state so that queued messages
@@ -174,6 +180,8 @@ export function consumeStreamingFlag(
 export type MessageStore = {
   messages: ChatMessage[]
   backgroundTasks: BackgroundTaskState[]
+  taskList: ChatTaskListItem[]
+  activePlan: string | null
   pending: { current: QueueEntry[] }
   deliveredQueueIds: Set<string>
   streaming: boolean
@@ -226,6 +234,8 @@ export function getMessageStore(key: string): MessageStore {
     store = {
       messages: [],
       backgroundTasks: [],
+      taskList: [],
+      activePlan: null,
       pending: { current: [] },
       deliveredQueueIds: new Set(),
       streaming: false,
@@ -292,6 +302,39 @@ export function mergeBackgroundTasks(key: string, tasks: BackgroundTaskState[]):
     })
   }
   store.backgroundTasks = [...next.values()]
+  emitStore(key)
+}
+
+/**
+ * Replace the conversation's authoritative working checklist (and optional
+ * active plan path) and notify subscribers.
+ * @param key - The conversation/project storage key.
+ * @param todos - The latest working checklist rows.
+ * @param activePlan - Optional active plan path update (omit to keep current).
+ */
+export function setStoreTaskList(
+  key: string,
+  todos: ChatTaskListItem[],
+  activePlan?: string | null,
+): void {
+  const store = getMessageStore(key)
+  store.taskList = Array.isArray(todos) ? [...todos] : []
+  if (activePlan !== undefined) {
+    store.activePlan = typeof activePlan === 'string' && activePlan.trim() ? activePlan : null
+  }
+  emitStore(key)
+}
+
+/**
+ * Update the conversation's active plan path without replacing the checklist.
+ * @param key - The conversation/project storage key.
+ * @param activePlan - Workspace-relative plan path, or `null`.
+ */
+export function setStoreActivePlan(key: string, activePlan: string | null): void {
+  const store = getMessageStore(key)
+  const normalized = typeof activePlan === 'string' && activePlan.trim() ? activePlan : null
+  if (store.activePlan === normalized) return
+  store.activePlan = normalized
   emitStore(key)
 }
 

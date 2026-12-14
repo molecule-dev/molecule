@@ -291,6 +291,12 @@ export function ChatTestsStrip(props: ChatTestsStripProps): JSX.Element {
           todos={ctx.timeline.plan()}
           live={ctx.timeline.planLive()}
           awaitingUser={ctx.timeline.planAwaiting()}
+          planPath={ctx.chat.activePlan()}
+          onOpenPlan={
+            ctx.chat.activePlan() && ctx.props.onFileOpen
+              ? () => ctx.props.onFileOpen?.(ctx.chat.activePlan()!)
+              : undefined
+          }
         />
         <BackgroundTasksStrip tasks={ctx.chat.backgroundTasks()} />
         <Show when={ctx.timeline.showTests()}>

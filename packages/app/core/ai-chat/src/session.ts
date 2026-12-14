@@ -49,9 +49,11 @@ import {
   removeQueuedMessage,
   restoreQueuedMessages,
   type RetryTarget,
+  setStoreActivePlan,
   setStoreMessages,
   setStoreRemoteStreaming,
   setStoreStreaming,
+  setStoreTaskList,
   setStreamingFlag,
   startRemoteStreamPoll,
   stopRemoteStreamPoll,
@@ -72,6 +74,7 @@ import type {
   ChatConfig,
   ChatMessage,
   ChatStreamEvent,
+  ChatTaskListItem,
   MessageBlock,
 } from './types.js'
 
@@ -153,6 +156,7 @@ const STATUS_MIN_DWELL_MS = 650
 /** Stable empty arrays for the server state. */
 const EMPTY_MESSAGES: ChatMessage[] = []
 const EMPTY_TASKS: BackgroundTaskState[] = []
+const EMPTY_TASK_LIST: ChatTaskListItem[] = []
 
 /** The state a server renders: an empty, idle chat. */
 const SERVER_STATE: ChatSessionState = {
@@ -165,6 +169,8 @@ const SERVER_STATE: ChatSessionState = {
   fastMode: false,
   streamingStatus: null,
   backgroundTasks: EMPTY_TASKS,
+  taskList: EMPTY_TASK_LIST,
+  activePlan: null,
   retryCountdown: null,
 }
 
@@ -342,6 +348,8 @@ export function createChatSession(init: CreateChatSessionOptions): ChatSession {
       c.isLoading === store.streaming &&
       c.isRemoteStreaming === store.remoteStreaming &&
       c.backgroundTasks === store.backgroundTasks &&
+      c.taskList === store.taskList &&
+      c.activePlan === store.activePlan &&
       c.error === error &&
       c.errorMeta === errorMeta &&
       c.mode === mode &&
@@ -360,6 +368,8 @@ export function createChatSession(init: CreateChatSessionOptions): ChatSession {
       fastMode,
       streamingStatus,
       backgroundTasks: store.backgroundTasks,
+      taskList: store.taskList,
+      activePlan: store.activePlan,
       retryCountdown,
     }
     return cachedState
@@ -809,6 +819,25 @@ export function createChatSession(init: CreateChatSessionOptions): ChatSession {
         .lastMeta?.backgroundTasks
       if (Array.isArray(tasks)) mergeBackgroundTasks(storageKey, tasks)
     }
+    const restoreTaskList = (): void => {
+      const meta = (
+        provider as {
+          lastMeta?: { taskList?: unknown; activePlan?: unknown }
+        }
+      ).lastMeta
+      if (!meta) return
+      const planPath =
+        typeof meta.activePlan === 'string' && meta.activePlan.trim()
+          ? meta.activePlan
+          : meta.activePlan === null
+            ? null
+            : undefined
+      if (Array.isArray(meta.taskList)) {
+        setStoreTaskList(storageKey, meta.taskList as ChatTaskListItem[], planPath)
+      } else if (planPath !== undefined) {
+        setStoreActivePlan(storageKey, planPath)
+      }
+    }
     const restoreUserStop = (intentRevision: number): void => {
       const store = getMessageStore(storageKey)
       const stoppedAt = (provider as { lastMeta?: Record<string, unknown> }).lastMeta?.userStoppedAt
@@ -834,6 +863,7 @@ export function createChatSession(init: CreateChatSessionOptions): ChatSession {
         let history = await provider.loadHistory(config)
         if (getMessageStore(storageKey).generation === generation) {
           restoreBackgroundTasks()
+          restoreTaskList()
           restoreUserStop(intentRevision)
           if (provider.queueMessage)
             history = restoreQueuedMessages(persistence, storageKey, history, accepted)
@@ -860,6 +890,7 @@ export function createChatSession(init: CreateChatSessionOptions): ChatSession {
         let history = await provider.loadHistory(config)
         if (getMessageStore(storageKey).generation !== generation) return
         restoreBackgroundTasks()
+        restoreTaskList()
         restoreUserStop(intentRevision)
         if (provider.queueMessage)
           history = restoreQueuedMessages(persistence, storageKey, history, accepted)
@@ -956,6 +987,8 @@ export function createChatSession(init: CreateChatSessionOptions): ChatSession {
         setStoreStreaming(storageKey, false)
         setStoreMessages(storageKey, [])
         syncStore.backgroundTasks = []
+        syncStore.taskList = []
+        syncStore.activePlan = null
         syncStore.pending.current = []
         syncStore.deliveredQueueIds.clear()
         persistQueue(persistence, storageKey, [])
@@ -984,6 +1017,7 @@ export function createChatSession(init: CreateChatSessionOptions): ChatSession {
         .then((history) => {
           if (!mountedRef.current || syncStore.generation !== loadGeneration) return
           restoreBackgroundTasks()
+          restoreTaskList()
           restoreUserStop(intentRevision)
           if (provider.queueMessage)
             history = restoreQueuedMessages(persistence, storageKey, history, accepted)
@@ -1313,6 +1347,7 @@ export function createChatSession(init: CreateChatSessionOptions): ChatSession {
           const history = await provider.loadHistory(currentConfig())
           if (!mountedRef.current || history.length === 0) return
           if (getMessageStore(storageKey).generation !== streamGeneration) return
+          restoreTaskList()
           setMessages((prev) => convergeHistory(prev, history))
         } catch (_error) {
           // Best-effort: the terminal converge, the lifecycle reconcile or a reload recovers.
@@ -1425,6 +1460,11 @@ export function createChatSession(init: CreateChatSessionOptions): ChatSession {
             return
           case 'background_task':
             mergeBackgroundTasks(storageKey, [event.task])
+            return
+          case 'task_list':
+            if (Array.isArray(event.todos)) {
+              setStoreTaskList(storageKey, event.todos, event.activePlan)
+            }
             return
           case 'context_usage':
             return
@@ -1570,6 +1610,12 @@ export function createChatSession(init: CreateChatSessionOptions): ChatSession {
       }
       if (event.type === 'background_task') {
         mergeBackgroundTasks(storageKey, [event.task])
+        return
+      }
+      if (event.type === 'task_list') {
+        if (Array.isArray(event.todos)) {
+          setStoreTaskList(storageKey, event.todos, event.activePlan)
+        }
         return
       }
       if (event.type === 'context_usage') return
@@ -2494,6 +2540,8 @@ export function createChatSession(init: CreateChatSessionOptions): ChatSession {
       if (mountedRef.current && getMessageStore(storageKey).generation === clearGeneration) {
         setMessages([])
         getMessageStore(storageKey).backgroundTasks = []
+        getMessageStore(storageKey).taskList = []
+        getMessageStore(storageKey).activePlan = null
         getMessageStore(storageKey).deliveredQueueIds.clear()
         emitStore(storageKey)
         setError(null)

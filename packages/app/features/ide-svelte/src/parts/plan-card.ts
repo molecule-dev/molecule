@@ -7,7 +7,11 @@
  * @module
  */
 
-import { normalizeTaskListInput, type TaskListRow } from '@molecule/app-ide-panel-logic/panels'
+import {
+  latestPlanFromMessages,
+  type TaskListMessageLike,
+  type TaskListRow,
+} from '@molecule/app-ide-panel-logic/panels'
 
 /**
  * The plan the transcript's LAST `update_task_list` call carries — searched
@@ -17,18 +21,6 @@ import { normalizeTaskListInput, type TaskListRow } from '@molecule/app-ide-pane
  * @param messages - The transcript, oldest first.
  * @returns The most recent non-empty task list, or `[]` when there is none.
  */
-export function latestPlan(
-  messages: ReadonlyArray<{
-    toolCalls?: ReadonlyArray<{ name?: string; input?: unknown }>
-  }>,
-): TaskListRow[] {
-  for (let m = messages.length - 1; m >= 0; m--) {
-    const calls = messages[m].toolCalls ?? []
-    for (let c = calls.length - 1; c >= 0; c--) {
-      if (calls[c].name !== 'update_task_list') continue
-      const rows = normalizeTaskListInput(calls[c].input)
-      if (rows.length > 0) return rows
-    }
-  }
-  return []
+export function latestPlan(messages: ReadonlyArray<TaskListMessageLike>): TaskListRow[] {
+  return latestPlanFromMessages(messages)
 }

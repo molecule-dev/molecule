@@ -99,7 +99,7 @@ const s = {
   // prettier-ignore
   template: `@if (workVisible()) {
   <div mol-work-card>
-    <div mol-plan-card [todos]="plan()" [live]="planLive()" [awaitingUser]="planAwaiting()"></div>
+    <div mol-plan-card [todos]="plan()" [live]="planLive()" [awaitingUser]="planAwaiting()" [planPath]="activePlan()" [onOpenPlan]="openPlanHandler()"></div>
     <div mol-background-tasks-strip [tasks]="backgroundTasks()"></div>
     @if (showTests()) {
       @if (nativeTests(); as native) {
@@ -213,6 +213,18 @@ export class ChatTestsStrip {
   /** The executor's detached background commands, newest last. */
   protected backgroundTasks(): BackgroundTaskState[] {
     return this.chat.backgroundTasks()
+  }
+
+  /** Workspace-relative active plan path, or `null`. */
+  protected activePlan(): string | null {
+    return this.chat.activePlan()
+  }
+
+  /** Opens the active plan file in the editor when available. */
+  protected openPlanHandler(): (() => void) | undefined {
+    const path = this.chat.activePlan()
+    const onFileOpen = this.state.props().onFileOpen
+    return path && onFileOpen ? () => onFileOpen(path) : undefined
   }
 
   /** The auto-commit state machine's state. */

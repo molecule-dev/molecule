@@ -45,6 +45,10 @@
     live?: boolean
     /** Whether the turn is paused on a question to the person. */
     awaitingUser?: boolean
+    /** Workspace-relative active plan file path, when one exists. */
+    planPath?: string | null
+    /** Opens the active plan file in the editor. */
+    onOpenPlan?: () => void
   }
 
   /** The status icon each row's status draws: done, active, or the empty ring. */
@@ -62,7 +66,7 @@
   import DockStrip from './DockStrip.svelte'
   import StatusMark from './StatusMark.svelte'
 
-  let { todos, live = true, awaitingUser = false }: PlanCardProps = $props()
+  let { todos, live = true, awaitingUser = false, planPath, onOpenPlan }: PlanCardProps = $props()
 
   let expanded = $state(true)
 
@@ -91,9 +95,28 @@
     ),
   )
   const chipTitle = $derived(
-    current ? [current.content, stuckNote].filter(Boolean).join(' — ') : undefined,
+    current
+      ? [current.content, stuckNote].filter(Boolean).join(' — ')
+      : (todos.find((todo) => todo.status === 'pending')?.content ?? label),
+  )
+  const openPlanBtnClasses = $derived(
+    cm.cn(cm.button({ variant: 'ghost', color: 'primary', size: 'xs' }), cm.touchTargetCompact),
+  )
+  const openPlanLabel = $derived(
+    t('ide.chat.planReview.openPlan', undefined, { defaultValue: 'Open plan' }),
   )
 </script>
+
+{#snippet openPlanActions()}
+  <button
+    type="button"
+    data-mol-id="task-list-open-plan"
+    class={openPlanBtnClasses}
+    onclick={() => onOpenPlan?.()}
+  >
+    {openPlanLabel}
+  </button>
+{/snippet}
 
 {#if todos.length > 0}
   <DockStrip
@@ -105,6 +128,7 @@
     hint={!expanded && current ? `· ${current.content}` : undefined}
     {chipLabel}
     {chipTitle}
+    detailActions={planPath && onOpenPlan ? openPlanActions : undefined}
   >
     {#snippet icon()}
       <StatusMark state={headerMark} size={14} />

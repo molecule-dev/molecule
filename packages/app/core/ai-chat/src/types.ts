@@ -264,6 +264,19 @@ export interface CommitSuggestion {
 }
 
 /**
+ * One item in the conversation's working checklist (seeded from an approved plan
+ * or maintained by `update_task_list`).
+ */
+export interface ChatTaskListItem {
+  /** Short concrete step description. */
+  content: string
+  /** Current step state. */
+  status: 'pending' | 'in_progress' | 'completed'
+  /** Optional urgency marker. */
+  priority?: 'high' | 'medium' | 'low'
+}
+
+/**
  * A tool invocation within an assistant message, tracking its lifecycle
  * from pending through completion or error.
  */
@@ -447,6 +460,9 @@ export type ChatStreamEvent =
   // it starts and again when it finishes, so the UI can show work that outlives
   // the tool call that started it — the tool returned a handle, not a result.
   | { type: 'background_task'; task: BackgroundTaskState }
+  // Authoritative conversation-level working checklist update (plan-approval
+  // seeding, plan-file checkbox sync, update_task_list, or turn-end completion).
+  | { type: 'task_list'; todos: ChatTaskListItem[]; activePlan?: string | null }
   /** A queued message was deleted before delivery; remove its pending UI and retry handle. */
   | { type: 'queue_removed'; messageId: string }
   // Generic extension point for app-specific stream events the SHARED package knows

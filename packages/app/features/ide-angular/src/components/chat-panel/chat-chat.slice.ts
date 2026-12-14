@@ -38,6 +38,7 @@ import type {
   ChatSessionControls,
   ChatSessionOptions,
   ChatSessionState,
+  ChatTaskListItem,
 } from '@molecule/app-ai-chat'
 import { createChatSession } from '@molecule/app-ai-chat'
 import { useChatProvider } from '@molecule/app-angular/chat'
@@ -80,6 +81,10 @@ export interface ChatChatSlice {
   readonly streamingStatus: () => string | null
   /** Commands the executor detached with `run_in_background`, newest last. */
   readonly backgroundTasks: () => BackgroundTaskState[]
+  /** Authoritative server-side working checklist for the conversation. */
+  readonly taskList: () => ChatTaskListItem[]
+  /** Workspace-relative path of the active implementation plan file, or `null`. */
+  readonly activePlan: () => string | null
   /** Updates the local mode state. */
   readonly setMode: ChatSessionControls['setMode']
   /** Updates the local fast-mode state. */
@@ -172,6 +177,12 @@ export class ChatChat implements ChatChatSlice {
 
   /** Commands the executor detached with `run_in_background`, newest last. */
   readonly backgroundTasks = computed(() => this.sessionState().backgroundTasks)
+
+  /** Authoritative server-side working checklist for the conversation. */
+  readonly taskList = computed(() => this.sessionState().taskList)
+
+  /** Workspace-relative path of the active implementation plan file, or `null`. */
+  readonly activePlan = computed(() => this.sessionState().activePlan)
 
   /** The active backoff-retry countdown, or `null`. */
   readonly retryCountdown = computed(() => this.sessionState().retryCountdown)

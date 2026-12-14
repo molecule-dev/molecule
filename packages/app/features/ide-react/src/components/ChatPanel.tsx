@@ -184,6 +184,7 @@ import {
   resolveEffortArg,
   resolveModelQuery,
   resolveRemovedModelFallback,
+  resolveWorkingPlan,
   routeComposerSubmit,
   runSucceeded,
   selectQueuedMessages,
@@ -239,7 +240,7 @@ import { ContextUsageIndicator } from './ContextUsageIndicator.js'
 import { DockStrip } from './DockStrip.js'
 import { HelpCard } from './HelpCard.js'
 import { Icon } from './Icon.js'
-import { latestPlan, PlanCard } from './PlanCard.js'
+import { PlanCard } from './PlanCard.js'
 import { RelevantSkillSuggestion } from './RelevantSkillSuggestion.js'
 import { ReportModal } from './ReportModal.js'
 import { ScriptsCard } from './ScriptsCard.js'
@@ -859,6 +860,8 @@ function ChatInner({
     fastMode,
     streamingStatus,
     backgroundTasks,
+    taskList,
+    activePlan,
     setMode,
     setFastMode,
     sendMessage,
@@ -5088,7 +5091,7 @@ function ChatInner({
   }
 
   const bgCommands = useMemo(() => backgroundTaskCommands(messages), [messages])
-  const plan = useMemo(() => latestPlan(messages), [messages])
+  const plan = useMemo(() => resolveWorkingPlan(taskList, messages), [taskList, messages])
   // A plan step only spins while a turn is running; otherwise it says it is waiting
   // on the person (an unanswered ask_user) or that the work stopped.
   const planLive = isLoading || isRemoteStreaming
@@ -8004,7 +8007,13 @@ function ChatInner({
           <WorkCard>
             {/* The plan and the background commands (a detached command outlives
                 its tool call, so its own card goes green while it still runs). */}
-            <PlanCard todos={plan} live={planLive} awaitingUser={planAwaiting} />
+            <PlanCard
+              todos={plan}
+              live={planLive}
+              awaitingUser={planAwaiting}
+              planPath={activePlan}
+              onOpenPlan={activePlan && onFileOpen ? () => onFileOpen(activePlan) : undefined}
+            />
             <BackgroundTasksStrip tasks={backgroundTasks} />
             {showTests &&
               (nativeTests ? (

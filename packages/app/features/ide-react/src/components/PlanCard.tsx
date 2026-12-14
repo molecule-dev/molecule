@@ -1,7 +1,11 @@
 import type { JSX } from 'react'
 import { useState } from 'react'
 
-import { normalizeTaskListInput, type TaskListRow } from '@molecule/app-ide-panel-logic/panels'
+import {
+  latestPlanFromMessages,
+  type TaskListMessageLike,
+  type TaskListRow,
+} from '@molecule/app-ide-panel-logic/panels'
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
 
@@ -30,12 +34,18 @@ export function PlanCard({
   todos,
   live = true,
   awaitingUser = false,
+  planPath,
+  onOpenPlan,
 }: {
   todos: ReadonlyArray<TaskListRow>
   /** Whether a turn is running. A step still "in progress" with no turn running is not progressing. */
   live?: boolean
   /** Whether the turn is paused on a question to the person. */
   awaitingUser?: boolean
+  /** Workspace-relative active plan file path, when one exists. */
+  planPath?: string | null
+  /** Opens the active plan file in the editor. */
+  onOpenPlan?: () => void
 }): JSX.Element | null {
   const { t } = useTranslation()
   const cm = getClassMap()
@@ -44,12 +54,19 @@ export function PlanCard({
 
   const completed = todos.filter((todo) => todo.status === 'completed').length
   const current = todos.find((todo) => todo.status === 'in_progress')
+  const nextPending = todos.find((todo) => todo.status === 'pending')
   const stuckMark = inProgressMark(live, awaitingUser)
   const stuckNote = live
     ? undefined
     : awaitingUser
       ? t('ide.work.waiting', undefined, { defaultValue: 'Waiting for your answer' })
       : t('ide.work.stopped', undefined, { defaultValue: 'Stopped before finishing' })
+  const titleLabel = t('ide.chat.taskListTitle', undefined, { defaultValue: 'Working plan' })
+  const chipTitle = current
+    ? [current.content, stuckNote].filter(Boolean).join(' — ')
+    : nextPending
+      ? nextPending.content
+      : titleLabel
 
   return (
     <DockStrip
@@ -57,14 +74,29 @@ export function PlanCard({
       toggleMolId="task-list-toggle"
       expanded={expanded}
       onToggle={() => setExpanded((open) => !open)}
-      label={t('ide.chat.taskListTitle', undefined, { defaultValue: 'Working plan' })}
+      label={titleLabel}
       hint={!expanded && current ? `· ${current.content}` : undefined}
       chipLabel={t(
         'ide.work.plan',
         { done: completed, total: todos.length },
         { defaultValue: 'Plan {{done}}/{{total}}' },
       )}
-      chipTitle={current ? [current.content, stuckNote].filter(Boolean).join(' — ') : undefined}
+      chipTitle={chipTitle}
+      detailActions={
+        planPath && onOpenPlan ? (
+          <button
+            type="button"
+            data-mol-id="task-list-open-plan"
+            className={cm.cn(
+              cm.button({ variant: 'ghost', color: 'primary', size: 'xs' }),
+              cm.touchTargetCompact,
+            )}
+            onClick={() => onOpenPlan()}
+          >
+            {t('ide.chat.planReview.openPlan', undefined, { defaultValue: 'Open plan' })}
+          </button>
+        ) : undefined
+      }
       icon={
         <StatusMark
           state={current ? stuckMark : completed === todos.length ? 'done' : 'todo'}
@@ -114,18 +146,6 @@ export function PlanCard({
  * @param messages - The transcript's messages (only their tool calls are read).
  * @returns The latest task list, or an empty list when there is none.
  */
-export function latestPlan(
-  messages: ReadonlyArray<{
-    toolCalls?: ReadonlyArray<{ name?: string; input?: unknown }>
-  }>,
-): TaskListRow[] {
-  for (let m = messages.length - 1; m >= 0; m--) {
-    const calls = messages[m].toolCalls ?? []
-    for (let c = calls.length - 1; c >= 0; c--) {
-      if (calls[c].name !== 'update_task_list') continue
-      const rows = normalizeTaskListInput(calls[c].input)
-      if (rows.length > 0) return rows
-    }
-  }
-  return []
+export function latestPlan(messages: ReadonlyArray<TaskListMessageLike>): TaskListRow[] {
+  return latestPlanFromMessages(messages)
 }

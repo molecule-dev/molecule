@@ -21,7 +21,11 @@
 
 import { createTextVNode, defineComponent, h, type PropType, ref, type VNodeChild } from 'vue'
 
-import { normalizeTaskListInput, type TaskListRow } from '@molecule/app-ide-panel-logic/panels'
+import {
+  latestPlanFromMessages,
+  type TaskListMessageLike,
+  type TaskListRow,
+} from '@molecule/app-ide-panel-logic/panels'
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
@@ -53,20 +57,8 @@ function inProgressMark(live: boolean, awaitingUser: boolean): StatusMarkState {
  * @param messages - The transcript's messages (only their tool calls are read).
  * @returns The latest task list, or an empty list when there is none.
  */
-export function latestPlan(
-  messages: ReadonlyArray<{
-    toolCalls?: ReadonlyArray<{ name?: string; input?: unknown }>
-  }>,
-): TaskListRow[] {
-  for (let m = messages.length - 1; m >= 0; m--) {
-    const calls = messages[m].toolCalls ?? []
-    for (let c = calls.length - 1; c >= 0; c--) {
-      if (calls[c].name !== 'update_task_list') continue
-      const rows = normalizeTaskListInput(calls[c].input)
-      if (rows.length > 0) return rows
-    }
-  }
-  return []
+export function latestPlan(messages: ReadonlyArray<TaskListMessageLike>): TaskListRow[] {
+  return latestPlanFromMessages(messages)
 }
 
 /** Props for {@link PlanCard} — the React prop names, React's own contract. */
@@ -77,6 +69,10 @@ export interface PlanCardProps {
   live?: boolean
   /** Whether the turn is paused on a question to the person. */
   awaitingUser?: boolean
+  /** Workspace-relative active plan file path, when one exists. */
+  planPath?: string | null
+  /** Opens the active plan file in the editor. */
+  onOpenPlan?: () => void
 }
 
 /**
@@ -99,6 +95,10 @@ export const PlanCard = defineComponent({
     live: { type: Boolean, required: false, default: true },
     /** Whether the turn is paused on a question to the person. */
     awaitingUser: { type: Boolean, required: false, default: false },
+    /** Workspace-relative active plan file path, when one exists. */
+    planPath: { type: String as PropType<string | null>, required: false, default: null },
+    /** Opens the active plan file in the editor. */
+    onOpenPlan: { type: Function as PropType<() => void>, required: false, default: undefined },
   },
   setup(props) {
     const cm = getClassMap()
@@ -110,12 +110,19 @@ export const PlanCard = defineComponent({
       if (todos.length === 0) return null
       const completed = todos.filter((todo) => todo.status === 'completed').length
       const current = todos.find((todo) => todo.status === 'in_progress')
+      const nextPending = todos.find((todo) => todo.status === 'pending')
       const stuckMark = inProgressMark(props.live, props.awaitingUser)
       const stuckNote = props.live
         ? undefined
         : props.awaitingUser
           ? t('ide.work.waiting', undefined, { defaultValue: 'Waiting for your answer' })
           : t('ide.work.stopped', undefined, { defaultValue: 'Stopped before finishing' })
+      const titleLabel = t('ide.chat.taskListTitle', undefined, { defaultValue: 'Working plan' })
+      const chipTitle = current
+        ? [current.content, stuckNote].filter(Boolean).join(' — ')
+        : nextPending
+          ? nextPending.content
+          : titleLabel
 
       return h(
         DockStrip,
@@ -126,7 +133,7 @@ export const PlanCard = defineComponent({
           onToggle: () => {
             expanded.value = !expanded.value
           },
-          label: t('ide.chat.taskListTitle', undefined, { defaultValue: 'Working plan' }),
+          label: titleLabel,
           hint: !expanded.value && current ? createTextVNode(`· ${current.content}`) : undefined,
           chipLabel: createTextVNode(
             t(
@@ -135,7 +142,23 @@ export const PlanCard = defineComponent({
               { defaultValue: 'Plan {{done}}/{{total}}' },
             ),
           ),
-          chipTitle: current ? [current.content, stuckNote].filter(Boolean).join(' — ') : undefined,
+          chipTitle,
+          detailActions:
+            props.planPath && props.onOpenPlan
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    'data-mol-id': 'task-list-open-plan',
+                    class: cm.cn(
+                      cm.button({ variant: 'ghost', color: 'primary', size: 'xs' }),
+                      cm.touchTargetCompact,
+                    ),
+                    onClick: () => props.onOpenPlan?.(),
+                  },
+                  [t('ide.chat.planReview.openPlan', undefined, { defaultValue: 'Open plan' })],
+                )
+              : undefined,
           icon: h(StatusMark, {
             state: current ? stuckMark : completed === todos.length ? 'done' : 'todo',
             size: 14,

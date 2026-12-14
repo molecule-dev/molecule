@@ -24,8 +24,8 @@
 import type { JSX } from 'solid-js'
 import { createSignal, Index, Show } from 'solid-js'
 
-import type { TaskListRow } from '@molecule/app-ide-panel-logic/panels'
-import { normalizeTaskListInput } from '@molecule/app-ide-panel-logic/panels'
+import type { TaskListMessageLike, TaskListRow } from '@molecule/app-ide-panel-logic/panels'
+import { latestPlanFromMessages } from '@molecule/app-ide-panel-logic/panels'
 import { useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
@@ -57,21 +57,8 @@ function inProgressMark(live: boolean, awaitingUser: boolean): StatusMarkState {
  * @param messages - The transcript's messages (only their tool calls are read).
  * @returns The latest task list, or an empty list when there is none.
  */
-export function latestPlan(
-  messages: ReadonlyArray<{
-    toolCalls?: ReadonlyArray<{ name?: string; input?: unknown }>
-  }>,
-): TaskListRow[] {
-  for (let m = messages.length - 1; m >= 0; m--) {
-    const calls = messages[m]?.toolCalls ?? []
-    for (let c = calls.length - 1; c >= 0; c--) {
-      const call = calls[c]
-      if (!call || call.name !== 'update_task_list') continue
-      const rows = normalizeTaskListInput(call.input)
-      if (rows.length > 0) return rows
-    }
-  }
-  return []
+export function latestPlan(messages: ReadonlyArray<TaskListMessageLike>): TaskListRow[] {
+  return latestPlanFromMessages(messages)
 }
 
 /** Props for {@link PlanCard} — the React prop names, React's own contract. */
@@ -82,6 +69,10 @@ export interface PlanCardProps {
   live?: boolean
   /** Whether the turn is paused on a question to the person. */
   awaitingUser?: boolean
+  /** Workspace-relative active plan file path, when one exists. */
+  planPath?: string | null
+  /** Opens the active plan file in the editor. */
+  onOpenPlan?: () => void
 }
 
 /**
@@ -118,6 +109,16 @@ export function PlanCard(props: PlanCardProps): JSX.Element {
         ? t('ide.work.waiting', undefined, { defaultValue: 'Waiting for your answer' })
         : t('ide.work.stopped', undefined, { defaultValue: 'Stopped before finishing' })
 
+  const titleLabel = (): string =>
+    t('ide.chat.taskListTitle', undefined, { defaultValue: 'Working plan' })
+  const chipTitle = (): string | undefined => {
+    const cur = current()
+    if (cur) return [cur.content, stuckNote()].filter(Boolean).join(' — ')
+    const nextPending = props.todos.find((todo) => todo.status === 'pending')
+    if (nextPending) return nextPending.content
+    return titleLabel()
+  }
+
   return (
     <Show when={props.todos.length > 0}>
       <DockStrip
@@ -125,15 +126,28 @@ export function PlanCard(props: PlanCardProps): JSX.Element {
         toggleMolId="task-list-toggle"
         expanded={expanded()}
         onToggle={() => setExpanded((open) => !open)}
-        label={t('ide.chat.taskListTitle', undefined, { defaultValue: 'Working plan' })}
+        label={titleLabel()}
         hint={!expanded() && current() ? `· ${current()?.content}` : undefined}
         chipLabel={t(
           'ide.work.plan',
           { done: completed(), total: props.todos.length },
           { defaultValue: 'Plan {{done}}/{{total}}' },
         )}
-        chipTitle={
-          current() ? [current()?.content, stuckNote()].filter(Boolean).join(' — ') : undefined
+        chipTitle={chipTitle()}
+        detailActions={
+          props.planPath && props.onOpenPlan ? (
+            <button
+              type="button"
+              data-mol-id="task-list-open-plan"
+              class={cm.cn(
+                cm.button({ variant: 'ghost', color: 'primary', size: 'xs' }),
+                cm.touchTargetCompact,
+              )}
+              onClick={() => props.onOpenPlan?.()}
+            >
+              {t('ide.chat.planReview.openPlan', undefined, { defaultValue: 'Open plan' })}
+            </button>
+          ) : undefined
         }
         icon={
           <StatusMark

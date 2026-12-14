@@ -36,6 +36,7 @@ import {
   isWorkVisible,
   nativeEffortName,
   planAwaitingUser,
+  resolveWorkingPlan,
   selectQueuedMessages,
   selectVisibleMessages,
   shouldShowTestsBar,
@@ -45,7 +46,6 @@ import {
 import { getLogger } from '@molecule/app-logger'
 
 import { backgroundTaskCommands } from '../../context/background-task-commands.js'
-import { latestPlan } from '../../parts/PlanCard.js'
 import { ChatTimestamp } from '../ChatTimestamp.js'
 import type { ChatCtx, ChatEffect } from './context.js'
 
@@ -330,7 +330,7 @@ export function createChatTimeline(ctx: ChatCtx): ChatTimelineSlice {
   }
 
   const bgCommands = computed(() => backgroundTaskCommands(ctx.chat.messages.value))
-  const plan = computed(() => latestPlan(ctx.chat.messages.value))
+  const plan = computed(() => resolveWorkingPlan(ctx.chat.taskList.value, ctx.chat.messages.value))
   // A plan step only spins while a turn is running; otherwise it says it is
   // waiting on the person (an unanswered ask_user) or that the work stopped.
   const planLive = computed(() => ctx.chat.isLoading.value || ctx.chat.isRemoteStreaming.value)

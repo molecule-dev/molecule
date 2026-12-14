@@ -24,6 +24,7 @@ import type {
   ChatRetryCountdown,
   ChatSendOptions,
   ChatStreamEvent,
+  ChatTaskListItem,
 } from '@molecule/app-ai-chat'
 import { useChat } from '@molecule/app-vue/chat'
 
@@ -63,6 +64,10 @@ export interface ChatChatSlice {
   readonly streamingStatus: ComputedRef<string | null>
   /** Commands the executor detached with `run_in_background`, newest last. */
   readonly backgroundTasks: ComputedRef<BackgroundTaskState[]>
+  /** Authoritative server-side working checklist for the conversation. */
+  readonly taskList: ComputedRef<ChatTaskListItem[]>
+  /** Workspace-relative path of the active implementation plan file, or `null`. */
+  readonly activePlan: ComputedRef<string | null>
   /** Updates the local mode state (an instant toggle, no AI turn). */
   readonly setMode: (mode: ChatMode) => void
   /** Updates the local fast-mode state (an instant toggle, no AI turn). */
@@ -237,6 +242,8 @@ export function createChatChat(ctx: ChatCtx): ChatChatSlice {
     fastMode: chat.fastMode,
     streamingStatus: chat.streamingStatus,
     backgroundTasks: chat.backgroundTasks,
+    taskList: chat.taskList,
+    activePlan: chat.activePlan,
     setMode: chat.setMode,
     setFastMode: chat.setFastMode,
     sendMessage: chat.sendMessage,

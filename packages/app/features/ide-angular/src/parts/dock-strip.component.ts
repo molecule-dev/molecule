@@ -342,10 +342,26 @@ const s = {
       alignItems: 'center',
       gap: 6,
       minWidth: 0,
-      ...(open ? { boxShadow: 'inset 0 0 0 1px currentColor' } : {}),
+      ...(open
+        ? {
+            boxShadow: 'inset 0 0 0 1px rgba(128,128,128,0.45)',
+            background: 'rgba(128,128,128,0.12)',
+          }
+        : {}),
+    }),
+  /** The tray chip's rotating disclosure chevron. */
+  chipChevron: (open: boolean): string | null =>
+    styleText({
+      flexShrink: 0,
+      opacity: 0.65,
+      transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+      transition: 'transform 120ms',
     }),
   /** The open detail's inset in the tray. */
-  detailPortal: styleText({ padding: '2px 10px 8px' }),
+  detailPortal: styleText({
+    borderTop: '1px solid rgba(128,128,128,0.18)',
+    padding: '6px 10px 10px',
+  }),
   /** The detail's secondary actions row. */
   detailActions: styleText({ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }),
 } as const
@@ -431,7 +447,7 @@ function isTpl(value: unknown): value is TemplateRef<unknown> {
       (keydown)="onKeydown($event)"
       [attr.style]="s.chipRow(open)">
       @if (icon; as iconNode) {@if (isTpl(iconNode)) {<ng-container [ngTemplateOutlet]="iconNode" />} @else {{{ iconNode }}}}
-      @if (hideLabel) {<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16"><path [attr.d]="open ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4'" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>} @else {<span [class]="labelClasses()" [attr.style]="s.ellipsis">@if (chipLabel; as chipNode) {@if (isTpl(chipNode)) {<ng-container [ngTemplateOutlet]="chipNode" />} @else {{{ chipNode }}}} @else {@if (isTpl(label)) {<ng-container [ngTemplateOutlet]="label" />} @else {{{ label }}}}</span>}
+      @if (hideLabel) {<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16"><path [attr.d]="open ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4'" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>} @else {<span [class]="labelClasses()" [attr.style]="s.ellipsis">@if (chipLabel; as chipNode) {@if (isTpl(chipNode)) {<ng-container [ngTemplateOutlet]="chipNode" />} @else {{{ chipNode }}}} @else {@if (isTpl(label)) {<ng-container [ngTemplateOutlet]="label" />} @else {{{ label }}}}</span>@if (!hasActivate) {<svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12" [attr.style]="s.chipChevron(open)"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>}}
     </div>
     @if (actions; as actionNode) {@if (isTpl(actionNode)) {<ng-container [ngTemplateOutlet]="actionNode" />} @else {{{ actionNode }}}}`,
 })

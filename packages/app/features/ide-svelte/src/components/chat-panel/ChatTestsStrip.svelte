@@ -131,7 +131,15 @@
   <WorkCard>
     <!-- The plan and the background commands (a detached command outlives its
          tool call, so its own card goes green while it still runs). -->
-    <PlanCard todos={plan} live={planLive} awaitingUser={planAwaiting} />
+    <PlanCard
+      todos={plan}
+      live={planLive}
+      awaitingUser={planAwaiting}
+      planPath={ctx.chat.activePlan}
+      onOpenPlan={ctx.chat.activePlan && ctx.props.onFileOpen
+        ? () => ctx.props.onFileOpen?.(ctx.chat.activePlan!)
+        : undefined}
+    />
     <BackgroundTasksStrip tasks={ctx.chat.backgroundTasks} />
     {#if showTests}
       {#if nativeTests}

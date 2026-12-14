@@ -313,7 +313,12 @@ export function DockStrip(props: DockStripProps): JSX.Element {
               'align-items': 'center',
               gap: '6px',
               'min-width': '0px',
-              ...(open() ? { 'box-shadow': 'inset 0 0 0 1px currentColor' } : {}),
+              ...(open()
+                ? {
+                    'box-shadow': 'inset 0 0 0 1px rgba(128,128,128,0.45)',
+                    background: 'rgba(128,128,128,0.12)',
+                  }
+                : {}),
             }}
           >
             {props.icon}
@@ -327,22 +332,53 @@ export function DockStrip(props: DockStripProps): JSX.Element {
                 />
               </svg>
             ) : (
-              <span
-                class={labelClasses}
-                style={{
-                  'white-space': 'nowrap',
-                  overflow: 'hidden',
-                  'text-overflow': 'ellipsis',
-                }}
-              >
-                {rendersNode(chipLabel()) ? chipLabel() : props.label}
-              </span>
+              <>
+                <span
+                  class={labelClasses}
+                  style={{
+                    'white-space': 'nowrap',
+                    overflow: 'hidden',
+                    'text-overflow': 'ellipsis',
+                  }}
+                >
+                  {rendersNode(chipLabel()) ? chipLabel() : props.label}
+                </span>
+                {!props.onActivate && (
+                  <svg
+                    aria-hidden="true"
+                    width="10"
+                    height="10"
+                    viewBox="0 0 12 12"
+                    style={{
+                      'flex-shrink': '0',
+                      opacity: '0.65',
+                      transform: open() ? 'rotate(180deg)' : 'rotate(0deg)',
+                      transition: 'transform 120ms',
+                    }}
+                  >
+                    <path
+                      d="M3 4.5l3 3 3-3"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                )}
+              </>
             )}
           </div>
           {props.actions}
         </div>
         <BodyPortal mount={detailTarget()}>
-          <div data-mol-id={`${props.molId}-detail`} style={{ padding: '2px 10px 8px' }}>
+          <div
+            data-mol-id={`${props.molId}-detail`}
+            style={{
+              'border-top': '1px solid rgba(128,128,128,0.18)',
+              padding: '6px 10px 10px',
+            }}
+          >
             {rendersNode(detailActions()) ? (
               <div
                 style={{

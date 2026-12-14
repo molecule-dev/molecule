@@ -253,6 +253,11 @@ export function renderChatTestsStrip(ctx: ChatCtx): VNodeChild {
         todos: ctx.timeline.plan.value,
         live: ctx.timeline.planLive.value,
         awaitingUser: ctx.timeline.planAwaiting.value,
+        planPath: ctx.chat.activePlan.value,
+        onOpenPlan:
+          ctx.chat.activePlan.value && ctx.props.onFileOpen
+            ? () => ctx.props.onFileOpen?.(ctx.chat.activePlan.value!)
+            : undefined,
       }),
       h(BackgroundTasksStrip, { tasks: ctx.chat.backgroundTasks.value }),
       showTests

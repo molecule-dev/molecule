@@ -27,6 +27,7 @@ import type {
   ChatRetryCountdown,
   ChatSessionControls,
   ChatStreamEvent,
+  ChatTaskListItem,
 } from '@molecule/app-ai-chat'
 import { useChat, type UseChatOptions } from '@molecule/app-svelte/chat'
 
@@ -52,6 +53,10 @@ export interface ChatChatSlice {
   readonly streamingStatus: string | null
   /** The commands the executor detached, newest last. */
   readonly backgroundTasks: BackgroundTaskState[]
+  /** Authoritative server-side working checklist for the conversation. */
+  readonly taskList: ChatTaskListItem[]
+  /** Workspace-relative path of the active implementation plan file, or null. */
+  readonly activePlan: string | null
   /** The active backoff-retry countdown, or null. */
   readonly retryCountdown: ChatRetryCountdown | null
   /** Tells the session a pushed (broadcast) event arrived. */
@@ -194,6 +199,8 @@ export function createChatChat(ctx: ChatContext): ChatChatSlice {
   const fastMode = fromStore(chat.fastMode)
   const streamingStatus = fromStore(chat.streamingStatus)
   const backgroundTasks = fromStore(chat.backgroundTasks)
+  const taskList = fromStore(chat.taskList)
+  const activePlan = fromStore(chat.activePlan)
   const retryCountdown = fromStore(chat.retryCountdown)
 
   /**
@@ -238,6 +245,12 @@ export function createChatChat(ctx: ChatContext): ChatChatSlice {
     },
     get backgroundTasks() {
       return backgroundTasks.current
+    },
+    get taskList() {
+      return taskList.current
+    },
+    get activePlan(): string | null {
+      return activePlan.current
     },
     get retryCountdown() {
       return retryCountdown.current

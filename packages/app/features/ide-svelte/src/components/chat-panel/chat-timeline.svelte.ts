@@ -40,6 +40,7 @@ import {
   isWorkVisible,
   nativeEffortName,
   planAwaitingUser,
+  resolveWorkingPlan,
   selectQueuedMessages,
   selectVisibleMessages,
   shouldShowTestsBar,
@@ -49,7 +50,6 @@ import {
 import { getLogger } from '@molecule/app-logger'
 
 import { backgroundTaskCommands } from '../../context/background-task-commands.js'
-import { latestPlan } from '../../parts/plan-card.js'
 import type { ChatContext } from './context.svelte.js'
 
 /** The package logger (the same channel the rest of the panel logs on). */
@@ -451,7 +451,7 @@ export function createChatTimeline(ctx: ChatContext): ChatTimelineSlice {
     },
     withTimelineTimestamp,
     get plan(): TaskListRow[] {
-      return latestPlan(ctx.chat.messages)
+      return resolveWorkingPlan(ctx.chat.taskList, ctx.chat.messages)
     },
     get planLive(): boolean {
       return ctx.chat.isLoading || ctx.chat.isRemoteStreaming
@@ -471,7 +471,7 @@ export function createChatTimeline(ctx: ChatContext): ChatTimelineSlice {
         modelPicker: ctx.composer.modelPicker,
         effortPicker: ctx.composer.effortPicker,
         panelOverlay: ctx.overlay.panelOverlay,
-        plan: latestPlan(ctx.chat.messages),
+        plan: resolveWorkingPlan(ctx.chat.taskList, ctx.chat.messages),
         backgroundTasks: ctx.chat.backgroundTasks,
         showTests: computeShowTests(),
         showFiles: computeShowFiles(),

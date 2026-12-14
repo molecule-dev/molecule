@@ -24,6 +24,7 @@ import type {
   ChatSessionControls,
   ChatSessionOptions,
   ChatSessionState,
+  ChatTaskListItem,
 } from '@molecule/app-ai-chat'
 import { createChatSession } from '@molecule/app-ai-chat'
 import { useChatProvider } from '@molecule/app-solid/chat'
@@ -53,6 +54,10 @@ export interface ChatChatSlice {
   streamingStatus: Accessor<string | null>
   /** The commands the executor detached, newest last. */
   backgroundTasks: Accessor<BackgroundTaskState[]>
+  /** Authoritative server-side working checklist for the conversation. */
+  taskList: Accessor<ChatTaskListItem[]>
+  /** Workspace-relative path of the active implementation plan file, or null. */
+  activePlan: Accessor<string | null>
   /** The active backoff-retry countdown, or null. */
   retryCountdown: Accessor<ChatRetryCountdown | null>
   /** Tells the session a pushed (broadcast) event arrived. */
@@ -247,6 +252,8 @@ export function createChatChat(ctx: ChatInnerCtx): ChatChatSlice {
     fastMode: () => state().fastMode,
     streamingStatus: () => state().streamingStatus,
     backgroundTasks: () => state().backgroundTasks,
+    taskList: () => state().taskList,
+    activePlan: () => state().activePlan,
     retryCountdown: () => state().retryCountdown,
     noteRemoteStreamEvent: session.controls.noteRemoteStreamEvent,
     setMode: session.controls.setMode,

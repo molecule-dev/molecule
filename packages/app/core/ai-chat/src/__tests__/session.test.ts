@@ -315,4 +315,83 @@ describe('createChatSession', () => {
     await session.controls.sendMessage('late')
     expect(provider.sendMessage).toHaveBeenCalledTimes(1)
   })
+
+  it('hydrates taskList and activePlan from provider.lastMeta and updates live on task_list events', async () => {
+    const base = fakeProvider([[message('s1', 'user', 'build it')]])
+    const provider = Object.assign(base, {
+      lastMeta: {
+        taskList: [
+          { content: 'Scaffold API', status: 'completed' },
+          { content: 'Add tests', status: 'in_progress' },
+        ],
+        activePlan: '.agents/plans/build-it.md',
+      } as Record<string, unknown>,
+    })
+    const session = createChatSession(options(provider))
+    expect(session.getState().taskList).toEqual([])
+    expect(session.getState().activePlan).toBeNull()
+
+    session.connect()
+    await vi.waitFor(() => expect(session.getState().taskList).toHaveLength(2))
+    expect(session.getState().taskList).toEqual([
+      { content: 'Scaffold API', status: 'completed' },
+      { content: 'Add tests', status: 'in_progress' },
+    ])
+    expect(session.getState().activePlan).toBe('.agents/plans/build-it.md')
+
+    // Live SSE task_list event updates checklist and activePlan immediately.
+    const sending = session.controls.sendMessage('continue')
+    provider.emit({
+      type: 'task_list',
+      todos: [
+        { content: 'Scaffold API', status: 'completed' },
+        { content: 'Add tests', status: 'completed' },
+      ],
+      activePlan: '.agents/plans/build-it.md',
+    })
+    expect(session.getState().taskList).toEqual([
+      { content: 'Scaffold API', status: 'completed' },
+      { content: 'Add tests', status: 'completed' },
+    ])
+    provider.emit({ type: 'done' })
+    provider.finish()
+    await sending
+
+    // Remote pushed task_list event (collaborator / other tab) also updates state.
+    session.controls.applyRemoteEvent({
+      type: 'task_list',
+      todos: [{ content: 'Deploy', status: 'in_progress' }],
+      activePlan: '.agents/plans/deploy.md',
+    })
+    expect(session.getState().taskList).toEqual([{ content: 'Deploy', status: 'in_progress' }])
+    expect(session.getState().activePlan).toBe('.agents/plans/deploy.md')
+
+    // clearHistory clears taskList and activePlan.
+    await session.controls.clearHistory()
+    expect(session.getState().taskList).toEqual([])
+    expect(session.getState().activePlan).toBeNull()
+  })
+
+  it('clears taskList and activePlan when switching conversations', async () => {
+    const base = fakeProvider([[message('s1', 'user', 'first')], [message('s2', 'user', 'second')]])
+    const provider = Object.assign(base, {
+      lastMeta: {
+        taskList: [{ content: 'Step 1', status: 'pending' }],
+        activePlan: '.agents/plans/first.md',
+      } as Record<string, unknown>,
+    })
+    const session = createChatSession(
+      options(provider, { endpoint: '/projects/p1/chat?conversationId=c1' }),
+    )
+    session.connect()
+    await vi.waitFor(() => expect(session.getState().taskList).toHaveLength(1))
+
+    provider.lastMeta = {}
+    session.update(options(provider, { endpoint: '/projects/p1/chat?conversationId=c2' }))
+    expect(session.getState().taskList).toEqual([])
+    expect(session.getState().activePlan).toBeNull()
+    await vi.waitFor(() => expect(session.getState().messages[0]?.content).toBe('second'))
+    expect(session.getState().taskList).toEqual([])
+    expect(session.getState().activePlan).toBeNull()
+  })
 })

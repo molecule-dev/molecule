@@ -883,6 +883,58 @@ export interface TaskListRow {
   priority?: 'high' | 'medium' | 'low'
 }
 
+const TASK_LIST_KEYS = ['todos', 'tasks', 'items', 'steps'] as const
+const TASK_CONTENT_KEYS = [
+  'content',
+  'text',
+  'title',
+  'task',
+  'label',
+  'description',
+  'name',
+] as const
+const TASK_COMPLETED_STATUSES = new Set([
+  'completed',
+  'complete',
+  'done',
+  'finished',
+  'checked',
+  'passed',
+  'x',
+])
+const TASK_IN_PROGRESS_STATUSES = new Set([
+  'in_progress',
+  'in-progress',
+  'in progress',
+  'inprogress',
+  'active',
+  'working',
+  'running',
+  'started',
+  'current',
+  'doing',
+])
+
+/**
+ * Coerce a model-supplied status (or boolean done/completed flag) into the
+ * canonical row status, degrading unknown values safely to `'pending'`.
+ *
+ * @param record - One raw checklist row.
+ * @returns The canonical status.
+ */
+function normalizeTaskListRowStatus(record: Record<string, unknown>): TaskListRow['status'] {
+  if (typeof record.status === 'string') {
+    const folded = record.status.trim().toLowerCase()
+    if (TASK_COMPLETED_STATUSES.has(folded)) return 'completed'
+    if (TASK_IN_PROGRESS_STATUSES.has(folded)) return 'in_progress'
+    return 'pending'
+  }
+  if (record.completed === true || record.done === true || record.checked === true) {
+    return 'completed'
+  }
+  return 'pending'
+}
+
 /**
  * Coerce raw `update_task_list` input into renderable rows. The input comes
  * straight off the model — every field is degraded to a safe default rather
@@ -892,25 +944,110 @@ export interface TaskListRow {
  * @returns The rows worth rendering; empty when the model sent nothing usable.
  */
 export function normalizeTaskListInput(input: unknown): TaskListRow[] {
-  const raw = (input ?? {}) as Inp
-  if (!Array.isArray(raw.todos)) return []
+  if (input == null || typeof input !== 'object') return []
+  let rawList: unknown[] | null = Array.isArray(input) ? input : null
+  if (!rawList) {
+    const raw = input as Record<string, unknown>
+    for (const key of TASK_LIST_KEYS) {
+      if (Array.isArray(raw[key])) {
+        rawList = raw[key] as unknown[]
+        break
+      }
+    }
+  }
+  if (!rawList) return []
   const rows: TaskListRow[] = []
-  for (const entry of raw.todos.slice(0, 50)) {
+  for (const entry of rawList.slice(0, 100)) {
     if (entry == null || typeof entry !== 'object' || Array.isArray(entry)) continue
     const record = entry as Record<string, unknown>
-    const content = coerceToText(record.content)
-    if (!content.trim()) continue
-    const status =
-      record.status === 'in_progress' || record.status === 'completed'
-        ? record.status
-        : ('pending' as const)
+    let content = ''
+    for (const key of TASK_CONTENT_KEYS) {
+      const candidate = coerceToText(record[key])
+      if (candidate.trim()) {
+        content = candidate.trim()
+        break
+      }
+    }
+    if (!content) continue
+    const status = normalizeTaskListRowStatus(record)
+    const rawPriority =
+      typeof record.priority === 'string' ? record.priority.trim().toLowerCase() : ''
     const priority =
-      record.priority === 'high' || record.priority === 'medium' || record.priority === 'low'
-        ? record.priority
+      rawPriority === 'high' || rawPriority === 'medium' || rawPriority === 'low'
+        ? (rawPriority as TaskListRow['priority'])
         : undefined
     rows.push({ content: content.slice(0, 200), status, priority })
   }
   return rows
+}
+
+/** Minimal tool-call shape scanned by {@link latestPlanFromMessages}. */
+export interface TaskListMessageLike {
+  toolCalls?: ReadonlyArray<{
+    name?: string
+    input?: unknown
+    output?: unknown
+    status?: string
+  }>
+}
+
+/**
+ * Whether a tool call returned an error (and should not overwrite a valid plan).
+ *
+ * @param call - One tool call from the transcript.
+ * @returns True when the call failed.
+ */
+function isErroredTaskListCall(call: { output?: unknown; status?: string }): boolean {
+  if (call.status === 'error') return true
+  return (
+    call.output != null &&
+    typeof call.output === 'object' &&
+    'error' in (call.output as Record<string, unknown>) &&
+    Boolean((call.output as Record<string, unknown>).error)
+  )
+}
+
+/**
+ * The latest non-errored `update_task_list` call in a transcript.
+ *
+ * @param messages - The transcript's messages (only their tool calls are read).
+ * @returns The latest task list, or an empty list when there is none.
+ */
+export function latestPlanFromMessages(
+  messages: ReadonlyArray<TaskListMessageLike>,
+): TaskListRow[] {
+  for (let m = messages.length - 1; m >= 0; m--) {
+    const calls = messages[m]?.toolCalls ?? []
+    for (let c = calls.length - 1; c >= 0; c--) {
+      const call = calls[c]
+      if (!call || call.name !== 'update_task_list') continue
+      if (isErroredTaskListCall(call)) continue
+      const rows = normalizeTaskListInput(call.input)
+      if (rows.length > 0) return rows
+    }
+  }
+  return []
+}
+
+/**
+ * Resolve the active working checklist for the IDE's Plan chip: prefer the
+ * server's authoritative `taskList` (which carries plan-approval seeds,
+ * plan-file checkbox syncs, and turn-end auto-completions), falling back to the
+ * latest non-errored `update_task_list` tool call in `messages` for older servers.
+ *
+ * @param serverTaskList - Conversation-level checklist from `useChat().taskList`.
+ * @param messages - Transcript messages.
+ * @returns The normalized checklist rows to render.
+ */
+export function resolveWorkingPlan(
+  serverTaskList: ReadonlyArray<unknown> | null | undefined,
+  messages: ReadonlyArray<TaskListMessageLike>,
+): TaskListRow[] {
+  if (Array.isArray(serverTaskList) && serverTaskList.length > 0) {
+    const normalized = normalizeTaskListInput(serverTaskList)
+    if (normalized.length > 0) return normalized
+  }
+  return latestPlanFromMessages(messages)
 }
 
 /** A parsed judge-subagent verdict. */

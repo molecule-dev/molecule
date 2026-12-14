@@ -7,10 +7,13 @@ import {
   diffLineCount,
   extractFilePath,
   fileDiffStats,
+  latestPlanFromMessages,
   moleculeDocPath,
+  normalizeTaskListInput,
   parseJudgeVerdict,
   readFileLabelEntries,
   readFilePaths,
+  resolveWorkingPlan,
   toolLabel,
   toolSummary,
 } from '../components/tool-call-utilities.js'
@@ -879,5 +882,85 @@ describe('parseJudgeVerdict', () => {
     // The body is what remains once the exact block is removed — nothing more,
     // nothing less, with the issue line gone from it.
     expect(verdict?.rest).toBe('EVIDENCE:\n1. deploy.sh line 12.')
+  })
+})
+
+describe('normalizeTaskListInput / latestPlanFromMessages / resolveWorkingPlan', () => {
+  it('accepts status synonyms, boolean completion flags, and field aliases while degrading junk to pending', () => {
+    const rows = normalizeTaskListInput({
+      tasks: [
+        { title: 'One', status: 'done', priority: 'HIGH' },
+        { text: 'Two', status: 'in-progress', priority: 'medium' },
+        { label: 'Three', completed: true },
+        { description: 'Four', status: 'active' },
+        { task: 'Five', status: 'done!!' },
+        { name: 'Six', status: 42 },
+      ],
+    })
+    expect(rows).toEqual([
+      { content: 'One', status: 'completed', priority: 'high' },
+      { content: 'Two', status: 'in_progress', priority: 'medium' },
+      { content: 'Three', status: 'completed', priority: undefined },
+      { content: 'Four', status: 'in_progress', priority: undefined },
+      { content: 'Five', status: 'pending', priority: undefined },
+      { content: 'Six', status: 'pending', priority: undefined },
+    ])
+  })
+
+  it('skips errored update_task_list calls when reading the transcript fallback', () => {
+    const rows = latestPlanFromMessages([
+      {
+        toolCalls: [
+          {
+            name: 'update_task_list',
+            status: 'done',
+            input: { todos: [{ content: 'Valid plan', status: 'completed' }] },
+          },
+          {
+            name: 'update_task_list',
+            status: 'error',
+            input: { todos: [{ content: 'Broken call', status: 'pending' }] },
+            output: { error: 'validation failed' },
+          },
+          {
+            name: 'update_task_list',
+            status: 'done',
+            input: { todos: [{ content: 'Output-error call', status: 'pending' }] },
+            output: { error: 'bad input' },
+          },
+        ],
+      },
+    ])
+    expect(rows).toEqual([{ content: 'Valid plan', status: 'completed', priority: undefined }])
+  })
+
+  it('prefers authoritative serverTaskList over stale transcript tool calls and falls back when empty', () => {
+    const staleMessages = [
+      {
+        toolCalls: [
+          {
+            name: 'update_task_list',
+            status: 'done',
+            input: {
+              todos: [
+                { content: 'Step 1', status: 'pending' },
+                { content: 'Step 2', status: 'pending' },
+              ],
+            },
+          },
+        ],
+      },
+    ]
+    const fromServer = resolveWorkingPlan(
+      [
+        { content: 'Step 1', status: 'completed' },
+        { content: 'Step 2', status: 'completed' },
+      ],
+      staleMessages,
+    )
+    expect(fromServer.map((r) => r.status)).toEqual(['completed', 'completed'])
+
+    const fallback = resolveWorkingPlan([], staleMessages)
+    expect(fallback.map((r) => r.status)).toEqual(['pending', 'pending'])
   })
 })

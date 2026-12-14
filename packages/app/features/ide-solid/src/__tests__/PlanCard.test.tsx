@@ -13,7 +13,7 @@
 import '@molecule/app-framework-conformance/ui/setup'
 import type { JSX } from 'solid-js'
 import { render } from 'solid-js/web'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ServiceCallSink } from '@molecule/app-framework-conformance/ui'
 import { createFakeThemeProvider } from '@molecule/app-framework-conformance/ui'
@@ -76,6 +76,27 @@ describe('latestPlan', () => {
 
   it('is empty when the transcript has no plan', () => {
     expect(latestPlan([{ toolCalls: [{ name: 'read_file', input: {} }] }, {}])).toEqual([])
+  })
+
+  it('skips errored update_task_list calls instead of overwriting the prior valid plan', () => {
+    const messages = [
+      { toolCalls: [{ name: 'update_task_list', status: 'done', input: { todos } }] },
+      {
+        toolCalls: [
+          {
+            name: 'update_task_list',
+            status: 'error',
+            input: { todos: [{ content: 'Errored', status: 'pending' }] },
+            output: { error: 'rejected' },
+          },
+        ],
+      },
+    ]
+    expect(latestPlan(messages).map((r) => r.content)).toEqual([
+      'Write tests',
+      'Fix the card',
+      'Ship it',
+    ])
   })
 })
 
@@ -203,6 +224,32 @@ describe('PlanCard in the work tray', () => {
   it('draws nothing for an empty plan', () => {
     inTray([])
     expect(document.body.textContent).toBe('')
+  })
+
+  it('shows a helpful tooltip even when 0 tasks are in progress and renders a disclosure chevron', () => {
+    const allPending: TaskListRow[] = [
+      { content: 'First pending step', status: 'pending' },
+      { content: 'Second step', status: 'pending' },
+    ]
+    inTray(allPending)
+    const toggle = document.querySelector('[data-mol-id="task-list-toggle"]')!
+    expect(toggle.getAttribute('title')).toBe('First pending step')
+    expect(toggle.querySelector('svg path[d="M3 4.5l3 3 3-3"]')).not.toBeNull()
+  })
+
+  it('renders an Open plan action in the expanded drawer when planPath and onOpenPlan are provided', () => {
+    const onOpenPlan = vi.fn()
+    renderInTray(() => [
+      <PlanCard todos={plan} planPath=".agents/plans/feature.md" onOpenPlan={onOpenPlan} />,
+    ])
+    clickChip('Plan 1/3')
+    const openBtn = document.querySelector<HTMLButtonElement>(
+      '[data-mol-id="task-list-open-plan"]',
+    )!
+    expect(openBtn).not.toBeNull()
+    expect(openBtn.textContent).toContain('Open plan')
+    openBtn.click()
+    expect(onOpenPlan).toHaveBeenCalledTimes(1)
   })
 })
 

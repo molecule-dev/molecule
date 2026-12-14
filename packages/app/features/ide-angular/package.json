@@ -57,7 +57,7 @@
     "@angular/common": "^22.0.0",
     "@angular/core": "^22.0.0",
     "@angular/platform-browser": "^22.0.0",
-    "@molecule/app-ai-chat": "^1.8.0",
+    "@molecule/app-ai-chat": "^1.9.0",
     "@molecule/app-ai-models": "^1.4.0",
     "@molecule/app-ai-voice": "^1.0.1",
     "@molecule/app-angular": "^3.17.0 || ^4.0.0",

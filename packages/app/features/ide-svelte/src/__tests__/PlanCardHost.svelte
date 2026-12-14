@@ -20,12 +20,16 @@
     todos,
     live = true,
     awaitingUser = false,
+    planPath,
+    onOpenPlan,
     withOther = false,
   }: {
     theme: ThemeProvider
     todos: ReadonlyArray<TaskListRow>
     live?: boolean
     awaitingUser?: boolean
+    planPath?: string | null
+    onOpenPlan?: () => void
     withOther?: boolean
   } = $props()
 
@@ -34,7 +38,7 @@
 </script>
 
 <WorkCard>
-  <PlanCard {todos} {live} {awaitingUser} />
+  <PlanCard {todos} {live} {awaitingUser} {planPath} {onOpenPlan} />
   {#if withOther}
     <DockStrip
       molId="chat-background-tasks"
