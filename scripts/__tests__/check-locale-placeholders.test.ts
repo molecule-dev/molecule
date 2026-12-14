@@ -1045,8 +1045,13 @@ describe('the gate reads exactly what the app reads', () => {
     const bond = pkg.split('/').pop() as string
     const files = SHAPE_BONDS.includes(bond)
       ? readdirSync(src).filter(
-          // `loader.ts` is the bond's lazy loader (a list of locale codes), not a translation table.
-          (f) => f.endsWith('.ts') && f !== 'index.ts' && f !== 'types.ts' && f !== 'loader.ts',
+          // `loader.ts` (lazy loader) and `loadContent.ts` (i18n runtime helper) are not translation tables.
+          (f) =>
+            f.endsWith('.ts') &&
+            f !== 'index.ts' &&
+            f !== 'types.ts' &&
+            f !== 'loader.ts' &&
+            f !== 'loadContent.ts',
         )
       : ['en.ts']
     for (const file of files) targets.push(join(src, file))
