@@ -1,5 +1,16 @@
 # @molecule/app-ide-react
 
+## 4.6.0
+
+### Minor Changes
+
+- Refine the IDE context usage hover tooltip and modal with structured cards, a remaining allowance meter, a stacked request-composition breakdown bar, and an area history chart.
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.6.0
+
 ## 4.5.0
 
 ### Minor Changes
