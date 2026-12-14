@@ -25,6 +25,7 @@ import { ButtonStub, IconStub, ModalStub, OAuthButtonsStub, OAuthDividerStub } f
 
 const refreshMock = vi.fn()
 const isAuthenticatedMock = vi.fn()
+const loginMock = vi.fn()
 const signupMock = vi.fn()
 const clearMock = vi.fn()
 
@@ -35,7 +36,7 @@ vi.mock('@molecule/app-angular', async (importOriginal) => ({
     isAuthenticated: isAuthenticatedMock,
     getUser: () => ({ email: 'new@example.com' }),
   }),
-  useLogin: () => ({ status: 'idle', error: null, login: vi.fn() }),
+  useLogin: () => ({ status: 'idle', error: null, login: loginMock }),
   useSignup: () => ({ status: 'idle', error: null, signup: signupMock }),
   useI18nError: () => () => null,
   useOAuth: () => ({ providers: [], loginViaPopup: vi.fn() }),
@@ -197,5 +198,67 @@ describe('AuthModal finishAuth', () => {
     // real port portals its root, as React's does).
     expect(tags()).toEqual(['i', 'mol-modal', 'i'])
     expect(fixture.host.querySelector('mol-auth-modal')).toBeNull()
+  })
+
+  it('forwards twoFactorToken on login submit', async () => {
+    loginMock.mockResolvedValue({ user: { id: 'u1' } })
+    refreshMock.mockResolvedValue({ user: { id: 'u1' } })
+    isAuthenticatedMock.mockReturnValue(true)
+    const fixture = await renderFixture(
+      `<mol-auth-modal
+        [open]="p['open']"
+        [onClose]="p['onClose']"
+        [initialMode]="'login'"
+        [oauthConfig]="p['oauthConfig']"
+      ></mol-auth-modal>`,
+      { open: true, onClose: vi.fn(), oauthConfig: {} },
+      [AuthModal, ModalStub, IconStub, ButtonStub, OAuthButtonsStub, OAuthDividerStub],
+    )
+    mounted.push(fixture)
+    await flush(fixture)
+    const tfInput = document.querySelector('[data-mol-id="auth-modal-2fa"]') as HTMLInputElement
+    tfInput.value = ' 123456 '
+    tfInput.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush(fixture)
+    const form = document.querySelector('form') as HTMLFormElement
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+
+    await vi.waitFor(() =>
+      expect(loginMock).toHaveBeenCalledWith({
+        email: 'new@example.com',
+        password: '',
+        twoFactorToken: '123456',
+      }),
+    )
+  })
+
+  it('keeps the modal open and shows an alert when login requires two-factor verification', async () => {
+    loginMock.mockResolvedValue({ twoFactorRequired: true })
+    const onClose = vi.fn()
+    const onAuthenticated = vi.fn()
+    const fixture = await renderFixture(
+      `<mol-auth-modal
+        [open]="p['open']"
+        [onClose]="p['onClose']"
+        [initialMode]="'login'"
+        [oauthConfig]="p['oauthConfig']"
+        [onAuthenticated]="p['onAuthenticated']"
+      ></mol-auth-modal>`,
+      { open: true, onClose, oauthConfig: {}, onAuthenticated },
+      [AuthModal, ModalStub, IconStub, ButtonStub, OAuthButtonsStub, OAuthDividerStub],
+    )
+    mounted.push(fixture)
+    await flush(fixture)
+    const form = document.querySelector('form') as HTMLFormElement
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+
+    await vi.waitFor(() => {
+      fixture.tick()
+      expect(document.querySelector('[role="alert"]')).not.toBeNull()
+    })
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('Token is required')
+    expect(refreshMock).not.toHaveBeenCalled()
+    expect(onAuthenticated).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
   })
 })

@@ -18,10 +18,11 @@ import { flush, type RenderedFixture, renderFixture } from './render.js'
 import { ButtonStub, IconStub, ModalStub, OAuthButtonsStub, OAuthDividerStub } from './stubs.js'
 
 const refreshMock = vi.fn()
+let authenticated = false
 
 vi.mock('@molecule/app-angular', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useAuth: () => ({ refresh: refreshMock }),
+  useAuth: () => ({ isAuthenticated: () => authenticated, refresh: refreshMock }),
   useAuthClient: () => ({ isAuthenticated: () => true, getUser: () => null }),
   useLogin: () => ({ status: 'idle', error: null, login: vi.fn() }),
   useSignup: () => ({ status: 'idle', error: null, signup: vi.fn() }),
@@ -107,6 +108,8 @@ async function renderWithCta(
 
 describe('AuthModalMount upgrade-CTA interception', () => {
   beforeEach(() => {
+    authenticated = false
+    window.history.replaceState({}, '', '/')
     vi.spyOn(window, 'open').mockReturnValue(null)
   })
 
@@ -176,6 +179,20 @@ describe('AuthModalMount upgrade-CTA interception', () => {
     expect(prevented()).toBe(false)
     expect(onUpgradeIntercept).not.toHaveBeenCalled()
     expect(window.open).not.toHaveBeenCalled()
+  })
+
+  it('does not intercept auth links when already on an auth route', async () => {
+    window.history.replaceState({}, '', '/login')
+    const { prevented } = await renderWithCta('/signup')
+    expect(prevented()).toBe(false)
+    expect(document.querySelector('[data-testid="auth-modal"]')).toBeNull()
+  })
+
+  it('does not intercept auth links when already authenticated', async () => {
+    authenticated = true
+    const { prevented } = await renderWithCta('/login')
+    expect(prevented()).toBe(false)
+    expect(document.querySelector('[data-testid="auth-modal"]')).toBeNull()
   })
 
   it("renders React's elements with no host or capture element of its own", async () => {

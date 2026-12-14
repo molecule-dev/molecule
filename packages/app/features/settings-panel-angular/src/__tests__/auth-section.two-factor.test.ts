@@ -10,6 +10,8 @@
 import '@angular/compiler'
 import {
   type ApplicationRef,
+  ChangeDetectionStrategy,
+  Component,
   type ComponentRef,
   createComponent,
   provideZonelessChangeDetection,
@@ -27,11 +29,17 @@ import { setClassMap } from '@molecule/app-ui'
 import { classMap } from '@molecule/app-ui-tailwind'
 
 import { AuthSection } from '../auth-section.component.js'
+import { LogOutDeleteSection } from '../log-out-delete-section.component.js'
+import { SettingsContainer } from '../settings-container.component.js'
 
-const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
+const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), delete: vi.fn() }))
+const userState = vi.hoisted(() => ({
+  current: { id: 'user-1' } as { id: string; oauthServer?: string } | null,
+}))
 vi.mock('@molecule/app-angular', async (importOriginal) => ({
   ...(await importOriginal<typeof AppAngular>()),
-  useAuth: () => ({ user: signal({ id: 'user-1' }) }),
+  useAuth: () => ({ user: signal(userState.current), logout: vi.fn() }),
+  useRouter: () => ({ navigate: vi.fn() }),
   useChangePassword: () => ({
     status: 'idle',
     error: null,
@@ -84,6 +92,7 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const destroy of destroys.splice(0)) destroy()
+  userState.current = { id: 'user-1' }
   vi.resetAllMocks()
 })
 
@@ -100,5 +109,46 @@ describe('AuthSection two-factor row', () => {
     expect(container.textContent).toContain('Change password')
     expect(container.textContent).not.toContain('Two-factor authentication')
     expect(http.get).not.toHaveBeenCalled()
+  })
+
+  it('renders nothing and makes no status request when signed out', async () => {
+    userState.current = null
+    const container = await mount()
+    expect(container.textContent).toBe('')
+    expect(http.get).not.toHaveBeenCalled()
+  })
+
+  it('hides LogOutDeleteSection when signed out', async () => {
+    userState.current = null
+    const Host = Component({
+      selector: 'mol-test-logout-host',
+      standalone: true,
+      changeDetection: ChangeDetectionStrategy.Eager,
+      imports: [SettingsContainer, LogOutDeleteSection],
+      template: `<div mol-settings-container [onClose]="onClose"><mol-log-out-delete-section></mol-log-out-delete-section></div>`,
+    })(
+      class TestLogoutHost {
+        onClose = vi.fn()
+      },
+    )
+    const appRef: ApplicationRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref: ComponentRef<unknown> = createComponent(Host as Type<unknown>, {
+      environmentInjector: appRef.injector,
+    })
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    container.appendChild(ref.location.nativeElement as HTMLElement)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    await Promise.resolve()
+    appRef.tick()
+    destroys.push(() => {
+      appRef.destroy()
+      container.remove()
+    })
+    expect(container.textContent).not.toContain('Sign out')
+    expect(container.textContent).not.toContain('Delete account')
   })
 })

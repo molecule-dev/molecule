@@ -97,6 +97,12 @@ const container: FeatureCases['families'][number] = {
       context: authed,
     },
     {
+      name: 'signed out hides LogOutDeleteSection',
+      callbacks: ['onClose'],
+      children: [{ component: 'LogOutDeleteSection' }],
+      context: { auth: { status: 'unauthenticated' } },
+    },
+    {
       name: 'log out closes the panel and returns to /login',
       callbacks: ['onClose'],
       children: [{ component: 'LogOutDeleteSection' }],
@@ -302,6 +308,13 @@ const auth: FeatureCases['families'][number] = {
       name: 'oauth-only user hides the section',
       context: {
         auth: { status: 'authenticated', user: { ...user, oauthServer: 'github' } },
+        http: twoFactorStatus(false),
+      },
+    },
+    {
+      name: 'signed out hides the section without fetching status',
+      context: {
+        auth: { status: 'unauthenticated' },
         http: twoFactorStatus(false),
       },
     },

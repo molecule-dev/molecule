@@ -15,9 +15,19 @@ import AuthModalMount from '../AuthModalMount.svelte'
 import { createRemountBag } from './remount-bag.svelte.js'
 import RemountHost from './RemountHost.svelte'
 
+let authenticated = false
+
 vi.mock('@molecule/app-svelte', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useAuth: () => ({ refresh: vi.fn() }),
+  useAuth: () => ({
+    isAuthenticated: {
+      subscribe(run: (value: boolean) => void) {
+        run(authenticated)
+        return () => undefined
+      },
+    },
+    refresh: vi.fn(),
+  }),
 }))
 
 // The AuthModal itself (forms, OAuth buttons) is out of scope here — the
@@ -60,6 +70,8 @@ function renderWithCta(
 
 describe('AuthModalMount upgrade-CTA interception', () => {
   beforeEach(() => {
+    authenticated = false
+    window.history.replaceState({}, '', '/')
     vi.spyOn(window, 'open').mockReturnValue(null)
   })
 
@@ -127,5 +139,19 @@ describe('AuthModalMount upgrade-CTA interception', () => {
     expect(prevented()).toBe(false)
     expect(onUpgradeIntercept).not.toHaveBeenCalled()
     expect(window.open).not.toHaveBeenCalled()
+  })
+
+  it('does not intercept auth links when already on an auth route', () => {
+    window.history.replaceState({}, '', '/login')
+    const { prevented } = renderWithCta('/signup')
+    expect(prevented()).toBe(false)
+    expect(document.querySelector('[data-testid="auth-modal"]')).toBeNull()
+  })
+
+  it('does not intercept auth links when already authenticated', () => {
+    authenticated = true
+    const { prevented } = renderWithCta('/login')
+    expect(prevented()).toBe(false)
+    expect(document.querySelector('[data-testid="auth-modal"]')).toBeNull()
   })
 })

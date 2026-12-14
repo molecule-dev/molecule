@@ -162,6 +162,7 @@ export const AuthModal: Component<AuthModalProps> = (props) => {
   const [password, setPassword] = createSignal('')
   const [name, setName] = createSignal('')
   const [twoFactorToken, setTwoFactorToken] = createSignal('')
+  const [twoFactorError, setTwoFactorError] = createSignal<string | null>(null)
   const [oauthError, setOauthError] = createSignal<string | null>(null)
   // Post-auth confirmation ("Signed up!" / "Logged in!") shown briefly before
   // the modal closes — without it the modal just vanished, which read as
@@ -222,15 +223,31 @@ export const AuthModal: Component<AuthModalProps> = (props) => {
 
   const handleSubmit = async (e: SubmitEvent): Promise<void> => {
     e.preventDefault()
+    setTwoFactorError(null)
     props.onBeforeAuth?.()
     try {
-      if (isSignup())
+      if (isSignup()) {
         await signup({
           email: fields().email ?? '',
           password: password(),
           name: name() || undefined,
         })
-      else await login({ email: fields().email ?? '', password: password() })
+      } else {
+        const token = twoFactorToken().trim()
+        const result = await login({
+          email: fields().email ?? '',
+          password: password(),
+          ...(token ? { twoFactorToken: token } : {}),
+        })
+        if (result?.twoFactorRequired) {
+          setTwoFactorError(
+            t('user.error.tokenRequired', undefined, {
+              defaultValue: 'Token is required.',
+            }),
+          )
+          return
+        }
+      }
       clear()
       await finishAuth()
     } catch (_error) {
@@ -370,7 +387,7 @@ export const AuthModal: Component<AuthModalProps> = (props) => {
                 <Button
                   type="submit"
                   size="lg"
-                  color="success"
+                  color={isSignup() ? 'primary' : 'success'}
                   disabled={busy() || (isSignup() && !(props.captchaSolved ?? true))}
                   data-mol-id="auth-modal-submit"
                   style={{ width: '100%', 'margin-top': '2px' }}
@@ -381,8 +398,10 @@ export const AuthModal: Component<AuthModalProps> = (props) => {
                       ? t('auth.login.signUp', undefined, { defaultValue: 'Sign up' })
                       : t('auth.login.logIn', undefined, { defaultValue: 'Log in' })}
                 </Button>
-                {(errorMessage() || oauthError()) && (
-                  <div class={cm.authFormError}>{errorMessage() || oauthError()}</div>
+                {(errorMessage() || oauthError() || twoFactorError()) && (
+                  <div role="alert" class={cm.authFormError}>
+                    {errorMessage() || oauthError() || twoFactorError()}
+                  </div>
                 )}
               </form>
               <Show when={oauth.providers.length > 0}>
@@ -402,7 +421,10 @@ export const AuthModal: Component<AuthModalProps> = (props) => {
               <button
                 type="button"
                 data-mol-id="auth-modal-switch"
-                onClick={() => setMode(isSignup() ? 'login' : 'signup')}
+                onClick={() => {
+                  setTwoFactorError(null)
+                  setMode(isSignup() ? 'login' : 'signup')
+                }}
                 class={cm.cn(cm.button({ variant: 'ghost', size: 'sm' }))}
                 style={{ 'margin-top': '12px', 'align-self': 'center' }}
               >

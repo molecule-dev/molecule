@@ -42,10 +42,9 @@
   let tfLoading = $state(false)
   let tfError = $state('')
 
-  // Read the persisted 2FA status from /users/me on mount. The status read
-  // runs even for OAuth-only users, like React's effect under the null return.
+  // Read the persisted 2FA status from /users/me on mount (authenticated non-OAuth users only).
   $effect(() => {
-    if (!twoFactor) return
+    if (!twoFactor || !userId || $user?.oauthServer) return
     let cancelled = false
     http
       .get<{ props?: { twoFactorEnabled?: boolean }; twoFactorEnabled?: boolean }>('/api/users/me')
@@ -73,6 +72,7 @@
   }
 
   const startEnable = async (): Promise<void> => {
+    if (!userId) return
     tfError = ''
     tfLoading = true
     tfModal = 'enable'
@@ -94,6 +94,7 @@
   }
 
   const submitTf = async (action: 'enable' | 'disable'): Promise<void> => {
+    if (!userId) return
     tfError = ''
     tfLoading = true
     try {
@@ -123,7 +124,7 @@
   }
 </script>
 
-{#if !$user?.oauthServer}
+{#if $user && !$user.oauthServer}
   <section>
     <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
       {t('settings.authentication', undefined, { defaultValue: 'Authentication' })}

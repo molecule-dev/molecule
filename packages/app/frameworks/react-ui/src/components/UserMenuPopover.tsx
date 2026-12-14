@@ -380,11 +380,12 @@ export function UserMenuPopoverSignOut({
   labelDefault = 'Sign out',
   dataMolId = 'user-menu-sign-out',
   className,
-}: UserMenuPopoverSignOutProps): React.JSX.Element {
+}: UserMenuPopoverSignOutProps): React.JSX.Element | null {
   const cm = getClassMap()
   const { t } = useTranslation()
   const auth = useAuth()
   const { setOpen } = usePopoverContext('UserMenuPopoverSignOut')
+  if (!auth.isAuthenticated) return null
   return (
     <Pressable
       as="button"

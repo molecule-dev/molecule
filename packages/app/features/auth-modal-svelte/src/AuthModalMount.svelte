@@ -8,6 +8,8 @@
   same input, same navigation calls.
 -->
 <script lang="ts">
+  import { get } from 'svelte/store'
+
   import { useAuth } from '@molecule/app-svelte'
 
   import AuthModal from './AuthModal.svelte'
@@ -16,6 +18,7 @@
     authModeForHref,
     DEFAULT_AUTH_PATHS,
     DEFAULT_UPGRADE_PATHS,
+    isAuthPath,
     upgradePathForHref,
   } from './cta-intercept.js'
   import type { AuthModalMountProps } from './types.js'
@@ -32,7 +35,7 @@
     upgradePaths,
   }: AuthModalMountProps = $props()
 
-  const { refresh } = useAuth()
+  const { refresh, isAuthenticated } = useAuth()
   let open = $state(false)
   let mode = $state<AuthModalMode>('signup')
 
@@ -82,8 +85,15 @@
     if (!anchor) return
     const href = anchor.getAttribute('href')
     const origin = window.location.origin
-    const authMode = authModeForHref(href, origin, authPaths ?? DEFAULT_AUTH_PATHS)
+    const resolvedAuthPaths = authPaths ?? DEFAULT_AUTH_PATHS
+    const authMode = authModeForHref(href, origin, resolvedAuthPaths)
     if (authMode) {
+      if (
+        (isAuthenticated ? get(isAuthenticated) : false) ||
+        isAuthPath(window.location.pathname, resolvedAuthPaths)
+      ) {
+        return
+      }
       e.preventDefault()
       e.stopPropagation()
       openAuth(authMode)

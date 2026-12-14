@@ -11,13 +11,19 @@ import { flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import AuthSection from '../AuthSection.svelte'
+import { SettingsPanelContext } from '../context.js'
+import LogOutDeleteSection from '../LogOutDeleteSection.svelte'
 
-const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
+const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), delete: vi.fn() }))
+const userState = vi.hoisted(() => ({
+  current: { id: 'user-1' } as { id: string; oauthServer?: string } | null,
+}))
 vi.mock('@molecule/app-svelte', async (importOriginal) => {
   const { readable } = await import('svelte/store')
   return {
     ...(await importOriginal<Record<string, unknown>>()),
-    useAuth: () => ({ user: readable({ id: 'user-1' }) }),
+    useAuth: () => ({ user: readable(userState.current), logout: vi.fn() }),
+    useRouter: () => ({ navigate: vi.fn() }),
     useChangePassword: () => ({
       status: readable('idle'),
       error: readable(null),
@@ -54,6 +60,7 @@ function mountSection(props: { twoFactor?: boolean } = {}): HTMLElement {
 
 afterEach(() => {
   for (const dispose of mounted.splice(0)) dispose()
+  userState.current = { id: 'user-1' }
   vi.resetAllMocks()
 })
 
@@ -70,5 +77,29 @@ describe('AuthSection two-factor row', () => {
     expect(container.textContent).toContain('Change password')
     expect(container.textContent).not.toContain('Two-factor authentication')
     expect(http.get).not.toHaveBeenCalled()
+  })
+
+  it('renders nothing and makes no status request when signed out', () => {
+    userState.current = null
+    const container = mountSection()
+    expect(container.textContent).toBe('')
+    expect(http.get).not.toHaveBeenCalled()
+  })
+
+  it('hides LogOutDeleteSection when signed out', () => {
+    userState.current = null
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const instance = mount(LogOutDeleteSection, {
+      target: container,
+      context: new Map([[SettingsPanelContext, { onClose: vi.fn() }]]),
+    })
+    flushSync()
+    mounted.push(() => {
+      void unmount(instance)
+      container.remove()
+    })
+    expect(container.textContent).not.toContain('Sign out')
+    expect(container.textContent).not.toContain('Delete account')
   })
 })

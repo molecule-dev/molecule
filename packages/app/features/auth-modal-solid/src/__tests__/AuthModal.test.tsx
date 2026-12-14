@@ -20,6 +20,7 @@ import { AuthModal } from '../AuthModal.jsx'
 
 const refreshMock = vi.fn()
 const isAuthenticatedMock = vi.fn()
+const loginMock = vi.fn()
 const signupMock = vi.fn()
 const clearMock = vi.fn()
 
@@ -30,7 +31,7 @@ vi.mock('@molecule/app-solid', async (importOriginal) => ({
     isAuthenticated: isAuthenticatedMock,
     getUser: () => ({ email: 'new@example.com' }),
   }),
-  useLogin: () => ({ status: () => 'idle', error: () => null, login: vi.fn() }),
+  useLogin: () => ({ status: () => 'idle', error: () => null, login: loginMock }),
   useSignup: () => ({ status: () => 'idle', error: () => null, signup: signupMock }),
   useI18nError: (error: unknown) => {
     const read = (): unknown => (typeof error === 'function' ? (error as () => unknown)() : error)
@@ -177,5 +178,58 @@ describe('AuthModal finishAuth', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(onClose).not.toHaveBeenCalled()
     expect(onAuthenticated).not.toHaveBeenCalled()
+  })
+
+  it('forwards twoFactorToken on login submit', async () => {
+    loginMock.mockResolvedValue({ user: { id: 'u1' } })
+    refreshMock.mockResolvedValue({ user: { id: 'u1' } })
+    isAuthenticatedMock.mockReturnValue(true)
+    const container = document.body.appendChild(document.createElement('div'))
+    const dispose = render(
+      () => <AuthModal open onClose={vi.fn()} initialMode="login" oauthConfig={{}} />,
+      container,
+    )
+    const tfInput = container.querySelector('[data-mol-id="auth-modal-2fa"]') as HTMLInputElement
+    tfInput.value = ' 123456 '
+    tfInput.dispatchEvent(new Event('input', { bubbles: true }))
+    const form = container.querySelector('form') as HTMLFormElement
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+
+    await vi.waitFor(() =>
+      expect(loginMock).toHaveBeenCalledWith({
+        email: 'new@example.com',
+        password: '',
+        twoFactorToken: '123456',
+      }),
+    )
+    dispose()
+  })
+
+  it('keeps the modal open and shows an alert when login requires two-factor verification', async () => {
+    loginMock.mockResolvedValue({ twoFactorRequired: true })
+    const onClose = vi.fn()
+    const onAuthenticated = vi.fn()
+    const container = document.body.appendChild(document.createElement('div'))
+    const dispose = render(
+      () => (
+        <AuthModal
+          open
+          onClose={onClose}
+          initialMode="login"
+          oauthConfig={{}}
+          onAuthenticated={onAuthenticated}
+        />
+      ),
+      container,
+    )
+    const form = container.querySelector('form') as HTMLFormElement
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+
+    await vi.waitFor(() => expect(container.querySelector('[role="alert"]')).not.toBeNull())
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Token is required')
+    expect(refreshMock).not.toHaveBeenCalled()
+    expect(onAuthenticated).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+    dispose()
   })
 })

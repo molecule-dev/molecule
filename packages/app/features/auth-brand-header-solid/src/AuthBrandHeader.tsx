@@ -10,6 +10,7 @@
  */
 
 import { type Component, Show } from 'solid-js'
+import { Dynamic } from 'solid-js/web'
 
 import { ResolveNode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
@@ -66,12 +67,13 @@ export const AuthBrandHeaderChip: Component<AuthBrandHeaderChipProps> = (props) 
 export const AuthBrandHeaderWordmark: Component<AuthBrandHeaderWordmarkProps> = (props) => {
   const cm = getClassMap()
   return (
-    <h1
+    <Dynamic
+      component={props.as ?? 'h1'}
       class={cm.cn(cm.textSize('4xl'), cm.authBrandHeaderWordmark, props.className)}
       style={props.color ? { color: props.color } : undefined}
     >
       {props.children}
-    </h1>
+    </Dynamic>
   )
 }
 
@@ -125,20 +127,22 @@ export const AuthBrandHeader: Component<AuthBrandHeaderProps> = (props) => {
                 chipShape={props.chipShape}
               />
             ) : null}
-            <AuthBrandHeaderWordmark color={props.wordmarkColor}>
+            <AuthBrandHeaderWordmark as={props.wordmarkAs} color={props.wordmarkColor}>
               {t(
                 'authBrandHeader.appName',
                 { appName: props.appName ?? '' },
                 { defaultValue: '{{appName}}' },
               )}
             </AuthBrandHeaderWordmark>
-            <AuthBrandHeaderTagline>
-              {t(
-                'authBrandHeader.tagline',
-                { tagline: props.tagline ?? '' },
-                { defaultValue: '{{tagline}}' },
-              )}
-            </AuthBrandHeaderTagline>
+            <Show when={Boolean(props.tagline?.trim())}>
+              <AuthBrandHeaderTagline>
+                {t(
+                  'authBrandHeader.tagline',
+                  { tagline: props.tagline ?? '' },
+                  { defaultValue: '{{tagline}}' },
+                )}
+              </AuthBrandHeaderTagline>
+            </Show>
           </Show>
         )}
       </ResolveNode>

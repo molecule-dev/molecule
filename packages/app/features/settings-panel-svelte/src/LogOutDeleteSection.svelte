@@ -37,10 +37,12 @@
 
   const handleDelete = async (e: { preventDefault: () => void }): Promise<void> => {
     e.preventDefault()
+    const userId = get(user)?.id
+    if (!userId) return
     loading = true
     error = ''
     try {
-      await http.delete(`/api/users/${get(user)?.id}`, { data: { password } })
+      await http.delete(`/api/users/${userId}`, { data: { password } })
       await logout()
       onClose()
       navigate('/login')
@@ -56,56 +58,58 @@
   }
 </script>
 
-<section class={cm.stack(3)}>
-  <Button color="error" fullWidth onClick={handleLogout} data-mol-id="user-menu-logout">
-    {t('settings.logOut', undefined, { defaultValue: 'Sign out' })}
-  </Button>
-  <Button
-    variant="ghost"
-    fullWidth
-    onClick={() => (showModal = true)}
-    data-mol-id="user-menu-delete-account"
-  >
-    {t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' })}
-  </Button>
-</section>
-
-<Modal
-  open={showModal}
-  onClose={() => (showModal = false)}
-  title={t('settings.deleteAccountModal.title', undefined, {
-    defaultValue: 'Delete Account',
-  })}
->
-  <p class={cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mb', 4))}>
-    {t('settings.deleteAccountModal.warning', undefined, {
-      defaultValue: 'This action cannot be undone. Please enter your password to confirm.',
-    })}
-  </p>
-  {#if error}
-    <Alert status="error" className={cm.sp('mb', 4)}>
-      {error}
-    </Alert>
-  {/if}
-  <form onsubmit={handleDelete} class={cm.stack(4)}>
-    <div>
-      <label for="delete-pw" class={cm.formLabel}>
-        {t('settings.deleteAccountModal.password', undefined, { defaultValue: 'Password' })}
-      </label>
-      <Input
-        id="delete-pw"
-        type="password"
-        value={password}
-        onChange={(e) => (password = (e.target as HTMLInputElement).value)}
-        required
-      />
-    </div>
-    <Button type="submit" color="error" fullWidth {loading}>
-      {loading
-        ? t('settings.deleteAccountModal.deleting', undefined, {
-            defaultValue: 'Deleting...',
-          })
-        : t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' })}
+{#if $user}
+  <section class={cm.stack(3)}>
+    <Button color="error" fullWidth onClick={handleLogout} data-mol-id="user-menu-logout">
+      {t('settings.logOut', undefined, { defaultValue: 'Sign out' })}
     </Button>
-  </form>
-</Modal>
+    <Button
+      variant="ghost"
+      fullWidth
+      onClick={() => (showModal = true)}
+      data-mol-id="user-menu-delete-account"
+    >
+      {t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' })}
+    </Button>
+  </section>
+
+  <Modal
+    open={showModal}
+    onClose={() => (showModal = false)}
+    title={t('settings.deleteAccountModal.title', undefined, {
+      defaultValue: 'Delete Account',
+    })}
+  >
+    <p class={cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mb', 4))}>
+      {t('settings.deleteAccountModal.warning', undefined, {
+        defaultValue: 'This action cannot be undone. Please enter your password to confirm.',
+      })}
+    </p>
+    {#if error}
+      <Alert status="error" className={cm.sp('mb', 4)}>
+        {error}
+      </Alert>
+    {/if}
+    <form onsubmit={handleDelete} class={cm.stack(4)}>
+      <div>
+        <label for="delete-pw" class={cm.formLabel}>
+          {t('settings.deleteAccountModal.password', undefined, { defaultValue: 'Password' })}
+        </label>
+        <Input
+          id="delete-pw"
+          type="password"
+          value={password}
+          onChange={(e) => (password = (e.target as HTMLInputElement).value)}
+          required
+        />
+      </div>
+      <Button type="submit" color="error" fullWidth {loading}>
+        {loading
+          ? t('settings.deleteAccountModal.deleting', undefined, {
+              defaultValue: 'Deleting...',
+            })
+          : t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' })}
+      </Button>
+    </form>
+  </Modal>
+{/if}

@@ -74,23 +74,27 @@ export function AuthBrandHeaderChip({
 }
 
 /**
- * The wordmark `<h1>`. Pass the brand name (or bespoke accented nodes)
- * as children; `className` appends to the default `4xl` extra-bold
- * treatment, `color` sets an inline color.
+ * The wordmark heading (defaults to `<h1>`). Pass the brand name (or bespoke
+ * accented nodes) as children; `as` switches the tag (e.g. `'span'` or `'p'`
+ * when the page already renders its own `<h1>`), `className` appends to the
+ * default `4xl` extra-bold treatment, and `color` sets an inline color.
  */
 export interface AuthBrandHeaderWordmarkProps {
   children: ReactNode
-  /** Inline color for the `<h1>`. */
+  /** HTML element to render for the wordmark. Defaults to `'h1'`. */
+  as?: 'h1' | 'h2' | 'p' | 'span'
+  /** Inline color for the wordmark element. */
   color?: string
-  /** Extra classes appended to the default wordmark `<h1>` chrome. */
+  /** Extra classes appended to the default wordmark chrome. */
   className?: string
 }
 
 /**
- * Renders the wordmark `<h1>` with optional inline color and extra classes.
+ * Renders the wordmark element (default `<h1>`) with optional inline color and extra classes.
  */
 export function AuthBrandHeaderWordmark({
   children,
+  as = 'h1',
   color,
   className,
 }: AuthBrandHeaderWordmarkProps): JSX.Element {
@@ -102,7 +106,7 @@ export function AuthBrandHeaderWordmark({
   // appends `className` last.
   return (
     <Text
-      as="h1"
+      as={as}
       className={cm.cn(cm.textSize('4xl'), cm.authBrandHeaderWordmark, className)}
       webStyle={color ? { color } : undefined}
     >
@@ -171,8 +175,10 @@ export interface AuthBrandHeaderProps {
   chipGradient?: string
   /** Default chip corner shape. */
   chipShape?: 'round' | 'square'
-  /** Inline color for the default wordmark `<h1>`. */
+  /** Inline color for the default wordmark element. */
   wordmarkColor?: string
+  /** HTML element for the default wordmark. Defaults to `'h1'`. */
+  wordmarkAs?: 'h1' | 'h2' | 'p' | 'span'
 }
 
 /**
@@ -187,6 +193,7 @@ export function AuthBrandHeader({
   chipGradient,
   chipShape,
   wordmarkColor,
+  wordmarkAs,
 }: AuthBrandHeaderProps): JSX.Element {
   const children = slot(childrenProp)
   const cm = getClassMap()
@@ -205,20 +212,18 @@ export function AuthBrandHeader({
           {icon ? (
             <AuthBrandHeaderChip icon={icon} chipGradient={chipGradient} chipShape={chipShape} />
           ) : null}
-          <AuthBrandHeaderWordmark color={wordmarkColor}>
+          <AuthBrandHeaderWordmark as={wordmarkAs} color={wordmarkColor}>
             {t(
               'authBrandHeader.appName',
               { appName: appName ?? '' },
               { defaultValue: '{{appName}}' },
             )}
           </AuthBrandHeaderWordmark>
-          <AuthBrandHeaderTagline>
-            {t(
-              'authBrandHeader.tagline',
-              { tagline: tagline ?? '' },
-              { defaultValue: '{{tagline}}' },
-            )}
-          </AuthBrandHeaderTagline>
+          {tagline?.trim() ? (
+            <AuthBrandHeaderTagline>
+              {t('authBrandHeader.tagline', { tagline }, { defaultValue: '{{tagline}}' })}
+            </AuthBrandHeaderTagline>
+          ) : null}
         </>
       )}
     </Box>

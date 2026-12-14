@@ -88,6 +88,12 @@ export const userMenuPopoverCases: UIComponentCases = {
       children: menu,
     },
     {
+      name: 'signed-out open panel hides the sign-out button',
+      context: { auth: { status: 'unauthenticated' } },
+      children: menu,
+      interactions: [{ type: 'click', selector: '[data-mol-id="user-menu"]' }],
+    },
+    {
       name: 'custom guest name',
       context: { auth: { status: 'unauthenticated' } },
       props: { guestName: 'Analyst' },

@@ -61,6 +61,10 @@ export const authBrandHeaderFeature: FeatureCases = {
         },
         { name: 'preset with every preset prop absent', props: {} },
         {
+          name: 'preset omits the tagline when blank and honors wordmarkAs',
+          props: { appName: 'Acme', tagline: '   ', wordmarkAs: 'span' },
+        },
+        {
           name: 'preset with a className',
           props: { appName: 'Acme', tagline: 'Ship faster', className: 'parity-token' },
         },
@@ -148,6 +152,12 @@ export const authBrandHeaderFeature: FeatureCases = {
           children: ['Reverb'],
         },
         { name: 'default treatment', children: ['Plain'] },
+        {
+          name: 'custom heading/text element via as',
+          props: { as: 'h2' },
+          children: ['Subhead'],
+          interactions: [{ type: 'props', props: { as: 'span' } }],
+        },
         {
           name: 'color and className change',
           children: ['Refract'],

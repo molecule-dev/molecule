@@ -1205,7 +1205,8 @@ export const authPageBody = 'flex flex-col flex-1 items-center justify-center px
 /**
  * The auth form wrapper.
  */
-export const authFormWrapper = 'w-max min-w-[330px] max-w-[90vw] py-[30px] mx-auto text-center'
+export const authFormWrapper =
+  'w-max min-w-[min(330px,100%)] max-w-[90vw] py-[30px] mx-auto text-center'
 /**
  * The auth field.
  */

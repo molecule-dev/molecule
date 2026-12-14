@@ -89,6 +89,15 @@ describe('AuthBrandHeader (preset mode)', () => {
     )
     expect(markup).toContain('extra-cls')
   })
+
+  it('omits the tagline element when tagline is missing or blank and honors wordmarkAs', () => {
+    const markup = html(
+      createElement(AuthBrandHeader, { appName: 'Acme', tagline: '   ', wordmarkAs: 'span' }),
+    )
+    expect(markup).toContain('<span')
+    expect(markup).not.toContain('<h1')
+    expect(markup).not.toContain('<p')
+  })
 })
 
 describe('AuthBrandHeader (children mode)', () => {
@@ -161,6 +170,12 @@ describe('AuthBrandHeaderWordmark', () => {
   it('includes the wordmark ink by default so it stays legible in both themes', () => {
     const markup = html(createElement(AuthBrandHeaderWordmark, { children: 'Reverb' }))
     expect(markup).toContain('cm-authBrandHeaderWordmark')
+  })
+
+  it('renders an alternate semantic tag when `as` is provided', () => {
+    const markup = html(createElement(AuthBrandHeaderWordmark, { as: 'h2', children: 'Reverb' }))
+    expect(markup).toContain('<h2')
+    expect(markup).not.toContain('<h1')
   })
 })
 

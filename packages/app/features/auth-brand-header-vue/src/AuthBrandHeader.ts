@@ -96,6 +96,10 @@ export const AuthBrandHeaderWordmark = defineComponent({
   name: 'AuthBrandHeaderWordmark',
   props: {
     children: null,
+    as: {
+      type: String as PropType<'h1' | 'h2' | 'p' | 'span'>,
+      default: 'h1',
+    },
     color: String,
     className: String,
   },
@@ -104,7 +108,7 @@ export const AuthBrandHeaderWordmark = defineComponent({
 
     return (): VNode =>
       h(
-        'h1',
+        props.as ?? 'h1',
         {
           class: cm.cn(cm.textSize('4xl'), cm.authBrandHeaderWordmark, props.className),
           style: props.color ? { color: props.color } : undefined,
@@ -162,6 +166,7 @@ export const AuthBrandHeader = defineComponent({
     chipGradient: String,
     chipShape: String as PropType<'round' | 'square'>,
     wordmarkColor: String,
+    wordmarkAs: String as PropType<'h1' | 'h2' | 'p' | 'span'>,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -187,7 +192,7 @@ export const AuthBrandHeader = defineComponent({
           : null,
         h(
           AuthBrandHeaderWordmark,
-          { color: props.wordmarkColor },
+          { as: props.wordmarkAs, color: props.wordmarkColor },
           {
             default: () =>
               t(
@@ -197,18 +202,20 @@ export const AuthBrandHeader = defineComponent({
               ),
           },
         ),
-        h(
-          AuthBrandHeaderTagline,
-          {},
-          {
-            default: () =>
-              t(
-                'authBrandHeader.tagline',
-                { tagline: props.tagline ?? '' },
-                { defaultValue: '{{tagline}}' },
-              ),
-          },
-        ),
+        props.tagline?.trim()
+          ? h(
+              AuthBrandHeaderTagline,
+              {},
+              {
+                default: () =>
+                  t(
+                    'authBrandHeader.tagline',
+                    { tagline: props.tagline ?? '' },
+                    { defaultValue: '{{tagline}}' },
+                  ),
+              },
+            )
+          : null,
       ])
     }
   },

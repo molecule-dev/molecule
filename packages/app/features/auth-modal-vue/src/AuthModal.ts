@@ -181,6 +181,7 @@ export const AuthModal = defineComponent({
     const password = ref('')
     const name = ref('')
     const twoFactorToken = ref('')
+    const twoFactorError = ref<string | null>(null)
     const oauthError = ref<string | null>(null)
     // Post-auth confirmation ("Signed up!" / "Logged in!") shown briefly before
     // the modal closes — without it the modal just vanished, which read as
@@ -246,15 +247,29 @@ export const AuthModal = defineComponent({
 
     const handleSubmit = async (e: Event): Promise<void> => {
       e.preventDefault()
+      twoFactorError.value = null
       props.onBeforeAuth?.()
       try {
-        if (isSignup.value)
+        if (isSignup.value) {
           await signup({
             email: fields.value.email ?? '',
             password: password.value,
             name: name.value || undefined,
           })
-        else await login({ email: fields.value.email ?? '', password: password.value })
+        } else {
+          const token = twoFactorToken.value.trim()
+          const result = await login({
+            email: fields.value.email ?? '',
+            password: password.value,
+            ...(token ? { twoFactorToken: token } : {}),
+          })
+          if (result?.twoFactorRequired) {
+            twoFactorError.value = t('user.error.tokenRequired', undefined, {
+              defaultValue: 'Token is required.',
+            })
+            return
+          }
+        }
         clear()
         await finishAuth()
       } catch (_error) {
@@ -342,6 +357,7 @@ export const AuthModal = defineComponent({
                         type: 'button',
                         'data-mol-id': 'auth-modal-switch',
                         onClick: () => {
+                          twoFactorError.value = null
                           mode.value = isSignup.value ? 'login' : 'signup'
                         },
                         class: cm.cn(cm.button({ variant: 'ghost', size: 'sm' })),
@@ -497,7 +513,7 @@ export const AuthModal = defineComponent({
           {
             type: 'submit',
             size: 'lg',
-            color: 'success',
+            color: isSignup.value ? 'primary' : 'success',
             disabled: busy.value || (isSignup.value && !props.captchaSolved),
             'data-mol-id': 'auth-modal-submit',
             style: { width: '100%', marginTop: '2px' },
@@ -512,8 +528,8 @@ export const AuthModal = defineComponent({
           },
         ),
       )
-      const shownError = errorMessage.value || oauthError.value
-      if (shownError) nodes.push(h('div', { class: cm.authFormError }, shownError))
+      const shownError = errorMessage.value || oauthError.value || twoFactorError.value
+      if (shownError) nodes.push(h('div', { role: 'alert', class: cm.authFormError }, shownError))
       return nodes
     }
 

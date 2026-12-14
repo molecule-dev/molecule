@@ -17,7 +17,7 @@ import { useSettingsPanelContext } from './context.js'
  * the `<SettingsContainer>` context to dismiss the panel after either
  * action and navigates to `/login`.
  */
-export function LogOutDeleteSection(): React.JSX.Element {
+export function LogOutDeleteSection(): React.JSX.Element | null {
   const cm = getClassMap()
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -38,10 +38,11 @@ export function LogOutDeleteSection(): React.JSX.Element {
 
   const handleDelete = async (e: KitEvent): Promise<void> => {
     e.preventDefault()
+    if (!user?.id) return
     setLoading(true)
     setError('')
     try {
-      await http.delete(`/api/users/${user?.id}`, { data: { password } })
+      await http.delete(`/api/users/${user.id}`, { data: { password } })
       await logout()
       onClose()
       navigate('/login')
@@ -56,6 +57,8 @@ export function LogOutDeleteSection(): React.JSX.Element {
       setLoading(false)
     }
   }
+
+  if (!user) return null
 
   return (
     <>

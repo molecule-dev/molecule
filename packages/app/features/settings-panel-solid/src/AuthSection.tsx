@@ -69,12 +69,12 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
   const [tfLoading, setTfLoading] = createSignal(false)
   const [tfError, setTfError] = createSignal('')
 
-  // Read the persisted 2FA status from /users/me on mount.
+  // Read the persisted 2FA status from /users/me on mount (authenticated non-OAuth users only).
   let cancelled = false
   onCleanup(() => {
     cancelled = true
   })
-  if (twoFactor()) {
+  if (twoFactor() && userId() && !user()?.oauthServer) {
     void http
       .get<{ props?: { twoFactorEnabled?: boolean }; twoFactorEnabled?: boolean }>('/api/users/me')
       .then((res) => {
@@ -98,11 +98,13 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
   }
 
   const startEnable = async (): Promise<void> => {
+    const id = userId()
+    if (!id) return
     setTfError('')
     setTfLoading(true)
     setTfModal('enable')
     try {
-      const res = await http.post<TwoFactorSetup>(`/api/users/${userId()}/verify-two-factor`, {
+      const res = await http.post<TwoFactorSetup>(`/api/users/${id}/verify-two-factor`, {
         action: 'setup',
       })
       const data = ((res as { data?: TwoFactorSetup }).data ?? res) as TwoFactorSetup
@@ -120,10 +122,12 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
   }
 
   const submitTf = async (action: 'enable' | 'disable'): Promise<void> => {
+    const id = userId()
+    if (!id) return
     setTfError('')
     setTfLoading(true)
     try {
-      await http.post(`/api/users/${userId()}/verify-two-factor`, { action, token: tfToken() })
+      await http.post(`/api/users/${id}/verify-two-factor`, { action, token: tfToken() })
       setTwoFactorEnabled(action === 'enable')
       closeTf()
     } catch (err) {
@@ -150,7 +154,7 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
   }
 
   return (
-    <Show when={!user()?.oauthServer}>
+    <Show when={Boolean(user()) && !user()?.oauthServer}>
       <section>
         <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
           {t('settings.authentication', undefined, { defaultValue: 'Authentication' })}

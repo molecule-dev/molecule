@@ -186,6 +186,23 @@ export const authModalFeature: FeatureCases = {
           ],
         },
         {
+          name: 'a login with a two-factor code forwards the token',
+          props: { open: true, oauthConfig, initialMode: 'login' },
+          callbacks: ['onClose', 'onBeforeAuth', 'onAuthenticated'],
+          fakeTimers: true,
+          interactions: [
+            {
+              type: 'input',
+              selector: '[data-mol-id="auth-modal-email"]',
+              value: 'ada@example.test',
+            },
+            { type: 'input', selector: '[data-mol-id="auth-modal-password"]', value: 'hunter2' },
+            { type: 'input', selector: '[data-mol-id="auth-modal-2fa"]', value: '123456' },
+            { type: 'submit', selector: 'form' },
+            { type: 'advance', ms: 1000 },
+          ],
+        },
+        {
           name: 'a successful signup confirms and closes',
           props: { open: true, oauthConfig },
           callbacks: ['onClose', 'onBeforeAuth', 'onAuthenticated'],

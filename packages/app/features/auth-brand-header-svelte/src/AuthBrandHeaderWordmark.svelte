@@ -9,7 +9,7 @@
 
   import type { AuthBrandHeaderWordmarkProps } from './types.js'
 
-  let { children, color, className }: AuthBrandHeaderWordmarkProps = $props()
+  let { children, as = 'h1', color, className }: AuthBrandHeaderWordmarkProps = $props()
 
   const cm = $derived(getClassMap())
   // Default to `text-on-surface` so the wordmark renders with the correct
@@ -18,6 +18,6 @@
   const wordmarkClass = $derived(cm.cn(cm.textSize('4xl'), cm.authBrandHeaderWordmark, className))
 </script>
 
-<h1 class={wordmarkClass} style:color>
+<svelte:element this={as} class={wordmarkClass} style:color>
   {@render children?.()}
-</h1>
+</svelte:element>

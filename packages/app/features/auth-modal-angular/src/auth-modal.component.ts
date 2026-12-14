@@ -90,7 +90,7 @@ const INPUT_STYLE =
     'captchaSolved',
   ],
   // prettier-ignore
-  template: `<mol-modal [open]="open" [initialFocus]="emailTarget" [title]="title()" [size]="'sm'" (close)="chromeClose($event)" data-mol-id="auth-modal"><div data-mol-id="auth-modal-body" [style]="bodyStyle">@if (succeeded()) {<div data-mol-id="auth-modal-success" [style]="successStyle"><svg mol-icon-root [name]="'check-circle'" [size]="44" [className]="cm().textSuccess" [ariaHidden]="'true'"></svg><div [style]="headlineStyle">{{ successLabel() }}</div>@if (hasWho()) {<div [class]="cm().textMuted" [style]="whoStyle">{{ loggedInAs() }}</div>}</div>} @else {<div [class]="cm().textMuted" [style]="blurbStyle">{{ isSignup() ? signupBlurb() : loginBlurb() }}</div><form [style]="formStyle" (submit)="handleSubmit($event)">@if (isSignup()) {<input #nameEl type="text" [value]="name()" [attr.value]="name()" (input)="onNameInput($event)" autocomplete="name" data-mol-id="auth-modal-name" [attr.placeholder]="namePlaceholder()" [style]="fieldStyle()" />}<input #emailEl type="email" [value]="emailValue()" [attr.value]="emailValue()" (input)="onEmailInput($event)" autocomplete="email" required data-mol-id="auth-modal-email" [attr.placeholder]="emailPlaceholder()" [style]="fieldStyle()" /><input #passwordEl type="password" [value]="password()" [attr.value]="password()" (input)="onPasswordInput($event)" [attr.autocomplete]="isSignup() ? 'new-password' : 'current-password'" required data-mol-id="auth-modal-password" [attr.placeholder]="passwordPlaceholder()" [style]="fieldStyle()" />@if (!isSignup()) {<input #twoFactorEl type="text" inputmode="numeric" [value]="twoFactorToken()" [attr.value]="twoFactorToken()" (input)="onTwoFactorInput($event)" autocomplete="one-time-code" data-mol-id="auth-modal-2fa" [attr.placeholder]="twoFactorPlaceholder()" [style]="fieldStyle()" />}<div #captchaEl data-mol-id="auth-modal-captcha" [style]="captchaStyle">@if (captchaTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl"></ng-container>}<ng-content select="[slot=captchaSlot]"></ng-content></div><button mol-button [type]="'submit'" [size]="'lg'" [color]="'success'" [disabled]="busy() || (isSignup() && !captchaSolvedRead())" data-mol-id="auth-modal-submit" [style]="submitButtonStyle">{{ submitLabel() }}</button>@if (shownError(); as error) {<div [class]="cm().authFormError">{{ error }}</div>}</form>@if (oauthProviders().length > 0) {<div [style]="oauthSectionStyle"><div mol-oauth-divider></div><div mol-oauth-buttons [providers]="oauthProviders()" [onSelect]="selectProvider"></div></div>}<button type="button" data-mol-id="auth-modal-switch" (click)="switchMode()" [class]="switchClasses()" [style]="switchStyle">{{ switchLabel() }}</button>}</div></mol-modal>`,
+  template: `<mol-modal [open]="open" [initialFocus]="emailTarget" [title]="title()" [size]="'sm'" (close)="chromeClose($event)" data-mol-id="auth-modal"><div data-mol-id="auth-modal-body" [style]="bodyStyle">@if (succeeded()) {<div data-mol-id="auth-modal-success" [style]="successStyle"><svg mol-icon-root [name]="'check-circle'" [size]="44" [className]="cm().textSuccess" [ariaHidden]="'true'"></svg><div [style]="headlineStyle">{{ successLabel() }}</div>@if (hasWho()) {<div [class]="cm().textMuted" [style]="whoStyle">{{ loggedInAs() }}</div>}</div>} @else {<div [class]="cm().textMuted" [style]="blurbStyle">{{ isSignup() ? signupBlurb() : loginBlurb() }}</div><form [style]="formStyle" (submit)="handleSubmit($event)">@if (isSignup()) {<input #nameEl type="text" [value]="name()" [attr.value]="name()" (input)="onNameInput($event)" autocomplete="name" data-mol-id="auth-modal-name" [attr.placeholder]="namePlaceholder()" [style]="fieldStyle()" />}<input #emailEl type="email" [value]="emailValue()" [attr.value]="emailValue()" (input)="onEmailInput($event)" autocomplete="email" required data-mol-id="auth-modal-email" [attr.placeholder]="emailPlaceholder()" [style]="fieldStyle()" /><input #passwordEl type="password" [value]="password()" [attr.value]="password()" (input)="onPasswordInput($event)" [attr.autocomplete]="isSignup() ? 'new-password' : 'current-password'" required data-mol-id="auth-modal-password" [attr.placeholder]="passwordPlaceholder()" [style]="fieldStyle()" />@if (!isSignup()) {<input #twoFactorEl type="text" inputmode="numeric" [value]="twoFactorToken()" [attr.value]="twoFactorToken()" (input)="onTwoFactorInput($event)" autocomplete="one-time-code" data-mol-id="auth-modal-2fa" [attr.placeholder]="twoFactorPlaceholder()" [style]="fieldStyle()" />}<div #captchaEl data-mol-id="auth-modal-captcha" [style]="captchaStyle">@if (captchaTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl"></ng-container>}<ng-content select="[slot=captchaSlot]"></ng-content></div><button mol-button [type]="'submit'" [size]="'lg'" [color]="isSignup() ? 'primary' : 'success'" [disabled]="busy() || (isSignup() && !captchaSolvedRead())" data-mol-id="auth-modal-submit" [style]="submitButtonStyle">{{ submitLabel() }}</button>@if (shownError(); as error) {<div role="alert" [class]="cm().authFormError">{{ error }}</div>}</form>@if (oauthProviders().length > 0) {<div [style]="oauthSectionStyle"><div mol-oauth-divider></div><div mol-oauth-buttons [providers]="oauthProviders()" [onSelect]="selectProvider"></div></div>}<button type="button" data-mol-id="auth-modal-switch" (click)="switchMode()" [class]="switchClasses()" [style]="switchStyle">{{ switchLabel() }}</button>}</div></mol-modal>`,
 })
 export class AuthModal implements AfterViewChecked, DoCheck {
   /** Whether the modal is open. */
@@ -146,6 +146,7 @@ export class AuthModal implements AfterViewChecked, DoCheck {
   private readonly passwordSignal = signal('')
   private readonly nameSignal = signal('')
   private readonly twoFactorSignal = signal('')
+  private readonly twoFactorError = signal<string | null>(null)
   private readonly oauthError = signal<string | null>(null)
   /** Post-auth confirmation shown briefly before the modal closes. */
   readonly succeeded = signal(false)
@@ -189,9 +190,9 @@ export class AuthModal implements AfterViewChecked, DoCheck {
     return (this.isSignup() ? this.signupHook.status : this.loginHook.status) === 'pending'
   }
 
-  /** The error line the form shows (hook error first, then the OAuth one). */
+  /** The error line the form shows (hook error first, then OAuth / 2FA challenge). */
   shownError(): string | null {
-    return this.i18nError() || this.oauthError()
+    return this.i18nError() || this.oauthError() || this.twoFactorError()
   }
 
   /**
@@ -335,6 +336,7 @@ export class AuthModal implements AfterViewChecked, DoCheck {
    */
   async handleSubmit(event: Event): Promise<void> {
     event.preventDefault()
+    this.twoFactorError.set(null)
     this.onBeforeAuth?.()
     try {
       if (this.isSignup()) {
@@ -344,7 +346,20 @@ export class AuthModal implements AfterViewChecked, DoCheck {
           name: this.name() || undefined,
         })
       } else {
-        await this.loginHook.login({ email: this.emailValue(), password: this.password() })
+        const token = this.twoFactorToken().trim()
+        const result = await this.loginHook.login({
+          email: this.emailValue(),
+          password: this.password(),
+          ...(token ? { twoFactorToken: token } : {}),
+        })
+        if (result?.twoFactorRequired) {
+          this.twoFactorError.set(
+            this.i18n.t('user.error.tokenRequired', undefined, {
+              defaultValue: 'Token is required.',
+            }),
+          )
+          return
+        }
       }
       this.formState.clear()
       await this.finishAuth()
@@ -370,6 +385,7 @@ export class AuthModal implements AfterViewChecked, DoCheck {
    * Flips the mode (React's switch button).
    */
   switchMode(): void {
+    this.twoFactorError.set(null)
     this.mode.set(this.isSignup() ? 'login' : 'signup')
   }
 

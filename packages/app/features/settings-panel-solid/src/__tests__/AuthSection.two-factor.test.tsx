@@ -12,11 +12,17 @@ import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthSection } from '../AuthSection.jsx'
+import { LogOutDeleteSection } from '../LogOutDeleteSection.jsx'
+import { SettingsContainer } from '../SettingsContainer.jsx'
 
-const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
+const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), delete: vi.fn() }))
+const userState = vi.hoisted(() => ({
+  current: { id: 'user-1' } as { id: string; oauthServer?: string } | null,
+}))
 vi.mock('@molecule/app-solid', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useAuth: () => ({ user: () => ({ id: 'user-1' }) }),
+  useAuth: () => ({ user: () => userState.current, logout: vi.fn() }),
+  useRouter: () => ({ navigate: vi.fn() }),
   useChangePassword: () => ({
     status: () => 'idle',
     error: () => null,
@@ -76,6 +82,7 @@ function mount(twoFactor?: boolean): HTMLElement {
 
 afterEach(() => {
   for (const dispose of disposers.splice(0)) dispose()
+  userState.current = { id: 'user-1' }
   vi.resetAllMocks()
 })
 
@@ -92,5 +99,32 @@ describe('AuthSection two-factor row', () => {
     expect(container.textContent).toContain('Change password')
     expect(container.textContent).not.toContain('Two-factor authentication')
     expect(http.get).not.toHaveBeenCalled()
+  })
+
+  it('renders nothing and makes no status request when signed out', () => {
+    userState.current = null
+    const container = mount()
+    expect(container.textContent).toBe('')
+    expect(http.get).not.toHaveBeenCalled()
+  })
+
+  it('hides LogOutDeleteSection when signed out', () => {
+    userState.current = null
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const dispose = render(
+      () => (
+        <SettingsContainer onClose={vi.fn()}>
+          <LogOutDeleteSection />
+        </SettingsContainer>
+      ),
+      container,
+    )
+    disposers.push(() => {
+      dispose()
+      container.remove()
+    })
+    expect(container.textContent).not.toContain('Sign out')
+    expect(container.textContent).not.toContain('Delete account')
   })
 })

@@ -68,10 +68,10 @@ export const AuthSection = defineComponent({
     const tfLoading: Ref<boolean> = ref(false)
     const tfError: Ref<string> = ref('')
 
-    // Read the persisted 2FA status from /users/me on mount.
+    // Read the persisted 2FA status from /users/me on mount (authenticated non-OAuth users only).
     let cancelled = false
     onMounted(() => {
-      if (!props.twoFactor) return
+      if (!props.twoFactor || !user.value?.id || user.value?.oauthServer) return
       http
         .get<{ props?: { twoFactorEnabled?: boolean }; twoFactorEnabled?: boolean }>(
           '/api/users/me',
@@ -102,16 +102,15 @@ export const AuthSection = defineComponent({
 
     /** Asks the server for a QR seed and opens the enable flow. */
     const startEnable = async (): Promise<void> => {
+      const userId = user.value?.id
+      if (!userId) return
       tfError.value = ''
       tfLoading.value = true
       tfModal.value = 'enable'
       try {
-        const res = await http.post<TwoFactorSetup>(
-          `/api/users/${user.value?.id}/verify-two-factor`,
-          {
-            action: 'setup',
-          },
-        )
+        const res = await http.post<TwoFactorSetup>(`/api/users/${userId}/verify-two-factor`, {
+          action: 'setup',
+        })
         const data = ((res as { data?: TwoFactorSetup }).data ?? res) as TwoFactorSetup
         tfSetup.value = data
       } catch (err) {
@@ -131,10 +130,12 @@ export const AuthSection = defineComponent({
      * @param action - `'enable'` turns two-factor on, `'disable'` off.
      */
     const submitTf = async (action: 'enable' | 'disable'): Promise<void> => {
+      const userId = user.value?.id
+      if (!userId) return
       tfError.value = ''
       tfLoading.value = true
       try {
-        await http.post(`/api/users/${user.value?.id}/verify-two-factor`, {
+        await http.post(`/api/users/${userId}/verify-two-factor`, {
           action,
           token: tfToken.value,
         })
@@ -168,8 +169,8 @@ export const AuthSection = defineComponent({
     }
 
     return (): VNodeChild => {
-      // OAuth users skip this section entirely.
-      if (user.value?.oauthServer) return null
+      // Signed-out and OAuth-only users skip this section entirely.
+      if (!user.value || user.value.oauthServer) return null
 
       const children: VNodeChild[] = [
         h('section', [

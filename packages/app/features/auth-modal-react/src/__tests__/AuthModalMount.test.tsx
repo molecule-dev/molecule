@@ -10,9 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthModalMount } from '../AuthModalMount.js'
 
+const authState = { isAuthenticated: false, refresh: vi.fn() }
+
 vi.mock('@molecule/app-react', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useAuth: () => ({ refresh: vi.fn() }),
+  useAuth: () => authState,
 }))
 
 // The AuthModal itself (forms, OAuth buttons) is out of scope here — the
@@ -48,6 +50,8 @@ function click(el: HTMLElement): boolean {
 
 describe('AuthModalMount upgrade-CTA interception', () => {
   beforeEach(() => {
+    authState.isAuthenticated = false
+    window.history.replaceState({}, '', '/')
     vi.spyOn(window, 'open').mockReturnValue(null)
   })
 
@@ -132,5 +136,19 @@ describe('AuthModalMount upgrade-CTA interception', () => {
     expect(prevented).toBe(false)
     expect(onUpgradeIntercept).not.toHaveBeenCalled()
     expect(window.open).not.toHaveBeenCalled()
+  })
+
+  it('does not intercept auth links when already on an auth route', () => {
+    window.history.replaceState({}, '', '/login')
+    const anchor = renderWithCta('/signup')
+    expect(click(anchor)).toBe(false)
+    expect(document.querySelector('[data-testid="auth-modal"]')).toBeNull()
+  })
+
+  it('does not intercept auth links when already authenticated', () => {
+    authState.isAuthenticated = true
+    const anchor = renderWithCta('/login')
+    expect(click(anchor)).toBe(false)
+    expect(document.querySelector('[data-testid="auth-modal"]')).toBeNull()
   })
 })

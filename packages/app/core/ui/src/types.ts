@@ -242,6 +242,7 @@ export interface InputElementProps extends HTMLElementProps {
   maxLength?: number
   minLength?: number
   pattern?: string
+  inputMode?: 'text' | 'decimal' | 'numeric' | 'tel' | 'search' | 'email' | 'url'
   /** Web change event. Prefer the control's value callback for shared web and native code. */
   onChange?: ChangeEventHandler
   onInput?: FormEventHandler

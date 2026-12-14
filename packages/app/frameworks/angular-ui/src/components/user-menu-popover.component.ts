@@ -599,6 +599,10 @@ export class UserMenuPopoverSignOut {
    */
   private readonly i18n = useTranslation()
 
+  constructor() {
+    useHostPresence(() => this.auth.isAuthenticated())
+  }
+
   /**
    * The current class map.
    * @returns The UIClassMap.

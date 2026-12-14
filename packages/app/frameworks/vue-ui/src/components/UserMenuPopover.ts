@@ -529,8 +529,9 @@ export const UserMenuPopoverSignOut = defineComponent({
     const auth = useAuth()
     const { setOpen } = usePopoverContext('UserMenuPopoverSignOut')
 
-    return () =>
-      h(
+    return () => {
+      if (!auth.isAuthenticated.value) return null
+      return h(
         'button',
         {
           type: 'button',
@@ -560,6 +561,7 @@ export const UserMenuPopoverSignOut = defineComponent({
         },
         t(props.labelKey, {}, { defaultValue: props.labelDefault }),
       )
+    }
   },
 })
 

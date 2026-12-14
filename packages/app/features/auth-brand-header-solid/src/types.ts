@@ -31,9 +31,11 @@ export interface AuthBrandHeaderChipProps {
 export interface AuthBrandHeaderWordmarkProps {
   /** The wordmark content — the brand name, or bespoke accented nodes. */
   children?: JSX.Element
-  /** Inline color for the `<h1>`. */
+  /** HTML element to render for the wordmark. Defaults to `'h1'`. */
+  as?: 'h1' | 'h2' | 'p' | 'span'
+  /** Inline color for the wordmark element. */
   color?: string
-  /** Extra classes appended to the default wordmark `<h1>` chrome. */
+  /** Extra classes appended to the default wordmark chrome. */
   className?: string
 }
 
@@ -73,6 +75,8 @@ export interface AuthBrandHeaderProps {
   chipGradient?: string
   /** Default chip corner shape. */
   chipShape?: 'round' | 'square'
-  /** Inline color for the default wordmark `<h1>`. */
+  /** Inline color for the default wordmark element. */
   wordmarkColor?: string
+  /** HTML element for the default wordmark. Defaults to `'h1'`. */
+  wordmarkAs?: 'h1' | 'h2' | 'p' | 'span'
 }

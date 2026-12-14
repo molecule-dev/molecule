@@ -156,9 +156,9 @@ function classTokens(markup: string): string[] {
 }
 
 const chipTemplate = `<div mol-auth-brand-header-chip [icon]="p['icon']" [chipGradient]="p['chipGradient']" [chipShape]="p['chipShape']"></div>`
-const wordmarkTemplate = `<h1 mol-auth-brand-header-wordmark [color]="p['color']" [className]="p['className']">Refract</h1>`
+const wordmarkTemplate = `<mol-auth-brand-header-wordmark [as]="p['as']" [color]="p['color']" [className]="p['className']">Refract</mol-auth-brand-header-wordmark>`
 const taglineTemplate = `<p mol-auth-brand-header-tagline [className]="p['className']">Ship faster</p>`
-const headerTemplate = `<div mol-auth-brand-header [className]="p['className']" [appName]="p['appName']" [tagline]="p['tagline']" [icon]="p['icon']" [chipGradient]="p['chipGradient']" [chipShape]="p['chipShape']" [wordmarkColor]="p['wordmarkColor']"></div>`
+const headerTemplate = `<div mol-auth-brand-header [className]="p['className']" [appName]="p['appName']" [tagline]="p['tagline']" [icon]="p['icon']" [chipGradient]="p['chipGradient']" [chipShape]="p['chipShape']" [wordmarkColor]="p['wordmarkColor']" [wordmarkAs]="p['wordmarkAs']"></div>`
 
 describe('AuthBrandHeader (preset mode)', () => {
   it('renders the appName in an <h1> and the tagline in a <p>', async () => {
@@ -203,6 +203,17 @@ describe('AuthBrandHeader (preset mode)', () => {
       className: 'extra-cls',
     })
     expect(markup).toContain('extra-cls')
+  })
+
+  it('omits the tagline element when tagline is missing or blank and honors wordmarkAs', async () => {
+    const markup = await render(headerTemplate, AuthBrandHeader as Type<unknown>, {
+      appName: 'Acme',
+      tagline: '   ',
+      wordmarkAs: 'span',
+    })
+    expect(markup).toContain('<span')
+    expect(markup).not.toContain('<h1')
+    expect(markup).not.toContain('<p')
   })
 })
 
@@ -269,6 +280,14 @@ describe('AuthBrandHeaderWordmark', () => {
   it('includes the wordmark ink by default so it stays legible in both themes', async () => {
     const markup = await render(wordmarkTemplate, AuthBrandHeaderWordmark as Type<unknown>)
     expect(markup).toContain('cm-authBrandHeaderWordmark')
+  })
+
+  it('renders an alternate semantic tag when `as` is provided', async () => {
+    const markup = await render(wordmarkTemplate, AuthBrandHeaderWordmark as Type<unknown>, {
+      as: 'h2',
+    })
+    expect(markup).toContain('<h2')
+    expect(markup).not.toContain('<h1')
   })
 })
 

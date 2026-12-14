@@ -63,6 +63,7 @@ export function AuthSection({ twoFactor = true }: AuthSectionProps = {}): JSX.El
   const [newPassword, setNewPassword] = useState('')
 
   const userId = user?.id
+  const isOauthOnly = Boolean(user?.oauthServer)
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false)
   const [tfModal, setTfModal] = useState<null | 'enable' | 'disable'>(null)
   const [tfSetup, setTfSetup] = useState<TwoFactorSetup | null>(null)
@@ -70,9 +71,9 @@ export function AuthSection({ twoFactor = true }: AuthSectionProps = {}): JSX.El
   const [tfLoading, setTfLoading] = useState(false)
   const [tfError, setTfError] = useState('')
 
-  // Read the persisted 2FA status from /users/me on mount.
+  // Read the persisted 2FA status from /users/me on mount (authenticated non-OAuth users only).
   useEffect(() => {
-    if (!twoFactor) return
+    if (!twoFactor || !userId || isOauthOnly) return
     let cancelled = false
     http
       .get<{ props?: { twoFactorEnabled?: boolean }; twoFactorEnabled?: boolean }>('/api/users/me')
@@ -90,10 +91,10 @@ export function AuthSection({ twoFactor = true }: AuthSectionProps = {}): JSX.El
     return () => {
       cancelled = true
     }
-  }, [http, twoFactor])
+  }, [http, twoFactor, userId, isOauthOnly])
 
-  // OAuth users skip this section entirely.
-  if (user?.oauthServer) return null
+  // Signed-out and OAuth-only users skip this section entirely.
+  if (!user || isOauthOnly) return null
 
   const closeTf = (): void => {
     setTfModal(null)
@@ -103,6 +104,7 @@ export function AuthSection({ twoFactor = true }: AuthSectionProps = {}): JSX.El
   }
 
   const startEnable = async (): Promise<void> => {
+    if (!userId) return
     setTfError('')
     setTfLoading(true)
     setTfModal('enable')
@@ -125,6 +127,7 @@ export function AuthSection({ twoFactor = true }: AuthSectionProps = {}): JSX.El
   }
 
   const submitTf = async (action: 'enable' | 'disable'): Promise<void> => {
+    if (!userId) return
     setTfError('')
     setTfLoading(true)
     try {

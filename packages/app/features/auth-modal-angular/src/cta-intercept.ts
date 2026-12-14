@@ -52,6 +52,33 @@ export function authModeForHref(
   return path != null ? (authPaths[path] ?? null) : null
 }
 
+/** Standalone auth routes where the in-app auth modal must not open on top of the page. */
+const STANDALONE_AUTH_PATHS: ReadonlySet<string> = new Set([
+  '/login',
+  '/signup',
+  '/forgot-password',
+  '/reset-password',
+])
+
+/**
+ * Whether `pathname` is already an auth route (either a default standalone auth
+ * route or a key in `authPaths`), so the interceptor leaves links alone instead
+ * of opening the modal on top of an auth page.
+ *
+ * @param pathname - The current `window.location.pathname`.
+ * @param authPaths - Path→mode map (defaults to {@link DEFAULT_AUTH_PATHS}).
+ * @returns `true` when already on an auth route.
+ */
+export function isAuthPath(
+  pathname: string | null | undefined,
+  authPaths: Readonly<Record<string, AuthModalMode>> = DEFAULT_AUTH_PATHS,
+): boolean {
+  if (!pathname) return false
+  const normalized =
+    pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname
+  return STANDALONE_AUTH_PATHS.has(normalized) || normalized in authPaths
+}
+
 /**
  * Whether a CTA link's href points at the upgrade/billing flow (which the
  * interceptor hands to the host's `onUpgradeIntercept`, else opens in a new tab).

@@ -34,7 +34,13 @@
    },
    "preset with every preset prop absent": {
     "snapshots": [
-     "<div class=\"c1e8176ab c42740ba6 c9566e21c cbaac6b89 cc2d72006 ccae02ff2\">\n<h1 class=\"c5e9752b6 c9a4d1a6c cd542c1f3 ce6c94376\">\n</h1>\n<p class=\"c052585d2 c445db9b9 c80b1c428\">\n</p>\n</div>\n@route /"
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cbaac6b89 cc2d72006 ccae02ff2\">\n<h1 class=\"c5e9752b6 c9a4d1a6c cd542c1f3 ce6c94376\">\n</h1>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "preset omits the tagline when blank and honors wordmarkAs": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cbaac6b89 cc2d72006 ccae02ff2\">\n<span class=\"c5e9752b6 c9a4d1a6c cd542c1f3 ce6c94376\">\nAcme\n</span>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -219,6 +225,13 @@
    "default treatment": {
     "snapshots": [
      "<h1 class=\"c5e9752b6 c9a4d1a6c cd542c1f3 ce6c94376\">\nPlain\n</h1>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom heading/text element via as": {
+    "snapshots": [
+     "<h2 class=\"c5e9752b6 c9a4d1a6c cd542c1f3 ce6c94376\">\nSubhead\n</h2>\n@route /",
+     "<span class=\"c5e9752b6 c9a4d1a6c cd542c1f3 ce6c94376\">\nSubhead\n</span>\n@route /"
     ],
     "calls": []
    },

@@ -371,42 +371,44 @@ export const UserMenuPopoverSignOut: Component<UserMenuPopoverSignOutProps> = (p
   const [local] = splitProps(props, ['labelKey', 'labelDefault', 'dataMolId', 'className'])
   const cm = getClassMap()
   const { t } = useTranslation()
-  const { logout } = useAuth()
+  const { isAuthenticated, logout } = useAuth()
   const context = usePopoverContext('UserMenuPopoverSignOut')
 
   return (
-    <button
-      type="button"
-      data-mol-id={local.dataMolId ?? 'user-menu-sign-out'}
-      onClick={async () => {
-        context.setOpen(false)
-        try {
-          await logout()
-        } catch (_error) {
-          // A logout failure should not crash the panel — the user is already
-          // treated as signed-out from the UI perspective; the provider may
-          // clean up asynchronously or retry on the next request.
-        }
-      }}
-      class={cm.cn(
-        cm.sp('px', 3),
-        cm.sp('py', 2),
-        cm.textSize('sm'),
-        cm.fontWeight('semibold'),
-        cm.displayBlock,
-        cm.w('full'),
-        cm.textError,
-        cm.userMenuPopoverSignOut,
-        local.className,
-      )}
-    >
-      {t(
-        local.labelKey ?? 'userMenu.signOut',
-        {},
-        {
-          defaultValue: local.labelDefault ?? 'Sign out',
-        },
-      )}
-    </button>
+    <Show when={isAuthenticated()}>
+      <button
+        type="button"
+        data-mol-id={local.dataMolId ?? 'user-menu-sign-out'}
+        onClick={async () => {
+          context.setOpen(false)
+          try {
+            await logout()
+          } catch (_error) {
+            // A logout failure should not crash the panel — the user is already
+            // treated as signed-out from the UI perspective; the provider may
+            // clean up asynchronously or retry on the next request.
+          }
+        }}
+        class={cm.cn(
+          cm.sp('px', 3),
+          cm.sp('py', 2),
+          cm.textSize('sm'),
+          cm.fontWeight('semibold'),
+          cm.displayBlock,
+          cm.w('full'),
+          cm.textError,
+          cm.userMenuPopoverSignOut,
+          local.className,
+        )}
+      >
+        {t(
+          local.labelKey ?? 'userMenu.signOut',
+          {},
+          {
+            defaultValue: local.labelDefault ?? 'Sign out',
+          },
+        )}
+      </button>
+    </Show>
   )
 }

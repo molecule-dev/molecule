@@ -58,10 +58,12 @@ export const LogOutDeleteSection = defineComponent({
      */
     const handleDelete = async (event: Event): Promise<void> => {
       event.preventDefault()
+      const userId = user.value?.id
+      if (!userId) return
       loading.value = true
       error.value = ''
       try {
-        await http.delete(`/api/users/${user.value?.id}`, { data: { password: password.value } })
+        await http.delete(`/api/users/${userId}`, { data: { password: password.value } })
         await logout()
         onClose()
         router.navigate('/login')
@@ -76,81 +78,84 @@ export const LogOutDeleteSection = defineComponent({
       }
     }
 
-    return (): VNodeChild => [
-      h('section', { class: cm.stack(3) }, [
+    return (): VNodeChild => {
+      if (!user.value) return null
+      return [
+        h('section', { class: cm.stack(3) }, [
+          h(
+            Button,
+            {
+              color: 'error',
+              fullWidth: true,
+              onClick: () => void handleLogout(),
+              'data-mol-id': 'user-menu-logout',
+            },
+            () => [t('settings.logOut', undefined, { defaultValue: 'Sign out' })],
+          ),
+          h(
+            Button,
+            {
+              variant: 'ghost',
+              fullWidth: true,
+              onClick: () => (showModal.value = true),
+              'data-mol-id': 'user-menu-delete-account',
+            },
+            () => [t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' })],
+          ),
+        ]),
         h(
-          Button,
+          Modal,
           {
-            color: 'error',
-            fullWidth: true,
-            onClick: () => void handleLogout(),
-            'data-mol-id': 'user-menu-logout',
+            open: showModal.value,
+            onClose: () => (showModal.value = false),
+            title: t('settings.deleteAccountModal.title', undefined, {
+              defaultValue: 'Delete Account',
+            }),
           },
-          () => [t('settings.logOut', undefined, { defaultValue: 'Sign out' })],
-        ),
-        h(
-          Button,
           {
-            variant: 'ghost',
-            fullWidth: true,
-            onClick: () => (showModal.value = true),
-            'data-mol-id': 'user-menu-delete-account',
-          },
-          () => [t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' })],
-        ),
-      ]),
-      h(
-        Modal,
-        {
-          open: showModal.value,
-          onClose: () => (showModal.value = false),
-          title: t('settings.deleteAccountModal.title', undefined, {
-            defaultValue: 'Delete Account',
-          }),
-        },
-        {
-          default: () => [
-            h('p', { class: cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mb', 4)) }, [
-              t('settings.deleteAccountModal.warning', undefined, {
-                defaultValue:
-                  'This action cannot be undone. Please enter your password to confirm.',
-              }),
-            ]),
-            error.value
-              ? h(Alert, { status: 'error', className: cm.sp('mb', 4) }, () => [error.value])
-              : null,
-            h('form', { onSubmit: handleDelete, class: cm.stack(4) }, [
-              h('div', [
-                h(
-                  'label',
-                  { for: 'delete-pw', class: cm.formLabel },
-                  t('settings.deleteAccountModal.password', undefined, {
-                    defaultValue: 'Password',
-                  }),
-                ),
-                h(Input, {
-                  id: 'delete-pw',
-                  type: 'password',
-                  value: password.value,
-                  onChange: (e: Event) => (password.value = (e.target as HTMLInputElement).value),
-                  required: true,
+            default: () => [
+              h('p', { class: cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mb', 4)) }, [
+                t('settings.deleteAccountModal.warning', undefined, {
+                  defaultValue:
+                    'This action cannot be undone. Please enter your password to confirm.',
                 }),
               ]),
-              h(
-                Button,
-                { type: 'submit', color: 'error', fullWidth: true, loading: loading.value },
-                () => [
-                  loading.value
-                    ? t('settings.deleteAccountModal.deleting', undefined, {
-                        defaultValue: 'Deleting...',
-                      })
-                    : t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' }),
-                ],
-              ),
-            ]),
-          ],
-        },
-      ),
-    ]
+              error.value
+                ? h(Alert, { status: 'error', className: cm.sp('mb', 4) }, () => [error.value])
+                : null,
+              h('form', { onSubmit: handleDelete, class: cm.stack(4) }, [
+                h('div', [
+                  h(
+                    'label',
+                    { for: 'delete-pw', class: cm.formLabel },
+                    t('settings.deleteAccountModal.password', undefined, {
+                      defaultValue: 'Password',
+                    }),
+                  ),
+                  h(Input, {
+                    id: 'delete-pw',
+                    type: 'password',
+                    value: password.value,
+                    onChange: (e: Event) => (password.value = (e.target as HTMLInputElement).value),
+                    required: true,
+                  }),
+                ]),
+                h(
+                  Button,
+                  { type: 'submit', color: 'error', fullWidth: true, loading: loading.value },
+                  () => [
+                    loading.value
+                      ? t('settings.deleteAccountModal.deleting', undefined, {
+                          defaultValue: 'Deleting...',
+                        })
+                      : t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' }),
+                  ],
+                ),
+              ]),
+            ],
+          },
+        ),
+      ]
+    }
   },
 })

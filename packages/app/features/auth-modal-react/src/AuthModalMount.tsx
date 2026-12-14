@@ -28,6 +28,7 @@ import {
   authModeForHref,
   DEFAULT_AUTH_PATHS,
   DEFAULT_UPGRADE_PATHS,
+  isAuthPath,
   upgradePathForHref,
 } from './cta-intercept.js'
 
@@ -89,7 +90,7 @@ export function AuthModalMount({
   authPaths = DEFAULT_AUTH_PATHS,
   upgradePaths = DEFAULT_UPGRADE_PATHS,
 }: AuthModalMountProps): JSX.Element {
-  const { refresh } = useAuth()
+  const { refresh, isAuthenticated } = useAuth()
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<AuthModalMode>('signup')
   const openAuth = useCallback((next: AuthModalMode) => {
@@ -137,6 +138,7 @@ export function AuthModalMount({
       const origin = window.location.origin
       const authMode = authModeForHref(href, origin, authPaths)
       if (authMode) {
+        if (isAuthenticated || isAuthPath(window.location.pathname, authPaths)) return
         e.preventDefault()
         e.stopPropagation()
         openAuth(authMode)
@@ -156,7 +158,7 @@ export function AuthModalMount({
     }
     document.addEventListener('click', onClick, true)
     return () => document.removeEventListener('click', onClick, true)
-  }, [openAuth, authPaths, upgradePaths, onUpgradeIntercept])
+  }, [openAuth, isAuthenticated, authPaths, upgradePaths, onUpgradeIntercept])
 
   // Mounted only while open so the auth hooks don't run on every app render.
   return open ? (

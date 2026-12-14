@@ -41,7 +41,8 @@ import { useSettingsPanelContext } from './context.js'
   standalone: true,
   hostDirectives: [MolPlacement],
   imports: [Alert, Button, Input, Modal],
-  template: `<section [class]="cm.stack(3)">
+  template: `@if (hasUser()) {
+    <section [class]="cm.stack(3)">
       <button
         mol-button
         [color]="'error'"
@@ -102,7 +103,8 @@ import { useSettingsPanelContext } from './context.js'
           }
         </button>
       </form>
-    </mol-modal>`,
+    </mol-modal>
+  }`,
 })
 export class LogOutDeleteSection {
   /** Reactive translation, read in the injection context. */
@@ -144,6 +146,11 @@ export class LogOutDeleteSection {
     })
   }
 
+  /** Whether a signed-in user exists (signed-out users render nothing). */
+  protected hasUser(): boolean {
+    return Boolean(this.auth.user())
+  }
+
   /** Closes the settings panel (the container context's callback). */
   private closePanel(): void {
     this.panel.onClose()
@@ -164,10 +171,12 @@ export class LogOutDeleteSection {
    */
   protected async deleteAccount(event: Event): Promise<void> {
     event.preventDefault()
+    const userId = this.auth.user()?.id
+    if (!userId) return
     this.loading.set(true)
     this.deleteError.set('')
     try {
-      await this.http.delete(`/api/users/${this.auth.user()?.id}`, {
+      await this.http.delete(`/api/users/${userId}`, {
         data: { password: this.password() },
       })
       await this.auth.logout()

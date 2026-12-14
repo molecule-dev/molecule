@@ -74,6 +74,7 @@
   let password = $state('')
   let name = $state('')
   let twoFactorToken = $state('')
+  let twoFactorError = $state<string | null>(null)
   let oauthError = $state<string | null>(null)
   // Post-auth confirmation ("Signed up!" / "Logged in!") shown briefly before
   // the modal closes — without it the modal just vanished, which read as
@@ -233,10 +234,25 @@
    */
   async function handleSubmit(event: SubmitEvent): Promise<void> {
     event.preventDefault()
+    twoFactorError = null
     onBeforeAuth?.()
     try {
-      if (isSignup) await signup({ email: $fields.email ?? '', password, name: name || undefined })
-      else await login({ email: $fields.email ?? '', password })
+      if (isSignup) {
+        await signup({ email: $fields.email ?? '', password, name: name || undefined })
+      } else {
+        const token = twoFactorToken.trim()
+        const result = await login({
+          email: $fields.email ?? '',
+          password,
+          ...(token ? { twoFactorToken: token } : {}),
+        })
+        if (result?.twoFactorRequired) {
+          twoFactorError = t('user.error.tokenRequired', undefined, {
+            defaultValue: 'Token is required.',
+          })
+          return
+        }
+      }
       clear()
       await finishAuth()
     } catch (_error) {
@@ -335,15 +351,17 @@
         <Button
           type="submit"
           size="lg"
-          color="success"
+          color={isSignup ? 'primary' : 'success'}
           disabled={busy || (isSignup && !captchaSolved)}
           data-mol-id="auth-modal-submit"
           style={{ width: '100%', marginTop: '2px' }}
         >
           {busy ? workingLabel : isSignup ? signUpLabel : logInLabel}
         </Button>
-        {#if errorMessage || oauthError}
-          <div class={cm.authFormError}>{errorMessage || oauthError}</div>
+        {#if errorMessage || oauthError || twoFactorError}
+          <div role="alert" class={cm.authFormError}>
+            {errorMessage || oauthError || twoFactorError}
+          </div>
         {/if}
       </form>
       {#if oauth.providers.length > 0}
@@ -363,7 +381,10 @@
       <button
         type="button"
         data-mol-id="auth-modal-switch"
-        onclick={() => (mode = isSignup ? 'login' : 'signup')}
+        onclick={() => {
+          twoFactorError = null
+          mode = isSignup ? 'login' : 'signup'
+        }}
         class={cm.cn(cm.button({ variant: 'ghost', size: 'sm' }))}
         style="margin-top: 12px; align-self: center"
       >

@@ -45,10 +45,12 @@ export function LogOutDeleteSection(): JSX.Element {
 
   const handleDelete = async (e: Event): Promise<void> => {
     e.preventDefault()
+    const userId = user()?.id
+    if (!userId) return
     setLoading(true)
     setError('')
     try {
-      await http.delete(`/api/users/${user()?.id}`, { data: { password: password() } })
+      await http.delete(`/api/users/${userId}`, { data: { password: password() } })
       await logout()
       onClose()
       navigate('/login')
@@ -65,7 +67,7 @@ export function LogOutDeleteSection(): JSX.Element {
   }
 
   return (
-    <>
+    <Show when={Boolean(user())}>
       <section class={cm.stack(3)}>
         <Button
           color="error"
@@ -124,6 +126,6 @@ export function LogOutDeleteSection(): JSX.Element {
           </Button>
         </form>
       </Modal>
-    </>
+    </Show>
   )
 }

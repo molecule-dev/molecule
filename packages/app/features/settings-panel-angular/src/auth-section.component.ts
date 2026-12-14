@@ -71,7 +71,7 @@ export interface TwoFactorSetup {
   hostDirectives: [MolPlacement],
   imports: [Alert, Button, Flex, Input, Modal],
   // prettier-ignore
-  template: `@if (!isOauthOnly()) {<section>
+  template: `@if (showSection()) {<section>
       <h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
         {{ t('settings.authentication', undefined, { defaultValue: 'Authentication' }) }}
       </h3>
@@ -306,11 +306,12 @@ export class AuthSection implements OnInit {
   protected readonly cm: UIClassMap = getClassMap()
 
   /**
-   * Whether the signed-in user is OAuth-only (the section renders nothing).
-   * @returns True when the user's `oauthServer` is truthy.
+   * Whether the section should render (authenticated, non-OAuth user).
+   * @returns True when a signed-in password user is present.
    */
-  protected isOauthOnly(): boolean {
-    return !!this.auth.user()?.oauthServer
+  protected showSection(): boolean {
+    const u = this.auth.user()
+    return Boolean(u) && !u?.oauthServer
   }
 
   /**
@@ -348,7 +349,8 @@ export class AuthSection implements OnInit {
    * cancelled one. Without the two-factor row there is nothing to read.
    */
   ngOnInit(): void {
-    if (!this.showTwoFactor()) return
+    const user = this.auth.user()
+    if (!this.showTwoFactor() || !user?.id || user.oauthServer) return
     const read = this.twoFactorRead
     void this.http
       .get<{ props?: { twoFactorEnabled?: boolean }; twoFactorEnabled?: boolean }>('/api/users/me')
@@ -389,10 +391,11 @@ export class AuthSection implements OnInit {
    * setup and opens the enable modal.
    */
   protected async startEnable(): Promise<void> {
+    const userId = this.auth.user()?.id
+    if (!userId) return
     this.tfError.set('')
     this.tfLoading.set(true)
     this.tfModal.set('enable')
-    const userId = this.auth.user()?.id
     try {
       const res = await this.http.post<TwoFactorSetup>(`/api/users/${userId}/verify-two-factor`, {
         action: 'setup',
@@ -416,9 +419,10 @@ export class AuthSection implements OnInit {
    * @param action - Whether the code enables or disables two-factor.
    */
   private async submitTf(action: 'enable' | 'disable'): Promise<void> {
+    const userId = this.auth.user()?.id
+    if (!userId) return
     this.tfError.set('')
     this.tfLoading.set(true)
-    const userId = this.auth.user()?.id
     try {
       await this.http.post(`/api/users/${userId}/verify-two-factor`, {
         action,

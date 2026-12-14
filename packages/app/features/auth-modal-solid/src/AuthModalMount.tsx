@@ -30,6 +30,7 @@ import {
   authModeForHref,
   DEFAULT_AUTH_PATHS,
   DEFAULT_UPGRADE_PATHS,
+  isAuthPath,
   upgradePathForHref,
 } from './cta-intercept.js'
 
@@ -81,7 +82,7 @@ export interface AuthModalMountProps {
  * @returns The (lazily-mounted) auth modal element.
  */
 export const AuthModalMount: Component<AuthModalMountProps> = (props) => {
-  const { refresh } = useAuth()
+  const { refresh, isAuthenticated } = useAuth()
   const [open, setOpen] = createSignal(false)
   const [mode, setMode] = createSignal<AuthModalMode>('signup')
   const openAuth = (next: AuthModalMode): void => {
@@ -115,8 +116,10 @@ export const AuthModalMount: Component<AuthModalMountProps> = (props) => {
     if (!anchor) return
     const href = anchor.getAttribute('href')
     const origin = window.location.origin
-    const authMode = authModeForHref(href, origin, props.authPaths ?? DEFAULT_AUTH_PATHS)
+    const resolvedAuthPaths = props.authPaths ?? DEFAULT_AUTH_PATHS
+    const authMode = authModeForHref(href, origin, resolvedAuthPaths)
     if (authMode) {
+      if (isAuthenticated?.() || isAuthPath(window.location.pathname, resolvedAuthPaths)) return
       e.preventDefault()
       e.stopPropagation()
       openAuth(authMode)

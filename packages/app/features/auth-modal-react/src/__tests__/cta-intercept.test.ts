@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { authModeForHref, upgradePathForHref } from '../cta-intercept.js'
+import { authModeForHref, isAuthPath, upgradePathForHref } from '../cta-intercept.js'
 
 const ORIGIN = 'https://app.example'
 
@@ -51,5 +51,28 @@ describe('upgradePathForHref', () => {
   it('honors a custom upgrade-path list', () => {
     expect(upgradePathForHref('/plans', ORIGIN, ['/plans'])).toBe('/plans')
     expect(upgradePathForHref('/pricing', ORIGIN, ['/plans'])).toBeNull()
+  })
+})
+
+describe('isAuthPath', () => {
+  it('matches default standalone auth routes with or without trailing slash', () => {
+    expect(isAuthPath('/login')).toBe(true)
+    expect(isAuthPath('/login/')).toBe(true)
+    expect(isAuthPath('/signup')).toBe(true)
+    expect(isAuthPath('/forgot-password')).toBe(true)
+    expect(isAuthPath('/reset-password')).toBe(true)
+  })
+
+  it('ignores non-auth routes and empty inputs', () => {
+    expect(isAuthPath('/')).toBe(false)
+    expect(isAuthPath('/dashboard')).toBe(false)
+    expect(isAuthPath(null)).toBe(false)
+    expect(isAuthPath(undefined)).toBe(false)
+    expect(isAuthPath('')).toBe(false)
+  })
+
+  it('includes custom authPaths keys', () => {
+    expect(isAuthPath('/enter', { '/enter': 'login' })).toBe(true)
+    expect(isAuthPath('/dashboard', { '/enter': 'login' })).toBe(false)
   })
 })

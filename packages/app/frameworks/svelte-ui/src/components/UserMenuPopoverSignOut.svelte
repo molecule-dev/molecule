@@ -5,7 +5,7 @@
 <script lang="ts">
   import { getContext } from 'svelte'
 
-  import { useAuthClient, useTranslation } from '@molecule/app-svelte'
+  import { useAuth, useAuthClient, useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
 
   import type { UserMenuPopoverSignOutProps } from '../types.js'
@@ -23,6 +23,7 @@
 
   const { t } = useTranslation()
   const cm = $derived(getClassMap())
+  const { isAuthenticated } = useAuth()
   const client = useAuthClient()
   const ctx = getContext<UserMenuPopoverContextValue>(USER_MENU_POPOVER_CONTEXT)
   if (!ctx) {
@@ -30,29 +31,31 @@
   }
 </script>
 
-<button
-  type="button"
-  data-mol-id={dataMolId}
-  onclick={async () => {
-    ctx.setOpen(false)
-    try {
-      await client.logout?.()
-    } catch (_error) {
-      // A logout failure should not crash the panel — the user is already
-      // treated as signed-out from the UI perspective.
-    }
-  }}
-  class={cm.cn(
-    cm.sp('px', 3),
-    cm.sp('py', 2),
-    cm.textSize('sm'),
-    cm.fontWeight('semibold'),
-    cm.displayBlock,
-    cm.w('full'),
-    cm.textError,
-    cm.userMenuPopoverSignOut,
-    className,
-  )}
->
-  {t(labelKey, {}, { defaultValue: labelDefault })}
-</button>
+{#if $isAuthenticated}
+  <button
+    type="button"
+    data-mol-id={dataMolId}
+    onclick={async () => {
+      ctx.setOpen(false)
+      try {
+        await client.logout?.()
+      } catch (_error) {
+        // A logout failure should not crash the panel — the user is already
+        // treated as signed-out from the UI perspective.
+      }
+    }}
+    class={cm.cn(
+      cm.sp('px', 3),
+      cm.sp('py', 2),
+      cm.textSize('sm'),
+      cm.fontWeight('semibold'),
+      cm.displayBlock,
+      cm.w('full'),
+      cm.textError,
+      cm.userMenuPopoverSignOut,
+      className,
+    )}
+  >
+    {t(labelKey, {}, { defaultValue: labelDefault })}
+  </button>
+{/if}

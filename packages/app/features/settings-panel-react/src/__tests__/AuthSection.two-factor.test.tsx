@@ -5,11 +5,18 @@ import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthSection } from '../AuthSection.js'
+import { LogOutDeleteSection } from '../LogOutDeleteSection.js'
+import { SettingsContainer } from '../SettingsContainer.js'
 
-const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
+const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), delete: vi.fn() }))
+const authState = vi.hoisted(() => ({
+  user: { id: 'user-1' } as { id: string; oauthServer?: string } | null,
+  logout: vi.fn(),
+}))
 vi.mock('@molecule/app-react', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useAuth: () => ({ user: { id: 'user-1' } }),
+  useAuth: () => authState,
+  useNavigate: () => vi.fn(),
   useChangePassword: () => ({
     status: 'idle',
     error: null,
@@ -45,6 +52,7 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
 
 afterEach(() => {
   cleanup()
+  authState.user = { id: 'user-1' }
   vi.resetAllMocks()
 })
 
@@ -65,5 +73,23 @@ describe('AuthSection two-factor row', () => {
     expect(screen.queryByText('Two-factor authentication')).toBeNull()
     expect(screen.queryByText('Enable')).toBeNull()
     expect(http.get).not.toHaveBeenCalled()
+  })
+
+  it('renders nothing and makes no status request when signed out', () => {
+    authState.user = null
+    const { container } = render(<AuthSection />)
+    expect(container.innerHTML).toBe('')
+    expect(http.get).not.toHaveBeenCalled()
+  })
+
+  it('hides LogOutDeleteSection when signed out', () => {
+    authState.user = null
+    render(
+      <SettingsContainer onClose={vi.fn()}>
+        <LogOutDeleteSection />
+      </SettingsContainer>,
+    )
+    expect(screen.queryByText('Sign out')).toBeNull()
+    expect(screen.queryByText('Delete account')).toBeNull()
   })
 })

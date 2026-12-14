@@ -20,6 +20,7 @@ import {
   authModeForHref,
   DEFAULT_AUTH_PATHS,
   DEFAULT_UPGRADE_PATHS,
+  isAuthPath,
   upgradePathForHref,
 } from './cta-intercept.js'
 
@@ -139,8 +140,15 @@ export class AuthModalMount implements OnInit, OnDestroy {
     if (!anchor) return
     const href = anchor.getAttribute('href')
     const origin = window.location.origin
-    const authMode = authModeForHref(href, origin, this.authPaths ?? DEFAULT_AUTH_PATHS)
+    const resolvedAuthPaths = this.authPaths ?? DEFAULT_AUTH_PATHS
+    const authMode = authModeForHref(href, origin, resolvedAuthPaths)
     if (authMode) {
+      if (
+        this.auth.isAuthenticated?.() ||
+        isAuthPath(window.location.pathname, resolvedAuthPaths)
+      ) {
+        return
+      }
       e.preventDefault()
       e.stopPropagation()
       this.openAuth(authMode)

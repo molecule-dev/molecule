@@ -25,6 +25,7 @@
     chipGradient,
     chipShape,
     wordmarkColor,
+    wordmarkAs,
   }: AuthBrandHeaderProps = $props()
 
   const cm = $derived(getClassMap())
@@ -53,8 +54,12 @@
       {#if icon}
         <AuthBrandHeaderChip {icon} {chipGradient} {chipShape} />
       {/if}
-      <AuthBrandHeaderWordmark color={wordmarkColor}>{appNameText}</AuthBrandHeaderWordmark>
-      <AuthBrandHeaderTagline>{taglineText}</AuthBrandHeaderTagline>
+      <AuthBrandHeaderWordmark as={wordmarkAs} color={wordmarkColor}
+        >{appNameText}</AuthBrandHeaderWordmark
+      >
+      {#if tagline?.trim()}
+        <AuthBrandHeaderTagline>{taglineText}</AuthBrandHeaderTagline>
+      {/if}
     {/snippet}
   </ContentOrElse>
 </div>

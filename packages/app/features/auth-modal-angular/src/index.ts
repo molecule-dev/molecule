@@ -52,5 +52,11 @@
 
 export * from './auth-modal.component.js'
 export * from './auth-modal-mount.component.js'
-export * from './cta-intercept.js'
+export {
+  type AuthModalMode,
+  authModeForHref,
+  DEFAULT_AUTH_PATHS,
+  DEFAULT_UPGRADE_PATHS,
+  upgradePathForHref,
+} from './cta-intercept.js'
 export * from './types.js'

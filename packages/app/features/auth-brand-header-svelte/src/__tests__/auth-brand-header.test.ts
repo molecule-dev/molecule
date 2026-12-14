@@ -121,6 +121,17 @@ describe('AuthBrandHeader (preset mode)', () => {
     const markup = render(AuthBrandHeader, { appName: 'A', tagline: 'T', className: 'extra-cls' })
     expect(markup).toContain('extra-cls')
   })
+
+  it('omits the tagline element when tagline is missing or blank and honors wordmarkAs', () => {
+    const markup = render(AuthBrandHeader, {
+      appName: 'Acme',
+      tagline: '   ',
+      wordmarkAs: 'span',
+    })
+    expect(markup).toContain('<span')
+    expect(markup).not.toContain('<h1')
+    expect(markup).not.toContain('<p')
+  })
 })
 
 describe('AuthBrandHeader (children mode)', () => {
@@ -185,6 +196,12 @@ describe('AuthBrandHeaderWordmark', () => {
   it('includes the wordmark ink by default so it stays legible in both themes', () => {
     const markup = render(AuthBrandHeaderWordmark, { children: raw('Reverb') })
     expect(markup).toContain('cm-authBrandHeaderWordmark')
+  })
+
+  it('renders an alternate semantic tag when `as` is provided', () => {
+    const markup = render(AuthBrandHeaderWordmark, { as: 'h2', children: raw('Reverb') })
+    expect(markup).toContain('<h2')
+    expect(markup).not.toContain('<h1')
   })
 })
 
