@@ -13,6 +13,7 @@ import pg from 'pg'
 import { getLogger } from '@molecule/api-bond'
 import type { RealtimeBus, RealtimeBusMessage } from '@molecule/api-realtime'
 
+import { deriveRealtimeSsl } from './ssl.js'
 import type {
   PostgresListenClient,
   PostgresNotification,
@@ -96,6 +97,7 @@ export const createProvider = (config: PostgresRealtimeBusConfig = {}): Realtime
   let connectPromise: Promise<void> | null = null
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null
   let reconnectAttempt = 0
+  let hasListenedOnce = false
   let closed = false
 
   const resolveClientConfig = (): pg.ClientConfig => {
@@ -104,6 +106,13 @@ export const createProvider = (config: PostgresRealtimeBusConfig = {}): Realtime
       base.connectionString = config.connectionString
     } else if (base.connectionString === undefined && !base.host && process.env.DATABASE_URL) {
       base.connectionString = process.env.DATABASE_URL
+    }
+    if (
+      base.ssl === undefined &&
+      typeof base.connectionString === 'string' &&
+      base.connectionString
+    ) {
+      base.ssl = deriveRealtimeSsl(base.connectionString)
     }
     return base
   }
@@ -194,6 +203,16 @@ export const createProvider = (config: PostgresRealtimeBusConfig = {}): Realtime
       const handleDrop = (reason: string, error?: Error): void => {
         if (listenClient !== client) return
         listenClient = null
+        try {
+          client.removeAllListeners?.('notification')
+          client.removeAllListeners?.('error')
+          client.removeAllListeners?.('end')
+        } catch (_removeError) {
+          // Best-effort listener cleanup on dropped clients.
+        }
+        void Promise.resolve(client.end()).catch((_endError) => {
+          // Ignore teardown errors on an already-dropped LISTEN socket.
+        })
         if (!closed && handlers.size > 0) {
           logger.warn(`[api-realtime-bus-postgresql] LISTEN connection ${reason}; reconnecting`, {
             channel,
@@ -220,7 +239,27 @@ export const createProvider = (config: PostgresRealtimeBusConfig = {}): Realtime
         }
         listenClient = client
         reconnectAttempt = 0
+        const reconnected = hasListenedOnce
+        hasListenedOnce = true
+        if (config.onListening) {
+          try {
+            await config.onListening({ channel, reconnected })
+          } catch (hookError) {
+            logger.warn('[api-realtime-bus-postgresql] onListening callback threw', {
+              channel,
+              reconnected,
+              error: hookError,
+            })
+          }
+        }
       } catch (error) {
+        try {
+          client.removeAllListeners?.('notification')
+          client.removeAllListeners?.('error')
+          client.removeAllListeners?.('end')
+        } catch (_removeError) {
+          // Best-effort listener cleanup on failed initial connect.
+        }
         try {
           await client.end()
         } catch (_endError) {
@@ -258,8 +297,15 @@ export const createProvider = (config: PostgresRealtimeBusConfig = {}): Realtime
       try {
         await ensureListening()
       } catch (error) {
-        handlers.delete(handler)
-        throw error
+        if (!config.retryInitialConnect) {
+          handlers.delete(handler)
+          throw error
+        }
+        logger.warn(
+          '[api-realtime-bus-postgresql] initial LISTEN connect failed; retrying with backoff',
+          { channel, error },
+        )
+        scheduleReconnect()
       }
       let unsubscribed = false
       return () => {

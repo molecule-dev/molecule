@@ -10,6 +10,7 @@ import {
   POSTGRES_NOTIFY_MAX_BYTES,
   validateChannelName,
 } from '../provider.js'
+import { deriveRealtimeSsl } from '../ssl.js'
 import type { PostgresListenClient, PostgresQueryRunner } from '../types.js'
 
 class FakeListenClient extends EventEmitter implements PostgresListenClient {
@@ -155,5 +156,90 @@ describe('@molecule/api-realtime-bus-postgresql', () => {
     await bus.close()
     await expect(bus.publish({ type: 'disconnect', clientId: 'c1' })).rejects.toThrow(/closed/)
     await expect(bus.subscribe(() => {})).rejects.toThrow(/closed/)
+  })
+
+  it('invokes onListening on initial connect and reconnect, and closes errored LISTEN clients', async () => {
+    vi.useFakeTimers()
+    const clients: FakeListenClient[] = []
+    const listenEvents: Array<{ channel: string; reconnected: boolean }> = []
+    const bus = createProvider({
+      channel: 'rt_hooks',
+      reconnectDelayMs: 50,
+      maxReconnectDelayMs: 200,
+      onListening: (info) => {
+        listenEvents.push(info)
+      },
+      clientFactory: () => {
+        const c = new FakeListenClient()
+        clients.push(c)
+        return c
+      },
+    })
+
+    await bus.subscribe(() => {})
+    expect(listenEvents).toEqual([{ channel: 'rt_hooks', reconnected: false }])
+
+    // Emit an error on the active LISTEN client: must end() the errored client and reconnect.
+    clients[0].emit('error', new Error('connection reset'))
+    expect(clients[0].ended).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(60)
+    expect(clients).toHaveLength(2)
+    expect(listenEvents).toEqual([
+      { channel: 'rt_hooks', reconnected: false },
+      { channel: 'rt_hooks', reconnected: true },
+    ])
+
+    await bus.close()
+  })
+
+  it('keeps subscriber registered and retries when retryInitialConnect is enabled', async () => {
+    vi.useFakeTimers()
+    const clients: FakeListenClient[] = []
+    let attempt = 0
+    const bus = createProvider({
+      channel: 'rt_retry_init',
+      reconnectDelayMs: 50,
+      maxReconnectDelayMs: 200,
+      retryInitialConnect: true,
+      clientFactory: () => {
+        const c = new FakeListenClient()
+        if (attempt === 0) c.failConnect = true
+        attempt += 1
+        clients.push(c)
+        return c
+      },
+    })
+
+    const received: RealtimeBusMessage[] = []
+    await bus.subscribe((m) => received.push(m))
+    expect(clients).toHaveLength(1)
+    expect(clients[0].ended).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(60)
+    expect(clients).toHaveLength(2)
+    expect(clients[1].connected).toBe(true)
+
+    const msg: RealtimeBusMessage = {
+      type: 'disconnectUser',
+      userId: 'u-1',
+      excludeDeviceId: 'dev-keep',
+      reason: 'password_changed',
+    }
+    clients[1].emit('notification', { channel: 'rt_retry_init', payload: JSON.stringify(msg) })
+    expect(received).toEqual([msg])
+
+    await bus.close()
+  })
+
+  it('derives verify-by-default TLS settings from PostgreSQL connection URLs', () => {
+    expect(deriveRealtimeSsl('postgres://localhost:5432/app')).toBe(false)
+    expect(deriveRealtimeSsl('postgres://127.0.0.1:5432/app')).toBe(false)
+    expect(deriveRealtimeSsl('postgres:///app')).toBe(false)
+    expect(deriveRealtimeSsl('postgres://db.example.com:5432/app?sslmode=disable')).toBe(false)
+    expect(deriveRealtimeSsl('postgres://db.example.com:5432/app')).toBe(true)
+    expect(deriveRealtimeSsl('postgres://db.example.com:5432/app?sslmode=no-verify')).toEqual({
+      rejectUnauthorized: false,
+    })
   })
 })

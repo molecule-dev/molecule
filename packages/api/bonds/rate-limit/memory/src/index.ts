@@ -1,19 +1,21 @@
 /**
  * In-memory rate-limit provider for molecule.dev.
  *
- * Provides a fixed-window rate limiter backed by an in-memory `Map`.
- * Ideal for development, testing, and single-instance deployments.
- * Each process tracks up to 10,000 active keys. At capacity, requests from
- * new keys are denied until a bucket expires or is released. Checking a key
- * without consuming tokens does not allocate a bucket.
+ * Provides a fixed-window rate limiter backed by per-scope isolated in-memory
+ * `Map` stores so flooding one or more unauthenticated scopes cannot starve
+ * unrelated routes. Normalizes IPv6 `/64` prefixes and IPv4-mapped addresses in
+ * IP-keyed buckets by default. Use `createProvider()` to customize per-scope
+ * caps or create independent instances.
  *
  * @example
  * ```typescript
  * import { setProvider } from '@molecule/api-rate-limit'
- * import { provider } from '@molecule/api-rate-limit-memory'
+ * import { createProvider, provider } from '@molecule/api-rate-limit-memory'
  *
  * setProvider(provider)
  * provider.configure({ windowMs: 60_000, max: 100 })
+ * // Or with custom per-scope ceilings:
+ * setProvider(createProvider({ maxBucketsPerScope: 5_000, maxScopes: 128 }))
  * ```
  *
  * @module

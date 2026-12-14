@@ -23,7 +23,12 @@
  * - **Dedicated `LISTEN` connection.** Subscriptions use a dedicated
  *   `pg.Client` (never borrowed from a transaction pooler like PgBouncer in
  *   transaction mode) and automatically reconnect and re-`LISTEN` with
- *   exponential backoff on disconnects.
+ *   exponential backoff on disconnects. Pass `onListening` to observe initial
+ *   connects and reconnects, and `retryInitialConnect: true` to survive a
+ *   transient DB outage during server boot.
+ * - **Verify-by-default TLS.** When `ssl` is omitted, remote URLs verify
+ *   certificates against the system CA store (or `PGSSLROOTCERT`) and local /
+ *   `sslmode=disable` URLs disable TLS, matching `@molecule/api-database-postgresql`.
  * - **Caller-owned pools stay open.** Passing `{ pool }` reuses your existing
  *   pool for `pg_notify($1, $2)` calls and leaves its lifecycle untouched on
  *   `close()`.
@@ -33,4 +38,5 @@
 
 export * from './browser-guard.js'
 export * from './provider.js'
+export * from './ssl.js'
 export * from './types.js'

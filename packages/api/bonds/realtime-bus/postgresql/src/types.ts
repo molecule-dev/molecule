@@ -99,4 +99,21 @@ export interface PostgresRealtimeBusConfig {
    * @defaultValue `8000`
    */
   maxPayloadBytes?: number
+
+  /**
+   * Optional callback invoked each time the dedicated `LISTEN` connection
+   * succeeds (both on the initial subscription with `reconnected: false` and
+   * after every reconnect with `reconnected: true`), so callers can drain or
+   * catch up on events emitted while disconnected.
+   */
+  onListening?: (info: { channel: string; reconnected: boolean }) => void | Promise<void>
+
+  /**
+   * When `true`, an initial `subscribe()` connection failure does not reject or
+   * drop the handler: the bus keeps the subscription registered, logs a warning,
+   * and enters the exponential reconnect backoff loop automatically.
+   *
+   * @defaultValue `false`
+   */
+  retryInitialConnect?: boolean
 }

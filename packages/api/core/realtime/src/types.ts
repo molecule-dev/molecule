@@ -224,6 +224,12 @@ export interface RealtimeBusMessage {
   /** Target user ID (for `disconnectUser`). */
   userId?: string
 
+  /** Optional client ID to keep connected during `disconnectUser` (e.g. current session). */
+  excludeClientId?: string
+
+  /** Optional device ID to keep connected during `disconnectUser` (e.g. password change). */
+  excludeDeviceId?: string
+
   /** Event name (for `broadcast` or `sendTo`). */
   event?: string
 

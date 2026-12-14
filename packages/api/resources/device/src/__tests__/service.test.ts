@@ -50,7 +50,7 @@ vi.mock('@molecule/api-bond', async (importOriginal) => ({
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { deviceService } from '../service.js'
+import { configureDeviceService, createDeviceService, deviceService } from '../service.js'
 
 beforeEach(() => {
   // clearAllMocks (not reset) — preserves the getLogger/getAnalytics
@@ -146,6 +146,73 @@ describe('createSession', () => {
     expect(first).not.toBe(second)
     expect(mockFindOne).not.toHaveBeenCalled()
     expect(mockCreate).toHaveBeenCalledTimes(2)
+  })
+
+  it('enforces maxDevicesPerUser by evicting oldest devices, firing revocation listeners and onDevicesEvicted', async () => {
+    mockFindMany.mockResolvedValue([{ id: 'oldest-1' }, { id: 'oldest-2' }, { id: 'newer-3' }])
+    mockDeleteById.mockResolvedValue({ affected: 1 })
+    mockCreate.mockResolvedValue({ data: {} })
+
+    const evictedHook = vi.fn()
+    const revokedEvents: Array<string | null> = []
+    const svc = createDeviceService({
+      maxDevicesPerUser: 2,
+      maxDeviceNameLength: 20,
+      onDevicesEvicted: evictedHook,
+    })
+    const off = svc.onRevoked!((id) => revokedEvents.push(id))
+
+    try {
+      const id = await svc.createSession!('user-1', 'A'.repeat(40))
+      expect(id).toMatch(/^[a-f0-9-]{36}$/)
+      expect(mockDeleteById).toHaveBeenCalledTimes(2)
+      expect(mockDeleteById).toHaveBeenNthCalledWith(1, 'devices', 'oldest-1')
+      expect(mockDeleteById).toHaveBeenNthCalledWith(2, 'devices', 'oldest-2')
+      expect(revokedEvents).toEqual(['oldest-1', 'oldest-2'])
+      expect(evictedHook).toHaveBeenCalledWith('user-1', ['oldest-1', 'oldest-2'])
+      expect(mockCreate).toHaveBeenCalledWith(
+        'devices',
+        expect.objectContaining({
+          name: 'A'.repeat(20),
+        }),
+      )
+    } finally {
+      off()
+    }
+  })
+
+  it('propagates beforeCreateSession errors without creating a device row', async () => {
+    const err = new Error('credentials changed concurrently')
+    const svc = createDeviceService({
+      beforeCreateSession: () => {
+        throw err
+      },
+    })
+    await expect(svc.createSession!('user-1', 'Chrome')).rejects.toThrow(err)
+    expect(mockCreate).not.toHaveBeenCalled()
+  })
+
+  it('logs and still creates the new session if onDevicesEvicted rejects', async () => {
+    mockFindMany.mockResolvedValue([{ id: 'oldest-1' }])
+    mockDeleteById.mockResolvedValue({ affected: 1 })
+    mockCreate.mockResolvedValue({ data: {} })
+    const svc = createDeviceService({
+      maxDevicesPerUser: 1,
+      onDevicesEvicted: async () => {
+        throw new Error('realtime bus unavailable')
+      },
+    })
+
+    const id = await svc.createSession!('user-1', 'Firefox')
+    expect(id).toMatch(/^[a-f0-9-]{36}$/)
+    expect(mockCreate).toHaveBeenCalledTimes(1)
+    expect(mockLoggerError).toHaveBeenCalled()
+  })
+
+  it('rejects invalid maxDevicesPerUser or maxDeviceNameLength', () => {
+    expect(() => createDeviceService({ maxDevicesPerUser: 0 })).toThrow(RangeError)
+    expect(() => createDeviceService({ maxDeviceNameLength: -1 })).toThrow(RangeError)
+    expect(() => configureDeviceService({ maxDevicesPerUser: 1.5 })).toThrow(RangeError)
   })
 })
 

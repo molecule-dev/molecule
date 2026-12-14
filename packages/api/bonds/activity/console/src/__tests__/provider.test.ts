@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ActivityEvent } from '@molecule/api-activity'
 
 const info = vi.fn()
+const warn = vi.fn()
 
 vi.mock('@molecule/api-logger', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -14,7 +15,7 @@ vi.mock('@molecule/api-logger', async (importOriginal) => ({
     trace: vi.fn(),
     debug: vi.fn(),
     info: (...args: unknown[]) => info(...args),
-    warn: vi.fn(),
+    warn: (...args: unknown[]) => warn(...args),
     error: vi.fn(),
   },
 }))
@@ -107,10 +108,10 @@ describe('console activity sink', () => {
     })
   })
 
-  it('appends JSONL events to filePath in non-production with 0600 permissions and refuses in production', async () => {
+  it('appends JSONL events to filePath in non-production with 0600 permissions, auto-creating missing parent directories, and refuses in production', async () => {
     const prevEnv = process.env.NODE_ENV
     const dir = mkdtempSync(join(tmpdir(), 'activity-console-test-'))
-    const logFile = join(dir, 'activity.jsonl')
+    const logFile = join(dir, 'nested', 'logs', 'activity.jsonl')
     try {
       process.env.NODE_ENV = 'development'
       const sink = createConsoleSink({ filePath: logFile })
@@ -120,6 +121,14 @@ describe('console activity sink', () => {
       expect(lines).toHaveLength(1)
       expect(JSON.parse(lines[0])).toEqual(sampleEvent)
       expect(statSync(logFile).mode & 0o777).toBe(0o600)
+
+      // Passing a directory path as filePath fails cleanly and emits a logger warning.
+      const badSink = createConsoleSink({ filePath: dir })
+      await expect(badSink.record(sampleEvent)).resolves.toBeUndefined()
+      expect(warn).toHaveBeenCalledWith(
+        '[activity] failed to write activity capture file',
+        expect.objectContaining({ filePath: dir }),
+      )
 
       process.env.NODE_ENV = 'production'
       expect(() => createConsoleSink({ filePath: logFile })).toThrow(/production/i)

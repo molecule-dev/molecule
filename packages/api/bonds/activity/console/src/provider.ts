@@ -9,7 +9,8 @@
  * @module
  */
 
-import { appendFile } from 'node:fs/promises'
+import { appendFile, mkdir } from 'node:fs/promises'
+import { dirname } from 'node:path'
 
 import type { ActivityEvent, ActivitySink } from '@molecule/api-activity'
 import { logger } from '@molecule/api-logger'
@@ -77,9 +78,17 @@ export function createConsoleSink(options?: ConsoleSinkOptions): ActivitySink {
 
       if (filePath) {
         try {
+          await mkdir(dirname(filePath), { recursive: true })
           await appendFile(filePath, `${JSON.stringify(event)}\n`, { mode: 0o600 })
-        } catch (_fileError) {
-          // Activity recording is best-effort; never throw if local disk capture fails.
+        } catch (fileError) {
+          try {
+            logger.warn('[activity] failed to write activity capture file', {
+              filePath,
+              error: fileError instanceof Error ? fileError.message : String(fileError),
+            })
+          } catch (_logError) {
+            // Activity recording is best-effort; never throw if local disk capture fails.
+          }
         }
       }
     },

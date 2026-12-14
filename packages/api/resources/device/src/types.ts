@@ -25,6 +25,41 @@ export type {
 export type Resource<T = unknown> = resourceTypes.Resource<T>
 
 /**
+ * Configuration options for {@link createDeviceService} / {@link configureDeviceService}.
+ */
+export interface DeviceServiceOptions {
+  /**
+   * Maximum number of concurrent device rows retained per user. When set to a
+   * positive integer, creating a new device row evicts the user's oldest device
+   * rows (ordered by `updatedAt ASC, createdAt ASC, id ASC`) so total rows
+   * stay at or below this cap, firing revocation notifications for each
+   * evicted device id.
+   */
+  maxDevicesPerUser?: number
+
+  /**
+   * Maximum character length for stored `deviceName` labels (truncated safely
+   * before insert).
+   *
+   * @defaultValue `255`
+   */
+  maxDeviceNameLength?: number
+
+  /**
+   * Optional hook invoked right before a new session device row is inserted by
+   * `createSession` (or a new row by `createOrUpdate`). Throw to abort device
+   * creation (for example, if credentials changed concurrently).
+   */
+  beforeCreateSession?: (userId: string, deviceName: string) => void | Promise<void>
+
+  /**
+   * Optional callback invoked after oldest device rows are evicted to enforce
+   * `maxDevicesPerUser` (e.g. to broadcast `device.revoked` realtime events).
+   */
+  onDevicesEvicted?: (userId: string, deviceIds: string[]) => void | Promise<void>
+}
+
+/**
  * DeviceService interface for the bond system.
  *
  * Provides device CRUD operations that other resources

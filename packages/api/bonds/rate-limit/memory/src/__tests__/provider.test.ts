@@ -326,5 +326,79 @@ describe('@molecule/api-rate-limit-memory', () => {
       expect((await isolated.consume('webhook:mailgun:1.2.3.4')).allowed).toBe(true)
       expect((await isolated.consume('resource:mail:user-123')).allowed).toBe(true)
     })
+
+    it('never allows flooding multiple distinct scopes (>10k total buckets) to starve another scope', async () => {
+      const { createProvider } = await import('../provider.js')
+      const isolated = createProvider({ windowMs: 60_000, max: 5, maxBucketsPerScope: 50 })
+
+      // Flood 6 distinct scopes (300 keys, well past any single scope cap).
+      for (const scope of [
+        'login:acct',
+        'login:ip',
+        'signup:ip',
+        'auth:auth',
+        '2fa:ip',
+        'reset:ip',
+      ]) {
+        for (let i = 0; i < 50; i++) {
+          expect((await isolated.consume(`${scope}:attacker-${i}`)).allowed).toBe(true)
+        }
+        expect((await isolated.consume(`${scope}:overflow`)).allowed).toBe(false)
+      }
+
+      // Unrelated scopes still have their full independent capacity!
+      expect((await isolated.consume('webhook:mailgun:198.51.100.7')).allowed).toBe(true)
+      expect((await isolated.consume('resource:mail:write:actor:user-1')).allowed).toBe(true)
+    })
+
+    it('normalizes IPv6 /64 prefixes and IPv4-mapped IPv6 addresses in IP-keyed buckets', async () => {
+      const { createProvider, normalizeRateLimitIp } = await import('../provider.js')
+      expect(normalizeRateLimitIp('2001:db8:1:2::1')).toBe('2001:db8:1:2::/64')
+      expect(normalizeRateLimitIp('[2001:db8:1:2:ffff::99]')).toBe('2001:db8:1:2::/64')
+      expect(normalizeRateLimitIp('::ffff:203.0.113.5')).toBe('203.0.113.5')
+
+      const isolated = createProvider({ windowMs: 60_000, max: 2 })
+      // Rotating interface IDs inside the same /64 share one bucket.
+      expect((await isolated.consume('login:ip:2001:db8:1:2::1')).remaining).toBe(1)
+      expect((await isolated.consume('login:ip:2001:db8:1:2::2')).remaining).toBe(0)
+      expect((await isolated.consume('login:ip:2001:db8:1:2::dead:beef')).allowed).toBe(false)
+
+      // Different /64 gets its own bucket.
+      expect((await isolated.consume('login:ip:2001:db8:1:3::1')).allowed).toBe(true)
+
+      // IPv4-mapped IPv6 shares the IPv4 bucket.
+      expect((await isolated.consume('webhook:mailgun:203.0.113.5')).remaining).toBe(1)
+      expect((await isolated.consume('webhook:mailgun:::ffff:203.0.113.5')).remaining).toBe(0)
+      expect((await isolated.consume('webhook:mailgun:203.0.113.5')).allowed).toBe(false)
+
+      // Opting out preserves distinct IPv6 buckets.
+      const exact = createProvider({ windowMs: 60_000, max: 1, normalizeIpv6Prefix: false })
+      expect((await exact.consume('login:ip:2001:db8:1:2::1')).allowed).toBe(true)
+      expect((await exact.consume('login:ip:2001:db8:1:2::2')).allowed).toBe(true)
+    })
+
+    it('reclaims expired scopes once their windows lapse so new scopes are not stuck in overflow', async () => {
+      const { createProvider } = await import('../provider.js')
+      const isolated = createProvider({
+        windowMs: 1_000,
+        max: 5,
+        maxBucketsPerScope: 2,
+        maxScopes: 2,
+      })
+
+      // Saturate maxScopes with 2 temporary scopes, then fill overflow as well.
+      expect((await isolated.consume('temp1:ip:1.1.1.1')).allowed).toBe(true)
+      expect((await isolated.consume('temp2:ip:2.2.2.2')).allowed).toBe(true)
+      expect((await isolated.consume('temp3:ip:3.3.3.3')).allowed).toBe(true)
+      expect((await isolated.consume('temp4:ip:4.4.4.4')).allowed).toBe(true)
+      expect((await isolated.consume('temp5:ip:5.5.5.5')).allowed).toBe(false)
+
+      // Advance past the window so all flooded scopes expire; new scopes get dedicated slots again.
+      vi.advanceTimersByTime(1_500)
+      expect((await isolated.consume('billing:actor:user-1')).allowed).toBe(true)
+      expect((await isolated.consume('billing:actor:user-2')).allowed).toBe(true)
+      expect((await isolated.consume('mail:actor:user-1')).allowed).toBe(true)
+      expect((await isolated.consume('mail:actor:user-2')).allowed).toBe(true)
+    })
   })
 })
