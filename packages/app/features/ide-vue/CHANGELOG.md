@@ -1,5 +1,16 @@
 # @molecule/app-ide-vue
 
+## 1.2.0
+
+### Minor Changes
+
+- Sync server-side working checklists and active plan paths across chat history, live SSE/remote events, and all five IDE framework ports, and add expandable chip chevrons and Open plan actions to PlanCard.
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.5.0
+
 ## 1.1.7
 
 ### Patch Changes

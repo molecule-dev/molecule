@@ -1,5 +1,11 @@
 # @molecule/app-ai-chat
 
+## 1.9.0
+
+### Minor Changes
+
+- Sync server-side working checklists and active plan paths across chat history, live SSE/remote events, and all five IDE framework ports, and add expandable chip chevrons and Open plan actions to PlanCard.
+
 ## 1.8.1
 
 ### Patch Changes
