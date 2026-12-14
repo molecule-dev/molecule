@@ -644,6 +644,27 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   until calls stop answering"); their rates and regions stay so historical
  *   usage prices. M3.1-Flash, the successor both point at, answered 200 live
  *   and is unchanged.)
+ *   (re-verified 2026-12-15 across platform.minimax.io — pricing/overview,
+ *   models-intro, the text-generation guide, text-models-matrix, the
+ *   text-chat-openai / text-chat-anthropic / responses-create references,
+ *   text-prompt-caching, rate-limits and faq/models — for the owner's ✅ on
+ *   MiniMax-M4-Highspeed. Every documented fact was verified ($1.60/$6.20/
+ *   cache-read $0.10; billing is new input + cache hit + output only, so no
+ *   cache-write line item; 1M ctx; output default 128K / max 256K; text+image
+ *   +video in; ALWAYS thinks, reasoning_effort low|medium|high|xhigh|max, API
+ *   default max; no knowledge cutoff published, and M4's weights are still not
+ *   on Hugging Face), but the endpoint does not serve the model. On our key,
+ *   every spelling tried (`minimax-m4-highspeed`, `MiniMax-M4-Highspeed`,
+ *   `MiniMax-M4-highspeed`) → 400 'invalid params, unknown model
+ *   "MiniMax-M4-Highspeed" (2013)' on /v1/chat/completions, and the native
+ *   spelling → the same 400 on /v1/responses and /anthropic/v1/messages, while
+ *   MiniMax-M4 answered 200 beside each call (M3 too on chat/completions; it
+ *   is outside the M Plan, which points to our key being a pay-as-you-go one,
+ *   so the model's "pay-as-you-go only" is not the blocker) and GET /v1/models
+ *   omits it. DECLINED — see the DO NOT ADD block above the MiniMax entries.
+ *   M4, M3.1-Flash and M3 are unchanged on the price page (M3 sits under
+ *   "Legacy Models" at $0.30/$1.20/$0.06), and web search is still $0.01 /
+ *   request.)
  * - Alibaba: https://www.alibabacloud.com/help/en/model-studio/deep-thinking
  *   (qwen3.8-max GA'd 2026-08-03 on the pay-as-you-go international API and is
  *   IN the catalog — verified 2026-08-04: flat $2/$6 per MTok on
@@ -3452,6 +3473,28 @@ export const MODELS: readonly ModelDefinition[] = [
   // non-thinking like the DeepSeek executors; with thinking on, reasoning
   // must be carried through tool loops. m2.7 thinking CANNOT be disabled
   // upstream.
+  //
+  // DO NOT ADD MiniMax-M4-Highspeed (catalog id minimax-m4-highspeed) UNTIL THE
+  // ENDPOINT SERVES IT. It is deliberately absent, not overlooked. MiniMax
+  // documents it as "High-speed version of MiniMax-M4 with the same
+  // performance and ~2–3x output speed. Pay-as-you-go only", but live it
+  // rejects every request for the model — a tool-carrying turn included
+  // (probed on our own key, every Synthase shape through the minimax bond at
+  // 2026-12-15 00:19 +02:00, then as raw calls at 00:33 and 00:37):
+  //   POST https://api.minimax.io/v1/chat/completions
+  //   {"model":"minimax-m4-highspeed","messages":[…],"tools":[…]} → 400
+  //   "invalid params, unknown model 'MiniMax-M4-Highspeed' (2013)"
+  // The same 400 for the native spelling `MiniMax-M4-Highspeed`, and on
+  // /v1/responses and /anthropic/v1/messages too, while MiniMax-M4 answered
+  // 200 beside every call on the same key and GET /v1/models lists no
+  // M4-Highspeed. An entry would fail every Synthase turn on it (the
+  // glm-5.3-flash lesson), so it is withheld. It becomes addable the day the
+  // endpoint answers 200: the bond already routes the id (modelLine reads the
+  // `minimax-m4` prefix as the `effort` line, which MiniMax's model matrix says
+  // this model shares), the facts to carry are in the Sources note dated
+  // 2026-12-15, and it is the SAME generation as minimax-m4 at twice the price
+  // — a speed tier like the kimi K3.1 pair — so it supersedes nothing and
+  // needs no family-overlap entry.
   // ---------------------------------------------------------------------------
   {
     id: 'minimax-m4',
