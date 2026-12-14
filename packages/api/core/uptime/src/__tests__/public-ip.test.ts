@@ -87,6 +87,8 @@ describe('isPublicIpv6', () => {
       '64:ff9b::1', // NAT64
       'fe80::1%eth0', // zone index
       '2001::1', // IETF protocol assignments
+      '2001:10::1', // ORCHID
+      '2001:20::1', // ORCHIDv2
     ]
     for (const ip of refused) expect(isPublicIpv6(ip), ip).toBe(false)
   })

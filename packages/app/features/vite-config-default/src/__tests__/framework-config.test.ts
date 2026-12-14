@@ -250,4 +250,17 @@ describe('createFrameworkViteConfig', () => {
       cwd.mockRestore()
     }
   })
+
+  it('disables production sourcemaps by default and enables them only when VITE_SOURCEMAP=true', () => {
+    const prev = process.env.VITE_SOURCEMAP
+    try {
+      delete process.env.VITE_SOURCEMAP
+      expect(createFrameworkViteConfig(branding, { plugins: [] }).build?.sourcemap).toBe(false)
+      process.env.VITE_SOURCEMAP = 'true'
+      expect(createFrameworkViteConfig(branding, { plugins: [] }).build?.sourcemap).toBe(true)
+    } finally {
+      if (prev === undefined) delete process.env.VITE_SOURCEMAP
+      else process.env.VITE_SOURCEMAP = prev
+    }
+  })
 })

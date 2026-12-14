@@ -383,6 +383,17 @@ describe('@molecule/app-rich-text', () => {
 
         expect(value.text).toBe('TitleContent with link')
       })
+
+      it('fails closed (returns empty html/text) when no DOM window is available (SSR)', () => {
+        const originalWindow = globalThis.window
+        vi.stubGlobal('window', undefined)
+        try {
+          const value = provider.htmlToValue('<img src=x onerror=alert(1)>')
+          expect(value).toEqual({ text: '', html: '' })
+        } finally {
+          vi.stubGlobal('window', originalWindow)
+        }
+      })
     })
 
     describe('textToValue()', () => {

@@ -143,6 +143,10 @@ beforeAll(async () => {
         res.writeHead(410).end('subscription expired')
         return
       }
+      if (req.url?.startsWith('/push/huge')) {
+        res.writeHead(200).end('x'.repeat(32 * 1024))
+        return
+      }
       res.writeHead(201).end()
     })
   })
@@ -311,5 +315,19 @@ describe('@molecule/api-push-notifications-web-push × REAL web-push', () => {
       provider.send(makeSubscription('/push/bad'), { title: 'Hi' }, { topic: 'not base64url!' }),
     ).rejects.toThrow(/filename-safe Base64/)
     expect(captured.length).toBe(before)
+  })
+
+  it('SECURITY: aborts responses exceeding 16 KiB to prevent push-service OOM', async () => {
+    const provider = createProvider()
+    const keys = provider.generateVapidKeys()
+    provider.configure({
+      email: 'ops@app.com',
+      publicKey: keys.publicKey,
+      privateKey: keys.privateKey,
+    })
+
+    await expect(provider.send(makeSubscription('/push/huge'), { title: 'Hi' })).rejects.toThrow(
+      /exceeded 16384 bytes/i,
+    )
   })
 })

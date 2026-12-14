@@ -9,7 +9,7 @@ import { update as resourceUpdate } from '@molecule/api-resource'
 
 import { MAX_AVATAR_LENGTH, MAX_BIO_LENGTH, propsSchema, updatePropsSchema } from '../schema.js'
 import type * as types from '../types.js'
-import { normalizeEmail } from '../utilities/normalizeEmail.js'
+import { isValidEmail, normalizeEmail } from '../utilities/normalizeEmail.js'
 import { USERNAME_RE } from '../utilities/username.js'
 
 /**
@@ -133,7 +133,7 @@ export const update = ({ name, tableName }: types.HandlerResource) => {
           // that those normalized lookups can't find, and lets a case-variant
           // duplicate slip past the uniqueness check below.
           nextEmail = (normalizeEmail(String(req.body.email)) ?? '').substring(0, 1023)
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
+          if (!isValidEmail(nextEmail)) {
             return {
               statusCode: 400,
               body: { error: t('user.error.emailInvalid'), errorKey: 'user.error.emailInvalid' },

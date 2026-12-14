@@ -253,4 +253,22 @@ describe('user auth non-string input and password-length RangeError guards', () 
     })
     expect(mockStoreCreate).not.toHaveBeenCalled()
   })
+
+  it('rejects malformed ReDoS-shaped emails in linear time in create()', async () => {
+    const handler = create(handlerResource)
+    const start = Date.now()
+    const result = await handler(
+      {
+        body: {
+          username: 'alice',
+          email: `a@${'a.'.repeat(500)}`,
+          password: 'valid-password-123',
+        },
+      } as never,
+      { locals: {} } as never,
+    )
+    expect(Date.now() - start).toBeLessThan(200)
+    expect(result?.statusCode).toBe(400)
+    expect(result?.body).toMatchObject({ errorKey: 'user.error.emailInvalid' })
+  })
 })

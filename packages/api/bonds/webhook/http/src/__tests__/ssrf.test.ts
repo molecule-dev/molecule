@@ -53,6 +53,27 @@ describe('isPrivateAddress (IP-literal classification)', () => {
     expect(isPrivateIPv6('::ffff:zzzz:1')).toBe(true)
     expect(isPrivateIPv6('::ffff:')).toBe(true)
   })
+
+  it('blocks IPv6 transition, link-local /10, NAT64, 6to4, Teredo, ORCHID, multicast, and expanded mapped literals', () => {
+    for (const ip of [
+      'fe90::1',
+      'febf::1',
+      'fec0::1',
+      'ff02::1',
+      '64:ff9b::169.254.169.254',
+      '64:ff9b:1::1',
+      '2002:7f00:1::',
+      '2001:0::1',
+      '2001:2::1',
+      '2001:10::1',
+      '2001:20::1',
+      '2001:db8::1',
+      '100::1',
+      '0:0:0:0:0:ffff:7f00:1',
+    ]) {
+      expect(isPrivateIPv6(ip), ip).toBe(true)
+    }
+  })
 })
 
 describe('safeFetch (SSRF-safe outbound fetch)', () => {

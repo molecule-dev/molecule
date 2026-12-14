@@ -128,6 +128,7 @@ export function isPublicIpv6(ip: unknown): boolean {
   if (b0 === 0x20 && b1 === 0x01) {
     if (b2 === 0x0d && b3 === 0xb8) return false // documentation 2001:db8::/32
     if (b2 === 0x00 && b3 <= 0x03) return false // Teredo + IETF/protocol assignments 2001::/30
+    if (b2 === 0x00 && ((b3 & 0xf0) === 0x10 || (b3 & 0xf0) === 0x20)) return false // ORCHID / ORCHIDv2 2001:10::/28, 2001:20::/28
   }
   // Only 2000::/3 is global unicast. Anything outside it is reserved or
   // unallocated, and is not a host this probe may dial.

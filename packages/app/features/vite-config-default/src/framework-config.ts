@@ -1225,7 +1225,9 @@ export function createFrameworkViteConfig(
     },
     build: {
       outDir: 'dist',
-      sourcemap: true,
+      // Never ship public production sourcemaps by default (avoids exposing raw client source
+      // via dist/*.map); set VITE_SOURCEMAP=true to opt in during debugging.
+      sourcemap: process.env.VITE_SOURCEMAP === 'true',
       // Rolldown's chunk placement must not reorder ESM initialization. A shared context's
       // initializer can otherwise be called before its chunk assigns it, leaving a build
       // that succeeds and then throws on page load. Older Vite versions use Rollup.

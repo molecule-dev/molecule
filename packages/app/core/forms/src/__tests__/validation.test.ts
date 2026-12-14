@@ -136,6 +136,14 @@ describe('validateValue — email', () => {
     expect(await validateValue('user@example', { email: true })).toBe('Invalid email address')
   })
 
+  it('rejects adversarial ReDoS email input in linear time', async () => {
+    const start = Date.now()
+    expect(await validateValue(`a@${'a.'.repeat(50_000)}`, { email: true })).toBe(
+      'Invalid email address',
+    )
+    expect(Date.now() - start).toBeLessThan(200)
+  })
+
   it('uses custom message when email is a string', async () => {
     expect(await validateValue('bad', { email: 'Please provide a valid email' })).toBe(
       'Please provide a valid email',

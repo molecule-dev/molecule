@@ -76,6 +76,16 @@ describe('push subscription schemas', () => {
       'https://100.64.0.1/x',
       'https://[::1]/x',
       'https://[::ffff:127.0.0.1]/x',
+      'https://[::ffff:0:127.0.0.1]/x',
+      'https://[::127.0.0.1]/x',
+      'https://[64:ff9b::169.254.169.254]/x',
+      'https://[64:ff9b:1::1]/x',
+      'https://[2002:7f00:1::]/x',
+      'https://[2001:0::1]/x',
+      'https://[2001:2::1]/x',
+      'https://[2001:10::1]/x',
+      'https://[2001:20::1]/x',
+      'https://[100::1]/x',
       'https://metadata.google.internal/x',
       'https://printer.local/x',
       `https://${['u', 'p'].join(':')}@push.example.com/x`,
@@ -97,5 +107,31 @@ describe('push subscription schemas', () => {
       const candidate = { endpoint, keys: { p256dh: 'a', auth: 'b' } }
       expect(webPushSubscriptionSchema.safeParse(candidate).success, endpoint).toBe(true)
     }
+  })
+
+  it('rejects oversized endpoint, push keys, registrationId, and device name', () => {
+    expect(
+      webPushSubscriptionSchema.safeParse({
+        endpoint: `https://push.example.com/${'a'.repeat(2049)}`,
+      }).success,
+    ).toBe(false)
+    expect(
+      webPushSubscriptionSchema.safeParse({
+        endpoint: 'https://push.example.com/ok',
+        keys: { p256dh: 'a'.repeat(257), auth: 'b' },
+      }).success,
+    ).toBe(false)
+    expect(
+      webPushSubscriptionSchema.safeParse({
+        endpoint: 'https://push.example.com/ok',
+        keys: { p256dh: 'a', auth: 'b'.repeat(129) },
+      }).success,
+    ).toBe(false)
+    expect(
+      fcmPushSubscriptionSchema.safeParse({
+        registrationId: 'r'.repeat(4097),
+        registrationType: 'FCM',
+      }).success,
+    ).toBe(false)
   })
 })

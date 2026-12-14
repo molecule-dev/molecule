@@ -143,12 +143,22 @@ export const validateValue = async (
     }
   }
 
-  // Email check
+  // Email check (linear-time scan — immune to polynomial regex backtracking)
   if (on(schema.email)) {
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     const message = text(schema.email, 'forms.invalidEmail', 'Invalid email address')
-    if (typeof value === 'string' && !emailPattern.test(value)) {
-      return message
+    if (typeof value === 'string') {
+      const at = value.indexOf('@')
+      const dot = value.lastIndexOf('.')
+      const valid =
+        value.length > 0 &&
+        !/\s/.test(value) &&
+        at > 0 &&
+        value.indexOf('@', at + 1) === -1 &&
+        dot > at + 1 &&
+        dot < value.length - 1
+      if (!valid) {
+        return message
+      }
     }
   }
 

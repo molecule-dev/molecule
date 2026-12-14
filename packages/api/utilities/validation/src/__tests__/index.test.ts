@@ -140,6 +140,15 @@ describe('@molecule/api-utilities-validation', () => {
       it('should handle numeric TLDs', () => {
         expect(isEmail('user@example.123')).toBe(true)
       })
+
+      it('runs in linear time on adversarial ReDoS inputs in both basic and strict modes', () => {
+        const hostileBasic = `a@${'a.'.repeat(50_000)}`
+        const hostileStrict = `${'a.'.repeat(25_000)}@${'b.'.repeat(25_000)}!`
+        const start = Date.now()
+        expect(isEmail(hostileBasic)).toBe(false)
+        expect(isEmail(hostileStrict, true)).toBe(false)
+        expect(Date.now() - start).toBeLessThan(200)
+      })
     })
   })
 

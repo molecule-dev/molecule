@@ -28,3 +28,18 @@ export const normalizeEmail = (email: string | null | undefined): string | undef
 
   return normalized.length > 0 ? normalized : undefined
 }
+
+/**
+ * Linear-time basic email format check (`local@domain.tld`, no whitespace, single `@`),
+ * immune to polynomial regex backtracking.
+ *
+ * @param email - Candidate email string.
+ * @returns `true` if `email` has a structurally valid basic email format.
+ */
+export const isValidEmail = (email: string): boolean => {
+  if (email.length === 0 || /\s/.test(email)) return false
+  const at = email.indexOf('@')
+  if (at <= 0 || email.indexOf('@', at + 1) !== -1) return false
+  const dot = email.lastIndexOf('.')
+  return dot > at + 1 && dot < email.length - 1
+}

@@ -1,17 +1,26 @@
-const { mockCreate, mockFindById, mockUpdateById, mockDeleteById, mockHasProvider, mockCan } =
-  vi.hoisted(() => ({
-    mockCreate: vi.fn(),
-    mockFindById: vi.fn(),
-    mockUpdateById: vi.fn(),
-    mockDeleteById: vi.fn(),
-    mockHasProvider: vi.fn(),
-    mockCan: vi.fn(),
-  }))
+const {
+  mockCreate,
+  mockFindById,
+  mockFindMany,
+  mockUpdateById,
+  mockDeleteById,
+  mockHasProvider,
+  mockCan,
+} = vi.hoisted(() => ({
+  mockCreate: vi.fn(),
+  mockFindById: vi.fn(),
+  mockFindMany: vi.fn(),
+  mockUpdateById: vi.fn(),
+  mockDeleteById: vi.fn(),
+  mockHasProvider: vi.fn(),
+  mockCan: vi.fn(),
+}))
 
 vi.mock('@molecule/api-database', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   create: mockCreate,
   findById: mockFindById,
+  findMany: mockFindMany,
   updateById: mockUpdateById,
   deleteById: mockDeleteById,
 }))
@@ -48,6 +57,8 @@ import { isStatusAdmin, requireAdmin, STATUS_ADMIN_PERMISSION } from '../authori
 import { createIncident } from '../handlers/createIncident.js'
 import { createService } from '../handlers/createService.js'
 import { deleteService } from '../handlers/deleteService.js'
+import { getService } from '../handlers/getService.js'
+import { listServices } from '../handlers/listServices.js'
 import { updateIncident } from '../handlers/updateIncident.js'
 import { updateService } from '../handlers/updateService.js'
 
@@ -259,4 +270,66 @@ describe('status-page admin gate', () => {
       })
     })
   }
+
+  describe('public read redaction (listServices & getService)', () => {
+    const internalService = {
+      id: VALID_UUID,
+      name: 'Core API',
+      url: 'http://10.0.0.5:4000/internal/health',
+      enabled: true,
+    }
+    const failingCheck = {
+      id: '22222222-2222-4222-8222-222222222222',
+      serviceId: VALID_UUID,
+      status: 'down',
+      httpStatus: 502,
+      latencyMs: 120,
+      error: 'ECONNREFUSED 10.0.0.5:4000 (internal-db.flycast)',
+      checkedAt: '2026-12-14T00:00:00.000Z',
+    }
+
+    it('redacts internal service.url and raw check.error for public callers on listServices and getService', async () => {
+      mockFindMany.mockResolvedValueOnce([internalService]).mockResolvedValueOnce([failingCheck])
+      const listResult = await listServices({ tableName: 'services' })(mockReq(), mockRes({}))
+      expect(listResult.statusCode).toBe(200)
+      const [listed] = listResult.body as Array<Record<string, unknown>>
+      expect(listed.name).toBe('Core API')
+      expect(listed).not.toHaveProperty('url')
+      expect(listed.latestCheck).toMatchObject({ status: 'down', httpStatus: 502 })
+      expect(listed.latestCheck).not.toHaveProperty('error')
+
+      mockFindById.mockResolvedValueOnce(internalService)
+      mockFindMany.mockResolvedValueOnce([failingCheck])
+      const getResult = await getService({ tableName: 'services' })(
+        { ...mockReq(), params: { id: VALID_UUID } },
+        mockRes({ session: { userId: 'u1' } }),
+      )
+      expect(getResult.statusCode).toBe(200)
+      const props = (getResult.body as { props: Record<string, unknown> }).props
+      expect(props).not.toHaveProperty('url')
+      const [check] = props.recentChecks as Array<Record<string, unknown>>
+      expect(check).not.toHaveProperty('error')
+    })
+
+    it('preserves service.url and check.error for authenticated status admins', async () => {
+      const adminRes = mockRes({ session: { userId: 'admin-1', isAdmin: true } })
+      mockFindMany.mockResolvedValueOnce([internalService]).mockResolvedValueOnce([failingCheck])
+      const listResult = await listServices({ tableName: 'services' })(mockReq(), adminRes)
+      const [listed] = listResult.body as Array<Record<string, unknown>>
+      expect(listed.url).toBe(internalService.url)
+      expect((listed.latestCheck as Record<string, unknown>).error).toBe(failingCheck.error)
+
+      mockFindById.mockResolvedValueOnce(internalService)
+      mockFindMany.mockResolvedValueOnce([failingCheck])
+      const getResult = await getService({ tableName: 'services' })(
+        { ...mockReq(), params: { id: VALID_UUID } },
+        adminRes,
+      )
+      const props = (getResult.body as { props: Record<string, unknown> }).props
+      expect(props.url).toBe(internalService.url)
+      expect((props.recentChecks as Array<Record<string, unknown>>)[0].error).toBe(
+        failingCheck.error,
+      )
+    })
+  })
 })

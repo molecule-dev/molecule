@@ -161,4 +161,28 @@ describe('sanitizeHtml', () => {
       '<a href="https://example.com">ok</a><a>bad-data</a><div style="color: red; font-weight: bold">hi</div>',
     )
   })
+
+  it('bounds HTML5 Active Formatting Element amplification, deep nesting, and nested CSS comments', () => {
+    // Active Formatting Elements bomb: hundreds of unclosed formatting tags inside block elements
+    // would explode the DOM tree quadratically without a bounded treeAdapter.
+    const afeBomb = `${'<b title="' + 'x'.repeat(200) + '">'.repeat(120)}${'<div>hi</div>'.repeat(250)}`
+    const start = Date.now()
+    const afeOut = sanitizeHtml(afeBomb)
+    expect(Date.now() - start).toBeLessThan(2_000)
+    expect(afeOut).not.toContain('<script')
+    expect(afeOut.length).toBeLessThan(500_000)
+
+    // Deeply nested elements never overflow the JS call stack (iterative serializer + depth cap).
+    const deep = `${'<div>'.repeat(2_000)}ok${'</div>'.repeat(2_000)}`
+    const deepOut = sanitizeHtml(deep)
+    expect(deepOut).toContain('ok')
+    expect((deepOut.match(/<div>/g) ?? []).length).toBeLessThanOrEqual(64)
+
+    // Nested CSS comments and CSS Nesting braces inside style attributes are stripped safely.
+    const nestedStyle = sanitizeHtml(
+      '<div style="color: green; /*/* */*/background: url(https://evil.example/px.png); a: { behavior: url(x) }">ok</div>',
+      { extends: 'rich-text', allowedAttributes: { '*': ['style'] } },
+    )
+    expect(nestedStyle).toBe('<div style="color: green">ok</div>')
+  })
 })

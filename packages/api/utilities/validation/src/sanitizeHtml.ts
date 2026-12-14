@@ -11,7 +11,154 @@
  * @module
  */
 
-import { type DefaultTreeAdapterTypes, parseFragment } from 'parse5'
+import {
+  defaultTreeAdapter,
+  type DefaultTreeAdapterMap,
+  type DefaultTreeAdapterTypes,
+  parseFragment,
+  type Token,
+  type TreeAdapter,
+} from 'parse5'
+
+/** Maximum DOM nodes permitted during a single `sanitizeHtml()` parse (prevents HTML5 adoption-agency amplification). */
+const MAX_SANITIZE_NODES = 25_000
+/** Maximum nested element depth emitted by `sanitizeHtml()`. */
+const MAX_SANITIZE_DEPTH = 64
+/** Maximum cumulative attribute or output characters permitted per `sanitizeHtml()` call. */
+const MAX_SANITIZE_OUTPUT_CHARS = 2_500_000
+/** Minimum attribute/output budget floor for small HTML inputs (256 KiB). */
+const MIN_SANITIZE_BUDGET_CHARS = 256 * 1024
+/** Maximum raw input characters scanned by the fail-safe plain-text fallback. */
+const MAX_FALLBACK_INPUT = 512 * 1024
+/** Maximum plain-text characters emitted by the fail-safe fallback. */
+const MAX_FALLBACK_TEXT_CHARS = 256 * 1024
+
+/** Internal sentinel thrown when hostile HTML exceeds parser node or byte amplification budgets. */
+class SanitizeBudgetExceeded extends Error {
+  constructor() {
+    super('HTML sanitization budget exceeded')
+    this.name = 'SanitizeBudgetExceeded'
+  }
+}
+
+/**
+ * Computes the character budget permitted for a single sanitization call based on input size.
+ *
+ * @param htmlLength - Length of the raw input HTML string.
+ * @returns Clamped attribute/output budget in characters.
+ */
+function sanitizeBudgetFor(htmlLength: number): number {
+  return Math.min(Math.max(htmlLength * 4, MIN_SANITIZE_BUDGET_CHARS), MAX_SANITIZE_OUTPUT_CHARS)
+}
+
+/**
+ * Wraps parse5's `defaultTreeAdapter` with hard node-count and attribute-character ceilings
+ * so HTML5 Active Formatting Element reconstruction cannot exhaust memory.
+ *
+ * @param maxNodes - Maximum AST nodes permitted during parsing.
+ * @param maxAttrChars - Maximum cumulative attribute characters permitted during parsing.
+ * @returns Bounded parse5 `TreeAdapter`.
+ */
+function createBoundedTreeAdapter(
+  maxNodes: number,
+  maxAttrChars: number,
+): TreeAdapter<DefaultTreeAdapterMap> {
+  let nodeCount = 0
+  let attrChars = 0
+
+  const countNode = (): void => {
+    nodeCount += 1
+    if (nodeCount > maxNodes) throw new SanitizeBudgetExceeded()
+  }
+
+  const countAttrs = (attrs: readonly Token.Attribute[]): void => {
+    for (const attr of attrs) {
+      attrChars += attr.name.length + attr.value.length
+      if (attrChars > maxAttrChars) throw new SanitizeBudgetExceeded()
+    }
+  }
+
+  return {
+    ...defaultTreeAdapter,
+    createDocument() {
+      countNode()
+      return defaultTreeAdapter.createDocument()
+    },
+    createDocumentFragment() {
+      countNode()
+      return defaultTreeAdapter.createDocumentFragment()
+    },
+    createElement(tagName, namespaceURI, attrs) {
+      countNode()
+      countAttrs(attrs)
+      return defaultTreeAdapter.createElement(tagName, namespaceURI, attrs)
+    },
+    createCommentNode(data) {
+      countNode()
+      return defaultTreeAdapter.createCommentNode(data)
+    },
+    createTextNode(value) {
+      countNode()
+      return defaultTreeAdapter.createTextNode(value)
+    },
+    insertText(parentNode, text) {
+      const lastChild = parentNode.childNodes[parentNode.childNodes.length - 1]
+      if (!lastChild || !defaultTreeAdapter.isTextNode(lastChild)) {
+        countNode()
+      }
+      defaultTreeAdapter.insertText(parentNode, text)
+    },
+    insertTextBefore(parentNode, text, referenceNode) {
+      const { childNodes } = parentNode
+      const referenceIdx =
+        childNodes[childNodes.length - 1] === referenceNode
+          ? childNodes.length - 1
+          : childNodes.indexOf(referenceNode)
+      const prevNode = referenceIdx > 0 ? childNodes[referenceIdx - 1] : undefined
+      if (!prevNode || !defaultTreeAdapter.isTextNode(prevNode)) {
+        countNode()
+      }
+      defaultTreeAdapter.insertTextBefore(parentNode, text, referenceNode)
+    },
+    adoptAttributes(recipient, attrs) {
+      const beforeLength = recipient.attrs.length
+      defaultTreeAdapter.adoptAttributes(recipient, attrs)
+      for (let i = beforeLength; i < recipient.attrs.length; i += 1) {
+        const attr = recipient.attrs[i]
+        if (!attr) continue
+        attrChars += attr.name.length + attr.value.length
+        if (attrChars > maxAttrChars) throw new SanitizeBudgetExceeded()
+      }
+    },
+  }
+}
+
+/**
+ * Linear-time plain-text fallback used only when hostile HTML overflows parser node or
+ * output amplification budgets. Strips markup tags in a single scan and escapes text safely.
+ *
+ * @param html - Raw HTML input that exceeded sanitization budgets.
+ * @param maxChars - Maximum plain-text characters to emit.
+ * @returns Escaped plain-text string.
+ */
+function failSafePlainText(html: string, maxChars: number): string {
+  const slice = html.length > MAX_FALLBACK_INPUT ? html.slice(0, MAX_FALLBACK_INPUT) : html
+  let text = ''
+  let inTag = false
+  for (let i = 0; i < slice.length && text.length < maxChars; i += 1) {
+    const ch = slice[i]
+    if (ch === '<') {
+      inTag = true
+      continue
+    }
+    if (ch === '>') {
+      inTag = false
+      continue
+    }
+    if (!inTag) text += ch
+  }
+  return escapeText(text.trim())
+}
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml'
 
@@ -423,8 +570,15 @@ function isSafeSrcset(raw: string, tag: string, policy: ResolvedPolicy): boolean
  */
 function sanitizeInlineStyle(raw: string): string {
   const safe: string[] = []
-  // Strip CSS comments up front so comment-splitting cannot hide `url(` or `fixed`.
-  const uncommented = raw.replace(/\/\*[\s\S]*?\*\//g, '')
+  // Strip CSS comments to a fixed point using space separators so nested comments (`/*/* */*/`)
+  // and comment-splitting cannot hide `url(`, `behavior:`, or `fixed`.
+  let uncommented = raw
+  for (let pass = 0; pass < 8; pass += 1) {
+    const next = uncommented.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, ' ')
+    if (next === uncommented) break
+    uncommented = next
+  }
+  if (uncommented.includes('/*')) return ''
   for (const part of uncommented.split(';')) {
     const trimmed = part.trim()
     if (!trimmed) continue
@@ -443,9 +597,11 @@ function sanitizeInlineStyle(raw: string): string {
     ) {
       continue
     }
-    // Reject backslash CSS escapes (which hide `url(` as `\75rl(`), external fetches, and legacy script expressions.
+    // Reject backslash CSS escapes, CSS nesting braces, external fetches, and legacy script expressions.
     if (
       val.includes('\\') ||
+      val.includes('{') ||
+      val.includes('}') ||
       /(?:url|image-set|-webkit-image-set|expression|javascript|vbscript|data\s*:|@import|attr)\s*\(?/i.test(
         val,
       )
@@ -480,21 +636,48 @@ function isTextNode(node: DefaultTreeAdapterTypes.Node): node is DefaultTreeAdap
   return node.nodeName === '#text'
 }
 
+type SerializeWorkItem =
+  | { kind: 'node'; node: DefaultTreeAdapterTypes.ChildNode; depth: number }
+  | { kind: 'close'; tag: string }
+
 /**
- * Recursively serializes parsed HTML nodes using only allowlisted elements and attributes.
+ * Iteratively serializes parsed HTML nodes using only allowlisted elements and attributes,
+ * enforcing depth and output-size budgets without call-stack recursion.
  *
  * @param nodes - Child nodes to serialize.
  * @param policy - Resolved sanitization policy.
+ * @param maxOutputChars - Maximum serialized output characters permitted.
  * @returns Sanitized HTML string.
  */
 function serializeNodes(
   nodes: readonly DefaultTreeAdapterTypes.ChildNode[],
   policy: ResolvedPolicy,
+  maxOutputChars: number,
 ): string {
-  let out = ''
-  for (const node of nodes) {
+  const out: string[] = []
+  let outputChars = 0
+  const emit = (chunk: string): void => {
+    outputChars += chunk.length
+    if (outputChars > maxOutputChars) throw new SanitizeBudgetExceeded()
+    out.push(chunk)
+  }
+
+  const stack: SerializeWorkItem[] = []
+  for (let i = nodes.length - 1; i >= 0; i -= 1) {
+    stack.push({ kind: 'node', node: nodes[i], depth: 0 })
+  }
+
+  while (stack.length > 0) {
+    const item = stack.pop()
+    if (!item) continue
+    if (item.kind === 'close') {
+      emit(`</${item.tag}>`)
+      continue
+    }
+
+    const { node, depth } = item
     if (isTextNode(node)) {
-      out += escapeText(node.value)
+      emit(escapeText(node.value))
       continue
     }
     if (!isElement(node)) {
@@ -514,7 +697,19 @@ function serializeNodes(
 
     if (!policy.allowedTags.has(tag)) {
       if (node.childNodes && node.childNodes.length > 0) {
-        out += serializeNodes(node.childNodes, policy)
+        for (let i = node.childNodes.length - 1; i >= 0; i -= 1) {
+          stack.push({ kind: 'node', node: node.childNodes[i], depth })
+        }
+      }
+      continue
+    }
+
+    // Beyond MAX_SANITIZE_DEPTH, unwrap deeper elements while preserving safe child text.
+    if (depth >= MAX_SANITIZE_DEPTH) {
+      if (!VOID_ELEMENTS.has(tag) && node.childNodes && node.childNodes.length > 0) {
+        for (let i = node.childNodes.length - 1; i >= 0; i -= 1) {
+          stack.push({ kind: 'node', node: node.childNodes[i], depth })
+        }
       }
       continue
     }
@@ -590,18 +785,27 @@ function serializeNodes(
       .join('')
 
     if (VOID_ELEMENTS.has(tag)) {
-      out += `<${tag}${attrString}>`
+      emit(`<${tag}${attrString}>`)
     } else {
-      const inner = node.childNodes ? serializeNodes(node.childNodes, policy) : ''
-      out += `<${tag}${attrString}>${inner}</${tag}>`
+      emit(`<${tag}${attrString}>`)
+      stack.push({ kind: 'close', tag })
+      if (node.childNodes && node.childNodes.length > 0) {
+        for (let i = node.childNodes.length - 1; i >= 0; i -= 1) {
+          stack.push({ kind: 'node', node: node.childNodes[i], depth: depth + 1 })
+        }
+      }
     }
   }
-  return out
+  return out.join('')
 }
 
 /**
  * Sanitizes user-authored HTML using a real WHATWG HTML5 fragment parser
  * (`parse5`) and a strict element/attribute/URL-scheme allowlist.
+ *
+ * Enforces bounded AST node, attribute-character, depth, and output ceilings so
+ * HTML5 Active Formatting Element amplification cannot exhaust memory or stack;
+ * on budget overflow, fails safe to escaped plain text.
  *
  * Safe to call on raw user-supplied HTML (rich-text posts, comments, email
  * bodies, signatures) before persisting to a database or embedding in a page.
@@ -616,6 +820,17 @@ export function sanitizeHtml(
 ): string {
   if (typeof html !== 'string' || html.length === 0) return ''
   const resolved = resolvePolicy(policy)
-  const fragment = parseFragment(html)
-  return serializeNodes(fragment.childNodes, resolved)
+  const maxChars = sanitizeBudgetFor(html.length)
+  try {
+    const treeAdapter = createBoundedTreeAdapter(MAX_SANITIZE_NODES, maxChars)
+    const fragment = parseFragment(html, { treeAdapter })
+    return serializeNodes(fragment.childNodes, resolved, maxChars)
+  } catch (error) {
+    if (!(error instanceof SanitizeBudgetExceeded)) throw error
+    const maxPlainChars = Math.min(
+      MAX_FALLBACK_TEXT_CHARS,
+      Math.max(1024, Math.floor(maxChars / 6)),
+    )
+    return failSafePlainText(html, maxPlainChars)
+  }
 }

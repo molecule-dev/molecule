@@ -98,51 +98,92 @@ export function isPrivateIPv4(ip: string): boolean {
 }
 
 /**
- * Whether an IPv6 literal falls in a non-routable range. Blocks ::1, ::,
- * link-local (fe80::/10), unique-local (fc00::/7), and IPv4-mapped
- * private addresses in every representation.
+ * Parses an IPv6 literal (including `::` compression and trailing embedded IPv4)
+ * into eight 16-bit numeric groups.
  *
- * IPv4-mapped addresses must be decoded to their embedded v4 and
- * re-checked — the kernel routes `::ffff:7f00:1` → `127.0.0.1`, so a
- * mapped literal (or a DNS answer in mapped form) is a real loopback /
- * metadata reach. The WHATWG URL parser normalizes
- * `[::ffff:169.254.169.254]` to the HEX form `::ffff:a9fe:a9fe` (never
- * the dotted form), and DNS can answer in hex too, so BOTH the dotted
- * and hex (incl. the SIIT `::ffff:0:HHHH:HHHH`) forms are decoded — and
- * any `::ffff:…` form we cannot parse fails CLOSED (treated as private).
+ * @param raw - Raw IPv6 string.
+ * @returns Eight 16-bit groups, or `null` when malformed.
+ */
+function parseIPv6Groups(raw: string): number[] | null {
+  const clean = raw.replace(/%.*$/, '').toLowerCase()
+  const halves = clean.split('::')
+  if (halves.length > 2) return null
+  const expandSide = (side: string): number[] | null => {
+    if (!side) return []
+    const tokens = side.split(':')
+    const out: number[] = []
+    for (let i = 0; i < tokens.length; i += 1) {
+      const token = tokens[i] ?? ''
+      if (token.includes('.')) {
+        if (i !== tokens.length - 1) return null
+        const octets = token.split('.').map(Number)
+        if (octets.length !== 4 || octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+          return null
+        }
+        out.push((octets[0] << 8) | octets[1])
+        out.push((octets[2] << 8) | octets[3])
+      } else {
+        if (!/^[0-9a-f]{1,4}$/.test(token)) return null
+        out.push(Number.parseInt(token, 16))
+      }
+    }
+    return out
+  }
+  const left = expandSide(halves[0] ?? '')
+  const right = halves.length === 2 ? expandSide(halves[1] ?? '') : []
+  if (!left || !right) return null
+  if (halves.length === 1) return left.length === 8 ? left : null
+  const missing = 8 - left.length - right.length
+  if (missing < 0) return null
+  return [...left, ...Array<number>(missing).fill(0), ...right]
+}
+
+/**
+ * Formats the low 32 bits of an IPv6 address (groups 6 and 7) as dotted IPv4.
+ *
+ * @param g6 - Seventh 16-bit IPv6 group.
+ * @param g7 - Eighth 16-bit IPv6 group.
+ * @returns Dotted IPv4 address string.
+ */
+function ipv4FromLowGroups(g6: number, g7: number): string {
+  return `${(g6 >> 8) & 0xff}.${g6 & 0xff}.${(g7 >> 8) & 0xff}.${g7 & 0xff}`
+}
+
+/**
+ * Whether an IPv6 literal falls in a non-routable range. Blocks ::1, ::,
+ * link-local (fe80::/10), unique-local (fc00::/7), transition/reserved ranges
+ * (NAT64, 6to4, Teredo, ORCHID, discard, multicast, documentation), and
+ * IPv4-mapped/translated private addresses in every representation.
  *
  * @param ip - IPv6 literal (without surrounding brackets).
- * @returns `true` if `ip` is private/loopback/link-local.
+ * @returns `true` if `ip` is private/loopback/link-local/reserved.
  */
 export function isPrivateIPv6(ip: string): boolean {
-  const lower = ip.toLowerCase()
-  if (lower === '::1' || lower === '::') return true
-  if (
-    lower.startsWith('fe8') ||
-    lower.startsWith('fe9') ||
-    lower.startsWith('fea') ||
-    lower.startsWith('feb')
-  )
-    return true // fe80::/10 link-local
-  if (lower.startsWith('fc') || lower.startsWith('fd')) return true // fc00::/7 unique-local
-
-  // IPv4-mapped in dotted form: ::ffff:a.b.c.d (or the deprecated
-  // ::a.b.c.d IPv4-compatible form) — decode and re-check the v4.
-  const dotted = lower.match(/^::(?:ffff:)?(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/)
-  if (dotted) return isPrivateIPv4(dotted[1] as string)
-
-  // IPv4-mapped in hex form: ::ffff:HHHH:HHHH (and the SIIT
-  // ::ffff:0:HHHH:HHHH variant). Decode the two 16-bit groups to a v4.
-  const hex = lower.match(/^::(?:ffff:)?(?:0:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/)
-  if (hex) {
-    const hi = Number.parseInt(hex[1] as string, 16)
-    const lo = Number.parseInt(hex[2] as string, 16)
-    return isPrivateIPv4(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)
+  const groups = parseIPv6Groups(ip)
+  if (!groups || groups.length !== 8) return true
+  const [g0, g1, g2, g3, g4, g5, g6, g7] = groups
+  const allZeroPrefix = g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0
+  if (allZeroPrefix && g5 === 0 && g6 === 0 && (g7 === 0 || g7 === 1)) return true
+  if (allZeroPrefix && g5 === 0xffff) return isPrivateIPv4(ipv4FromLowGroups(g6, g7))
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0xffff && g5 === 0) {
+    return isPrivateIPv4(ipv4FromLowGroups(g6, g7))
   }
-
-  // Any other IPv4-mapped (`::ffff:…`) literal we could not decode → fail closed.
-  if (lower.startsWith('::ffff:')) return true
-
+  if (allZeroPrefix && g5 === 0) return isPrivateIPv4(ipv4FromLowGroups(g6, g7))
+  if (g0 === 0x0064 && g1 === 0xff9b) {
+    if (g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) {
+      return isPrivateIPv4(ipv4FromLowGroups(g6, g7))
+    }
+    if (g2 === 1) return true
+  }
+  if (g0 === 0x0100 && g1 === 0 && g2 === 0 && g3 === 0) return true
+  if (g0 === 0x2001 && g1 === 0) return true
+  if (g0 === 0x2001 && g1 === 2 && g2 === 0) return true
+  if (g0 === 0x2001 && ((g1 & 0xfff0) === 0x0010 || (g1 & 0xfff0) === 0x0020)) return true
+  if (g0 === 0x2001 && g1 === 0x0db8) return true
+  if (g0 === 0x2002) return true
+  if ((g0 & 0xfe00) === 0xfc00) return true
+  if ((g0 & 0xffc0) === 0xfe80 || (g0 & 0xffc0) === 0xfec0) return true
+  if ((g0 & 0xff00) === 0xff00) return true
   return false
 }
 

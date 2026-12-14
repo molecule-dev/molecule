@@ -11,7 +11,7 @@ import type { DeviceService } from '@molecule/api-resource-device'
 import * as authorization from '../authorization.js'
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, propsSchema } from '../schema.js'
 import type * as types from '../types.js'
-import { normalizeEmail } from '../utilities/normalizeEmail.js'
+import { isValidEmail, normalizeEmail } from '../utilities/normalizeEmail.js'
 import { stripSensitiveUserColumns } from '../utilities/stripSensitiveUserColumns.js'
 import { isNestedBody, USERNAME_RE } from '../utilities/username.js'
 
@@ -165,7 +165,7 @@ export const create = ({ name, tableName, schema = propsSchema }: types.HandlerR
           const normalizedEmail = normalizeEmail(String(req.body.email))?.substring(0, 1023)
           props.email = normalizedEmail ?? null
           // Basic email validation
-          if (props.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(props.email)) {
+          if (props.email && !isValidEmail(props.email)) {
             return {
               statusCode: 400,
               body: { error: t('user.error.emailInvalid'), errorKey: 'user.error.emailInvalid' },

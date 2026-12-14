@@ -43,6 +43,12 @@ describe('@molecule/api-resource-subscriber utilities', () => {
       expect(isValidAddress('email', '')).toBe(false)
     })
 
+    it('rejects adversarial ReDoS email strings in linear time', () => {
+      const start = Date.now()
+      expect(isValidAddress('email', `a@${'a.'.repeat(50_000)}`)).toBe(false)
+      expect(Date.now() - start).toBeLessThan(200)
+    })
+
     it('accepts E.164 phone numbers', () => {
       expect(isValidAddress('sms', '+14155550123')).toBe(true)
       expect(isValidAddress('sms', '14155550123')).toBe(true)

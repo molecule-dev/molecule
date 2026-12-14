@@ -14,9 +14,23 @@ import type {
 } from './types.js'
 import { SUBSCRIBER_CHANNELS, SUBSCRIBER_STATUSES } from './types.js'
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE_REGEX = /^\+?[1-9]\d{6,14}$/
 const URL_REGEX = /^https?:\/\/.+/i
+
+/**
+ * Linear-time basic email format check (`local@domain.tld`, no whitespace, single `@`),
+ * immune to polynomial regex backtracking.
+ *
+ * @param value - Candidate email address.
+ * @returns `true` if `value` has a valid basic email structure.
+ */
+function isValidEmailAddress(value: string): boolean {
+  if (value.length === 0 || /\s/.test(value)) return false
+  const at = value.indexOf('@')
+  if (at <= 0 || value.indexOf('@', at + 1) !== -1) return false
+  const dot = value.lastIndexOf('.')
+  return dot > at + 1 && dot < value.length - 1
+}
 
 /**
  * Generates a cryptographically random URL-safe token suitable for a one-time
@@ -40,7 +54,7 @@ export function isValidAddress(channel: SubscriberChannel, address: string): boo
   if (!address || typeof address !== 'string') return false
   switch (channel) {
     case 'email':
-      return EMAIL_REGEX.test(address)
+      return isValidEmailAddress(address)
     case 'sms':
       return PHONE_REGEX.test(address)
     case 'webhook':

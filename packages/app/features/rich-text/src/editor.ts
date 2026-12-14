@@ -36,14 +36,18 @@ import { defaultToolbars } from './utilities.js'
  * correct everywhere — and it fails LOUD via tests if the sanitizer ever regresses to a no-op.
  */
 let purifier: ReturnType<typeof createDOMPurify> | null = null
-const getPurifier = (): ReturnType<typeof createDOMPurify> => {
+const getPurifier = (): ReturnType<typeof createDOMPurify> | null => {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return null
   if (!purifier || !purifier.isSupported) {
     purifier = createDOMPurify(window)
   }
-  return purifier
+  return purifier.isSupported ? purifier : null
 }
 
-const sanitizeHtml = (html: string): string => getPurifier().sanitize(html)
+const sanitizeHtml = (html: string): string => {
+  const activePurifier = getPurifier()
+  return activePurifier ? activePurifier.sanitize(html) : ''
+}
 
 /**
  * HTML-escapes plain text before it is wrapped in the paragraph markup that
@@ -80,7 +84,11 @@ export const createSimpleRichTextProvider = (): RichTextProvider => {
     }),
 
     htmlToValue: (html: string) => {
-      const clean = sanitizeHtml(html)
+      const activePurifier = getPurifier()
+      if (!activePurifier) {
+        return { text: '', html: '' }
+      }
+      const clean = activePurifier.sanitize(html)
       const div = document.createElement('div')
       div.innerHTML = clean
       return {
