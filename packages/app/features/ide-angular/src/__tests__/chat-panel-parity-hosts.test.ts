@@ -623,7 +623,14 @@ describe("chat-panel sections render React's elements with no host or capture el
           showFiles: (): boolean => false,
         },
       },
-      { provide: ChatChat, useValue: { backgroundTasks: (): unknown[] => [] } },
+      {
+        provide: ChatChat,
+        useValue: {
+          backgroundTasks: (): unknown[] => [],
+          activePlan: (): string | null => null,
+          taskList: (): unknown[] => [],
+        },
+      },
       { provide: ChatGit, useValue: {} },
       { provide: ChatAutoCommit, useValue: {} },
       { provide: ChatTests, useValue: {} },
