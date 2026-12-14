@@ -34,6 +34,50 @@ describe('ci-language-scope', () => {
     ).toMatchObject(ALL_FALSE)
   })
 
+  it('skips heavy rust/python/go contract jobs when only TS version-bump parity.json files change', () => {
+    expect(
+      classifyLanguageScope([
+        'packages/api/core/utilities/validation/package.json',
+        'packages/api/core/utilities/validation/CHANGELOG.md',
+        'rust/parity.json',
+        'python/parity.json',
+        'go/parity.json',
+      ]),
+    ).toMatchObject(ALL_FALSE)
+
+    // Parity scripts themselves still trigger their runtime suite.
+    expect(classifyLanguageScope(['rust/scripts/parity.py'])).toMatchObject({
+      ...ALL_FALSE,
+      rust: true,
+    })
+    expect(classifyLanguageScope(['python/scripts/parity.py'])).toMatchObject({
+      ...ALL_FALSE,
+      python: true,
+    })
+    expect(classifyLanguageScope(['go/scripts/parity.py'])).toMatchObject({
+      ...ALL_FALSE,
+      go: true,
+    })
+
+    // Other languages validate parity.json inside their gated parity jobs, so they still run.
+    expect(
+      classifyLanguageScope([
+        'elixir/parity.json',
+        'java/parity.json',
+        'ruby/parity.json',
+        'csharp/parity.json',
+        'php/parity.json',
+      ]),
+    ).toMatchObject({
+      ...ALL_FALSE,
+      elixir: true,
+      java: true,
+      ruby: true,
+      csharp: true,
+      php: true,
+    })
+  })
+
   it('enables only the changed language job for language-specific edits', () => {
     expect(classifyLanguageScope(['rust/crates/molecule-api/src/lib.rs'])).toMatchObject({
       ...ALL_FALSE,

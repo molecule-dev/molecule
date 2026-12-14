@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+# Auto-declare a `release` deploy intent on the shared workspace agent-presence
+# ledger when a commit adds or modifies a `.changeset/*.md` file, so sibling
+# sessions and the release train batch work without manual `deploy --intent` calls.
+# Best-effort: exits 0 outside the workspace or when presence is unavailable.
+
+SCRIPT="../molecule-workspace/scripts/lib/auto-release-intent.mjs"
+if [ -f "$SCRIPT" ] && command -v node >/dev/null 2>&1; then
+  node "$SCRIPT" --repo-dir "$PWD" || true
+fi

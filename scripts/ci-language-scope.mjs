@@ -30,15 +30,18 @@ const GLOBAL_WORKFLOW_PATTERNS = [
 ]
 
 const LANGUAGE_PATTERNS = {
+  // `{rust,python,go}/parity.json` only tracks TS package inventory/versions and is already
+  // checked unconditionally in ~25-30s by `{rust,python,go}-parity`; excluding it avoids
+  // triggering the 15-70 min multi-container contract suites on pure TS version-bump commits.
   rust: [
-    /^rust\//,
+    /^rust\/(?!parity\.json$)/,
     /^scripts\/(?:download-bge-onnx|download-embeddinggemma-onnx|install-tesseract-ci|prepare-ci-ffmpeg)\.sh$/,
   ],
   python: [
-    /^python\//,
+    /^python\/(?!parity\.json$)/,
     /^scripts\/(?:download-bge-onnx|download-embeddinggemma-onnx|install-tesseract-ci|prepare-ci-ffmpeg)\.sh$/,
   ],
-  go: [/^go\//, /^scripts\/(?:install-tesseract-ci|prepare-ci-ffmpeg)\.sh$/],
+  go: [/^go\/(?!parity\.json$)/, /^scripts\/(?:install-tesseract-ci|prepare-ci-ffmpeg)\.sh$/],
   elixir: [/^elixir\//, /^scripts\/lib\/workspace-reference-loader\.mjs$/],
   java: [/^java\//, /^scripts\/lib\/workspace-reference-loader\.mjs$/],
   ruby: [/^ruby\//, /^scripts\/lib\/workspace-reference-loader\.mjs$/],
