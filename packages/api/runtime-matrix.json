@@ -6707,9 +6707,14 @@
       "evidence": {
         "nodeImports": [
           "dns/promises",
+          "https",
           "net"
         ],
+        "nodeTypes": [
+          "http"
+        ],
         "globals": [
+          "Buffer",
           "process"
         ],
         "moleculeImports": [
