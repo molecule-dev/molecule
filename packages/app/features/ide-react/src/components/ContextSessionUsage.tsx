@@ -1,6 +1,7 @@
 import { type JSX, useEffect, useState } from 'react'
 
 import {
+  allowanceRemainingTone,
   type ChatUsageTokens,
   formatTokenTotal,
   totalPromptTokens,
@@ -74,10 +75,12 @@ export function ContextSessionUsage({
   data,
   loading,
   failed,
+  layout = 'stack',
 }: {
   data: SessionUsage | null
   loading: boolean
   failed: boolean
+  layout?: 'stack' | 'grid'
 }): JSX.Element {
   const { t } = useTranslation()
   const cm = getClassMap()
@@ -90,13 +93,28 @@ export function ContextSessionUsage({
   const unknown = t('ide.chat.context.unavailable', undefined, { defaultValue: 'Unavailable' })
   const pending = t('ide.chat.context.loading', undefined, { defaultValue: 'Loading…' })
   return (
-    <div className={cm.flex({ direction: 'col', gap: 'sm' })} aria-live="polite">
-      <div>
+    <div
+      className={layout === 'grid' ? undefined : cm.flex({ direction: 'col', gap: 'sm' })}
+      style={
+        layout === 'grid'
+          ? {
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: '12px',
+            }
+          : undefined
+      }
+      aria-live="polite"
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
         <div className={cm.flex({ justify: 'between', gap: 'md', align: 'baseline' })}>
-          <span>
+          <span className={cm.cn(cm.textMuted, cm.textSize('xs'))}>
             {t('ide.chat.context.session', undefined, { defaultValue: 'Current session' })}
           </span>
-          <strong>
+          <strong
+            className={cm.textSize('xs')}
+            style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}
+          >
             {available
               ? t(
                   'ide.chat.context.sessionTotal',
@@ -109,7 +127,10 @@ export function ContextSessionUsage({
           </strong>
         </div>
         {available && (
-          <div className={cm.cn(cm.textMuted, cm.textSize('xs'))}>
+          <div
+            className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+            style={{ opacity: 0.85, fontVariantNumeric: 'tabular-nums' }}
+          >
             {t(
               'ide.chat.context.sessionDetail',
               {
@@ -124,13 +145,17 @@ export function ContextSessionUsage({
           </div>
         )}
       </div>
-      <div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
         <div className={cm.flex({ justify: 'between', gap: 'md', align: 'baseline' })}>
-          <span>
+          <span className={cm.cn(cm.textMuted, cm.textSize('xs'))}>
             {t('ide.chat.context.allowance', undefined, { defaultValue: 'Overall AI allowance' })}
           </span>
           <strong
-            className={available && remaining != null && remaining <= 10 ? cm.textError : undefined}
+            className={cm.cn(
+              cm.textSize('xs'),
+              available && remaining != null && remaining <= 10 ? cm.textError : undefined,
+            )}
+            style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}
           >
             {!available
               ? loading
@@ -147,7 +172,31 @@ export function ContextSessionUsage({
                   : unknown}
           </strong>
         </div>
-        <div className={cm.cn(cm.textMuted, cm.textSize('xs'))}>
+        {available && remaining != null && (
+          <div
+            aria-hidden="true"
+            style={{
+              height: '4px',
+              borderRadius: '9999px',
+              overflow: 'hidden',
+              background: 'rgba(128,128,128,0.16)',
+            }}
+          >
+            <div
+              className={cm.progressColor(allowanceRemainingTone(remaining))}
+              style={{
+                width: `${remaining}%`,
+                height: '100%',
+                borderRadius: '9999px',
+                transition: 'width 200ms ease',
+              }}
+            />
+          </div>
+        )}
+        <div
+          className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+          style={{ opacity: 0.85, lineHeight: 1.4 }}
+        >
           {failed
             ? t('ide.chat.context.usageError', undefined, {
                 defaultValue: 'Usage could not be refreshed. Open details to retry.',

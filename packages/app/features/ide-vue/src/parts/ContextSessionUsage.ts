@@ -10,25 +10,16 @@
  * load-on-hover fetch is the `useContextSessionUsage` composable beside it,
  * the counterpart of React's hook of the same name.
  *
- * Styling uses `getClassMap()` (`cm.*`); the component adds no inline styles.
+ * Styling uses `getClassMap()` (`cm.*`); inline styles match React verbatim.
  * All user-facing text goes through `t()`.
  *
  * @module
  */
 
-import {
-  defineComponent,
-  h,
-  type MaybeRefOrGetter,
-  type PropType,
-  type Ref,
-  ref,
-  toValue,
-  type VNodeChild,
-  watch,
-} from 'vue'
+import { defineComponent, h, type PropType, type Ref, ref, type VNodeChild, watch } from 'vue'
 
 import {
+  allowanceRemainingTone,
   type ChatUsageTokens,
   formatTokenTotal,
   totalPromptTokens,
@@ -58,29 +49,25 @@ export interface ContextSessionUsageProps {
   loading: boolean
   /** Whether the last refresh failed (stated on the allowance row). */
   failed: boolean
+  /** Stack vertically (tooltip default) or arrange as a 2-column auto-fit grid (modal). */
+  layout?: 'stack' | 'grid'
 }
 
-/** How often the hook re-fetches while its summary is visible. */
+/** How often the composable re-fetches while its summary is visible. */
 const REFRESH_INTERVAL_MS = 15_000
 
 /**
  * Loads the existing conversation totals only while their summary is visible.
- * Call it in setup context (an `HttpProvider` in the tree supplies the
- * client). Re-fetches when the project, conversation or visibility changes
- * and every 15 seconds while visible; `refresh()` re-fetches at once. A
- * cancellation belongs to hover/navigation cleanup; a real failure is
- * rendered with retry rather than replacing missing usage with zero.
  *
- * @param projectId - The project whose chat usage to load, or a ref/getter of it.
- * @param conversationId - The conversation to scope the totals to, or a
- *   ref/getter of it (`null` scopes to the whole project).
- * @param active - Whether the summary is visible, or a ref/getter of it.
- * @returns The loaded state and `refresh()`.
+ * @param projectId - The project whose chat usage to load, or a getter of it.
+ * @param conversationId - The conversation to scope the totals to, or a getter of it.
+ * @param active - Whether the summary is visible, or a getter of it.
+ * @returns The loaded refs and `refresh()`.
  */
 export function useContextSessionUsage(
-  projectId: string | undefined | MaybeRefOrGetter<string | undefined>,
-  conversationId: string | null | undefined | MaybeRefOrGetter<string | null | undefined>,
-  active: boolean | MaybeRefOrGetter<boolean>,
+  projectId: string | undefined | (() => string | undefined),
+  conversationId: string | null | undefined | (() => string | null | undefined),
+  active: boolean | (() => boolean),
 ): {
   data: Ref<SessionUsage | null>
   loading: Ref<boolean>
@@ -93,22 +80,19 @@ export function useContextSessionUsage(
   const failed = ref(false)
   const revision = ref(0)
 
+  const readProject = (): string | undefined =>
+    typeof projectId === 'function' ? projectId() : projectId
+  const readConversation = (): string | null | undefined =>
+    typeof conversationId === 'function' ? conversationId() : conversationId
+  const readActive = (): boolean => (typeof active === 'function' ? active() : active)
+
   watch(
-    [
-      (): string | undefined => toValue(projectId),
-      (): string | null | undefined => toValue(conversationId),
-      (): boolean => toValue(active),
-      revision,
-    ],
+    () => [readProject(), readConversation(), readActive(), revision.value] as const,
     ([project, conversation, isActive], _previous, onCleanup) => {
       if (!project || !isActive) return
       const controller = new AbortController()
       let pending = false
 
-      /**
-       * Fetches once, collapsing overlapping ticks the way React's `pending`
-       * guard does, and ignores a reply the cleanup already cancelled.
-       */
       const load = async (): Promise<void> => {
         if (pending) return
         pending = true
@@ -126,9 +110,6 @@ export function useContextSessionUsage(
             failed.value = false
           }
         } catch (_error) {
-          // Cancellation belongs to hover/navigation cleanup; real failures
-          // are rendered with retry rather than replacing missing usage with
-          // zero.
           if (!controller.signal.aborted) {
             loading.value = false
             failed.value = true
@@ -167,12 +148,14 @@ export function useContextSessionUsage(
 export const ContextSessionUsage = defineComponent({
   name: 'ContextSessionUsage',
   props: {
-    /** The loaded usage, or `null` before the first reply. */
     data: { type: [Object, null] as PropType<SessionUsage | null>, required: true },
-    /** Whether a load is in flight (shown only while there is nothing to show). */
     loading: { type: Boolean, required: true },
-    /** Whether the last refresh failed (stated on the allowance row). */
     failed: { type: Boolean, required: true },
+    layout: {
+      type: String as PropType<'stack' | 'grid'>,
+      required: false,
+      default: 'stack',
+    },
   },
   setup(props) {
     const cm = getClassMap()
@@ -189,9 +172,6 @@ export const ContextSessionUsage = defineComponent({
       const unknown = t('ide.chat.context.unavailable', undefined, { defaultValue: 'Unavailable' })
       const pending = t('ide.chat.context.loading', undefined, { defaultValue: 'Loading…' })
 
-      // The allowance row's muted line: the error, the shared-across-projects
-      // note, the window, and the reset moment — the segments React renders
-      // (the falsy ones as nothing), joined the way the DOM draws them.
       let allowanceNote = ''
       if (props.failed) {
         allowanceNote += t('ide.chat.context.usageError', undefined, {
@@ -230,75 +210,139 @@ export const ContextSessionUsage = defineComponent({
         )
       }
 
-      return h('div', { class: cm.flex({ direction: 'col', gap: 'sm' }), 'aria-live': 'polite' }, [
-        h('div', [
-          h('div', { class: cm.flex({ justify: 'between', gap: 'md', align: 'baseline' }) }, [
-            h('span', [
-              t('ide.chat.context.session', undefined, { defaultValue: 'Current session' }),
-            ]),
-            h('strong', [
-              available
-                ? t(
-                    'ide.chat.context.sessionTotal',
-                    {
-                      tokens: formatTokenTotal(totalPromptTokens(data) + data.outputTokens),
-                    },
-                    { defaultValue: '{{tokens}} tokens' },
-                  )
-                : props.loading
-                  ? pending
-                  : unknown,
-            ]),
-          ]),
-          available
-            ? h('div', { class: cm.cn(cm.textMuted, cm.textSize('xs')) }, [
-                t(
-                  'ide.chat.context.sessionDetail',
-                  {
-                    input: formatTokenTotal(totalPromptTokens(data)),
-                    output: formatTokenTotal(data.outputTokens),
-                  },
-                  { defaultValue: '{{input}} input (incl. cache) · {{output}} output' },
-                ),
-                ...(data.streaming
-                  ? [' · ', t('ide.chat.context.live', undefined, { defaultValue: 'Live' })]
-                  : []),
-              ])
-            : null,
-        ]),
-        h('div', [
-          h('div', { class: cm.flex({ justify: 'between', gap: 'md', align: 'baseline' }) }, [
-            h('span', [
-              t('ide.chat.context.allowance', undefined, {
-                defaultValue: 'Overall AI allowance',
-              }),
-            ]),
-            h(
-              'strong',
-              {
-                class:
-                  available && remaining !== null && remaining <= 10 ? cm.textError : undefined,
-              },
-              [
-                !available
-                  ? props.loading
-                    ? pending
-                    : unknown
-                  : remaining !== null
+      return h(
+        'div',
+        {
+          class: props.layout === 'grid' ? undefined : cm.flex({ direction: 'col', gap: 'sm' }),
+          style:
+            props.layout === 'grid'
+              ? {
+                  display: 'grid',
+                  'grid-template-columns': 'repeat(auto-fit, minmax(220px, 1fr))',
+                  gap: '12px',
+                }
+              : undefined,
+          'aria-live': 'polite',
+        },
+        [
+          h('div', { style: { display: 'flex', 'flex-direction': 'column', gap: '2px' } }, [
+            h('div', { class: cm.flex({ justify: 'between', gap: 'md', align: 'baseline' }) }, [
+              h('span', { class: cm.cn(cm.textMuted, cm.textSize('xs')) }, [
+                t('ide.chat.context.session', undefined, { defaultValue: 'Current session' }),
+              ]),
+              h(
+                'strong',
+                {
+                  class: cm.textSize('xs'),
+                  style: { 'font-variant-numeric': 'tabular-nums', 'font-weight': '600' },
+                },
+                [
+                  available
                     ? t(
-                        'ide.chat.context.remainingPercent',
-                        { percent: remaining },
-                        { defaultValue: '~{{percent}}% remaining' },
+                        'ide.chat.context.sessionTotal',
+                        {
+                          tokens: formatTokenTotal(totalPromptTokens(data) + data.outputTokens),
+                        },
+                        { defaultValue: '{{tokens}} tokens' },
                       )
-                    : percent === null
-                      ? t('ide.chat.context.unmetered', undefined, { defaultValue: 'Unmetered' })
+                    : props.loading
+                      ? pending
                       : unknown,
-              ],
+                ],
+              ),
+            ]),
+            available
+              ? h(
+                  'div',
+                  {
+                    class: cm.cn(cm.textMuted, cm.textSize('xs')),
+                    style: { opacity: '0.85', 'font-variant-numeric': 'tabular-nums' },
+                  },
+                  [
+                    t(
+                      'ide.chat.context.sessionDetail',
+                      {
+                        input: formatTokenTotal(totalPromptTokens(data)),
+                        output: formatTokenTotal(data.outputTokens),
+                      },
+                      { defaultValue: '{{input}} input (incl. cache) · {{output}} output' },
+                    ),
+                    ...(data.streaming
+                      ? [' · ', t('ide.chat.context.live', undefined, { defaultValue: 'Live' })]
+                      : []),
+                  ],
+                )
+              : null,
+          ]),
+          h('div', { style: { display: 'flex', 'flex-direction': 'column', gap: '4px' } }, [
+            h('div', { class: cm.flex({ justify: 'between', gap: 'md', align: 'baseline' }) }, [
+              h('span', { class: cm.cn(cm.textMuted, cm.textSize('xs')) }, [
+                t('ide.chat.context.allowance', undefined, {
+                  defaultValue: 'Overall AI allowance',
+                }),
+              ]),
+              h(
+                'strong',
+                {
+                  class: cm.cn(
+                    cm.textSize('xs'),
+                    available && remaining !== null && remaining <= 10 ? cm.textError : undefined,
+                  ),
+                  style: { 'font-variant-numeric': 'tabular-nums', 'font-weight': '600' },
+                },
+                [
+                  !available
+                    ? props.loading
+                      ? pending
+                      : unknown
+                    : remaining !== null
+                      ? t(
+                          'ide.chat.context.remainingPercent',
+                          { percent: remaining },
+                          { defaultValue: '~{{percent}}% remaining' },
+                        )
+                      : percent === null
+                        ? t('ide.chat.context.unmetered', undefined, { defaultValue: 'Unmetered' })
+                        : unknown,
+                ],
+              ),
+            ]),
+            available && remaining !== null
+              ? h(
+                  'div',
+                  {
+                    'aria-hidden': 'true',
+                    style: {
+                      height: '4px',
+                      'border-radius': '9999px',
+                      overflow: 'hidden',
+                      background: 'rgba(128,128,128,0.16)',
+                    },
+                  },
+                  [
+                    h('div', {
+                      class: cm.progressColor(allowanceRemainingTone(remaining)),
+                      style: {
+                        width: `${remaining}%`,
+                        height: '100%',
+                        'border-radius': '9999px',
+                        transition: 'width 200ms ease',
+                      },
+                    }),
+                  ],
+                )
+              : null,
+            h(
+              'div',
+              {
+                class: cm.cn(cm.textMuted, cm.textSize('xs')),
+                style: { opacity: '0.85', 'line-height': '1.4' },
+              },
+              [allowanceNote],
             ),
           ]),
-          h('div', { class: cm.cn(cm.textMuted, cm.textSize('xs')) }, [allowanceNote]),
-        ]),
-      ])
+        ],
+      )
     }
   },
 })

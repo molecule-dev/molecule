@@ -35,6 +35,8 @@ export interface ContextSessionUsageProps {
   loading: boolean
   /** Whether the last refresh failed (stated on the allowance row). */
   failed: boolean
+  /** Stack vertically (tooltip default) or arrange as a 2-column auto-fit grid (modal). */
+  layout?: 'stack' | 'grid'
 }
 
 /** How often the hook re-fetches while its summary is visible. */

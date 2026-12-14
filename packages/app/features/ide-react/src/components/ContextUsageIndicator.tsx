@@ -2,7 +2,13 @@ import { type JSX, useEffect, useState } from 'react'
 
 import type { ContextCompaction, ContextUsage } from '@molecule/app-ai-chat'
 import { formatTokenCount } from '@molecule/app-ai-models'
-import { contextCategoryLabel, mergeContextHistory } from '@molecule/app-ide-panel-logic/panels'
+import {
+  buildContextHistoryChart,
+  contextCategoryColor,
+  contextCategoryLabel,
+  mergeContextHistory,
+  sortedCompositionCategories,
+} from '@molecule/app-ide-panel-logic/panels'
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
 import { Modal, Progress, Tooltip } from '@molecule/app-ui-react'
@@ -69,7 +75,10 @@ function ContextUsageView({
   const targetLabel = target
     ? t('ide.chat.context.target', undefined, { defaultValue: 'Compaction target' })
     : t('ide.chat.context.window', undefined, { defaultValue: 'Context window' })
+  const tokenUnit = t('ide.chat.context.tokenUnit', undefined, { defaultValue: 'tokens' })
   const composition = usage.composition
+  const categories = sortedCompositionCategories(composition)
+  const barCategories = categories.filter((category) => (category.percent ?? 0) > 0)
   const label = t(
     'ide.chat.context.indicator',
     {
@@ -81,38 +90,66 @@ function ContextUsageView({
     { defaultValue: '{{tokens}} / {{limit}} tokens · {{target}} ({{percent}}%)' },
   )
   const samples = mergeContextHistory(history, [usage])
-  const contextSummary = (
-    <div className={cm.flex({ direction: 'col', gap: 'sm' })}>
-      <div className={cm.flex({ justify: 'between', align: 'center', gap: 'md' })}>
-        <strong>{status}</strong>
-        <strong className={color}>{percent}%</strong>
+  const chart = buildContextHistoryChart(samples, limit)
+
+  const renderContextSummary = (showWindowSize: boolean): JSX.Element => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div className={cm.flex({ justify: 'between', align: 'baseline', gap: 'md' })}>
+        <strong className={cm.textSize('xs')} style={{ fontWeight: 600 }}>
+          {status}
+        </strong>
+        <strong
+          className={cm.cn(color, cm.textSize('sm'))}
+          style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}
+        >
+          {percent}%
+        </strong>
       </div>
-      <Progress value={percent} color={tone} size="sm" label={targetLabel} />
-      <div className={cm.cn(cm.textMuted, cm.textSize('xs'))}>
-        {formatTokenCount(usage.inputTokens)} / {formatTokenCount(limit)}{' '}
-        {t('ide.chat.context.tokenUnit', undefined, { defaultValue: 'tokens' })}
-        <div>
+      <div
+        className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'baseline',
+          gap: '8px',
+        }}
+      >
+        <span>{targetLabel}</span>
+        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+          {formatTokenCount(usage.inputTokens)} / {formatTokenCount(limit)} {tokenUnit}
+        </span>
+      </div>
+      <Progress value={percent} color={tone} size="sm" />
+      <div
+        className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'baseline',
+          gap: '8px',
+          flexWrap: 'wrap',
+          opacity: 0.85,
+        }}
+      >
+        <span>
           {t(
             'ide.chat.context.headroom',
             { tokens: formatTokenCount(Math.max(0, limit - usage.inputTokens)) },
             { defaultValue: '{{tokens}} tokens of headroom' },
           )}
-        </div>
+        </span>
+        {showWindowSize && (
+          <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+            {t(
+              'ide.chat.context.windowSize',
+              { tokens: formatTokenCount(usage.contextWindow) },
+              { defaultValue: 'Model context window: {{tokens}} tokens.' },
+            )}
+          </span>
+        )}
       </div>
     </div>
   )
-  const maxTokens = Math.max(limit, ...samples.map((sample) => sample.inputTokens), 1)
-  const start = Date.parse(samples[0]?.at ?? '') || 0
-  const end = Date.parse(samples.at(-1)?.at ?? '') || start
-  const points = samples
-    .map((sample, i) => {
-      const x =
-        end > start
-          ? 8 + 304 * ((Date.parse(sample.at ?? '') - start) / (end - start))
-          : 8 + 304 * (i / Math.max(1, samples.length - 1))
-      return `${x},${88 - (80 * sample.inputTokens) / maxTokens}`
-    })
-    .join(' ')
 
   return (
     <>
@@ -125,23 +162,63 @@ function ContextUsageView({
       >
         <Tooltip
           placement="top-end"
-          style={{ width: 320, maxWidth: 'calc(100vw - 32px)', whiteSpace: 'normal' }}
+          automationId="chat-context-tooltip"
+          style={{
+            width: 312,
+            maxWidth: 'calc(100vw - 32px)',
+            whiteSpace: 'normal',
+            padding: 0,
+            borderRadius: 10,
+            boxShadow: '0 12px 32px rgba(0, 0, 0, 0.28)',
+          }}
           content={
             <div
-              className={cm.flex({ direction: 'col', gap: 'md' })}
-              style={{ padding: '8px 0' }}
+              style={{ display: 'flex', flexDirection: 'column' }}
               onMouseEnter={() => setPreview(true)}
               onMouseLeave={() => setPreview(false)}
             >
-              {contextSummary}
-              <div className={cm.borderT} style={{ paddingTop: 12 }}>
+              <div style={{ padding: '12px 14px 10px' }}>{renderContextSummary(false)}</div>
+              <div
+                style={{
+                  padding: '10px 14px',
+                  borderTop: '1px solid rgba(128,128,128,0.16)',
+                }}
+              >
                 <ContextSessionUsage {...session} />
               </div>
-              <span className={cm.cn(cm.textMuted, cm.textSize('xs'))}>
-                {t('ide.chat.context.openDetails', undefined, {
-                  defaultValue: 'Click for breakdown, history and settings',
-                })}
-              </span>
+              <div
+                style={{
+                  padding: '8px 14px',
+                  borderTop: '1px solid rgba(128,128,128,0.14)',
+                  background: 'rgba(128,128,128,0.05)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                }}
+              >
+                <span className={cm.cn(cm.textMuted, cm.textSize('xs'))}>
+                  {t('ide.chat.context.openDetails', undefined, {
+                    defaultValue: 'Click for breakdown, history and settings',
+                  })}
+                </span>
+                <svg
+                  aria-hidden="true"
+                  width="12"
+                  height="12"
+                  viewBox="0 0 12 12"
+                  style={{ flexShrink: 0, opacity: 0.6 }}
+                >
+                  <path
+                    d="M4.5 3l3 3-3 3"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
             </div>
           }
         >
@@ -173,6 +250,9 @@ function ContextUsageView({
                 opacity: preview ? 1 : 0,
                 overflow: 'hidden',
                 whiteSpace: 'nowrap',
+                fontVariantNumeric: 'tabular-nums',
+                fontSize: '11px',
+                fontWeight: 500,
                 transition: 'opacity 150ms',
               }}
             >
@@ -204,84 +284,320 @@ function ContextUsageView({
           </button>
         </Tooltip>
       </div>
-      <Modal open={open} onClose={() => setOpen(false)} title={title} size="lg">
-        <div className={cm.flex({ direction: 'col', gap: 'lg' })}>
-          <section className={cm.card({ variant: 'outline' })} style={cm.sp({ p: 4 })}>
-            {contextSummary}
-            <div className={cm.borderT} style={{ marginTop: 16, paddingTop: 16 }}>
-              <ContextSessionUsage {...session} />
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={title}
+        size="lg"
+        automationId="chat-context-modal"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <section
+            data-mol-id="chat-context-overview"
+            style={{
+              border: '1px solid rgba(128,128,128,0.2)',
+              borderRadius: '8px',
+              overflow: 'hidden',
+            }}
+          >
+            <div style={{ padding: '14px 16px' }}>
+              {renderContextSummary(true)}
+              {target != null && (
+                <p
+                  className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+                  style={{ margin: '8px 0 0', opacity: 0.85, lineHeight: 1.45 }}
+                >
+                  {t('ide.chat.context.targetHelp', undefined, {
+                    defaultValue:
+                      'Compaction is scheduled around this target; progress can continue while the summary is prepared.',
+                  })}
+                </p>
+              )}
             </div>
-          </section>
-          <div className={cm.flex({ gap: 'sm', wrap: 'wrap' })}>
-            {projectId && (
-              <button
-                type="button"
-                data-mol-id="chat-context-refresh"
-                className={cm.cn(
-                  cm.button({ variant: 'outline', color: 'secondary', size: 'sm' }),
-                  cm.touchTargetCompact,
-                )}
-                disabled={session.loading}
-                onClick={session.refresh}
-              >
-                {t('ide.chat.context.refresh', undefined, { defaultValue: 'Refresh usage' })}
-              </button>
-            )}
-            {onOpenSettings && (
-              <button
-                type="button"
-                data-mol-id="chat-context-settings"
-                className={cm.cn(
-                  cm.button({ variant: 'outline', color: 'secondary', size: 'sm' }),
-                  cm.touchTargetCompact,
-                )}
-                onClick={() => {
-                  setOpen(false)
-                  onOpenSettings()
+            <div
+              style={{
+                padding: '12px 16px',
+                borderTop: '1px solid rgba(128,128,128,0.14)',
+              }}
+            >
+              <ContextSessionUsage {...session} layout="grid" />
+            </div>
+            {(projectId || onOpenSettings) && (
+              <div
+                style={{
+                  padding: '8px 16px',
+                  borderTop: '1px solid rgba(128,128,128,0.14)',
+                  background: 'rgba(128,128,128,0.04)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  gap: '8px',
+                  flexWrap: 'wrap',
                 }}
               >
-                {t('ide.chat.context.settings', undefined, { defaultValue: 'Chat settings' })}
-              </button>
+                {projectId && (
+                  <button
+                    type="button"
+                    data-mol-id="chat-context-refresh"
+                    className={cm.cn(
+                      cm.button({ variant: 'outline', color: 'secondary', size: 'xs' }),
+                      cm.touchTargetCompact,
+                    )}
+                    disabled={session.loading}
+                    onClick={session.refresh}
+                  >
+                    {t('ide.chat.context.refresh', undefined, { defaultValue: 'Refresh usage' })}
+                  </button>
+                )}
+                {onOpenSettings && (
+                  <button
+                    type="button"
+                    data-mol-id="chat-context-settings"
+                    className={cm.cn(
+                      cm.button({ variant: 'outline', color: 'secondary', size: 'xs' }),
+                      cm.touchTargetCompact,
+                    )}
+                    onClick={() => {
+                      setOpen(false)
+                      onOpenSettings()
+                    }}
+                  >
+                    {t('ide.chat.context.settings', undefined, { defaultValue: 'Chat settings' })}
+                  </button>
+                )}
+              </div>
             )}
-          </div>
-          {target != null && (
-            <p className={cm.cn(cm.textMuted, cm.textSize('sm'))}>
-              {t('ide.chat.context.targetHelp', undefined, {
-                defaultValue:
-                  'Compaction is scheduled around this target; progress can continue while the summary is prepared.',
-              })}
-            </p>
-          )}
-          <p className={cm.cn(cm.textMuted, cm.textSize('sm'))}>
-            {t(
-              'ide.chat.context.windowSize',
-              { tokens: formatTokenCount(usage.contextWindow) },
-              { defaultValue: 'Model context window: {{tokens}} tokens.' },
-            )}
-          </p>
+          </section>
           {composition && (
-            <section className={cm.flex({ direction: 'col', gap: 'sm' })}>
-              <h3 className={cm.fontWeight('semibold')}>
-                {t('ide.chat.context.breakdown', undefined, {
-                  defaultValue: 'Request composition',
-                })}
-              </h3>
-              <p>
-                {composition.actualInputTokens != null
-                  ? t(
-                      'ide.chat.context.actual',
-                      { tokens: composition.actualInputTokens.toLocaleString() },
-                      {
+            <section
+              data-mol-id="chat-context-composition"
+              style={{
+                border: '1px solid rgba(128,128,128,0.2)',
+                borderRadius: '8px',
+                padding: '12px 14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <h3
+                  className={cm.cn(cm.fontWeight('semibold'), cm.textSize('xs'))}
+                  style={{ margin: 0 }}
+                >
+                  {t('ide.chat.context.breakdown', undefined, {
+                    defaultValue: 'Request composition',
+                  })}
+                </h3>
+                <p
+                  className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+                  style={{ margin: 0, fontVariantNumeric: 'tabular-nums' }}
+                >
+                  {composition.actualInputTokens != null
+                    ? t(
+                        'ide.chat.context.actual',
+                        { tokens: composition.actualInputTokens.toLocaleString() },
+                        {
+                          defaultValue:
+                            'Provider-reported input: {{tokens}} tokens (including cached input).',
+                        },
+                      )
+                    : t('ide.chat.context.pending', undefined, {
                         defaultValue:
-                          'Provider-reported input: {{tokens}} tokens (including cached input).',
-                      },
-                    )
-                  : t('ide.chat.context.pending', undefined, {
-                      defaultValue:
-                        'Provider usage is pending; current token counts are estimates.',
+                          'Provider usage is pending; current token counts are estimates.',
+                      })}
+                </p>
+              </div>
+              {barCategories.length > 0 && (
+                <div
+                  data-mol-id="chat-context-composition-bar"
+                  aria-hidden="true"
+                  style={{
+                    display: 'flex',
+                    gap: '2px',
+                    height: '8px',
+                    borderRadius: '9999px',
+                    overflow: 'hidden',
+                    background: 'rgba(128,128,128,0.12)',
+                  }}
+                >
+                  {barCategories.map((category) => (
+                    <span
+                      key={category.id}
+                      style={{
+                        flexGrow: category.percent ?? 0,
+                        flexBasis: 0,
+                        minWidth: '3px',
+                        background: contextCategoryColor(category.id),
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+              <div style={{ overflowX: 'auto' }}>
+                <table
+                  className={cm.table}
+                  style={{ textAlign: 'left', borderCollapse: 'collapse', fontSize: '12px' }}
+                >
+                  <caption className={cm.srOnly}>
+                    {t('ide.chat.context.breakdown', undefined, {
+                      defaultValue: 'Request composition',
                     })}
-              </p>
-              <p className={cm.textMuted}>
+                  </caption>
+                  <thead className={cm.tableHeader}>
+                    <tr style={{ borderColor: 'rgba(128,128,128,0.16)' }}>
+                      <th
+                        className={cm.tableHead}
+                        style={{ height: 'auto', padding: '6px 8px', fontSize: '11px' }}
+                      >
+                        {t('ide.chat.context.category', undefined, { defaultValue: 'Category' })}
+                      </th>
+                      <th
+                        className={cm.tableHead}
+                        style={{
+                          height: 'auto',
+                          padding: '6px 8px',
+                          fontSize: '11px',
+                          textAlign: 'right',
+                        }}
+                      >
+                        {t('ide.chat.context.tokens', undefined, { defaultValue: 'Est. tokens' })}
+                      </th>
+                      <th
+                        className={cm.tableHead}
+                        style={{
+                          height: 'auto',
+                          padding: '6px 8px',
+                          fontSize: '11px',
+                          textAlign: 'right',
+                        }}
+                      >
+                        {t('ide.chat.context.share', undefined, { defaultValue: 'Share' })}
+                      </th>
+                      <th
+                        className={cm.tableHead}
+                        style={{
+                          height: 'auto',
+                          padding: '6px 8px',
+                          fontSize: '11px',
+                          textAlign: 'right',
+                        }}
+                      >
+                        {t('ide.chat.context.bytes', undefined, { defaultValue: 'Bytes' })}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className={cm.tableBody}>
+                    {categories.map((category) => (
+                      <tr
+                        key={category.id}
+                        className={cm.tableRow}
+                        style={{ borderColor: 'rgba(128,128,128,0.16)' }}
+                      >
+                        <th
+                          scope="row"
+                          className={cm.tableCell}
+                          style={{ padding: '6px 8px', fontWeight: 500 }}
+                        >
+                          <span
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                          >
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                width: '8px',
+                                height: '8px',
+                                borderRadius: '50%',
+                                flexShrink: 0,
+                                background: contextCategoryColor(category.id),
+                              }}
+                            />
+                            {contextCategoryLabel(t, category.id)}
+                          </span>
+                        </th>
+                        <td
+                          className={cm.tableCell}
+                          style={{
+                            padding: '6px 8px',
+                            textAlign: 'right',
+                            fontVariantNumeric: 'tabular-nums',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {category.estimatedTokens?.toLocaleString() ?? '—'}
+                          {category.unknownItems > 0 ? ' + ?' : ''}
+                        </td>
+                        <td
+                          className={cm.tableCell}
+                          style={{
+                            padding: '6px 8px',
+                            textAlign: 'right',
+                            fontVariantNumeric: 'tabular-nums',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'flex-end',
+                              gap: '6px',
+                            }}
+                          >
+                            {category.percent != null && (
+                              <span
+                                aria-hidden="true"
+                                style={{
+                                  width: '36px',
+                                  height: '4px',
+                                  borderRadius: '9999px',
+                                  overflow: 'hidden',
+                                  background: 'rgba(128,128,128,0.16)',
+                                  display: 'inline-block',
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    display: 'block',
+                                    width: `${Math.min(100, Math.max(0, category.percent))}%`,
+                                    height: '100%',
+                                    borderRadius: '9999px',
+                                    background: contextCategoryColor(category.id),
+                                  }}
+                                />
+                              </span>
+                            )}
+                            <span>{category.percent == null ? '—' : `${category.percent}%`}</span>
+                          </span>
+                        </td>
+                        <td
+                          className={cm.cn(cm.tableCell, cm.textMuted)}
+                          style={{
+                            padding: '6px 8px',
+                            textAlign: 'right',
+                            fontVariantNumeric: 'tabular-nums',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {category.bytes.toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p
+                className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+                style={{ margin: 0, opacity: 0.85, lineHeight: 1.45 }}
+              >
                 {t(
                   'ide.chat.context.estimate',
                   {
@@ -296,113 +612,166 @@ function ContextUsageView({
                 )}
               </p>
               {(composition.unknownTokenItems > 0 || composition.serializationFailures > 0) && (
-                <p className={cm.textMuted}>
+                <p
+                  className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+                  style={{
+                    margin: 0,
+                    padding: '6px 10px',
+                    borderRadius: '6px',
+                    border: '1px solid rgba(227,179,65,0.32)',
+                    background: 'rgba(227,179,65,0.08)',
+                    lineHeight: 1.45,
+                  }}
+                >
                   {t('ide.chat.context.unknown', undefined, {
                     defaultValue:
                       'Some image, attachment, or unmeasurable content has an unknown token cost and is excluded from estimated shares.',
                   })}
                 </p>
               )}
-              <div style={{ overflowX: 'auto' }}>
-                <table className={cm.table} style={{ textAlign: 'left' }}>
-                  <caption className={cm.srOnly}>
-                    {t('ide.chat.context.breakdown', undefined, {
-                      defaultValue: 'Request composition',
-                    })}
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th className={cm.tableHead}>
-                        {t('ide.chat.context.category', undefined, { defaultValue: 'Category' })}
-                      </th>
-                      <th className={cm.tableHead}>
-                        {t('ide.chat.context.tokens', undefined, { defaultValue: 'Est. tokens' })}
-                      </th>
-                      <th className={cm.tableHead}>
-                        {t('ide.chat.context.share', undefined, { defaultValue: 'Share' })}
-                      </th>
-                      <th className={cm.tableHead}>
-                        {t('ide.chat.context.bytes', undefined, { defaultValue: 'Bytes' })}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...composition.categories]
-                      .filter((category) => category.bytes > 0 || category.unknownItems > 0)
-                      .sort((a, b) => (b.estimatedTokens ?? 0) - (a.estimatedTokens ?? 0))
-                      .map((category) => (
-                        <tr key={category.id} className={cm.tableRow}>
-                          <th scope="row" className={cm.tableCell}>
-                            {contextCategoryLabel(t, category.id)}
-                          </th>
-                          <td className={cm.tableCell}>
-                            {category.estimatedTokens?.toLocaleString() ?? '—'}
-                            {category.unknownItems > 0 ? ' + ?' : ''}
-                          </td>
-                          <td className={cm.tableCell}>
-                            {category.percent == null ? '—' : `${category.percent}%`}
-                          </td>
-                          <td className={cm.tableCell}>{category.bytes.toLocaleString()}</td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
             </section>
           )}
-          {samples.length > 1 && (
-            <figure style={{ margin: '16px 0' }}>
-              <figcaption className={cm.fontWeight('semibold')}>
-                {t(
-                  'ide.chat.context.history',
-                  { count: samples.length },
-                  { defaultValue: 'Context over time · {{count}} requests' },
-                )}
+          {chart && (
+            <figure
+              data-mol-id="chat-context-history"
+              style={{
+                margin: 0,
+                border: '1px solid rgba(128,128,128,0.2)',
+                borderRadius: '8px',
+                padding: '12px 14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+              }}
+            >
+              <figcaption
+                style={{
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                }}
+              >
+                <span className={cm.cn(cm.fontWeight('semibold'), cm.textSize('xs'))}>
+                  {t(
+                    'ide.chat.context.history',
+                    { count: chart.count },
+                    { defaultValue: 'Context over time · {{count}} requests' },
+                  )}
+                </span>
+                <span
+                  className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+                  style={{ fontVariantNumeric: 'tabular-nums' }}
+                >
+                  {formatTokenCount(chart.maxTokens)} {tokenUnit}
+                </span>
               </figcaption>
               <svg
+                className={color}
                 viewBox="0 0 320 96"
                 role="img"
                 aria-label={t('ide.chat.context.chart', undefined, {
                   defaultValue: 'Input tokens over time; dashed line marks the current target',
                 })}
-                style={{ width: '100%', height: 120 }}
+                style={{ width: '100%', height: '112px', display: 'block' }}
               >
                 <line
                   x1="8"
                   x2="312"
-                  y1={88 - (80 * limit) / maxTokens}
-                  y2={88 - (80 * limit) / maxTokens}
+                  y1="8"
+                  y2="8"
                   stroke="currentColor"
-                  opacity=".4"
-                  strokeDasharray="4 4"
+                  opacity=".12"
+                  strokeWidth="1"
                 />
-                <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" />
+                <line
+                  x1="8"
+                  x2="312"
+                  y1="48"
+                  y2="48"
+                  stroke="currentColor"
+                  opacity=".12"
+                  strokeWidth="1"
+                />
+                <line
+                  x1="8"
+                  x2="312"
+                  y1="88"
+                  y2="88"
+                  stroke="currentColor"
+                  opacity=".16"
+                  strokeWidth="1"
+                />
+                <line
+                  x1="8"
+                  x2="312"
+                  y1={chart.targetY}
+                  y2={chart.targetY}
+                  stroke="currentColor"
+                  opacity=".45"
+                  strokeWidth="1"
+                  strokeDasharray="4 3"
+                />
+                <polygon points={chart.areaPoints} fill="currentColor" opacity=".12" />
+                <polyline
+                  points={chart.points}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <circle cx={chart.lastX} cy={chart.lastY} r="3" fill="currentColor" />
               </svg>
               <div
-                className={cm.textMuted}
-                style={{ display: 'flex', justifyContent: 'space-between' }}
+                className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
               >
-                <span>{start ? new Date(start).toLocaleTimeString() : ''}</span>
-                <span>
-                  {formatTokenCount(maxTokens)}{' '}
-                  {t('ide.chat.context.tokenUnit', undefined, { defaultValue: 'tokens' })}
-                </span>
-                <span>{end ? new Date(end).toLocaleTimeString() : ''}</span>
+                <span>{chart.start ? new Date(chart.start).toLocaleTimeString() : ''}</span>
+                <span>{chart.end ? new Date(chart.end).toLocaleTimeString() : ''}</span>
               </div>
             </figure>
           )}
           {compactions.length > 0 && (
-            <details data-mol-id="chat-context-compactions">
-              <summary>
+            <details
+              data-mol-id="chat-context-compactions"
+              style={{
+                border: '1px solid rgba(128,128,128,0.2)',
+                borderRadius: '8px',
+                overflow: 'hidden',
+              }}
+            >
+              <summary
+                className={cm.cn(cm.fontWeight('medium'), cm.textSize('xs'))}
+                style={{ padding: '9px 14px', cursor: 'pointer', userSelect: 'none' }}
+              >
                 {t(
                   'ide.chat.context.compactions',
                   { count: compactions.length },
                   { defaultValue: 'Completed compactions: {{count}}' },
                 )}
               </summary>
-              <ul>
+              <ul
+                style={{
+                  listStyle: 'none',
+                  margin: 0,
+                  padding: '6px 14px 10px',
+                  borderTop: '1px solid rgba(128,128,128,0.14)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '4px',
+                }}
+              >
                 {compactions.map((event, index) => (
-                  <li key={`${event.at}-${index}`}>
+                  <li
+                    key={`${event.at}-${index}`}
+                    className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+                    style={{ fontVariantNumeric: 'tabular-nums' }}
+                  >
                     {t(
                       'ide.chat.context.compaction',
                       {

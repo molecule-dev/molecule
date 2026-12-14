@@ -16,7 +16,12 @@
  * @module
  */
 
-import type { ContextCategoryId, ContextUsage } from '@molecule/app-ai-chat'
+import type {
+  ContextCategory,
+  ContextCategoryId,
+  ContextComposition,
+  ContextUsage,
+} from '@molecule/app-ai-chat'
 import type { TranslateFunction } from '@molecule/app-i18n'
 
 /**
@@ -77,6 +82,139 @@ export function contextCategoryLabel(t: TranslateFunction, id: ContextCategoryId
       return t('ide.chat.context.category.structuralOverhead', undefined, {
         defaultValue: 'Request structure',
       })
+  }
+}
+
+/**
+ * A distinct, theme-safe swatch color for one context-usage category so the
+ * stacked composition bar and table rows share a single palette across every
+ * framework port. Exhaustive over {@link ContextCategoryId}.
+ *
+ * @param id - The category id.
+ * @returns A CSS hex color string.
+ */
+export function contextCategoryColor(id: ContextCategoryId): string {
+  switch (id) {
+    case 'toolResults':
+      return '#4b8bf5'
+    case 'toolCalls':
+      return '#7c6cf6'
+    case 'assistantText':
+      return '#34b37e'
+    case 'userText':
+      return '#2ca6c9'
+    case 'reasoning':
+      return '#d9822b'
+    case 'system':
+      return '#8b949e'
+    case 'toolDefinitions':
+      return '#a77ce6'
+    case 'serverTools':
+      return '#5c7cfa'
+    case 'summary':
+      return '#2bb6a8'
+    case 'images':
+      return '#e06c9f'
+    case 'attachments':
+      return '#d69e2e'
+    case 'structuralOverhead':
+      return '#6e7681'
+  }
+}
+
+/**
+ * The measurable composition categories, sorted largest estimated token share
+ * first so the most expensive sources sit at the top of the table and lead the
+ * stacked breakdown bar.
+ *
+ * @param composition - The usage sample's composition payload.
+ * @returns Non-empty categories ordered by descending `estimatedTokens`.
+ */
+export function sortedCompositionCategories(
+  composition: ContextComposition | null | undefined,
+): ContextCategory[] {
+  if (!composition) return []
+  return [...composition.categories]
+    .filter((category) => category.bytes > 0 || category.unknownItems > 0)
+    .sort((a, b) => (b.estimatedTokens ?? 0) - (a.estimatedTokens ?? 0))
+}
+
+/**
+ * Semantic tone for the remaining AI allowance meter: green while healthy,
+ * amber at or under 25% remaining, red at or under 10% remaining.
+ *
+ * @param remaining - Remaining allowance percent (`0–100`), or `null`.
+ * @returns `'success' | 'warning' | 'error'`.
+ */
+export function allowanceRemainingTone(remaining: number | null): 'success' | 'warning' | 'error' {
+  if (remaining == null) return 'success'
+  if (remaining <= 10) return 'error'
+  if (remaining <= 25) return 'warning'
+  return 'success'
+}
+
+/**
+ * Deterministic SVG geometry for the "Context over time" chart shared by every
+ * framework port (`viewBox="0 0 320 96"`).
+ */
+export interface ContextHistoryChart {
+  /** Number of plotted requests. */
+  count: number
+  /** Upper Y-axis token bound (at least the active limit). */
+  maxTokens: number
+  /** Timestamp (ms) of the earliest sample, or `0` when absent. */
+  start: number
+  /** Timestamp (ms) of the latest sample, or `0` when absent. */
+  end: number
+  /** Y coordinate of the dashed target/limit line. */
+  targetY: string
+  /** Space-separated `x,y` coordinates for the `<polyline>`. */
+  points: string
+  /** Closed polygon coordinates (`firstX,88 ... lastX,88`) for the translucent area fill. */
+  areaPoints: string
+  /** X coordinate of the latest sample's endpoint dot. */
+  lastX: string
+  /** Y coordinate of the latest sample's endpoint dot. */
+  lastY: string
+}
+
+/**
+ * Computes the deterministic SVG geometry for the context history chart across
+ * a merged sequence of usage samples.
+ *
+ * @param samples - Merged usage samples, oldest first.
+ * @param limit - Active context limit (compaction target or context window).
+ * @returns Chart geometry, or `null` when fewer than 2 samples exist.
+ */
+export function buildContextHistoryChart(
+  samples: readonly ContextUsage[],
+  limit: number,
+): ContextHistoryChart | null {
+  if (samples.length <= 1) return null
+  const maxTokens = Math.max(limit, ...samples.map((sample) => sample.inputTokens), 1)
+  const start = Date.parse(samples[0]?.at ?? '') || 0
+  const end = Date.parse(samples.at(-1)?.at ?? '') || start
+  const coords = samples.map((sample, i) => {
+    const x =
+      end > start
+        ? 8 + 304 * ((Date.parse(sample.at ?? '') - start) / (end - start))
+        : 8 + 304 * (i / Math.max(1, samples.length - 1))
+    const y = 88 - (80 * sample.inputTokens) / maxTokens
+    return { x, y }
+  })
+  const points = coords.map((pt) => `${pt.x},${pt.y}`).join(' ')
+  const first = coords[0]!
+  const last = coords[coords.length - 1]!
+  return {
+    count: samples.length,
+    maxTokens,
+    start,
+    end,
+    targetY: `${88 - (80 * limit) / maxTokens}`,
+    points,
+    areaPoints: `${first.x},88 ${points} ${last.x},88`,
+    lastX: `${last.x}`,
+    lastY: `${last.y}`,
   }
 }
 

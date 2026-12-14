@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ContextComposition, ContextUsage } from '@molecule/app-ai-chat'
+import type { ContextCategoryId, ContextComposition, ContextUsage } from '@molecule/app-ai-chat'
 
-import { mergeContextHistory } from '../components/context-usage-utilities.js'
+import {
+  allowanceRemainingTone,
+  buildContextHistoryChart,
+  contextCategoryColor,
+  mergeContextHistory,
+  sortedCompositionCategories,
+} from '../components/context-usage-utilities.js'
 
 const composition: ContextComposition = {
   version: 1,
@@ -67,5 +73,111 @@ describe('mergeContextHistory', () => {
     expect(merged).toHaveLength(128)
     expect(merged.map((usage) => usage.requestId).slice(0, 3)).toEqual(['0', '23', '24'])
     expect(merged.at(-1)?.requestId).toBe('149')
+  })
+})
+
+describe('contextCategoryColor', () => {
+  it('returns a hex swatch for every context category id', () => {
+    const ids: ContextCategoryId[] = [
+      'system',
+      'summary',
+      'toolDefinitions',
+      'serverTools',
+      'userText',
+      'assistantText',
+      'reasoning',
+      'toolCalls',
+      'toolResults',
+      'images',
+      'attachments',
+      'structuralOverhead',
+    ]
+    for (const id of ids) {
+      expect(contextCategoryColor(id)).toMatch(/^#[0-9a-f]{6}$/i)
+    }
+  })
+})
+
+describe('sortedCompositionCategories', () => {
+  it('filters empty categories and sorts largest estimated tokens first', () => {
+    const sorted = sortedCompositionCategories({
+      ...composition,
+      categories: [
+        {
+          id: 'system',
+          chars: 0,
+          bytes: 0,
+          items: 0,
+          unknownItems: 0,
+          estimatedTokens: 0,
+          percent: 0,
+          bytePercent: 0,
+        },
+        {
+          id: 'userText',
+          chars: 400,
+          bytes: 400,
+          items: 1,
+          unknownItems: 0,
+          estimatedTokens: 100,
+          percent: 10,
+          bytePercent: 10,
+        },
+        {
+          id: 'toolResults',
+          chars: 3600,
+          bytes: 3600,
+          items: 2,
+          unknownItems: 0,
+          estimatedTokens: 900,
+          percent: 90,
+          bytePercent: 90,
+        },
+        {
+          id: 'images',
+          chars: 0,
+          bytes: 0,
+          items: 1,
+          unknownItems: 1,
+          estimatedTokens: null,
+          percent: null,
+          bytePercent: 0,
+        },
+      ],
+    })
+    expect(sorted.map((c) => c.id)).toEqual(['toolResults', 'userText', 'images'])
+    expect(sortedCompositionCategories(null)).toEqual([])
+  })
+})
+
+describe('allowanceRemainingTone', () => {
+  it('maps remaining allowance percentages to semantic tones', () => {
+    expect(allowanceRemainingTone(null)).toBe('success')
+    expect(allowanceRemainingTone(75)).toBe('success')
+    expect(allowanceRemainingTone(25)).toBe('warning')
+    expect(allowanceRemainingTone(11)).toBe('warning')
+    expect(allowanceRemainingTone(10)).toBe('error')
+    expect(allowanceRemainingTone(0)).toBe('error')
+  })
+})
+
+describe('buildContextHistoryChart', () => {
+  it('returns null for fewer than 2 samples and builds polyline, area, and endpoint geometry for 2+', () => {
+    expect(buildContextHistoryChart([sample({ requestId: 'only' })], 10_000)).toBeNull()
+    const chart = buildContextHistoryChart(
+      [
+        sample({ requestId: 'r1', at: '2026-11-20T00:00:00.000Z', inputTokens: 2_500 }),
+        sample({ requestId: 'r2', at: '2026-11-20T00:01:00.000Z', inputTokens: 5_000 }),
+      ],
+      10_000,
+    )
+    expect(chart).not.toBeNull()
+    expect(chart!.count).toBe(2)
+    expect(chart!.maxTokens).toBe(10_000)
+    expect(chart!.targetY).toBe('8')
+    expect(chart!.points).toBe('8,68 312,48')
+    expect(chart!.areaPoints).toBe('8,88 8,68 312,48 312,88')
+    expect(chart!.lastX).toBe('312')
+    expect(chart!.lastY).toBe('48')
   })
 })

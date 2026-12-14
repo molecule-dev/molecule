@@ -9,33 +9,28 @@
   DOM for the same input. Presentational — the totals arrive whole as props;
   the load-on-hover fetch is the `useContextSessionUsage` hook in `src/hooks`.
 
-  Styling uses `getClassMap()` (`cm.*`); the component adds no inline styles.
+  Styling uses `getClassMap()` (`cm.*`); inline styles match React verbatim.
   All user-facing text goes through `t()`.
 -->
 
 <script lang="ts">
-  import { formatTokenTotal, totalPromptTokens } from '@molecule/app-ide-panel-logic/panels'
+  import {
+    allowanceRemainingTone,
+    formatTokenTotal,
+    totalPromptTokens,
+  } from '@molecule/app-ide-panel-logic/panels'
   import { useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
 
-  // The props and usage types live once, in the hook that loads the usage
-  // (the counterpart of React's single file holding the hook and the
-  // component together), and are exported by the package through
-  // `src/hooks`.
   import type { ContextSessionUsageProps } from '../hooks/useContextSessionUsage.js'
 
-  let { data, loading, failed }: ContextSessionUsageProps = $props()
+  let { data, loading, failed, layout = 'stack' }: ContextSessionUsageProps = $props()
 
   const { t, locale } = useTranslation()
   const cm = $derived(getClassMap())
 
-  // React computes these once per render from the props; Svelte derives them
-  // so the same values stay current across prop changes. Each translated
-  // label also reads the locale, so a locale switch re-renders it the way
-  // React's whole-component re-render does.
   const available = $derived(data !== null && !failed)
 
-  /** The clamped remaining-allowance percent (`null` when it cannot be one). */
   const remaining = $derived.by((): number | null => {
     const percent = data?.allowancePercent
     return typeof percent === 'number' && Number.isFinite(percent)
@@ -43,13 +38,11 @@
       : null
   })
 
-  /** The row's left label (`Current session`). */
   const sessionLabel = $derived.by((): string => {
     void $locale
     return t('ide.chat.context.session', undefined, { defaultValue: 'Current session' })
   })
 
-  /** The right-hand session total (or the loading / unavailable fallback). */
   const sessionTotal = $derived.by((): string => {
     void $locale
     if (data !== null && !failed) {
@@ -64,7 +57,6 @@
       : t('ide.chat.context.unavailable', undefined, { defaultValue: 'Unavailable' })
   })
 
-  /** The session line's muted detail, with the live mark while streaming. */
   const sessionDetail = $derived.by((): string => {
     void $locale
     if (data === null || failed) return ''
@@ -81,13 +73,11 @@
       : detail
   })
 
-  /** The row's left label (`Overall AI allowance`). */
   const allowanceLabel = $derived.by((): string => {
     void $locale
     return t('ide.chat.context.allowance', undefined, { defaultValue: 'Overall AI allowance' })
   })
 
-  /** The right-hand allowance figure (or the loading / unavailable fallback). */
   const allowanceValue = $derived.by((): string => {
     void $locale
     const rest = remaining
@@ -109,11 +99,6 @@
       : t('ide.chat.context.unavailable', undefined, { defaultValue: 'Unavailable' })
   })
 
-  /**
-   * The allowance row's muted line: the error, the shared-across-projects
-   * note, the window, and the reset moment — the segments React renders (the
-   * falsy ones as nothing), joined the way the DOM draws them.
-   */
   const allowanceNote = $derived.by((): string => {
     void $locale
     let note = ''
@@ -156,25 +141,58 @@
     return note
   })
 
-  /** Whether the remaining figure is low enough to turn red. */
   const remainingLow = $derived(available && remaining !== null && remaining <= 10)
 </script>
 
-<div class={cm.flex({ direction: 'col', gap: 'sm' })} aria-live="polite">
-  <div>
+<div
+  class={layout === 'grid' ? undefined : cm.flex({ direction: 'col', gap: 'sm' })}
+  style={layout === 'grid'
+    ? 'display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px'
+    : undefined}
+  aria-live="polite"
+>
+  <div style="display: flex; flex-direction: column; gap: 2px">
     <div class={cm.flex({ justify: 'between', gap: 'md', align: 'baseline' })}>
-      <span>{sessionLabel}</span>
-      <strong>{sessionTotal}</strong>
+      <span class={cm.cn(cm.textMuted, cm.textSize('xs'))}>{sessionLabel}</span>
+      <strong
+        class={cm.textSize('xs')}
+        style="font-variant-numeric: tabular-nums; font-weight: 600"
+      >
+        {sessionTotal}
+      </strong>
     </div>
     {#if available}
-      <div class={cm.cn(cm.textMuted, cm.textSize('xs'))}>{sessionDetail}</div>
+      <div
+        class={cm.cn(cm.textMuted, cm.textSize('xs'))}
+        style="opacity: 0.85; font-variant-numeric: tabular-nums"
+      >
+        {sessionDetail}
+      </div>
     {/if}
   </div>
-  <div>
+  <div style="display: flex; flex-direction: column; gap: 4px">
     <div class={cm.flex({ justify: 'between', gap: 'md', align: 'baseline' })}>
-      <span>{allowanceLabel}</span>
-      <strong class={remainingLow ? cm.textError : undefined}>{allowanceValue}</strong>
+      <span class={cm.cn(cm.textMuted, cm.textSize('xs'))}>{allowanceLabel}</span>
+      <strong
+        class={cm.cn(cm.textSize('xs'), remainingLow ? cm.textError : undefined)}
+        style="font-variant-numeric: tabular-nums; font-weight: 600"
+      >
+        {allowanceValue}
+      </strong>
     </div>
-    <div class={cm.cn(cm.textMuted, cm.textSize('xs'))}>{allowanceNote}</div>
+    {#if available && remaining !== null}
+      <div
+        aria-hidden="true"
+        style="height: 4px; border-radius: 9999px; overflow: hidden; background: rgba(128, 128, 128, 0.16)"
+      >
+        <div
+          class={cm.progressColor(allowanceRemainingTone(remaining))}
+          style={`width: ${remaining}%; height: 100%; border-radius: 9999px; transition: width 200ms ease`}
+        ></div>
+      </div>
+    {/if}
+    <div class={cm.cn(cm.textMuted, cm.textSize('xs'))} style="opacity: 0.85; line-height: 1.4">
+      {allowanceNote}
+    </div>
   </div>
 </div>

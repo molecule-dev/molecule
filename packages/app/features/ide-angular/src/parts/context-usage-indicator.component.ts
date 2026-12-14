@@ -3,34 +3,7 @@
  * details — the Angular counterpart of `@molecule/app-ide-react`'s
  * `ContextUsageIndicator` (see that file for the design notes): the same
  * inputs (React prop names), the same DOM for the same input, the same
- * callbacks and service calls. The collapsed trigger is a ring whose arc
- * fills with the context ratio and whose percentage slides in on hover; the
- * details modal carries the summary, the live session rows, the refresh and
- * settings actions, the request-composition table, the token history chart
- * and the completed compactions. Session totals load on hover/open through
- * the `useContextSessionUsage` hook in `src/hooks`.
- *
- * React's export re-keys its stateful view per conversation
- * (`key={project}:{conversation}`), so navigation discards the open preview,
- * the modal and the in-flight request; this port renders its view content
- * inside an `@for` tracked on the same key, which destroys and re-creates it
- * the same way. `mergeContextHistory`,
- * the history/estimate merge that feeds the chart, comes from
- * `@molecule/app-ide-panel-logic`, as React's does.
- *
- * The component is a part (React renders it inside ChatPanel without
- * exporting it), so it lives in `src/parts/`. The host element IS React's
- * root wrapper `<div>` (`div[mol-context-usage-indicator]`), so the wrapper's
- * style and hover/focus listeners sit on it, and every derived value is a
- * method the template reads, so each change-detection pass renders the
- * current state the way React's render does.
- *
- * Styling uses `getClassMap()` (`cm.*`); inline styles appear exactly where
- * React uses them, as CSS strings for the plain elements and React-shaped
- * camelCase objects for the kit's components (their `styleText` conversion).
- * All user-facing text goes through `t()`; each label method reads the
- * locale, so a switch re-renders it the way React's whole-component render
- * does.
+ * callbacks and service calls.
  *
  * @module
  */
@@ -51,7 +24,13 @@ import {
 import type { ContextCategory, ContextCompaction, ContextUsage } from '@molecule/app-ai-chat'
 import { formatTokenCount } from '@molecule/app-ai-models'
 import { useTranslation } from '@molecule/app-angular'
-import { contextCategoryLabel, mergeContextHistory } from '@molecule/app-ide-panel-logic/panels'
+import {
+  buildContextHistoryChart,
+  contextCategoryColor,
+  contextCategoryLabel,
+  mergeContextHistory,
+  sortedCompositionCategories,
+} from '@molecule/app-ide-panel-logic/panels'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Modal, Progress, Tooltip } from '@molecule/app-ui-angular'
@@ -77,9 +56,12 @@ export interface ContextUsageIndicatorProps {
 
 /** The tooltip box's inline style, fixed for every case (React's literal). */
 const TOOLTIP_STYLE: Record<string, string | number> = {
-  width: 320,
+  width: 312,
   maxWidth: 'calc(100vw - 32px)',
   whiteSpace: 'normal',
+  padding: 0,
+  borderRadius: 10,
+  boxShadow: '0 12px 32px rgba(0, 0, 0, 0.28)',
 }
 
 /**
@@ -99,7 +81,7 @@ const TOOLTIP_STYLE: Record<string, string | number> = {
     '(focusout)': 'preview.set(false)',
   },
   // prettier-ignore
-  template: `<ng-template #summary><div [class]="summaryClass()"><div [class]="headerClass()"><strong>{{ status() }}</strong><strong [class]="color()">{{ percent() }}%</strong></div><div mol-progress [value]="percent()" [color]="tone()" [size]="'sm'" [label]="targetLabel()"></div><div [class]="mutedXs()">{{ tokensText() }} {{ tokenUnit() }}<div>{{ headroomText() }}</div></div></div></ng-template>@for (view of [sessionKey()]; track view) {<mol-tooltip placement="top-end" [style]="tooltipStyle()"><button type="button" [class]="triggerClass()" [attr.style]="triggerStyle()" data-mol-id="chat-context-usage" [attr.aria-label]="ariaLabel()" aria-haspopup="dialog" [attr.aria-expanded]="open() ? 'true' : 'false'" (click)="openModal()" (keydown)="onTriggerKeydown($event)"><span [class]="color()" aria-hidden="true" data-ctx-pct [attr.style]="pctStyle()">{{ percent() }}%</span><svg [class]="color()" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="none" stroke="currentColor" stroke-width="2" opacity=".15"></circle><circle cx="9" cy="9" r="8" fill="none" stroke="currentColor" stroke-width="2" [attr.stroke-dasharray]="dasharray()" [attr.stroke-dashoffset]="dashoffset()" transform="rotate(-90 9 9)" stroke-linecap="round"></circle></svg></button><ng-container ngProjectAs="[slot=content]"><div [class]="contentClass()" style="padding: 8px 0px" (mouseover)="onContentOver($event)" (mouseout)="onContentOut($event)"><ng-container [ngTemplateOutlet]="summary"></ng-container><div [class]="cm.borderT" style="padding-top: 12px"><div mol-context-session-usage [data]="sessionData()" [loading]="session.loading()" [failed]="session.failed()"></div></div><span [class]="hintClass()">{{ openDetailsText() }}</span></div></ng-container></mol-tooltip>@if (open()) {<mol-modal [open]="true" (close)="closeModal()" [title]="title()" [size]="'lg'"><div [class]="modalBodyClass()"><section [class]="cardClass()" [attr.style]="sectionStyle()"><ng-container [ngTemplateOutlet]="summary"></ng-container><div [class]="cm.borderT" style="margin-top: 16px; padding-top: 16px"><div mol-context-session-usage [data]="sessionData()" [loading]="session.loading()" [failed]="session.failed()"></div></div></section><div [class]="actionRowClass()">@if (projectId) {<button type="button" data-mol-id="chat-context-refresh" [class]="secondaryAction()" [disabled]="session.loading()" (click)="session.refresh()">{{ refreshLabel() }}</button>}@if (onOpenSettings) {<button type="button" data-mol-id="chat-context-settings" [class]="secondaryAction()" (click)="openSettings()">{{ settingsLabel() }}</button>}</div>@if (target() != null) {<p [class]="mutedSm()">{{ targetHelpText() }}</p>}<p [class]="mutedSm()">{{ windowSizeText() }}</p>@if (usage.composition) {<section [class]="compositionClass()"><h3 [class]="semibold()">{{ breakdownLabel() }}</h3><p>@if (usage.composition.actualInputTokens != null) { {{ actualText() }} } @else { {{ pendingText() }} }</p><p class="{{ cm.textMuted }}">{{ estimateText() }}</p>@if (usage.composition.unknownTokenItems > 0 || usage.composition.serializationFailures > 0) {<p class="{{ cm.textMuted }}">{{ unknownText() }}</p>}<div style="overflow-x: auto"><table [class]="cm.table" style="text-align: left"><caption class="{{ cm.srOnly }}">{{ breakdownLabel() }}</caption><thead><tr><th [class]="cm.tableHead">{{ categoryLabel() }}</th><th [class]="cm.tableHead">{{ tokensLabel() }}</th><th [class]="cm.tableHead">{{ shareLabel() }}</th><th [class]="cm.tableHead">{{ bytesLabel() }}</th></tr></thead><tbody>@for (category of categories(); track category.id) {<tr [class]="cm.tableRow"><th scope="row" [class]="cm.tableCell">{{ categoryLabelOf(category.id) }}</th><td [class]="cm.tableCell">{{ estimateCell(category) }}</td><td [class]="cm.tableCell">{{ shareCell(category) }}</td><td [class]="cm.tableCell">{{ category.bytes.toLocaleString() }}</td></tr>}</tbody></table></div></section>}@if (chart(); as chartValue) {<figure style="margin: 16px 0px"><figcaption [class]="semibold()">{{ historyLabel(chartValue.count) }}</figcaption><svg viewBox="0 0 320 96" role="img" [attr.aria-label]="chartLabel()" style="width: 100%; height: 120px"><line x1="8" x2="312" [attr.y1]="chartValue.targetY" [attr.y2]="chartValue.targetY" stroke="currentColor" opacity=".4" stroke-dasharray="4 4"></line><polyline [attr.points]="chartValue.points" fill="none" stroke="currentColor" stroke-width="2"></polyline></svg><div [class]="cm.textMuted" style="display: flex; justify-content: space-between"><span>{{ chartValue.startText }}</span><span>{{ chartValue.maxText }} {{ tokenUnit() }}</span><span>{{ chartValue.endText }}</span></div></figure>}@if (compactionList().length > 0) {<details data-mol-id="chat-context-compactions"><summary>{{ compactionsLabel() }}</summary><ul>@for (event of compactionList(); track $index) {<li>{{ compactionText(event) }}</li>}</ul></details>}</div></mol-modal>}}`,
+  template: `<ng-template #summary let-showWindow="showWindow"><div style="display: flex; flex-direction: column; gap: 6px"><div [class]="headerClass()"><strong [class]="xsClass()" style="font-weight: 600">{{ status() }}</strong><strong [class]="percentClass()" style="font-variant-numeric: tabular-nums; font-weight: 600">{{ percent() }}%</strong></div><div [class]="mutedXs()" style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><span>{{ targetLabel() }}</span><span style="font-variant-numeric: tabular-nums">{{ tokensText() }} {{ tokenUnit() }}</span></div><div mol-progress [value]="percent()" [color]="tone()" [size]="'sm'"></div><div [class]="mutedXs()" style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; opacity: 0.85"><span>{{ headroomText() }}</span>@if (showWindow) {<span style="font-variant-numeric: tabular-nums">{{ windowSizeText() }}</span>}</div></div></ng-template>@for (view of [sessionKey()]; track view) {<mol-tooltip placement="top-end" automationId="chat-context-tooltip" [style]="tooltipStyle()"><button type="button" [class]="triggerClass()" [attr.style]="triggerStyle()" data-mol-id="chat-context-usage" [attr.aria-label]="ariaLabel()" aria-haspopup="dialog" [attr.aria-expanded]="open() ? 'true' : 'false'" (click)="openModal()" (keydown)="onTriggerKeydown($event)"><span [class]="color()" aria-hidden="true" data-ctx-pct [attr.style]="pctStyle()">{{ percent() }}%</span><svg [class]="color()" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="none" stroke="currentColor" stroke-width="2" opacity=".15"></circle><circle cx="9" cy="9" r="8" fill="none" stroke="currentColor" stroke-width="2" [attr.stroke-dasharray]="dasharray()" [attr.stroke-dashoffset]="dashoffset()" transform="rotate(-90 9 9)" stroke-linecap="round"></circle></svg></button><ng-container ngProjectAs="[slot=content]"><div style="display: flex; flex-direction: column" (mouseover)="onContentOver($event)" (mouseout)="onContentOut($event)"><div style="padding: 12px 14px 10px"><ng-container [ngTemplateOutlet]="summary" [ngTemplateOutletContext]="{ showWindow: false }"></ng-container></div><div style="padding: 10px 14px; border-top: 1px solid rgba(128, 128, 128, 0.16)"><div mol-context-session-usage [data]="sessionData()" [loading]="session.loading()" [failed]="session.failed()"></div></div><div style="padding: 8px 14px; border-top: 1px solid rgba(128, 128, 128, 0.14); background: rgba(128, 128, 128, 0.05); display: flex; align-items: center; justify-content: space-between; gap: 8px"><span [class]="mutedXs()">{{ openDetailsText() }}</span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" style="flex-shrink: 0; opacity: 0.6"><path d="M4.5 3l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></div></div></ng-container></mol-tooltip>@if (open()) {<mol-modal [open]="true" (close)="closeModal()" [title]="title()" [size]="'lg'" automationId="chat-context-modal"><div style="display: flex; flex-direction: column; gap: 14px"><section data-mol-id="chat-context-overview" style="border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; overflow: hidden"><div style="padding: 14px 16px"><ng-container [ngTemplateOutlet]="summary" [ngTemplateOutletContext]="{ showWindow: true }"></ng-container>@if (target() != null) {<p [class]="mutedXs()" style="margin: 8px 0px 0px; opacity: 0.85; line-height: 1.45">{{ targetHelpText() }}</p>}</div><div style="padding: 12px 16px; border-top: 1px solid rgba(128, 128, 128, 0.14)"><div mol-context-session-usage [data]="sessionData()" [loading]="session.loading()" [failed]="session.failed()" [layout]="'grid'"></div></div>@if (projectId || onOpenSettings) {<div style="padding: 8px 16px; border-top: 1px solid rgba(128, 128, 128, 0.14); background: rgba(128, 128, 128, 0.04); display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap">@if (projectId) {<button type="button" data-mol-id="chat-context-refresh" [class]="secondaryAction()" [disabled]="session.loading()" (click)="session.refresh()">{{ refreshLabel() }}</button>}@if (onOpenSettings) {<button type="button" data-mol-id="chat-context-settings" [class]="secondaryAction()" (click)="openSettings()">{{ settingsLabel() }}</button>}</div>}</section>@if (usage.composition) {<section data-mol-id="chat-context-composition" style="border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap"><h3 [class]="sectionHeadingClass()" style="margin: 0px">{{ breakdownLabel() }}</h3><p [class]="mutedXs()" style="margin: 0px; font-variant-numeric: tabular-nums">@if (usage.composition.actualInputTokens != null) { {{ actualText() }} } @else { {{ pendingText() }} }</p></div>@if (barCategories().length > 0) {<div data-mol-id="chat-context-composition-bar" aria-hidden="true" style="display: flex; gap: 2px; height: 8px; border-radius: 9999px; overflow: hidden; background: rgba(128, 128, 128, 0.12)">@for (category of barCategories(); track category.id) {<span [attr.style]="barSegmentStyle(category)"></span>}</div>}<div style="overflow-x: auto"><table [class]="cm.table" style="text-align: left; border-collapse: collapse; font-size: 12px"><caption class="{{ cm.srOnly }}">{{ breakdownLabel() }}</caption><thead [class]="cm.tableHeader"><tr style="border-color: rgba(128, 128, 128, 0.16)"><th [class]="cm.tableHead" style="height: auto; padding: 6px 8px; font-size: 11px">{{ categoryLabel() }}</th><th [class]="cm.tableHead" style="height: auto; padding: 6px 8px; font-size: 11px; text-align: right">{{ tokensLabel() }}</th><th [class]="cm.tableHead" style="height: auto; padding: 6px 8px; font-size: 11px; text-align: right">{{ shareLabel() }}</th><th [class]="cm.tableHead" style="height: auto; padding: 6px 8px; font-size: 11px; text-align: right">{{ bytesLabel() }}</th></tr></thead><tbody [class]="cm.tableBody">@for (category of categories(); track category.id) {<tr [class]="cm.tableRow" style="border-color: rgba(128, 128, 128, 0.16)"><th scope="row" [class]="cm.tableCell" style="padding: 6px 8px; font-weight: 500"><span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" [attr.style]="dotStyle(category.id)"></span>{{ categoryLabelOf(category.id) }}</span></th><td [class]="cm.tableCell" style="padding: 6px 8px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{ estimateCell(category) }}</td><td [class]="cm.tableCell" style="padding: 6px 8px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap"><span style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px">@if (category.percent != null) {<span aria-hidden="true" style="width: 36px; height: 4px; border-radius: 9999px; overflow: hidden; background: rgba(128, 128, 128, 0.16); display: inline-block"><span [attr.style]="shareBarStyle(category)"></span></span>}<span>{{ shareCell(category) }}</span></span></td><td [class]="bytesCellClass()" style="padding: 6px 8px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{ category.bytes.toLocaleString() }}</td></tr>}</tbody></table></div><p [class]="mutedXs()" style="margin: 0px; opacity: 0.85; line-height: 1.45">{{ estimateText() }}</p>@if (usage.composition.unknownTokenItems > 0 || usage.composition.serializationFailures > 0) {<p [class]="mutedXs()" style="margin: 0px; padding: 6px 10px; border-radius: 6px; border: 1px solid rgba(227, 179, 65, 0.32); background: rgba(227, 179, 65, 0.08); line-height: 1.45">{{ unknownText() }}</p>}</section>}@if (chart(); as chartValue) {<figure data-mol-id="chat-context-history" style="margin: 0px; border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px"><figcaption style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px"><span [class]="sectionHeadingClass()">{{ historyLabel(chartValue.count) }}</span><span [class]="mutedXs()" style="font-variant-numeric: tabular-nums">{{ chartValue.maxText }} {{ tokenUnit() }}</span></figcaption><svg [class]="color()" viewBox="0 0 320 96" role="img" [attr.aria-label]="chartLabel()" style="width: 100%; height: 112px; display: block"><line x1="8" x2="312" y1="8" y2="8" stroke="currentColor" opacity=".12" stroke-width="1"></line><line x1="8" x2="312" y1="48" y2="48" stroke="currentColor" opacity=".12" stroke-width="1"></line><line x1="8" x2="312" y1="88" y2="88" stroke="currentColor" opacity=".16" stroke-width="1"></line><line x1="8" x2="312" [attr.y1]="chartValue.targetY" [attr.y2]="chartValue.targetY" stroke="currentColor" opacity=".45" stroke-width="1" stroke-dasharray="4 3"></line><polygon [attr.points]="chartValue.areaPoints" fill="currentColor" opacity=".12"></polygon><polyline [attr.points]="chartValue.points" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></polyline><circle [attr.cx]="chartValue.lastX" [attr.cy]="chartValue.lastY" r="3" fill="currentColor"></circle></svg><div [class]="mutedXs()" style="display: flex; justify-content: space-between; font-variant-numeric: tabular-nums"><span>{{ chartValue.startText }}</span><span>{{ chartValue.endText }}</span></div></figure>}@if (compactionList().length > 0) {<details data-mol-id="chat-context-compactions" style="border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; overflow: hidden"><summary [class]="summaryLabelClass()" style="padding: 9px 14px; cursor: pointer; user-select: none">{{ compactionsLabel() }}</summary><ul style="list-style: none; margin: 0px; padding: 6px 14px 10px; border-top: 1px solid rgba(128, 128, 128, 0.14); display: flex; flex-direction: column; gap: 4px">@for (event of compactionList(); track $index) {<li [class]="mutedXs()" style="font-variant-numeric: tabular-nums">{{ compactionText(event) }}</li>}</ul></details>}</div></mol-modal>}}`,
 })
 export class ContextUsageIndicator implements OnChanges {
   /**
@@ -161,27 +143,20 @@ export class ContextUsageIndicator implements OnChanges {
   /** Whether the summary is visible (the preview showing or the modal open). */
   protected readonly activeSignal = signal(false)
 
-  // The bridges mirror the inputs and the visibility; each effect re-runs the
-  // way React's render hands the hook its arguments.
   constructor() {
     effect(() => this.projectSignal.set(this.projectId))
     effect(() => this.conversationSignal.set(this.conversationId))
     effect(() => this.activeSignal.set(this.open() || this.preview()))
-    // A reply belongs to the conversation current when it arrived; React
-    // unmounts the view on navigation, so an old reply reads as no data.
     effect(() => {
       void this.session.data()
       untracked(() => this.dataKey.set(this.sessionKey()))
     })
-    // While the preview shows, Escape dismisses it from anywhere on the page:
-    // the composer's Escape is a keyboard event that reaches the document, not
-    // this trigger.
     effect(() => {
       const visible = this.preview()
       untracked(() => this.attachDismisser(visible))
     })
     inject(DestroyRef).onDestroy(() => this.attachDismisser(false))
-    inject(DestroyRef) // the hook cleans up through its own injection context
+    inject(DestroyRef)
   }
 
   /** Whether the page-wide Escape dismisser is attached. */
@@ -218,21 +193,12 @@ export class ContextUsageIndicator implements OnChanges {
     this.activeSignal,
   )
 
-  /**
-   * The session totals for the conversation on screen: a reply for the
-   * previous conversation reads as no data until the new reply arrives, the
-   * way React's re-keyed view starts empty.
-   */
+  /** The session totals for the conversation on screen. */
   protected readonly sessionData = computed(() =>
     this.dataKey() === this.sessionKey() ? this.session.data() : null,
   )
 
-  /**
-   * Whether a bubbling over/out crossing the element's boundary counts as an
-   * enter/leave the way React's synthetic mouseenter/mouseleave do: moving
-   * between descendants fires over/out with the pointer still inside
-   * (`relatedTarget` within the element), which is no boundary crossing.
-   */
+  /** Whether a bubbling over/out event crossed the element boundary. */
   protected crossedBoundary(element: HTMLElement, event: MouseEvent): boolean {
     return !element.contains(event.relatedTarget as Node)
   }
@@ -280,9 +246,6 @@ export class ContextUsageIndicator implements OnChanges {
 
   /** The Escape keydown on the trigger dismisses the preview at once. */
   protected onTriggerKeydown(event: KeyboardEvent): void {
-    // Escape is a keyboard event from the focused element, so it belongs on
-    // this trigger (the only focusable thing the preview wrapper holds), not
-    // on the wrapper div around it.
     if (event.key === 'Escape') this.preview.set(false)
   }
 
@@ -385,17 +348,12 @@ export class ContextUsageIndicator implements OnChanges {
 
   /** The percentage span's style, from React's reveal widths. */
   protected pctStyle(): string {
-    return `width: ${this.preview() ? 'auto' : '0px'}; opacity: ${this.preview() ? '1' : '0'}; overflow: hidden; white-space: nowrap; transition: opacity 150ms`
+    return `width: ${this.preview() ? 'auto' : '0px'}; opacity: ${this.preview() ? '1' : '0'}; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 11px; font-weight: 500; transition: opacity 150ms`
   }
 
   /** The tooltip box's inline style (React's literal, camelCase for the kit). */
   protected tooltipStyle(): Record<string, string | number> {
     return TOOLTIP_STYLE
-  }
-
-  /** The modal section's padding, from the ClassMap spacing helper. */
-  protected sectionStyle(): string {
-    return `padding: ${this.cm.sp({ p: 4 }).paddingTop}`
   }
 
   /** The merged samples behind the history chart. */
@@ -406,45 +364,55 @@ export class ContextUsageIndicator implements OnChanges {
   /** The history chart's geometry (null while a lone sample draws no chart). */
   protected chart(): {
     points: string
+    areaPoints: string
     targetY: string
+    lastX: string
+    lastY: string
     count: number
     maxText: string
     startText: string
     endText: string
   } | null {
     void this.locale()
-    const samples = this.samples()
-    if (samples.length <= 1) return null
-    const limit = this.limit()
-    const maxTokens = Math.max(limit, ...samples.map((sample) => sample.inputTokens), 1)
-    const start = Date.parse(samples[0]?.at ?? '') || 0
-    const end = Date.parse(samples.at(-1)?.at ?? '') || start
-    const points = samples
-      .map((sample, i) => {
-        const x =
-          end > start
-            ? 8 + 304 * ((Date.parse(sample.at ?? '') - start) / (end - start))
-            : 8 + 304 * (i / Math.max(1, samples.length - 1))
-        return `${x},${88 - (80 * sample.inputTokens) / maxTokens}`
-      })
-      .join(' ')
+    const computedChart = buildContextHistoryChart(this.samples(), this.limit())
+    if (!computedChart) return null
     return {
-      points,
-      targetY: `${88 - (80 * limit) / maxTokens}`,
-      count: samples.length,
-      maxText: formatTokenCount(maxTokens),
-      startText: start ? new Date(start).toLocaleTimeString() : '',
-      endText: end ? new Date(end).toLocaleTimeString() : '',
+      points: computedChart.points,
+      areaPoints: computedChart.areaPoints,
+      targetY: computedChart.targetY,
+      lastX: computedChart.lastX,
+      lastY: computedChart.lastY,
+      count: computedChart.count,
+      maxText: formatTokenCount(computedChart.maxTokens),
+      startText: computedChart.start ? new Date(computedChart.start).toLocaleTimeString() : '',
+      endText: computedChart.end ? new Date(computedChart.end).toLocaleTimeString() : '',
     }
   }
 
   /** The composition table's measurable rows, best estimate first. */
   protected categories(): ContextCategory[] {
-    const composition = this.usage.composition
-    if (!composition) return []
-    return [...composition.categories]
-      .filter((category) => category.bytes > 0 || category.unknownItems > 0)
-      .sort((a, b) => (b.estimatedTokens ?? 0) - (a.estimatedTokens ?? 0))
+    return sortedCompositionCategories(this.usage.composition)
+  }
+
+  /** The composition categories with a positive percentage share for the stacked bar. */
+  protected barCategories(): ContextCategory[] {
+    return this.categories().filter((category) => (category.percent ?? 0) > 0)
+  }
+
+  /** The inline style for one stacked composition bar segment. */
+  protected barSegmentStyle(category: ContextCategory): string {
+    return `flex-grow: ${category.percent ?? 0}; flex-basis: 0px; min-width: 3px; background: ${contextCategoryColor(category.id)}`
+  }
+
+  /** The inline style for one category color dot. */
+  protected dotStyle(id: ContextCategory['id']): string {
+    return `width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: ${contextCategoryColor(id)}`
+  }
+
+  /** The inline style for one inline share progress fill. */
+  protected shareBarStyle(category: ContextCategory): string {
+    const width = Math.min(100, Math.max(0, category.percent ?? 0))
+    return `display: block; width: ${width}%; height: 100%; border-radius: 9999px; background: ${contextCategoryColor(category.id)}`
   }
 
   /** The compactions, defaulting to the empty list React's default gives. */
@@ -452,41 +420,25 @@ export class ContextUsageIndicator implements OnChanges {
     return this.compactions ?? []
   }
 
-  /**
-   * A row's estimate cell: the localized token count, plus the unknown mark.
-   * @param category - The row's category.
-   * @returns The cell text.
-   */
+  /** A row's estimate cell: the localized token count, plus the unknown mark. */
   protected estimateCell(category: ContextCategory): string {
     return `${category.estimatedTokens?.toLocaleString() ?? '—'}${
       category.unknownItems > 0 ? ' + ?' : ''
     }`
   }
 
-  /**
-   * A row's share cell: the percent, or the em-dash when unknown.
-   * @param category - The row's category.
-   * @returns The cell text.
-   */
+  /** A row's share cell: the percent, or the em-dash when unknown. */
   protected shareCell(category: ContextCategory): string {
     return category.percent == null ? '—' : `${category.percent}%`
   }
 
-  /**
-   * A row's localized category name.
-   * @param id - The category id.
-   * @returns The localized name.
-   */
+  /** A row's localized category name. */
   protected categoryLabelOf(id: Parameters<typeof contextCategoryLabel>[1]): string {
     void this.locale()
     return contextCategoryLabel(this.t, id)
   }
 
-  /**
-   * A completed compaction's line (React's compaction interpolation).
-   * @param event - The compaction event.
-   * @returns The localized line.
-   */
+  /** A completed compaction's line (React's compaction interpolation). */
   protected compactionText(event: ContextCompaction): string {
     void this.locale()
     return this.t(
@@ -501,14 +453,19 @@ export class ContextUsageIndicator implements OnChanges {
     )
   }
 
-  /** The summary rows' class list. */
-  protected summaryClass(): string {
-    return this.cm.flex({ direction: 'col', gap: 'sm' })
-  }
-
   /** The summary header row's class list. */
   protected headerClass(): string {
-    return this.cm.flex({ justify: 'between', align: 'center', gap: 'md' })
+    return this.cm.flex({ justify: 'between', align: 'baseline', gap: 'md' })
+  }
+
+  /** Extra-small text class. */
+  protected xsClass(): string {
+    return this.cm.textSize('xs')
+  }
+
+  /** Semantic color + sm size class for the percentage readout. */
+  protected percentClass(): string {
+    return this.cm.cn(this.color(), this.cm.textSize('sm'))
   }
 
   /** The muted xs line's class list. */
@@ -516,20 +473,25 @@ export class ContextUsageIndicator implements OnChanges {
     return this.cm.cn(this.cm.textMuted, this.cm.textSize('xs'))
   }
 
-  /** The muted sm line's class list. */
-  protected mutedSm(): string {
-    return this.cm.cn(this.cm.textMuted, this.cm.textSize('sm'))
+  /** Section heading class (`semibold` + `xs`). */
+  protected sectionHeadingClass(): string {
+    return this.cm.cn(this.cm.fontWeight('semibold'), this.cm.textSize('xs'))
   }
 
-  /** The action row's class list. */
-  protected actionRowClass(): string {
-    return this.cm.flex({ gap: 'sm', wrap: 'wrap' })
+  /** Compactions summary label class (`medium` + `xs`). */
+  protected summaryLabelClass(): string {
+    return this.cm.cn(this.cm.fontWeight('medium'), this.cm.textSize('xs'))
+  }
+
+  /** Bytes table cell class (`tableCell` + `textMuted`). */
+  protected bytesCellClass(): string {
+    return this.cm.cn(this.cm.tableCell, this.cm.textMuted)
   }
 
   /** The refresh/settings buttons' class list. */
   protected secondaryAction(): string {
     return this.cm.cn(
-      this.cm.button({ variant: 'outline', color: 'secondary', size: 'sm' }),
+      this.cm.button({ variant: 'outline', color: 'secondary', size: 'xs' }),
       this.cm.touchTargetCompact,
     )
   }
@@ -537,36 +499,6 @@ export class ContextUsageIndicator implements OnChanges {
   /** The trigger button's class list. */
   protected triggerClass(): string {
     return this.cm.cn(this.cm.button({ variant: 'ghost', size: 'xs' }), this.cm.touchTarget)
-  }
-
-  /** The semibold heading's class list. */
-  protected semibold(): string {
-    return this.cm.fontWeight('semibold')
-  }
-
-  /** The details hint's class list. */
-  protected hintClass(): string {
-    return this.cm.cn(this.cm.textMuted, this.cm.textSize('xs'))
-  }
-
-  /** The tooltip content wrapper's class list. */
-  protected contentClass(): string {
-    return this.cm.flex({ direction: 'col', gap: 'md' })
-  }
-
-  /** The modal body's class list. */
-  protected modalBodyClass(): string {
-    return this.cm.flex({ direction: 'col', gap: 'lg' })
-  }
-
-  /** The modal section's class list. */
-  protected cardClass(): string {
-    return this.cm.card({ variant: 'outline' })
-  }
-
-  /** The composition section's class list. */
-  protected compositionClass(): string {
-    return this.cm.flex({ direction: 'col', gap: 'sm' })
   }
 
   /** The summary's token line: the input over the limit, bare. */
@@ -705,11 +637,7 @@ export class ContextUsageIndicator implements OnChanges {
     return this.t('ide.chat.context.bytes', undefined, { defaultValue: 'Bytes' })
   }
 
-  /**
-   * The history caption's localized text.
-   * @param count - The sample count.
-   * @returns The localized caption.
-   */
+  /** The history caption's localized text. */
   protected historyLabel(count: number): string {
     void this.locale()
     return this.t(

@@ -469,6 +469,33 @@ describe('context usage details', () => {
     expect(get).toHaveBeenCalledTimes(2)
     expect(signalOf(1)?.aborted).toBe(true)
   })
+
+  it('renders structured tooltip and modal sections with composition bar and area history chart', async () => {
+    await render({
+      history: [
+        { ...usage, requestId: 'request-1', at: '2026-10-20T10:00:00Z', inputTokens: 6000 },
+      ],
+      projectId: 'p',
+    })
+    hover(button())
+    await flush()
+    const tip = tooltip() as HTMLElement
+    expect(tip.getAttribute('data-mol-id')).toBe('chat-context-tooltip')
+    await vi.waitFor(() => expect(tip.textContent).toContain('~75% remaining'))
+    expect(tip.querySelectorAll('[role="progressbar"]')).toHaveLength(1)
+
+    button().click()
+    await flush()
+    const modal = dialog() as HTMLElement
+    expect(modal.getAttribute('data-mol-id')).toBe('chat-context-modal')
+    expect(modal.querySelector('[data-mol-id="chat-context-overview"]')).not.toBeNull()
+    expect(modal.querySelector('[data-mol-id="chat-context-composition-bar"]')).not.toBeNull()
+    const historyCard = modal.querySelector('[data-mol-id="chat-context-history"]')
+    expect(historyCard).not.toBeNull()
+    expect(historyCard!.querySelector('polygon')).not.toBeNull()
+    expect(historyCard!.querySelector('circle')).not.toBeNull()
+    expect(modal.querySelectorAll('[role="progressbar"]')).toHaveLength(1)
+  })
 })
 
 /**

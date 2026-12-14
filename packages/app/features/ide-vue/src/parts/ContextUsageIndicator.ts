@@ -3,25 +3,7 @@
  * details — the Vue counterpart of `@molecule/app-ide-react`'s
  * `ContextUsageIndicator` (see that file for the design notes): the same props
  * (React names), the same DOM for the same input, the same callbacks and
- * service calls. The collapsed trigger is a ring whose arc fills with the
- * context ratio and whose percentage slides in on hover; the details modal
- * carries the summary, the live session rows, the refresh and settings
- * actions, the request-composition table, the token history chart and the
- * completed compactions. Session totals load on hover/open through the
- * `useContextSessionUsage` composable beside this file.
- *
- * React's export re-keys its stateful view per conversation
- * (`key={project}:{conversation}`), so navigation discards the open preview,
- * the modal and the in-flight request; this port renders its view component
- * with the same key, which re-creates it the same way. `mergeContextHistory`,
- * the history/estimate merge that feeds the chart, comes from
- * `@molecule/app-ide-panel-logic`, as React's does.
- *
- * The component is a part (React renders it inside ChatPanel without
- * exporting it), so it lives in `src/parts/`.
- *
- * Styling uses `getClassMap()` (`cm.*`); inline styles appear exactly where
- * React uses them. All user-facing text goes through `t()`.
+ * service calls.
  *
  * @module
  */
@@ -30,7 +12,13 @@ import { defineComponent, h, onUnmounted, type PropType, ref, type VNodeChild, w
 
 import type { ContextCompaction, ContextUsage } from '@molecule/app-ai-chat'
 import { formatTokenCount } from '@molecule/app-ai-models'
-import { contextCategoryLabel, mergeContextHistory } from '@molecule/app-ide-panel-logic/panels'
+import {
+  buildContextHistoryChart,
+  contextCategoryColor,
+  contextCategoryLabel,
+  mergeContextHistory,
+  sortedCompositionCategories,
+} from '@molecule/app-ide-panel-logic/panels'
 import { getClassMap } from '@molecule/app-ui'
 import { Modal, Progress, Tooltip } from '@molecule/app-ui-vue'
 import { useTranslation } from '@molecule/app-vue'
@@ -53,44 +41,26 @@ export interface ContextUsageIndicatorProps {
   onOpenSettings?: () => void
 }
 
-/**
- * The percentage span's inline style, from React's reveal widths: hidden the
- * percentage collapses to zero width, revealed it takes its text's width.
- *
- * @param preview - Whether the preview is showing.
- * @returns The style record.
- */
+/** The percentage span's inline style, from React's reveal widths. */
 function pctStyle(preview: boolean): Record<string, string> {
   return {
     width: preview ? 'auto' : '0px',
     opacity: preview ? '1' : '0',
     overflow: 'hidden',
     'white-space': 'nowrap',
+    'font-variant-numeric': 'tabular-nums',
+    'font-size': '11px',
+    'font-weight': '500',
     transition: 'opacity 150ms',
   }
 }
 
-/**
- * The trigger button's inline style: the flex row whose gap opens only while
- * the preview shows (the percentage sliding in beside the ring).
- *
- * @param preview - Whether the preview is showing.
- * @returns The style record.
- */
+/** The trigger button's inline style. */
 function triggerStyle(preview: boolean): Record<string, string> {
   return { display: 'inline-flex', gap: preview ? '4px' : '0px' }
 }
 
-/**
- * Whether a bubbling over/out crossing the element's boundary counts as an
- * enter/leave the way React's synthetic mouseenter/mouseleave do: moving
- * between descendants fires over/out with the pointer still inside
- * (`relatedTarget` within the element), which is no boundary crossing.
- *
- * @param element - The element the handlers sit on.
- * @param event - The bubbling over/out event.
- * @returns True when the pointer crossed the element's boundary.
- */
+/** Whether a bubbling over/out crossing counts as an enter/leave. */
 function crossedBoundary(element: HTMLElement, event: MouseEvent): boolean {
   return !element.contains(event.relatedTarget as Node)
 }
@@ -98,9 +68,6 @@ function crossedBoundary(element: HTMLElement, event: MouseEvent): boolean {
 /**
  * The stateful view for one conversation: owns the hover preview and the
  * details modal, and loads the session totals while either is showing.
- *
- * @param props - See {@link ContextUsageIndicatorProps}.
- * @returns The rendered view.
  */
 const ContextUsageView = defineComponent({
   name: 'ContextUsageView',
@@ -134,8 +101,6 @@ const ContextUsageView = defineComponent({
     const preview = ref(false)
     const open = ref(false)
 
-    // While the preview shows, Escape dismisses it from anywhere on the page
-    // (the modal's own Escape handling covers the open state).
     const onDocumentKeydown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') preview.value = false
     }
@@ -149,7 +114,6 @@ const ContextUsageView = defineComponent({
       document.removeEventListener('keydown', onDocumentKeydown)
     })
 
-    // Navigation must discard totals and in-flight requests from the old session.
     const session = useContextSessionUsage(
       (): string | undefined => props.projectId,
       (): string | null | undefined => props.conversationId,
@@ -174,7 +138,10 @@ const ContextUsageView = defineComponent({
       const targetLabel = target
         ? t('ide.chat.context.target', undefined, { defaultValue: 'Compaction target' })
         : t('ide.chat.context.window', undefined, { defaultValue: 'Context window' })
+      const tokenUnit = t('ide.chat.context.tokenUnit', undefined, { defaultValue: 'tokens' })
       const composition = usage.composition
+      const categories = sortedCompositionCategories(composition)
+      const barCategories = categories.filter((category) => (category.percent ?? 0) > 0)
       const label = t(
         'ide.chat.context.indicator',
         {
@@ -186,220 +153,619 @@ const ContextUsageView = defineComponent({
         { defaultValue: '{{tokens}} / {{limit}} tokens · {{target}} ({{percent}}%)' },
       )
       const samples = mergeContextHistory(props.history, [usage])
+      const chart = buildContextHistoryChart(samples, limit)
 
-      // The summary rows the tooltip and the modal's first section share.
-      const contextSummary = h('div', { class: cm.flex({ direction: 'col', gap: 'sm' }) }, [
-        h('div', { class: cm.flex({ justify: 'between', align: 'center', gap: 'md' }) }, [
-          h('strong', [status]),
-          h('strong', { class: color }, [`${percent}%`]),
-        ]),
-        h(Progress, { value: percent, color: tone, size: 'sm', label: targetLabel }),
-        h('div', { class: cm.cn(cm.textMuted, cm.textSize('xs')) }, [
-          `${formatTokenCount(usage.inputTokens)} / ${formatTokenCount(limit)} `,
-          t('ide.chat.context.tokenUnit', undefined, { defaultValue: 'tokens' }),
-          h('div', [
-            t(
-              'ide.chat.context.headroom',
-              { tokens: formatTokenCount(Math.max(0, limit - usage.inputTokens)) },
-              { defaultValue: '{{tokens}} tokens of headroom' },
+      const renderContextSummary = (showWindowSize: boolean): VNodeChild =>
+        h('div', { style: { display: 'flex', 'flex-direction': 'column', gap: '6px' } }, [
+          h('div', { class: cm.flex({ justify: 'between', align: 'baseline', gap: 'md' }) }, [
+            h('strong', { class: cm.textSize('xs'), style: { 'font-weight': '600' } }, [status]),
+            h(
+              'strong',
+              {
+                class: cm.cn(color, cm.textSize('sm')),
+                style: { 'font-variant-numeric': 'tabular-nums', 'font-weight': '600' },
+              },
+              [`${percent}%`],
             ),
           ]),
-        ]),
-      ])
-
-      const maxTokens = Math.max(limit, ...samples.map((sample) => sample.inputTokens), 1)
-      const start = Date.parse(samples[0]?.at ?? '') || 0
-      const end = Date.parse(samples.at(-1)?.at ?? '') || start
-      const points = samples
-        .map((sample, i) => {
-          const x =
-            end > start
-              ? 8 + 304 * ((Date.parse(sample.at ?? '') - start) / (end - start))
-              : 8 + 304 * (i / Math.max(1, samples.length - 1))
-          return `${x},${88 - (80 * sample.inputTokens) / maxTokens}`
-        })
-        .join(' ')
-
-      // React's history chart: the dashed target line and the polyline.
-      const historyFigure =
-        samples.length > 1
-          ? h('figure', { style: { margin: '16px 0' } }, [
-              h('figcaption', { class: cm.fontWeight('semibold') }, [
+          h(
+            'div',
+            {
+              class: cm.cn(cm.textMuted, cm.textSize('xs')),
+              style: {
+                display: 'flex',
+                'justify-content': 'space-between',
+                'align-items': 'baseline',
+                gap: '8px',
+              },
+            },
+            [
+              h('span', [targetLabel]),
+              h('span', { style: { 'font-variant-numeric': 'tabular-nums' } }, [
+                `${formatTokenCount(usage.inputTokens)} / ${formatTokenCount(limit)} ${tokenUnit}`,
+              ]),
+            ],
+          ),
+          h(Progress, { value: percent, color: tone, size: 'sm' }),
+          h(
+            'div',
+            {
+              class: cm.cn(cm.textMuted, cm.textSize('xs')),
+              style: {
+                display: 'flex',
+                'justify-content': 'space-between',
+                'align-items': 'baseline',
+                gap: '8px',
+                'flex-wrap': 'wrap',
+                opacity: '0.85',
+              },
+            },
+            [
+              h('span', [
                 t(
-                  'ide.chat.context.history',
-                  { count: samples.length },
-                  { defaultValue: 'Context over time · {{count}} requests' },
+                  'ide.chat.context.headroom',
+                  { tokens: formatTokenCount(Math.max(0, limit - usage.inputTokens)) },
+                  { defaultValue: '{{tokens}} tokens of headroom' },
                 ),
               ]),
+              showWindowSize
+                ? h('span', { style: { 'font-variant-numeric': 'tabular-nums' } }, [
+                    t(
+                      'ide.chat.context.windowSize',
+                      { tokens: formatTokenCount(usage.contextWindow) },
+                      { defaultValue: 'Model context window: {{tokens}} tokens.' },
+                    ),
+                  ])
+                : null,
+            ],
+          ),
+        ])
+
+      const historyFigure = chart
+        ? h(
+            'figure',
+            {
+              'data-mol-id': 'chat-context-history',
+              style: {
+                margin: '0px',
+                border: '1px solid rgba(128,128,128,0.2)',
+                'border-radius': '8px',
+                padding: '12px 14px',
+                display: 'flex',
+                'flex-direction': 'column',
+                gap: '8px',
+              },
+            },
+            [
+              h(
+                'figcaption',
+                {
+                  style: {
+                    display: 'flex',
+                    'align-items': 'baseline',
+                    'justify-content': 'space-between',
+                    gap: '12px',
+                  },
+                },
+                [
+                  h('span', { class: cm.cn(cm.fontWeight('semibold'), cm.textSize('xs')) }, [
+                    t(
+                      'ide.chat.context.history',
+                      { count: chart.count },
+                      { defaultValue: 'Context over time · {{count}} requests' },
+                    ),
+                  ]),
+                  h(
+                    'span',
+                    {
+                      class: cm.cn(cm.textMuted, cm.textSize('xs')),
+                      style: { 'font-variant-numeric': 'tabular-nums' },
+                    },
+                    [`${formatTokenCount(chart.maxTokens)} ${tokenUnit}`],
+                  ),
+                ],
+              ),
               h(
                 'svg',
                 {
+                  class: color,
                   viewBox: '0 0 320 96',
                   role: 'img',
                   'aria-label': t('ide.chat.context.chart', undefined, {
                     defaultValue: 'Input tokens over time; dashed line marks the current target',
                   }),
-                  style: { width: '100%', height: '120px' },
+                  style: { width: '100%', height: '112px', display: 'block' },
                 },
                 [
                   h('line', {
                     x1: '8',
                     x2: '312',
-                    y1: `${88 - (80 * limit) / maxTokens}`,
-                    y2: `${88 - (80 * limit) / maxTokens}`,
+                    y1: '8',
+                    y2: '8',
                     stroke: 'currentColor',
-                    opacity: '.4',
-                    'stroke-dasharray': '4 4',
+                    opacity: '.12',
+                    'stroke-width': '1',
+                  }),
+                  h('line', {
+                    x1: '8',
+                    x2: '312',
+                    y1: '48',
+                    y2: '48',
+                    stroke: 'currentColor',
+                    opacity: '.12',
+                    'stroke-width': '1',
+                  }),
+                  h('line', {
+                    x1: '8',
+                    x2: '312',
+                    y1: '88',
+                    y2: '88',
+                    stroke: 'currentColor',
+                    opacity: '.16',
+                    'stroke-width': '1',
+                  }),
+                  h('line', {
+                    x1: '8',
+                    x2: '312',
+                    y1: chart.targetY,
+                    y2: chart.targetY,
+                    stroke: 'currentColor',
+                    opacity: '.45',
+                    'stroke-width': '1',
+                    'stroke-dasharray': '4 3',
+                  }),
+                  h('polygon', {
+                    points: chart.areaPoints,
+                    fill: 'currentColor',
+                    opacity: '.12',
                   }),
                   h('polyline', {
-                    points,
+                    points: chart.points,
                     fill: 'none',
                     stroke: 'currentColor',
                     'stroke-width': '2',
+                    'stroke-linecap': 'round',
+                    'stroke-linejoin': 'round',
+                  }),
+                  h('circle', {
+                    cx: chart.lastX,
+                    cy: chart.lastY,
+                    r: '3',
+                    fill: 'currentColor',
                   }),
                 ],
               ),
               h(
                 'div',
                 {
-                  class: cm.textMuted,
-                  style: { display: 'flex', 'justify-content': 'space-between' },
+                  class: cm.cn(cm.textMuted, cm.textSize('xs')),
+                  style: {
+                    display: 'flex',
+                    'justify-content': 'space-between',
+                    'font-variant-numeric': 'tabular-nums',
+                  },
                 },
                 [
-                  h('span', [start ? new Date(start).toLocaleTimeString() : '']),
-                  h('span', [
-                    `${formatTokenCount(maxTokens)} `,
-                    t('ide.chat.context.tokenUnit', undefined, { defaultValue: 'tokens' }),
-                  ]),
-                  h('span', [end ? new Date(end).toLocaleTimeString() : '']),
+                  h('span', [chart.start ? new Date(chart.start).toLocaleTimeString() : '']),
+                  h('span', [chart.end ? new Date(chart.end).toLocaleTimeString() : '']),
                 ],
               ),
-            ])
-          : null
+            ],
+          )
+        : null
 
-      // The completed compactions, behind the collapsed details element.
       const compactions =
         props.compactions.length > 0
-          ? h('details', { 'data-mol-id': 'chat-context-compactions' }, [
-              h('summary', [
-                t(
-                  'ide.chat.context.compactions',
-                  { count: props.compactions.length },
-                  { defaultValue: 'Completed compactions: {{count}}' },
-                ),
-              ]),
-              h(
-                'ul',
-                {},
-                props.compactions.map((event, index) =>
-                  h(
-                    'li',
-                    { key: `${event.at}-${index}` },
+          ? h(
+              'details',
+              {
+                'data-mol-id': 'chat-context-compactions',
+                style: {
+                  border: '1px solid rgba(128,128,128,0.2)',
+                  'border-radius': '8px',
+                  overflow: 'hidden',
+                },
+              },
+              [
+                h(
+                  'summary',
+                  {
+                    class: cm.cn(cm.fontWeight('medium'), cm.textSize('xs')),
+                    style: { padding: '9px 14px', cursor: 'pointer', 'user-select': 'none' },
+                  },
+                  [
                     t(
-                      'ide.chat.context.compaction',
+                      'ide.chat.context.compactions',
+                      { count: props.compactions.length },
+                      { defaultValue: 'Completed compactions: {{count}}' },
+                    ),
+                  ],
+                ),
+                h(
+                  'ul',
+                  {
+                    style: {
+                      'list-style': 'none',
+                      margin: '0px',
+                      padding: '6px 14px 10px',
+                      'border-top': '1px solid rgba(128,128,128,0.14)',
+                      display: 'flex',
+                      'flex-direction': 'column',
+                      gap: '4px',
+                    },
+                  },
+                  props.compactions.map((event, index) =>
+                    h(
+                      'li',
                       {
-                        at: new Date(event.at).toLocaleTimeString(),
-                        before: event.beforeChars.toLocaleString(),
-                        after: event.afterChars.toLocaleString(),
-                        seconds: Math.round(event.elapsedMs / 1000),
+                        key: `${event.at}-${index}`,
+                        class: cm.cn(cm.textMuted, cm.textSize('xs')),
+                        style: { 'font-variant-numeric': 'tabular-nums' },
                       },
-                      { defaultValue: '{{at}} · {{before}} → {{after}} characters · {{seconds}}s' },
+                      t(
+                        'ide.chat.context.compaction',
+                        {
+                          at: new Date(event.at).toLocaleTimeString(),
+                          before: event.beforeChars.toLocaleString(),
+                          after: event.afterChars.toLocaleString(),
+                          seconds: Math.round(event.elapsedMs / 1000),
+                        },
+                        {
+                          defaultValue: '{{at}} · {{before}} → {{after}} characters · {{seconds}}s',
+                        },
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ])
+              ],
+            )
           : null
 
-      // The request-composition table, only when the sample carries one.
       const compositionSection = composition
-        ? h('section', { class: cm.flex({ direction: 'col', gap: 'sm' }) }, [
-            h('h3', { class: cm.fontWeight('semibold') }, [
-              t('ide.chat.context.breakdown', undefined, { defaultValue: 'Request composition' }),
-            ]),
-            h('p', [
-              composition.actualInputTokens != null
-                ? t(
-                    'ide.chat.context.actual',
-                    { tokens: composition.actualInputTokens.toLocaleString() },
+        ? h(
+            'section',
+            {
+              'data-mol-id': 'chat-context-composition',
+              style: {
+                border: '1px solid rgba(128,128,128,0.2)',
+                'border-radius': '8px',
+                padding: '12px 14px',
+                display: 'flex',
+                'flex-direction': 'column',
+                gap: '10px',
+              },
+            },
+            [
+              h(
+                'div',
+                {
+                  style: {
+                    display: 'flex',
+                    'align-items': 'baseline',
+                    'justify-content': 'space-between',
+                    gap: '12px',
+                    'flex-wrap': 'wrap',
+                  },
+                },
+                [
+                  h(
+                    'h3',
                     {
-                      defaultValue:
-                        'Provider-reported input: {{tokens}} tokens (including cached input).',
+                      class: cm.cn(cm.fontWeight('semibold'), cm.textSize('xs')),
+                      style: { margin: '0px' },
                     },
-                  )
-                : t('ide.chat.context.pending', undefined, {
-                    defaultValue: 'Provider usage is pending; current token counts are estimates.',
-                  }),
-            ]),
-            h('p', { class: cm.textMuted }, [
-              t(
-                'ide.chat.context.estimate',
-                {
-                  tokens: composition.estimatedTokens.toLocaleString(),
-                  bytes: composition.totalBytes.toLocaleString(),
-                  chars: composition.totalChars.toLocaleString(),
-                },
-                {
-                  defaultValue:
-                    'Known text estimate: {{tokens}} tokens. Request: {{chars}} characters / {{bytes}} bytes. Shares describe estimated tokens, not billed allocation.',
-                },
+                    [
+                      t('ide.chat.context.breakdown', undefined, {
+                        defaultValue: 'Request composition',
+                      }),
+                    ],
+                  ),
+                  h(
+                    'p',
+                    {
+                      class: cm.cn(cm.textMuted, cm.textSize('xs')),
+                      style: { margin: '0px', 'font-variant-numeric': 'tabular-nums' },
+                    },
+                    [
+                      composition.actualInputTokens != null
+                        ? t(
+                            'ide.chat.context.actual',
+                            { tokens: composition.actualInputTokens.toLocaleString() },
+                            {
+                              defaultValue:
+                                'Provider-reported input: {{tokens}} tokens (including cached input).',
+                            },
+                          )
+                        : t('ide.chat.context.pending', undefined, {
+                            defaultValue:
+                              'Provider usage is pending; current token counts are estimates.',
+                          }),
+                    ],
+                  ),
+                ],
               ),
-            ]),
-            composition.unknownTokenItems > 0 || composition.serializationFailures > 0
-              ? h('p', { class: cm.textMuted }, [
-                  t('ide.chat.context.unknown', undefined, {
-                    defaultValue:
-                      'Some image, attachment, or unmeasurable content has an unknown token cost and is excluded from estimated shares.',
-                  }),
-                ])
-              : null,
-            h('div', { style: { 'overflow-x': 'auto' } }, [
-              h('table', { class: cm.table, style: { 'text-align': 'left' } }, [
-                h('caption', { class: cm.srOnly }, [
-                  t('ide.chat.context.breakdown', undefined, {
-                    defaultValue: 'Request composition',
-                  }),
-                ]),
-                h('thead', {}, [
-                  h('tr', {}, [
-                    h('th', { class: cm.tableHead }, [
-                      t('ide.chat.context.category', undefined, { defaultValue: 'Category' }),
-                    ]),
-                    h('th', { class: cm.tableHead }, [
-                      t('ide.chat.context.tokens', undefined, { defaultValue: 'Est. tokens' }),
-                    ]),
-                    h('th', { class: cm.tableHead }, [
-                      t('ide.chat.context.share', undefined, { defaultValue: 'Share' }),
-                    ]),
-                    h('th', { class: cm.tableHead }, [
-                      t('ide.chat.context.bytes', undefined, { defaultValue: 'Bytes' }),
-                    ]),
-                  ]),
-                ]),
-                h(
-                  'tbody',
-                  {},
-                  [...composition.categories]
-                    .filter((category) => category.bytes > 0 || category.unknownItems > 0)
-                    .sort((a, b) => (b.estimatedTokens ?? 0) - (a.estimatedTokens ?? 0))
-                    .map((category) =>
-                      h('tr', { key: category.id, class: cm.tableRow }, [
-                        h('th', { scope: 'row', class: cm.tableCell }, [
-                          contextCategoryLabel(t, category.id),
-                        ]),
-                        h('td', { class: cm.tableCell }, [
-                          `${category.estimatedTokens?.toLocaleString() ?? '—'}${category.unknownItems > 0 ? ' + ?' : ''}`,
-                        ]),
-                        h('td', { class: cm.tableCell }, [
-                          category.percent == null ? '—' : `${category.percent}%`,
-                        ]),
-                        h('td', { class: cm.tableCell }, [category.bytes.toLocaleString()]),
-                      ]),
+              barCategories.length > 0
+                ? h(
+                    'div',
+                    {
+                      'data-mol-id': 'chat-context-composition-bar',
+                      'aria-hidden': 'true',
+                      style: {
+                        display: 'flex',
+                        gap: '2px',
+                        height: '8px',
+                        'border-radius': '9999px',
+                        overflow: 'hidden',
+                        background: 'rgba(128,128,128,0.12)',
+                      },
+                    },
+                    barCategories.map((category) =>
+                      h('span', {
+                        key: category.id,
+                        style: {
+                          'flex-grow': `${category.percent ?? 0}`,
+                          'flex-basis': '0px',
+                          'min-width': '3px',
+                          background: contextCategoryColor(category.id),
+                        },
+                      }),
                     ),
+                  )
+                : null,
+              h('div', { style: { 'overflow-x': 'auto' } }, [
+                h(
+                  'table',
+                  {
+                    class: cm.table,
+                    style: {
+                      'text-align': 'left',
+                      'border-collapse': 'collapse',
+                      'font-size': '12px',
+                    },
+                  },
+                  [
+                    h('caption', { class: cm.srOnly }, [
+                      t('ide.chat.context.breakdown', undefined, {
+                        defaultValue: 'Request composition',
+                      }),
+                    ]),
+                    h('thead', { class: cm.tableHeader }, [
+                      h('tr', { style: { 'border-color': 'rgba(128,128,128,0.16)' } }, [
+                        h(
+                          'th',
+                          {
+                            class: cm.tableHead,
+                            style: { height: 'auto', padding: '6px 8px', 'font-size': '11px' },
+                          },
+                          [t('ide.chat.context.category', undefined, { defaultValue: 'Category' })],
+                        ),
+                        h(
+                          'th',
+                          {
+                            class: cm.tableHead,
+                            style: {
+                              height: 'auto',
+                              padding: '6px 8px',
+                              'font-size': '11px',
+                              'text-align': 'right',
+                            },
+                          },
+                          [
+                            t('ide.chat.context.tokens', undefined, {
+                              defaultValue: 'Est. tokens',
+                            }),
+                          ],
+                        ),
+                        h(
+                          'th',
+                          {
+                            class: cm.tableHead,
+                            style: {
+                              height: 'auto',
+                              padding: '6px 8px',
+                              'font-size': '11px',
+                              'text-align': 'right',
+                            },
+                          },
+                          [t('ide.chat.context.share', undefined, { defaultValue: 'Share' })],
+                        ),
+                        h(
+                          'th',
+                          {
+                            class: cm.tableHead,
+                            style: {
+                              height: 'auto',
+                              padding: '6px 8px',
+                              'font-size': '11px',
+                              'text-align': 'right',
+                            },
+                          },
+                          [t('ide.chat.context.bytes', undefined, { defaultValue: 'Bytes' })],
+                        ),
+                      ]),
+                    ]),
+                    h(
+                      'tbody',
+                      { class: cm.tableBody },
+                      categories.map((category) =>
+                        h(
+                          'tr',
+                          {
+                            key: category.id,
+                            class: cm.tableRow,
+                            style: { 'border-color': 'rgba(128,128,128,0.16)' },
+                          },
+                          [
+                            h(
+                              'th',
+                              {
+                                scope: 'row',
+                                class: cm.tableCell,
+                                style: { padding: '6px 8px', 'font-weight': '500' },
+                              },
+                              [
+                                h(
+                                  'span',
+                                  {
+                                    style: {
+                                      display: 'inline-flex',
+                                      'align-items': 'center',
+                                      gap: '8px',
+                                    },
+                                  },
+                                  [
+                                    h('span', {
+                                      'aria-hidden': 'true',
+                                      style: {
+                                        width: '8px',
+                                        height: '8px',
+                                        'border-radius': '50%',
+                                        'flex-shrink': '0',
+                                        background: contextCategoryColor(category.id),
+                                      },
+                                    }),
+                                    contextCategoryLabel(t, category.id),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            h(
+                              'td',
+                              {
+                                class: cm.tableCell,
+                                style: {
+                                  padding: '6px 8px',
+                                  'text-align': 'right',
+                                  'font-variant-numeric': 'tabular-nums',
+                                  'white-space': 'nowrap',
+                                },
+                              },
+                              [
+                                `${category.estimatedTokens?.toLocaleString() ?? '—'}${category.unknownItems > 0 ? ' + ?' : ''}`,
+                              ],
+                            ),
+                            h(
+                              'td',
+                              {
+                                class: cm.tableCell,
+                                style: {
+                                  padding: '6px 8px',
+                                  'text-align': 'right',
+                                  'font-variant-numeric': 'tabular-nums',
+                                  'white-space': 'nowrap',
+                                },
+                              },
+                              [
+                                h(
+                                  'span',
+                                  {
+                                    style: {
+                                      display: 'inline-flex',
+                                      'align-items': 'center',
+                                      'justify-content': 'flex-end',
+                                      gap: '6px',
+                                    },
+                                  },
+                                  [
+                                    category.percent != null
+                                      ? h(
+                                          'span',
+                                          {
+                                            'aria-hidden': 'true',
+                                            style: {
+                                              width: '36px',
+                                              height: '4px',
+                                              'border-radius': '9999px',
+                                              overflow: 'hidden',
+                                              background: 'rgba(128,128,128,0.16)',
+                                              display: 'inline-block',
+                                            },
+                                          },
+                                          [
+                                            h('span', {
+                                              style: {
+                                                display: 'block',
+                                                width: `${Math.min(100, Math.max(0, category.percent))}%`,
+                                                height: '100%',
+                                                'border-radius': '9999px',
+                                                background: contextCategoryColor(category.id),
+                                              },
+                                            }),
+                                          ],
+                                        )
+                                      : null,
+                                    h('span', [
+                                      category.percent == null ? '—' : `${category.percent}%`,
+                                    ]),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            h(
+                              'td',
+                              {
+                                class: cm.cn(cm.tableCell, cm.textMuted),
+                                style: {
+                                  padding: '6px 8px',
+                                  'text-align': 'right',
+                                  'font-variant-numeric': 'tabular-nums',
+                                  'white-space': 'nowrap',
+                                },
+                              },
+                              [category.bytes.toLocaleString()],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ]),
-            ]),
-          ])
+              h(
+                'p',
+                {
+                  class: cm.cn(cm.textMuted, cm.textSize('xs')),
+                  style: { margin: '0px', opacity: '0.85', 'line-height': '1.45' },
+                },
+                [
+                  t(
+                    'ide.chat.context.estimate',
+                    {
+                      tokens: composition.estimatedTokens.toLocaleString(),
+                      bytes: composition.totalBytes.toLocaleString(),
+                      chars: composition.totalChars.toLocaleString(),
+                    },
+                    {
+                      defaultValue:
+                        'Known text estimate: {{tokens}} tokens. Request: {{chars}} characters / {{bytes}} bytes. Shares describe estimated tokens, not billed allocation.',
+                    },
+                  ),
+                ],
+              ),
+              composition.unknownTokenItems > 0 || composition.serializationFailures > 0
+                ? h(
+                    'p',
+                    {
+                      class: cm.cn(cm.textMuted, cm.textSize('xs')),
+                      style: {
+                        margin: '0px',
+                        padding: '6px 10px',
+                        'border-radius': '6px',
+                        border: '1px solid rgba(227,179,65,0.32)',
+                        background: 'rgba(227,179,65,0.08)',
+                        'line-height': '1.45',
+                      },
+                    },
+                    [
+                      t('ide.chat.context.unknown', undefined, {
+                        defaultValue:
+                          'Some image, attachment, or unmeasurable content has an unknown token cost and is excluded from estimated shares.',
+                      }),
+                    ],
+                  )
+                : null,
+            ],
+          )
         : null
 
       return [
@@ -430,16 +796,19 @@ const ContextUsageView = defineComponent({
               Tooltip,
               {
                 placement: 'top-end',
+                automationId: 'chat-context-tooltip',
                 style: {
-                  width: '320px',
+                  width: '312px',
                   'max-width': 'calc(100vw - 32px)',
                   'white-space': 'normal',
+                  padding: '0px',
+                  'border-radius': '10px',
+                  'box-shadow': '0 12px 32px rgba(0, 0, 0, 0.28)',
                 },
                 content: h(
                   'div',
                   {
-                    class: cm.flex({ direction: 'col', gap: 'md' }),
-                    style: { padding: '8px 0' },
+                    style: { display: 'flex', 'flex-direction': 'column' },
                     onMouseover: (event: MouseEvent) => {
                       if (crossedBoundary(event.currentTarget as HTMLElement, event))
                         preview.value = true
@@ -450,19 +819,66 @@ const ContextUsageView = defineComponent({
                     },
                   },
                   [
-                    contextSummary,
-                    h('div', { class: cm.borderT, style: { 'padding-top': '12px' } }, [
-                      h(ContextSessionUsage, {
-                        data: session.data.value,
-                        loading: session.loading.value,
-                        failed: session.failed.value,
-                      }),
+                    h('div', { style: { padding: '12px 14px 10px' } }, [
+                      renderContextSummary(false),
                     ]),
-                    h('span', { class: cm.cn(cm.textMuted, cm.textSize('xs')) }, [
-                      t('ide.chat.context.openDetails', undefined, {
-                        defaultValue: 'Click for breakdown, history and settings',
-                      }),
-                    ]),
+                    h(
+                      'div',
+                      {
+                        style: {
+                          padding: '10px 14px',
+                          'border-top': '1px solid rgba(128,128,128,0.16)',
+                        },
+                      },
+                      [
+                        h(ContextSessionUsage, {
+                          data: session.data.value,
+                          loading: session.loading.value,
+                          failed: session.failed.value,
+                        }),
+                      ],
+                    ),
+                    h(
+                      'div',
+                      {
+                        style: {
+                          padding: '8px 14px',
+                          'border-top': '1px solid rgba(128,128,128,0.14)',
+                          background: 'rgba(128,128,128,0.05)',
+                          display: 'flex',
+                          'align-items': 'center',
+                          'justify-content': 'space-between',
+                          gap: '8px',
+                        },
+                      },
+                      [
+                        h('span', { class: cm.cn(cm.textMuted, cm.textSize('xs')) }, [
+                          t('ide.chat.context.openDetails', undefined, {
+                            defaultValue: 'Click for breakdown, history and settings',
+                          }),
+                        ]),
+                        h(
+                          'svg',
+                          {
+                            'aria-hidden': 'true',
+                            width: '12',
+                            height: '12',
+                            viewBox: '0 0 12 12',
+                            style: { 'flex-shrink': '0', opacity: '0.6' },
+                          },
+                          [
+                            h('path', {
+                              d: 'M4.5 3l3 3-3 3',
+                              fill: 'none',
+                              stroke: 'currentColor',
+                              'stroke-width': '1.5',
+                              'stroke-linecap': 'round',
+                              'stroke-linejoin': 'round',
+                            }),
+                          ],
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               },
@@ -482,9 +898,6 @@ const ContextUsageView = defineComponent({
                       open.value = true
                     },
                     onKeydown: (event: KeyboardEvent) => {
-                      // Escape is a keyboard event from the focused element, so it
-                      // belongs on this trigger (the only focusable thing the preview
-                      // wrapper holds), not on the wrapper div around it.
                       if (event.key === 'Escape') preview.value = false
                     },
                   },
@@ -546,78 +959,131 @@ const ContextUsageView = defineComponent({
             },
             title,
             size: 'lg',
+            automationId: 'chat-context-modal',
           },
           () =>
-            h('div', { class: cm.flex({ direction: 'col', gap: 'lg' }) }, [
-              h('section', { class: cm.card({ variant: 'outline' }), style: cm.sp({ p: 4 }) }, [
-                contextSummary,
-                h(
-                  'div',
-                  { class: cm.borderT, style: { 'margin-top': '16px', 'padding-top': '16px' } },
-                  [
-                    h(ContextSessionUsage, {
-                      data: session.data.value,
-                      loading: session.loading.value,
-                      failed: session.failed.value,
-                    }),
-                  ],
-                ),
-              ]),
-              h('div', { class: cm.flex({ gap: 'sm', wrap: 'wrap' }) }, [
-                props.projectId
-                  ? h(
-                      'button',
-                      {
-                        type: 'button',
-                        'data-mol-id': 'chat-context-refresh',
-                        class: cm.cn(
-                          cm.button({ variant: 'outline', color: 'secondary', size: 'sm' }),
-                          cm.touchTargetCompact,
-                        ),
-                        disabled: session.loading.value,
-                        onClick: () => session.refresh(),
+            h('div', { style: { display: 'flex', 'flex-direction': 'column', gap: '14px' } }, [
+              h(
+                'section',
+                {
+                  'data-mol-id': 'chat-context-overview',
+                  style: {
+                    border: '1px solid rgba(128,128,128,0.2)',
+                    'border-radius': '8px',
+                    overflow: 'hidden',
+                  },
+                },
+                [
+                  h('div', { style: { padding: '14px 16px' } }, [
+                    renderContextSummary(true),
+                    target != null
+                      ? h(
+                          'p',
+                          {
+                            class: cm.cn(cm.textMuted, cm.textSize('xs')),
+                            style: {
+                              margin: '8px 0px 0px',
+                              opacity: '0.85',
+                              'line-height': '1.45',
+                            },
+                          },
+                          [
+                            t('ide.chat.context.targetHelp', undefined, {
+                              defaultValue:
+                                'Compaction is scheduled around this target; progress can continue while the summary is prepared.',
+                            }),
+                          ],
+                        )
+                      : null,
+                  ]),
+                  h(
+                    'div',
+                    {
+                      style: {
+                        padding: '12px 16px',
+                        'border-top': '1px solid rgba(128,128,128,0.14)',
                       },
-                      [t('ide.chat.context.refresh', undefined, { defaultValue: 'Refresh usage' })],
-                    )
-                  : null,
-                props.onOpenSettings
-                  ? h(
-                      'button',
-                      {
-                        type: 'button',
-                        'data-mol-id': 'chat-context-settings',
-                        class: cm.cn(
-                          cm.button({ variant: 'outline', color: 'secondary', size: 'sm' }),
-                          cm.touchTargetCompact,
-                        ),
-                        onClick: () => {
-                          open.value = false
-                          props.onOpenSettings?.()
+                    },
+                    [
+                      h(ContextSessionUsage, {
+                        data: session.data.value,
+                        loading: session.loading.value,
+                        failed: session.failed.value,
+                        layout: 'grid',
+                      }),
+                    ],
+                  ),
+                  props.projectId || props.onOpenSettings
+                    ? h(
+                        'div',
+                        {
+                          style: {
+                            padding: '8px 16px',
+                            'border-top': '1px solid rgba(128,128,128,0.14)',
+                            background: 'rgba(128,128,128,0.04)',
+                            display: 'flex',
+                            'align-items': 'center',
+                            'justify-content': 'flex-end',
+                            gap: '8px',
+                            'flex-wrap': 'wrap',
+                          },
                         },
-                      },
-                      [
-                        t('ide.chat.context.settings', undefined, {
-                          defaultValue: 'Chat settings',
-                        }),
-                      ],
-                    )
-                  : null,
-              ]),
-              target != null
-                ? h('p', { class: cm.cn(cm.textMuted, cm.textSize('sm')) }, [
-                    t('ide.chat.context.targetHelp', undefined, {
-                      defaultValue:
-                        'Compaction is scheduled around this target; progress can continue while the summary is prepared.',
-                    }),
-                  ])
-                : null,
-              h('p', { class: cm.cn(cm.textMuted, cm.textSize('sm')) }, [
-                t(
-                  'ide.chat.context.windowSize',
-                  { tokens: formatTokenCount(usage.contextWindow) },
-                  { defaultValue: 'Model context window: {{tokens}} tokens.' },
-                ),
-              ]),
+                        [
+                          props.projectId
+                            ? h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  'data-mol-id': 'chat-context-refresh',
+                                  class: cm.cn(
+                                    cm.button({
+                                      variant: 'outline',
+                                      color: 'secondary',
+                                      size: 'xs',
+                                    }),
+                                    cm.touchTargetCompact,
+                                  ),
+                                  disabled: session.loading.value,
+                                  onClick: () => session.refresh(),
+                                },
+                                [
+                                  t('ide.chat.context.refresh', undefined, {
+                                    defaultValue: 'Refresh usage',
+                                  }),
+                                ],
+                              )
+                            : null,
+                          props.onOpenSettings
+                            ? h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  'data-mol-id': 'chat-context-settings',
+                                  class: cm.cn(
+                                    cm.button({
+                                      variant: 'outline',
+                                      color: 'secondary',
+                                      size: 'xs',
+                                    }),
+                                    cm.touchTargetCompact,
+                                  ),
+                                  onClick: () => {
+                                    open.value = false
+                                    props.onOpenSettings?.()
+                                  },
+                                },
+                                [
+                                  t('ide.chat.context.settings', undefined, {
+                                    defaultValue: 'Chat settings',
+                                  }),
+                                ],
+                              )
+                            : null,
+                        ],
+                      )
+                    : null,
+                ],
+              ),
               compositionSection,
               historyFigure,
               compactions,
@@ -630,22 +1096,13 @@ const ContextUsageView = defineComponent({
 
 /**
  * A colored context ring with progressive context, session and allowance
- * details. Hovering the collapsed trigger reveals the percentage and the
- * preview tooltip; clicking opens the details modal. Pass `projectId` (and
- * optionally `conversationId`) to load the session totals, and
- * `onOpenSettings` to offer the settings shortcut.
- *
- * @param props - See {@link ContextUsageIndicatorProps}.
- * @returns The rendered indicator.
+ * details.
  */
 export const ContextUsageIndicator = defineComponent({
   name: 'ContextUsageIndicator',
   props: {
-    /** The conversation's current usage sample. */
     usage: { type: Object as PropType<ContextUsage>, required: true },
-    /** The earlier samples of the conversation, for the history chart. */
     history: { type: Array as PropType<ContextUsage[]>, required: false, default: () => [] },
-    /** The completed compactions of the conversation. */
     compactions: {
       type: Array as PropType<ContextCompaction[]>,
       required: false,
@@ -669,7 +1126,6 @@ export const ContextUsageIndicator = defineComponent({
   },
   setup(props) {
     return (): VNodeChild => {
-      // Navigation must discard totals and in-flight requests from the old session.
       return h(ContextUsageView, {
         key: `${props.projectId ?? ''}:${props.conversationId ?? ''}`,
         usage: props.usage,

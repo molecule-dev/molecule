@@ -10,7 +10,7 @@
  * load-on-hover fetch is the `useContextSessionUsage` primitive beside it, the
  * counterpart of React's hook of the same name.
  *
- * Styling uses `getClassMap()` (`cm.*`); the component adds no inline styles.
+ * Styling uses `getClassMap()` (`cm.*`); inline styles match React verbatim.
  * All user-facing text goes through `t()`.
  *
  * @module
@@ -20,6 +20,7 @@ import type { JSX } from 'solid-js'
 import { type Accessor, createEffect, createSignal, onCleanup } from 'solid-js'
 
 import {
+  allowanceRemainingTone,
   type ChatUsageTokens,
   formatTokenTotal,
   totalPromptTokens,
@@ -49,6 +50,8 @@ export interface ContextSessionUsageProps {
   loading: boolean
   /** Whether the last refresh failed (stated on the allowance row). */
   failed: boolean
+  /** Stack vertically (tooltip default) or arrange as a 2-column auto-fit grid (modal). */
+  layout?: 'stack' | 'grid'
 }
 
 /** How often the hook re-fetches while its summary is visible. */
@@ -56,15 +59,9 @@ const REFRESH_INTERVAL_MS = 15_000
 
 /**
  * Loads the existing conversation totals only while their summary is visible.
- * Call it inside a component root (an `HttpProvider` in the tree supplies the
- * client). Re-fetches when the project, conversation or visibility changes
- * and every 15 seconds while visible; `refresh()` re-fetches at once. A
- * cancellation belongs to hover/navigation cleanup; a real failure is
- * rendered with retry rather than replacing missing usage with zero.
  *
  * @param projectId - The project whose chat usage to load, or an accessor of it.
- * @param conversationId - The conversation to scope the totals to, or an
- *   accessor of it (`null` scopes to the whole project).
+ * @param conversationId - The conversation to scope the totals to, or an accessor of it.
  * @param active - Whether the summary is visible, or an accessor of it.
  * @returns The loaded state and `refresh()`.
  */
@@ -85,9 +82,6 @@ export function useContextSessionUsage(
   const [revision, setRevision] = createSignal(0)
 
   createEffect(() => {
-    // Tracked reads: the effect rebuilds on each change, the way React's
-    // effect re-runs for a changed dependency. `revision` is read only to
-    // subscribe — a bump re-fetches on the same mount.
     const project = typeof projectId === 'function' ? projectId() : projectId
     const conversation = typeof conversationId === 'function' ? conversationId() : conversationId
     const isActive = typeof active === 'function' ? active() : active
@@ -97,10 +91,6 @@ export function useContextSessionUsage(
     const controller = new AbortController()
     let pending = false
 
-    /**
-     * Fetches once, collapsing overlapping ticks the way React's `pending`
-     * guard does, and ignores a reply the cleanup already cancelled.
-     */
     const load = async (): Promise<void> => {
       if (pending) return
       pending = true
@@ -118,8 +108,6 @@ export function useContextSessionUsage(
           setFailed(false)
         }
       } catch (_error) {
-        // Cancellation belongs to hover/navigation cleanup; real failures are
-        // rendered with retry rather than replacing missing usage with zero.
         if (!controller.signal.aborted) {
           setLoading(false)
           setFailed(true)
@@ -157,10 +145,6 @@ export function ContextSessionUsage(props: ContextSessionUsageProps): JSX.Elemen
   const cm = getClassMap()
   const { t, locale } = useTranslation()
 
-  // React computes these once per render from the props; Solid reads them
-  // through accessors so the same values stay current between renders. Each
-  // translated label also reads the locale, so a locale switch re-renders it
-  // the way React's whole-component re-render does.
   const available = (): boolean => props.data !== null && !props.failed
   const remaining = (): number | null => {
     const percent = props.data?.allowancePercent
@@ -168,19 +152,16 @@ export function ContextSessionUsage(props: ContextSessionUsageProps): JSX.Elemen
       ? Math.max(0, Math.min(100, 100 - percent))
       : null
   }
-  /** Whether the remaining figure is low enough to turn red. */
   const remainingLow = (): boolean => {
     const rest = remaining()
     return available() && rest !== null && rest <= 10
   }
 
-  /** The row's left label (`Current session` / `Overall AI allowance`). */
   const sessionLabel = (): string => {
     locale()
     return t('ide.chat.context.session', undefined, { defaultValue: 'Current session' })
   }
 
-  /** The right-hand session total (or the loading / unavailable fallback). */
   const sessionTotal = (): string => {
     locale()
     const data = props.data
@@ -195,7 +176,6 @@ export function ContextSessionUsage(props: ContextSessionUsageProps): JSX.Elemen
         : t('ide.chat.context.unavailable', undefined, { defaultValue: 'Unavailable' })
   }
 
-  /** The session line's muted detail, with the live mark while streaming. */
   const sessionDetail = (): string => {
     locale()
     const data = props.data
@@ -213,13 +193,11 @@ export function ContextSessionUsage(props: ContextSessionUsageProps): JSX.Elemen
       : detail
   }
 
-  /** The row's left label (`Overall AI allowance`). */
   const allowanceLabel = (): string => {
     locale()
     return t('ide.chat.context.allowance', undefined, { defaultValue: 'Overall AI allowance' })
   }
 
-  /** The right-hand allowance figure (or the loading / unavailable fallback). */
   const allowanceValue = (): string => {
     locale()
     const rest = remaining()
@@ -239,11 +217,6 @@ export function ContextSessionUsage(props: ContextSessionUsageProps): JSX.Elemen
           : t('ide.chat.context.unavailable', undefined, { defaultValue: 'Unavailable' })
   }
 
-  /**
-   * The allowance row's muted line: the error, the shared-across-projects
-   * note, the window, and the reset moment — the segments React renders (the
-   * falsy ones as nothing), joined the way the DOM draws them.
-   */
   const allowanceNote = (): string => {
     locale()
     const data = props.data
@@ -288,20 +261,75 @@ export function ContextSessionUsage(props: ContextSessionUsageProps): JSX.Elemen
   }
 
   return (
-    <div class={cm.flex({ direction: 'col', gap: 'sm' })} aria-live="polite">
-      <div>
+    <div
+      class={props.layout === 'grid' ? undefined : cm.flex({ direction: 'col', gap: 'sm' })}
+      style={
+        props.layout === 'grid'
+          ? {
+              display: 'grid',
+              'grid-template-columns': 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: '12px',
+            }
+          : undefined
+      }
+      aria-live="polite"
+    >
+      <div style={{ display: 'flex', 'flex-direction': 'column', gap: '2px' }}>
         <div class={cm.flex({ justify: 'between', gap: 'md', align: 'baseline' })}>
-          <span>{sessionLabel()}</span>
-          <strong>{sessionTotal()}</strong>
+          <span class={cm.cn(cm.textMuted, cm.textSize('xs'))}>{sessionLabel()}</span>
+          <strong
+            class={cm.textSize('xs')}
+            style={{ 'font-variant-numeric': 'tabular-nums', 'font-weight': '600' }}
+          >
+            {sessionTotal()}
+          </strong>
         </div>
-        {available() && <div class={cm.cn(cm.textMuted, cm.textSize('xs'))}>{sessionDetail()}</div>}
+        {available() && (
+          <div
+            class={cm.cn(cm.textMuted, cm.textSize('xs'))}
+            style={{ opacity: '0.85', 'font-variant-numeric': 'tabular-nums' }}
+          >
+            {sessionDetail()}
+          </div>
+        )}
       </div>
-      <div>
+      <div style={{ display: 'flex', 'flex-direction': 'column', gap: '4px' }}>
         <div class={cm.flex({ justify: 'between', gap: 'md', align: 'baseline' })}>
-          <span>{allowanceLabel()}</span>
-          <strong class={remainingLow() ? cm.textError : undefined}>{allowanceValue()}</strong>
+          <span class={cm.cn(cm.textMuted, cm.textSize('xs'))}>{allowanceLabel()}</span>
+          <strong
+            class={cm.cn(cm.textSize('xs'), remainingLow() ? cm.textError : undefined)}
+            style={{ 'font-variant-numeric': 'tabular-nums', 'font-weight': '600' }}
+          >
+            {allowanceValue()}
+          </strong>
         </div>
-        <div class={cm.cn(cm.textMuted, cm.textSize('xs'))}>{allowanceNote()}</div>
+        {available() && remaining() !== null && (
+          <div
+            aria-hidden="true"
+            style={{
+              height: '4px',
+              'border-radius': '9999px',
+              overflow: 'hidden',
+              background: 'rgba(128,128,128,0.16)',
+            }}
+          >
+            <div
+              class={cm.progressColor(allowanceRemainingTone(remaining()))}
+              style={{
+                width: `${remaining() ?? 0}%`,
+                height: '100%',
+                'border-radius': '9999px',
+                transition: 'width 200ms ease',
+              }}
+            />
+          </div>
+        )}
+        <div
+          class={cm.cn(cm.textMuted, cm.textSize('xs'))}
+          style={{ opacity: '0.85', 'line-height': '1.4' }}
+        >
+          {allowanceNote()}
+        </div>
       </div>
     </div>
   )

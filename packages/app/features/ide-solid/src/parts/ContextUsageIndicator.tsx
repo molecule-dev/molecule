@@ -3,35 +3,7 @@
  * details — the Solid counterpart of `@molecule/app-ide-react`'s
  * `ContextUsageIndicator` (see that file for the design notes): the same props
  * (React names), the same DOM for the same input, the same callbacks and
- * service calls. The collapsed trigger is a ring whose arc fills with the
- * context ratio and whose percentage slides in on hover; the details modal
- * carries the summary, the live session rows, the refresh and settings
- * actions, the request-composition table, the token history chart and the
- * completed compactions. Session totals load on hover/open through the
- * `useContextSessionUsage` primitive beside this file.
- *
- * React's export re-keys its stateful view per conversation
- * (`key={project}:{conversation}`), so navigation discards the open preview,
- * the modal and the in-flight request; this port renders its view inside a
- * `Show keyed` on the same key, which re-creates it the same way.
- * `mergeContextHistory`,
- * the history/estimate merge that feeds the chart, comes from
- * `@molecule/app-ide-panel-logic`, as React's does.
- *
- * The component is a part (React renders it inside ChatPanel without
- * exporting it), so it lives in `src/parts/`.
- *
- * The trigger, the wrapper and the modal chrome read NO reactive state in
- * their own bodies — the preview, open and locale reads sit in attribute and
- * text expressions, so a hover or a locale switch updates the DOM in place and
- * the Tooltip's and Modal's own state survives, the way React's re-render
- * keeps component state. The stateless summary chunks re-create their
- * subtrees on a change, which renders the same DOM either way.
- *
- * Styling uses `getClassMap()` (`cm.*`); inline styles appear exactly where
- * React uses them, written in Solid's kebab-case style-object form. All
- * user-facing text goes through `t()` (each label reads the locale, so a
- * switch re-renders it the way React's whole-component re-render does).
+ * service calls.
  *
  * @module
  */
@@ -41,10 +13,16 @@ import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
 
 import type { ContextCompaction, ContextUsage } from '@molecule/app-ai-chat'
 import { formatTokenCount } from '@molecule/app-ai-models'
-import { contextCategoryLabel, mergeContextHistory } from '@molecule/app-ide-panel-logic/panels'
+import {
+  buildContextHistoryChart,
+  contextCategoryColor,
+  contextCategoryLabel,
+  mergeContextHistory,
+  sortedCompositionCategories,
+} from '@molecule/app-ide-panel-logic/panels'
 import { useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
-import { Modal, Progress, Tooltip, toStyleProps } from '@molecule/app-ui-solid'
+import { Modal, Progress, Tooltip } from '@molecule/app-ui-solid'
 
 import { ContextSessionUsage, useContextSessionUsage } from './ContextSessionUsage.jsx'
 
@@ -68,64 +46,43 @@ export interface ContextUsageIndicatorProps {
 const sessionKey = (props: ContextUsageIndicatorProps): string =>
   `${props.projectId ?? ''}:${props.conversationId ?? ''}`
 
-/**
- * The percentage span's inline style, from React's reveal widths: hidden the
- * percentage collapses to zero width, revealed it takes its text's width.
- *
- * @param preview - Whether the preview is showing.
- * @returns The style record.
- */
+/** The percentage span's inline style, from React's reveal widths. */
 function pctStyle(preview: boolean): Record<string, string> {
   return {
     width: preview ? 'auto' : '0px',
     opacity: preview ? '1' : '0',
     overflow: 'hidden',
     'white-space': 'nowrap',
+    'font-variant-numeric': 'tabular-nums',
+    'font-size': '11px',
+    'font-weight': '500',
     transition: 'opacity 150ms',
   }
 }
 
-/**
- * The trigger button's inline style: the flex row whose gap opens only while
- * the preview shows (the percentage sliding in beside the ring).
- *
- * @param preview - Whether the preview is showing.
- * @returns The style record.
- */
+/** The trigger button's inline style. */
 function triggerStyle(preview: boolean): Record<string, string> {
   return { display: 'inline-flex', gap: preview ? '4px' : '0px' }
 }
 
-/**
- * Whether a bubbling over/out crossing the element's boundary counts as an
- * enter/leave the way React's synthetic mouseenter/mouseleave do: moving
- * between descendants fires over/out with the pointer still inside
- * (`relatedTarget` within the element), which is no boundary crossing.
- *
- * @param element - The element the handlers sit on.
- * @param event - The bubbling over/out event.
- * @returns True when the pointer crossed the element's boundary.
- */
+/** Whether a bubbling over/out event crossed the element's boundary. */
 function crossedBoundary(element: HTMLElement, event: MouseEvent): boolean {
   return !element.contains(event.relatedTarget as Node)
 }
 
-/**
- * The tooltip box's inline style, fixed for every case (React passes the same
- * literal), as a module constant.
- */
+/** The tooltip box's inline style, fixed for every case (React's literal). */
 const TOOLTIP_STYLE = {
-  width: '320px',
+  width: '312px',
   'max-width': 'calc(100vw - 32px)',
   'white-space': 'normal',
+  padding: '0px',
+  'border-radius': '10px',
+  'box-shadow': '0 12px 32px rgba(0, 0, 0, 0.28)',
 } as const
 
 /**
  * The stateful view for one conversation: owns the hover preview and the
  * details modal, and loads the session totals while either is showing.
- *
- * @param props - See {@link ContextUsageIndicatorProps}.
- * @returns The rendered view.
  */
 function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
   const cm = getClassMap()
@@ -133,8 +90,6 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
   const [preview, setPreview] = createSignal(false)
   const [open, setOpen] = createSignal(false)
 
-  // While the preview shows, Escape dismisses it from anywhere on the page
-  // (the modal's own Escape handling covers the open state).
   createEffect(() => {
     const visible = preview()
     if (typeof document === 'undefined') return
@@ -145,44 +100,28 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
     onCleanup(() => document.removeEventListener('keydown', dismiss))
   })
 
-  // Navigation must discard totals and in-flight requests from the old session.
   const session = useContextSessionUsage(
     () => props.projectId,
     () => props.conversationId,
     () => open() || preview(),
   )
 
-  /** The compaction threshold this sample rides on (may be undefined). */
   const target = (): number | undefined =>
     props.usage.backgroundCompactAtTokens ?? props.usage.compactAtTokens
-
-  /** The effective limit the ratio reads against (never below one). */
   const limit = (): number => Math.max(1, target() ?? props.usage.contextWindow)
-
-  /** The context ratio, clamped at zero. */
   const ratio = (): number => Math.max(0, props.usage.inputTokens / limit())
-
-  /** The rounded percentage the ring and the summary show. */
   const percent = (): number => Math.round(ratio() * 100)
-
-  /** The semantic color class for the ratio. */
   const color = (): string =>
     ratio() < 0.5 ? cm.textSuccess : ratio() < 0.9 ? cm.textWarning : cm.textError
-
-  /** The progress bar's semantic tone for the ratio. */
   const tone = (): 'success' | 'warning' | 'error' =>
     ratio() < 0.5 ? 'success' : ratio() < 0.9 ? 'warning' : 'error'
-
-  /** The second ring arc's stroke-dashoffset for the clamped ratio. */
   const dashoffset = (): string => `${16 * Math.PI * (1 - Math.min(ratio(), 1))}`
 
-  /** The trigger's translated title (`Context usage`). */
   const title = (): string => {
     locale()
     return t('ide.chat.context.title', undefined, { defaultValue: 'Context usage' })
   }
 
-  /** The limit's label: the compaction target, or the context window. */
   const targetLabel = (): string => {
     locale()
     return target()
@@ -190,7 +129,11 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
       : t('ide.chat.context.window', undefined, { defaultValue: 'Context window' })
   }
 
-  /** The status sentence above the bar. */
+  const tokenUnit = (): string => {
+    locale()
+    return t('ide.chat.context.tokenUnit', undefined, { defaultValue: 'tokens' })
+  }
+
   const status = (): string => {
     locale()
     return target() != null && ratio() >= 1
@@ -200,7 +143,6 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
         : t('ide.chat.context.healthy', undefined, { defaultValue: 'Context has room' })
   }
 
-  /** The trigger's aria label: the title, the tokens, the limit and the target. */
   const ariaLabel = (): string => {
     locale()
     const label = t(
@@ -216,47 +158,82 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
     return `${title()}: ${label}`
   }
 
-  /** The summary rows the tooltip and the modal's first section share. */
-  const contextSummary = (): JSX.Element => {
+  const contextSummary = (showWindowSize: boolean): JSX.Element => {
     locale()
     return (
-      <div class={cm.flex({ direction: 'col', gap: 'sm' })}>
-        <div class={cm.flex({ justify: 'between', align: 'center', gap: 'md' })}>
-          <strong>{status()}</strong>
-          <strong class={color()}>{percent()}%</strong>
+      <div style={{ display: 'flex', 'flex-direction': 'column', gap: '6px' }}>
+        <div class={cm.flex({ justify: 'between', align: 'baseline', gap: 'md' })}>
+          <strong class={cm.textSize('xs')} style={{ 'font-weight': '600' }}>
+            {status()}
+          </strong>
+          <strong
+            class={cm.cn(color(), cm.textSize('sm'))}
+            style={{ 'font-variant-numeric': 'tabular-nums', 'font-weight': '600' }}
+          >
+            {percent()}%
+          </strong>
         </div>
-        <Progress value={percent()} color={tone()} size="sm" label={targetLabel()} />
-        <div class={cm.cn(cm.textMuted, cm.textSize('xs'))}>
-          {`${formatTokenCount(props.usage.inputTokens)} / ${formatTokenCount(limit())} `}
-          {t('ide.chat.context.tokenUnit', undefined, { defaultValue: 'tokens' })}
-          <div>
+        <div
+          class={cm.cn(cm.textMuted, cm.textSize('xs'))}
+          style={{
+            display: 'flex',
+            'justify-content': 'space-between',
+            'align-items': 'baseline',
+            gap: '8px',
+          }}
+        >
+          <span>{targetLabel()}</span>
+          <span style={{ 'font-variant-numeric': 'tabular-nums' }}>
+            {`${formatTokenCount(props.usage.inputTokens)} / ${formatTokenCount(limit())} ${tokenUnit()}`}
+          </span>
+        </div>
+        <Progress value={percent()} color={tone()} size="sm" />
+        <div
+          class={cm.cn(cm.textMuted, cm.textSize('xs'))}
+          style={{
+            display: 'flex',
+            'justify-content': 'space-between',
+            'align-items': 'baseline',
+            gap: '8px',
+            'flex-wrap': 'wrap',
+            opacity: '0.85',
+          }}
+        >
+          <span>
             {t(
               'ide.chat.context.headroom',
               { tokens: formatTokenCount(Math.max(0, limit() - props.usage.inputTokens)) },
               { defaultValue: '{{tokens}} tokens of headroom' },
             )}
-          </div>
+          </span>
+          {showWindowSize ? (
+            <span style={{ 'font-variant-numeric': 'tabular-nums' }}>
+              {t(
+                'ide.chat.context.windowSize',
+                { tokens: formatTokenCount(props.usage.contextWindow) },
+                { defaultValue: 'Model context window: {{tokens}} tokens.' },
+              )}
+            </span>
+          ) : null}
         </div>
       </div>
     )
   }
 
-  /** The session rows the tooltip and the modal share. */
-  const sessionRows = (): JSX.Element => (
+  const sessionRows = (layout: 'stack' | 'grid' = 'stack'): JSX.Element => (
     <ContextSessionUsage
       data={session.data()}
       loading={session.loading()}
       failed={session.failed()}
+      layout={layout}
     />
   )
 
-  /** The tooltip's content: the summary, the session rows and the details hint. */
   const tooltipContent = (): JSX.Element => {
     locale()
     return (
       <div
-        class={cm.flex({ direction: 'col', gap: 'md' })}
-        style={{ padding: '8px 0px' }}
+        style={{ display: 'flex', 'flex-direction': 'column' }}
         onMouseOver={(event: MouseEvent) => {
           if (crossedBoundary(event.currentTarget as HTMLElement, event)) setPreview(true)
         }}
@@ -264,22 +241,59 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
           if (crossedBoundary(event.currentTarget as HTMLElement, event)) setPreview(false)
         }}
       >
-        {contextSummary()}
-        <div class={cm.borderT} style={{ 'padding-top': '12px' }}>
-          {sessionRows()}
+        <div style={{ padding: '12px 14px 10px' }}>{contextSummary(false)}</div>
+        <div
+          style={{
+            padding: '10px 14px',
+            'border-top': '1px solid rgba(128,128,128,0.16)',
+          }}
+        >
+          {sessionRows('stack')}
         </div>
-        <span class={cm.cn(cm.textMuted, cm.textSize('xs'))}>
-          {t('ide.chat.context.openDetails', undefined, {
-            defaultValue: 'Click for breakdown, history and settings',
-          })}
-        </span>
+        <div
+          style={{
+            padding: '8px 14px',
+            'border-top': '1px solid rgba(128,128,128,0.14)',
+            background: 'rgba(128,128,128,0.05)',
+            display: 'flex',
+            'align-items': 'center',
+            'justify-content': 'space-between',
+            gap: '8px',
+          }}
+        >
+          <span class={cm.cn(cm.textMuted, cm.textSize('xs'))}>
+            {t('ide.chat.context.openDetails', undefined, {
+              defaultValue: 'Click for breakdown, history and settings',
+            })}
+          </span>
+          <svg
+            aria-hidden="true"
+            width="12"
+            height="12"
+            viewBox="0 0 12 12"
+            style={{ 'flex-shrink': '0', opacity: '0.6' }}
+          >
+            <path
+              d="M4.5 3l3 3-3 3"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </div>
       </div>
     )
   }
 
-  /** The trigger: the collapsed percentage beside the ring. */
   const trigger = (): JSX.Element => (
-    <Tooltip placement="top-end" style={TOOLTIP_STYLE} content={tooltipContent()}>
+    <Tooltip
+      placement="top-end"
+      automationId="chat-context-tooltip"
+      style={TOOLTIP_STYLE}
+      content={tooltipContent()}
+    >
       <button
         type="button"
         class={cm.cn(cm.button({ variant: 'ghost', size: 'xs' }), cm.touchTarget)}
@@ -293,9 +307,6 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
           setOpen(true)
         }}
         onKeyDown={(event: KeyboardEvent) => {
-          // Escape is a keyboard event from the focused element, so it
-          // belongs on this trigger (the only focusable thing the preview
-          // wrapper holds), not on the wrapper div around it.
           if (event.key === 'Escape') setPreview(false)
         }}
       >
@@ -329,34 +340,228 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
     </Tooltip>
   )
 
-  /** The request-composition table, only when the sample carries one. */
   const compositionSection = (): JSX.Element | null => {
     locale()
     const composition = props.usage.composition
     if (!composition) return null
-    const rows = [...composition.categories]
-      .filter((category) => category.bytes > 0 || category.unknownItems > 0)
-      .sort((a, b) => (b.estimatedTokens ?? 0) - (a.estimatedTokens ?? 0))
+    const rows = sortedCompositionCategories(composition)
+    const barRows = rows.filter((category) => (category.percent ?? 0) > 0)
     return (
-      <section class={cm.flex({ direction: 'col', gap: 'sm' })}>
-        <h3 class={cm.fontWeight('semibold')}>
-          {t('ide.chat.context.breakdown', undefined, { defaultValue: 'Request composition' })}
-        </h3>
-        <p>
-          {composition.actualInputTokens != null
-            ? t(
-                'ide.chat.context.actual',
-                { tokens: composition.actualInputTokens.toLocaleString() },
-                {
-                  defaultValue:
-                    'Provider-reported input: {{tokens}} tokens (including cached input).',
-                },
-              )
-            : t('ide.chat.context.pending', undefined, {
-                defaultValue: 'Provider usage is pending; current token counts are estimates.',
-              })}
-        </p>
-        <p class={cm.textMuted}>
+      <section
+        data-mol-id="chat-context-composition"
+        style={{
+          border: '1px solid rgba(128,128,128,0.2)',
+          'border-radius': '8px',
+          padding: '12px 14px',
+          display: 'flex',
+          'flex-direction': 'column',
+          gap: '10px',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            'align-items': 'baseline',
+            'justify-content': 'space-between',
+            gap: '12px',
+            'flex-wrap': 'wrap',
+          }}
+        >
+          <h3 class={cm.cn(cm.fontWeight('semibold'), cm.textSize('xs'))} style={{ margin: '0px' }}>
+            {t('ide.chat.context.breakdown', undefined, { defaultValue: 'Request composition' })}
+          </h3>
+          <p
+            class={cm.cn(cm.textMuted, cm.textSize('xs'))}
+            style={{ margin: '0px', 'font-variant-numeric': 'tabular-nums' }}
+          >
+            {composition.actualInputTokens != null
+              ? t(
+                  'ide.chat.context.actual',
+                  { tokens: composition.actualInputTokens.toLocaleString() },
+                  {
+                    defaultValue:
+                      'Provider-reported input: {{tokens}} tokens (including cached input).',
+                  },
+                )
+              : t('ide.chat.context.pending', undefined, {
+                  defaultValue: 'Provider usage is pending; current token counts are estimates.',
+                })}
+          </p>
+        </div>
+        {barRows.length > 0 ? (
+          <div
+            data-mol-id="chat-context-composition-bar"
+            aria-hidden="true"
+            style={{
+              display: 'flex',
+              gap: '2px',
+              height: '8px',
+              'border-radius': '9999px',
+              overflow: 'hidden',
+              background: 'rgba(128,128,128,0.12)',
+            }}
+          >
+            {barRows.map((category) => (
+              <span
+                style={{
+                  'flex-grow': `${category.percent ?? 0}`,
+                  'flex-basis': '0px',
+                  'min-width': '3px',
+                  background: contextCategoryColor(category.id),
+                }}
+              />
+            ))}
+          </div>
+        ) : null}
+        <div style={{ 'overflow-x': 'auto' }}>
+          <table
+            class={cm.table}
+            style={{ 'text-align': 'left', 'border-collapse': 'collapse', 'font-size': '12px' }}
+          >
+            <caption class={cm.srOnly}>
+              {t('ide.chat.context.breakdown', undefined, { defaultValue: 'Request composition' })}
+            </caption>
+            <thead class={cm.tableHeader}>
+              <tr style={{ 'border-color': 'rgba(128,128,128,0.16)' }}>
+                <th
+                  class={cm.tableHead}
+                  style={{ height: 'auto', padding: '6px 8px', 'font-size': '11px' }}
+                >
+                  {t('ide.chat.context.category', undefined, { defaultValue: 'Category' })}
+                </th>
+                <th
+                  class={cm.tableHead}
+                  style={{
+                    height: 'auto',
+                    padding: '6px 8px',
+                    'font-size': '11px',
+                    'text-align': 'right',
+                  }}
+                >
+                  {t('ide.chat.context.tokens', undefined, { defaultValue: 'Est. tokens' })}
+                </th>
+                <th
+                  class={cm.tableHead}
+                  style={{
+                    height: 'auto',
+                    padding: '6px 8px',
+                    'font-size': '11px',
+                    'text-align': 'right',
+                  }}
+                >
+                  {t('ide.chat.context.share', undefined, { defaultValue: 'Share' })}
+                </th>
+                <th
+                  class={cm.tableHead}
+                  style={{
+                    height: 'auto',
+                    padding: '6px 8px',
+                    'font-size': '11px',
+                    'text-align': 'right',
+                  }}
+                >
+                  {t('ide.chat.context.bytes', undefined, { defaultValue: 'Bytes' })}
+                </th>
+              </tr>
+            </thead>
+            <tbody class={cm.tableBody}>
+              {rows.map((category) => (
+                <tr class={cm.tableRow} style={{ 'border-color': 'rgba(128,128,128,0.16)' }}>
+                  <th
+                    scope="row"
+                    class={cm.tableCell}
+                    style={{ padding: '6px 8px', 'font-weight': '500' }}
+                  >
+                    <span style={{ display: 'inline-flex', 'align-items': 'center', gap: '8px' }}>
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          width: '8px',
+                          height: '8px',
+                          'border-radius': '50%',
+                          'flex-shrink': '0',
+                          background: contextCategoryColor(category.id),
+                        }}
+                      />
+                      {contextCategoryLabel(t, category.id)}
+                    </span>
+                  </th>
+                  <td
+                    class={cm.tableCell}
+                    style={{
+                      padding: '6px 8px',
+                      'text-align': 'right',
+                      'font-variant-numeric': 'tabular-nums',
+                      'white-space': 'nowrap',
+                    }}
+                  >
+                    {`${category.estimatedTokens?.toLocaleString() ?? '—'}${
+                      category.unknownItems > 0 ? ' + ?' : ''
+                    }`}
+                  </td>
+                  <td
+                    class={cm.tableCell}
+                    style={{
+                      padding: '6px 8px',
+                      'text-align': 'right',
+                      'font-variant-numeric': 'tabular-nums',
+                      'white-space': 'nowrap',
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        'align-items': 'center',
+                        'justify-content': 'flex-end',
+                        gap: '6px',
+                      }}
+                    >
+                      {category.percent != null ? (
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            width: '36px',
+                            height: '4px',
+                            'border-radius': '9999px',
+                            overflow: 'hidden',
+                            background: 'rgba(128,128,128,0.16)',
+                            display: 'inline-block',
+                          }}
+                        >
+                          <span
+                            style={{
+                              display: 'block',
+                              width: `${Math.min(100, Math.max(0, category.percent))}%`,
+                              height: '100%',
+                              'border-radius': '9999px',
+                              background: contextCategoryColor(category.id),
+                            }}
+                          />
+                        </span>
+                      ) : null}
+                      <span>{category.percent == null ? '—' : `${category.percent}%`}</span>
+                    </span>
+                  </td>
+                  <td
+                    class={cm.cn(cm.tableCell, cm.textMuted)}
+                    style={{
+                      padding: '6px 8px',
+                      'text-align': 'right',
+                      'font-variant-numeric': 'tabular-nums',
+                      'white-space': 'nowrap',
+                    }}
+                  >
+                    {category.bytes.toLocaleString()}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p
+          class={cm.cn(cm.textMuted, cm.textSize('xs'))}
+          style={{ margin: '0px', opacity: '0.85', 'line-height': '1.45' }}
+        >
           {t(
             'ide.chat.context.estimate',
             {
@@ -371,132 +576,178 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
           )}
         </p>
         {composition.unknownTokenItems > 0 || composition.serializationFailures > 0 ? (
-          <p class={cm.textMuted}>
+          <p
+            class={cm.cn(cm.textMuted, cm.textSize('xs'))}
+            style={{
+              margin: '0px',
+              padding: '6px 10px',
+              'border-radius': '6px',
+              border: '1px solid rgba(227,179,65,0.32)',
+              background: 'rgba(227,179,65,0.08)',
+              'line-height': '1.45',
+            }}
+          >
             {t('ide.chat.context.unknown', undefined, {
               defaultValue:
                 'Some image, attachment, or unmeasurable content has an unknown token cost and is excluded from estimated shares.',
             })}
           </p>
         ) : null}
-        <div style={{ 'overflow-x': 'auto' }}>
-          <table class={cm.table} style={{ 'text-align': 'left' }}>
-            <caption class={cm.srOnly}>
-              {t('ide.chat.context.breakdown', undefined, { defaultValue: 'Request composition' })}
-            </caption>
-            <thead>
-              <tr>
-                <th class={cm.tableHead}>
-                  {t('ide.chat.context.category', undefined, { defaultValue: 'Category' })}
-                </th>
-                <th class={cm.tableHead}>
-                  {t('ide.chat.context.tokens', undefined, { defaultValue: 'Est. tokens' })}
-                </th>
-                <th class={cm.tableHead}>
-                  {t('ide.chat.context.share', undefined, { defaultValue: 'Share' })}
-                </th>
-                <th class={cm.tableHead}>
-                  {t('ide.chat.context.bytes', undefined, { defaultValue: 'Bytes' })}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((category) => (
-                <tr class={cm.tableRow}>
-                  <th scope="row" class={cm.tableCell}>
-                    {contextCategoryLabel(t, category.id)}
-                  </th>
-                  <td class={cm.tableCell}>
-                    {`${category.estimatedTokens?.toLocaleString() ?? '—'}${
-                      category.unknownItems > 0 ? ' + ?' : ''
-                    }`}
-                  </td>
-                  <td class={cm.tableCell}>
-                    {category.percent == null ? '—' : `${category.percent}%`}
-                  </td>
-                  <td class={cm.tableCell}>{category.bytes.toLocaleString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       </section>
     )
   }
 
-  /** React's history chart: the dashed target line and the polyline. */
   const historyFigure = (): JSX.Element | null => {
     locale()
     const samples = mergeContextHistory(props.history ?? [], [props.usage])
-    if (samples.length <= 1) return null
-    const maxTokens = Math.max(limit(), ...samples.map((sample) => sample.inputTokens), 1)
-    const start = Date.parse(samples[0]?.at ?? '') || 0
-    const end = Date.parse(samples.at(-1)?.at ?? '') || start
-    const points = samples
-      .map((sample, i) => {
-        const x =
-          end > start
-            ? 8 + 304 * ((Date.parse(sample.at ?? '') - start) / (end - start))
-            : 8 + 304 * (i / Math.max(1, samples.length - 1))
-        return `${x},${88 - (80 * sample.inputTokens) / maxTokens}`
-      })
-      .join(' ')
+    const chart = buildContextHistoryChart(samples, limit())
+    if (!chart) return null
     return (
-      <figure style={{ margin: '16px 0px' }}>
-        <figcaption class={cm.fontWeight('semibold')}>
-          {t(
-            'ide.chat.context.history',
-            { count: samples.length },
-            { defaultValue: 'Context over time · {{count}} requests' },
-          )}
+      <figure
+        data-mol-id="chat-context-history"
+        style={{
+          margin: '0px',
+          border: '1px solid rgba(128,128,128,0.2)',
+          'border-radius': '8px',
+          padding: '12px 14px',
+          display: 'flex',
+          'flex-direction': 'column',
+          gap: '8px',
+        }}
+      >
+        <figcaption
+          style={{
+            display: 'flex',
+            'align-items': 'baseline',
+            'justify-content': 'space-between',
+            gap: '12px',
+          }}
+        >
+          <span class={cm.cn(cm.fontWeight('semibold'), cm.textSize('xs'))}>
+            {t(
+              'ide.chat.context.history',
+              { count: chart.count },
+              { defaultValue: 'Context over time · {{count}} requests' },
+            )}
+          </span>
+          <span
+            class={cm.cn(cm.textMuted, cm.textSize('xs'))}
+            style={{ 'font-variant-numeric': 'tabular-nums' }}
+          >
+            {`${formatTokenCount(chart.maxTokens)} ${tokenUnit()}`}
+          </span>
         </figcaption>
         <svg
+          class={color()}
           viewBox="0 0 320 96"
           role="img"
           aria-label={t('ide.chat.context.chart', undefined, {
             defaultValue: 'Input tokens over time; dashed line marks the current target',
           })}
-          style={{ width: '100%', height: '120px' }}
+          style={{ width: '100%', height: '112px', display: 'block' }}
         >
           <line
             x1="8"
             x2="312"
-            y1={`${88 - (80 * limit()) / maxTokens}`}
-            y2={`${88 - (80 * limit()) / maxTokens}`}
+            y1="8"
+            y2="8"
             stroke="currentColor"
-            opacity=".4"
-            stroke-dasharray="4 4"
+            opacity=".12"
+            stroke-width="1"
           />
-          <polyline points={points} fill="none" stroke="currentColor" stroke-width="2" />
+          <line
+            x1="8"
+            x2="312"
+            y1="48"
+            y2="48"
+            stroke="currentColor"
+            opacity=".12"
+            stroke-width="1"
+          />
+          <line
+            x1="8"
+            x2="312"
+            y1="88"
+            y2="88"
+            stroke="currentColor"
+            opacity=".16"
+            stroke-width="1"
+          />
+          <line
+            x1="8"
+            x2="312"
+            y1={chart.targetY}
+            y2={chart.targetY}
+            stroke="currentColor"
+            opacity=".45"
+            stroke-width="1"
+            stroke-dasharray="4 3"
+          />
+          <polygon points={chart.areaPoints} fill="currentColor" opacity=".12" />
+          <polyline
+            points={chart.points}
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <circle cx={chart.lastX} cy={chart.lastY} r="3" fill="currentColor" />
         </svg>
-        <div class={cm.textMuted} style={{ display: 'flex', 'justify-content': 'space-between' }}>
-          <span>{start ? new Date(start).toLocaleTimeString() : ''}</span>
-          <span>
-            {`${formatTokenCount(maxTokens)} `}
-            {t('ide.chat.context.tokenUnit', undefined, { defaultValue: 'tokens' })}
-          </span>
-          <span>{end ? new Date(end).toLocaleTimeString() : ''}</span>
+        <div
+          class={cm.cn(cm.textMuted, cm.textSize('xs'))}
+          style={{
+            display: 'flex',
+            'justify-content': 'space-between',
+            'font-variant-numeric': 'tabular-nums',
+          }}
+        >
+          <span>{chart.start ? new Date(chart.start).toLocaleTimeString() : ''}</span>
+          <span>{chart.end ? new Date(chart.end).toLocaleTimeString() : ''}</span>
         </div>
       </figure>
     )
   }
 
-  /** The completed compactions, behind the collapsed details element. */
   const compactions = (): JSX.Element | null => {
     locale()
     const events = props.compactions ?? []
     if (events.length === 0) return null
     return (
-      <details data-mol-id="chat-context-compactions">
-        <summary>
+      <details
+        data-mol-id="chat-context-compactions"
+        style={{
+          border: '1px solid rgba(128,128,128,0.2)',
+          'border-radius': '8px',
+          overflow: 'hidden',
+        }}
+      >
+        <summary
+          class={cm.cn(cm.fontWeight('medium'), cm.textSize('xs'))}
+          style={{ padding: '9px 14px', cursor: 'pointer', 'user-select': 'none' }}
+        >
           {t(
             'ide.chat.context.compactions',
             { count: events.length },
             { defaultValue: 'Completed compactions: {{count}}' },
           )}
         </summary>
-        <ul>
-          {events.map((event, _index) => (
-            <li>
+        <ul
+          style={{
+            'list-style': 'none',
+            margin: '0px',
+            padding: '6px 14px 10px',
+            'border-top': '1px solid rgba(128,128,128,0.14)',
+            display: 'flex',
+            'flex-direction': 'column',
+            gap: '4px',
+          }}
+        >
+          {events.map((event) => (
+            <li
+              class={cm.cn(cm.textMuted, cm.textSize('xs'))}
+              style={{ 'font-variant-numeric': 'tabular-nums' }}
+            >
               {t(
                 'ide.chat.context.compaction',
                 {
@@ -514,12 +765,14 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
     )
   }
 
-  /** The target help line, only against a compaction target. */
   const targetHelp = (): JSX.Element | null => {
     locale()
     if (target() == null) return null
     return (
-      <p class={cm.cn(cm.textMuted, cm.textSize('sm'))}>
+      <p
+        class={cm.cn(cm.textMuted, cm.textSize('xs'))}
+        style={{ margin: '8px 0px 0px', opacity: '0.85', 'line-height': '1.45' }}
+      >
         {t('ide.chat.context.targetHelp', undefined, {
           defaultValue:
             'Compaction is scheduled around this target; progress can continue while the summary is prepared.',
@@ -528,69 +781,84 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
     )
   }
 
-  /** The model window line, always shown. */
-  const windowSize = (): JSX.Element => {
-    locale()
-    return (
-      <p class={cm.cn(cm.textMuted, cm.textSize('sm'))}>
-        {t(
-          'ide.chat.context.windowSize',
-          { tokens: formatTokenCount(props.usage.contextWindow) },
-          { defaultValue: 'Model context window: {{tokens}} tokens.' },
-        )}
-      </p>
-    )
-  }
-
-  /** The modal's body: created once, its labels update in place. */
   const modalBody = (): JSX.Element => (
-    <div class={cm.flex({ direction: 'col', gap: 'lg' })}>
-      <section class={cm.card({ variant: 'outline' })} style={toStyleProps(cm.sp({ p: 4 }))}>
-        {contextSummary()}
-        <div class={cm.borderT} style={{ 'margin-top': '16px', 'padding-top': '16px' }}>
-          {sessionRows()}
+    <div style={{ display: 'flex', 'flex-direction': 'column', gap: '14px' }}>
+      <section
+        data-mol-id="chat-context-overview"
+        style={{
+          border: '1px solid rgba(128,128,128,0.2)',
+          'border-radius': '8px',
+          overflow: 'hidden',
+        }}
+      >
+        <div style={{ padding: '14px 16px' }}>
+          {contextSummary(true)}
+          {targetHelp()}
         </div>
-      </section>
-      <div class={cm.flex({ gap: 'sm', wrap: 'wrap' })}>
-        <Show when={props.projectId} fallback={null}>
-          <button
-            type="button"
-            data-mol-id="chat-context-refresh"
-            class={cm.cn(
-              cm.button({ variant: 'outline', color: 'secondary', size: 'sm' }),
-              cm.touchTargetCompact,
-            )}
-            disabled={session.loading()}
-            onClick={() => session.refresh()}
-          >
-            {(() => {
-              locale()
-              return t('ide.chat.context.refresh', undefined, { defaultValue: 'Refresh usage' })
-            })()}
-          </button>
-        </Show>
-        <Show when={props.onOpenSettings} fallback={null}>
-          <button
-            type="button"
-            data-mol-id="chat-context-settings"
-            class={cm.cn(
-              cm.button({ variant: 'outline', color: 'secondary', size: 'sm' }),
-              cm.touchTargetCompact,
-            )}
-            onClick={() => {
-              setOpen(false)
-              props.onOpenSettings?.()
+        <div
+          style={{
+            padding: '12px 16px',
+            'border-top': '1px solid rgba(128,128,128,0.14)',
+          }}
+        >
+          {sessionRows('grid')}
+        </div>
+        <Show when={props.projectId || props.onOpenSettings} fallback={null}>
+          <div
+            style={{
+              padding: '8px 16px',
+              'border-top': '1px solid rgba(128,128,128,0.14)',
+              background: 'rgba(128,128,128,0.04)',
+              display: 'flex',
+              'align-items': 'center',
+              'justify-content': 'flex-end',
+              gap: '8px',
+              'flex-wrap': 'wrap',
             }}
           >
-            {(() => {
-              locale()
-              return t('ide.chat.context.settings', undefined, { defaultValue: 'Chat settings' })
-            })()}
-          </button>
+            <Show when={props.projectId} fallback={null}>
+              <button
+                type="button"
+                data-mol-id="chat-context-refresh"
+                class={cm.cn(
+                  cm.button({ variant: 'outline', color: 'secondary', size: 'xs' }),
+                  cm.touchTargetCompact,
+                )}
+                disabled={session.loading()}
+                onClick={() => session.refresh()}
+              >
+                {(() => {
+                  locale()
+                  return t('ide.chat.context.refresh', undefined, {
+                    defaultValue: 'Refresh usage',
+                  })
+                })()}
+              </button>
+            </Show>
+            <Show when={props.onOpenSettings} fallback={null}>
+              <button
+                type="button"
+                data-mol-id="chat-context-settings"
+                class={cm.cn(
+                  cm.button({ variant: 'outline', color: 'secondary', size: 'xs' }),
+                  cm.touchTargetCompact,
+                )}
+                onClick={() => {
+                  setOpen(false)
+                  props.onOpenSettings?.()
+                }}
+              >
+                {(() => {
+                  locale()
+                  return t('ide.chat.context.settings', undefined, {
+                    defaultValue: 'Chat settings',
+                  })
+                })()}
+              </button>
+            </Show>
+          </div>
         </Show>
-      </div>
-      {targetHelp()}
-      {windowSize()}
+      </section>
       {compositionSection()}
       {historyFigure()}
       {compactions()}
@@ -628,6 +896,7 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
         }}
         title={title()}
         size="lg"
+        automationId="chat-context-modal"
       >
         {modalBody()}
       </Modal>
@@ -637,17 +906,10 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
 
 /**
  * A colored context ring with progressive context, session and allowance
- * details. Hovering the collapsed trigger reveals the percentage and the
- * preview tooltip; clicking opens the details modal. Pass `projectId` (and
- * optionally `conversationId`) to load the session totals, and
- * `onOpenSettings` to offer the settings shortcut.
- *
- * @param props - See {@link ContextUsageIndicatorProps}.
- * @returns The rendered indicator.
+ * details.
  */
 export function ContextUsageIndicator(props: ContextUsageIndicatorProps): JSX.Element {
   return (
-    // Navigation must discard totals and in-flight requests from the old session.
     <For each={[sessionKey(props)]}>
       {() => (
         <ContextUsageView

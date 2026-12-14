@@ -13,9 +13,9 @@
  * The host element IS React's root `<div>` (`div[mol-context-session-usage]`),
  * so the row container's own attributes and classes sit on it through host
  * bindings, and every derived value is a method the template reads, so each
- * change-detection pass renders the current state the way React's render
- * does. Styling uses `getClassMap()` (`cm.*`); the component adds no inline
- * styles. All user-facing text goes through `t()`.
+ * change-detection pass renders the current state the way React's render does.
+ * Styling uses `getClassMap()` (`cm.*`); inline styles match React verbatim.
+ * All user-facing text goes through `t()`.
  *
  * @module
  */
@@ -24,7 +24,11 @@ import { Component } from '@angular/core'
 
 import { useTranslation } from '@molecule/app-angular'
 import type { ChatUsageTokens } from '@molecule/app-ide-panel-logic/panels'
-import { formatTokenTotal, totalPromptTokens } from '@molecule/app-ide-panel-logic/panels'
+import {
+  allowanceRemainingTone,
+  formatTokenTotal,
+  totalPromptTokens,
+} from '@molecule/app-ide-panel-logic/panels'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
@@ -50,6 +54,8 @@ export interface ContextSessionUsageProps {
   loading: boolean
   /** Whether the last refresh failed (stated on the allowance row). */
   failed: boolean
+  /** Stack vertically (tooltip default) or arrange as a 2-column auto-fit grid (modal). */
+  layout?: 'stack' | 'grid'
 }
 
 /**
@@ -58,28 +64,14 @@ export interface ContextSessionUsageProps {
 @Component({
   selector: 'div[mol-context-session-usage]',
   standalone: true,
-  inputs: ['data', 'loading', 'failed'],
+  inputs: ['data', 'loading', 'failed', 'layout'],
   host: {
     '[attr.aria-live]': '"polite"',
-    '[class]': 'rootClass()',
+    '[attr.class]': 'rootClass()',
+    '[attr.style]': 'rootStyle()',
   },
   // prettier-ignore
-  template: `<div>
-    <div [class]="headerClass()">
-      <span>{{ sessionLabel() }}</span>
-      <strong>{{ sessionTotal() }}</strong>
-    </div>
-    @if (available()) {
-      <div [class]="mutedClass()">{{ sessionDetail() }}</div>
-    }
-  </div>
-  <div>
-    <div [class]="headerClass()">
-      <span>{{ allowanceLabel() }}</span>
-      <strong [class]="totalClass()">{{ allowanceValue() }}</strong>
-    </div>
-    <div [class]="mutedClass()">{{ allowanceNote() }}</div>
-  </div>`,
+  template: `<div style="display: flex; flex-direction: column; gap: 2px"><div [class]="headerClass()"><span [class]="mutedClass()">{{ sessionLabel() }}</span><strong [class]="xsClass()" style="font-variant-numeric: tabular-nums; font-weight: 600">{{ sessionTotal() }}</strong></div>@if (available()) {<div [class]="mutedClass()" style="opacity: 0.85; font-variant-numeric: tabular-nums">{{ sessionDetail() }}</div>}</div><div style="display: flex; flex-direction: column; gap: 4px"><div [class]="headerClass()"><span [class]="mutedClass()">{{ allowanceLabel() }}</span><strong [class]="totalClass()" style="font-variant-numeric: tabular-nums; font-weight: 600">{{ allowanceValue() }}</strong></div>@if (available() && remaining() !== null) {<div aria-hidden="true" style="height: 4px; border-radius: 9999px; overflow: hidden; background: rgba(128, 128, 128, 0.16)"><div [class]="allowanceBarClass()" [attr.style]="allowanceBarStyle()"></div></div>}<div [class]="mutedClass()" style="opacity: 0.85; line-height: 1.4">{{ allowanceNote() }}</div></div>`,
 })
 export class ContextSessionUsage {
   /** The loaded usage, or `null` before the first reply. */
@@ -90,6 +82,9 @@ export class ContextSessionUsage {
 
   /** Whether the last refresh failed (stated on the allowance row). */
   failed!: boolean
+
+  /** Stack vertically (tooltip default) or arrange as a 2-column auto-fit grid (modal). */
+  layout?: 'stack' | 'grid'
 
   /** The bonded ClassMap (styling tokens resolve at render time). */
   protected readonly cm: UIClassMap = getClassMap()
@@ -120,12 +115,22 @@ export class ContextSessionUsage {
   }
 
   /**
-   * The rows' classes: the column flex the root and its two header rows share,
-   * composed exactly as React composes them.
-   * @returns The resolved class string.
+   * The rows' classes: omitted in grid mode (matching React's `undefined`),
+   * column flex in stack mode.
+   * @returns The resolved class string, or null.
    */
-  protected rootClass(): string {
-    return this.cm.flex({ direction: 'col', gap: 'sm' })
+  protected rootClass(): string | null {
+    return this.layout === 'grid' ? null : this.cm.flex({ direction: 'col', gap: 'sm' })
+  }
+
+  /**
+   * The rows' inline style: auto-fit grid in modal mode, omitted in stack mode.
+   * @returns The style string, or null.
+   */
+  protected rootStyle(): string | null {
+    return this.layout === 'grid'
+      ? 'display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px'
+      : null
   }
 
   /**
@@ -137,6 +142,14 @@ export class ContextSessionUsage {
   }
 
   /**
+   * Extra-small text class for figures.
+   * @returns The resolved class string.
+   */
+  protected xsClass(): string {
+    return this.cm.textSize('xs')
+  }
+
+  /**
    * A muted line's classes: the muted colour at the xs text scale.
    * @returns The resolved class string.
    */
@@ -145,14 +158,32 @@ export class ContextSessionUsage {
   }
 
   /**
-   * The strong figure's classes: red only when a metered remainder is at or
-   * under ten percent (`null` removes the binding the way React's
-   * `undefined` omits the class).
-   * @returns The class token, or null.
+   * The strong allowance figure's classes: xs plus error color when remaining
+   * is at or under ten percent.
+   * @returns The resolved class string.
    */
-  protected totalClass(): string | null {
+  protected totalClass(): string {
     const rest = this.remaining()
-    return this.available() && rest !== null && rest <= 10 ? this.cm.textError : null
+    return this.cm.cn(
+      this.cm.textSize('xs'),
+      this.available() && rest !== null && rest <= 10 ? this.cm.textError : undefined,
+    )
+  }
+
+  /**
+   * The decorative allowance meter bar's semantic background class.
+   * @returns The resolved class string.
+   */
+  protected allowanceBarClass(): string {
+    return this.cm.progressColor(allowanceRemainingTone(this.remaining()))
+  }
+
+  /**
+   * The decorative allowance meter bar's inline width/fill style.
+   * @returns The CSS style string.
+   */
+  protected allowanceBarStyle(): string {
+    return `width: ${this.remaining() ?? 0}%; height: 100%; border-radius: 9999px; transition: width 200ms ease`
   }
 
   /**
