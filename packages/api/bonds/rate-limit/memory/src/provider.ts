@@ -14,8 +14,6 @@
  * @module
  */
 
-import { isIP } from 'node:net'
-
 import type {
   RateLimitConsumeOptions,
   RateLimitOptions,
@@ -24,6 +22,21 @@ import type {
 } from '@molecule/api-rate-limit'
 
 import type { MemoryBucket, MemoryRateLimitOptions } from './types.js'
+
+/**
+ * Pure-JS IPv4 validator (strict dotted-decimal, no leading zeroes except `'0'`).
+ * Avoids `node:net` so `@molecule/api-rate-limit-memory` stays portable across
+ * Node, Bun, Deno, and Cloudflare Workers without `nodejs_compat`.
+ */
+const isIpv4 = (raw: string): boolean => {
+  const parts = raw.split('.')
+  if (parts.length !== 4) return false
+  for (const part of parts) {
+    if (!/^(?:0|[1-9]\d{0,2})$/.test(part)) return false
+    if (Number(part) > 255) return false
+  }
+  return true
+}
 
 /** Default window: 60 seconds. */
 const DEFAULT_WINDOW_MS = 60_000
@@ -88,6 +101,16 @@ const parseIpv6Groups = (raw: string): number[] | null => {
 }
 
 /**
+ * Detects whether a bare literal (no brackets or `%zone`) is IPv4 (`4`), IPv6
+ * (`6`), or not an IP literal (`0`).
+ */
+const detectIpVersion = (bare: string): 0 | 4 | 6 => {
+  if (isIpv4(bare)) return 4
+  if (bare.includes(':') && parseIpv6Groups(bare) !== null) return 6
+  return 0
+}
+
+/**
  * Normalizes a client IP address for rate-limit bucketing:
  * - Strips surrounding `[...]` brackets and IPv6 `%zone` suffixes.
  * - Collapses IPv4-mapped IPv6 addresses (`::ffff:192.0.2.1`) to dotted IPv4.
@@ -103,7 +126,7 @@ export const normalizeRateLimitIp = (raw: string): string => {
   const bare = (trimmed.startsWith('[') && trimmed.endsWith(']') ? trimmed.slice(1, -1) : trimmed)
     .replace(/%.*$/, '')
     .toLowerCase()
-  const kind = isIP(bare)
+  const kind = detectIpVersion(bare)
   if (kind === 4) return bare
   if (kind !== 6) return raw
   const groups = parseIpv6Groups(bare)
@@ -131,10 +154,10 @@ const normalizeBucketKey = (rawKey: string): string => {
   if (webhookTag?.[1] && webhookTag[2]) {
     return `${webhookTag[1]}${normalizeRateLimitIp(webhookTag[2])}`
   }
-  const bare = (
-    rawKey.startsWith('[') && rawKey.endsWith(']') ? rawKey.slice(1, -1) : rawKey
-  ).replace(/%.*$/, '')
-  if (isIP(bare) !== 0) {
+  const bare = (rawKey.startsWith('[') && rawKey.endsWith(']') ? rawKey.slice(1, -1) : rawKey)
+    .replace(/%.*$/, '')
+    .toLowerCase()
+  if (detectIpVersion(bare) !== 0) {
     return normalizeRateLimitIp(rawKey)
   }
   return rawKey
@@ -150,10 +173,10 @@ const normalizeBucketKey = (rawKey: string): string => {
  * @returns Logical scope prefix, or `null` for unscoped keys.
  */
 export const scopeOfBucketKey = (rawKey: string): string | null => {
-  const bare = (
-    rawKey.startsWith('[') && rawKey.endsWith(']') ? rawKey.slice(1, -1) : rawKey
-  ).replace(/%.*$/, '')
-  if (isIP(bare) !== 0) return null
+  const bare = (rawKey.startsWith('[') && rawKey.endsWith(']') ? rawKey.slice(1, -1) : rawKey)
+    .replace(/%.*$/, '')
+    .toLowerCase()
+  if (detectIpVersion(bare) !== 0) return null
   const actorMarker = /^(.*?:(?:ip|acct|actor|pair)):/.exec(rawKey)
   if (actorMarker?.[1]) return actorMarker[1]
   const first = rawKey.indexOf(':')

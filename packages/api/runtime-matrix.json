@@ -54,7 +54,8 @@
       },
       "evidence": {
         "nodeImports": [
-          "fs/promises"
+          "fs/promises",
+          "path"
         ],
         "globals": [
           "process"
@@ -6948,6 +6949,9 @@
         "deno": "needs-validation"
       },
       "evidence": {
+        "nodeImports": [
+          "fs"
+        ],
         "globals": [
           "Buffer",
           "process"
