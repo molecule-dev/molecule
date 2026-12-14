@@ -1,5 +1,11 @@
 # @molecule/app-auth-brand-header-vue
 
+## 1.2.0
+
+### Minor Changes
+
+- Hide signed-out user-menu and settings controls, skip auth-modal interception when signed in or on auth routes, handle two-factor login challenges in-modal, add `as`/`wordmarkAs` heading controls and blank-tagline omission to `AuthBrandHeader`, add `inputMode` to `InputElementProps`, and avoid narrow-viewport overflow in `authFormWrapper`.
+
 ## 1.1.2
 
 ### Patch Changes

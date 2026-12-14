@@ -1,5 +1,11 @@
 # @molecule/app-auth-modal-solid
 
+## 1.1.4
+
+### Patch Changes
+
+- Hide signed-out user-menu and settings controls, skip auth-modal interception when signed in or on auth routes, handle two-factor login challenges in-modal, add `as`/`wordmarkAs` heading controls and blank-tagline omission to `AuthBrandHeader`, add `inputMode` to `InputElementProps`, and avoid narrow-viewport overflow in `authFormWrapper`.
+
 ## 1.1.3
 
 ### Patch Changes

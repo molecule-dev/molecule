@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-auth-modal-react",
-  "version": "5.0.2",
+  "version": "5.0.3",
   "description": "In-app login / signup modal + click-interceptor + popup OAuth — authenticate and upgrade without ever navigating away or losing work",
   "homepage": "https://www.molecule.dev/packages/app-auth-modal-react",
   "type": "module",
@@ -50,8 +50,8 @@
     "@molecule/app-i18n": "1.4.1",
     "@molecule/app-oauth-buttons-react": "4.4.0",
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.19.0",
-    "@molecule/app-ui-react": "4.15.5",
+    "@molecule/app-ui": "1.20.0",
+    "@molecule/app-ui-react": "4.15.6",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
