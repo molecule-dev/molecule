@@ -2280,7 +2280,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/rate-limit/memory",
     "version": "1.1.3",
-    "sha256": "9ee05a103a37064731a0d16074fd34bb590465d03a40b3344770614fee621720",
+    "sha256": "f729416bee079df9dede1e52a05e8742d2988fef78f00f1d6d84696cec2753a9",
     "dependencies": ["@molecule/api-rate-limit"],
     "status": "verified"
   },
@@ -3370,7 +3370,7 @@
     "group": "core",
     "source": "packages/api/core/rate-limit",
     "version": "1.2.0",
-    "sha256": "a250f99acb9b7020c4080caf82a510a432c2b6e492f8555f89bb878cc8052138",
+    "sha256": "c6f8145a9f3f69ff93a628f0adf3358706bb1f2146c1066aa9c362c46979d3f0",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },

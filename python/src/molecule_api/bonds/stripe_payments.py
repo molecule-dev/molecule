@@ -365,9 +365,20 @@ class StripePayments:
         session = await self._request(
             f"/checkout/sessions/{_required_identifier(session_id)}"
         )
-        result = {
+        raw_ref = session.get("client_reference_id")
+        metadata = _object(session.get("metadata"))
+        meta_user_id = metadata.get("userId")
+        client_reference_id = (
+            raw_ref.strip()
+            if isinstance(raw_ref, str) and raw_ref.strip()
+            else meta_user_id.strip()
+            if isinstance(meta_user_id, str) and meta_user_id.strip()
+            else None
+        )
+        result: dict[str, object] = {
             "id": _required_identifier(session.get("id")),
             "url": session.get("url"),
+            "clientReferenceId": client_reference_id,
         }
         if subscription := _identifier(session.get("subscription")):
             result["subscription"] = subscription

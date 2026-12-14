@@ -19,4 +19,7 @@ export interface MemoryBucket {
 
   /** Maximum requests allowed within this bucket's window. */
   max: number
+
+  /** Optional colon-namespaced scope bucket for per-scope capacity isolation. */
+  scope?: string | null
 }

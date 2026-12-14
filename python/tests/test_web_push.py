@@ -159,7 +159,7 @@ async def test_web_push_encrypted_wire_and_vapid_interoperate(
                     """
                     const {setDefaultCACertificates} = await import('node:tls');
                     setDefaultCACertificates([data.certificate]);
-                    const push = provider.createProvider();
+                    const push = provider.createProvider({ allowPrivateEndpoints: true });
                     push.configure(data.config);
                     const cases = [data.subscription,{...data.subscription,endpoint:data.expired}];
                     const delivered = await push.sendMany(cases,data.payload,data.options);

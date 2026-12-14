@@ -41,24 +41,29 @@ const store = new Map<string, MemoryBucket>()
 const scopeCounts = new Map<string, number>()
 
 /**
- * Extracts a coarse scope prefix for colon-namespaced keys (up to two segments,
- * e.g. `auth:auth` or `login:acct`). Unscoped keys (no `:`) return `null` and
- * are bounded only by `MAX_BUCKETS`.
+ * Extracts a coarse scope prefix for colon-namespaced raw keys (up to two segments,
+ * e.g. `auth:auth` or `login:acct`), excluding any global `config.keyPrefix` so
+ * configuring a single global prefix does not reduce the 10,000-bucket capacity
+ * of unscoped keys. Unscoped raw keys (no `:`) return `null` and are bounded only
+ * by `MAX_BUCKETS`.
  *
- * @param fullKey - The resolved bucket key.
+ * @param rawKey - The unprefixed bucket key passed by the caller.
  * @returns Scope prefix, or `null` for unscoped keys.
  */
-const scopeOf = (fullKey: string): string | null => {
-  const first = fullKey.indexOf(':')
+const scopeOf = (rawKey: string): string | null => {
+  const first = rawKey.indexOf(':')
   if (first === -1) return null
-  const second = fullKey.indexOf(':', first + 1)
-  return second === -1 ? fullKey.slice(0, first) : fullKey.slice(0, second)
+  const second = rawKey.indexOf(':', first + 1)
+  const rawScope = second === -1 ? rawKey.slice(0, first) : rawKey.slice(0, second)
+  return config.keyPrefix ? `${config.keyPrefix}:${rawScope}` : rawScope
 }
 
 /** Deletes a bucket from the store and decrements its per-scope counter. */
 const deleteBucket = (fullKey: string): void => {
-  if (!store.delete(fullKey)) return
-  const scope = scopeOf(fullKey)
+  const existing = store.get(fullKey)
+  if (!existing) return
+  store.delete(fullKey)
+  const scope = existing.scope ?? null
   if (scope !== null) {
     const next = (scopeCounts.get(scope) ?? 1) - 1
     if (next <= 0) scopeCounts.delete(scope)
@@ -71,7 +76,7 @@ const setBucket = (fullKey: string, bucket: MemoryBucket): void => {
   const existed = store.has(fullKey)
   store.set(fullKey, bucket)
   if (!existed) {
-    const scope = scopeOf(fullKey)
+    const scope = bucket.scope ?? null
     if (scope !== null) scopeCounts.set(scope, (scopeCounts.get(scope) ?? 0) + 1)
   }
 }
@@ -99,7 +104,12 @@ const resolveKey = (key: string): string => {
  * @param fullKey - The prefixed bucket key.
  * @returns The current bucket.
  */
-const getBucket = (fullKey: string, windowMs?: number, max?: number): MemoryBucket => {
+const getBucket = (
+  fullKey: string,
+  rawKey: string,
+  windowMs?: number,
+  max?: number,
+): MemoryBucket => {
   const now = Date.now()
   const existing = store.get(fullKey)
 
@@ -110,7 +120,7 @@ const getBucket = (fullKey: string, windowMs?: number, max?: number): MemoryBuck
   if (existing) deleteBucket(fullKey)
   const effectiveWindowMs = windowMs ?? config.windowMs
   const effectiveMax = max ?? config.max
-  const scope = scopeOf(fullKey)
+  const scope = scopeOf(rawKey)
   const scopeAtCap = scope !== null && (scopeCounts.get(scope) ?? 0) >= MAX_BUCKETS_PER_SCOPE
   if (store.size >= MAX_BUCKETS || scopeAtCap) {
     // Reclaim expired entries on demand so the bounded store needs no background timer.
@@ -122,13 +132,13 @@ const getBucket = (fullKey: string, windowMs?: number, max?: number): MemoryBuck
     let reclaimedScope = 0
     for (const [key, entry] of store) {
       if (now - entry.windowStart >= entry.windowMs) {
-        const entryScope = scopeOf(key)
+        const entryScope = entry.scope ?? null
         deleteBucket(key)
         reclaimedGlobal += 1
         if (scope !== null && entryScope === scope) reclaimedScope += 1
         continue
       }
-      if (!scopeAtCap || scopeOf(key) === scope) {
+      if (!scopeAtCap || (entry.scope ?? null) === scope) {
         const reset = entry.windowStart + entry.windowMs
         if (reset < earliestReset) {
           earliestReset = reset
@@ -145,6 +155,7 @@ const getBucket = (fullKey: string, windowMs?: number, max?: number): MemoryBuck
         windowStart: earliestStart,
         windowMs: earliestWindow,
         max: effectiveMax,
+        scope,
       }
     }
   }
@@ -153,6 +164,7 @@ const getBucket = (fullKey: string, windowMs?: number, max?: number): MemoryBuck
     windowStart: now,
     windowMs: effectiveWindowMs,
     max: effectiveMax,
+    scope,
   }
 }
 
@@ -196,7 +208,7 @@ const buildResult = (
 export const provider: RateLimitProvider = {
   async check(key: string): Promise<RateLimitResult> {
     const fullKey = resolveKey(key)
-    const bucket = getBucket(fullKey)
+    const bucket = getBucket(fullKey, key)
     const allowed = bucket.consumed < bucket.max
     return buildResult(bucket, allowed, bucket.windowMs, bucket.max)
   },
@@ -217,7 +229,7 @@ export const provider: RateLimitProvider = {
       )
     }
     const fullKey = resolveKey(key)
-    const bucket = getBucket(fullKey, windowMs, max)
+    const bucket = getBucket(fullKey, key, windowMs, max)
     const effectiveWindowMs = options?.windowMs ?? bucket.windowMs
     const effectiveMax = options?.max ?? bucket.max
 
@@ -240,7 +252,7 @@ export const provider: RateLimitProvider = {
 
   async getRemaining(key: string): Promise<number> {
     const fullKey = resolveKey(key)
-    const bucket = getBucket(fullKey)
+    const bucket = getBucket(fullKey, key)
     return Math.max(0, bucket.max - bucket.consumed)
   },
 

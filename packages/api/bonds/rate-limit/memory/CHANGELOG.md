@@ -4,7 +4,7 @@
 
 ### Patch Changes
 
-- Harden authentication sessions, payment verification ownership, Web Push SSRF checks, health probe detail redaction, rate-limit scope isolation, SQLite permissions, PostgreSQL SSL URL detection, and push service-worker redirect sanitization.
+- Harden rate-limit scope isolation (computing scopes from raw keys so a global `keyPrefix` preserves the full 10,000-bucket capacity for unscoped keys).
 
 ## 1.1.2
 
