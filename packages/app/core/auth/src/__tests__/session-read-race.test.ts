@@ -126,3 +126,158 @@ it('cookie restore applies the configured account envelope without requiring a r
     client.destroy()
   }
 })
+
+describe('background session checks never revoke an in-flight login or register', () => {
+  for (const exchange of ['login', 'register'] as const) {
+    it(`validateSession() called while ${exchange}() is in flight skips the probe and preserves the new session`, async () => {
+      vi.stubGlobal('document', { cookie: 'mol_auth=1' })
+      let resolveExchange!: (response: Response) => void
+      const calls: string[] = []
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL) => {
+          const url = String(input)
+          calls.push(url)
+          if (url.endsWith('/auth/login') || url.endsWith('/auth/register')) {
+            return new Promise<Response>((resolve) => {
+              resolveExchange = resolve
+            })
+          }
+          if (url.endsWith('/user')) {
+            return Promise.resolve(Response.json({ error: 'Unauthorized' }, { status: 401 }))
+          }
+          return Promise.resolve(Response.json({}, { status: 200 }))
+        }),
+      )
+      const client = createJWTAuthClient({
+        storage: 'memory',
+        autoRefresh: false,
+        currentUserEndpoint: '/user',
+        loginEndpoint: '/auth/login',
+        registerEndpoint: '/auth/register',
+        logoutEndpoint: '/auth/logout',
+      })
+      clients.push(client)
+
+      const pending =
+        exchange === 'login'
+          ? client.login({ email: second.email!, password: 'secret' })
+          : client.register({ email: second.email!, password: 'secret' })
+      await client.validateSession!()
+
+      resolveExchange(Response.json({ user: second, accessToken: 'new-token' }, { status: 200 }))
+      await pending
+
+      expect(client.getState()).toMatchObject({
+        status: 'authenticated',
+        authenticated: true,
+        user: second,
+      })
+      expect(calls.filter((u) => u.endsWith('/user'))).toHaveLength(0)
+      expect(calls.filter((u) => u.endsWith('/auth/logout'))).toHaveLength(0)
+    })
+
+    it.each(['validate', 'initialize'] as const)(
+      `an earlier %s returning 401 mid-${exchange}() never revokes the new session`,
+      async (probe) => {
+        vi.stubGlobal('document', { cookie: 'mol_auth=1' })
+        let resolveProbe!: (response: Response) => void
+        let resolveExchange!: (response: Response) => void
+        const calls: string[] = []
+        vi.stubGlobal(
+          'fetch',
+          vi.fn((input: RequestInfo | URL) => {
+            const url = String(input)
+            calls.push(url)
+            if (url.endsWith('/user')) {
+              return new Promise<Response>((resolve) => {
+                resolveProbe = resolve
+              })
+            }
+            if (url.endsWith('/auth/login') || url.endsWith('/auth/register')) {
+              return new Promise<Response>((resolve) => {
+                resolveExchange = resolve
+              })
+            }
+            return Promise.resolve(Response.json({}, { status: 200 }))
+          }),
+        )
+        const client = createJWTAuthClient({
+          storage: 'memory',
+          autoRefresh: false,
+          currentUserEndpoint: '/user',
+          loginEndpoint: '/auth/login',
+          registerEndpoint: '/auth/register',
+          logoutEndpoint: '/auth/logout',
+        })
+        clients.push(client)
+
+        if (probe === 'validate') client.setSession({ accessToken: 'old-token', user: first })
+        const probing = probe === 'validate' ? client.validateSession!() : client.initialize()
+        const exchanging =
+          exchange === 'login'
+            ? client.login({ email: second.email!, password: 'secret' })
+            : client.register({ email: second.email!, password: 'secret' })
+
+        resolveProbe(Response.json({ error: 'Expired' }, { status: 401 }))
+        await probing
+
+        resolveExchange(
+          Response.json({ user: second, accessToken: 'fresh-token' }, { status: 200 }),
+        )
+        await exchanging
+
+        expect(client.getState()).toMatchObject({
+          status: 'authenticated',
+          authenticated: true,
+          user: second,
+        })
+        expect(client.getAccessToken()).toBe('fresh-token')
+        expect(calls.filter((u) => u.endsWith('/auth/logout'))).toHaveLength(0)
+      },
+    )
+  }
+
+  it('still settles initialized when an in-flight initialize() gets 401 during a failed login()', async () => {
+    vi.stubGlobal('document', { cookie: 'mol_auth=1' })
+    let resolveProbe!: (response: Response) => void
+    let resolveLogin!: (response: Response) => void
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/user')) {
+          return new Promise<Response>((resolve) => {
+            resolveProbe = resolve
+          })
+        }
+        return new Promise<Response>((resolve) => {
+          resolveLogin = resolve
+        })
+      }),
+    )
+    const client = createJWTAuthClient({
+      storage: 'memory',
+      autoRefresh: false,
+      currentUserEndpoint: '/user',
+      loginEndpoint: '/auth/login',
+      logoutEndpoint: '/auth/logout',
+    })
+    clients.push(client)
+
+    const init = client.initialize()
+    const attempt = client.login({ email: second.email!, password: 'wrong' }).catch((err) => err)
+
+    resolveProbe(Response.json({ error: 'Expired' }, { status: 401 }))
+    await init
+    resolveLogin(Response.json({ error: 'Invalid credentials' }, { status: 401 }))
+    await attempt
+
+    expect(client.getState()).toMatchObject({
+      initialized: true,
+      authenticated: false,
+      loading: false,
+      status: 'unauthenticated',
+    })
+  })
+})

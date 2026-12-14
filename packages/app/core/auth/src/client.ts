@@ -449,6 +449,10 @@ export const createJWTAuthClient = <
   // one must not restore the older record after the save has been published.
   let profileRevision = 0
   let pendingSessionOperations = 0
+  // Tracks active credential exchanges (`login()` / `register()`) so background
+  // session checks (`validateSession()`, in-flight `initialize()`, scheduled
+  // `refresh()`) never probe or revoke a newly authenticating session.
+  let pendingCredentialExchanges = 0
   let lastSignOutRevision = -1
   // A cookie can authenticate without a script-readable bearer or presence hint.
   // Keep its candidacy until a session decision, independently of token storage.
@@ -940,7 +944,8 @@ export const createJWTAuthClient = <
       const isCurrent = (): boolean =>
         operation.isCurrent() &&
         token === tokenStorage.getAccessToken() &&
-        readProfileRevision === profileRevision
+        readProfileRevision === profileRevision &&
+        pendingCredentialExchanges === 0
       try {
         const result = await fetchAPI<{ user?: T }>(currentUserEndpoint, {
           method: 'GET',
@@ -1064,6 +1069,10 @@ export const createJWTAuthClient = <
             return
           } catch (error) {
             if (!operation.isCurrent()) return
+            if (pendingCredentialExchanges > 0) {
+              if (!state.initialized) setState({ initialized: true })
+              return
+            }
             const httpStatus = (error as { status?: number }).status
             // Only the server REJECTING the refresh token proves the session dead.
             // A network drop or a 5xx is not about the credential, and it used to
@@ -1084,6 +1093,10 @@ export const createJWTAuthClient = <
         // in under the in-memory-token model. See restoreFromSessionCookie above.
         const outcome = await restoreFromSessionCookie()
         if (!operation.isCurrent()) return
+        if (outcome.stale || pendingCredentialExchanges > 0) {
+          if (!state.initialized) setState({ initialized: true })
+          return
+        }
         if (outcome.rejected || outcome.declined) {
           // The only other proof of this session was rejected by the server.
           endLocalSession()
@@ -1125,6 +1138,10 @@ export const createJWTAuthClient = <
       }
       const outcome = await restoreFromSessionCookie()
       if (!operation.isCurrent()) return
+      if (outcome.stale || pendingCredentialExchanges > 0) {
+        if (!state.initialized) setState({ initialized: true })
+        return
+      }
       if (outcome.rejected || outcome.declined) {
         endLocalSession()
         return
@@ -1307,6 +1324,7 @@ export const createJWTAuthClient = <
 
     async login(credentials: LoginCredentials): Promise<AuthResult<T>> {
       return runSessionOperation(async (operation) => {
+        pendingCredentialExchanges++
         setState({ loading: true, error: null })
 
         try {
@@ -1358,6 +1376,8 @@ export const createJWTAuthClient = <
           setState({ loading: false, error: failure.message })
           emitEvent({ type: 'error', error: failure.message })
           throw failure
+        } finally {
+          pendingCredentialExchanges--
         }
       })
     },
@@ -1387,6 +1407,7 @@ export const createJWTAuthClient = <
 
     async register(data: RegisterData<TRegister>): Promise<AuthResult<T>> {
       return runSessionOperation(async (operation) => {
+        pendingCredentialExchanges++
         setState({ loading: true, error: null })
 
         try {
@@ -1427,6 +1448,8 @@ export const createJWTAuthClient = <
           setState({ loading: false, error: failure.message })
           emitEvent({ type: 'error', error: failure.message })
           throw failure
+        } finally {
+          pendingCredentialExchanges--
         }
       })
     },
@@ -1466,7 +1489,7 @@ export const createJWTAuthClient = <
             body: JSON.stringify({ refreshToken }),
           })
         } catch (error) {
-          if (operation.isCurrent()) {
+          if (operation.isCurrent() && pendingCredentialExchanges === 0) {
             const status = (error as { status?: number }).status
             if (status === 401 || status === 403) endLocalSession()
             else {
@@ -1673,11 +1696,12 @@ export const createJWTAuthClient = <
     },
 
     async validateSession(): Promise<void> {
+      if (pendingCredentialExchanges > 0) return
       await runSessionOperation(async (operation) => {
         const token = tokenStorage.getAccessToken()
         if (!token) {
           const outcome = await restoreFromSessionCookie()
-          if (!operation.isCurrent() || outcome.stale) return
+          if (!operation.isCurrent() || outcome.stale || pendingCredentialExchanges > 0) return
           if (outcome.rejected || outcome.declined) {
             endLocalSession()
           } else if (outcome.error !== undefined) {
@@ -1696,7 +1720,9 @@ export const createJWTAuthClient = <
         }
         const readProfileRevision = profileRevision
         const isCurrent = (): boolean =>
-          operation.isCurrent() && token === tokenStorage.getAccessToken()
+          operation.isCurrent() &&
+          token === tokenStorage.getAccessToken() &&
+          pendingCredentialExchanges === 0
         const isCurrentProfileRead = (): boolean =>
           isCurrent() && readProfileRevision === profileRevision
         try {
