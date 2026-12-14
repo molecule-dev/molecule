@@ -48,7 +48,7 @@ let routeStore: Writable<RouteLocation>
 let logout: ReturnType<typeof vi.fn<() => Promise<void>>>
 
 vi.mock('@molecule/app-svelte', async (importOriginal) => {
-  const { writable } = await import('svelte/store')
+  const { derived, writable } = await import('svelte/store')
   authStore = writable<AuthSnapshot>({
     status: 'authenticated',
     user: { name: 'Ada Lovelace', email: 'ada@example.com' },
@@ -57,7 +57,10 @@ vi.mock('@molecule/app-svelte', async (importOriginal) => {
   logout = vi.fn<() => Promise<void>>(() => Promise.resolve())
   return {
     ...(await importOriginal<Record<string, unknown>>()),
-    useAuth: () => ({ state: authStore }),
+    useAuth: () => ({
+      state: authStore,
+      isAuthenticated: derived(authStore, (s) => s.status === 'authenticated'),
+    }),
     useAuthClient: () => ({ logout }),
     useLocation: () => routeStore,
     useTranslation: () => ({
@@ -205,6 +208,14 @@ describe('UserMenuPopoverSignOut', () => {
     fireEvent.click(screen.getByText('Sign out'))
     await flush()
     expect(logout).toHaveBeenCalledOnce()
+    expect(screen.queryByText('Sign out')).toBeNull()
+  })
+
+  it('renders nothing when signed out', async () => {
+    authStore.set({ status: 'unauthenticated', user: null })
+    await mountPopover({ withSignOut: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Open user menu' }))
+    await flush()
     expect(screen.queryByText('Sign out')).toBeNull()
   })
 })

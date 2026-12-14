@@ -49,7 +49,7 @@ vi.mock('@molecule/app-react', async (importOriginal) => ({
     t: (_key: string, _values: unknown, opts?: { defaultValue?: string }) =>
       opts?.defaultValue ?? _key,
   }),
-  useAuth: () => ({ user: mockAuth.user, logout }),
+  useAuth: () => ({ user: mockAuth.user, isAuthenticated: mockAuth.user !== null, logout }),
 }))
 
 const {
@@ -162,6 +162,20 @@ describe('UserMenuPopoverSignOut', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open user menu' }))
     fireEvent.click(screen.getByText('Sign out'))
     expect(logout).toHaveBeenCalledOnce()
+    expect(screen.queryByText('Sign out')).toBeNull()
+  })
+
+  it('renders nothing when signed out', () => {
+    mockAuth.user = null
+    render(
+      <UserMenuPopover>
+        <UserMenuPopoverTrigger />
+        <UserMenuPopoverPanel>
+          <UserMenuPopoverSignOut />
+        </UserMenuPopoverPanel>
+      </UserMenuPopover>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Open user menu' }))
     expect(screen.queryByText('Sign out')).toBeNull()
   })
 })

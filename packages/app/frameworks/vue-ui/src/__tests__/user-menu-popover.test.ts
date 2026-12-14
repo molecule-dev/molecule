@@ -19,7 +19,7 @@ interface AccountUser {
 
 // A reactive location the mocked `useLocation` returns — tests replace it to
 // simulate SPA navigation, and Vue reactivity re-renders the popover.
-const { location, authUser, user, logout } = await vi.hoisted(async () => {
+const { location, authUser, user, isAuthenticated, logout } = await vi.hoisted(async () => {
   const { computed, shallowRef } = await import('vue')
   const authUser = shallowRef<AccountUser | null>({
     name: 'Ada Lovelace',
@@ -33,6 +33,7 @@ const { location, authUser, user, logout } = await vi.hoisted(async () => {
     }),
     authUser,
     user: computed(() => authUser.value),
+    isAuthenticated: computed(() => authUser.value !== null),
     logout: vi.fn(() => Promise.resolve()),
   }
 })
@@ -44,7 +45,7 @@ vi.mock('@molecule/app-vue', async (importOriginal) => ({
     t: (_key: string, _values?: unknown, opts?: { defaultValue?: string }) =>
       opts?.defaultValue ?? _key,
   }),
-  useAuth: () => ({ user, logout }),
+  useAuth: () => ({ user, isAuthenticated, logout }),
 }))
 
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
@@ -192,6 +193,14 @@ describe('UserMenuPopoverSignOut', () => {
     body().getByText('Sign out').click()
     await nextTick()
     expect(logout).toHaveBeenCalledOnce()
+    expect(body().queryByText('Sign out')).toBeNull()
+  })
+
+  it('renders nothing when signed out', async () => {
+    authUser.value = null
+    mountPopover({}, () => [h(UserMenuPopoverSignOut)])
+    body().getByRole('button', { name: 'Open user menu' }).click()
+    await nextTick()
     expect(body().queryByText('Sign out')).toBeNull()
   })
 })

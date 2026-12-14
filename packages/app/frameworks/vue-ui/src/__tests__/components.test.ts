@@ -6773,7 +6773,11 @@ describe('UserMenuPopoverSignOut component', () => {
     })
     context = popoverContext()
     logout = vi.fn(async () => undefined)
-    const authClient = { getState: () => ({}), onAuthChange: () => () => {}, logout }
+    const authClient = {
+      getState: () => ({ authenticated: true }),
+      onAuthChange: () => () => {},
+      logout,
+    }
     mockInject.mockImplementation((key: unknown) => {
       if (key === AuthKey) return authClient
       if (key === I18nKey) return dialogsI18nProvider

@@ -61,7 +61,11 @@ vi.mock('@molecule/app-solid', async (importOriginal) => {
       t: (_key: string, _values: unknown, opts?: { defaultValue?: string }) =>
         opts?.defaultValue ?? _key,
     }),
-    useAuth: () => ({ user: () => auth.state.user, logout: auth.logout }),
+    useAuth: () => ({
+      user: () => auth.state.user,
+      isAuthenticated: () => auth.state.user !== null,
+      logout: auth.logout,
+    }),
   }
 })
 
@@ -185,6 +189,20 @@ describe('UserMenuPopoverSignOut', () => {
     fireEvent.click(within(document.body).getByRole('button', { name: 'Open user menu' }))
     fireEvent.click(within(document.body).getByText('Sign out'))
     expect(auth.logout).toHaveBeenCalledOnce()
+    expect(within(document.body).queryByText('Sign out')).toBeNull()
+  })
+
+  it('renders nothing when signed out', () => {
+    auth.state.user = null
+    mount(() => (
+      <UserMenuPopover>
+        <UserMenuPopoverTrigger />
+        <UserMenuPopoverPanel>
+          <UserMenuPopoverSignOut />
+        </UserMenuPopoverPanel>
+      </UserMenuPopover>
+    ))
+    fireEvent.click(within(document.body).getByRole('button', { name: 'Open user menu' }))
     expect(within(document.body).queryByText('Sign out')).toBeNull()
   })
 })

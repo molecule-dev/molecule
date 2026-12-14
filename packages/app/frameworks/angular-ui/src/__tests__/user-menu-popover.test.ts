@@ -56,7 +56,11 @@ vi.mock('@molecule/app-angular', async (importOriginal) => {
   const actual = await importOriginal<typeof AppAngular>()
   return {
     ...actual,
-    useAuth: () => ({ user: () => mockAuth.user, logout: mockLogout }),
+    useAuth: () => ({
+      user: () => mockAuth.user,
+      isAuthenticated: () => mockAuth.user !== null,
+      logout: mockLogout,
+    }),
   }
 })
 
@@ -401,6 +405,16 @@ describe('UserMenuPopoverSignOut', () => {
     fireEvent.click(body.getByText('Sign out'))
     fixture.detectChanges()
     expect(mockLogout).toHaveBeenCalledOnce()
+    expect(body.queryByText('Sign out')).toBeNull()
+  })
+
+  it('renders nothing when signed out', () => {
+    mockAuth.user = null
+    const router = memoryRouter('/')
+    const fixture = render(SignOutHost, router.router)
+    const body = within(document.body)
+    fireEvent.click(body.getByRole('button', { name: 'Open user menu' }))
+    fixture.detectChanges()
     expect(body.queryByText('Sign out')).toBeNull()
   })
 })
