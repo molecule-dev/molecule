@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-realtime-bus-postgresql",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "PostgreSQL LISTEN/NOTIFY cross-instance realtime bus provider for molecule.dev.",
   "type": "module",
   "main": "dist/index.js",
@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@molecule/api-bond": "1.0.5",
-    "@molecule/api-realtime": "1.1.0",
+    "@molecule/api-realtime": "1.2.0",
     "@types/node": "26.6.5",
     "@types/pg": "8.23.1",
     "typescript": "6.0.3",

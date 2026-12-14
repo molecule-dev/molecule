@@ -1,5 +1,11 @@
 # @molecule/api-activity-console
 
+## 1.1.1
+
+### Patch Changes
+
+- Create missing parent directories before appending to `filePath` and warn via logger when activity file capture fails.
+
 ## 1.1.0
 
 ### Minor Changes

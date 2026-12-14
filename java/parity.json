@@ -45,7 +45,7 @@
     "@molecule/api-activity-console": {
       "group": "bonds",
       "source": "packages/api/bonds/activity/console",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": ["@molecule/api-activity", "@molecule/api-logger"],
       "status": "verified",
       "evidence": [
@@ -7283,7 +7283,7 @@
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/memory",
-      "version": "1.1.3",
+      "version": "1.2.0",
       "dependencies": ["@molecule/api-rate-limit"],
       "status": "verified",
       "evidence": [
@@ -7323,7 +7323,7 @@
     "@molecule/api-realtime": {
       "group": "core",
       "source": "packages/api/core/realtime",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
       "evidence": [
@@ -7338,7 +7338,7 @@
     "@molecule/api-realtime-bus-postgresql": {
       "group": "bonds",
       "source": "packages/api/bonds/realtime-bus/postgresql",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
       "status": "unported"
     },
@@ -7808,7 +7808,7 @@
     "@molecule/api-resource-device": {
       "group": "resources",
       "source": "packages/api/resources/device",
-      "version": "1.4.1",
+      "version": "1.5.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",

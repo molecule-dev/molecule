@@ -56,8 +56,8 @@
     "@molecule/api-activity-console": {
       "group": "bonds",
       "source": "packages/api/bonds/activity/console",
-      "version": "1.1.0",
-      "digest": "a1cf7e4116fe50f7762cf760e86d76c80ec16176bd8bbce05f8c21cfbe0293c0",
+      "version": "1.1.1",
+      "digest": "7160928b0c65251abde631293fb987303dfd858dd424e9beb2a3dbc2c6f00ff5",
       "dependencies": [
         "@molecule/api-activity",
         "@molecule/api-logger"
@@ -2457,7 +2457,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-express",
       "version": "1.3.2",
-      "digest": "8080db0680b379a64c775bd445c1dea74561b70f0288366365a355514c13054a",
+      "digest": "7042ab9684646a2d5f69724219c37a130771c44c33954126c90b104988c99920",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-anthropic",
@@ -2577,7 +2577,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-fastify",
       "version": "1.1.0",
-      "digest": "0e0cb99860d0220e6ec014a9e5ccde40d2489bfb9cd5451933fc85e368aaddcb",
+      "digest": "468479e06938b83784a66da2c5c911024804b4933165d9a9e57f7dd12c5b3683",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -2610,7 +2610,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-hono",
       "version": "1.0.0",
-      "digest": "6125feba2359106c33d5155db65ba41f08098f71ee108f256d6a1362c0b6fc8d",
+      "digest": "ef743991f0ec7eb2c980657205fd5604123ec5e55d7a942be60fc3dcadf5dd4b",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -2653,7 +2653,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-nestjs",
       "version": "1.1.0",
-      "digest": "d9d37794bbf592d5313aa2958676c4cbf43d5ce0a7361a1ff4ead9bb9d3fad0d",
+      "digest": "779e4035c803c8fc56cb952644bf5a7d621ae21c1ca8756a089517b4d9edcc84",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -8981,8 +8981,8 @@
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/memory",
-      "version": "1.1.3",
-      "digest": "9cdbd0bda7fa227f93d335ceeee09fc5d8e1af1eb0f7f62a00142673cf4097b7",
+      "version": "1.2.0",
+      "digest": "e1604d75e4cf6def61c9b0a97443a38f01a3d2d6f04f3eee08e20744a6b0f2fa",
       "dependencies": [
         "@molecule/api-rate-limit"
       ],
@@ -9025,8 +9025,8 @@
     "@molecule/api-realtime": {
       "group": "core",
       "source": "packages/api/core/realtime",
-      "version": "1.1.0",
-      "digest": "52e5b87623457512499d259dab149143aef6c44a999f95f0e7e5b9262747a11a",
+      "version": "1.2.0",
+      "digest": "d2ad9dcfdef71c95a39e42c997045c40381e167568500f3a6de85f421b4b2a6c",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n"
@@ -9052,8 +9052,8 @@
     "@molecule/api-realtime-bus-postgresql": {
       "group": "bonds",
       "source": "packages/api/bonds/realtime-bus/postgresql",
-      "version": "1.0.0",
-      "digest": "9385e9ea51fd3b67a10ae9dbcb06a05ed062ab51eac32b67fa2dcdf85a38bcec",
+      "version": "1.1.0",
+      "digest": "8ee95eb3b3c32699c3f0a28b2e442ee491766ace52b503af1036091b07951647",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-realtime"
@@ -9064,7 +9064,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/realtime-bus/redis",
       "version": "1.0.0",
-      "digest": "09c50a8af22d1cc99668ce01d40c928474e60476c079b3112bfb70f84cba0613",
+      "digest": "82fbaebf3d46ac064842eab8aacf206e38b47ebe29fd319e97412aff598e81a9",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-realtime"
@@ -9102,7 +9102,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/realtime/socketio",
       "version": "1.0.6",
-      "digest": "f877cc8b9a2c8b8673a29b74d7c16e9fb70c41637a13172dc7e71517fd2bcc36",
+      "digest": "943e4879911f0cbe7373ee63f05856a7c91a4981d23c368f32ee331042660eea",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-realtime"
@@ -9124,7 +9124,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/realtime/sse",
       "version": "1.1.0",
-      "digest": "aaa052d059b2905f8dc60bfe111635f85e0fc5a5a09941972e7a6bb7dd4b5096",
+      "digest": "c6ab1c89052a7b166a9349a4385ddded0826dc9dd3cb9e13fd267e95e4b114aa",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-realtime"
@@ -9147,7 +9147,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/realtime/ws",
       "version": "1.0.5",
-      "digest": "ff5463007ed02f0495fc912d6e381a5e8d123e8a5aabc3c079b2f061deceef5e",
+      "digest": "6d299b51fafd6e71a194994830fd43783c3ba6318f325ea9a060edd98eac7fba",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-realtime"
@@ -9175,7 +9175,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/realtime/yjs",
       "version": "1.0.3",
-      "digest": "a95a4be3da22c2ccc7ede300c67a9a4e02772289d8eb78ae547fd6ae6f6bde8e",
+      "digest": "1fdd2623207071ff5f04678dce12bc3a0c76aa82c8294692f9046220f0f6ad9c",
       "dependencies": [
         "@molecule/api-realtime"
       ],
@@ -9604,8 +9604,8 @@
     "@molecule/api-resource-device": {
       "group": "resources",
       "source": "packages/api/resources/device",
-      "version": "1.4.1",
-      "digest": "c26f0d970ff750e8e7fbc514dbc997c870b44151743fd030148b6dbe5101ee35",
+      "version": "1.5.0",
+      "digest": "f24549dd7d8bc0bc2684c027f3cd77078b39c136c63c058481dbc9443d03a96f",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -10994,7 +10994,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-fastify",
       "version": "1.1.0",
-      "digest": "01e47228f78b2b48abc0594eefde58787c5cc355c6c67ae3806e621acfda1087",
+      "digest": "7914fcfb801d82aec2fc9c4996e8c3106eb7ecd143c030ca53b7a63e672bb880",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-error-tracking",
@@ -11043,7 +11043,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-nestjs",
       "version": "1.1.0",
-      "digest": "b46a8efb5f55b7a74c918dab350855d3f9a0febcfcdc6182110f96eeb99df52c",
+      "digest": "b66ed625bfcb3c33ccb66b7b57b2a2014076c1ed44a49b55f8b2ed2cba1247df",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-error-tracking",
