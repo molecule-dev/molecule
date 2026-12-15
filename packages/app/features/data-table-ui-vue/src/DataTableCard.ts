@@ -65,6 +65,97 @@ const slotOrProp = (
 }
 
 /**
+ * Header row for a composed {@link DataTableCard}.
+ *
+ * @param props - Component props (see `DataTableCardHeaderProps`).
+ * @returns The header row component.
+ */
+export const DataTableCardHeader = defineComponent({
+  name: 'DataTableCardHeader',
+  props: {
+    children: { type: NODE_PROP, default: undefined },
+    className: { type: String as PropType<string | undefined>, default: undefined },
+    dataMolId: { type: String as PropType<string | undefined>, default: undefined },
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(
+            cm.flex({ justify: 'between', align: 'center' }),
+            cm.sp('px', 8),
+            cm.sp('pt', 8),
+            props.className,
+          ),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Heading for a composed {@link DataTableCard}.
+ *
+ * @param props - Component props (see `DataTableCardTitleProps`).
+ * @returns The title component.
+ */
+export const DataTableCardTitle = defineComponent({
+  name: 'DataTableCardTitle',
+  props: {
+    children: { type: NODE_PROP, default: undefined },
+    className: { type: String as PropType<string | undefined>, default: undefined },
+    dataMolId: { type: String as PropType<string | undefined>, default: undefined },
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'h3',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(
+            cm.textSize('xl'),
+            cm.fontWeight('bold'),
+            cm.dataTableCardTitle,
+            props.className,
+          ),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Scrollable body wrapper for a composed {@link DataTableCard}.
+ *
+ * @param props - Component props (see `DataTableCardBodyProps`).
+ * @returns The body container component.
+ */
+export const DataTableCardBody = defineComponent({
+  name: 'DataTableCardBody',
+  props: {
+    children: { type: NODE_PROP, default: undefined },
+    className: { type: String as PropType<string | undefined>, default: undefined },
+    dataMolId: { type: String as PropType<string | undefined>, default: undefined },
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(cm.dataTableCardScroller, props.className),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
  * Drop-in card-shaped data table matching the polished flagship pattern.
  *
  * Renders:
@@ -79,7 +170,7 @@ const slotOrProp = (
  *    - Single full-width cell with `emptyMessage` when empty
  *
  * For complex per-column rendering, pass cells that compose a status badge, an
- * avatar, and so on.
+ * avatar, and so on, or compose freely with `children`.
  *
  * @param props - Component props (see `DataTableCardProps`).
  * @returns The data table component.
@@ -91,21 +182,26 @@ export const DataTableCard = defineComponent({
     title: { type: NODE_PROP, default: undefined },
     /** Right-aligned action in the title row (a node may arrive as the `titleAction` slot). */
     titleAction: { type: NODE_PROP, default: undefined },
-    /** Column definitions. */
+    /** Column definitions. Optional when composing custom `children`. */
     columns: {
-      type: Array as PropType<ReadonlyArray<DataTableColumn<unknown>>>,
-      required: true,
+      type: Array as PropType<ReadonlyArray<DataTableColumn<unknown>> | undefined>,
+      default: undefined,
     },
     /** Rows to render. */
-    rows: { type: Array as PropType<ReadonlyArray<unknown>>, required: true },
+    rows: {
+      type: Array as PropType<ReadonlyArray<unknown> | undefined>,
+      default: undefined,
+    },
     /** Pull a stable key from a row. */
-    rowKey: { type: Function as PropType<RowKey>, required: true },
+    rowKey: { type: Function as PropType<RowKey | undefined>, default: undefined },
     /** When true, renders 5 skeleton rows instead of `rows`. */
     loading: { type: Boolean, default: false },
     /** Optional click handler per row. */
     onRowClick: { type: Function as PropType<RowClick | undefined>, default: undefined },
     /** Empty-state content (a node may arrive as the `emptyMessage` slot). */
     emptyMessage: { type: NODE_PROP, default: undefined },
+    /** Composed card content — the default slot. */
+    children: { type: NODE_PROP, default: undefined },
     /** Extra classes on the outer card. */
     className: { type: String as PropType<string | undefined>, default: undefined },
     /** `data-mol-id` for AI-agent selectors. */
@@ -152,61 +248,100 @@ export const DataTableCard = defineComponent({
           )
         : undefined
 
-      const body: VNodeChild[] = props.loading
-        ? Array.from({ length: 5 }, (_unused, index) =>
-            h('tr', { key: `skeleton-${index}`, 'aria-hidden': 'true' }, [
-              h(
-                'td',
-                {
-                  colSpan: props.columns.length,
-                  class: cm.cn(cm.sp('px', 8), cm.sp('py', 5)),
-                },
-                [h('div', { class: cm.cn(cm.h(4), cm.dataTableCardSkeletonBar) })],
-              ),
-            ]),
-          )
-        : props.rows.length === 0
-          ? [
-              h('tr', null, [
-                h(
-                  'td',
-                  {
-                    colSpan: props.columns.length,
-                    class: cm.cn(
-                      cm.sp('px', 8),
-                      cm.sp('py', 12),
-                      cm.textCenter,
-                      cm.dataTableCardEmptyCell,
+      const columns = props.columns
+      const rows = props.rows ?? []
+      const tableNode =
+        columns !== undefined
+          ? h('div', { class: cm.dataTableCardScroller }, [
+              h('table', { class: cm.cn(cm.w('full'), cm.dataTableCardTable) }, [
+                h('thead', null, [
+                  h(
+                    'tr',
+                    { class: cm.dataTableCardHead },
+                    columns.map((column, index) =>
+                      h(
+                        'th',
+                        {
+                          key: column.key,
+                          class: cm.cn(
+                            index === 0 ? cm.sp('px', 8) : cm.sp('px', 4),
+                            cm.sp('py', 4),
+                            cm.dataTableCardHeaderCell,
+                            column.headerClassName,
+                          ),
+                        },
+                        [column.header],
+                      ),
                     ),
-                  },
-                  slotOrProp(slots.emptyMessage, props.emptyMessage),
+                  ),
+                ]),
+                h(
+                  'tbody',
+                  { class: cm.dataTableCardBody },
+                  props.loading
+                    ? Array.from({ length: 5 }, (_unused, index) =>
+                        h('tr', { key: `skeleton-${index}`, 'aria-hidden': 'true' }, [
+                          h(
+                            'td',
+                            {
+                              colSpan: columns.length,
+                              class: cm.cn(cm.sp('px', 8), cm.sp('py', 5)),
+                            },
+                            [h('div', { class: cm.cn(cm.h(4), cm.dataTableCardSkeletonBar) })],
+                          ),
+                        ]),
+                      )
+                    : rows.length === 0
+                      ? [
+                          h('tr', null, [
+                            h(
+                              'td',
+                              {
+                                colSpan: columns.length,
+                                class: cm.cn(
+                                  cm.sp('px', 8),
+                                  cm.sp('py', 12),
+                                  cm.textCenter,
+                                  cm.dataTableCardEmptyCell,
+                                ),
+                              },
+                              slotOrProp(slots.emptyMessage, props.emptyMessage),
+                            ),
+                          ]),
+                        ]
+                      : rows.map((row, rowIndex) =>
+                          h(
+                            'tr',
+                            {
+                              key: props.rowKey ? keyOf(props.rowKey, row) : String(rowIndex),
+                              onClick: onRowClick
+                                ? (): void => clickRow(onRowClick, row)
+                                : undefined,
+                              class: cm.cn(
+                                onRowClick ? cm.cursorPointer : '',
+                                cm.dataTableCardRowHover,
+                              ),
+                            },
+                            columns.map((column, index) =>
+                              h(
+                                'td',
+                                {
+                                  key: column.key,
+                                  class: cm.cn(
+                                    index === 0 ? cm.sp('px', 8) : cm.sp('px', 4),
+                                    cm.sp('py', 5),
+                                    column.cellClassName,
+                                  ),
+                                },
+                                [column.cell(row)],
+                              ),
+                            ),
+                          ),
+                        ),
                 ),
               ]),
-            ]
-          : props.rows.map((row) =>
-              h(
-                'tr',
-                {
-                  key: keyOf(props.rowKey, row),
-                  onClick: onRowClick ? (): void => clickRow(onRowClick, row) : undefined,
-                  class: cm.cn(onRowClick ? cm.cursorPointer : '', cm.dataTableCardRowHover),
-                },
-                props.columns.map((column, index) =>
-                  h(
-                    'td',
-                    {
-                      key: column.key,
-                      class: cm.cn(
-                        index === 0 ? cm.sp('px', 8) : cm.sp('px', 4),
-                        cm.sp('py', 5),
-                        column.cellClassName,
-                      ),
-                    },
-                    [column.cell(row)],
-                  ),
-                ),
-              ),
-            )
+            ])
+          : undefined
 
       return h(
         'section',
@@ -216,32 +351,8 @@ export const DataTableCard = defineComponent({
         },
         [
           ...(headerRow ? [headerRow] : []),
-          h('div', { class: cm.dataTableCardScroller }, [
-            h('table', { class: cm.cn(cm.w('full'), cm.dataTableCardTable) }, [
-              h('thead', null, [
-                h(
-                  'tr',
-                  { class: cm.dataTableCardHead },
-                  props.columns.map((column, index) =>
-                    h(
-                      'th',
-                      {
-                        key: column.key,
-                        class: cm.cn(
-                          index === 0 ? cm.sp('px', 8) : cm.sp('px', 4),
-                          cm.sp('py', 4),
-                          cm.dataTableCardHeaderCell,
-                          column.headerClassName,
-                        ),
-                      },
-                      [column.header],
-                    ),
-                  ),
-                ),
-              ]),
-              h('tbody', { class: cm.dataTableCardBody }, body),
-            ]),
-          ]),
+          ...(tableNode ? [tableNode] : []),
+          ...slotOrProp(slots.default, props.children),
         ],
       )
     }

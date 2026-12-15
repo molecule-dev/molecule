@@ -64,6 +64,7 @@ export const Checklist = defineComponent({
     // Vue declares a slot-ish prop.
     title: null,
     className: String,
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -74,6 +75,11 @@ export const Checklist = defineComponent({
       const done = props.items.filter((item) => item.completed).length
       const pct = total === 0 ? 0 : Math.round((done / total) * 100)
       const title = slotOrProp(slots.title, props.title)
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
 
       return h('div', { class: cm.cn(cm.stack(3), props.className) }, [
         title
@@ -138,6 +144,7 @@ export const Checklist = defineComponent({
             ]),
           ),
         ),
+        ...defaultChildren,
       ])
     }
   },

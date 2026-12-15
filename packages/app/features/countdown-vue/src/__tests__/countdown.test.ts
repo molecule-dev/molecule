@@ -168,4 +168,20 @@ describe('Countdown', () => {
     ).innerHTML
     expect(markup).toContain('cd-cls')
   })
+
+  it('renders children and merges className', () => {
+    const markup = mount(
+      defineComponent({
+        render: () =>
+          h(
+            Countdown,
+            { target: 30_000, className: 'custom-countdown' },
+            { default: () => [h('span', { 'data-extra': '' }, ' remaining')] },
+          ),
+      }),
+    ).innerHTML
+    expect(markup).toContain('custom-countdown')
+    expect(markup).toContain('30s')
+    expect(markup).toContain(' remaining')
+  })
 })

@@ -20,6 +20,8 @@ import { type App, createApp, defineComponent, h } from 'vue'
 
 import { createSimpleI18nProvider, setProvider as setI18nProvider } from '@molecule/app-i18n'
 
+import { EmbeddableChatLauncher } from '../EmbeddableChatLauncher.js'
+import { EmbeddableChatPanel } from '../EmbeddableChatPanel.js'
 import { EmbeddableChatWidget, type EmbeddableChatWidgetProps } from '../EmbeddableChatWidget.js'
 import { mountEmbeddableChatWidget } from '../mount.js'
 import type { EmbeddableChatWidgetConfig } from '../types.js'
@@ -179,6 +181,70 @@ describe('<EmbeddableChatWidget>', () => {
     const launcher = host.querySelector('[data-mol-id="embeddable-chat-launcher"]') as HTMLElement
     expect(launcher.style.left).toBe('24px')
     expect(launcher.style.right).toBe('')
+  })
+
+  it('renders custom children and className on EmbeddableChatLauncher', () => {
+    setI18nProvider(createSimpleI18nProvider('en'))
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(
+            EmbeddableChatLauncher,
+            { visible: true, position: 'bottom-right', className: 'launcher-custom' },
+            { default: () => [h('span', { 'data-custom-launcher': '' }, 'Help')] },
+          ),
+      }),
+    )
+    app.mount(host)
+    mounted.push(app)
+    const launcher = host.querySelector('[data-mol-id="embeddable-chat-launcher"]') as HTMLElement
+    expect(launcher.className).toContain('launcher-custom')
+    expect(launcher.querySelector('[data-custom-launcher]')?.textContent).toBe('Help')
+    expect(launcher.querySelector('svg')).toBeNull()
+  })
+
+  it('renders custom children and className on EmbeddableChatPanel and EmbeddableChatWidget', () => {
+    setI18nProvider(createSimpleI18nProvider('en'))
+    const cfg = configWith(makeStreamingFetch([]))
+    const panelHost = document.createElement('div')
+    document.body.appendChild(panelHost)
+    const panelApp = createApp(
+      defineComponent({
+        render: () =>
+          h(
+            EmbeddableChatPanel,
+            { visible: true, position: 'bottom-right', config: cfg, className: 'panel-custom' },
+            { default: () => [h('div', { 'data-panel-extra': '' }, 'Disclaimer')] },
+          ),
+      }),
+    )
+    panelApp.mount(panelHost)
+    mounted.push(panelApp)
+    const panel = panelHost.querySelector('[data-mol-id="embeddable-chat-panel"]') as HTMLElement
+    expect(panel.className).toContain('panel-custom')
+    expect(panel.querySelector('[data-panel-extra]')?.textContent).toBe('Disclaimer')
+
+    const widgetHost = document.createElement('div')
+    document.body.appendChild(widgetHost)
+    const widgetApp = createApp(
+      defineComponent({
+        render: () =>
+          h(
+            EmbeddableChatWidget,
+            { config: cfg, defaultOpen: true, className: 'widget-custom' },
+            { default: () => [h('div', { 'data-widget-extra': '' }, 'Quick replies')] },
+          ),
+      }),
+    )
+    widgetApp.mount(widgetHost)
+    mounted.push(widgetApp)
+    const widgetPanel = widgetHost.querySelector(
+      '[data-mol-id="embeddable-chat-panel"]',
+    ) as HTMLElement
+    expect(widgetPanel.className).toContain('widget-custom')
+    expect(widgetPanel.querySelector('[data-widget-extra]')?.textContent).toBe('Quick replies')
   })
 })
 

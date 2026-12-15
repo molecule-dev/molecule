@@ -11,7 +11,9 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode } from 'vue'
+import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
+
+import { getClassMap } from '@molecule/app-ui'
 
 import type { VectorElement, VectorStyle } from './types.js'
 
@@ -21,6 +23,10 @@ export interface VectorElementSvgProps {
   element: VectorElement
   /** Whether the element is currently selected (drives `data-selected`). */
   selected?: boolean
+  /** Extra classes merged onto the element `<g>` wrapper. */
+  className?: string
+  /** Optional custom SVG children rendered inside the element `<g>` wrapper. */
+  children?: VNodeChild
 }
 
 /** The style declarations an element's style fields resolve to. */
@@ -84,16 +90,25 @@ export const VectorElementSvg = defineComponent({
   props: {
     element: { type: Object as PropType<VectorElement>, required: true },
     selected: { type: Boolean as PropType<boolean | undefined>, default: undefined },
+    className: { type: String, default: undefined },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
+    const cm = getClassMap()
     return (): VNode => {
       const element = props.element
       const { fill, stroke, strokeWidth, style } = resolveStyle(element)
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       const common = {
         'data-mol-id': 'canvas-engine-element',
         'data-canvas-element-id': element.id,
         'data-canvas-element-kind': element.kind,
         'data-selected': props.selected ? 'true' : 'false',
+        class: cm.cn(props.className) || undefined,
         transform: transformAttr(element),
         style,
       }
@@ -112,6 +127,7 @@ export const VectorElementSvg = defineComponent({
               stroke,
               'stroke-width': strokeWidth,
             }),
+            ...defaultChildren,
           ])
         case 'ellipse':
           return h('g', common, [
@@ -124,6 +140,7 @@ export const VectorElementSvg = defineComponent({
               stroke,
               'stroke-width': strokeWidth,
             }),
+            ...defaultChildren,
           ])
         case 'line':
           return h('g', common, [
@@ -135,12 +152,14 @@ export const VectorElementSvg = defineComponent({
               stroke: stroke ?? fill,
               'stroke-width': strokeWidth ?? 1,
             }),
+            ...defaultChildren,
           ])
         case 'path':
           return h('g', common, [
             h('g', { transform: `translate(${element.x} ${element.y})` }, [
               h('path', { d: element.d, fill, stroke, 'stroke-width': strokeWidth }),
             ]),
+            ...defaultChildren,
           ])
         case 'text':
           return h('g', common, [
@@ -158,6 +177,7 @@ export const VectorElementSvg = defineComponent({
               },
               [element.text],
             ),
+            ...defaultChildren,
           ])
         case 'group':
           return h('g', common, [
@@ -168,6 +188,7 @@ export const VectorElementSvg = defineComponent({
                 selected: props.selected,
               }),
             ),
+            ...defaultChildren,
           ])
       }
     }

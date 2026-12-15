@@ -32,6 +32,8 @@ export interface BreadcrumbProps {
   separator?: ReactNode
   /** Extra classes on the `<nav>` element. */
   className?: string
+  /** Optional custom children rendered inside the breadcrumb nav after the items. */
+  children?: ReactNode
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 }
@@ -52,6 +54,7 @@ export function Breadcrumb({
   onNavigate,
   separator: separatorProp,
   className,
+  children,
   dataMolId,
 }: BreadcrumbProps): ReactElement {
   const separator = slot(separatorProp)
@@ -106,6 +109,7 @@ export function Breadcrumb({
           </Box>
         )
       })}
+      {children}
     </Box>
   )
 }

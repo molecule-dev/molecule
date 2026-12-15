@@ -9,6 +9,8 @@ import { Component } from '@angular/core'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
+import type { LimitsListProps } from './types.js'
+
 /**
  * LimitsList component.
  *
@@ -20,13 +22,17 @@ import { getClassMap } from '@molecule/app-ui'
 @Component({
   selector: 'ul[mol-pricing-limits-list]',
   standalone: true,
+  inputs: ['className'],
   host: {
     '[class]': 'classes()',
     'data-mol-id': 'pricing-limits-list',
   },
   template: `<ng-content></ng-content>`,
 })
-export class LimitsList {
+export class LimitsList implements LimitsListProps {
+  /** Optional extra className applied to the `<ul>` container. */
+  className?: string
+
   /** The bonded ClassMap (styling tokens resolve at render time). */
   protected readonly cm: UIClassMap = getClassMap()
 
@@ -36,6 +42,6 @@ export class LimitsList {
    * @returns The class string React computes for the `<ul>`.
    */
   classes(): string {
-    return this.cm.stack(3)
+    return this.cm.cn(this.cm.stack(3), this.className)
   }
 }

@@ -39,6 +39,78 @@ export interface AchievementCardProps {
   progress?: { value: number; max: number }
   /** Optional rarity / tier label ("Legendary", "Common"), a node or its same-named slot. */
   tier?: VNodeChild
+  /** Composable child content. */
+  children?: VNodeChild
   /** Extra classes. */
   className?: string
+}
+
+/** Props accepted by the {@link AchievementCardIcon} component. */
+export interface AchievementCardIconProps {
+  /** Icon / illustration content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link AchievementCardBody} component. */
+export interface AchievementCardBodyProps {
+  /** Body content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link AchievementCardHeader} component. */
+export interface AchievementCardHeaderProps {
+  /** Header content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link AchievementCardTitle} component. */
+export interface AchievementCardTitleProps {
+  /** Title content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link AchievementCardTier} component. */
+export interface AchievementCardTierProps {
+  /** Tier / rarity label content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link AchievementCardDescription} component. */
+export interface AchievementCardDescriptionProps {
+  /** Description content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link AchievementCardStatus} component. */
+export interface AchievementCardStatusProps {
+  /** Status / earned-at content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
 }

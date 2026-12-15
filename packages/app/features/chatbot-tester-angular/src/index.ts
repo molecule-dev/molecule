@@ -77,4 +77,5 @@
 export * from './chatbot-tester.component.js'
 export * from './chatbot-tester-input.component.js'
 export * from './chatbot-tester-messages.component.js'
+export * from './chatbot-tester-parts.component.js'
 export * from './types.js'

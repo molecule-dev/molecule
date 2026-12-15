@@ -23,7 +23,7 @@ const FALLBACK_TONE: TimelineKindTone = {
 /** Props accepted by the {@link ActivityTimeline} component. */
 interface ActivityTimelineProps {
   /** The events to stack, in display order. */
-  events: TimelineEventData[]
+  events?: TimelineEventData[]
   /** Visual treatment per event kind. Falls back to a generic dot for unknown kinds. */
   toneByKind?: Record<string, TimelineKindTone>
   /** Default tone applied when `toneByKind` doesn't list the event's kind. */
@@ -34,14 +34,16 @@ interface ActivityTimelineProps {
   header?: JSX.Element
   /** Slot rendered below the timeline (load-more link, footer chips, etc.). */
   footer?: JSX.Element
+  /** Composable child content rendered inside the timeline rail. */
+  children?: JSX.Element
   /** Extra classes on the panel. */
   className?: string
 }
 
 /**
  * Stack events vertically with a connector line and per-kind dot
- * markers. Compose with `header`/`footer` slots or pass `rowWrapper` to
- * make each row a router link.
+ * markers. Compose with `children`, `header`/`footer` slots, or pass
+ * `rowWrapper` to make each row a router link.
  *
  * React keys each row by the event's `id`, so a re-passed or re-ordered event
  * list keeps the rendered rows per id. Solid's `For` keys by reference, so the
@@ -64,7 +66,7 @@ export const ActivityTimeline: Component<ActivityTimelineProps> = (props) => {
   const records = new Map<string, Row>()
   const keyedRows = (): Row[] => {
     const seen = new Set<string>()
-    const rows = props.events.map((event) => {
+    const rows = (props.events ?? []).map((event) => {
       seen.add(event.id)
       let row = records.get(event.id)
       if (!row) {
@@ -77,7 +79,7 @@ export const ActivityTimeline: Component<ActivityTimelineProps> = (props) => {
     return rows
   }
   const eventFor = (id: string): TimelineEventData =>
-    props.events.find((event) => event.id === id) as TimelineEventData
+    (props.events ?? []).find((event) => event.id === id) as TimelineEventData
 
   return (
     <div class={cm.cn(cm.card(), cm.sp('p', 6), props.className)}>
@@ -113,6 +115,7 @@ export const ActivityTimeline: Component<ActivityTimelineProps> = (props) => {
             />
           )}
         </For>
+        {props.children}
       </div>
       {props.footer}
     </div>

@@ -49,7 +49,16 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 
-const { AchievementCard } = await import('../AchievementCard.jsx')
+const {
+  AchievementCard,
+  AchievementCardBody,
+  AchievementCardDescription,
+  AchievementCardHeader,
+  AchievementCardIcon,
+  AchievementCardStatus,
+  AchievementCardTier,
+  AchievementCardTitle,
+} = await import('../AchievementCard.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -176,5 +185,54 @@ describe('AchievementCard', () => {
     const lockedMarkup = mount(() => <AchievementCard name="X" icon={icon()} />).innerHTML
     expect(lockedMarkup).toContain('Bloqueado')
     expect(lockedMarkup).not.toContain('Locked')
+  })
+
+  it('renders children without requiring legacy slot props', () => {
+    const markup = mount(() => (
+      <AchievementCard earned className="custom-card">
+        <span data-custom="">Custom achievement</span>
+      </AchievementCard>
+    )).innerHTML
+    expect(markup).toContain('custom-card')
+    expect(markup).toContain('Custom achievement')
+    expect(markup).not.toContain('Locked')
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', () => {
+    const markup = mount(() => (
+      <AchievementCard earned>
+        <AchievementCardIcon className="icon-cls" dataMolId="ach-icon">
+          🏆
+        </AchievementCardIcon>
+        <AchievementCardBody className="body-cls" dataMolId="ach-body">
+          <AchievementCardHeader className="header-cls" dataMolId="ach-header">
+            <AchievementCardTitle className="title-cls" dataMolId="ach-title">
+              First Login
+            </AchievementCardTitle>
+            <AchievementCardTier className="tier-cls" dataMolId="ach-tier">
+              Legendary
+            </AchievementCardTier>
+          </AchievementCardHeader>
+          <AchievementCardDescription className="desc-cls" dataMolId="ach-desc">
+            Signed in once.
+          </AchievementCardDescription>
+          <AchievementCardStatus className="status-cls" dataMolId="ach-status">
+            Unlocked
+          </AchievementCardStatus>
+        </AchievementCardBody>
+      </AchievementCard>
+    )).innerHTML
+    expect(markup).toContain('icon-cls')
+    expect(markup).toContain('data-mol-id="ach-icon"')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('header-cls')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('First Login')
+    expect(markup).toContain('tier-cls')
+    expect(markup).toContain('Legendary')
+    expect(markup).toContain('desc-cls')
+    expect(markup).toContain('Signed in once.')
+    expect(markup).toContain('status-cls')
+    expect(markup).toContain('Unlocked')
   })
 })

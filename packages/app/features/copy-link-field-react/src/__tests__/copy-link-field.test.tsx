@@ -132,4 +132,16 @@ describe('CopyLinkField', () => {
     expect(copyButton().textContent).toBe('Copy')
     expect(onCopy).not.toHaveBeenCalled()
   })
+
+  it('renders children and merges className', () => {
+    const markup = html(
+      createElement(
+        CopyLinkField,
+        { value: 'https://x.test/abc', className: 'custom-copy-field' },
+        createElement('span', { 'data-extra': '' }, 'Expires in 24h'),
+      ),
+    )
+    expect(markup).toContain('custom-copy-field')
+    expect(markup).toContain('Expires in 24h')
+  })
 })

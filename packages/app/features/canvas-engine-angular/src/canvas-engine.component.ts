@@ -130,79 +130,80 @@ function moveElement(
     '[style.position]': "'relative'",
   },
   template: `<div
-    mol-canvas-surface
-    [viewport]="viewport"
-    [onViewportChange]="setViewport"
-    [width]="surfaceWidth()"
-    [height]="surfaceHeight()"
-    [ariaLabel]="resolvedAriaLabel()"
-    [onBackgroundPointerDown]="onBackgroundPointerDown"
-  >
-    <svg
-      data-mol-id="canvas-engine-svg"
-      [attr.width]="currentDoc().width"
-      [attr.height]="currentDoc().height"
-      [attr.viewBox]="'0 0 ' + currentDoc().width + ' ' + currentDoc().height"
-      [style]="svgStyle"
-      (pointermove)="onSvgPointerMove($event)"
-      (pointerup)="onSvgPointerUp($event)"
-      (pointercancel)="onSvgPointerUp($event)"
+      mol-canvas-surface
+      [viewport]="viewport"
+      [onViewportChange]="setViewport"
+      [width]="surfaceWidth()"
+      [height]="surfaceHeight()"
+      [ariaLabel]="resolvedAriaLabel()"
+      [onBackgroundPointerDown]="onBackgroundPointerDown"
     >
-      @if (gridVisible()) {
-        <defs>
-          <pattern
-            [attr.id]="gridId"
-            [attr.width]="grid()"
-            [attr.height]="grid()"
-            patternUnits="userSpaceOnUse"
-          >
-            <path
-              [attr.d]="'M ' + grid() + ' 0 L 0 0 0 ' + grid()"
-              fill="none"
-              stroke="currentColor"
-              stroke-opacity="0.08"
-              stroke-width="1"
-            ></path>
-          </pattern>
-        </defs>
-      }
-      @if (gridVisible()) {
-        <rect
-          x="0"
-          y="0"
-          [attr.width]="currentDoc().width"
-          [attr.height]="currentDoc().height"
-          [attr.fill]="'url(#' + gridId + ')'"
-          data-mol-id="canvas-engine-grid"
-        ></rect>
-      }
-      @for (layer of currentDoc().layers; track layer.id) {
-        <g (pointerdown)="onElementPointerDown($event, layer.id)">
-          <g
-            mol-vector-element-svg
-            [element]="layer"
-            [selected]="currentSelection().includes(layer.id)"
-          ></g>
-        </g>
-      }
-      @if (marquee; as box) {
-        <rect
-          data-mol-id="canvas-engine-marquee"
-          [attr.x]="box.x"
-          [attr.y]="box.y"
-          [attr.width]="box.width"
-          [attr.height]="box.height"
-          fill="currentColor"
-          fill-opacity="0.08"
-          stroke="currentColor"
-          stroke-opacity="0.4"
-          stroke-width="1"
-          stroke-dasharray="4 2"
-          pointer-events="none"
-        ></rect>
-      }
-    </svg>
-  </div>`,
+      <svg
+        data-mol-id="canvas-engine-svg"
+        [attr.width]="currentDoc().width"
+        [attr.height]="currentDoc().height"
+        [attr.viewBox]="'0 0 ' + currentDoc().width + ' ' + currentDoc().height"
+        [style]="svgStyle"
+        (pointermove)="onSvgPointerMove($event)"
+        (pointerup)="onSvgPointerUp($event)"
+        (pointercancel)="onSvgPointerUp($event)"
+      >
+        @if (gridVisible()) {
+          <defs>
+            <pattern
+              [attr.id]="gridId"
+              [attr.width]="grid()"
+              [attr.height]="grid()"
+              patternUnits="userSpaceOnUse"
+            >
+              <path
+                [attr.d]="'M ' + grid() + ' 0 L 0 0 0 ' + grid()"
+                fill="none"
+                stroke="currentColor"
+                stroke-opacity="0.08"
+                stroke-width="1"
+              ></path>
+            </pattern>
+          </defs>
+        }
+        @if (gridVisible()) {
+          <rect
+            x="0"
+            y="0"
+            [attr.width]="currentDoc().width"
+            [attr.height]="currentDoc().height"
+            [attr.fill]="'url(#' + gridId + ')'"
+            data-mol-id="canvas-engine-grid"
+          ></rect>
+        }
+        @for (layer of currentDoc().layers; track layer.id) {
+          <g (pointerdown)="onElementPointerDown($event, layer.id)">
+            <g
+              mol-vector-element-svg
+              [element]="layer"
+              [selected]="currentSelection().includes(layer.id)"
+            ></g>
+          </g>
+        }
+        @if (marquee; as box) {
+          <rect
+            data-mol-id="canvas-engine-marquee"
+            [attr.x]="box.x"
+            [attr.y]="box.y"
+            [attr.width]="box.width"
+            [attr.height]="box.height"
+            fill="currentColor"
+            fill-opacity="0.08"
+            stroke="currentColor"
+            stroke-opacity="0.4"
+            stroke-width="1"
+            stroke-dasharray="4 2"
+            pointer-events="none"
+          ></rect>
+        }
+      </svg>
+    </div>
+    <ng-content></ng-content>`,
 })
 export class CanvasEngine implements OnInit, OnChanges {
   /** Document to render. Treated as controlled when `onChange` is set. */

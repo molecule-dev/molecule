@@ -36,7 +36,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 
@@ -362,5 +362,15 @@ describe('<ClassSchedule>', () => {
     await i18n.setLocale('de')
     flushSync()
     expect(monday?.textContent).toBe('ma')
+  })
+
+  it('renders custom children and merges className', () => {
+    const legend: Snippet = createRawSnippet(() => ({
+      render: () => '<div data-child="legend">Legend</div>',
+    }))
+    const container = render({ events, className: 'custom-schedule', children: legend })
+    const root = container.querySelector('[data-mol-id="class-schedule"]')
+    expect(root?.getAttribute('class')).toContain('custom-schedule')
+    expect(container.querySelector('[data-child="legend"]')?.textContent).toBe('Legend')
   })
 })

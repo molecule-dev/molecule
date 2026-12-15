@@ -107,6 +107,105 @@ export const chartWrapperFeature: FeatureCases = {
           props: { title: 'Revenue' },
           children: ['nothing to plot yet'],
         },
+        {
+          name: 'composes with children and compound sub-components without title',
+          props: { className: 'parity-token', dataMolId: 'chart-composed' },
+          children: [
+            {
+              component: 'ChartCardHeader',
+              children: [
+                {
+                  tag: 'div',
+                  children: [
+                    { component: 'ChartCardTitle', children: ['Revenue'] },
+                    { component: 'ChartCardDescription', children: ['Last 12 months'] },
+                  ],
+                },
+                {
+                  component: 'ChartCardActions',
+                  children: actions,
+                },
+              ],
+            },
+            { component: 'ChartCardSummary', children: summary },
+            { component: 'ChartCardBody', props: { minChartHeight: 320 }, children: chart },
+            { component: 'ChartCardFooter', children: footer },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'ChartCardHeader',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-header', dataMolId: 'cc-header' },
+          children: [{ tag: 'span', children: ['Header'] }],
+        },
+      ],
+    },
+    {
+      component: 'ChartCardTitle',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-title', dataMolId: 'cc-title' },
+          children: ['Revenue'],
+        },
+      ],
+    },
+    {
+      component: 'ChartCardDescription',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-desc', dataMolId: 'cc-desc' },
+          children: ['Last 12 months'],
+        },
+      ],
+    },
+    {
+      component: 'ChartCardActions',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-actions', dataMolId: 'cc-actions' },
+          children: actions,
+        },
+      ],
+    },
+    {
+      component: 'ChartCardSummary',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-summary', dataMolId: 'cc-summary' },
+          children: summary,
+        },
+      ],
+    },
+    {
+      component: 'ChartCardBody',
+      cases: [
+        {
+          name: 'renders children with default minChartHeight',
+          children: chart,
+        },
+        {
+          name: 'renders children with custom minChartHeight, className and dataMolId',
+          props: { minChartHeight: 320, className: 'parity-body', dataMolId: 'cc-body' },
+          children: chart,
+        },
+      ],
+    },
+    {
+      component: 'ChartCardFooter',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-footer', dataMolId: 'cc-footer' },
+          children: footer,
+        },
       ],
     },
     {
@@ -174,6 +273,11 @@ export const chartWrapperFeature: FeatureCases = {
             },
             { type: 'props', props: { items } },
           ],
+        },
+        {
+          name: 'renders children inside the legend',
+          props: { items },
+          children: [{ tag: 'span', attrs: { 'data-extra': '' }, children: ['Custom'] }],
         },
       ],
     },

@@ -26,6 +26,7 @@
     showCopy = true,
     filename,
     className,
+    children,
   }: CodeBlockProps = $props()
 
   const cm = $derived(getClassMap())
@@ -89,4 +90,5 @@
           )}</span
         >{:else}{code}{/if}</code
     ></pre>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

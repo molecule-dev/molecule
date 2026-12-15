@@ -146,4 +146,15 @@ describe('Countdown', () => {
     const markup = render(Countdown, { target: 30_000, className: 'cd-cls' })
     expect(markup).toContain('cd-cls')
   })
+
+  it('renders children and merges className', () => {
+    const markup = render(Countdown, {
+      target: 30_000,
+      className: 'custom-countdown',
+      children: raw('<span data-extra=""> remaining</span>'),
+    })
+    expect(markup).toContain('custom-countdown')
+    expect(markup).toContain('30s')
+    expect(markup).toContain(' remaining')
+  })
 })

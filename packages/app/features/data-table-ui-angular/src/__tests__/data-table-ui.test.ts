@@ -49,11 +49,13 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { DataTableCard } = await import('../data-table-card.component.js')
+const { DataTableCard, DataTableCardBody, DataTableCardHeader, DataTableCardTitle } =
+  await import('../data-table-card.component.js')
 const { RowWithActions } = await import('../row-with-actions.component.js')
 const { TableEmpty } = await import('../table-empty.component.js')
 const { TableFooter } = await import('../table-footer.component.js')
-const { TableToolbar } = await import('../table-toolbar.component.js')
+const { TableToolbar, TableToolbarGroup, TableToolbarRow } =
+  await import('../table-toolbar.component.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -76,16 +78,17 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
+  const imports = Array.isArray(component) ? component : [component]
   const Host = Component({
     selector: 'mol-spec-host',
     // Angular derives a component id from the definition, so two hosts with the
     // same template collide (NG0912); a unique host attribute separates them.
     host: { 'data-spec-host': String(++hostCount) },
     standalone: true,
-    imports: [component],
+    imports,
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -136,7 +139,7 @@ const mounted: Mounted[] = []
 /** Mounts the component under test and keeps it for teardown. */
 const render = async (
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> => {
   const m = await mount(template, component, props)
@@ -274,6 +277,51 @@ describe('DataTableCard', () => {
     })
     expect(m.host.innerHTML).toContain('data-mol-id="tbl-x"')
     expect(m.host.innerHTML).toContain('card-cls')
+  })
+
+  it('composes freely with children and compound sub-components without legacy columns prop', async () => {
+    const m = await render(
+      `<section mol-data-table-card [className]="'composed-card'">
+        <div mol-data-table-card-header>
+          <h3 mol-data-table-card-title>Custom Table</h3>
+        </div>
+        <div mol-data-table-card-body><div data-custom="">Body</div></div>
+      </section>`,
+      [
+        DataTableCard as Type<unknown>,
+        DataTableCardHeader as Type<unknown>,
+        DataTableCardTitle as Type<unknown>,
+        DataTableCardBody as Type<unknown>,
+      ],
+    )
+    expect(m.host.innerHTML).toContain('composed-card')
+    expect(m.host.innerHTML).toContain('<h3')
+    expect(m.host.innerHTML).toContain('Custom Table')
+    expect(m.host.innerHTML).toContain('data-custom=""')
+    expect(m.host.innerHTML).not.toContain('<table')
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', async () => {
+    const m = await render(
+      `<section mol-data-table-card>
+        <div mol-data-table-card-header [className]="'hdr-cls'" [dataMolId]="'dtc-hdr'">
+          <h3 mol-data-table-card-title [className]="'ttl-cls'" [dataMolId]="'dtc-ttl'">T</h3>
+        </div>
+        <div mol-data-table-card-body [className]="'body-cls'" [dataMolId]="'dtc-body'">B</div>
+      </section>`,
+      [
+        DataTableCard as Type<unknown>,
+        DataTableCardHeader as Type<unknown>,
+        DataTableCardTitle as Type<unknown>,
+        DataTableCardBody as Type<unknown>,
+      ],
+    )
+    expect(m.host.innerHTML).toContain('hdr-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="dtc-hdr"')
+    expect(m.host.innerHTML).toContain('ttl-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="dtc-ttl"')
+    expect(m.host.innerHTML).toContain('body-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="dtc-body"')
   })
 })
 
@@ -431,6 +479,17 @@ describe('TableFooter', () => {
     )
     expect(m.host.innerHTML).toContain('foot-cls')
   })
+
+  it('composes freely with children without legacy left/right slots', async () => {
+    const m = await render(
+      `<div mol-table-footer [className]="'composed-foot'"><span data-summary="">10 rows</span></div>`,
+      TableFooter as Type<unknown>,
+    )
+    expect(m.host.innerHTML).toContain('composed-foot')
+    expect(m.host.innerHTML).toContain('data-summary=""')
+    expect(m.host.innerHTML).toContain('10 rows')
+    expect(m.host.querySelectorAll('div[mol-table-footer] > div')).toHaveLength(0)
+  })
 })
 
 describe('TableToolbar', () => {
@@ -451,5 +510,28 @@ describe('TableToolbar', () => {
       { className: 'tb-cls' },
     )
     expect(m.host.innerHTML).toContain('tb-cls')
+  })
+
+  it('composes freely with children and compound sub-components without legacy left/right slots', async () => {
+    const m = await render(
+      `<div mol-table-toolbar [className]="'composed-tb'">
+        <div mol-table-toolbar-row [className]="'row-cls'" [dataMolId]="'tb-row'">
+          <div mol-table-toolbar-group [className]="'grp-cls'" [dataMolId]="'tb-grp'">
+            <span data-search="">Search</span>
+          </div>
+        </div>
+      </div>`,
+      [
+        TableToolbar as Type<unknown>,
+        TableToolbarRow as Type<unknown>,
+        TableToolbarGroup as Type<unknown>,
+      ],
+    )
+    expect(m.host.innerHTML).toContain('composed-tb')
+    expect(m.host.innerHTML).toContain('row-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="tb-row"')
+    expect(m.host.innerHTML).toContain('grp-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="tb-grp"')
+    expect(m.host.innerHTML).toContain('data-search=""')
   })
 })

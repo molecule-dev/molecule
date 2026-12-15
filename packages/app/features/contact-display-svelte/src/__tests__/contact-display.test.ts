@@ -192,4 +192,14 @@ describe('ContactDisplay', () => {
     expect(target.querySelector('button')).toBeNull()
     expect(target.querySelector('[data-mol-id="contact-display-open"]')).toBeNull()
   })
+
+  it('renders children and merges className', () => {
+    const markup = html({
+      contact,
+      className: 'custom-contact',
+      children: raw('<span data-extra="">VIP Contact</span>'),
+    })
+    expect(markup).toContain('custom-contact')
+    expect(markup).toContain('VIP Contact')
+  })
 })

@@ -60,7 +60,7 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
   }
 })
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import type { ContactDisplayProps } from '../types.js'
 
@@ -76,17 +76,21 @@ afterEach(() => {
 })
 
 /** Mounts a {@link ContactDisplay} and returns the host element. */
-const mount = (props: ContactDisplayProps): HTMLElement => {
+const mount = (
+  props: ContactDisplayProps,
+  slots?: Record<string, () => VNodeChild[]>,
+): HTMLElement => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(ContactDisplay, props) }))
+  const app = createApp(defineComponent({ render: () => h(ContactDisplay, props, slots) }))
   app.mount(host)
   apps.push({ unmount: () => app.unmount(), host })
   return host
 }
 
 /** Mounts a {@link ContactDisplay} and returns the markup it produced. */
-const html = (props: ContactDisplayProps): string => mount(props).innerHTML
+const html = (props: ContactDisplayProps, slots?: Record<string, () => VNodeChild[]>): string =>
+  mount(props, slots).innerHTML
 
 /** The row's transparent open button. */
 const openButton = (host: HTMLElement): HTMLButtonElement =>
@@ -202,5 +206,14 @@ describe('ContactDisplay', () => {
     const host = mount({ contact })
     expect(host.querySelector('button')).toBeNull()
     expect(host.querySelector('[data-mol-id="contact-display-open"]')).toBeNull()
+  })
+
+  it('renders children and merges className', () => {
+    const markup = html(
+      { contact, className: 'custom-contact' },
+      { default: () => [h('span', { 'data-extra': '' }, 'VIP Contact')] },
+    )
+    expect(markup).toContain('custom-contact')
+    expect(markup).toContain('VIP Contact')
   })
 })

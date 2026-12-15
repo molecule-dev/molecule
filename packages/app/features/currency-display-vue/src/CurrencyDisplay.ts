@@ -87,8 +87,9 @@ export const CurrencyDisplay = defineComponent({
       type: Function as PropType<(saved: number, pct: number) => string>,
     },
     className: String,
+    children: null,
   },
-  setup(props): () => VNode {
+  setup(props, { slots }): () => VNode {
     const cm = getClassMap()
     return (): VNode => {
       const fmt = props.compact ? formatCurrencyCompact : formatCurrency
@@ -123,6 +124,12 @@ export const CurrencyDisplay = defineComponent({
           )
         }
       }
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      children.push(...defaultChildren)
       return h(
         'span',
         { class: cm.cn(cm.flex({ align: 'baseline', gap: 'sm' }), props.className) },

@@ -15,7 +15,104 @@ import { getClassMap } from '@molecule/app-ui'
 import { Card } from '@molecule/app-ui-solid'
 
 import { HeroMetricTrendChip } from './HeroMetricTrendChip.jsx'
-import type { HeroMetricAccent, HeroMetricCardProps, HeroMetricSemanticAccent } from './types.js'
+import type {
+  HeroMetricAccent,
+  HeroMetricCardAsideProps,
+  HeroMetricCardBodyProps,
+  HeroMetricCardProps,
+  HeroMetricCardSubtitleProps,
+  HeroMetricCardTitleProps,
+  HeroMetricCardUnitProps,
+  HeroMetricCardValueProps,
+  HeroMetricSemanticAccent,
+} from './types.js'
+
+/** Primary metric column stack for composing a {@link HeroMetricCard}. */
+export const HeroMetricCardBody: Component<HeroMetricCardBodyProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div class={cm.cn(cm.stack(2), props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </div>
+  )
+}
+
+/** Uppercase muted title label for composing a {@link HeroMetricCard}. */
+export const HeroMetricCardTitle: Component<HeroMetricCardTitleProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span
+      class={cm.cn(
+        cm.textSize('xs'),
+        cm.fontWeight('bold'),
+        cm.uppercase,
+        cm.trackingWide,
+        cm.textMuted,
+        props.className,
+      )}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </span>
+  )
+}
+
+/** Large display metric value for composing a {@link HeroMetricCard}. */
+export const HeroMetricCardValue: Component<HeroMetricCardValueProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span
+      class={cm.cn(
+        cm.textSize('5xl'),
+        cm.fontWeight('extrabold'),
+        cm.heroMetricCardValue,
+        props.className,
+      )}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </span>
+  )
+}
+
+/** Muted unit suffix for composing a {@link HeroMetricCard}. */
+export const HeroMetricCardUnit: Component<HeroMetricCardUnitProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span
+      class={cm.cn(cm.textSize('lg'), cm.fontWeight('medium'), cm.textMuted, props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </span>
+  )
+}
+
+/** Supporting muted subtitle for composing a {@link HeroMetricCard}. */
+export const HeroMetricCardSubtitle: Component<HeroMetricCardSubtitleProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span
+      class={cm.cn(cm.textSize('sm'), cm.textMuted, props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </span>
+  )
+}
+
+/** Right-side visual region (ring, sparkline, or icon) for composing a {@link HeroMetricCard}. */
+export const HeroMetricCardAside: Component<HeroMetricCardAsideProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div
+      class={cm.cn(cm.flex({ align: 'center', justify: 'center' }), props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </div>
+  )
+}
 
 /**
  * Maps a semantic hero accent to a real ClassMap {@link ColorVariant}.
@@ -105,74 +202,105 @@ export const HeroMetricCard: Component<HeroMetricCardProps> = (props) => {
           class={cm.flex({ justify: 'between', align: 'center', gap: 'md' })}
           aria-busy={loading() || undefined}
         >
-          <div class={cm.stack(2)}>
-            <span
-              class={cm.cn(
-                cm.textSize('xs'),
-                cm.fontWeight('bold'),
-                cm.uppercase,
-                cm.trackingWide,
-                cm.textMuted,
-              )}
-            >
-              {props.title}
-            </span>
-            <Show
-              when={!loading()}
-              fallback={
-                <span
-                  class={cm.cn(cm.textSize('5xl'), cm.fontWeight('bold'))}
-                  role="status"
-                  aria-live="polite"
+          <ResolveNode node={props.children}>
+            {(resolvedChildren, hasChildren) => (
+              <>
+                <Show
+                  when={
+                    !hasChildren() ||
+                    props.title !== undefined ||
+                    props.value !== undefined ||
+                    props.unit !== undefined ||
+                    props.trend !== undefined ||
+                    props.subtitle !== undefined ||
+                    props.progressRing !== undefined ||
+                    props.icon !== undefined ||
+                    loading()
+                  }
                 >
-                  {loadingLabel()}
-                </span>
-              }
-            >
-              <div class={cm.flex({ align: 'baseline', gap: 'xs' })}>
-                <span
-                  class={cm.cn(
-                    cm.textSize('5xl'),
-                    cm.fontWeight('extrabold'),
-                    cm.heroMetricCardValue,
-                  )}
-                >
-                  {props.value}
-                </span>
-                <PresentWhileNode node={props.unit}>
-                  {(unit) => (
-                    <span class={cm.cn(cm.textSize('lg'), cm.fontWeight('medium'), cm.textMuted)}>
-                      {unit()}
+                  <div class={cm.stack(2)}>
+                    <span
+                      class={cm.cn(
+                        cm.textSize('xs'),
+                        cm.fontWeight('bold'),
+                        cm.uppercase,
+                        cm.trackingWide,
+                        cm.textMuted,
+                      )}
+                    >
+                      {props.title}
                     </span>
-                  )}
-                </PresentWhileNode>
-              </div>
-            </Show>
-            <Show when={!loading() && props.trend}>
-              {(trend) => <HeroMetricTrendChip trend={trend()} />}
-            </Show>
-            <Show when={!loading()}>
-              <PresentWhileNode node={props.subtitle}>
-                {(subtitle) => (
-                  <span class={cm.cn(cm.textSize('sm'), cm.textMuted)}>{subtitle()}</span>
-                )}
-              </PresentWhileNode>
-            </Show>
-          </div>
-          <ResolveNode node={props.progressRing}>
-            {(progressRing, hasProgressRing) => (
-              <Show
-                when={hasProgressRing()}
-                fallback={
-                  <PresentWhileNode node={props.icon}>
-                    {(icon) => (
-                      <div class={cm.flex({ align: 'center', justify: 'center' })}>{icon()}</div>
+                    <Show
+                      when={!loading()}
+                      fallback={
+                        <span
+                          class={cm.cn(cm.textSize('5xl'), cm.fontWeight('bold'))}
+                          role="status"
+                          aria-live="polite"
+                        >
+                          {loadingLabel()}
+                        </span>
+                      }
+                    >
+                      <div class={cm.flex({ align: 'baseline', gap: 'xs' })}>
+                        <span
+                          class={cm.cn(
+                            cm.textSize('5xl'),
+                            cm.fontWeight('extrabold'),
+                            cm.heroMetricCardValue,
+                          )}
+                        >
+                          {props.value}
+                        </span>
+                        <PresentWhileNode node={props.unit}>
+                          {(unit) => (
+                            <span
+                              class={cm.cn(
+                                cm.textSize('lg'),
+                                cm.fontWeight('medium'),
+                                cm.textMuted,
+                              )}
+                            >
+                              {unit()}
+                            </span>
+                          )}
+                        </PresentWhileNode>
+                      </div>
+                    </Show>
+                    <Show when={!loading() && props.trend}>
+                      {(trend) => <HeroMetricTrendChip trend={trend()} />}
+                    </Show>
+                    <Show when={!loading()}>
+                      <PresentWhileNode node={props.subtitle}>
+                        {(subtitle) => (
+                          <span class={cm.cn(cm.textSize('sm'), cm.textMuted)}>{subtitle()}</span>
+                        )}
+                      </PresentWhileNode>
+                    </Show>
+                  </div>
+                  <ResolveNode node={props.progressRing}>
+                    {(progressRing, hasProgressRing) => (
+                      <Show
+                        when={hasProgressRing()}
+                        fallback={
+                          <PresentWhileNode node={props.icon}>
+                            {(icon) => (
+                              <div class={cm.flex({ align: 'center', justify: 'center' })}>
+                                {icon()}
+                              </div>
+                            )}
+                          </PresentWhileNode>
+                        }
+                      >
+                        <div class={cm.flex({ align: 'center', justify: 'center' })}>
+                          {progressRing()}
+                        </div>
+                      </Show>
                     )}
-                  </PresentWhileNode>
-                }
-              >
-                <div class={cm.flex({ align: 'center', justify: 'center' })}>{progressRing()}</div>
-              </Show>
+                  </ResolveNode>
+                </Show>
+                {resolvedChildren()}
+              </>
             )}
           </ResolveNode>
         </div>

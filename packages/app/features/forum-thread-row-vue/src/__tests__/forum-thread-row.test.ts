@@ -36,7 +36,16 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
-import { ForumThreadRow } from '../ForumThreadRow.js'
+import {
+  ForumThreadRow,
+  ForumThreadRowBody,
+  ForumThreadRowExcerpt,
+  ForumThreadRowHeader,
+  ForumThreadRowMeta,
+  ForumThreadRowTags,
+  ForumThreadRowTitle,
+  ForumThreadRowVotes,
+} from '../ForumThreadRow.js'
 
 /** Apps still mounted, unmounted after each test. */
 const apps: Array<{ unmount: () => void; host: HTMLElement }> = []
@@ -175,5 +184,53 @@ describe('ForumThreadRow', () => {
     const host = mount({ title: 'T', onClick })
     host.querySelector('article')!.click()
     expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('renders custom children without legacy title prop', () => {
+    const markup = render(
+      { className: 'custom-row' },
+      { default: () => [h('span', { 'data-custom': '' }, 'Custom thread')] },
+    )
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('Custom thread')
+    expect(markup).not.toContain('<h3')
+  })
+
+  it('renders children alongside legacy thread content', () => {
+    const markup = render(
+      { title: 'Legacy title' },
+      { default: () => [h('span', { 'data-extra': '' }, 'Bookmark')] },
+    )
+    expect(markup).toContain('Legacy title')
+    expect(markup).toContain('Bookmark')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    const markup = render(
+      { className: 'root-cls' },
+      {
+        default: () => [
+          h(ForumThreadRowVotes, { className: 'votes-cls', dataMolId: 'ftr-votes' }, () => '12'),
+          h(ForumThreadRowBody, { className: 'body-cls', dataMolId: 'ftr-body' }, () => [
+            h(ForumThreadRowHeader, { className: 'hdr-cls', dataMolId: 'ftr-hdr' }, () => [
+              h(ForumThreadRowTitle, { className: 'ttl-cls', dataMolId: 'ftr-ttl' }, () => 'Q'),
+            ]),
+            h(ForumThreadRowExcerpt, { className: 'exc-cls', dataMolId: 'ftr-exc' }, () => 'Ex'),
+            h(ForumThreadRowMeta, { className: 'meta-cls', dataMolId: 'ftr-meta' }, () => 'Me'),
+            h(ForumThreadRowTags, { className: 'tags-cls', dataMolId: 'ftr-tags' }, () => 'Tg'),
+          ]),
+        ],
+      },
+    )
+    expect(markup).toContain('root-cls')
+    expect(markup).toContain('votes-cls')
+    expect(markup).toContain('data-mol-id="ftr-votes"')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('exc-cls')
+    expect(markup).toContain('meta-cls')
+    expect(markup).toContain('tags-cls')
+    expect(markup).toContain('data-mol-id="ftr-tags"')
   })
 })

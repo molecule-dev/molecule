@@ -36,6 +36,13 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 }))
 
 import ChartCard from '../ChartCard.svelte'
+import ChartCardActions from '../ChartCardActions.svelte'
+import ChartCardBody from '../ChartCardBody.svelte'
+import ChartCardDescription from '../ChartCardDescription.svelte'
+import ChartCardFooter from '../ChartCardFooter.svelte'
+import ChartCardHeader from '../ChartCardHeader.svelte'
+import ChartCardSummary from '../ChartCardSummary.svelte'
+import ChartCardTitle from '../ChartCardTitle.svelte'
 import ChartLegend from '../ChartLegend.svelte'
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
@@ -113,6 +120,66 @@ describe('ChartCard', () => {
     expect(markup).toContain('data-mol-id="chart-x"')
     expect(markup).toContain('cc-cls')
   })
+
+  it('composes freely with children and compound sub-components without requiring title', () => {
+    const titleHtml = mountMarkup(ChartCardTitle, { children: 'Revenue' })
+    const descHtml = mountMarkup(ChartCardDescription, { children: 'Last 12 months' })
+    const actionsHtml = mountMarkup(ChartCardActions, {
+      children: raw('<button type="button">30d</button>'),
+    })
+    const headerHtml = mountMarkup(ChartCardHeader, {
+      children: raw(`<div><div>${titleHtml}${descHtml}</div>${actionsHtml}</div>`),
+    })
+    const summaryHtml = mountMarkup(ChartCardSummary, { children: 'Total 12,345' })
+    const bodyHtml = mountMarkup(ChartCardBody, {
+      minChartHeight: 320,
+      children: raw('<div data-plot="">plot</div>'),
+    })
+    const footerHtml = mountMarkup(ChartCardFooter, { children: 'Source: ledger' })
+    const markup = mountMarkup(ChartCard, {
+      className: 'composed-card',
+      children: raw(`<div>${headerHtml}${summaryHtml}${bodyHtml}${footerHtml}</div>`),
+    })
+    expect(markup).toContain('composed-card')
+    expect(markup).toContain('<header')
+    expect(markup).toContain('Revenue')
+    expect(markup).toContain('Last 12 months')
+    expect(markup).toContain('30d')
+    expect(markup).toContain('Total 12,345')
+    expect(markup).toContain('data-plot=""')
+    expect(markup).toContain('Source: ledger')
+    expect(markup).toMatch(/min-height:\s*320px/)
+  })
+
+  it('forwards className and dataMolId on ChartCard compound sub-components', () => {
+    const markup = [
+      mountMarkup(ChartCardHeader, { className: 'h-cls', dataMolId: 'cc-h', children: 'H' }),
+      mountMarkup(ChartCardTitle, { className: 't-cls', dataMolId: 'cc-t', children: 'T' }),
+      mountMarkup(ChartCardDescription, { className: 'd-cls', dataMolId: 'cc-d', children: 'D' }),
+      mountMarkup(ChartCardActions, { className: 'a-cls', dataMolId: 'cc-a', children: 'A' }),
+      mountMarkup(ChartCardSummary, { className: 's-cls', dataMolId: 'cc-s', children: 'S' }),
+      mountMarkup(ChartCardBody, { className: 'b-cls', dataMolId: 'cc-b', children: 'B' }),
+      mountMarkup(ChartCardFooter, { className: 'f-cls', dataMolId: 'cc-f', children: 'F' }),
+    ].join('')
+    for (const token of [
+      'h-cls',
+      'data-mol-id="cc-h"',
+      't-cls',
+      'data-mol-id="cc-t"',
+      'd-cls',
+      'data-mol-id="cc-d"',
+      'a-cls',
+      'data-mol-id="cc-a"',
+      's-cls',
+      'data-mol-id="cc-s"',
+      'b-cls',
+      'data-mol-id="cc-b"',
+      'f-cls',
+      'data-mol-id="cc-f"',
+    ]) {
+      expect(markup).toContain(token)
+    }
+  })
 })
 
 describe('ChartLegend', () => {
@@ -160,5 +227,14 @@ describe('ChartLegend', () => {
   it('forwards className', () => {
     const markup = mountMarkup(ChartLegend, { items, className: 'leg-cls' })
     expect(markup).toContain('leg-cls')
+  })
+
+  it('renders children inside the legend', () => {
+    const markup = mountMarkup(ChartLegend, {
+      items,
+      children: raw('<span data-extra="">Custom item</span>'),
+    })
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Custom item')
   })
 })

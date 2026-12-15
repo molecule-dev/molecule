@@ -63,6 +63,8 @@ export interface ClassScheduleProps {
   onSlotClick?: (slot: ScheduleSlot) => void
   /** Extra classes for the root container. */
   className?: string
+  /** Optional custom children rendered inside the schedule container after the grid. */
+  children?: ReactNode
 }
 
 const MINUTES_PER_HOUR = 60
@@ -159,6 +161,7 @@ export function ClassSchedule({
   onEventClick,
   onSlotClick,
   className,
+  children,
 }: ClassScheduleProps): ReactElement {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -445,6 +448,7 @@ export function ClassSchedule({
           )
         })}
       </Box>
+      {children}
     </Box>
   )
 }

@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 /** Props for {@link CodeBlock}. */
 export interface CodeBlockProps {
   /** Source code to display. */
@@ -18,4 +20,6 @@ export interface CodeBlockProps {
   filename?: string
   /** Extra classes. */
   className?: string
+  /** Optional custom children rendered inside the code block container after the `<pre>` block. */
+  children?: VNodeChild
 }

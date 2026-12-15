@@ -265,6 +265,17 @@ const testerCases: FeatureComponentCases = {
         { type: 'props', props: { loading: false, error: null } },
       ],
     },
+    {
+      name: 'composes children directly without legacy props',
+      props: { className: 'parity-token' },
+      children: [{ tag: 'div', attrs: { 'data-custom': '' }, children: ['Custom tester'] }],
+    },
+    {
+      name: 'renders children alongside legacy layout',
+      props: { messages: [] },
+      callbacks: ['onSend'],
+      children: [{ tag: 'div', attrs: { 'data-extra': '' }, children: ['Footer note'] }],
+    },
   ],
 }
 
@@ -356,6 +367,12 @@ const inputCases: FeatureComponentCases = {
         { type: 'props', props: { loading: false } },
       ],
     },
+    {
+      name: 'className and children are rendered',
+      props: { value: '', className: 'parity-token' },
+      callbacks: ['onChange', 'onSend'],
+      children: [{ tag: 'span', attrs: { 'data-extra': '' }, children: ['Attach'] }],
+    },
   ],
 }
 
@@ -413,11 +430,52 @@ const messagesCases: FeatureComponentCases = {
       name: 'message content is rendered as text',
       props: { messages: [{ id: 'x', role: 'user', content: '<b>not bold</b> & more' }] },
     },
+    {
+      name: 'className and children are rendered in transcript',
+      props: { messages: twoMessages, className: 'parity-token' },
+      children: [{ tag: 'div', attrs: { 'data-extra': '' }, children: ['Custom bubble'] }],
+    },
+  ],
+}
+
+/** The composable bot-picker bar sub-component. */
+const botBarCases: FeatureComponentCases = {
+  component: 'ChatbotTesterBotBar',
+  cases: [
+    {
+      name: 'renders children with className and dataMolId',
+      props: { className: 'parity-token', dataMolId: 'bot-bar' },
+      children: [{ tag: 'span', children: ['Select bot'] }],
+    },
+  ],
+}
+
+/** The composable empty-state sub-component. */
+const emptyStateCases: FeatureComponentCases = {
+  component: 'ChatbotTesterEmptyState',
+  cases: [
+    {
+      name: 'renders children with className and dataMolId',
+      props: { className: 'parity-token', dataMolId: 'empty-state' },
+      children: [{ tag: 'p', children: ['No messages yet'] }],
+    },
+  ],
+}
+
+/** The composable error alert sub-component. */
+const errorCases: FeatureComponentCases = {
+  component: 'ChatbotTesterError',
+  cases: [
+    {
+      name: 'renders alert children with className and dataMolId',
+      props: { className: 'parity-token', dataMolId: 'error-banner' },
+      children: ['Connection failed'],
+    },
   ],
 }
 
 /** `@molecule/app-chatbot-tester-react`. */
 export const chatbotTesterFeature: FeatureCases = {
   package: '@molecule/app-chatbot-tester-react',
-  families: [testerCases, inputCases, messagesCases],
+  families: [testerCases, inputCases, messagesCases, botBarCases, emptyStateCases, errorCases],
 }

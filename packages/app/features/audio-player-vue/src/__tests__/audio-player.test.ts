@@ -65,7 +65,14 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
 
 import { createApp, defineComponent, h, nextTick, type VNodeChild } from 'vue'
 
-import { AudioPlayer } from '../AudioPlayer.js'
+import {
+  AudioPlayer,
+  AudioPlayerControls,
+  AudioPlayerHeader,
+  AudioPlayerSubtitle,
+  AudioPlayerTitle,
+  AudioPlayerVisualizer,
+} from '../AudioPlayer.js'
 import type { AudioPlayerProps } from '../types.js'
 
 afterEach(() => {
@@ -203,5 +210,49 @@ describe('AudioPlayer', () => {
     expect(host.textContent).not.toContain('Infinity')
     app.unmount()
     host.remove()
+  })
+
+  it('renders children without requiring src prop', () => {
+    const markup = render(
+      { className: 'ap-custom' },
+      { default: () => [h('span', { 'data-custom': '' }, 'Show notes')] },
+    )
+    expect(markup).toContain('ap-custom')
+    expect(markup).toContain('Show notes')
+    expect(markup).not.toContain('<audio')
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', () => {
+    const markup = render(
+      {},
+      {
+        default: () => [
+          h(AudioPlayerHeader, { className: 'hdr-cls', dataMolId: 'ap-hdr' }, () => [
+            h(AudioPlayerTitle, { className: 'title-cls', dataMolId: 'ap-title' }, () => [
+              'Episode 1',
+            ]),
+            h(AudioPlayerSubtitle, { className: 'sub-cls', dataMolId: 'ap-sub' }, () => [
+              'My Podcast',
+            ]),
+          ]),
+          h(AudioPlayerVisualizer, { className: 'viz-cls', dataMolId: 'ap-viz' }, () => [
+            h('canvas', { 'data-viz': '' }),
+          ]),
+          h(AudioPlayerControls, { className: 'ctrl-cls', dataMolId: 'ap-ctrl' }, () => [
+            '0:00 / 3:15',
+          ]),
+        ],
+      },
+    )
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="ap-hdr"')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('Episode 1')
+    expect(markup).toContain('sub-cls')
+    expect(markup).toContain('My Podcast')
+    expect(markup).toContain('viz-cls')
+    expect(markup).toContain('data-viz=""')
+    expect(markup).toContain('ctrl-cls')
+    expect(markup).toContain('0:00 / 3:15')
   })
 })

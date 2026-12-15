@@ -6,7 +6,51 @@ import { I18nContext, Link, ResolveNode, ThemeContext } from '@molecule/app-soli
 import { getClassMap } from '@molecule/app-ui'
 import { Flex, ThemeToggle } from '@molecule/app-ui-solid'
 
-import type { AppHeaderProps } from './types.js'
+import type {
+  AppHeaderActionsProps,
+  AppHeaderBrandProps,
+  AppHeaderNavProps,
+  AppHeaderProps,
+} from './types.js'
+
+/** Brand region for composing an {@link AppHeader}. */
+export const AppHeaderBrand: Component<AppHeaderBrandProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div
+      class={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </div>
+  )
+}
+
+/** Navigation landmark region for composing an {@link AppHeader}. */
+export const AppHeaderNav: Component<AppHeaderNavProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <nav
+      class={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </nav>
+  )
+}
+
+/** Right-side actions cluster for composing an {@link AppHeader}. */
+export const AppHeaderActions: Component<AppHeaderActionsProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div
+      class={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </div>
+  )
+}
 
 /**
  * Resilient default for the {@link AppHeader} `themeToggle` slot.
@@ -68,46 +112,66 @@ export const AppHeader: Component<AppHeaderProps> = (props) => {
         aria-label={props.navigation?.label}
       >
         <Flex align="center" justify="between" className={cm.h('full')}>
-          <Link to={brandTo()} class={props.brandClassName}>
-            <Flex align="center" gap="xs">
-              <img src={logoSrc()} width={logoSize()} height={logoSize()} alt="" />
-              <span class={cm.logoText}>{props.appName}</span>
-            </Flex>
-          </Link>
-          <Flex align="center" gap="sm">
-            {props.navigation && (
-              <ul class={props.navigation.listClassName}>
-                <For
-                  each={Object.entries(props.navigation.links).filter(
-                    (entry): entry is [string, NonNullable<(typeof entry)[1]>] =>
-                      entry[1] !== undefined,
-                  )}
-                >
-                  {([to, { className, ...link }]) => (
-                    <li class={props.navigation?.itemClassName}>
-                      <Link class={className} {...link} to={to} />
-                    </li>
-                  )}
-                </For>
-              </ul>
-            )}
-            {/* React's default parameter: an omitted slot falls back to the
-                resilient default toggle; an explicit `null` force-hides it. */}
-            {/* React's `slot(themeToggle) ?? default`, read once: an explicit `null` resolves to
-                `null`, so the fallback reads it from the same resolution. */}
-            <ResolveNode node={props.themeToggle}>
-              {(themeToggle, present) => (
-                <Show
-                  when={present()}
-                  fallback={themeToggle() === null ? null : <DefaultThemeToggle />}
-                >
-                  {themeToggle()}
-                </Show>
-              )}
-            </ResolveNode>
-            {props.extraActions}
-            {props.userMenu}
-          </Flex>
+          <ResolveNode node={props.children}>
+            {(resolvedChildren, hasChildren) => {
+              const showLegacy = (): boolean =>
+                !hasChildren() ||
+                props.appName !== undefined ||
+                props.navigation !== undefined ||
+                props.themeToggle !== undefined ||
+                props.extraActions !== undefined ||
+                props.userMenu !== undefined
+              return (
+                <>
+                  <Show when={showLegacy()}>
+                    <Link to={brandTo()} class={props.brandClassName}>
+                      <Flex align="center" gap="xs">
+                        <img src={logoSrc()} width={logoSize()} height={logoSize()} alt="" />
+                        <span class={cm.logoText}>{props.appName}</span>
+                      </Flex>
+                    </Link>
+                  </Show>
+                  {resolvedChildren()}
+                  <Show when={showLegacy()}>
+                    <Flex align="center" gap="sm">
+                      {props.navigation && (
+                        <ul class={props.navigation.listClassName}>
+                          <For
+                            each={Object.entries(props.navigation.links).filter(
+                              (entry): entry is [string, NonNullable<(typeof entry)[1]>] =>
+                                entry[1] !== undefined,
+                            )}
+                          >
+                            {([to, { className, ...link }]) => (
+                              <li class={props.navigation?.itemClassName}>
+                                <Link class={className} {...link} to={to} />
+                              </li>
+                            )}
+                          </For>
+                        </ul>
+                      )}
+                      {/* React's default parameter: an omitted slot falls back to the
+                          resilient default toggle; an explicit `null` force-hides it. */}
+                      {/* React's `slot(themeToggle) ?? default`, read once: an explicit `null` resolves to
+                          `null`, so the fallback reads it from the same resolution. */}
+                      <ResolveNode node={props.themeToggle}>
+                        {(themeToggle, present) => (
+                          <Show
+                            when={present()}
+                            fallback={themeToggle() === null ? null : <DefaultThemeToggle />}
+                          >
+                            {themeToggle()}
+                          </Show>
+                        )}
+                      </ResolveNode>
+                      {props.extraActions}
+                      {props.userMenu}
+                    </Flex>
+                  </Show>
+                </>
+              )
+            }}
+          </ResolveNode>
         </Flex>
       </Dynamic>
     </header>

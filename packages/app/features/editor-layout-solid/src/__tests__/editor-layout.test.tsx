@@ -35,7 +35,13 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { EditorLayout } = await import('../EditorLayout.jsx')
+const {
+  EditorLayout,
+  EditorLayoutBody,
+  EditorLayoutCanvas,
+  EditorLayoutSidePanel,
+  EditorLayoutTopBar,
+} = await import('../EditorLayout.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -109,5 +115,44 @@ describe('EditorLayout', () => {
     ))
     expect(container.innerHTML).toContain('data-mol-id="el-x"')
     expect(container.innerHTML).toContain('el-cls')
+  })
+
+  it('renders composable children directly inside the layout container', () => {
+    const container = mount(() => (
+      <EditorLayout className="composed-root">
+        <section data-composed="">Custom editor</section>
+      </EditorLayout>
+    ))
+    expect(container.innerHTML).toContain('composed-root')
+    expect(container.innerHTML).toContain('data-composed=""')
+    expect(container.innerHTML).toContain('Custom editor')
+    expect(container.innerHTML).not.toContain('<main')
+  })
+
+  it('renders compound sub-components with merged className and data-mol-id', () => {
+    const container = mount(() => (
+      <EditorLayout dataMolId="layout">
+        <EditorLayoutTopBar className="bar-cls" dataMolId="bar">
+          Top bar content
+        </EditorLayoutTopBar>
+        <EditorLayoutBody className="body-cls" dataMolId="body">
+          <EditorLayoutCanvas className="canvas-cls" dataMolId="canvas">
+            Canvas content
+          </EditorLayoutCanvas>
+          <EditorLayoutSidePanel className="panel-cls" dataMolId="panel">
+            Panel content
+          </EditorLayoutSidePanel>
+        </EditorLayoutBody>
+      </EditorLayout>
+    ))
+    expect(container.innerHTML).toContain('bar-cls')
+    expect(container.innerHTML).toContain('data-mol-id="bar"')
+    expect(container.innerHTML.replace(/\s+/g, '')).toContain('position:sticky')
+    expect(container.innerHTML).toContain('body-cls')
+    expect(container.innerHTML).toContain('data-mol-id="body"')
+    expect(container.innerHTML).toContain('canvas-cls')
+    expect(container.innerHTML).toContain('<main')
+    expect(container.innerHTML).toContain('panel-cls')
+    expect(container.innerHTML).toContain('<aside')
   })
 })

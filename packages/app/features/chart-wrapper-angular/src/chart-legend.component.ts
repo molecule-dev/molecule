@@ -31,11 +31,11 @@ import type { ChartLegendItem, ChartLegendProps } from './types.js'
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `<ng-template #row let-item><span [class]="contentClasses()"><span aria-hidden="true" [style]="swatchStyle(item)"></span><span [class]="labelClasses(item)" [style]="item.hidden ? 'opacity: 0.5' : null">@if (isNode(item.label)) {<ng-container [ngTemplateOutlet]="templateOf(item.label)"></ng-container>}@else {{{ textOf(item.label) }}}</span>@if (item.value !== undefined) {<span [class]="valueClasses()">@if (isNode(item.value)) {<ng-container [ngTemplateOutlet]="templateOf(item.value)"></ng-container>}@else {{{ textOf(item.value) }}}</span>}</span></ng-template>@for (item of items; track item.id) {@if (hasToggle()) {<button type="button" (click)="toggle(item.id)" [attr.aria-pressed]="!item.hidden"><ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{$implicit: item}"></ng-container></button>}@else {<span><ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{$implicit: item}"></ng-container></span>}}`,
+  template: `<ng-template #row let-item><span [class]="contentClasses()"><span aria-hidden="true" [style]="swatchStyle(item)"></span><span [class]="labelClasses(item)" [style]="item.hidden ? 'opacity: 0.5' : null">@if (isNode(item.label)) {<ng-container [ngTemplateOutlet]="templateOf(item.label)"></ng-container>}@else {{{ textOf(item.label) }}}</span>@if (item.value !== undefined) {<span [class]="valueClasses()">@if (isNode(item.value)) {<ng-container [ngTemplateOutlet]="templateOf(item.value)"></ng-container>}@else {{{ textOf(item.value) }}}</span>}</span></ng-template>@for (item of items ?? []; track item.id) {@if (hasToggle()) {<button type="button" (click)="toggle(item.id)" [attr.aria-pressed]="!item.hidden"><ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{$implicit: item}"></ng-container></button>}@else {<span><ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{$implicit: item}"></ng-container></span>}}<ng-content></ng-content>`,
 })
 export class ChartLegend {
   /** The legend's series. */
-  items: ChartLegendProps['items'] = []
+  items?: ChartLegendProps['items']
   /** Called when an item is toggled; when absent, items are plain spans. */
   onToggle?: (id: string) => void
   /** Layout direction. Defaults to `'horizontal'`. */

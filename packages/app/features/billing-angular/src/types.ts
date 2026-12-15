@@ -129,6 +129,20 @@ export interface BillingStatusBadgeProps {
    * on a paid tier. Defaults to `true`.
    */
   showCancel?: boolean
+
+  /** Optional extra content projected inside the status wrapper. */
+  children?: unknown
+}
+
+/**
+ * Props for `[mol-pricing-limits-list]` — the same props
+ * `@molecule/app-billing-react`'s `<LimitsList>` accepts.
+ */
+export interface LimitsListProps {
+  /** Checklist items projected as default content. */
+  children?: unknown
+  /** Optional extra className applied to the `<ul>` container. */
+  className?: string
 }
 
 /**
@@ -146,6 +160,8 @@ export interface LimitsItemProps {
    * `true`.
    */
   included?: boolean
+  /** Optional extra className applied to the `<li>` element. */
+  className?: string
 }
 
 /**
@@ -210,4 +226,7 @@ export interface PricingPageProps<TLimits = unknown> {
    * names, and hero price. Pass `null` to inherit from the theme.
    */
   headlineFontFamily?: string | null
+
+  /** Optional extra content projected inside the pricing page section. */
+  children?: unknown
 }

@@ -7,6 +7,78 @@
 
 import type { TemplateRef } from '@angular/core'
 
+/** Props accepted by {@link ChartCardHeader}. */
+export interface ChartCardHeaderProps {
+  /** Header content projected as default content. */
+  children?: unknown
+  /** Extra classes appended to the header container. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ChartCardTitle}. */
+export interface ChartCardTitleProps {
+  /** Heading content projected as default content. */
+  children?: unknown
+  /** Extra classes appended to the title heading. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ChartCardDescription}. */
+export interface ChartCardDescriptionProps {
+  /** Supporting description content projected as default content. */
+  children?: unknown
+  /** Extra classes appended to the description paragraph. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ChartCardActions}. */
+export interface ChartCardActionsProps {
+  /** Action controls projected as default content. */
+  children?: unknown
+  /** Extra classes appended to the actions row. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ChartCardSummary}. */
+export interface ChartCardSummaryProps {
+  /** KPI summary items projected as default content. */
+  children?: unknown
+  /** Extra classes appended to the summary row. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ChartCardBody}. */
+export interface ChartCardBodyProps {
+  /** Chart content projected as default content. */
+  children?: unknown
+  /** Minimum chart height so responsive charts do not collapse. Defaults to `240`. */
+  minChartHeight?: number
+  /** Extra classes appended to the chart body container. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ChartCardFooter}. */
+export interface ChartCardFooterProps {
+  /** Footer content projected as default content. */
+  children?: unknown
+  /** Extra classes appended to the footer container. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
 /**
  * Props accepted by {@link ChartCard} — the same props
  * `@molecule/app-chart-wrapper-react` accepts. Node props (`title`,
@@ -52,11 +124,13 @@ export interface ChartLegendItem {
 /** Props accepted by {@link ChartLegend}. */
 export interface ChartLegendProps {
   /** The legend's series. */
-  items: ChartLegendItem[]
+  items?: ChartLegendItem[]
   /** Called when an item is toggled. */
   onToggle?: (id: string) => void
   /** Layout direction. Defaults to `'horizontal'`. */
   layout?: 'horizontal' | 'vertical'
   /** Extra classes. */
   className?: string
+  /** Optional additional or custom legend items projected as default content. */
+  children?: unknown
 }

@@ -33,6 +33,7 @@ export function ColorPicker({
   onChange,
   dataMolId,
   className,
+  children,
 }: ColorPickerProps): React.JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -216,6 +217,7 @@ export function ColorPicker({
           </Box>
         ))}
       </Box>
+      {children}
     </Box>
   )
 }

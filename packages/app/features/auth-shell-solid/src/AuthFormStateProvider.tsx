@@ -11,6 +11,8 @@
 
 import { createContext, type JSX, useContext } from 'solid-js'
 
+import { getClassMap } from '@molecule/app-ui'
+
 import type { AuthFormState, AuthFormStateProviderProps } from './types.js'
 import { useAuthFormState } from './useAuthFormState.js'
 
@@ -21,7 +23,7 @@ const AuthFormStateContext = createContext<AuthFormState>()
  * Provides a single {@link useAuthFormState} instance to all descendants via
  * Solid's context, so sibling/child auth forms share the same email.
  *
- * @param props - Children plus optional storage provider, key, and seed fields.
+ * @param props - Children plus optional className, storage provider, key, and seed fields.
  * @returns The provider component.
  */
 export function AuthFormStateProvider(props: AuthFormStateProviderProps): JSX.Element {
@@ -31,7 +33,13 @@ export function AuthFormStateProvider(props: AuthFormStateProviderProps): JSX.El
     initialFields: props.initialFields,
   })
   return (
-    <AuthFormStateContext.Provider value={state}>{props.children}</AuthFormStateContext.Provider>
+    <AuthFormStateContext.Provider value={state}>
+      {props.className ? (
+        <div class={getClassMap().cn(props.className)}>{props.children}</div>
+      ) : (
+        props.children
+      )}
+    </AuthFormStateContext.Provider>
   )
 }
 

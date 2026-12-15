@@ -89,6 +89,11 @@ export const avatarStackFeature: FeatureCases = {
           props: { people: twoPeople, className: 'parity-token' },
           interactions: [{ type: 'props', props: { className: undefined } }],
         },
+        {
+          name: 'children rendered inside the stack',
+          props: { people: twoPeople },
+          children: [{ tag: 'button', attrs: { type: 'button', 'data-add': '' }, children: ['+'] }],
+        },
       ],
     },
     {
@@ -255,6 +260,54 @@ export const avatarStackFeature: FeatureCases = {
           name: 'className removed',
           props: { name: 'Alice Kim', className: 'parity-token' },
           interactions: [{ type: 'props', props: { className: undefined } }],
+        },
+        {
+          name: 'children rendered alongside preset props',
+          props: { name: 'Alice Kim' },
+          children: [{ tag: 'span', attrs: { 'data-badge': '' }, children: ['Verified'] }],
+        },
+        {
+          name: 'composes with children and compound sub-components without name',
+          props: { className: 'parity-token' },
+          children: [
+            {
+              component: 'UserChipBody',
+              children: [
+                { component: 'UserChipName', children: ['Grace Hopper'] },
+                { component: 'UserChipSubtitle', children: ['Admiral'] },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'UserChipBody',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-body', dataMolId: 'chip-body' },
+          children: [{ tag: 'span', children: ['Body'] }],
+        },
+      ],
+    },
+    {
+      component: 'UserChipName',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-name', dataMolId: 'chip-name' },
+          children: ['Ada Lovelace'],
+        },
+      ],
+    },
+    {
+      component: 'UserChipSubtitle',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-sub', dataMolId: 'chip-sub' },
+          children: ['Maintainer'],
         },
       ],
     },

@@ -14,8 +14,20 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { getClassMap } from '@molecule/app-ui'
 
-import CtaCard from '../CtaCard.svelte'
-import EmptyState from '../EmptyState.svelte'
+import {
+  CtaCard,
+  CtaCardActions,
+  CtaCardBody,
+  CtaCardDescription,
+  CtaCardEyebrow,
+  CtaCardMedia,
+  CtaCardTitle,
+  EmptyState,
+  EmptyStateActions,
+  EmptyStateDescription,
+  EmptyStateIcon,
+  EmptyStateTitle,
+} from '../components.js'
 import type { EmptyStateComponentProps } from '../props.js'
 import type { CtaCardProps } from '../types.js'
 
@@ -151,6 +163,63 @@ describe('EmptyState', () => {
     expect(markup).toContain('Section empty')
     expect(markup).not.toContain('<h3')
   })
+
+  it('renders composable children directly inside the empty state', () => {
+    const markup = renderEmptyState({
+      className: 'composed-empty',
+      children: raw('<div data-custom>Custom empty body</div>'),
+    })
+    expect(markup).toContain('composed-empty')
+    expect(markup).toContain('data-custom')
+    expect(markup).toContain('Custom empty body')
+    expect(markup).not.toContain('<h3')
+  })
+
+  it('renders EmptyState compound sub-components with merged className and data-mol-id', () => {
+    const ico = takeMarkup(
+      mount(EmptyStateIcon, {
+        target: document.body,
+        props: { size: 'md', className: 'ico-cls', dataMolId: 'es-ico', children: 'I' },
+      }),
+    )
+    const ttl = takeMarkup(
+      mount(EmptyStateTitle, {
+        target: document.body,
+        props: {
+          size: 'md',
+          headingLevel: 2,
+          className: 'ttl-cls',
+          dataMolId: 'es-ttl',
+          children: 'Empty title',
+        },
+      }),
+    )
+    const dsc = takeMarkup(
+      mount(EmptyStateDescription, {
+        target: document.body,
+        props: { className: 'dsc-cls', dataMolId: 'es-dsc', children: 'Empty description' },
+      }),
+    )
+    const act = takeMarkup(
+      mount(EmptyStateActions, {
+        target: document.body,
+        props: {
+          className: 'act-cls',
+          dataMolId: 'es-act',
+          children: raw('<button type="button">Create</button>'),
+        },
+      }),
+    )
+    expect(ico).toContain('ico-cls')
+    expect(ico).toContain('data-mol-id="es-ico"')
+    expect(ttl).toContain('<h2')
+    expect(ttl).toContain('ttl-cls')
+    expect(ttl).toContain('Empty title')
+    expect(dsc).toContain('dsc-cls')
+    expect(dsc).toContain('Empty description')
+    expect(act).toContain('act-cls')
+    expect(act).toContain('Create')
+  })
 })
 
 describe('CtaCard', () => {
@@ -186,5 +255,68 @@ describe('CtaCard', () => {
     const markup = renderCtaCard({ title: 'T', dataMolId: 'cta-x', className: 'cta-cls' })
     expect(markup).toContain('data-mol-id="cta-x"')
     expect(markup).toContain('cta-cls')
+  })
+
+  it('renders composable children directly inside the CTA card', () => {
+    const markup = renderCtaCard({
+      className: 'composed-cta',
+      children: raw('<div data-custom>Custom CTA content</div>'),
+    })
+    expect(markup).toContain('composed-cta')
+    expect(markup).toContain('data-custom')
+    expect(markup).toContain('Custom CTA content')
+    expect(markup).not.toContain('<h3')
+  })
+
+  it('renders CtaCard compound sub-components with merged className and data-mol-id', () => {
+    const med = takeMarkup(
+      mount(CtaCardMedia, {
+        target: document.body,
+        props: { className: 'med-cls', dataMolId: 'cta-med', children: 'M' },
+      }),
+    )
+    const bdy = takeMarkup(
+      mount(CtaCardBody, {
+        target: document.body,
+        props: { className: 'bdy-cls', dataMolId: 'cta-bdy', children: 'B' },
+      }),
+    )
+    const eye = takeMarkup(
+      mount(CtaCardEyebrow, {
+        target: document.body,
+        props: { className: 'eye-cls', dataMolId: 'cta-eye', children: 'NEW' },
+      }),
+    )
+    const ttl = takeMarkup(
+      mount(CtaCardTitle, {
+        target: document.body,
+        props: { className: 'ttl-cls', dataMolId: 'cta-ttl', children: 'Upgrade' },
+      }),
+    )
+    const dsc = takeMarkup(
+      mount(CtaCardDescription, {
+        target: document.body,
+        props: { className: 'dsc-cls', dataMolId: 'cta-dsc', children: 'More features' },
+      }),
+    )
+    const act = takeMarkup(
+      mount(CtaCardActions, {
+        target: document.body,
+        props: {
+          className: 'act-cls',
+          dataMolId: 'cta-act',
+          children: raw('<button type="button">Start</button>'),
+        },
+      }),
+    )
+    expect(med).toContain('med-cls')
+    expect(bdy).toContain('bdy-cls')
+    expect(eye).toContain('eye-cls')
+    expect(ttl).toContain('ttl-cls')
+    expect(ttl).toContain('data-mol-id="cta-ttl"')
+    expect(ttl).toContain('Upgrade')
+    expect(dsc).toContain('dsc-cls')
+    expect(act).toContain('act-cls')
+    expect(act).toContain('Start')
   })
 })

@@ -135,6 +135,93 @@ export const forumThreadRowFeature: FeatureCases = {
           props: { title: 'T' },
           interactions: [{ type: 'props', props: { excerpt: 'Added excerpt', author: 'dave' } }],
         },
+        {
+          name: 'custom children without legacy title',
+          props: { className: 'parity-token' },
+          children: [{ tag: 'span', children: ['Custom thread row'] }],
+        },
+        {
+          name: 'children alongside legacy title',
+          props: { title: 'T' },
+          children: [{ tag: 'span', attrs: { 'data-bookmark': '' }, children: ['Save'] }],
+        },
+      ],
+    },
+    {
+      component: 'ForumThreadRowVotes',
+      cases: [
+        { name: 'renders children', children: ['42'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'ftr-votes' },
+          children: ['42'],
+        },
+      ],
+    },
+    {
+      component: 'ForumThreadRowBody',
+      cases: [
+        { name: 'renders children', children: ['Body'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'ftr-body' },
+          children: ['Body'],
+        },
+      ],
+    },
+    {
+      component: 'ForumThreadRowHeader',
+      cases: [
+        { name: 'renders children', children: ['Header'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'ftr-header' },
+          children: ['Header'],
+        },
+      ],
+    },
+    {
+      component: 'ForumThreadRowTitle',
+      cases: [
+        { name: 'renders children', children: ['Thread title'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'ftr-title' },
+          children: ['Thread title'],
+        },
+      ],
+    },
+    {
+      component: 'ForumThreadRowExcerpt',
+      cases: [
+        { name: 'renders children', children: ['Summary'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'ftr-excerpt' },
+          children: ['Summary'],
+        },
+      ],
+    },
+    {
+      component: 'ForumThreadRowMeta',
+      cases: [
+        { name: 'renders children', children: ['alice · 2h ago'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'ftr-meta' },
+          children: ['alice · 2h ago'],
+        },
+      ],
+    },
+    {
+      component: 'ForumThreadRowTags',
+      cases: [
+        { name: 'renders children', children: tags },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'ftr-tags' },
+          children: tags,
+        },
       ],
     },
   ],

@@ -89,7 +89,13 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
 const { createApp, defineComponent, h } = await import('vue')
 
 const { ConfirmDialog } = await import('../ConfirmDialog.js')
-const { DangerZoneSection } = await import('../DangerZoneSection.js')
+const {
+  DangerZoneSection,
+  DangerZoneSectionActions,
+  DangerZoneSectionDescription,
+  DangerZoneSectionHeader,
+  DangerZoneSectionTitle,
+} = await import('../DangerZoneSection.js')
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -158,5 +164,62 @@ describe('DangerZoneSection', () => {
     const markup = render({ ...base, dataMolId: 'danger-x', className: 'dz-cls' })
     expect(markup).toContain('data-mol-id="danger-x"')
     expect(markup).toContain('dz-cls')
+  })
+
+  it('composes freely with children and compound sub-components without legacy props', () => {
+    const markup = render({ className: 'composed-card' }, [
+      h(DangerZoneSectionHeader, null, {
+        default: () => [
+          h(DangerZoneSectionTitle, null, { default: () => 'Purge project' }),
+          h(DangerZoneSectionDescription, null, { default: () => 'Removes all stored records.' }),
+        ],
+      }),
+      h(DangerZoneSectionActions, null, {
+        default: () => [h('button', { type: 'button', 'data-custom-action': '' }, 'Purge')],
+      }),
+    ])
+    expect(markup).toContain('composed-card')
+    expect(markup).toContain('<header')
+    expect(markup).toContain('<h3')
+    expect(markup).toContain('Purge project')
+    expect(markup).toContain('Removes all stored records.')
+    expect(markup).toContain('data-custom-action=""')
+    expect(markup).not.toContain('data-button=""')
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', () => {
+    const markup = render({}, [
+      h(
+        DangerZoneSectionHeader,
+        { className: 'hdr-cls', dataMolId: 'dz-hdr' },
+        {
+          default: () => [
+            h(
+              DangerZoneSectionTitle,
+              { className: 'ttl-cls', dataMolId: 'dz-ttl' },
+              { default: () => 'T' },
+            ),
+            h(
+              DangerZoneSectionDescription,
+              { className: 'dsc-cls', dataMolId: 'dz-dsc' },
+              { default: () => 'D' },
+            ),
+          ],
+        },
+      ),
+      h(
+        DangerZoneSectionActions,
+        { className: 'act-cls', dataMolId: 'dz-act' },
+        { default: () => 'A' },
+      ),
+    ])
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="dz-hdr"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="dz-ttl"')
+    expect(markup).toContain('dsc-cls')
+    expect(markup).toContain('data-mol-id="dz-dsc"')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="dz-act"')
   })
 })

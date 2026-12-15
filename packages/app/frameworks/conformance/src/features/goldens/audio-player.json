@@ -1,6 +1,11 @@
 {
  "exports": [
-  "AudioPlayer"
+  "AudioPlayer",
+  "AudioPlayerControls",
+  "AudioPlayerHeader",
+  "AudioPlayerSubtitle",
+  "AudioPlayerTitle",
+  "AudioPlayerVisualizer"
  ],
  "values": {},
  "cases": {
@@ -311,10 +316,33 @@
     ],
     "calls": []
    },
+   "composed with compound sub-components as children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2 cd75bbd18\">\n<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" data-mol-id=\"ap-header\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n<div class=\"cbf033fe8\" data-mol-id=\"ap-visualizer\">\n<canvas data-viz>\n</canvas>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"ap-controls\">\n<span>\n0:00 / 3:15\n</span>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children alongside src player controls": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2\">\n<audio preload=\"metadata\" src=\"episode.mp3\" style=\"display: none\">\n<track kind=\"captions\" label=\"Captions\">\n</track>\n</audio>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-label=\"Play\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"audio-player-toggle\" type=\"button\">\n<span aria-hidden=\"true\">\n▶\n</span>\n</button>\n<span class=\"c4647f690\" style=\"min-width: 64px\">\n0:00 / 0:00\n</span>\n<input aria-label=\"Seek\" class=\"cb5823274\" data-mol-id=\"audio-player-seek\" max=\"0\" min=\"0\" step=\"0.1\" type=\"range\" value=\"0\" {value=\"0\"}>\n</input>\n<button aria-busy=\"false\" aria-label=\"Mute\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"audio-player-mute\" type=\"button\">\n<span aria-hidden=\"true\">\n🔊\n</span>\n</button>\n</div>\n<span data-extra>\nShow notes\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "defaults, then a locale switch": {
     "snapshots": [
      "<div class=\"c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2\">\n<audio preload=\"metadata\" src=\"episode.mp3\" style=\"display: none\">\n<track kind=\"captions\" label=\"Captions\">\n</track>\n</audio>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-label=\"Play\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"audio-player-toggle\" type=\"button\">\n<span aria-hidden=\"true\">\n▶\n</span>\n</button>\n<span class=\"c4647f690\" style=\"min-width: 64px\">\n0:00 / 0:00\n</span>\n<input aria-label=\"Seek\" class=\"cb5823274\" data-mol-id=\"audio-player-seek\" max=\"0\" min=\"0\" step=\"0.1\" type=\"range\" value=\"0\" {value=\"0\"}>\n</input>\n<button aria-busy=\"false\" aria-label=\"Mute\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"audio-player-mute\" type=\"button\">\n<span aria-hidden=\"true\">\n🔊\n</span>\n</button>\n</div>\n</div>\n@route /",
      "<div class=\"c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2\">\n<audio preload=\"metadata\" src=\"episode.mp3\" style=\"display: none\">\n<track kind=\"captions\" label=\"⟦Captions⟧\">\n</track>\n</audio>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-label=\"⟦Play⟧\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"audio-player-toggle\" type=\"button\">\n<span aria-hidden=\"true\">\n▶\n</span>\n</button>\n<span class=\"c4647f690\" style=\"min-width: 64px\">\n0:00 / 0:00\n</span>\n<input aria-label=\"⟦Seek⟧\" class=\"cb5823274\" data-mol-id=\"audio-player-seek\" max=\"0\" min=\"0\" step=\"0.1\" type=\"range\" value=\"0\" {value=\"0\"}>\n</input>\n<button aria-busy=\"false\" aria-label=\"⟦Mute⟧\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"audio-player-mute\" type=\"button\">\n<span aria-hidden=\"true\">\n🔊\n</span>\n</button>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children, then children change": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2 cd75bbd18\">\n<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" data-mol-id=\"ap-header\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n<div class=\"cbf033fe8\" data-mol-id=\"ap-visualizer\">\n<canvas data-viz>\n</canvas>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"ap-controls\">\n<span>\n0:00 / 3:15\n</span>\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2 cd75bbd18\">\n<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" data-mol-id=\"ap-header\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" data-mol-id=\"ap-header\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n<div class=\"cbf033fe8\" data-mol-id=\"ap-visualizer\">\n<canvas data-viz>\n</canvas>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"ap-controls\">\n<span>\n0:00 / 3:15\n</span>\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2 cd75bbd18\">\n<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" data-mol-id=\"ap-header\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n<div class=\"cbf033fe8\" data-mol-id=\"ap-visualizer\">\n<canvas data-viz>\n</canvas>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"ap-controls\">\n<span>\n0:00 / 3:15\n</span>\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2 cd75bbd18\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"ap-controls\">\n<span>\n0:00 / 3:15\n</span>\n</div>\n<div class=\"cbf033fe8\" data-mol-id=\"ap-visualizer\">\n<canvas data-viz>\n</canvas>\n</div>\n<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" data-mol-id=\"ap-header\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2 cd75bbd18\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2 cd75bbd18\">\n<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" data-mol-id=\"ap-header\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n<div class=\"cbf033fe8\" data-mol-id=\"ap-visualizer\">\n<canvas data-viz>\n</canvas>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"ap-controls\">\n<span>\n0:00 / 3:15\n</span>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -356,6 +384,209 @@
     "snapshots": [
      "<div class=\"c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2\">\n<audio preload=\"metadata\" src=\"episode.mp3\" style=\"display: none\">\n<track kind=\"captions\" label=\"Captions\">\n</track>\n</audio>\n<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\n<em>\nEpisode 1\n</em>\n</span>\n<span class=\"c4647f690\">\nMy \n<strong>\nPodcast\n<i data-parity-lifetime=\"subtitle\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</span>\n</header>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-label=\"Play\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"audio-player-toggle\" type=\"button\">\n<span aria-hidden=\"true\">\n▶\n</span>\n</button>\n<span class=\"c4647f690\" style=\"min-width: 64px\">\n0:00 / 0:00\n</span>\n<input aria-label=\"Seek\" class=\"cb5823274\" data-mol-id=\"audio-player-seek\" max=\"0\" min=\"0\" step=\"0.1\" type=\"range\" value=\"0\" {value=\"0\"}>\n</input>\n<button aria-busy=\"false\" aria-label=\"Mute\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"audio-player-mute\" type=\"button\">\n<span aria-hidden=\"true\">\n🔊\n</span>\n</button>\n</div>\n</div>\n@route /\n@lifetime subtitle created=1 disposed=0",
      "<div class=\"c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2\">\n<audio preload=\"metadata\" src=\"episode.mp3\" style=\"display: none\">\n<track kind=\"captions\" label=\"Captions\">\n</track>\n</audio>\n<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\n<em>\nEpisode 1\n</em>\n</span>\n<span class=\"c4647f690\">\nMy \n<strong>\nPodcast\n<i data-parity-lifetime=\"subtitle\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</span>\n</header>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-label=\"Play\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"audio-player-toggle\" type=\"button\">\n<span aria-hidden=\"true\">\n▶\n</span>\n</button>\n<span class=\"c4647f690\" style=\"min-width: 64px\">\n0:00 / 0:00\n</span>\n<input aria-label=\"Seek\" class=\"cb5823274\" data-mol-id=\"audio-player-seek\" max=\"0\" min=\"0\" step=\"0.1\" type=\"range\" value=\"0\" {value=\"0\"}>\n</input>\n<button aria-busy=\"false\" aria-label=\"Mute\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"audio-player-mute\" type=\"button\">\n<span aria-hidden=\"true\">\n🔊\n</span>\n</button>\n</div>\n</div>\n@route /\n@lifetime subtitle created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2 cd75bbd18\">\n<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" data-mol-id=\"ap-header\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</header>\n<div class=\"cbf033fe8\" data-mol-id=\"ap-visualizer\">\n<canvas data-viz>\n</canvas>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"ap-controls\">\n<span>\n0:00 / 3:15\n</span>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2 cd75bbd18\">\n<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" data-mol-id=\"ap-header\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</header>\n<div class=\"cbf033fe8\" data-mol-id=\"ap-visualizer\">\n<canvas data-viz>\n</canvas>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"ap-controls\">\n<span>\n0:00 / 3:15\n</span>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children alongside src player controls, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2\">\n<audio preload=\"metadata\" src=\"episode.mp3\" style=\"display: none\">\n<track kind=\"captions\" label=\"Captions\">\n</track>\n</audio>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-label=\"Play\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"audio-player-toggle\" type=\"button\">\n<span aria-hidden=\"true\">\n▶\n</span>\n</button>\n<span class=\"c4647f690\" style=\"min-width: 64px\">\n0:00 / 0:00\n</span>\n<input aria-label=\"Seek\" class=\"cb5823274\" data-mol-id=\"audio-player-seek\" max=\"0\" min=\"0\" step=\"0.1\" type=\"range\" value=\"0\" {value=\"0\"}>\n</input>\n<button aria-busy=\"false\" aria-label=\"Mute\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"audio-player-mute\" type=\"button\">\n<span aria-hidden=\"true\">\n🔊\n</span>\n</button>\n</div>\n<span data-extra>\nShow notes\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2\">\n<audio preload=\"metadata\" src=\"episode.mp3\" style=\"display: none\">\n<track kind=\"captions\" label=\"Captions\">\n</track>\n</audio>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-label=\"Play\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"audio-player-toggle\" type=\"button\">\n<span aria-hidden=\"true\">\n▶\n</span>\n</button>\n<span class=\"c4647f690\" style=\"min-width: 64px\">\n0:00 / 0:00\n</span>\n<input aria-label=\"Seek\" class=\"cb5823274\" data-mol-id=\"audio-player-seek\" max=\"0\" min=\"0\" step=\"0.1\" type=\"range\" value=\"0\" {value=\"0\"}>\n</input>\n<button aria-busy=\"false\" aria-label=\"Mute\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"audio-player-mute\" type=\"button\">\n<span aria-hidden=\"true\">\n🔊\n</span>\n</button>\n</div>\n<span data-extra>\nShow notes\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "AudioPlayerControls": {
+   "defaults": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n0:00\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ap-controls\">\n<span>\n0:00\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n0:00\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n0:00\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n0:00\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n0:00\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n0:00\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n0:00\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ap-controls\">\n<span>\n0:00\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ap-controls\">\n<span>\n0:00\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n0:00\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n0:00\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n0:00\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "AudioPlayerHeader": {
+   "defaults": {
+    "snapshots": [
+     "<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"ap-header\">\nHeader\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n@route /",
+     "<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children change": {
+    "snapshots": [
+     "<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n@route /",
+     "<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n@route /",
+     "<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n@route /",
+     "<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n</header>\n@route /",
+     "<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n</header>\n@route /",
+     "<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, with a stateful children": {
+    "snapshots": [
+     "<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n@route /\n@lifetime children created=1 disposed=0",
+     "<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n@route /\n@lifetime children created=1 disposed=0",
+     "<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n@route /\n@lifetime children created=1 disposed=0",
+     "<header class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n<span class=\"c4647f690\">\nMy Podcast\n</span>\n</header>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "AudioPlayerSubtitle": {
+   "defaults": {
+    "snapshots": [
+     "<span class=\"c4647f690\">\nMy Podcast\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"ap-subtitle\">\nMy Podcast\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c4647f690\">\nMy Podcast\n</span>\n@route /",
+     "<span class=\"c4647f690\">\nMy Podcast\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c4647f690\">\nMy Podcast\n</span>\n@route /",
+     "<span class=\"c4647f690\">\n</span>\n@route /",
+     "<span class=\"c4647f690\">\n</span>\n@route /",
+     "<span class=\"c4647f690\">\nMy Podcast\n</span>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "AudioPlayerTitle": {
+   "defaults": {
+    "snapshots": [
+     "<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<span class=\"c445db9b9 c7f74399a cd75bbd18\" data-mol-id=\"ap-title\">\nEpisode 1\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n@route /",
+     "<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n@route /",
+     "<span class=\"c445db9b9 c7f74399a\">\n</span>\n@route /",
+     "<span class=\"c445db9b9 c7f74399a\">\n</span>\n@route /",
+     "<span class=\"c445db9b9 c7f74399a\">\nEpisode 1\n</span>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "AudioPlayerVisualizer": {
+   "defaults": {
+    "snapshots": [
+     "<div class=\"cbf033fe8\">\n<canvas data-viz>\n</canvas>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<div class=\"cbf033fe8 cd75bbd18\" data-mol-id=\"ap-visualizer\">\n<canvas data-viz>\n</canvas>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<div class=\"cbf033fe8\">\n<canvas data-viz>\n</canvas>\n</div>\n@route /",
+     "<div class=\"cbf033fe8\">\n<canvas data-viz>\n</canvas>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"cbf033fe8\">\n<canvas data-viz>\n</canvas>\n</div>\n@route /",
+     "<div class=\"cbf033fe8\">\n</div>\n@route /",
+     "<div class=\"cbf033fe8\">\n</div>\n@route /",
+     "<div class=\"cbf033fe8\">\n<canvas data-viz>\n</canvas>\n</div>\n@route /"
     ],
     "calls": []
    }

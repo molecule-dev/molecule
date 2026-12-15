@@ -23,7 +23,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { DetailPageLayout } = await import('../DetailPageLayout.js')
+const { DetailPageLayout, DetailPageLayoutBody, DetailPageLayoutMain, DetailPageLayoutSidebar } =
+  await import('../DetailPageLayout.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -88,5 +89,58 @@ describe('DetailPageLayout', () => {
     )
     expect(markup).toContain('data-mol-id="dpl-x"')
     expect(markup).toContain('dpl-cls')
+  })
+
+  it('composes freely with children and compound sub-components without legacy main prop', () => {
+    const markup = html(
+      createElement(
+        DetailPageLayout,
+        { className: 'composed-layout' },
+        createElement(
+          DetailPageLayoutBody,
+          null,
+          createElement(DetailPageLayoutMain, null, createElement('div', { 'data-body': '' }, 'M')),
+          createElement(
+            DetailPageLayoutSidebar,
+            { width: 'sm' },
+            createElement('div', { 'data-side': '' }, 'S'),
+          ),
+        ),
+      ),
+    )
+    expect(markup).toContain('composed-layout')
+    expect(markup).toContain('data-body=""')
+    expect(markup).toContain('data-side=""')
+    expect(markup).toContain('flex-basis:256px')
+    expect(markup.match(/<main/g)?.length).toBe(1)
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', () => {
+    const markup = html(
+      createElement(
+        DetailPageLayout,
+        null,
+        createElement(
+          DetailPageLayoutBody,
+          { className: 'body-cls', dataMolId: 'dpl-body' },
+          createElement(
+            DetailPageLayoutMain,
+            { className: 'main-cls', dataMolId: 'dpl-main' },
+            'M',
+          ),
+          createElement(
+            DetailPageLayoutSidebar,
+            { className: 'side-cls', dataMolId: 'dpl-side', width: 'lg' },
+            'S',
+          ),
+        ),
+      ),
+    )
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="dpl-body"')
+    expect(markup).toContain('main-cls')
+    expect(markup).toContain('data-mol-id="dpl-main"')
+    expect(markup).toContain('side-cls')
+    expect(markup).toContain('data-mol-id="dpl-side"')
   })
 })

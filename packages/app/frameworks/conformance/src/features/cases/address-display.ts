@@ -67,6 +67,92 @@ export const addressDisplayFeature: FeatureCases = {
             actions: [{ tag: 'span', attrs: { 'data-actions': '' } }],
           },
         },
+        {
+          name: 'composed with compound sub-components as children',
+          props: { className: 'parity-token' },
+          children: [
+            {
+              component: 'AddressDisplayLeading',
+              props: { dataMolId: 'addr-leading' },
+              children: [{ tag: 'span', attrs: { 'data-icon': '' }, children: ['📍'] }],
+            },
+            {
+              component: 'AddressDisplayBody',
+              children: [
+                { component: 'AddressDisplayName', children: ['Acme HQ'] },
+                {
+                  component: 'AddressDisplayLines',
+                  children: [{ tag: 'span', children: ['123 Main St'] }],
+                },
+              ],
+            },
+            {
+              component: 'AddressDisplayActions',
+              props: { dataMolId: 'addr-actions' },
+              children: [{ tag: 'span', children: ['Edit'] }],
+            },
+          ],
+        },
+        {
+          name: 'children alongside legacy props',
+          props: { address },
+          children: [{ tag: 'span', attrs: { 'data-extra': '' }, children: ['Verified'] }],
+        },
+      ],
+    },
+    {
+      component: 'AddressDisplayLeading',
+      cases: [
+        { name: 'defaults', children: ['📍'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'addr-leading' },
+          children: ['📍'],
+        },
+      ],
+    },
+    {
+      component: 'AddressDisplayBody',
+      cases: [
+        { name: 'defaults', children: ['123 Main St'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'addr-body' },
+          children: ['123 Main St'],
+        },
+      ],
+    },
+    {
+      component: 'AddressDisplayName',
+      cases: [
+        { name: 'defaults', children: ['Acme HQ'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'addr-name' },
+          children: ['Acme HQ'],
+        },
+      ],
+    },
+    {
+      component: 'AddressDisplayLines',
+      cases: [
+        { name: 'defaults', children: [{ tag: 'span', children: ['123 Main St'] }] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'addr-lines' },
+          children: [{ tag: 'span', children: ['123 Main St'] }],
+        },
+      ],
+    },
+    {
+      component: 'AddressDisplayActions',
+      cases: [
+        { name: 'defaults', children: ['Edit'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'addr-actions' },
+          children: ['Edit'],
+        },
       ],
     },
   ],

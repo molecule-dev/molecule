@@ -1,6 +1,9 @@
 {
  "exports": [
-  "FlashcardCard"
+  "FlashcardCard",
+  "FlashcardCardActions",
+  "FlashcardCardBody",
+  "FlashcardCardProgress"
  ],
  "values": {},
  "cases": {
@@ -155,10 +158,31 @@
     ],
     "calls": []
    },
+   "custom children without legacy front and back": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<p>\nCustom flashcard body\n</p>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children alongside legacy front and back": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\nWhat is 2+2?\n</div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nShow answer\n</button>\n<span data-hint>\nHint\n</span>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "front before the reveal, then a locale switch": {
     "snapshots": [
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\nWhat is 2+2?\n</div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nShow answer\n</button>\n</div>\n</div>\n@route /",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\nWhat is 2+2?\n</div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n⟦Show answer⟧\n</button>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom children without legacy front and back, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<p>\nCustom flashcard body\n</p>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\n</div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nShow answer\n</button>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\n</div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nShow answer\n</button>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<p>\nCustom flashcard body\n</p>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -207,6 +231,140 @@
     "snapshots": [
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\n<strong>\nQuestion\n</strong>\n — 2+2?\n</div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nShow answer\n</button>\n</div>\n</div>\n@route /",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\n<strong>\nQuestion\n</strong>\n — 2+2?\n</div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nShow answer\n</button>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom children without legacy front and back, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<p>\nCustom flashcard body\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</p>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<p>\nCustom flashcard body\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</p>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children alongside legacy front and back, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\nWhat is 2+2?\n</div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nShow answer\n</button>\n<span data-hint>\nHint\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\nWhat is 2+2?\n</div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nShow answer\n</button>\n<span data-hint>\nHint\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "FlashcardCardActions": {
+   "renders children": {
+    "snapshots": [
+     "<div class=\"c49bc009c c8c947ea7 c9566e21c ca216a595 caf871a91\">\n<button type=\"button\">\nReveal\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c49bc009c c8c947ea7 c9566e21c ca216a595 caf871a91 cd75bbd18\" data-mol-id=\"fc-actions\">\nActions\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c49bc009c c8c947ea7 c9566e21c ca216a595 caf871a91\">\n<button type=\"button\">\nReveal\n</button>\n</div>\n@route /",
+     "<div class=\"c49bc009c c8c947ea7 c9566e21c ca216a595 caf871a91\">\n<button type=\"button\">\nReveal\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c49bc009c c8c947ea7 c9566e21c ca216a595 caf871a91\">\n<button type=\"button\">\nReveal\n</button>\n</div>\n@route /",
+     "<div class=\"c49bc009c c8c947ea7 c9566e21c ca216a595 caf871a91\">\n</div>\n@route /",
+     "<div class=\"c49bc009c c8c947ea7 c9566e21c ca216a595 caf871a91\">\n</div>\n@route /",
+     "<div class=\"c49bc009c c8c947ea7 c9566e21c ca216a595 caf871a91\">\n<button type=\"button\">\nReveal\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c49bc009c c8c947ea7 c9566e21c ca216a595 caf871a91\">\n<button type=\"button\">\nReveal\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c49bc009c c8c947ea7 c9566e21c ca216a595 caf871a91\">\n<button type=\"button\">\nReveal\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c49bc009c c8c947ea7 c9566e21c ca216a595 caf871a91\">\n<button type=\"button\">\nReveal\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c49bc009c c8c947ea7 c9566e21c ca216a595 caf871a91\">\n<button type=\"button\">\nReveal\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c49bc009c c8c947ea7 c9566e21c ca216a595 caf871a91\">\n<button type=\"button\">\nReveal\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "FlashcardCardBody": {
+   "renders children": {
+    "snapshots": [
+     "<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\n<strong>\nPrompt\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c16e96f28 c4547f4fd c97d61bf0 cd75bbd18\" data-mol-id=\"fc-body\">\nPrompt\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\n<strong>\nPrompt\n</strong>\n</div>\n@route /",
+     "<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\n<strong>\nPrompt\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\n<strong>\nPrompt\n</strong>\n</div>\n@route /",
+     "<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\n</div>\n@route /",
+     "<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\n</div>\n@route /",
+     "<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\n<strong>\nPrompt\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\n<strong>\nPrompt\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\n<strong>\nPrompt\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\n<strong>\nPrompt\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\n<strong>\nPrompt\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c16e96f28 c4547f4fd c97d61bf0\">\n<strong>\nPrompt\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "FlashcardCardProgress": {
+   "renders children": {
+    "snapshots": [
+     "<div class=\"c16e96f28 c4647f690 c7f74399a\">\nCard 3 of 20\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c16e96f28 c4647f690 c7f74399a cd75bbd18\" data-mol-id=\"fc-progress\">\nCard 3 of 20\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c16e96f28 c4647f690 c7f74399a\">\nCard 3 of 20\n</div>\n@route /",
+     "<div class=\"c16e96f28 c4647f690 c7f74399a\">\nCard 3 of 20\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c16e96f28 c4647f690 c7f74399a\">\nCard 3 of 20\n</div>\n@route /",
+     "<div class=\"c16e96f28 c4647f690 c7f74399a\">\n</div>\n@route /",
+     "<div class=\"c16e96f28 c4647f690 c7f74399a\">\n</div>\n@route /",
+     "<div class=\"c16e96f28 c4647f690 c7f74399a\">\nCard 3 of 20\n</div>\n@route /"
     ],
     "calls": []
    }

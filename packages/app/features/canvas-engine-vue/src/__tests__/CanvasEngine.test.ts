@@ -39,10 +39,11 @@ vi.mock('@molecule/app-vue', async (importOriginal) => ({
   }),
 }))
 
-import { nextTick } from 'vue'
+import { createApp, defineComponent, h, nextTick } from 'vue'
 
 import { CanvasEngine } from '../CanvasEngine.js'
 import type { CanvasDocument, VectorElement } from '../types.js'
+import { VectorElementSvg } from '../VectorElementSvg.js'
 import { type MountedEngine, mountEngine } from './helpers.js'
 
 const mounted: MountedEngine[] = []
@@ -188,5 +189,43 @@ describe('<CanvasEngine>', () => {
     m.engine.value!.redo()
     await nextTick()
     expect(m.doc.value).toEqual(aligned)
+  })
+
+  it('renders custom children and merges className on CanvasEngine', () => {
+    const m = mountEngine(CanvasEngine, {
+      doc: baseDoc(),
+      props: {
+        className: 'custom-engine',
+        children: h('span', { 'data-child': 'overlay' }, 'Overlay'),
+      },
+    })
+    mounted.push(m)
+    const root = m.container.querySelector('[data-mol-id="canvas-engine"]')
+    expect(root?.getAttribute('class')).toContain('custom-engine')
+    expect(m.container.querySelector('[data-child="overlay"]')?.textContent).toBe('Overlay')
+  })
+
+  it('renders custom children and merges className on VectorElementSvg', () => {
+    const el: VectorElement = { id: 'r1', kind: 'rect', x: 0, y: 0, width: 10, height: 10 }
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h('svg', [
+            h(
+              VectorElementSvg,
+              { element: el, className: 'custom-vec' },
+              { default: () => [h('circle', { 'data-child': 'handle', cx: 0, cy: 0, r: 3 })] },
+            ),
+          ]),
+      }),
+    )
+    app.mount(container)
+    const group = container.querySelector('[data-mol-id="canvas-engine-element"]')
+    expect(group?.getAttribute('class')).toContain('custom-vec')
+    expect(container.querySelector('[data-child="handle"]')).not.toBeNull()
+    app.unmount()
+    container.remove()
   })
 })

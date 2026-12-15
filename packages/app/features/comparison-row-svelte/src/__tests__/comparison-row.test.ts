@@ -13,6 +13,13 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { getClassMap } from '@molecule/app-ui'
 
 import ComparisonRow from '../ComparisonRow.svelte'
+import ComparisonRowDelta from '../ComparisonRowDelta.svelte'
+import ComparisonRowHeader from '../ComparisonRowHeader.svelte'
+import ComparisonRowLabel from '../ComparisonRowLabel.svelte'
+import ComparisonRowPeriod from '../ComparisonRowPeriod.svelte'
+import ComparisonRowPrevious from '../ComparisonRowPrevious.svelte'
+import ComparisonRowValue from '../ComparisonRowValue.svelte'
+import ComparisonRowValues from '../ComparisonRowValues.svelte'
 import type { ComparisonRowProps } from '../types.js'
 
 /** The bonded ClassMap: what it gives for a tone is what the delta must carry. */
@@ -122,5 +129,78 @@ describe('ComparisonRow', () => {
     const infMarkup = render({ label: 'R', current: '$1', deltaPct: Number.POSITIVE_INFINITY })
     expect(infMarkup).not.toContain('Infinity')
     expect(infMarkup).not.toContain('%')
+  })
+
+  it('composes children directly without legacy props', () => {
+    const markup = render({
+      className: 'custom-row',
+      children: raw('<span data-custom="">Custom metric</span>'),
+    })
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('Custom metric')
+  })
+
+  it('renders compound sub-components for header, label, period, values, value, previous, and delta', () => {
+    const mountPart = (comp: never, props: Record<string, unknown>): string => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const instance = mount(comp, { target: host, props })
+      flushSync()
+      const out = host.innerHTML
+      unmount(instance)
+      host.remove()
+      return out
+    }
+    expect(
+      mountPart(ComparisonRowHeader as never, {
+        className: 'hdr-cls',
+        dataMolId: 'hdr-id',
+        children: 'Hdr',
+      }),
+    ).toContain('data-mol-id="hdr-id"')
+    expect(
+      mountPart(ComparisonRowLabel as never, {
+        className: 'lbl-cls',
+        dataMolId: 'lbl-id',
+        children: 'MRR',
+      }),
+    ).toContain('MRR')
+    expect(
+      mountPart(ComparisonRowPeriod as never, {
+        className: 'per-cls',
+        dataMolId: 'per-id',
+        children: 'vs. last month',
+      }),
+    ).toContain('vs. last month')
+    expect(
+      mountPart(ComparisonRowValues as never, {
+        className: 'vals-cls',
+        dataMolId: 'vals-id',
+        children: 'Vals',
+      }),
+    ).toContain('vals-cls')
+    expect(
+      mountPart(ComparisonRowValue as never, {
+        className: 'val-cls',
+        dataMolId: 'val-id',
+        children: '$24,800',
+      }),
+    ).toContain('$24,800')
+    expect(
+      mountPart(ComparisonRowPrevious as never, {
+        className: 'prev-cls',
+        dataMolId: 'prev-id',
+        children: '$21,300',
+      }),
+    ).toContain('$21,300')
+    const deltaOut = mountPart(ComparisonRowDelta as never, {
+      tone: 'success',
+      className: 'del-cls',
+      dataMolId: 'del-id',
+      children: '+16.4%',
+    })
+    expect(deltaOut).toContain('del-cls')
+    expect(deltaOut).toContain(classMap.textTone('success'))
+    expect(deltaOut).toContain('+16.4%')
   })
 })

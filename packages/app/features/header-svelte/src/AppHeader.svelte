@@ -6,7 +6,7 @@
   styling layer controls the visual treatment.
 -->
 <script lang="ts">
-  import { contentNodes, Link } from '@molecule/app-svelte'
+  import { contentNodes, ContentOrElse, Link } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
   import { Flex } from '@molecule/app-ui-svelte'
 
@@ -24,11 +24,26 @@
     themeToggle,
     extraActions,
     fixed = true,
+    children,
     className,
     dataMolId,
   }: AppHeaderProps = $props()
 
   const cm = $derived(getClassMap())
+  let childrenPresent = $state<boolean>()
+  const hasChildren = $derived(
+    typeof children === 'function'
+      ? childrenPresent !== false
+      : children !== undefined && children !== null && children !== '',
+  )
+  const hasLegacy = $derived(
+    appName !== undefined ||
+      navigation !== undefined ||
+      themeToggle !== undefined ||
+      extraActions !== undefined ||
+      userMenu !== undefined,
+  )
+  const showLegacy = $derived(hasLegacy || !hasChildren)
 
   // React's `slot(themeToggle) ?? DEFAULT_THEME_TOGGLE`: a theme-toggle snippet that renders
   // nothing (an empty list) takes the default, like an omitted one, while an explicit `null`
@@ -73,31 +88,38 @@
     aria-label={navigation?.label}
   >
     <Flex align="center" justify="between" className={cm.h('full')}>
-      <Link to={brandTo} class={brandClassName}>
-        <Flex align="center" gap="xs">
-          <img src={logoSrc} width={logoSize} height={logoSize} alt="" />
-          <span class={cm.logoText}>{appName}</span>
+      {#if showLegacy}
+        <Link to={brandTo} class={brandClassName}>
+          <Flex align="center" gap="xs">
+            <img src={logoSrc} width={logoSize} height={logoSize} alt="" />
+            <span class={cm.logoText}>{appName}</span>
+          </Flex>
+        </Link>
+      {/if}
+      {#if typeof children === 'function'}<ContentOrElse bind:present={childrenPresent}
+          >{@render children?.()}</ContentOrElse
+        >{:else if children !== undefined && children !== null}{children}{/if}
+      {#if showLegacy}
+        <Flex bind:ref={actionsEl} align="center" gap="sm">
+          {#if navigation}
+            <ul bind:this={navListEl} class={navigation.listClassName}>
+              {#each Object.entries(navigation.links).filter((entry): entry is [string, NonNullable<(typeof entry)[1]>] => entry[1] !== undefined) as [to, { children: linkChildren, className: linkClassName, ...anchor }] (to)}
+                <li class={navigation.itemClassName}>
+                  <Link class={linkClassName} {...anchor} {to}
+                    >{#if typeof linkChildren === 'function'}{@render linkChildren?.()}{:else}{linkChildren}{/if}</Link
+                  >
+                </li>
+              {/each}
+            </ul>
+          {/if}
+          {#if themeToggle !== null}
+            {#if themeToggle}{@render themeToggle?.()}{/if}
+            {#if !themeToggleRenders}<DefaultThemeToggle />{/if}
+          {/if}
+          {#if extraActions}{@render extraActions?.()}{/if}
+          {#if userMenu}{@render userMenu?.()}{/if}
         </Flex>
-      </Link>
-      <Flex bind:ref={actionsEl} align="center" gap="sm">
-        {#if navigation}
-          <ul bind:this={navListEl} class={navigation.listClassName}>
-            {#each Object.entries(navigation.links).filter((entry): entry is [string, NonNullable<(typeof entry)[1]>] => entry[1] !== undefined) as [to, { children, className, ...anchor }] (to)}
-              <li class={navigation.itemClassName}>
-                <Link class={className} {...anchor} {to}
-                  >{#if typeof children === 'function'}{@render children?.()}{:else}{children}{/if}</Link
-                >
-              </li>
-            {/each}
-          </ul>
-        {/if}
-        {#if themeToggle !== null}
-          {#if themeToggle}{@render themeToggle?.()}{/if}
-          {#if !themeToggleRenders}<DefaultThemeToggle />{/if}
-        {/if}
-        {#if extraActions}{@render extraActions?.()}{/if}
-        {#if userMenu}{@render userMenu?.()}{/if}
-      </Flex>
+      {/if}
     </Flex>
   </svelte:element>
 </header>

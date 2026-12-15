@@ -27,7 +27,15 @@ import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 import { getClassMap, setClassMap } from '@molecule/app-ui'
 import { classMap } from '@molecule/app-ui-tailwind'
 
-import { HeroMetricCard } from '../hero-metric-card.component.js'
+import {
+  HeroMetricCard,
+  HeroMetricCardAside,
+  HeroMetricCardBody,
+  HeroMetricCardSubtitle,
+  HeroMetricCardTitle,
+  HeroMetricCardUnit,
+  HeroMetricCardValue,
+} from '../hero-metric-card.component.js'
 import { HeroMetricTrendChip } from '../hero-metric-trend-chip.component.js'
 import type { HeroMetricAccent } from '../types.js'
 
@@ -79,14 +87,14 @@ interface Mounted {
  * @returns The mounted host.
  */
 async function mount(
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   hostTemplate: string,
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: Array.isArray(component) ? component : [component],
     changeDetection: ChangeDetectionStrategy.Eager,
     template: hostTemplate,
   })(
@@ -297,6 +305,59 @@ describe('<HeroMetricCard>', () => {
     expect(cardEl(m.host).querySelector('[data-unit]')).toBeNull()
     expect(cardEl(m.host).textContent).not.toContain('kg')
   })
+
+  it('renders custom children without legacy title and value props', async () => {
+    const m = await render(
+      { className: 'custom-hero' },
+      '<span data-testid="custom">Custom metric</span>',
+    )
+    expect(cardEl(m.host).className).toContain('custom-hero')
+    expect(cardEl(m.host).querySelector('[data-testid="custom"]')?.textContent).toBe(
+      'Custom metric',
+    )
+  })
+
+  it('renders children alongside legacy hero metric content', async () => {
+    const m = await render(
+      { title: 'Steps', value: '9,420' },
+      '<span data-testid="extra">Goal met</span>',
+    )
+    expect(cardEl(m.host).textContent).toContain('Steps')
+    expect(cardEl(m.host).textContent).toContain('9,420')
+    expect(cardEl(m.host).querySelector('[data-testid="extra"]')?.textContent).toBe('Goal met')
+  })
+
+  it('renders compound sub-components with children and className', async () => {
+    const m = await mount(
+      [
+        HeroMetricCard as Type<unknown>,
+        HeroMetricCardBody as Type<unknown>,
+        HeroMetricCardTitle as Type<unknown>,
+        HeroMetricCardValue as Type<unknown>,
+        HeroMetricCardUnit as Type<unknown>,
+        HeroMetricCardSubtitle as Type<unknown>,
+        HeroMetricCardAside as Type<unknown>,
+      ],
+      `<div mol-hero-metric-card [className]="'root-cls'">
+        <div mol-hero-metric-card-body [className]="'body-cls'" [dataMolId]="'hmc-body'">
+          <span mol-hero-metric-card-title [className]="'ttl-cls'" [dataMolId]="'hmc-ttl'">Revenue</span>
+          <span mol-hero-metric-card-value [className]="'val-cls'" [dataMolId]="'hmc-val'">$84k</span>
+          <span mol-hero-metric-card-unit [className]="'unit-cls'" [dataMolId]="'hmc-unit'">USD</span>
+          <span mol-hero-metric-card-subtitle [className]="'sub-cls'" [dataMolId]="'hmc-sub'">vs last month</span>
+        </div>
+        <div mol-hero-metric-card-aside [className]="'aside-cls'" [dataMolId]="'hmc-aside'">Ring</div>
+      </div>`,
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('root-cls')
+    expect(m.host.innerHTML).toContain('body-cls')
+    expect(m.host.innerHTML).toContain('ttl-cls')
+    expect(m.host.innerHTML).toContain('val-cls')
+    expect(m.host.innerHTML).toContain('unit-cls')
+    expect(m.host.innerHTML).toContain('sub-cls')
+    expect(m.host.innerHTML).toContain('aside-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="hmc-aside"')
+  })
 })
 
 /** The host template for a trend chip rendering. */
@@ -329,5 +390,17 @@ describe('<HeroMetricTrendChip>', () => {
     })
     mounted.push(m)
     expect(m.host.innerHTML).toContain('parity-token')
+  })
+
+  it('renders custom children inside HeroMetricTrendChip', async () => {
+    const m = await mount(
+      HeroMetricTrendChip as Type<unknown>,
+      `<span mol-hero-metric-trend-chip [trend]="p['trend']" [className]="p['className']"><span data-testid="chip-extra">today</span></span>`,
+      { trend: { direction: 'up', delta: '+4%' }, className: 'chip-cls' },
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('chip-cls')
+    expect(m.host.textContent).toContain('+4%')
+    expect(m.host.querySelector('[data-testid="chip-extra"]')?.textContent).toBe('today')
   })
 })

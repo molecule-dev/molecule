@@ -6,3 +6,6 @@
  */
 
 export { default as DetailPageLayout } from './DetailPageLayout.svelte'
+export { default as DetailPageLayoutBody } from './DetailPageLayoutBody.svelte'
+export { default as DetailPageLayoutMain } from './DetailPageLayoutMain.svelte'
+export { default as DetailPageLayoutSidebar } from './DetailPageLayoutSidebar.svelte'

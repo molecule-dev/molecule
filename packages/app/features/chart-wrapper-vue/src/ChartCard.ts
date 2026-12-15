@@ -44,6 +44,185 @@ const slotOrProp = (
 const renders = (nodes: VNodeChild[]): boolean => nodes.length > 0
 
 /**
+ * Resolves default slot children or a `children` prop fallback.
+ *
+ * @param slot - The default slot render function.
+ * @param prop - The `children` prop value.
+ * @returns The children array.
+ */
+const defaultChildrenOf = (
+  slot: (() => VNodeChild[]) | undefined,
+  prop: VNodeChild | null | undefined,
+): VNodeChild[] => (slot ? slot() : prop !== undefined && prop !== null ? [toRaw(prop)] : [])
+
+/**
+ * Composable header row inside a {@link ChartCard}.
+ *
+ * @param props - Component props (see {@link ChartCardHeaderProps}).
+ * @returns The header component.
+ */
+export const ChartCardHeader = defineComponent({
+  name: 'ChartCardHeader',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'header',
+        {
+          class: cm.cn(cm.flex({ justify: 'between', align: 'start', gap: 'sm' }), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildrenOf(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Composable title heading inside a {@link ChartCard}.
+ *
+ * @param props - Component props (see {@link ChartCardTitleProps}).
+ * @returns The title component.
+ */
+export const ChartCardTitle = defineComponent({
+  name: 'ChartCardTitle',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'h3',
+        {
+          class: cm.cn(cm.textSize('base'), cm.fontWeight('semibold'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildrenOf(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Composable supporting description inside a {@link ChartCard}.
+ *
+ * @param props - Component props (see {@link ChartCardDescriptionProps}).
+ * @returns The description component.
+ */
+export const ChartCardDescription = defineComponent({
+  name: 'ChartCardDescription',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'p',
+        {
+          class: cm.cn(cm.textSize('sm'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildrenOf(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Composable right-aligned actions container inside a {@link ChartCardHeader}.
+ *
+ * @param props - Component props (see {@link ChartCardActionsProps}).
+ * @returns The actions component.
+ */
+export const ChartCardActions = defineComponent({
+  name: 'ChartCardActions',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: cm.cn(cm.flex({ align: 'center', gap: 'sm' }), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildrenOf(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Composable KPI summary strip inside a {@link ChartCard}.
+ *
+ * @param props - Component props (see {@link ChartCardSummaryProps}).
+ * @returns The summary component.
+ */
+export const ChartCardSummary = defineComponent({
+  name: 'ChartCardSummary',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: cm.cn(cm.flex({ align: 'center', gap: 'md', wrap: 'wrap' }), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildrenOf(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Composable chart plot container inside a {@link ChartCard}, preserving a minimum height.
+ *
+ * @param props - Component props (see {@link ChartCardBodyProps}).
+ * @returns The body component.
+ */
+export const ChartCardBody = defineComponent({
+  name: 'ChartCardBody',
+  props: {
+    children: null,
+    minChartHeight: { type: Number, default: 240 },
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: props.className ? cm.cn(props.className) : undefined,
+          style: { minHeight: `${props.minChartHeight}px` },
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildrenOf(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Composable footer container inside a {@link ChartCard}.
+ *
+ * @param props - Component props (see {@link ChartCardFooterProps}).
+ * @returns The footer component.
+ */
+export const ChartCardFooter = defineComponent({
+  name: 'ChartCardFooter',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: props.className ? cm.cn(props.className) : undefined,
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildrenOf(slots.default, props.children),
+      )
+  },
+})
+
+/**
  * Uniform chrome around a chart rendering — header + actions + optional
  * summary strip + chart body + optional footer.
  *
@@ -61,10 +240,8 @@ export const ChartCard = defineComponent({
     actions: null,
     summary: null,
     footer: null,
-    minChartHeight: {
-      type: Number as PropType<ChartCardProps['minChartHeight']>,
-      default: 240,
-    },
+    children: null,
+    minChartHeight: Number as PropType<ChartCardProps['minChartHeight']>,
     className: String,
     dataMolId: String,
   },
@@ -72,31 +249,49 @@ export const ChartCard = defineComponent({
     const cm = getClassMap()
 
     return (): VNode => {
+      const titleNodes = slotOrProp(slots.title, props.title)
+      const hasTitle = renders(titleNodes)
       const description = slotOrProp(slots.description, props.description)
       const actions = slotOrProp(slots.actions, props.actions)
       const summary = slotOrProp(slots.summary, props.summary)
       const footer = slotOrProp(slots.footer, props.footer)
+      const hasHeader = hasTitle || renders(description) || renders(actions)
+      const hasLegacyChrome =
+        hasHeader || renders(summary) || renders(footer) || props.minChartHeight !== undefined
+      const bodyChildren = slotOrProp(slots.default, props.children)
       return h(
         Card,
         { className: props.className, 'data-mol-id': props.dataMolId },
         {
           default: () => [
             h('div', { class: cm.stack(4) }, [
-              h('header', { class: cm.flex({ justify: 'between', align: 'start', gap: 'sm' }) }, [
-                h('div', { class: cm.stack(1) }, [
-                  h(
-                    'h3',
-                    { class: cm.cn(cm.textSize('base'), cm.fontWeight('semibold')) },
-                    slotOrProp(slots.title, props.title),
-                  ),
-                  ...(renders(description)
-                    ? [h('p', { class: cm.textSize('sm') }, description)]
-                    : []),
-                ]),
-                ...(renders(actions)
-                  ? [h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, actions)]
-                  : []),
-              ]),
+              ...(hasHeader
+                ? [
+                    h(
+                      'header',
+                      { class: cm.flex({ justify: 'between', align: 'start', gap: 'sm' }) },
+                      [
+                        h('div', { class: cm.stack(1) }, [
+                          ...(hasTitle
+                            ? [
+                                h(
+                                  'h3',
+                                  { class: cm.cn(cm.textSize('base'), cm.fontWeight('semibold')) },
+                                  titleNodes,
+                                ),
+                              ]
+                            : []),
+                          ...(renders(description)
+                            ? [h('p', { class: cm.textSize('sm') }, description)]
+                            : []),
+                        ]),
+                        ...(renders(actions)
+                          ? [h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, actions)]
+                          : []),
+                      ],
+                    ),
+                  ]
+                : []),
               ...(renders(summary)
                 ? [
                     h(
@@ -106,11 +301,15 @@ export const ChartCard = defineComponent({
                     ),
                   ]
                 : []),
-              h(
-                'div',
-                { style: { minHeight: `${props.minChartHeight}px` } },
-                slotOrProp(slots.default, null),
-              ),
+              ...(hasLegacyChrome
+                ? [
+                    h(
+                      'div',
+                      { style: { minHeight: `${props.minChartHeight ?? 240}px` } },
+                      bodyChildren,
+                    ),
+                  ]
+                : bodyChildren),
               ...(renders(footer) ? [h('div', null, footer)] : []),
             ]),
           ],

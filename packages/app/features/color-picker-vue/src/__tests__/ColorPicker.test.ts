@@ -212,4 +212,15 @@ describe('<ColorPicker>', () => {
     const container = render({ dataMolId: 'stroke-color', value: '#000000', onChange: () => {} })
     expect(container.querySelector('[data-mol-id="stroke-color"]')).not.toBeNull()
   })
+
+  it('renders children and merges className', () => {
+    const container = render(
+      { value: '#3366ff', onChange: () => {}, className: 'custom-picker' },
+      { default: () => [h('span', { 'data-testid': 'picker-extra' }, 'Presets')] },
+    )
+    const root = container.querySelector('[data-mol-id="color-picker"]')
+    expect(root?.getAttribute('class')).toContain('custom-picker')
+    const extra = container.querySelector('[data-testid="picker-extra"]')
+    expect(extra?.textContent).toBe('Presets')
+  })
 })

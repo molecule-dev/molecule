@@ -30,6 +30,9 @@ export interface BillingStatusBadgeProps {
    * on a paid tier. Defaults to `true`.
    */
   showCancel?: boolean
+
+  /** Optional extra content rendered inside the status wrapper. */
+  children?: VNodeChild
 }
 
 /**
@@ -51,8 +54,9 @@ export const BillingStatusBadge = defineComponent({
       type: Boolean,
       default: true,
     },
+    children: null,
   },
-  setup(props: BillingStatusBadgeProps) {
+  setup(props: BillingStatusBadgeProps, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const { data: status, loading, error } = useBillingStatus()
@@ -80,6 +84,11 @@ export const BillingStatusBadge = defineComponent({
       }
 
       const isFree = status.value.isFree
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
 
       return h('div', { class: props.className, 'data-mol-id': 'billing-status' }, [
         h(
@@ -113,6 +122,7 @@ export const BillingStatusBadge = defineComponent({
               }),
             )
           : null,
+        ...defaultChildren,
       ])
     }
   },

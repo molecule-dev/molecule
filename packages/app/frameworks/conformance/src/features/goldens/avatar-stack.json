@@ -1,7 +1,10 @@
 {
  "exports": [
   "AvatarStack",
-  "UserChip"
+  "UserChip",
+  "UserChipBody",
+  "UserChipName",
+  "UserChipSubtitle"
  ],
  "values": {},
  "cases": {
@@ -149,10 +152,32 @@
     ],
     "calls": []
    },
+   "children rendered inside the stack": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<img alt=\"Alice Kim\" class=\"c1d1b1057 cb3f945f3 cbf033fe8 cc068d510\" src=\"/avatars/alice.jpg\">\n</img>\n</div>\n</span>\n<span style=\"margin-left: -0.5rem\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nBL\n</span>\n</div>\n</div>\n</span>\n<button data-add type=\"button\">\n+\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "three people with the default max and size, then a locale switch": {
     "snapshots": [
      "<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<img alt=\"Alice Kim\" class=\"c1d1b1057 cb3f945f3 cbf033fe8 cc068d510\" src=\"/avatars/alice.jpg\">\n</img>\n</div>\n</span>\n<span style=\"margin-left: -0.5rem\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nBL\n</span>\n</div>\n</div>\n</span>\n<span style=\"margin-left: -0.5rem\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<img alt=\"Carol at the desk\" class=\"c1d1b1057 cb3f945f3 cbf033fe8 cc068d510\" src=\"/avatars/carol.jpg\">\n</img>\n</div>\n</span>\n</div>\n@route /",
      "<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<img alt=\"Alice Kim\" class=\"c1d1b1057 cb3f945f3 cbf033fe8 cc068d510\" src=\"/avatars/alice.jpg\">\n</img>\n</div>\n</span>\n<span style=\"margin-left: -0.5rem\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nBL\n</span>\n</div>\n</div>\n</span>\n<span style=\"margin-left: -0.5rem\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<img alt=\"Carol at the desk\" class=\"c1d1b1057 cb3f945f3 cbf033fe8 cc068d510\" src=\"/avatars/carol.jpg\">\n</img>\n</div>\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children rendered inside the stack, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<img alt=\"Alice Kim\" class=\"c1d1b1057 cb3f945f3 cbf033fe8 cc068d510\" src=\"/avatars/alice.jpg\">\n</img>\n</div>\n</span>\n<span style=\"margin-left: -0.5rem\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nBL\n</span>\n</div>\n</div>\n</span>\n<button data-add type=\"button\">\n+\n</button>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<img alt=\"Alice Kim\" class=\"c1d1b1057 cb3f945f3 cbf033fe8 cc068d510\" src=\"/avatars/alice.jpg\">\n</img>\n</div>\n</span>\n<span style=\"margin-left: -0.5rem\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nBL\n</span>\n</div>\n</div>\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<img alt=\"Alice Kim\" class=\"c1d1b1057 cb3f945f3 cbf033fe8 cc068d510\" src=\"/avatars/alice.jpg\">\n</img>\n</div>\n</span>\n<span style=\"margin-left: -0.5rem\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nBL\n</span>\n</div>\n</div>\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<img alt=\"Alice Kim\" class=\"c1d1b1057 cb3f945f3 cbf033fe8 cc068d510\" src=\"/avatars/alice.jpg\">\n</img>\n</div>\n</span>\n<span style=\"margin-left: -0.5rem\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nBL\n</span>\n</div>\n</div>\n</span>\n<button data-add type=\"button\">\n+\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children rendered inside the stack, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<img alt=\"Alice Kim\" class=\"c1d1b1057 cb3f945f3 cbf033fe8 cc068d510\" src=\"/avatars/alice.jpg\">\n</img>\n</div>\n</span>\n<span style=\"margin-left: -0.5rem\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nBL\n</span>\n</div>\n</div>\n</span>\n<button data-add type=\"button\">\n+\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<img alt=\"Alice Kim\" class=\"c1d1b1057 cb3f945f3 cbf033fe8 cc068d510\" src=\"/avatars/alice.jpg\">\n</img>\n</div>\n</span>\n<span style=\"margin-left: -0.5rem\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nBL\n</span>\n</div>\n</div>\n</span>\n<button data-add type=\"button\">\n+\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
     ],
     "calls": []
    }
@@ -375,10 +400,31 @@
     ],
     "calls": []
    },
+   "children rendered alongside preset props": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nAK\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c80b1c428\">\nAlice Kim\n</span>\n</div>\n<span data-badge>\nVerified\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composes with children and compound sub-components without name": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\">\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c80b1c428\">\nGrace Hopper\n</span>\n<span class=\"c4647f690\">\nAdmiral\n</span>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "name only, then a locale switch": {
     "snapshots": [
      "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nAK\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c80b1c428\">\nAlice Kim\n</span>\n</div>\n</div>\n@route /",
      "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nAK\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c80b1c428\">\nAlice Kim\n</span>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children rendered alongside preset props, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nAK\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c80b1c428\">\nAlice Kim\n</span>\n</div>\n<span data-badge>\nVerified\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nAK\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c80b1c428\">\nAlice Kim\n</span>\n</div>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nAK\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c80b1c428\">\nAlice Kim\n</span>\n</div>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nAK\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c80b1c428\">\nAlice Kim\n</span>\n</div>\n<span data-badge>\nVerified\n</span>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -432,6 +478,107 @@
     "snapshots": [
      "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<img alt=\"Alice Kim\" class=\"c1d1b1057 cb3f945f3 cbf033fe8 cc068d510\" src=\"/avatars/alice.jpg\">\n</img>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c80b1c428\">\nAlice Kim\n</span>\n<span class=\"c4647f690\">\n<strong>\nOwner\n</strong>\n</span>\n</div>\n<span data-status=\"online\">\nOnline\n<i data-parity-lifetime=\"trailing\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime trailing created=1 disposed=0",
      "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<img alt=\"Alice Kim\" class=\"c1d1b1057 cb3f945f3 cbf033fe8 cc068d510\" src=\"/avatars/alice.jpg\">\n</img>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c80b1c428\">\nAlice Kim\n</span>\n<span class=\"c4647f690\">\n<strong>\nOwner\n</strong>\n</span>\n</div>\n<span data-status=\"online\">\nOnline\n<i data-parity-lifetime=\"trailing\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime trailing created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children rendered alongside preset props, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nAK\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c80b1c428\">\nAlice Kim\n</span>\n</div>\n<span data-badge>\nVerified\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nAK\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c80b1c428\">\nAlice Kim\n</span>\n</div>\n<span data-badge>\nVerified\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "composes with children and compound sub-components without name, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\">\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c80b1c428\">\nGrace Hopper\n</span>\n<span class=\"c4647f690\">\nAdmiral\n</span>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\">\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c80b1c428\">\nGrace Hopper\n</span>\n<span class=\"c4647f690\">\nAdmiral\n</span>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "UserChipBody": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c8be4ea03 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"chip-body\">\n<span>\nBody\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c8be4ea03 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"chip-body\">\n<span>\nBody\n</span>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c8be4ea03 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"chip-body\">\n<span>\nBody\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c8be4ea03 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"chip-body\">\n<span>\nBody\n</span>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c8be4ea03 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"chip-body\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c8be4ea03 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"chip-body\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c8be4ea03 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"chip-body\">\n<span>\nBody\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c8be4ea03 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"chip-body\">\n<span>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c8be4ea03 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"chip-body\">\n<span>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c8be4ea03 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"chip-body\">\n<span>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c8be4ea03 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"chip-body\">\n<span>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c8be4ea03 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"chip-body\">\n<span>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "UserChipName": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<span class=\"c445db9b9 c80b1c428 c909660e0\" data-mol-id=\"chip-name\">\nAda Lovelace\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c445db9b9 c80b1c428 c909660e0\" data-mol-id=\"chip-name\">\nAda Lovelace\n</span>\n@route /",
+     "<span class=\"c445db9b9 c80b1c428 c909660e0\" data-mol-id=\"chip-name\">\nAda Lovelace\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c445db9b9 c80b1c428 c909660e0\" data-mol-id=\"chip-name\">\nAda Lovelace\n</span>\n@route /",
+     "<span class=\"c445db9b9 c80b1c428 c909660e0\" data-mol-id=\"chip-name\">\n</span>\n@route /",
+     "<span class=\"c445db9b9 c80b1c428 c909660e0\" data-mol-id=\"chip-name\">\n</span>\n@route /",
+     "<span class=\"c445db9b9 c80b1c428 c909660e0\" data-mol-id=\"chip-name\">\nAda Lovelace\n</span>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "UserChipSubtitle": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<span class=\"c4647f690 c7878ab2f\" data-mol-id=\"chip-sub\">\nMaintainer\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c4647f690 c7878ab2f\" data-mol-id=\"chip-sub\">\nMaintainer\n</span>\n@route /",
+     "<span class=\"c4647f690 c7878ab2f\" data-mol-id=\"chip-sub\">\nMaintainer\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c4647f690 c7878ab2f\" data-mol-id=\"chip-sub\">\nMaintainer\n</span>\n@route /",
+     "<span class=\"c4647f690 c7878ab2f\" data-mol-id=\"chip-sub\">\n</span>\n@route /",
+     "<span class=\"c4647f690 c7878ab2f\" data-mol-id=\"chip-sub\">\n</span>\n@route /",
+     "<span class=\"c4647f690 c7878ab2f\" data-mol-id=\"chip-sub\">\nMaintainer\n</span>\n@route /"
     ],
     "calls": []
    }

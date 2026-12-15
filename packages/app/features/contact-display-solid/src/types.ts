@@ -35,6 +35,8 @@ export interface ContactDisplayProps {
   layout?: 'card' | 'row' | 'compact'
   /** Optional right-side actions. */
   actions?: JSX.Element
+  /** Optional composable child content rendered inside the contact display. */
+  children?: JSX.Element
   /**
    * Activates the contact: the whole row becomes clickable through a
    * transparent native button covering it, named by the contact name (the

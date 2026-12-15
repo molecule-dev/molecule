@@ -79,7 +79,69 @@ export interface HeroMetricCardProps {
    * announces a loading state to assistive tech.
    */
   loading?: boolean
+  /** Custom composable content projected as default `<ng-content>`. */
+  children?: unknown
   /** Extra classes on the outer Card. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroMetricCardBody}. */
+export interface HeroMetricCardBodyProps {
+  /** Metric column content projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroMetricCardTitle}. */
+export interface HeroMetricCardTitleProps {
+  /** Metric label content projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroMetricCardValue}. */
+export interface HeroMetricCardValueProps {
+  /** Primary display value content projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroMetricCardUnit}. */
+export interface HeroMetricCardUnitProps {
+  /** Unit text or elements projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroMetricCardSubtitle}. */
+export interface HeroMetricCardSubtitleProps {
+  /** Supporting subtitle content projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroMetricCardAside}. */
+export interface HeroMetricCardAsideProps {
+  /** Right-side visual content projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
@@ -87,8 +149,10 @@ export interface HeroMetricCardProps {
 
 /** Props accepted by `HeroMetricTrendChip`. */
 export interface HeroMetricTrendChipProps {
-  /** Direction + pre-formatted delta string. */
-  trend: HeroMetricTrend
+  /** Direction + pre-formatted delta string. Optional when composing via `children`. */
+  trend?: HeroMetricTrend
+  /** Optional custom or appended chip content projected as default `<ng-content>`. */
+  children?: unknown
   /** Extra classes. */
   className?: string
 }

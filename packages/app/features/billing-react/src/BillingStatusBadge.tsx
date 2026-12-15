@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Pressable, Text } from '@molecule/app-ui-react/elements'
@@ -20,6 +22,9 @@ export interface BillingStatusBadgeProps {
    * on a paid tier. Defaults to `true`.
    */
   showCancel?: boolean
+
+  /** Optional extra content rendered inside the status wrapper. */
+  children?: ReactNode
 }
 
 /**
@@ -30,7 +35,7 @@ export interface BillingStatusBadgeProps {
  * @returns The rendered status badge.
  */
 export function BillingStatusBadge(props: BillingStatusBadgeProps): React.ReactElement | null {
-  const { onCanceled, className, showCancel = true } = props
+  const { onCanceled, className, showCancel = true, children } = props
   const cm = getClassMap()
   const { t } = useTranslation()
   const { data: status, loading, error } = useBillingStatus()
@@ -83,6 +88,7 @@ export function BillingStatusBadge(props: BillingStatusBadgeProps): React.ReactE
           })}
         </Text>
       )}
+      {children}
     </Box>
   )
 }

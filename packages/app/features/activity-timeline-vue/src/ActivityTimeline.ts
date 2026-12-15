@@ -59,19 +59,25 @@ const slotOrProp = (
 export const ActivityTimeline = defineComponent({
   name: 'ActivityTimeline',
   props: {
-    events: { type: Array as PropType<TimelineEventData[]>, required: true },
+    events: { type: Array as PropType<TimelineEventData[]>, default: () => [] },
     toneByKind: Object as PropType<Record<string, TimelineKindTone>>,
     defaultTone: Object as PropType<TimelineKindTone>,
     rowWrapper: Function as PropType<RowWrapper>,
     header: null,
     footer: null,
+    children: null,
     className: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
 
-    return (): VNode =>
-      h('div', { class: cm.cn(cm.card(), cm.sp('p', 6), props.className) }, [
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h('div', { class: cm.cn(cm.card(), cm.sp('p', 6), props.className) }, [
         ...slotOrProp(slots.header, props.header),
         h('div', { class: cm.cn(cm.stack(8), cm.position('relative')) }, [
           /*
@@ -91,7 +97,7 @@ export const ActivityTimeline = defineComponent({
               width: '1px',
             },
           }),
-          ...props.events.map((event) =>
+          ...(props.events ?? []).map((event) =>
             h(ActivityTimelineRow, {
               key: event.id,
               event,
@@ -101,8 +107,10 @@ export const ActivityTimeline = defineComponent({
                 : undefined,
             }),
           ),
+          ...defaultChildren,
         ]),
         ...slotOrProp(slots.footer, props.footer),
       ])
+    }
   },
 })

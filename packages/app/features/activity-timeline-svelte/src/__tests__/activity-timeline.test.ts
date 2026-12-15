@@ -9,7 +9,7 @@
  * @module
  */
 
-import { flushSync, mount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A Proxy ClassMap that echoes each accessed member name back as its token, so
@@ -43,6 +43,9 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import ActivityTimeline from '../ActivityTimeline.svelte'
 import ActivityTimelineDot from '../ActivityTimelineDot.svelte'
+import ActivityTimelineRow from '../ActivityTimelineRow.svelte'
+
+const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -111,6 +114,15 @@ describe('ActivityTimeline (theme-aware surface)', () => {
     const container = timelineOf({})
     expect(ownClasses(container)).toEqual([])
   })
+
+  it('renders children inside the timeline rail', () => {
+    const container = render(ActivityTimeline, {
+      className: 'tl-custom',
+      children: raw('<div data-child-row>Custom milestone</div>'),
+    })
+    expect(container.querySelector('.tl-custom')).not.toBeNull()
+    expect(container.querySelector('[data-child-row]')?.textContent).toBe('Custom milestone')
+  })
 })
 
 describe('ActivityTimelineRow text tokens', () => {
@@ -122,6 +134,15 @@ describe('ActivityTimelineRow text tokens', () => {
     const classes = allClasses(container)
     expect(classes).toContain('cm-textMuted')
     expect(classes).toContain('cm-uppercase')
+  })
+
+  it('renders children and merges className onto the row', () => {
+    const container = render(ActivityTimelineRow, {
+      className: 'row-custom',
+      children: raw('<span data-row-child>Extra detail</span>'),
+    })
+    expect(container.firstElementChild?.getAttribute('class')).toContain('row-custom')
+    expect(container.querySelector('[data-row-child]')?.textContent).toBe('Extra detail')
   })
 })
 
@@ -147,5 +168,14 @@ describe('ActivityTimelineDot default tone', () => {
     expect(cls).toContain('custom-dot')
     expect(cls).toContain('custom-icon')
     expect(cls).not.toContain('cm-bgPrimarySubtle')
+  })
+
+  it('renders children inside the dot', () => {
+    const container = render(ActivityTimelineDot, {
+      className: 'dot-custom',
+      children: raw('<span data-dot-child>★</span>'),
+    })
+    expect(container.firstElementChild?.getAttribute('class')).toContain('dot-custom')
+    expect(container.querySelector('[data-dot-child]')?.textContent).toBe('★')
   })
 })

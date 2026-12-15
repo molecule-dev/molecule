@@ -20,6 +20,7 @@
     showSavings = true,
     savingsLabel,
     className,
+    children,
   }: CurrencyDisplayProps = $props()
 
   /** The text-size token each React `size` value resolves to. */
@@ -65,4 +66,5 @@
       </span>
     {/if}
   {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </span>

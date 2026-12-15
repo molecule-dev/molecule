@@ -36,11 +36,12 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { DataTableCard } = await import('../DataTableCard.js')
+const { DataTableCard, DataTableCardBody, DataTableCardHeader, DataTableCardTitle } =
+  await import('../DataTableCard.js')
 const { RowWithActions } = await import('../RowWithActions.js')
 const { TableEmpty } = await import('../TableEmpty.js')
 const { TableFooter } = await import('../TableFooter.js')
-const { TableToolbar } = await import('../TableToolbar.js')
+const { TableToolbar, TableToolbarGroup, TableToolbarRow } = await import('../TableToolbar.js')
 
 /**
  * Renders one component with the given props and slots and returns its markup.
@@ -152,6 +153,63 @@ describe('DataTableCard', () => {
     expect(markup).toContain('data-mol-id="tbl-x"')
     expect(markup).toContain('card-cls')
   })
+
+  it('composes freely with children and compound sub-components without legacy columns prop', () => {
+    const markup = render(
+      DataTableCard,
+      { className: 'composed-card' },
+      {
+        default: () => [
+          h(DataTableCardHeader, null, {
+            default: () => [h(DataTableCardTitle, null, { default: () => 'Custom Table' })],
+          }),
+          h(DataTableCardBody, null, {
+            default: () => [h('div', { 'data-custom': '' }, 'Body')],
+          }),
+        ],
+      },
+    )
+    expect(markup).toContain('composed-card')
+    expect(markup).toContain('<h3')
+    expect(markup).toContain('Custom Table')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).not.toContain('<table')
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', () => {
+    const markup = render(
+      DataTableCard,
+      {},
+      {
+        default: () => [
+          h(
+            DataTableCardHeader,
+            { className: 'hdr-cls', dataMolId: 'dtc-hdr' },
+            {
+              default: () => [
+                h(
+                  DataTableCardTitle,
+                  { className: 'ttl-cls', dataMolId: 'dtc-ttl' },
+                  { default: () => 'T' },
+                ),
+              ],
+            },
+          ),
+          h(
+            DataTableCardBody,
+            { className: 'body-cls', dataMolId: 'dtc-body' },
+            { default: () => 'B' },
+          ),
+        ],
+      },
+    )
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="dtc-hdr"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="dtc-ttl"')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="dtc-body"')
+  })
 })
 
 describe('RowWithActions', () => {
@@ -244,6 +302,18 @@ describe('TableFooter', () => {
     const markup = render(TableFooter, { className: 'foot-cls' })
     expect(markup).toContain('foot-cls')
   })
+
+  it('composes freely with children without legacy left/right slots', () => {
+    const markup = render(
+      TableFooter,
+      { className: 'composed-foot' },
+      { default: () => [h('span', { 'data-summary': '' }, '10 rows')] },
+    )
+    expect(markup).toContain('composed-foot')
+    expect(markup).toContain('data-summary=""')
+    expect(markup).toContain('10 rows')
+    expect(markup).not.toContain('<div></div>')
+  })
 })
 
 describe('TableToolbar', () => {
@@ -261,5 +331,35 @@ describe('TableToolbar', () => {
   it('forwards className', () => {
     const markup = render(TableToolbar, { className: 'tb-cls' })
     expect(markup).toContain('tb-cls')
+  })
+
+  it('composes freely with children and compound sub-components without legacy left/right slots', () => {
+    const markup = render(
+      TableToolbar,
+      { className: 'composed-tb' },
+      {
+        default: () => [
+          h(
+            TableToolbarRow,
+            { className: 'row-cls', dataMolId: 'tb-row' },
+            {
+              default: () => [
+                h(
+                  TableToolbarGroup,
+                  { className: 'grp-cls', dataMolId: 'tb-grp' },
+                  { default: () => [h('span', { 'data-search': '' }, 'Search')] },
+                ),
+              ],
+            },
+          ),
+        ],
+      },
+    )
+    expect(markup).toContain('composed-tb')
+    expect(markup).toContain('row-cls')
+    expect(markup).toContain('data-mol-id="tb-row"')
+    expect(markup).toContain('grp-cls')
+    expect(markup).toContain('data-mol-id="tb-grp"')
+    expect(markup).toContain('data-search=""')
   })
 })

@@ -154,4 +154,15 @@ describe('Countdown', () => {
     const markup = mount(() => <Countdown target={30_000} className="cd-cls" />).innerHTML
     expect(markup).toContain('cd-cls')
   })
+
+  it('renders children and merges className', () => {
+    const markup = mount(() => (
+      <Countdown target={30_000} className="custom-countdown">
+        <span data-extra=""> remaining</span>
+      </Countdown>
+    )).innerHTML
+    expect(markup).toContain('custom-countdown')
+    expect(markup).toContain('30s')
+    expect(markup).toContain(' remaining')
+  })
 })

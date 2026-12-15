@@ -31,3 +31,4 @@
  */
 
 export * from './ContactForm.js'
+export * from './ContactFormParts.js'

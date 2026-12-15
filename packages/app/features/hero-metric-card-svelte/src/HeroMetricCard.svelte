@@ -6,7 +6,12 @@
   `progressRing`, `icon`) are snippets, or plain strings.
 -->
 <script lang="ts">
-  import { contentNodes, PresentWhileContent, useTranslation } from '@molecule/app-svelte'
+  import {
+    contentNodes,
+    ContentOrElse,
+    PresentWhileContent,
+    useTranslation,
+  } from '@molecule/app-svelte'
   import type { UIClassMap } from '@molecule/app-ui'
   import { getClassMap } from '@molecule/app-ui'
   import { Card } from '@molecule/app-ui-svelte'
@@ -59,6 +64,7 @@
     accent,
     onClick,
     loading = false,
+    children,
     className,
     dataMolId,
   }: HeroMetricCardProps = $props()
@@ -70,6 +76,22 @@
   const clickable = $derived(typeof onClick === 'function')
   const rightSlot = $derived(progressRing ?? icon)
   const hasUnit = $derived(unit !== undefined && unit !== null)
+  let childrenPresent = $state<boolean>()
+  const hasChildren = $derived(
+    typeof children === 'function'
+      ? childrenPresent !== false
+      : children !== undefined && children !== null && children !== '',
+  )
+  const hasLegacy = $derived(
+    title !== undefined ||
+      value !== undefined ||
+      hasUnit ||
+      trend !== undefined ||
+      Boolean(subtitle) ||
+      Boolean(rightSlot) ||
+      Boolean(loading),
+  )
+  const showLegacy = $derived(hasLegacy || !hasChildren)
   const loadingLabel = $derived(
     t('hero-metric-card.loading', {}, { defaultValue: 'Loading metric…' }),
   )
@@ -140,62 +162,71 @@
       class={cm.flex({ justify: 'between', align: 'center', gap: 'md' })}
       aria-busy={loading || undefined}
     >
-      <div class={cm.stack(2)}>
-        <span
-          class={cm.cn(
-            cm.textSize('xs'),
-            cm.fontWeight('bold'),
-            cm.uppercase,
-            cm.trackingWide,
-            cm.textMuted,
-          )}
-        >
-          {#if typeof title === 'function'}{@render title?.()}{:else}{title}{/if}
-        </span>
-        {#if loading}
+      {#if showLegacy}
+        <div class={cm.stack(2)}>
           <span
-            class={cm.cn(cm.textSize('5xl'), cm.fontWeight('bold'))}
-            role="status"
-            aria-live="polite"
+            class={cm.cn(
+              cm.textSize('xs'),
+              cm.fontWeight('bold'),
+              cm.uppercase,
+              cm.trackingWide,
+              cm.textMuted,
+            )}
           >
-            {loadingLabel}
+            {#if typeof title === 'function'}{@render title?.()}{:else if title !== undefined && title !== null}{title}{/if}
           </span>
-        {:else}
-          <div class={cm.flex({ align: 'baseline', gap: 'xs' })}>
+          {#if loading}
             <span
-              class={cm.cn(cm.textSize('5xl'), cm.fontWeight('extrabold'), cm.heroMetricCardValue)}
+              class={cm.cn(cm.textSize('5xl'), cm.fontWeight('bold'))}
+              role="status"
+              aria-live="polite"
             >
-              {#if typeof value === 'function'}{@render value?.()}{:else}{value}{/if}
+              {loadingLabel}
             </span>
-            {#if hasUnit}
-              <PresentWhileContent
-                tag="span"
-                class={cm.cn(cm.textSize('lg'), cm.fontWeight('medium'), cm.textMuted)}
+          {:else}
+            <div class={cm.flex({ align: 'baseline', gap: 'xs' })}>
+              <span
+                class={cm.cn(
+                  cm.textSize('5xl'),
+                  cm.fontWeight('extrabold'),
+                  cm.heroMetricCardValue,
+                )}
               >
-                {#if typeof unit === 'function'}{@render unit?.()}{:else}{unit}{/if}
-              </PresentWhileContent>
+                {#if typeof value === 'function'}{@render value?.()}{:else if value !== undefined && value !== null}{value}{/if}
+              </span>
+              {#if hasUnit}
+                <PresentWhileContent
+                  tag="span"
+                  class={cm.cn(cm.textSize('lg'), cm.fontWeight('medium'), cm.textMuted)}
+                >
+                  {#if typeof unit === 'function'}{@render unit?.()}{:else}{unit}{/if}
+                </PresentWhileContent>
+              {/if}
+            </div>
+          {/if}
+          {#if !loading && trend}
+            <HeroMetricTrendChip {trend} />
+          {/if}
+          {#if !loading && subtitle}
+            <PresentWhileContent tag="span" class={cm.cn(cm.textSize('sm'), cm.textMuted)}>
+              {#if typeof subtitle === 'function'}{@render subtitle?.()}{:else}{subtitle}{/if}
+            </PresentWhileContent>
+          {/if}
+        </div>
+        {#if rightSlot}
+          <div bind:this={rightEl} class={cm.flex({ align: 'center', justify: 'center' })}>
+            {#if progressRing}
+              {#if typeof progressRing === 'function'}{@render progressRing?.()}{:else}{progressRing}{/if}
+            {/if}
+            {#if !ringRenders && icon}
+              {#if typeof icon === 'function'}{@render icon?.()}{:else}{icon}{/if}
             {/if}
           </div>
         {/if}
-        {#if !loading && trend}
-          <HeroMetricTrendChip {trend} />
-        {/if}
-        {#if !loading && subtitle}
-          <PresentWhileContent tag="span" class={cm.cn(cm.textSize('sm'), cm.textMuted)}>
-            {#if typeof subtitle === 'function'}{@render subtitle?.()}{:else}{subtitle}{/if}
-          </PresentWhileContent>
-        {/if}
-      </div>
-      {#if rightSlot}
-        <div bind:this={rightEl} class={cm.flex({ align: 'center', justify: 'center' })}>
-          {#if progressRing}
-            {#if typeof progressRing === 'function'}{@render progressRing?.()}{:else}{progressRing}{/if}
-          {/if}
-          {#if !ringRenders && icon}
-            {#if typeof icon === 'function'}{@render icon?.()}{:else}{icon}{/if}
-          {/if}
-        </div>
       {/if}
+      {#if typeof children === 'function'}<ContentOrElse bind:present={childrenPresent}
+          >{@render children?.()}</ContentOrElse
+        >{:else if children !== undefined && children !== null}{children}{/if}
     </div>
   </div>
 </Card>

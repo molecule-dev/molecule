@@ -36,7 +36,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { AddressDisplay } = await import('../AddressDisplay.jsx')
+const {
+  AddressDisplay,
+  AddressDisplayActions,
+  AddressDisplayBody,
+  AddressDisplayLeading,
+  AddressDisplayLines,
+  AddressDisplayName,
+} = await import('../AddressDisplay.jsx')
 
 const address = {
   line1: '123 Main St',
@@ -107,5 +114,46 @@ describe('AddressDisplay', () => {
   it('forwards className', () => {
     const container = mount(() => <AddressDisplay address={address} className="ad-cls" />)
     expect(container.innerHTML).toContain('ad-cls')
+  })
+
+  it('renders children without requiring address prop', () => {
+    const container = mount(() => (
+      <AddressDisplay className="ad-custom">
+        <span data-custom="">PO Box 42</span>
+      </AddressDisplay>
+    ))
+    expect(container.innerHTML).toContain('ad-custom')
+    expect(container.innerHTML).toContain('PO Box 42')
+    expect(container.innerHTML).not.toContain('<address')
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', () => {
+    const container = mount(() => (
+      <AddressDisplay>
+        <AddressDisplayLeading className="lead-cls" dataMolId="addr-lead">
+          📍
+        </AddressDisplayLeading>
+        <AddressDisplayBody className="body-cls" dataMolId="addr-body">
+          <AddressDisplayName className="name-cls" dataMolId="addr-name">
+            Acme HQ
+          </AddressDisplayName>
+          <AddressDisplayLines className="lines-cls" dataMolId="addr-lines">
+            123 Main St
+          </AddressDisplayLines>
+        </AddressDisplayBody>
+        <AddressDisplayActions className="act-cls" dataMolId="addr-act">
+          Edit
+        </AddressDisplayActions>
+      </AddressDisplay>
+    ))
+    expect(container.innerHTML).toContain('lead-cls')
+    expect(container.innerHTML).toContain('data-mol-id="addr-lead"')
+    expect(container.innerHTML).toContain('body-cls')
+    expect(container.innerHTML).toContain('name-cls')
+    expect(container.innerHTML).toContain('Acme HQ')
+    expect(container.innerHTML).toContain('lines-cls')
+    expect(container.innerHTML).toContain('123 Main St')
+    expect(container.innerHTML).toContain('act-cls')
+    expect(container.innerHTML).toContain('Edit')
   })
 })

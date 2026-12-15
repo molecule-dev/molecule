@@ -17,7 +17,14 @@
 
   import type { ContactDisplayProps } from './types.js'
 
-  let { contact, layout = 'card', actions, onClick, className }: ContactDisplayProps = $props()
+  let {
+    contact,
+    layout = 'card',
+    actions,
+    children,
+    onClick,
+    className,
+  }: ContactDisplayProps = $props()
 
   const cm = $derived(getClassMap())
   const nameId = $props.id()
@@ -113,4 +120,5 @@
       {#if typeof actions === 'function'}{@render actions?.()}{:else}{actions}{/if}
     </PresentWhileContent>
   {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

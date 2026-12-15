@@ -7,7 +7,7 @@
  * @module
  */
 
-import type { Component } from 'solid-js'
+import { type Component, Show } from 'solid-js'
 
 import { useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
@@ -29,12 +29,6 @@ export const HeroMetricTrendChip: Component<HeroMetricTrendChipProps> = (props) 
   const { t } = useTranslation()
   const cm = getClassMap()
 
-  const arrow = (): string => (props.trend.direction === 'up' ? '▲' : '▼')
-  const label = (): string =>
-    props.trend.direction === 'up'
-      ? t('hero-metric-card.trend.up', {}, { defaultValue: 'Trending up' })
-      : t('hero-metric-card.trend.down', {}, { defaultValue: 'Trending down' })
-
   return (
     <span
       class={cm.cn(
@@ -44,10 +38,24 @@ export const HeroMetricTrendChip: Component<HeroMetricTrendChipProps> = (props) 
         props.className,
       )}
     >
-      <span aria-label={label()} role="img">
-        {arrow()}
-      </span>
-      <span>{props.trend.delta}</span>
+      <Show when={props.trend}>
+        {(trend) => (
+          <>
+            <span
+              aria-label={
+                trend().direction === 'up'
+                  ? t('hero-metric-card.trend.up', {}, { defaultValue: 'Trending up' })
+                  : t('hero-metric-card.trend.down', {}, { defaultValue: 'Trending down' })
+              }
+              role="img"
+            >
+              {trend().direction === 'up' ? '▲' : '▼'}
+            </span>
+            <span>{trend().delta}</span>
+          </>
+        )}
+      </Show>
+      {props.children}
     </span>
   )
 }

@@ -6,3 +6,6 @@
  */
 
 export { default as EditorToolbar } from './EditorToolbar.svelte'
+export { default as EditorToolbarActions } from './EditorToolbarActions.svelte'
+export { default as EditorToolbarGroup } from './EditorToolbarGroup.svelte'
+export { default as EditorToolbarTitle } from './EditorToolbarTitle.svelte'

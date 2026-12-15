@@ -37,7 +37,7 @@ export const ChartLegend = defineComponent({
   props: {
     items: {
       type: Array as PropType<ChartLegendItem[]>,
-      required: true,
+      default: () => [],
     },
     onToggle: Function as PropType<ChartLegendProps['onToggle']>,
     layout: {
@@ -45,12 +45,18 @@ export const ChartLegend = defineComponent({
       default: 'horizontal',
     },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [toRaw(props.children)]
+          : []
+      return h(
         'div',
         {
           class: cm.cn(
@@ -63,43 +69,47 @@ export const ChartLegend = defineComponent({
             props.className,
           ),
         },
-        props.items.map((it) => {
-          const content = h('span', { class: cm.flex({ align: 'center', gap: 'xs' }) }, [
-            h('span', {
-              'aria-hidden': 'true',
-              style: {
-                display: 'inline-block',
-                width: '10px',
-                height: '10px',
-                borderRadius: '2px',
-                background: it.color,
-                opacity: it.hidden ? 0.3 : 1,
-              },
-            }),
-            h(
-              'span',
+        [
+          ...(props.items ?? []).map((it) => {
+            const content = h('span', { class: cm.flex({ align: 'center', gap: 'xs' }) }, [
+              h('span', {
+                'aria-hidden': 'true',
+                style: {
+                  display: 'inline-block',
+                  width: '10px',
+                  height: '10px',
+                  borderRadius: '2px',
+                  background: it.color,
+                  opacity: it.hidden ? 0.3 : 1,
+                },
+              }),
+              h(
+                'span',
+                {
+                  class: cm.cn(cm.textSize('sm'), it.hidden ? cm.textSize('sm') : undefined),
+                  style: it.hidden ? { opacity: 0.5 } : undefined,
+                },
+                nodeChildren(it.label),
+              ),
+              ...(it.value !== undefined
+                ? [h('span', { class: cm.textSize('sm') }, nodeChildren(it.value))]
+                : []),
+            ])
+            if (!props.onToggle) return h('span', { key: it.id }, [content])
+            return h(
+              'button',
               {
-                class: cm.cn(cm.textSize('sm'), it.hidden ? cm.textSize('sm') : undefined),
-                style: it.hidden ? { opacity: 0.5 } : undefined,
+                key: it.id,
+                type: 'button',
+                onClick: () => props.onToggle?.(it.id),
+                'aria-pressed': String(!it.hidden),
               },
-              nodeChildren(it.label),
-            ),
-            ...(it.value !== undefined
-              ? [h('span', { class: cm.textSize('sm') }, nodeChildren(it.value))]
-              : []),
-          ])
-          if (!props.onToggle) return h('span', { key: it.id }, [content])
-          return h(
-            'button',
-            {
-              key: it.id,
-              type: 'button',
-              onClick: () => props.onToggle?.(it.id),
-              'aria-pressed': String(!it.hidden),
-            },
-            [content],
-          )
-        }),
+              [content],
+            )
+          }),
+          ...defaultChildren,
+        ],
       )
+    }
   },
 })

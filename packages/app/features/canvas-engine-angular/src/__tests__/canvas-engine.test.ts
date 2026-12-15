@@ -8,6 +8,14 @@
  * @module
  */
 
+import '@angular/compiler'
+import {
+  ChangeDetectionStrategy,
+  Component,
+  createComponent,
+  provideZonelessChangeDetection,
+} from '@angular/core'
+import { createApplication } from '@angular/platform-browser'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
@@ -39,7 +47,9 @@ vi.mock('@molecule/app-angular', async (importOriginal) => ({
   }),
 }))
 
+import { CanvasEngine } from '../canvas-engine.component.js'
 import type { CanvasDocument, VectorElement } from '../types.js'
+import { VectorElementSvg } from '../vector-element-svg.component.js'
 import { type MountedEngine, mountEngine } from './helpers.js'
 
 const mounted: MountedEngine[] = []
@@ -176,5 +186,57 @@ describe('<CanvasEngine>', () => {
     m.engine().redo()
     m.tick()
     expect(docOf(m)).toEqual(aligned)
+  })
+
+  it('renders custom children and merges className on CanvasEngine', async () => {
+    const doc = baseDoc()
+    const Host = Component({
+      selector: 'mol-canvas-engine-child-host',
+      standalone: true,
+      imports: [CanvasEngine],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div mol-canvas-engine [document]="doc" className="custom-engine"><span data-child="overlay">Overlay</span></div>`,
+    })(
+      class {
+        doc = doc
+      },
+    )
+    const appRef = await createApplication({ providers: [provideZonelessChangeDetection()] })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    const root = host.querySelector('[data-mol-id="canvas-engine"]')
+    expect(root?.getAttribute('class')).toContain('custom-engine')
+    expect(host.querySelector('[data-child="overlay"]')?.textContent).toBe('Overlay')
+    appRef.destroy()
+    host.remove()
+  })
+
+  it('renders custom children and merges className on VectorElementSvg', async () => {
+    const el: VectorElement = { id: 'r1', kind: 'rect', x: 0, y: 0, width: 10, height: 10 }
+    const Host = Component({
+      selector: 'mol-vector-element-child-host',
+      standalone: true,
+      imports: [VectorElementSvg],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<svg><g mol-vector-element-svg [element]="el" className="custom-vec"><svg:circle data-child="handle" cx="0" cy="0" r="3"></svg:circle></g></svg>`,
+    })(
+      class {
+        el = el
+      },
+    )
+    const appRef = await createApplication({ providers: [provideZonelessChangeDetection()] })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    const group = host.querySelector('[data-mol-id="canvas-engine-element"]')
+    expect(group?.getAttribute('class')).toContain('custom-vec')
+    expect(host.querySelector('[data-child="handle"]')).not.toBeNull()
+    appRef.destroy()
+    host.remove()
   })
 })

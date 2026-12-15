@@ -11,6 +11,7 @@ import { setClassMap, type UIClassMap } from '@molecule/app-ui'
 
 import { CanvasEngine } from '../CanvasEngine.js'
 import type { CanvasDocument, CanvasEngineHandle, VectorElement } from '../types.js'
+import { VectorElementSvg } from '../VectorElementSvg.js'
 
 /** Build a UIClassMap stub via Proxy. */
 function buildStubClassMap(): UIClassMap {
@@ -246,5 +247,32 @@ describe('<CanvasEngine>', () => {
       </Wrap>,
     )
     expect(doc).toEqual(aligned)
+  })
+
+  it('renders custom children and merges className on CanvasEngine', () => {
+    const { container } = render(
+      <Wrap>
+        <CanvasEngine document={baseDoc()} className="custom-engine">
+          <span data-child="overlay">Overlay</span>
+        </CanvasEngine>
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="canvas-engine"]')
+    expect(root?.getAttribute('class')).toContain('custom-engine')
+    expect(container.querySelector('[data-child="overlay"]')?.textContent).toBe('Overlay')
+  })
+
+  it('renders custom children and merges className on VectorElementSvg', () => {
+    const el: VectorElement = { id: 'r1', kind: 'rect', x: 0, y: 0, width: 10, height: 10 }
+    const { container } = render(
+      <svg>
+        <VectorElementSvg element={el} className="custom-vec">
+          <circle data-child="handle" cx={0} cy={0} r={3} />
+        </VectorElementSvg>
+      </svg>,
+    )
+    const group = container.querySelector('[data-mol-id="canvas-engine-element"]')
+    expect(group?.getAttribute('class')).toContain('custom-vec')
+    expect(container.querySelector('[data-child="handle"]')).not.toBeNull()
   })
 })

@@ -299,6 +299,7 @@ export const ColorPicker: Component<ColorPickerProps> = (props) => {
           </label>
         ))}
       </div>
+      {props.children}
     </div>
   )
 }

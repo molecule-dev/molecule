@@ -7,10 +7,236 @@
 import type { ElementRef } from '@angular/core'
 import { Component, ViewChild } from '@angular/core'
 
-import { MolPlacement, setElementPresent, usePlacement } from '@molecule/app-angular'
+import {
+  MolPlacement,
+  placeContent,
+  placeContentBefore,
+  setElementPresent,
+  usePlacement,
+} from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { styleText } from '@molecule/app-ui-angular'
+
+/**
+ * Composable header row inside a {@link ChartCard}.
+ */
+@Component({
+  selector: 'header[mol-chart-card-header]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class ChartCardHeader {
+  /** Extra classes appended to the header container. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the header class list.
+   *
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ justify: 'between', align: 'start', gap: 'sm' }), this.className)
+  }
+}
+
+/**
+ * Composable title heading inside a {@link ChartCard}.
+ */
+@Component({
+  selector: 'h3[mol-chart-card-title]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class ChartCardTitle {
+  /** Extra classes appended to the title heading. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the title heading class list.
+   *
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('base'), cm.fontWeight('semibold'), this.className)
+  }
+}
+
+/**
+ * Composable supporting description inside a {@link ChartCard}.
+ */
+@Component({
+  selector: 'p[mol-chart-card-description]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class ChartCardDescription {
+  /** Extra classes appended to the description paragraph. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the description paragraph class list.
+   *
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), this.className)
+  }
+}
+
+/**
+ * Composable right-aligned actions container inside a {@link ChartCardHeader}.
+ */
+@Component({
+  selector: 'div[mol-chart-card-actions]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class ChartCardActions {
+  /** Extra classes appended to the actions row. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the actions row class list.
+   *
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm' }), this.className)
+  }
+}
+
+/**
+ * Composable KPI summary strip inside a {@link ChartCard}.
+ */
+@Component({
+  selector: 'div[mol-chart-card-summary]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class ChartCardSummary {
+  /** Extra classes appended to the summary row. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the summary strip class list.
+   *
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'md', wrap: 'wrap' }), this.className)
+  }
+}
+
+/**
+ * Composable chart plot container inside a {@link ChartCard}, preserving a minimum height.
+ */
+@Component({
+  selector: 'div[mol-chart-card-body]',
+  standalone: true,
+  inputs: ['minChartHeight', 'className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[style]': 'bodyStyle()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class ChartCardBody {
+  /** Minimum chart height so responsive charts do not collapse. Defaults to `240`. */
+  minChartHeight?: number
+  /** Extra classes appended to the chart body container. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the optional class list.
+   *
+   * @returns The class string or `null`.
+   */
+  classes(): string | null {
+    return this.className ? getClassMap().cn(this.className) : null
+  }
+
+  /**
+   * Computes the minimum-height inline style.
+   *
+   * @returns The style attribute text.
+   */
+  bodyStyle(): string {
+    return styleText({ minHeight: this.minChartHeight ?? 240 }) ?? ''
+  }
+}
+
+/**
+ * Composable footer container inside a {@link ChartCard}.
+ */
+@Component({
+  selector: 'div[mol-chart-card-footer]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class ChartCardFooter {
+  /** Extra classes appended to the footer container. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the optional class list.
+   *
+   * @returns The class string or `null`.
+   */
+  classes(): string | null {
+    return this.className ? getClassMap().cn(this.className) : null
+  }
+}
 
 /**
  * ChartCard component.
@@ -51,7 +277,7 @@ import { styleText } from '@molecule/app-ui-angular'
     '[attr.data-mol-id]': 'dataMolId ?? null',
   },
   // prettier-ignore
-  template: `<div [class]="stackClasses()"><header [class]="headerClasses()"><div [class]="titleBlockClasses()"><h3 [class]="titleClasses()">@if (hasTitle) {{{ title }}}<ng-content select="[slot=title]" /></h3><p #descriptionEl [class]="descriptionClasses()">@if (hasDescription) {{{ description }}}<ng-content select="[slot=description]" /></p></div><div #actionsEl [class]="actionsClasses()">@if (hasActions) {{{ actions }}}<ng-content select="[slot=actions]" /></div></header><div #summaryEl [class]="summaryClasses()">@if (hasSummary) {{{ summary }}}<ng-content select="[slot=summary]" /></div><div [style]="chartHeightStyle()"><ng-content></ng-content></div><div #footerEl>@if (hasFooter) {{{ footer }}}<ng-content select="[slot=footer]" /></div></div>`,
+  template: `<div [class]="stackClasses()"><header #headerEl [class]="headerClasses()"><div [class]="titleBlockClasses()"><h3 #titleEl [class]="titleClasses()">@if (hasTitle) {{{ title }}}<ng-content select="[slot=title]" /></h3><p #descriptionEl [class]="descriptionClasses()">@if (hasDescription) {{{ description }}}<ng-content select="[slot=description]" /></p></div><div #actionsEl [class]="actionsClasses()">@if (hasActions) {{{ actions }}}<ng-content select="[slot=actions]" /></div></header><div #summaryEl [class]="summaryClasses()">@if (hasSummary) {{{ summary }}}<ng-content select="[slot=summary]" /></div><div #chartBodyEl [style]="chartHeightStyle()"><ng-content></ng-content></div><div #footerEl>@if (hasFooter) {{{ footer }}}<ng-content select="[slot=footer]" /></div></div>`,
 })
 export class ChartCard {
   /** Card heading — a string input, or `[slot=title]` projected content. */
@@ -71,6 +297,10 @@ export class ChartCard {
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 
+  /** The header row (detached when no title/description/actions render). */
+  @ViewChild('headerEl', { static: true }) private headerEl?: ElementRef<HTMLElement>
+  /** The title heading (detached when no title input or projected title renders). */
+  @ViewChild('titleEl', { static: true }) private titleEl?: ElementRef<HTMLHeadingElement>
   /** The description paragraph (always in the title block; detached while it has nothing to render). */
   @ViewChild('descriptionEl', { static: true })
   private descriptionEl?: ElementRef<HTMLParagraphElement>
@@ -78,27 +308,52 @@ export class ChartCard {
   @ViewChild('actionsEl', { static: true }) private actionsEl?: ElementRef<HTMLDivElement>
   /** The summary strip (always in the stack; detached while it has nothing to render). */
   @ViewChild('summaryEl', { static: true }) private summaryEl?: ElementRef<HTMLDivElement>
+  /** The legacy chart-body wrapper (unwrapped in pure compound composition mode). */
+  @ViewChild('chartBodyEl', { static: true }) private chartBodyEl?: ElementRef<HTMLDivElement>
   /** The footer (always in the stack; detached while it has nothing to render). */
   @ViewChild('footerEl', { static: true }) private footerEl?: ElementRef<HTMLDivElement>
 
   /**
    * Keeps each optional region on the page only while it renders a text input
    * or projected content, re-decided whenever either changes (a slot taken
-   * away and given back included).
+   * away and given back included). In pure compound composition mode (no
+   * legacy slots or `minChartHeight`), projected children sit directly in the
+   * stack container with no extra chart-body wrapper.
    */
   constructor() {
     usePlacement((hasContent) => {
+      const title = this.titleEl?.nativeElement
+      const showTitle = this.hasTitle || (title ? hasContent(title) : false)
       const description = this.descriptionEl?.nativeElement
-      setElementPresent(
-        description,
-        this.hasDescription || (description ? hasContent(description) : false),
-      )
+      const showDescription = this.hasDescription || (description ? hasContent(description) : false)
       const actions = this.actionsEl?.nativeElement
-      setElementPresent(actions, this.hasActions || (actions ? hasContent(actions) : false))
+      const showActions = this.hasActions || (actions ? hasContent(actions) : false)
+      const header = this.headerEl?.nativeElement
+      const showHeader = showTitle || showDescription || showActions
       const summary = this.summaryEl?.nativeElement
-      setElementPresent(summary, this.hasSummary || (summary ? hasContent(summary) : false))
+      const showSummary = this.hasSummary || (summary ? hasContent(summary) : false)
       const footer = this.footerEl?.nativeElement
-      setElementPresent(footer, this.hasFooter || (footer ? hasContent(footer) : false))
+      const showFooter = this.hasFooter || (footer ? hasContent(footer) : false)
+      const hasLegacyChrome =
+        showHeader || showSummary || showFooter || this.minChartHeight !== undefined
+
+      setElementPresent(title, showTitle)
+      setElementPresent(description, showDescription)
+      setElementPresent(actions, showActions)
+      setElementPresent(header, showHeader)
+      setElementPresent(summary, showSummary)
+      setElementPresent(footer, showFooter)
+
+      const chartBody = this.chartBodyEl?.nativeElement
+      if (chartBody) {
+        if (hasLegacyChrome) {
+          placeContent(chartBody, null)
+          setElementPresent(chartBody, true)
+        } else {
+          placeContentBefore(chartBody, chartBody)
+          setElementPresent(chartBody, false)
+        }
+      }
     })
   }
 
@@ -115,7 +370,9 @@ export class ChartCard {
    * @returns True when the title input renders as text.
    */
   get hasTitle(): boolean {
-    return this.title !== undefined && this.title !== null
+    return (
+      this.title !== undefined && this.title !== null && this.title !== false && this.title !== ''
+    )
   }
 
   /**

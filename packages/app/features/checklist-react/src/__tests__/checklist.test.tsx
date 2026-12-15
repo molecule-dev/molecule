@@ -118,4 +118,17 @@ describe('Checklist', () => {
     )
     expect(markup).toContain('cl-cls')
   })
+
+  it('renders custom children and merges className', () => {
+    const markup = html(
+      createElement(
+        Checklist,
+        { items, onToggle: () => {}, className: 'custom-cl' },
+        createElement('div', { 'data-child': 'footer' }, 'Footer note'),
+      ),
+    )
+    expect(markup).toContain('data-child="footer"')
+    expect(markup).toContain('Footer note')
+    expect(markup).toContain('custom-cl')
+  })
 })

@@ -49,9 +49,170 @@ const slotOrTruthy = (
 }
 
 /**
+ * Leading icon / avatar container for a composed {@link AddressDisplay}.
+ *
+ * @param props - Component props (see {@link AddressDisplayLeadingProps}).
+ * @returns The leading container component.
+ */
+export const AddressDisplayLeading = defineComponent({
+  name: 'AddressDisplayLeading',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
+        'div',
+        { class: cm.cn(cm.shrink0, props.className), 'data-mol-id': props.dataMolId },
+        defaultChildren,
+      )
+    }
+  },
+})
+
+/**
+ * Content column for a composed {@link AddressDisplay}.
+ *
+ * @param props - Component props (see {@link AddressDisplayBodyProps}).
+ * @returns The body column component.
+ */
+export const AddressDisplayBody = defineComponent({
+  name: 'AddressDisplayBody',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
+        'div',
+        {
+          class: cm.cn(cm.flex1, cm.stack(1), cm.textSize('sm'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildren,
+      )
+    }
+  },
+})
+
+/**
+ * Name / label span for a composed {@link AddressDisplay}.
+ *
+ * @param props - Component props (see {@link AddressDisplayNameProps}).
+ * @returns The name span component.
+ */
+export const AddressDisplayName = defineComponent({
+  name: 'AddressDisplayName',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
+        'span',
+        {
+          class: cm.cn(cm.fontWeight('semibold'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildren,
+      )
+    }
+  },
+})
+
+/**
+ * Address lines container (`<address>`) for a composed {@link AddressDisplay}.
+ *
+ * @param props - Component props (see {@link AddressDisplayLinesProps}).
+ * @returns The address lines component.
+ */
+export const AddressDisplayLines = defineComponent({
+  name: 'AddressDisplayLines',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
+        'address',
+        {
+          class: cm.cn(cm.stack(0), props.className),
+          style: { fontStyle: 'normal' },
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildren,
+      )
+    }
+  },
+})
+
+/**
+ * Trailing actions container for a composed {@link AddressDisplay}.
+ *
+ * @param props - Component props (see {@link AddressDisplayActionsProps}).
+ * @returns The actions container component.
+ */
+export const AddressDisplayActions = defineComponent({
+  name: 'AddressDisplayActions',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
+        'div',
+        { class: cm.cn(cm.shrink0, props.className), 'data-mol-id': props.dataMolId },
+        defaultChildren,
+      )
+    }
+  },
+})
+
+/**
  * Formatted multi-line address display with optional name, phone, leading
  * slot, and right-side actions. Set `inline` to render all fields on a single
- * line (e.g., in a table cell).
+ * line (e.g., in a table cell). Compose freely with `children` and the
+ * `AddressDisplay*` sub-components, or pass legacy props.
  *
  * The name, leading and actions are node-valued props: pass them as a prop or
  * as the same-named slot — both work.
@@ -62,19 +223,20 @@ const slotOrTruthy = (
 export const AddressDisplay = defineComponent({
   name: 'AddressDisplay',
   props: {
-    address: { type: Object as PropType<Address>, required: true },
+    address: { type: Object as PropType<Address>, default: undefined },
     name: null,
     phone: { type: String, default: undefined },
     leading: null,
     actions: null,
     inline: { type: Boolean, default: undefined },
+    children: null,
     className: { type: String, default: undefined },
   },
   setup(props, { slots }) {
     const cm = getClassMap()
 
     return (): VNode => {
-      const lines = joinAddress(props.address)
+      const lines = props.address ? joinAddress(props.address) : []
       const body = props.inline
         ? h('span', lines.join(', '))
         : h(
@@ -83,16 +245,27 @@ export const AddressDisplay = defineComponent({
             lines.map((line) => h('span', { style: { display: 'block' } }, line)),
           )
       const name = slotOrTruthy(slots.name, props.name)
+      const hasBody = props.address !== undefined || name.length > 0 || Boolean(props.phone)
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       return h('div', { class: cm.cn(cm.flex({ align: 'start', gap: 'sm' }), props.className) }, [
         ...slotOrTruthy(slots.leading, props.leading),
-        h('div', { class: cm.cn(cm.flex1, cm.stack(1), cm.textSize('sm')) }, [
-          ...(name.length > 0 ? [h('span', { class: cm.fontWeight('semibold') }, name)] : []),
-          body,
-          ...(props.phone
-            ? [h('a', { href: `tel:${props.phone}`, class: cm.link }, props.phone)]
-            : []),
-        ]),
+        ...(hasBody
+          ? [
+              h('div', { class: cm.cn(cm.flex1, cm.stack(1), cm.textSize('sm')) }, [
+                ...(name.length > 0 ? [h('span', { class: cm.fontWeight('semibold') }, name)] : []),
+                ...(props.address ? [body] : []),
+                ...(props.phone
+                  ? [h('a', { href: `tel:${props.phone}`, class: cm.link }, props.phone)]
+                  : []),
+              ]),
+            ]
+          : []),
         ...slotOrTruthy(slots.actions, props.actions),
+        ...defaultChildren,
       ])
     }
   },

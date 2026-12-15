@@ -28,6 +28,7 @@
     onPlay,
     onPause,
     onEnded,
+    children,
     className,
   }: AudioPlayerProps = $props()
 
@@ -193,21 +194,24 @@
 )}{#if value === undefined || value === null}{fallback}{:else if typeof value === 'function'}{@render value?.()}{:else}{value}{/if}{/snippet}
 
 <div class={cm.cn(cm.stack(2), cm.sp('p', 3), className)}>
-  <audio
-    bind:this={audio}
-    {src}
-    autoplay={autoPlay}
-    {muted}
-    preload="metadata"
-    style="display: none"
-    ><track
-      bind:this={trackElement}
-      kind="captions"
-      src={captions}
-      srclang={captionsLang}
-      label={captionsLabel ?? t('audio.captions', {}, { defaultValue: 'Captions' })}
-    /></audio
-  >{#if shows(title) || shows(subtitle)}<PresentWhileContent tag="header" class={cm.stack(0)}>
+  {#if src !== undefined}<audio
+      bind:this={audio}
+      {src}
+      autoplay={autoPlay}
+      {muted}
+      preload="metadata"
+      style="display: none"
+      ><track
+        bind:this={trackElement}
+        kind="captions"
+        src={captions}
+        srclang={captionsLang}
+        label={captionsLabel ?? t('audio.captions', {}, { defaultValue: 'Captions' })}
+      /></audio
+    >{/if}{#if shows(title) || shows(subtitle)}<PresentWhileContent
+      tag="header"
+      class={cm.stack(0)}
+    >
       {#if shows(title)}<PresentWhileContent
           tag="span"
           class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}
@@ -215,41 +219,42 @@
         >{/if}{#if shows(subtitle)}<PresentWhileContent tag="span" class={cm.textSize('xs')}
           >{@render content(subtitle, '')}</PresentWhileContent
         >{/if}
-    </PresentWhileContent>{/if}{#if shows(visualizer)}{@render content(visualizer, '')}{/if}
-  <div class={cm.flex({ align: 'center', gap: 'sm' })}>
-    <Button
-      variant="ghost"
-      size="sm"
-      onClick={toggle}
-      data-mol-id="audio-player-toggle"
-      aria-label={playing
-        ? t('audio.pause', {}, { defaultValue: 'Pause' })
-        : t('audio.play', {}, { defaultValue: 'Play' })}
-      ><span aria-hidden="true">{playing ? '⏸' : '▶'}</span></Button
-    ><span class={cm.textSize('xs')} style="min-width: 64px"
-      >{`${fmt(current)} / ${fmt(duration)}`}</span
-    ><input
-      type="range"
-      min="0"
-      max={duration || 0}
-      step="0.1"
-      use:rangeValue={current}
-      oninput={onSeek}
-      aria-label={t('audio.seek', {}, { defaultValue: 'Seek' })}
-      data-mol-id="audio-player-seek"
-      class={cm.flex1}
-    /><Button
-      variant="ghost"
-      size="sm"
-      onClick={toggleMute}
-      data-mol-id="audio-player-mute"
-      aria-label={muted
-        ? t('audio.unmute', {}, { defaultValue: 'Unmute' })
-        : t('audio.mute', {}, { defaultValue: 'Mute' })}
-      ><span aria-hidden="true">{muted ? '🔇' : '🔊'}</span></Button
-    >
-  </div>
-  {#if captions}<p
+    </PresentWhileContent>{/if}{#if shows(visualizer)}{@render content(
+      visualizer,
+      '',
+    )}{/if}{#if src !== undefined}<div class={cm.flex({ align: 'center', gap: 'sm' })}>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={toggle}
+        data-mol-id="audio-player-toggle"
+        aria-label={playing
+          ? t('audio.pause', {}, { defaultValue: 'Pause' })
+          : t('audio.play', {}, { defaultValue: 'Play' })}
+        ><span aria-hidden="true">{playing ? '⏸' : '▶'}</span></Button
+      ><span class={cm.textSize('xs')} style="min-width: 64px"
+        >{`${fmt(current)} / ${fmt(duration)}`}</span
+      ><input
+        type="range"
+        min="0"
+        max={duration || 0}
+        step="0.1"
+        use:rangeValue={current}
+        oninput={onSeek}
+        aria-label={t('audio.seek', {}, { defaultValue: 'Seek' })}
+        data-mol-id="audio-player-seek"
+        class={cm.flex1}
+      /><Button
+        variant="ghost"
+        size="sm"
+        onClick={toggleMute}
+        data-mol-id="audio-player-mute"
+        aria-label={muted
+          ? t('audio.unmute', {}, { defaultValue: 'Unmute' })
+          : t('audio.mute', {}, { defaultValue: 'Mute' })}
+        ><span aria-hidden="true">{muted ? '🔇' : '🔊'}</span></Button
+      >
+    </div>{/if}{#if captions}<p
       aria-live="polite"
       data-mol-id="audio-player-captions"
       lang={captionsLang}
@@ -257,5 +262,5 @@
       style="min-height: 1.5em; white-space: pre-line"
     >
       {caption}
-    </p>{/if}
+    </p>{/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null && children !== false}{children}{/if}
 </div>

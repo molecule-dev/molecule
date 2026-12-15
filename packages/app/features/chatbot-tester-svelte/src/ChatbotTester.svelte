@@ -28,6 +28,7 @@
     botPickerLabel,
     inputPlaceholder,
     sendLabel,
+    children,
     className,
   }: ChatbotTesterProps = $props()
 
@@ -38,6 +39,7 @@
 
   /** React's `bots ?? []`. */
   const shownBots = $derived<TesterBotOption[]>(bots ?? [])
+  const hasLegacy = $derived(messages !== undefined || onSend !== undefined)
   /** React's `botPickerLabel` default: `t()`'s `'Test bot'`, used whenever the prop renders nothing. */
   const defaultLabel = $derived(
     t('chatbotTester.label.testBot', undefined, { defaultValue: 'Test bot' }),
@@ -87,7 +89,7 @@
     const text = input.trim()
     if (!text) return
     input = ''
-    await onSend(text)
+    await onSend?.(text)
   }
 
   /**
@@ -131,7 +133,9 @@
       </select>
     </div>
   {/if}
-  <ChatbotTesterMessages {messages} {loading} {emptyState} />
+  {#if hasLegacy}
+    <ChatbotTesterMessages messages={messages ?? []} {loading} {emptyState} />
+  {/if}
   {#if error}
     <PresentWhileContent
       tag="p"
@@ -141,12 +145,15 @@
       {#if typeof error === 'function'}{@render error?.()}{:else}{error}{/if}
     </PresentWhileContent>
   {/if}
-  <ChatbotTesterInput
-    value={input}
-    onChange={(next: string) => (input = next)}
-    onSend={handleSend}
-    {loading}
-    placeholder={inputPlaceholder}
-    {sendLabel}
-  />
+  {#if hasLegacy}
+    <ChatbotTesterInput
+      value={input}
+      onChange={(next: string) => (input = next)}
+      onSend={handleSend}
+      {loading}
+      placeholder={inputPlaceholder}
+      {sendLabel}
+    />
+  {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

@@ -38,8 +38,17 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { CtaCard } = await import('../CtaCard.jsx')
-const { EmptyState } = await import('../EmptyState.jsx')
+const {
+  CtaCard,
+  CtaCardActions,
+  CtaCardBody,
+  CtaCardDescription,
+  CtaCardEyebrow,
+  CtaCardMedia,
+  CtaCardTitle,
+} = await import('../CtaCard.jsx')
+const { EmptyState, EmptyStateActions, EmptyStateDescription, EmptyStateIcon, EmptyStateTitle } =
+  await import('../EmptyState.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -153,6 +162,46 @@ describe('EmptyState', () => {
     expect(markup).toContain('Section empty')
     expect(markup).not.toContain('<h3')
   })
+
+  it('renders composable children directly inside the empty state', () => {
+    const markup = mount(() => (
+      <EmptyState className="composed-empty">
+        <div data-custom="">Custom empty body</div>
+      </EmptyState>
+    )).innerHTML
+    expect(markup).toContain('composed-empty')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom empty body')
+    expect(markup).not.toContain('<h3')
+  })
+
+  it('renders EmptyState compound sub-components with merged className and data-mol-id', () => {
+    const markup = mount(() => (
+      <EmptyState size="md" dataMolId="es-root">
+        <EmptyStateIcon size="md" className="ico-cls" dataMolId="es-ico">
+          I
+        </EmptyStateIcon>
+        <EmptyStateTitle size="md" headingLevel={2} className="ttl-cls" dataMolId="es-ttl">
+          Empty title
+        </EmptyStateTitle>
+        <EmptyStateDescription className="dsc-cls" dataMolId="es-dsc">
+          Empty description
+        </EmptyStateDescription>
+        <EmptyStateActions className="act-cls" dataMolId="es-act">
+          <button type="button">Create</button>
+        </EmptyStateActions>
+      </EmptyState>
+    )).innerHTML
+    expect(markup).toContain('ico-cls')
+    expect(markup).toContain('data-mol-id="es-ico"')
+    expect(markup).toContain('<h2')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('Empty title')
+    expect(markup).toContain('dsc-cls')
+    expect(markup).toContain('Empty description')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('Create')
+  })
 })
 
 describe('CtaCard', () => {
@@ -190,5 +239,50 @@ describe('CtaCard', () => {
     )).innerHTML
     expect(markup).toContain('data-mol-id="cta-x"')
     expect(markup).toContain('cta-cls')
+  })
+
+  it('renders composable children directly inside the CTA card', () => {
+    const markup = mount(() => (
+      <CtaCard className="composed-cta">
+        <div data-custom="">Custom CTA content</div>
+      </CtaCard>
+    )).innerHTML
+    expect(markup).toContain('composed-cta')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom CTA content')
+    expect(markup).not.toContain('<h3')
+  })
+
+  it('renders CtaCard compound sub-components with merged className and data-mol-id', () => {
+    const markup = mount(() => (
+      <CtaCard layout="horizontal" dataMolId="cta-root">
+        <CtaCardMedia className="med-cls" dataMolId="cta-med">
+          M
+        </CtaCardMedia>
+        <CtaCardBody className="bdy-cls" dataMolId="cta-bdy">
+          <CtaCardEyebrow className="eye-cls" dataMolId="cta-eye">
+            NEW
+          </CtaCardEyebrow>
+          <CtaCardTitle className="ttl-cls" dataMolId="cta-ttl">
+            Upgrade
+          </CtaCardTitle>
+          <CtaCardDescription className="dsc-cls" dataMolId="cta-dsc">
+            More features
+          </CtaCardDescription>
+          <CtaCardActions className="act-cls" dataMolId="cta-act">
+            <button type="button">Start</button>
+          </CtaCardActions>
+        </CtaCardBody>
+      </CtaCard>
+    )).innerHTML
+    expect(markup).toContain('med-cls')
+    expect(markup).toContain('bdy-cls')
+    expect(markup).toContain('eye-cls')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('dsc-cls')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="cta-ttl"')
+    expect(markup).toContain('Upgrade')
+    expect(markup).toContain('Start')
   })
 })

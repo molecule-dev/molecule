@@ -32,3 +32,4 @@
  */
 
 export * from './CollapsibleSection.js'
+export * from './CollapsibleSectionParts.js'

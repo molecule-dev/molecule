@@ -306,4 +306,15 @@ describe('ContactDisplay', () => {
     expect(action().parentElement!.getAttribute('class')).toBe('cm-position')
     expect(action()).not.toBeNull()
   })
+
+  it('renders children and merges className', async () => {
+    const markup = (
+      await render(
+        { contact, className: 'custom-contact' },
+        '<span data-extra="">VIP Contact</span>',
+      )
+    ).host.innerHTML
+    expect(markup).toContain('custom-contact')
+    expect(markup).toContain('VIP Contact')
+  })
 })

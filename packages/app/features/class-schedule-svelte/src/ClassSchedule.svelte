@@ -25,6 +25,7 @@
     onEventClick,
     onSlotClick,
     className,
+    children,
   }: ClassScheduleProps = $props()
 
   // Base of the day headers' ids — the columns' `aria-labelledby` names them
@@ -339,4 +340,5 @@
       </div>
     {/each}
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

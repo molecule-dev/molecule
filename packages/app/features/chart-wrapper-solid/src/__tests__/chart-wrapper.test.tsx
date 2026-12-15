@@ -48,7 +48,16 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
   ),
 }))
 
-const { ChartCard } = await import('../ChartCard.jsx')
+const {
+  ChartCard,
+  ChartCardActions,
+  ChartCardBody,
+  ChartCardDescription,
+  ChartCardFooter,
+  ChartCardHeader,
+  ChartCardSummary,
+  ChartCardTitle,
+} = await import('../ChartCard.jsx')
 const { ChartLegend } = await import('../ChartLegend.jsx')
 
 const disposers: Array<() => void> = []
@@ -123,6 +132,82 @@ describe('ChartCard', () => {
     expect(markup).toContain('data-mol-id="chart-x"')
     expect(markup).toContain('cc-cls')
   })
+
+  it('composes freely with children and compound sub-components without requiring title', () => {
+    const markup = mount(() => (
+      <ChartCard className="composed-card">
+        <ChartCardHeader>
+          <div>
+            <ChartCardTitle>Revenue</ChartCardTitle>
+            <ChartCardDescription>Last 12 months</ChartCardDescription>
+          </div>
+          <ChartCardActions>
+            <button type="button">30d</button>
+          </ChartCardActions>
+        </ChartCardHeader>
+        <ChartCardSummary>Total 12,345</ChartCardSummary>
+        <ChartCardBody minChartHeight={320}>
+          <div data-plot="">plot</div>
+        </ChartCardBody>
+        <ChartCardFooter>Source: ledger</ChartCardFooter>
+      </ChartCard>
+    )).innerHTML
+    expect(markup).toContain('composed-card')
+    expect(markup).toContain('<header')
+    expect(markup).toContain('Revenue')
+    expect(markup).toContain('Last 12 months')
+    expect(markup).toContain('30d')
+    expect(markup).toContain('Total 12,345')
+    expect(markup).toContain('data-plot=""')
+    expect(markup).toContain('Source: ledger')
+    expect(markup).toMatch(/min-height:\s*320px/)
+  })
+
+  it('forwards className and dataMolId on ChartCard compound sub-components', () => {
+    const markup = mount(() => (
+      <div>
+        <ChartCardHeader className="h-cls" dataMolId="cc-h">
+          H
+        </ChartCardHeader>
+        <ChartCardTitle className="t-cls" dataMolId="cc-t">
+          T
+        </ChartCardTitle>
+        <ChartCardDescription className="d-cls" dataMolId="cc-d">
+          D
+        </ChartCardDescription>
+        <ChartCardActions className="a-cls" dataMolId="cc-a">
+          A
+        </ChartCardActions>
+        <ChartCardSummary className="s-cls" dataMolId="cc-s">
+          S
+        </ChartCardSummary>
+        <ChartCardBody className="b-cls" dataMolId="cc-b">
+          B
+        </ChartCardBody>
+        <ChartCardFooter className="f-cls" dataMolId="cc-f">
+          F
+        </ChartCardFooter>
+      </div>
+    )).innerHTML
+    for (const token of [
+      'h-cls',
+      'data-mol-id="cc-h"',
+      't-cls',
+      'data-mol-id="cc-t"',
+      'd-cls',
+      'data-mol-id="cc-d"',
+      'a-cls',
+      'data-mol-id="cc-a"',
+      's-cls',
+      'data-mol-id="cc-s"',
+      'b-cls',
+      'data-mol-id="cc-b"',
+      'f-cls',
+      'data-mol-id="cc-f"',
+    ]) {
+      expect(markup).toContain(token)
+    }
+  })
 })
 
 describe('ChartLegend', () => {
@@ -172,5 +257,15 @@ describe('ChartLegend', () => {
   it('forwards className', () => {
     const markup = mount(() => <ChartLegend items={items} className="leg-cls" />).innerHTML
     expect(markup).toContain('leg-cls')
+  })
+
+  it('renders children inside the legend', () => {
+    const markup = mount(() => (
+      <ChartLegend items={items}>
+        <span data-extra="">Custom item</span>
+      </ChartLegend>
+    )).innerHTML
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Custom item')
   })
 })

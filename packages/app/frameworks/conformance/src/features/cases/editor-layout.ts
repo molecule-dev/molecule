@@ -50,6 +50,59 @@ export const editorLayoutFeature: FeatureCases = {
             { type: 'props', props: { sidePanelOpen: true } },
           ],
         },
+        {
+          name: 'composed with children directly',
+          children: [{ tag: 'div', attrs: { 'data-custom': '' }, children: ['Custom editor'] }],
+        },
+        {
+          name: 'legacy slots alongside children',
+          slots: { topBar, canvas },
+          children: [{ tag: 'div', attrs: { 'data-extra': '' }, children: ['Extra'] }],
+        },
+      ],
+    },
+    {
+      component: 'EditorLayoutTopBar',
+      cases: [
+        { name: 'renders children', children: [{ tag: 'span', children: ['Bar'] }] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-bar', dataMolId: 'el-bar' },
+          children: ['Bar'],
+        },
+      ],
+    },
+    {
+      component: 'EditorLayoutBody',
+      cases: [
+        { name: 'renders children', children: [{ tag: 'div', children: ['Body'] }] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-body', dataMolId: 'el-body' },
+          children: ['Body'],
+        },
+      ],
+    },
+    {
+      component: 'EditorLayoutCanvas',
+      cases: [
+        { name: 'renders children', children: [{ tag: 'div', children: ['Canvas'] }] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-canvas', dataMolId: 'el-canvas' },
+          children: ['Canvas'],
+        },
+      ],
+    },
+    {
+      component: 'EditorLayoutSidePanel',
+      cases: [
+        { name: 'renders children', children: [{ tag: 'div', children: ['Panel'] }] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-panel', dataMolId: 'el-panel' },
+          children: ['Panel'],
+        },
       ],
     },
   ],

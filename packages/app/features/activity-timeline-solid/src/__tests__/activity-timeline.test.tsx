@@ -44,6 +44,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 const { ActivityTimeline } = await import('../ActivityTimeline.jsx')
 const { ActivityTimelineDot } = await import('../ActivityTimelineDot.jsx')
+const { ActivityTimelineRow } = await import('../ActivityTimelineRow.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -109,6 +110,16 @@ describe('ActivityTimeline (theme-aware surface)', () => {
     const container = mount(() => <ActivityTimeline events={events} />)
     expect(ownClasses(container)).toEqual([])
   })
+
+  it('renders children inside the timeline rail', () => {
+    const container = mount(() => (
+      <ActivityTimeline className="tl-custom">
+        <div data-child-row="">Custom milestone</div>
+      </ActivityTimeline>
+    ))
+    expect(container.querySelector('.tl-custom')).not.toBeNull()
+    expect(container.querySelector('[data-child-row]')?.textContent).toBe('Custom milestone')
+  })
 })
 
 describe('ActivityTimelineRow text tokens', () => {
@@ -120,6 +131,16 @@ describe('ActivityTimelineRow text tokens', () => {
     const classes = allClasses(container)
     expect(classes).toContain('cm-textMuted')
     expect(classes).toContain('cm-uppercase')
+  })
+
+  it('renders children and merges className onto the row', () => {
+    const container = mount(() => (
+      <ActivityTimelineRow className="row-custom">
+        <span data-row-child="">Extra detail</span>
+      </ActivityTimelineRow>
+    ))
+    expect(container.firstElementChild?.getAttribute('class')).toContain('row-custom')
+    expect(container.querySelector('[data-row-child]')?.textContent).toBe('Extra detail')
   })
 })
 
@@ -147,5 +168,15 @@ describe('ActivityTimelineDot default tone', () => {
     expect(cls).toContain('custom-dot')
     expect(cls).toContain('custom-icon')
     expect(cls).not.toContain('cm-bgPrimarySubtle')
+  })
+
+  it('renders children inside the dot', () => {
+    const container = mount(() => (
+      <ActivityTimelineDot className="dot-custom">
+        <span data-dot-child="">★</span>
+      </ActivityTimelineDot>
+    ))
+    expect(container.firstElementChild?.getAttribute('class')).toContain('dot-custom')
+    expect(container.querySelector('[data-dot-child]')?.textContent).toBe('★')
   })
 })

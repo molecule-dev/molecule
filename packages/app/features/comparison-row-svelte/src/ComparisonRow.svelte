@@ -18,11 +18,14 @@
     deltaPct,
     formatDelta,
     periodLabel,
+    children,
     className,
   }: ComparisonRowProps = $props()
 
   const cm = $derived(getClassMap())
   const hasDelta = $derived(deltaPct !== undefined && Number.isFinite(deltaPct))
+  const hasLeft = $derived(label !== undefined || Boolean(periodLabel))
+  const hasRight = $derived(current !== undefined || previous !== undefined || hasDelta)
   const arrow = $derived(
     !hasDelta || deltaPct === undefined ? '' : deltaPct > 0 ? '▲' : deltaPct < 0 ? '▼' : '–',
   )
@@ -37,33 +40,42 @@
 </script>
 
 <div class={cm.cn(cm.flex({ align: 'baseline', justify: 'between', gap: 'md' }), className)}>
-  <div class={cm.stack(0)}>
-    <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}>
-      {#if typeof label === 'function'}{@render label?.()}{:else}{label}{/if}
-    </span>
-    {#if periodLabel}
-      <PresentWhileContent tag="span" class={cm.textSize('xs')}>
-        {#if typeof periodLabel === 'function'}{@render periodLabel?.()}{:else}{periodLabel}{/if}
-      </PresentWhileContent>
-    {/if}
-  </div>
-  <div class={cm.flex({ align: 'baseline', gap: 'sm' })}>
-    <span class={cm.cn(cm.textSize('lg'), cm.fontWeight('bold'))}>
-      {#if typeof current === 'function'}{@render current?.()}{:else}{current}{/if}
-    </span>
-    {#if previous !== undefined}
-      <PresentWhileContent
-        tag="span"
-        class={cm.cn(cm.textSize('xs'))}
-        style="text-decoration: line-through; opacity: 0.6"
-      >
-        {#if typeof previous === 'function'}{@render previous?.()}{:else}{previous}{/if}
-      </PresentWhileContent>
-    {/if}
-    {#if hasDelta && deltaPct !== undefined}
-      <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), deltaToneClass)}>
-        {#if formatDelta}{@render formatDelta?.(deltaPct)}{:else}{arrow} {pct}%{/if}
-      </span>
-    {/if}
-  </div>
+  {#if hasLeft}
+    <PresentWhileContent tag="div" class={cm.stack(0)}>
+      {#if label !== undefined}
+        <PresentWhileContent tag="span" class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}>
+          {#if typeof label === 'function'}{@render label?.()}{:else}{label}{/if}
+        </PresentWhileContent>
+      {/if}
+      {#if periodLabel}
+        <PresentWhileContent tag="span" class={cm.textSize('xs')}>
+          {#if typeof periodLabel === 'function'}{@render periodLabel?.()}{:else}{periodLabel}{/if}
+        </PresentWhileContent>
+      {/if}
+    </PresentWhileContent>
+  {/if}
+  {#if hasRight}
+    <PresentWhileContent tag="div" class={cm.flex({ align: 'baseline', gap: 'sm' })}>
+      {#if current !== undefined}
+        <PresentWhileContent tag="span" class={cm.cn(cm.textSize('lg'), cm.fontWeight('bold'))}>
+          {#if typeof current === 'function'}{@render current?.()}{:else}{current}{/if}
+        </PresentWhileContent>
+      {/if}
+      {#if previous !== undefined}
+        <PresentWhileContent
+          tag="span"
+          class={cm.cn(cm.textSize('xs'))}
+          style="text-decoration: line-through; opacity: 0.6"
+        >
+          {#if typeof previous === 'function'}{@render previous?.()}{:else}{previous}{/if}
+        </PresentWhileContent>
+      {/if}
+      {#if hasDelta && deltaPct !== undefined}
+        <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), deltaToneClass)}>
+          {#if formatDelta}{@render formatDelta?.(deltaPct)}{:else}{arrow} {pct}%{/if}
+        </span>
+      {/if}
+    </PresentWhileContent>
+  {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

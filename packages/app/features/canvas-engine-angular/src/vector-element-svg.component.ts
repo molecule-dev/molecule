@@ -6,6 +6,8 @@
 
 import { Component, forwardRef } from '@angular/core'
 
+import { getClassMap } from '@molecule/app-ui'
+
 import type {
   VectorElement,
   VectorEllipse,
@@ -60,12 +62,13 @@ function transformAttr(element: VectorElement): string | null {
   standalone: true,
   // Its own template renders a group’s children through this component.
   imports: [forwardRef(() => VectorElementSvg)],
-  inputs: ['element', 'selected'],
+  inputs: ['element', 'selected', 'className'],
   host: {
     'data-mol-id': 'canvas-engine-element',
     '[attr.data-canvas-element-id]': 'element.id',
     '[attr.data-canvas-element-kind]': 'element.kind',
     '[attr.data-selected]': 'selected ? "true" : "false"',
+    '[attr.class]': 'classes()',
     '[attr.transform]': 'transform()',
     '[style]': 'styleText()',
   },
@@ -125,13 +128,25 @@ function transformAttr(element: VectorElement): string | null {
       @for (child of g.children; track child.id) {
         <g mol-vector-element-svg [element]="child" [selected]="selected"></g>
       }
-    }`,
+    }
+    <ng-content></ng-content>`,
 })
 export class VectorElementSvg {
   /** Element to draw. */
   element!: VectorElement
   /** Whether the element is currently selected (drives `data-selected`). */
   selected?: boolean
+  /** Extra classes merged onto the element `<g>` wrapper. */
+  className?: string
+
+  /**
+   * The element `<g>` wrapper's class list, or null when empty.
+   *
+   * @returns The class string or null.
+   */
+  classes(): string | null {
+    return getClassMap().cn(this.className) || null
+  }
 
   /**
    * The element narrowed to a rect, for the template's branch.

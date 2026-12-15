@@ -36,7 +36,12 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
-import { DetailPageLayout } from '../DetailPageLayout.js'
+import {
+  DetailPageLayout,
+  DetailPageLayoutBody,
+  DetailPageLayoutMain,
+  DetailPageLayoutSidebar,
+} from '../DetailPageLayout.js'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -114,5 +119,66 @@ describe('DetailPageLayout', () => {
     const markup = render({ dataMolId: 'dpl-x', className: 'dpl-cls' }, { main: () => ['x'] })
     expect(markup).toContain('data-mol-id="dpl-x"')
     expect(markup).toContain('dpl-cls')
+  })
+
+  it('composes freely with children and compound sub-components without legacy main prop', () => {
+    const markup = render(
+      { className: 'composed-layout' },
+      {
+        default: () => [
+          h(DetailPageLayoutBody, null, {
+            default: () => [
+              h(DetailPageLayoutMain, null, {
+                default: () => [h('div', { 'data-body': '' }, 'M')],
+              }),
+              h(
+                DetailPageLayoutSidebar,
+                { width: 'sm' },
+                { default: () => [h('div', { 'data-side': '' }, 'S')] },
+              ),
+            ],
+          }),
+        ],
+      },
+    )
+    expect(markup).toContain('composed-layout')
+    expect(markup).toContain('data-body=""')
+    expect(markup).toContain('data-side=""')
+    expect(markup).toContain('flex-basis: 256px')
+    expect(markup.match(/<main/g)?.length).toBe(1)
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', () => {
+    const markup = render(
+      {},
+      {
+        default: () => [
+          h(
+            DetailPageLayoutBody,
+            { className: 'body-cls', dataMolId: 'dpl-body' },
+            {
+              default: () => [
+                h(
+                  DetailPageLayoutMain,
+                  { className: 'main-cls', dataMolId: 'dpl-main' },
+                  { default: () => 'M' },
+                ),
+                h(
+                  DetailPageLayoutSidebar,
+                  { className: 'side-cls', dataMolId: 'dpl-side', width: 'lg' },
+                  { default: () => 'S' },
+                ),
+              ],
+            },
+          ),
+        ],
+      },
+    )
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="dpl-body"')
+    expect(markup).toContain('main-cls')
+    expect(markup).toContain('data-mol-id="dpl-main"')
+    expect(markup).toContain('side-cls')
+    expect(markup).toContain('data-mol-id="dpl-side"')
   })
 })

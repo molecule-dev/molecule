@@ -35,6 +35,8 @@ export interface ContactDisplayProps {
   layout?: 'card' | 'row' | 'compact'
   /** Optional right-side actions — passed as a prop or as the `actions` slot. */
   actions?: VNodeChild
+  /** Optional composable child content rendered inside the contact display. */
+  children?: VNodeChild
   /**
    * Activates the contact: the whole row becomes clickable through a
    * transparent native button covering it, named by the contact name (the

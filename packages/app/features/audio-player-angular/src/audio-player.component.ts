@@ -94,11 +94,11 @@ function fmt(s: number): string {
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `<audio #audio [attr.src]="src" [attr.autoplay]="autoPlay ? '' : null" [muted]="muted" preload="metadata" style="display: none"><track #track kind="captions" [attr.src]="captions" [attr.srclang]="captionsLang" [attr.label]="trackLabel()" /></audio><header #header [class]="stackClasses()"><span #titleSpan [class]="titleClasses()"><ng-content select="[slot=title]"></ng-content>@if (isTemplate(title)) {<ng-container [ngTemplateOutlet]="asTemplate(title)" />}@if (titleText()) {{{ titleText() }}}</span><span #subtitleSpan [class]="subtitleClasses()"><ng-content select="[slot=subtitle]"></ng-content>@if (isTemplate(subtitle)) {<ng-container [ngTemplateOutlet]="asTemplate(subtitle)" />}@if (subtitleText()) {{{ subtitleText() }}}</span></header><span #visualizerSlot><ng-content select="[slot=visualizer]"></ng-content></span>@if (isTemplate(visualizer)) {<ng-container [ngTemplateOutlet]="asTemplate(visualizer)" />}@if (visualizerText()) {{{ visualizerText() }}}<div [class]="controlsClasses()"><button mol-button [variant]="'ghost'" [size]="'sm'" (click)="toggle()" data-mol-id="audio-player-toggle" [attr.aria-label]="toggleLabel()"><span aria-hidden="true">{{ playing ? '⏸' : '▶' }}</span></button><span [class]="timeClasses()" style="min-width: 64px">{{ timeText() }}</span><input type="range" [attr.min]="0" [attr.max]="duration || 0" [attr.step]="0.1" [attr.value]="current" (input)="onSeek($event)" [attr.aria-label]="seekLabel()" data-mol-id="audio-player-seek" [class]="seekClasses()" /><button mol-button [variant]="'ghost'" [size]="'sm'" (click)="toggleMute()" data-mol-id="audio-player-mute" [attr.aria-label]="muteLabel()"><span aria-hidden="true">{{ muted ? '🔇' : '🔊' }}</span></button></div>@if (captions) {<p aria-live="polite" data-mol-id="audio-player-captions" [attr.lang]="captionsLang" [class]="captionClasses()" style="min-height: 1.5em; white-space: pre-line">{{ caption }}</p>}`,
+  template: `@if (src !== undefined) {<audio #audio [attr.src]="src" [attr.autoplay]="autoPlay ? '' : null" [muted]="muted" preload="metadata" style="display: none"><track #track kind="captions" [attr.src]="captions" [attr.srclang]="captionsLang" [attr.label]="trackLabel()" /></audio>}<header #header [class]="stackClasses()"><span #titleSpan [class]="titleClasses()"><ng-content select="[slot=title]"></ng-content>@if (isTemplate(title)) {<ng-container [ngTemplateOutlet]="asTemplate(title)" />}@if (titleText()) {{{ titleText() }}}</span><span #subtitleSpan [class]="subtitleClasses()"><ng-content select="[slot=subtitle]"></ng-content>@if (isTemplate(subtitle)) {<ng-container [ngTemplateOutlet]="asTemplate(subtitle)" />}@if (subtitleText()) {{{ subtitleText() }}}</span></header><span #visualizerSlot><ng-content select="[slot=visualizer]"></ng-content></span>@if (isTemplate(visualizer)) {<ng-container [ngTemplateOutlet]="asTemplate(visualizer)" />}@if (visualizerText()) {{{ visualizerText() }}}@if (src !== undefined) {<div [class]="controlsClasses()"><button mol-button [variant]="'ghost'" [size]="'sm'" (click)="toggle()" data-mol-id="audio-player-toggle" [attr.aria-label]="toggleLabel()"><span aria-hidden="true">{{ playing ? '⏸' : '▶' }}</span></button><span [class]="timeClasses()" style="min-width: 64px">{{ timeText() }}</span><input type="range" [attr.min]="0" [attr.max]="duration || 0" [attr.step]="0.1" [attr.value]="current" (input)="onSeek($event)" [attr.aria-label]="seekLabel()" data-mol-id="audio-player-seek" [class]="seekClasses()" /><button mol-button [variant]="'ghost'" [size]="'sm'" (click)="toggleMute()" data-mol-id="audio-player-mute" [attr.aria-label]="muteLabel()"><span aria-hidden="true">{{ muted ? '🔇' : '🔊' }}</span></button></div>}@if (captions) {<p aria-live="polite" data-mol-id="audio-player-captions" [attr.lang]="captionsLang" [class]="captionClasses()" style="min-height: 1.5em; white-space: pre-line">{{ caption }}</p>}<ng-content></ng-content>`,
 })
 export class AudioPlayer implements OnInit, AfterViewInit, OnChanges, OnDestroy {
   /** Audio source URL (a file, a stream or a data URI). */
-  src = ''
+  src?: string
   /** Optional title / track name: a string input, or projected `[slot=title]` content. */
   title?: unknown
   /** Optional artist / source label: a string input, or projected `[slot=subtitle]` content. */
@@ -545,5 +545,140 @@ export class AudioPlayer implements OnInit, AfterViewInit, OnChanges, OnDestroy 
     // in front of the capture point's place and the point itself leaves the page.
     placeContentBefore(wrapper, wrapper)
     setElementPresent(wrapper, false)
+  }
+}
+
+/** Header stack holding title and subtitle for a composed {@link AudioPlayer}. */
+@Component({
+  selector: 'header[mol-audio-player-header]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AudioPlayerHeader {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the header class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.stack(0), this.className)
+  }
+}
+
+/** Title text for a composed {@link AudioPlayer}. */
+@Component({
+  selector: 'span[mol-audio-player-title]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AudioPlayerTitle {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the title class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), this.className)
+  }
+}
+
+/** Subtitle / artist text for a composed {@link AudioPlayer}. */
+@Component({
+  selector: 'span[mol-audio-player-subtitle]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AudioPlayerSubtitle {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the subtitle class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), this.className)
+  }
+}
+
+/** Waveform / visualizer container for a composed {@link AudioPlayer}. */
+@Component({
+  selector: 'div[mol-audio-player-visualizer]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AudioPlayerVisualizer {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the visualizer container class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.w('full'), this.className)
+  }
+}
+
+/** Playback controls row for a composed {@link AudioPlayer}. */
+@Component({
+  selector: 'div[mol-audio-player-controls]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AudioPlayerControls {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the controls row class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm' }), this.className)
   }
 }

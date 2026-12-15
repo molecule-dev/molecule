@@ -7,3 +7,6 @@
 
 export { default as AvatarStack } from './AvatarStack.svelte'
 export { default as UserChip } from './UserChip.svelte'
+export { default as UserChipBody } from './UserChipBody.svelte'
+export { default as UserChipName } from './UserChipName.svelte'
+export { default as UserChipSubtitle } from './UserChipSubtitle.svelte'

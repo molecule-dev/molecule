@@ -44,6 +44,144 @@ const present = (
 ): boolean => toChildArray(slot ? slot() : prop).length > 0
 
 /**
+ * Top flex row for a composed {@link DetailHeader}.
+ *
+ * @param props - Component props (see `DetailHeaderMainProps`).
+ * @returns The main row component.
+ */
+export const DetailHeaderMain = defineComponent({
+  name: 'DetailHeaderMain',
+  props: {
+    children: null,
+    className: { type: String, default: undefined },
+    dataMolId: { type: String, default: undefined },
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(
+            cm.flex({ justify: 'between', align: 'center', gap: 'md', wrap: 'wrap' }),
+            props.className,
+          ),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Primary heading for a composed {@link DetailHeader}.
+ *
+ * @param props - Component props (see `DetailHeaderTitleProps`).
+ * @returns The title component.
+ */
+export const DetailHeaderTitle = defineComponent({
+  name: 'DetailHeaderTitle',
+  props: {
+    children: null,
+    className: { type: String, default: undefined },
+    dataMolId: { type: String, default: undefined },
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'h1',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), props.className),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Subtitle paragraph for a composed {@link DetailHeader}.
+ *
+ * @param props - Component props (see `DetailHeaderSubtitleProps`).
+ * @returns The subtitle component.
+ */
+export const DetailHeaderSubtitle = defineComponent({
+  name: 'DetailHeaderSubtitle',
+  props: {
+    children: null,
+    className: { type: String, default: undefined },
+    dataMolId: { type: String, default: undefined },
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'p',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(cm.textSize('sm'), props.className),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Action controls group for a composed {@link DetailHeader}.
+ *
+ * @param props - Component props (see `DetailHeaderActionsProps`).
+ * @returns The actions group component.
+ */
+export const DetailHeaderActions = defineComponent({
+  name: 'DetailHeaderActions',
+  props: {
+    children: null,
+    className: { type: String, default: undefined },
+    dataMolId: { type: String, default: undefined },
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(cm.flex({ align: 'center', gap: 'sm' }), props.className),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Metadata / chips row for a composed {@link DetailHeader}.
+ *
+ * @param props - Component props (see `DetailHeaderMetaProps`).
+ * @returns The meta row component.
+ */
+export const DetailHeaderMeta = defineComponent({
+  name: 'DetailHeaderMeta',
+  props: {
+    children: null,
+    className: { type: String, default: undefined },
+    dataMolId: { type: String, default: undefined },
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(cm.flex({ align: 'center', gap: 'sm', wrap: 'wrap' }), props.className),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
  * Header row for a detail page — leading slot + title/subtitle + status +
  * actions, with optional meta row and search slot.
  *
@@ -64,14 +202,28 @@ export const DetailHeader = defineComponent({
     meta: null,
     search: null,
     sticky: { type: Boolean as PropType<boolean>, default: undefined },
+    children: null,
     className: { type: String, default: undefined },
     dataMolId: { type: String, default: undefined },
   },
   setup(props, { slots }) {
     const cm = getClassMap()
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const hasMainRow =
+        slots.title !== undefined ||
+        props.title !== undefined ||
+        slots.subtitle !== undefined ||
+        props.subtitle !== undefined ||
+        slots.leading !== undefined ||
+        props.leading !== undefined ||
+        slots.status !== undefined ||
+        props.status !== undefined ||
+        slots.search !== undefined ||
+        props.search !== undefined ||
+        slots.actions !== undefined ||
+        props.actions !== undefined
+      return h(
         'header',
         {
           'data-mol-id': props.dataMolId,
@@ -79,38 +231,49 @@ export const DetailHeader = defineComponent({
           style: props.sticky ? { position: 'sticky', top: 0, zIndex: 10 } : undefined,
         },
         [
-          h(
-            'div',
-            { class: cm.flex({ justify: 'between', align: 'center', gap: 'md', wrap: 'wrap' }) },
-            [
-              h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
-                ...slotOrProp(slots.leading, props.leading),
-                h('div', { class: cm.stack(1) }, [
-                  h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
-                    h(
-                      'h1',
-                      { class: cm.cn(cm.textSize('2xl'), cm.fontWeight('bold')) },
-                      slotOrProp(slots.title, props.title),
-                    ),
-                    ...slotOrProp(slots.status, props.status),
-                  ]),
-                  ...(present(slots.subtitle, props.subtitle)
-                    ? [
-                        h(
-                          'p',
-                          { class: cm.textSize('sm') },
-                          slotOrProp(slots.subtitle, props.subtitle),
-                        ),
-                      ]
-                    : []),
-                ]),
-              ]),
-              h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
-                ...slotOrProp(slots.search, props.search),
-                ...slotOrProp(slots.actions, props.actions),
-              ]),
-            ],
-          ),
+          ...(hasMainRow
+            ? [
+                h(
+                  'div',
+                  {
+                    class: cm.flex({
+                      justify: 'between',
+                      align: 'center',
+                      gap: 'md',
+                      wrap: 'wrap',
+                    }),
+                  },
+                  [
+                    h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
+                      ...slotOrProp(slots.leading, props.leading),
+                      h('div', { class: cm.stack(1) }, [
+                        h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
+                          h(
+                            'h1',
+                            { class: cm.cn(cm.textSize('2xl'), cm.fontWeight('bold')) },
+                            slotOrProp(slots.title, props.title),
+                          ),
+                          ...slotOrProp(slots.status, props.status),
+                        ]),
+                        ...(present(slots.subtitle, props.subtitle)
+                          ? [
+                              h(
+                                'p',
+                                { class: cm.textSize('sm') },
+                                slotOrProp(slots.subtitle, props.subtitle),
+                              ),
+                            ]
+                          : []),
+                      ]),
+                    ]),
+                    h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
+                      ...slotOrProp(slots.search, props.search),
+                      ...slotOrProp(slots.actions, props.actions),
+                    ]),
+                  ],
+                ),
+              ]
+            : []),
           ...(present(slots.meta, props.meta)
             ? [
                 h(
@@ -120,7 +283,9 @@ export const DetailHeader = defineComponent({
                 ),
               ]
             : []),
+          ...slotOrProp(slots.default, props.children),
         ],
       )
+    }
   },
 })

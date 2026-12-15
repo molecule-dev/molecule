@@ -33,4 +33,5 @@
  */
 
 export * from './ContactForm.jsx'
+export * from './ContactFormParts.jsx'
 export * from './types.js'

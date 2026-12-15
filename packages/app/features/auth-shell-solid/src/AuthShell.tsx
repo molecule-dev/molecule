@@ -6,7 +6,7 @@
  * @module
  */
 
-import { type Component, type JSX, splitProps } from 'solid-js'
+import { type Component, splitProps } from 'solid-js'
 import { Dynamic } from 'solid-js/web'
 
 import { Link, PresentWhileNode, useTranslation } from '@molecule/app-solid'
@@ -18,6 +18,8 @@ import type {
   AuthShellCardColumnProps,
   AuthShellCardProps,
   AuthShellContainerProps,
+  AuthShellDecorationProps,
+  AuthShellFooterProps,
   AuthShellHeadingProps,
   AuthShellPanelProps,
   AuthShellProps,
@@ -57,9 +59,9 @@ export const AuthShellContainer: Component<AuthShellContainerProps> = (props) =>
  * @param props - Component props (the children are the decoration).
  * @returns The decoration element.
  */
-export const AuthShellDecoration: Component<{ children?: JSX.Element }> = (props) => {
+export const AuthShellDecoration: Component<AuthShellDecorationProps> = (props) => {
   const cm = getClassMap()
-  return <div class={cm.cn(cm.authShellDecoration)}>{props.children}</div>
+  return <div class={cm.cn(cm.authShellDecoration, props.className)}>{props.children}</div>
 }
 
 /**
@@ -97,26 +99,31 @@ export const AuthShellCard: Component<AuthShellCardProps> = (props) => {
 export const AuthShellHeading: Component<AuthShellHeadingProps> = (props) => {
   const cm = getClassMap()
   return (
-    <header class={cm.flex({ direction: 'col', align: 'center', gap: 'xs' })}>
+    <header
+      class={cm.cn(cm.flex({ direction: 'col', align: 'center', gap: 'xs' }), props.className)}
+    >
       {props.eyebrow ? (
         <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('bold'), cm.authShellHeadingEyebrow)}>
           {props.eyebrow}
         </span>
       ) : null}
-      <h1
-        class={cm.cn(
-          cm.textSize('2xl'),
-          cm.fontWeight('bold'),
-          cm.authShellHeadingTitle,
-          props.headingClassName,
-        )}
-        style={props.headingStyle}
-      >
-        {props.heading}
-      </h1>
+      {props.heading !== undefined ? (
+        <h1
+          class={cm.cn(
+            cm.textSize('2xl'),
+            cm.fontWeight('bold'),
+            cm.authShellHeadingTitle,
+            props.headingClassName,
+          )}
+          style={props.headingStyle}
+        >
+          {props.heading}
+        </h1>
+      ) : null}
       {props.subheading ? (
         <p class={cm.cn(cm.textSize('sm'), cm.authShellHeadingSub)}>{props.subheading}</p>
       ) : null}
+      {props.children}
     </header>
   )
 }
@@ -124,13 +131,13 @@ export const AuthShellHeading: Component<AuthShellHeadingProps> = (props) => {
 /**
  * Footer inside the card — small text with a top border.
  *
- * @param props - Component props (the children are the footer content).
+ * @param props - Component props (see {@link AuthShellFooterProps}).
  * @returns The footer element.
  */
-export const AuthShellFooter: Component<{ children?: JSX.Element }> = (props) => {
+export const AuthShellFooter: Component<AuthShellFooterProps> = (props) => {
   const cm = getClassMap()
   return (
-    <footer class={cm.cn(cm.textCenter, cm.textSize('sm'), cm.authShellFooter)}>
+    <footer class={cm.cn(cm.textCenter, cm.textSize('sm'), cm.authShellFooter, props.className)}>
       {props.children}
     </footer>
   )
@@ -149,7 +156,15 @@ export const AuthShellBackLink: Component<AuthShellBackLinkProps> = (props) => {
   const cm = getClassMap()
   const { t } = useTranslation()
   return (
-    <p class={cm.cn(cm.textCenter, cm.textSize('xs'), cm.sp('mt', 6), cm.authShellBackLink)}>
+    <p
+      class={cm.cn(
+        cm.textCenter,
+        cm.textSize('xs'),
+        cm.sp('mt', 6),
+        cm.authShellBackLink,
+        props.className,
+      )}
+    >
       <Link
         to={props.to ?? '/'}
         class={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.authShellBackLinkAnchor)}
@@ -160,9 +175,10 @@ export const AuthShellBackLink: Component<AuthShellBackLinkProps> = (props) => {
         <span class={cm.iconGlyphFont} style={{ 'font-size': '14px' }} aria-hidden="true">
           arrow_back
         </span>
-        {props.label?.trim()
-          ? props.label
-          : t('auth.backHome', undefined, { defaultValue: 'Back to home' })}
+        {props.children ??
+          (props.label?.trim()
+            ? props.label
+            : t('auth.backHome', undefined, { defaultValue: 'Back to home' }))}
       </Link>
     </p>
   )
@@ -251,14 +267,16 @@ export const AuthShellCardColumn: Component<AuthShellCardColumnProps> = (props) 
 export const AuthShell: Component<AuthShellProps> = (props) => {
   return (
     <AuthFormStateProvider storage={props.formStateStorage} storageKey={props.formStateKey}>
-      <AuthShellContainer>
+      <AuthShellContainer className={props.className}>
         <PresentWhileNode node={props.decoration}>
           {(decoration) => <AuthShellDecoration>{decoration()}</AuthShellDecoration>}
         </PresentWhileNode>
         <div>
           <AuthShellCard>
             {props.brand}
-            <AuthShellHeading heading={props.heading} subheading={props.subheading} />
+            {props.heading !== undefined || props.subheading !== undefined ? (
+              <AuthShellHeading heading={props.heading} subheading={props.subheading} />
+            ) : null}
             {props.children}
             <PresentWhileNode node={props.footer}>
               {(footer) => <AuthShellFooter>{footer()}</AuthShellFooter>}

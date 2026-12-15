@@ -84,9 +84,9 @@ export const codeBlockFeature: FeatureCases = {
           interactions: [{ type: 'props', props: { className: 'second-token' } }],
         },
         {
-          name: 'children are ignored',
+          name: 'renders custom children',
           props: { code: 'only this' },
-          children: ['Ignored child'],
+          children: ['Custom child'],
         },
       ],
     },

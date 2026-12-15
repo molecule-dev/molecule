@@ -79,6 +79,7 @@ export const CurrencyDisplay: Component<CurrencyDisplayProps> = (props) => {
           </>
         )}
       </Show>
+      {props.children}
     </span>
   )
 }

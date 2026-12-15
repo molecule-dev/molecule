@@ -36,4 +36,5 @@
  */
 
 export * from './ComparisonRow.jsx'
+export * from './ComparisonRowParts.jsx'
 export * from './types.js'

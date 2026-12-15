@@ -135,6 +135,53 @@ export const flashcardCardFeature: FeatureCases = {
           callbacks: ['onGrade'],
           interactions: [{ type: 'props', props: { defaultRevealed: true } }],
         },
+        {
+          name: 'custom children without legacy front and back',
+          props: { className: 'parity-token' },
+          children: [{ tag: 'p', children: ['Custom flashcard body'] }],
+        },
+        {
+          name: 'children alongside legacy front and back',
+          slots: { front: question, back: answer },
+          children: [{ tag: 'span', attrs: { 'data-hint': '' }, children: ['Hint'] }],
+          callbacks: ['onGrade'],
+        },
+      ],
+    },
+    {
+      component: 'FlashcardCardProgress',
+      cases: [
+        { name: 'renders children', children: ['Card 3 of 20'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'fc-progress' },
+          children: ['Card 3 of 20'],
+        },
+      ],
+    },
+    {
+      component: 'FlashcardCardBody',
+      cases: [
+        { name: 'renders children', children: [{ tag: 'strong', children: ['Prompt'] }] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'fc-body' },
+          children: ['Prompt'],
+        },
+      ],
+    },
+    {
+      component: 'FlashcardCardActions',
+      cases: [
+        {
+          name: 'renders children',
+          children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Reveal'] }],
+        },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'fc-actions' },
+          children: ['Actions'],
+        },
       ],
     },
   ],

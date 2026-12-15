@@ -37,11 +37,12 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { DataTableCard } = await import('../DataTableCard.jsx')
+const { DataTableCard, DataTableCardBody, DataTableCardHeader, DataTableCardTitle } =
+  await import('../DataTableCard.jsx')
 const { RowWithActions } = await import('../RowWithActions.jsx')
 const { TableEmpty } = await import('../TableEmpty.jsx')
 const { TableFooter } = await import('../TableFooter.jsx')
-const { TableToolbar } = await import('../TableToolbar.jsx')
+const { TableToolbar, TableToolbarGroup, TableToolbarRow } = await import('../TableToolbar.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -158,6 +159,45 @@ describe('DataTableCard', () => {
     expect(markup).toContain('data-mol-id="tbl-x"')
     expect(markup).toContain('card-cls')
   })
+
+  it('composes freely with children and compound sub-components without legacy columns prop', () => {
+    const markup = renderMarkup(() => (
+      <DataTableCard className="composed-card">
+        <DataTableCardHeader>
+          <DataTableCardTitle>Custom Table</DataTableCardTitle>
+        </DataTableCardHeader>
+        <DataTableCardBody>
+          <div data-custom="">Body</div>
+        </DataTableCardBody>
+      </DataTableCard>
+    ))
+    expect(markup).toContain('composed-card')
+    expect(markup).toContain('<h3')
+    expect(markup).toContain('Custom Table')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).not.toContain('<table')
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', () => {
+    const markup = renderMarkup(() => (
+      <DataTableCard>
+        <DataTableCardHeader className="hdr-cls" dataMolId="dtc-hdr">
+          <DataTableCardTitle className="ttl-cls" dataMolId="dtc-ttl">
+            T
+          </DataTableCardTitle>
+        </DataTableCardHeader>
+        <DataTableCardBody className="body-cls" dataMolId="dtc-body">
+          B
+        </DataTableCardBody>
+      </DataTableCard>
+    ))
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="dtc-hdr"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="dtc-ttl"')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="dtc-body"')
+  })
 })
 
 describe('RowWithActions', () => {
@@ -257,6 +297,18 @@ describe('TableFooter', () => {
     const markup = renderMarkup(() => <TableFooter className="foot-cls" />)
     expect(markup).toContain('foot-cls')
   })
+
+  it('composes freely with children without legacy left/right slots', () => {
+    const markup = renderMarkup(() => (
+      <TableFooter className="composed-foot">
+        <span data-summary="">10 rows</span>
+      </TableFooter>
+    ))
+    expect(markup).toContain('composed-foot')
+    expect(markup).toContain('data-summary=""')
+    expect(markup).toContain('10 rows')
+    expect(markup).not.toContain('<div></div>')
+  })
 })
 
 describe('TableToolbar', () => {
@@ -276,5 +328,23 @@ describe('TableToolbar', () => {
   it('forwards className', () => {
     const markup = renderMarkup(() => <TableToolbar className="tb-cls" />)
     expect(markup).toContain('tb-cls')
+  })
+
+  it('composes freely with children and compound sub-components without legacy left/right slots', () => {
+    const markup = renderMarkup(() => (
+      <TableToolbar className="composed-tb">
+        <TableToolbarRow className="row-cls" dataMolId="tb-row">
+          <TableToolbarGroup className="grp-cls" dataMolId="tb-grp">
+            <span data-search="">Search</span>
+          </TableToolbarGroup>
+        </TableToolbarRow>
+      </TableToolbar>
+    ))
+    expect(markup).toContain('composed-tb')
+    expect(markup).toContain('row-cls')
+    expect(markup).toContain('data-mol-id="tb-row"')
+    expect(markup).toContain('grp-cls')
+    expect(markup).toContain('data-mol-id="tb-grp"')
+    expect(markup).toContain('data-search=""')
   })
 })

@@ -136,4 +136,17 @@ describe('Countdown', () => {
     const markup = html(createElement(Countdown, { target: 30_000, className: 'cd-cls' }))
     expect(markup).toContain('cd-cls')
   })
+
+  it('renders children and merges className', () => {
+    const markup = html(
+      createElement(
+        Countdown,
+        { target: 30_000, className: 'custom-countdown' },
+        createElement('span', { 'data-extra': '' }, ' remaining'),
+      ),
+    )
+    expect(markup).toContain('custom-countdown')
+    expect(markup).toContain('30s')
+    expect(markup).toContain(' remaining')
+  })
 })

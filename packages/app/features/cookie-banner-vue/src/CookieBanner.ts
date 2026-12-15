@@ -84,6 +84,7 @@ export const CookieBanner = defineComponent({
     },
     onDismiss: Function as PropType<CookieBannerProps['onDismiss']>,
     className: String,
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -260,6 +261,12 @@ export const CookieBanner = defineComponent({
             )
           : null
 
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+
       return h(
         'div',
         {
@@ -280,6 +287,7 @@ export const CookieBanner = defineComponent({
             h('p', { class: cm.textSize('sm') }, descriptionChildren),
           ]),
           details,
+          ...defaultChildren,
           h(
             'footer',
             { class: cm.flex({ align: 'center', justify: 'end', gap: 'sm', wrap: 'wrap' }) },

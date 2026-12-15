@@ -93,6 +93,66 @@ export const dangerZoneFeature: FeatureCases = {
           callbacks: ['onAction'],
           interactions: [{ type: 'props', props: { loading: false } }],
         },
+        {
+          name: 'composed with children and compound sub-components',
+          props: { className: 'parity-token', dataMolId: 'danger-composed' },
+          children: [
+            {
+              component: 'DangerZoneSectionHeader',
+              children: [
+                { component: 'DangerZoneSectionTitle', children: ['Delete workspace'] },
+                {
+                  component: 'DangerZoneSectionDescription',
+                  children: ['Permanently removes this workspace.'],
+                },
+              ],
+            },
+            {
+              component: 'DangerZoneSectionActions',
+              children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Delete'] }],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'DangerZoneSectionHeader',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'dz-header' },
+          children: [{ tag: 'span', children: ['Header content'] }],
+        },
+      ],
+    },
+    {
+      component: 'DangerZoneSectionTitle',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'dz-title' },
+          children: ['Delete account'],
+        },
+      ],
+    },
+    {
+      component: 'DangerZoneSectionDescription',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'dz-description' },
+          children: ['This action cannot be undone.'],
+        },
+      ],
+    },
+    {
+      component: 'DangerZoneSectionActions',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'dz-actions' },
+          children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Confirm'] }],
+        },
       ],
     },
     {

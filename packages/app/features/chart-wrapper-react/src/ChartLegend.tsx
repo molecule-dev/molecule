@@ -17,13 +17,15 @@ export interface ChartLegendItem {
 
 /** Props for {@link ChartLegend}. */
 export interface ChartLegendProps {
-  items: ChartLegendItem[]
+  items?: ChartLegendItem[]
   /** Called when an item is toggled. */
   onToggle?: (id: string) => void
   /** Layout direction. */
   layout?: 'horizontal' | 'vertical'
   /** Extra classes. */
   className?: string
+  /** Optional additional or custom legend items rendered inside the legend container. */
+  children?: ReactNode
 }
 
 /**
@@ -33,10 +35,11 @@ export interface ChartLegendProps {
  * @param props - Component props (see {@link ChartLegendProps}).
  */
 export function ChartLegend({
-  items,
+  items = [],
   onToggle,
   layout = 'horizontal',
   className,
+  children,
 }: ChartLegendProps): JSX.Element {
   const cm = getClassMap()
   return (
@@ -98,6 +101,7 @@ export function ChartLegend({
           </Pressable>
         )
       })}
+      {children}
     </Box>
   )
 }

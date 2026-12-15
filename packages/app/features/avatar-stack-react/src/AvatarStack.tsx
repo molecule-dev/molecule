@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap, type WebStyle } from '@molecule/app-ui'
@@ -29,13 +29,15 @@ export interface AvatarStackPerson {
 /** Props for {@link AvatarStack}. */
 export interface AvatarStackProps {
   /** People to render. */
-  people: AvatarStackPerson[]
+  people?: AvatarStackPerson[]
   /** Maximum visible avatars. Remaining are summarised in an "overflow" chip. */
   max?: number
   /** Avatar size preset. */
   size?: 'xs' | 'sm' | 'md' | 'lg'
   /** Extra classes on the outer stack. */
   className?: string
+  /** Optional additional or custom avatar items rendered inside the stack. */
+  children?: ReactNode
 }
 
 /**
@@ -46,10 +48,11 @@ export interface AvatarStackProps {
  * @param props - Component props (see {@link AvatarStackProps}).
  */
 export function AvatarStack({
-  people,
+  people = [],
   max = 4,
   size = 'sm',
   className,
+  children,
 }: AvatarStackProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -82,6 +85,7 @@ export function AvatarStack({
           {overflow}
         </Text>
       )}
+      {children}
     </Box>
   )
 }

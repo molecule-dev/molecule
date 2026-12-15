@@ -37,12 +37,12 @@ export interface ToolbarAction {
 /**
  * Props accepted by {@link EditorToolbar} — the same props
  * `@molecule/app-editor-toolbar-react` accepts. Node props (`title`, `badge`,
- * `leading`) are projected content in Angular (an input cannot carry a node),
- * so they are typed `unknown`: pass them in the host template, not as values.
+ * `leading`, `children`) are projected content in Angular (an input cannot carry
+ * a node), so they are typed `unknown`: pass them in the host template, not as values.
  */
 export interface EditorToolbarProps {
   /** Document title, projected as `[slot=title]` content. */
-  title: unknown
+  title?: unknown
   /** Optional version / status badge, projected as `[slot=badge]` content. */
   badge?: unknown
   /** Primary actions (e.g. Save, Publish) rendered on the right. */
@@ -53,6 +53,38 @@ export interface EditorToolbarProps {
   leading?: unknown
   /** Sticky top — defaults to true. */
   sticky?: boolean
+  /** Composable projected default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link EditorToolbarGroup}. */
+export interface EditorToolbarGroupProps {
+  /** Group projected content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link EditorToolbarTitle}. */
+export interface EditorToolbarTitleProps {
+  /** Heading projected content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link EditorToolbarActions}. */
+export interface EditorToolbarActionsProps {
+  /** Action controls projected content. */
+  children?: unknown
   /** Extra classes. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */

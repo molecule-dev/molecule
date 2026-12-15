@@ -58,7 +58,7 @@ import type { AchievementCardProps } from './types.js'
     '[style]': 'hostStyleText()',
   },
   // prettier-ignore
-  template: `<div [class]="rowClasses()"><div [class]="iconBoxClasses()" style="font-size: 36px">@if (hasIcon) {{{ icon }}}<ng-content select="[slot=icon]" /></div><div [class]="bodyClasses()"><header [class]="headerClasses()"><h3 [class]="nameClasses()">@if (hasName) {{{ name }}}<ng-content select="[slot=name]" /></h3><span #tierEl [class]="tierClasses()">@if (hasTier) {{{ tier }}}<ng-content select="[slot=tier]" /></span></header><p #descriptionEl [class]="descriptionClasses()">@if (hasDescription) {{{ description }}}<ng-content select="[slot=description]" /></p>@if (earned) {<span #earnedAtEl [class]="earnedAtClasses()">{{ earnedLine() }}@if (hasEarnedAt) {{{ earnedAt }}}<ng-content select="[slot=earnedAt]" /></span>} @else if (progress) {<div [class]="progressClasses()"><div [class]="progressBarClasses()" [style]="progressStyleText()"></div></div>} @else {<span [class]="lockedClasses()">{{ lockedText() }}</span>}</div></div>`,
+  template: `<div #legacyRow [class]="rowClasses()"><div #iconBox [class]="iconBoxClasses()" style="font-size: 36px">@if (hasIcon) {{{ icon }}}<ng-content select="[slot=icon]" /></div><div [class]="bodyClasses()"><header [class]="headerClasses()"><h3 #nameHeading [class]="nameClasses()">@if (hasName) {{{ name }}}<ng-content select="[slot=name]" /></h3><span #tierEl [class]="tierClasses()">@if (hasTier) {{{ tier }}}<ng-content select="[slot=tier]" /></span></header><p #descriptionEl [class]="descriptionClasses()">@if (hasDescription) {{{ description }}}<ng-content select="[slot=description]" /></p>@if (earned) {<span #earnedAtEl [class]="earnedAtClasses()">{{ earnedLine() }}@if (hasEarnedAt) {{{ earnedAt }}}<ng-content select="[slot=earnedAt]" /></span>} @else if (progress) {<div [class]="progressClasses()"><div [class]="progressBarClasses()" [style]="progressStyleText()"></div></div>} @else {<span [class]="lockedClasses()">{{ lockedText() }}</span>}</div></div><ng-content></ng-content>`,
 })
 export class AchievementCard {
   /** Achievement name — a string input, or `[slot=name]` projected content. */
@@ -82,6 +82,12 @@ export class AchievementCard {
   /** Extra classes. */
   className?: string
 
+  /** The legacy row wrapper (detached when no legacy props or slots are passed). */
+  @ViewChild('legacyRow', { static: true }) private legacyRow?: ElementRef<HTMLDivElement>
+  /** The icon box (checked for projected `[slot=icon]` content). */
+  @ViewChild('iconBox', { static: true }) private iconBox?: ElementRef<HTMLDivElement>
+  /** The name heading (checked for projected `[slot=name]` content). */
+  @ViewChild('nameHeading', { static: true }) private nameHeading?: ElementRef<HTMLHeadingElement>
   /** The tier span (always in the header; detached while it has nothing to render). */
   @ViewChild('tierEl', { static: true }) private tierEl?: ElementRef<HTMLSpanElement>
   /** The description paragraph (always in the body; detached while it has nothing to render). */
@@ -100,17 +106,38 @@ export class AchievementCard {
    */
   constructor() {
     usePlacement((hasContent) => {
+      const iconBox = this.iconBox?.nativeElement
+      const nameHeading = this.nameHeading?.nativeElement
       const tier = this.tierEl?.nativeElement
-      setElementPresent(tier, this.hasTier || (tier ? hasContent(tier) : false))
       const description = this.descriptionEl?.nativeElement
-      setElementPresent(
-        description,
-        this.hasDescription || (description ? hasContent(description) : false),
-      )
       const earnedAt = this.earnedAtEl?.nativeElement
+      const showTier = this.hasTier || (tier ? hasContent(tier) : false)
+      const showDescription = this.hasDescription || (description ? hasContent(description) : false)
       // The span interpolates its own label first, so only the children after
       // it can be the caller's projection.
-      setElementPresent(earnedAt, this.hasEarnedAt || (earnedAt ? hasContent(earnedAt, 1) : false))
+      const showEarnedAt = this.hasEarnedAt || (earnedAt ? hasContent(earnedAt, 1) : false)
+      const hasLegacy =
+        this.hasIcon ||
+        (iconBox ? hasContent(iconBox) : false) ||
+        this.hasName ||
+        (nameHeading ? hasContent(nameHeading) : false) ||
+        showTier ||
+        showDescription ||
+        showEarnedAt ||
+        this.progress !== undefined ||
+        this.earnedLabel !== undefined ||
+        this.lockedLabel !== undefined
+      const legacyRow = this.legacyRow?.nativeElement
+      if (legacyRow) {
+        if (hasLegacy) {
+          setElementPresent(legacyRow, true)
+          setElementPresent(tier, showTier)
+          setElementPresent(description, showDescription)
+          setElementPresent(earnedAt, showEarnedAt)
+        } else {
+          setElementPresent(legacyRow, false)
+        }
+      }
     })
   }
 
@@ -127,7 +154,7 @@ export class AchievementCard {
    * @returns True when the name input renders as text.
    */
   get hasName(): boolean {
-    return this.name !== undefined && this.name !== null
+    return this.name !== undefined && this.name !== null && this.name !== false && this.name !== ''
   }
 
   /**
@@ -325,5 +352,195 @@ export class AchievementCard {
   lockedClasses(): string {
     const cm = this.cm()
     return cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))
+  }
+}
+
+/** Icon / illustration container for a composed {@link AchievementCard}. */
+@Component({
+  selector: 'div[mol-achievement-card-icon]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[style.font-size]': "'36px'",
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AchievementCardIcon {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the icon box class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.shrink0, this.className)
+  }
+}
+
+/** Content column for a composed {@link AchievementCard}. */
+@Component({
+  selector: 'div[mol-achievement-card-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AchievementCardBody {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the body column class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex1, cm.stack(1), this.className)
+  }
+}
+
+/** Header row holding title and tier in a composed {@link AchievementCard}. */
+@Component({
+  selector: 'header[mol-achievement-card-header]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AchievementCardHeader {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the header row class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'baseline', gap: 'sm' }), this.className)
+  }
+}
+
+/** Title heading (`<h3>`) for a composed {@link AchievementCard}. */
+@Component({
+  selector: 'h3[mol-achievement-card-title]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AchievementCardTitle {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the title heading class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('base'), cm.fontWeight('bold'), this.className)
+  }
+}
+
+/** Tier / rarity label for a composed {@link AchievementCard}. */
+@Component({
+  selector: 'span[mol-achievement-card-tier]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AchievementCardTier {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the tier label class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), this.className)
+  }
+}
+
+/** Description paragraph for a composed {@link AchievementCard}. */
+@Component({
+  selector: 'p[mol-achievement-card-description]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AchievementCardDescription {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the description paragraph class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), this.className)
+  }
+}
+
+/** Status / earned-at line for a composed {@link AchievementCard}. */
+@Component({
+  selector: 'span[mol-achievement-card-status]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AchievementCardStatus {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the status line class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), this.className)
   }
 }

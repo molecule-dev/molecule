@@ -22,6 +22,8 @@ import {
 import { createApplication } from '@angular/platform-browser'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { provideDomPlacement } from '@molecule/app-angular'
+
 // The limits the tier carries; each test sets its own before mounting.
 const state = vi.hoisted(() => ({
   limits: {} as Record<string, unknown>,
@@ -99,8 +101,21 @@ vi.mock('../hooks.js', () => ({
     loading: () => false,
     error: () => null,
   }),
+  useBillingStatus: () => ({
+    data: () => ({ planKey: 'pro', category: 'pro', name: 'Pro', limits: {}, isFree: false }),
+    loading: () => false,
+    error: () => null,
+  }),
+  useCancelSubscription: () => ({
+    cancel: async () => ({ canceled: true }),
+    loading: () => false,
+    error: () => null,
+  }),
 }))
 
+const { BillingStatusBadge } = await import('../billing-status-badge.component.js')
+const { LimitsItem } = await import('../limits-item.component.js')
+const { LimitsList } = await import('../limits-list.component.js')
 const { PricingPage } = await import('../pricing-page.component.js')
 
 /** A mounted spec host: its DOM and a teardown. */
@@ -120,13 +135,13 @@ const mounted: Mounted[] = []
  *
  * @returns The mounted host.
  */
-async function mountPage(): Promise<Mounted> {
+async function mountHost(template: string, imports: Type<unknown>[]): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [PricingPage as Type<unknown>],
+    imports,
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: `<section mol-pricing-page></section>`,
+    template,
   })(
     class SpecHost {
       /** No inputs: every prop is optional and the hooks are mocked. */
@@ -134,7 +149,7 @@ async function mountPage(): Promise<Mounted> {
     },
   )
   const appRef: ApplicationRef = await createApplication({
-    providers: [provideZonelessChangeDetection()],
+    providers: [provideZonelessChangeDetection(), provideDomPlacement()],
   })
   const ref: ComponentRef<{ p: Record<string, unknown> }> = createComponent(Host, {
     environmentInjector: appRef.injector,
@@ -152,6 +167,10 @@ async function mountPage(): Promise<Mounted> {
   }
   mounted.push(entry)
   return entry
+}
+
+async function mountPage(): Promise<Mounted> {
+  return mountHost(`<section mol-pricing-page></section>`, [PricingPage as Type<unknown>])
 }
 
 afterEach(async () => {
@@ -221,5 +240,39 @@ describe('PricingPage default limits text', () => {
         value: originalLocation,
       })
     }
+  })
+
+  it('renders children inside PricingPage', async () => {
+    const m = await mountHost(
+      `<section mol-pricing-page><div data-faq>Custom FAQ</div></section>`,
+      [PricingPage as Type<unknown>],
+    )
+    expect(m.host.innerHTML).toContain('data-faq')
+    expect(m.host.textContent).toContain('Custom FAQ')
+  })
+
+  it('renders children inside BillingStatusBadge', async () => {
+    const m = await mountHost(
+      `<mol-billing-status-badge><span data-extra>Manage</span></mol-billing-status-badge>`,
+      [BillingStatusBadge as Type<unknown>],
+    )
+    expect(m.host.innerHTML).toContain('data-extra')
+    expect(m.host.textContent).toContain('Manage')
+  })
+
+  it('forwards className on LimitsList', async () => {
+    const m = await mountHost(
+      `<ul mol-pricing-limits-list className="limits-list-cls"><li mol-pricing-limits-item>3 projects</li></ul>`,
+      [LimitsList as Type<unknown>, LimitsItem as Type<unknown>],
+    )
+    expect(m.host.querySelector('ul')?.className).toContain('limits-list-cls')
+  })
+
+  it('forwards className on LimitsItem', async () => {
+    const m = await mountHost(
+      `<li mol-pricing-limits-item className="limits-item-cls">3 projects</li>`,
+      [LimitsItem as Type<unknown>],
+    )
+    expect(m.host.querySelector('li')?.className).toContain('limits-item-cls')
   })
 })

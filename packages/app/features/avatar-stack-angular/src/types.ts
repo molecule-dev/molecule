@@ -22,13 +22,45 @@ export interface AvatarStackPerson {
  */
 export interface AvatarStackProps {
   /** People to render. */
-  people: AvatarStackPerson[]
+  people?: AvatarStackPerson[]
   /** Maximum visible avatars. Remaining are summarised in an "overflow" chip. */
   max?: number
   /** Avatar size preset. */
   size?: 'xs' | 'sm' | 'md' | 'lg'
   /** Extra classes on the outer stack. */
   className?: string
+  /** Optional additional or custom avatar items projected as default content. */
+  children?: unknown
+}
+
+/** Props accepted by {@link UserChipBody}. */
+export interface UserChipBodyProps {
+  /** Primary and secondary text lines projected inside the chip body column. */
+  children?: unknown
+  /** Extra classes on the body column. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link UserChipName}. */
+export interface UserChipNameProps {
+  /** Display name content projected as default content. */
+  children?: unknown
+  /** Extra classes on the name text element. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link UserChipSubtitle}. */
+export interface UserChipSubtitleProps {
+  /** Secondary line content (role, email, handle), projected as default content. */
+  children?: unknown
+  /** Extra classes on the subtitle text element. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
 }
 
 /** Attributes for the canonical UserChip name link; other native attributes are accepted by name. */
@@ -57,8 +89,8 @@ interface UserChipNameLinkProps {
  * `[slot=subtitle]` / `[slot=trailing]`.
  */
 export interface UserChipProps {
-  /** Display name. */
-  name: string
+  /** Display name. Omit when composing freely with projected default content. */
+  name?: string
   /** Profile destination. Only the displayed name becomes a link. */
   href?: string
   /** Attributes and events for the canonical name link. */
@@ -73,4 +105,6 @@ export interface UserChipProps {
   size?: 'xs' | 'sm' | 'md' | 'lg'
   /** Extra classes on the outer row. */
   className?: string
+  /** Optional composable or trailing content projected as default content. */
+  children?: unknown
 }

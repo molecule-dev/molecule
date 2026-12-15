@@ -68,6 +68,7 @@ export const ColorSwatchPicker: Component<ColorSwatchPickerProps> = (props) => {
         </For>
       </div>
       {props.preview}
+      {props.children}
     </div>
   )
 }

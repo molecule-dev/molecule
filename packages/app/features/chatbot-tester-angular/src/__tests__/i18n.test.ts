@@ -41,7 +41,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 import { provideDomPlacement } from '@molecule/app-angular'
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 
-import { ChatbotTester, ChatbotTesterInput, ChatbotTesterMessages } from '../index.js'
+import {
+  ChatbotTester,
+  ChatbotTesterBotBar,
+  ChatbotTesterEmptyState,
+  ChatbotTesterError,
+  ChatbotTesterInput,
+  ChatbotTesterMessages,
+} from '../index.js'
 
 /** The marker translations the bonded provider carries for the three keys. */
 const MARKERS = {
@@ -72,7 +79,14 @@ async function mount(template: string, props: Record<string, unknown> = {}): Pro
   const SpecHost = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [ChatbotTester, ChatbotTesterInput, ChatbotTesterMessages],
+    imports: [
+      ChatbotTester,
+      ChatbotTesterBotBar,
+      ChatbotTesterEmptyState,
+      ChatbotTesterError,
+      ChatbotTesterInput,
+      ChatbotTesterMessages,
+    ],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -288,5 +302,61 @@ describe('ChatbotTester projected slots', () => {
     const alert = tester.host.querySelector('[role="alert"]')!
     expect(alert.querySelector('span')).toBeNull()
     expect(alert.textContent?.trim()).toBe('boom')
+  })
+})
+
+describe('chatbot-tester composability', () => {
+  it('renders children directly in ChatbotTester without legacy props', async () => {
+    const m = await mount(
+      `<div mol-chatbot-tester [className]="p['className']"><div data-custom="true">Composed body</div></div>`,
+      { className: 'custom-shell' },
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('custom-shell')
+    expect(m.host.innerHTML).toContain('Composed body')
+    expect(m.host.querySelector('textarea')).toBeNull()
+  })
+
+  it('renders children and merges className in ChatbotTesterInput and ChatbotTesterMessages', async () => {
+    const inputMount = await mount(
+      `<div mol-chatbot-tester-input [value]="p['value']" [className]="p['className']"><span data-slot="extra">Attach</span></div>`,
+      { value: '', className: 'custom-input' },
+    )
+    mounted.push(inputMount)
+    expect(inputMount.host.innerHTML).toContain('custom-input')
+    expect(inputMount.host.innerHTML).toContain('Attach')
+
+    const msgMount = await mount(
+      `<mol-chatbot-tester-messages [messages]="p['messages']" [className]="p['className']"><div data-slot="msg">Custom row</div></mol-chatbot-tester-messages>`,
+      { messages: [], className: 'custom-messages' },
+    )
+    mounted.push(msgMount)
+    expect(msgMount.host.innerHTML).toContain('custom-messages')
+    expect(msgMount.host.innerHTML).toContain('Custom row')
+  })
+
+  it('renders compound sub-components ChatbotTesterBotBar, ChatbotTesterEmptyState, and ChatbotTesterError', async () => {
+    const m = await mount(
+      `<div mol-chatbot-tester-bot-bar [className]="p['barCls']" [dataMolId]="p['barId']">Pick a bot</div><div mol-chatbot-tester-empty-state [className]="p['emptyCls']" [dataMolId]="p['emptyId']">Nothing yet</div><p mol-chatbot-tester-error [className]="p['errCls']" [dataMolId]="p['errId']">Failed to connect</p>`,
+      {
+        barCls: 'bar-cls',
+        barId: 'bar-id',
+        emptyCls: 'empty-cls',
+        emptyId: 'empty-id',
+        errCls: 'err-cls',
+        errId: 'err-id',
+      },
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('bar-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="bar-id"')
+    expect(m.host.innerHTML).toContain('Pick a bot')
+    expect(m.host.innerHTML).toContain('empty-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="empty-id"')
+    expect(m.host.innerHTML).toContain('Nothing yet')
+    expect(m.host.innerHTML).toContain('role="alert"')
+    expect(m.host.innerHTML).toContain('err-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="err-id"')
+    expect(m.host.innerHTML).toContain('Failed to connect')
   })
 })

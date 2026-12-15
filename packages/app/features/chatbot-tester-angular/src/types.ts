@@ -28,11 +28,11 @@ export interface TesterBotOption {
  */
 export interface ChatbotTesterProps {
   /** The transcript, in display order. */
-  messages: TesterMessage[]
+  messages?: TesterMessage[]
   /** A reply is in flight: the composer and its send action are disabled. */
   loading?: boolean
   /** Called with the trimmed composer text when the user sends. */
-  onSend: (text: string) => void | Promise<void>
+  onSend?: (text: string) => void | Promise<void>
   /** Optional bot list — when length >= 2, a picker is rendered. */
   bots?: TesterBotOption[]
   /** The selected bot id (controlled). */
@@ -49,6 +49,8 @@ export interface ChatbotTesterProps {
   inputPlaceholder?: string
   /** Send button label — an explicit value overrides `t('chatbotTester.label.send')` (`'Send'`). */
   sendLabel?: string
+  /** Composable child content projected inside the tester container. */
+  children?: unknown
   /** Extra classes on the outer wrapper. */
   className?: string
 }
@@ -67,6 +69,10 @@ export interface ChatbotTesterInputProps {
   placeholder?: string
   /** Send button label — an explicit value overrides `t('chatbotTester.label.send')` (`'Send'`). */
   sendLabel?: string
+  /** Additional composer controls projected inside the input row. */
+  children?: unknown
+  /** Extra classes on the composer row. */
+  className?: string
 }
 
 /**
@@ -76,9 +82,43 @@ export interface ChatbotTesterInputProps {
  */
 export interface ChatbotTesterMessagesProps {
   /** The transcript, in display order. */
-  messages: TesterMessage[]
+  messages?: TesterMessage[]
   /** A reply is in flight: the typing indicator is appended. */
   loading?: boolean
   /** Rendered instead of the transcript when there are no messages. */
   emptyState?: unknown
+  /** Additional content projected inside the transcript area. */
+  children?: unknown
+  /** Extra classes on the transcript container. */
+  className?: string
+}
+
+/** Props accepted by {@link ChatbotTesterBotBar}. */
+export interface ChatbotTesterBotBarProps {
+  /** Bot picker bar contents. */
+  children?: unknown
+  /** Extra classes on the bot bar container. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ChatbotTesterEmptyState}. */
+export interface ChatbotTesterEmptyStateProps {
+  /** Empty-state content displayed when no messages exist. */
+  children?: unknown
+  /** Extra classes on the empty-state wrapper. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ChatbotTesterError}. */
+export interface ChatbotTesterErrorProps {
+  /** Error message content. */
+  children?: unknown
+  /** Extra classes on the alert paragraph. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
 }

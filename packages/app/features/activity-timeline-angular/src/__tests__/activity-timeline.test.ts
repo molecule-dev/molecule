@@ -55,6 +55,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 const { ActivityTimeline } = await import('../activity-timeline.component.js')
 const { ActivityTimelineDot } = await import('../activity-timeline-dot.component.js')
+const { ActivityTimelineRow } = await import('../activity-timeline-row.component.js')
 
 /** A mounted spec host: its DOM and a teardown. */
 interface Mounted {
@@ -188,6 +189,16 @@ describe('ActivityTimeline (theme-aware surface)', () => {
     const m = await render()
     expect(ownClasses(m.host)).toEqual([])
   })
+
+  it('renders children inside the timeline rail', async () => {
+    const m = await mount(
+      `<div mol-activity-timeline [className]="'tl-custom'"><div data-child-row="">Custom milestone</div></div>`,
+      ActivityTimeline as Type<unknown>,
+    )
+    mounted.push(m)
+    expect(m.host.querySelector('.tl-custom')).not.toBeNull()
+    expect(m.host.querySelector('[data-child-row]')?.textContent).toBe('Custom milestone')
+  })
 })
 
 describe('ActivityTimelineRow text tokens', () => {
@@ -199,6 +210,17 @@ describe('ActivityTimelineRow text tokens', () => {
     const classes = allClasses(m.host)
     expect(classes).toContain('cm-textMuted')
     expect(classes).toContain('cm-uppercase')
+  })
+
+  it('renders children and merges className onto the row', async () => {
+    const m = await mount(
+      `<div mol-activity-timeline-row [className]="'row-custom'"><span data-row-child="">Extra detail</span></div>`,
+      ActivityTimelineRow as Type<unknown>,
+    )
+    mounted.push(m)
+    const row = m.host.querySelector('[mol-activity-timeline-row]')
+    expect(row?.getAttribute('class')).toContain('row-custom')
+    expect(m.host.querySelector('[data-row-child]')?.textContent).toBe('Extra detail')
   })
 })
 
@@ -225,5 +247,16 @@ describe('ActivityTimelineDot default tone', () => {
     expect(cls).toContain('custom-dot')
     expect(cls).toContain('custom-icon')
     expect(cls).not.toContain('cm-bgPrimarySubtle')
+  })
+
+  it('renders children inside the dot', async () => {
+    const m = await mount(
+      `<div mol-activity-timeline-dot [className]="'dot-custom'"><span data-dot-child="">★</span></div>`,
+      ActivityTimelineDot as Type<unknown>,
+    )
+    mounted.push(m)
+    const dot = m.host.querySelector('[mol-activity-timeline-dot]')
+    expect(dot?.getAttribute('class')).toContain('dot-custom')
+    expect(m.host.querySelector('[data-dot-child]')?.textContent).toBe('★')
   })
 })

@@ -1,4 +1,4 @@
-import type { JSX, ReactNode } from 'react'
+import { Fragment, isValidElement, type JSX, type ReactNode } from 'react'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Button } from '@molecule/app-ui-react'
@@ -21,7 +21,7 @@ export interface ToolbarAction {
 /** Props for {@link EditorToolbar}. */
 export interface EditorToolbarProps {
   /** Document title. */
-  title: ReactNode
+  title?: ReactNode
   /** Optional version / status badge next to the title. */
   badge?: ReactNode
   /** Primary actions (e.g. Save, Publish) rendered on the right. */
@@ -32,10 +32,123 @@ export interface EditorToolbarProps {
   leading?: ReactNode
   /** Sticky top — defaults to true. */
   sticky?: boolean
+  /** Composable children (e.g. `<EditorToolbarGroup>`, `<EditorToolbarTitle>`, `<EditorToolbarActions>`). */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
+}
+
+/** Props for {@link EditorToolbarGroup}. */
+export interface EditorToolbarGroupProps {
+  /** Group content (e.g. back button, `<EditorToolbarTitle>`, status badge). */
+  children?: ReactNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link EditorToolbarTitle}. */
+export interface EditorToolbarTitleProps {
+  /** Heading content. */
+  children?: ReactNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link EditorToolbarActions}. */
+export interface EditorToolbarActionsProps {
+  /** Action buttons or controls. */
+  children?: ReactNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/**
+ * Checks whether a React node renders meaningful content.
+ *
+ * @param node - The node to inspect.
+ * @returns True when the node renders content.
+ */
+function hasNode(node: ReactNode): boolean {
+  if (node === null || node === undefined || typeof node === 'boolean' || node === '') return false
+  if (Array.isArray(node)) return node.some(hasNode)
+  if (isValidElement(node) && node.type === Fragment) {
+    return hasNode((node.props as { children?: ReactNode }).children)
+  }
+  return true
+}
+
+/**
+ * Horizontal cluster for composing a toolbar's leading/title/badge items.
+ *
+ * @param props - Component props (see {@link EditorToolbarGroupProps}).
+ */
+export function EditorToolbarGroup({
+  children,
+  className,
+  dataMolId,
+}: EditorToolbarGroupProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      data-mol-id={dataMolId}
+      className={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), className)}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Document title heading (`<h1>`) for composing an {@link EditorToolbar}.
+ *
+ * @param props - Component props (see {@link EditorToolbarTitleProps}).
+ */
+export function EditorToolbarTitle({
+  children,
+  className,
+  dataMolId,
+}: EditorToolbarTitleProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Text
+      as="h1"
+      data-mol-id={dataMolId}
+      className={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'), className)}
+    >
+      {children}
+    </Text>
+  )
+}
+
+/**
+ * Actions cluster for composing an {@link EditorToolbar}'s right-side controls.
+ *
+ * @param props - Component props (see {@link EditorToolbarActionsProps}).
+ */
+export function EditorToolbarActions({
+  children,
+  className,
+  dataMolId,
+}: EditorToolbarActionsProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      data-mol-id={dataMolId}
+      className={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), className)}
+    >
+      {children}
+    </Box>
+  )
 }
 
 /**
@@ -80,10 +193,19 @@ export function EditorToolbar({
   secondaryActions = [],
   leading,
   sticky = true,
+  children,
   className,
   dataMolId,
 }: EditorToolbarProps): JSX.Element {
   const cm = getClassMap()
+  const hasChildren = hasNode(children)
+  const hasLegacy =
+    hasNode(title) ||
+    hasNode(leading) ||
+    hasNode(badge) ||
+    primaryActions.length > 0 ||
+    secondaryActions.length > 0
+  const showLegacy = hasLegacy || !hasChildren
   return (
     <Box
       as="div"
@@ -96,24 +218,29 @@ export function EditorToolbar({
       )}
       webStyle={sticky ? { position: 'sticky', top: 0, zIndex: 10 } : undefined}
     >
-      <Box as="div" className={cm.flex({ align: 'center', gap: 'sm' })}>
-        {leading}
-        <Text as="h1" className={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>
-          {title}
-        </Text>
-        {badge}
-      </Box>
-      <Box as="div" className={cm.flex({ align: 'center', gap: 'sm' })}>
-        {primaryActions.map((a) => renderAction(a, `p-${a.id}`))}
-        {secondaryActions.length > 0 && primaryActions.length > 0 && (
-          <Box
-            as="span"
-            aria-hidden
-            webStyle={{ width: 1, height: 24, opacity: 0.2, background: 'currentColor' }}
-          />
-        )}
-        {secondaryActions.map((a) => renderAction(a, `s-${a.id}`))}
-      </Box>
+      {showLegacy && (
+        <>
+          <Box as="div" className={cm.flex({ align: 'center', gap: 'sm' })}>
+            {leading}
+            <Text as="h1" className={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>
+              {title}
+            </Text>
+            {badge}
+          </Box>
+          <Box as="div" className={cm.flex({ align: 'center', gap: 'sm' })}>
+            {primaryActions.map((a) => renderAction(a, `p-${a.id}`))}
+            {secondaryActions.length > 0 && primaryActions.length > 0 && (
+              <Box
+                as="span"
+                aria-hidden
+                webStyle={{ width: 1, height: 24, opacity: 0.2, background: 'currentColor' }}
+              />
+            )}
+            {secondaryActions.map((a) => renderAction(a, `s-${a.id}`))}
+          </Box>
+        </>
+      )}
+      {hasChildren ? children : null}
     </Box>
   )
 }

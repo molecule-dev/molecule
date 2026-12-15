@@ -187,4 +187,15 @@ describe('CodeBlock', () => {
       app.unmount()
     }
   })
+
+  it('renders custom children and merges className', () => {
+    const markup = render({
+      code,
+      className: 'custom-cb',
+      children: h('div', { 'data-child': 'caption' }, 'Caption'),
+    })
+    expect(markup).toContain('data-child="caption"')
+    expect(markup).toContain('Caption')
+    expect(markup).toContain('custom-cb')
+  })
 })

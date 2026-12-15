@@ -120,6 +120,7 @@ export const ContactDisplay: Component<ContactDisplayProps> = (props) => {
           <div class={props.onClick ? cm.position('relative') : undefined}>{actions()}</div>
         )}
       </PresentWhileNode>
+      {props.children}
     </div>
   )
 }

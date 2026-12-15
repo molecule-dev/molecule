@@ -52,8 +52,17 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { CtaCard } = await import('../cta-card.component.js')
-const { EmptyState } = await import('../empty-state.component.js')
+const {
+  CtaCard,
+  CtaCardActions,
+  CtaCardBody,
+  CtaCardDescription,
+  CtaCardEyebrow,
+  CtaCardMedia,
+  CtaCardTitle,
+} = await import('../cta-card.component.js')
+const { EmptyState, EmptyStateActions, EmptyStateDescription, EmptyStateIcon, EmptyStateTitle } =
+  await import('../empty-state.component.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -79,13 +88,13 @@ let hostCount = 0
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: Array.isArray(component) ? component : [component],
     changeDetection: ChangeDetectionStrategy.Eager,
     host: { 'data-spec-host': String(++hostCount) },
     template,
@@ -127,7 +136,7 @@ const mounted: Mounted[] = []
 
 const render = async (
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> => {
   const m = await mount(template, component, props)
@@ -313,6 +322,38 @@ describe('EmptyState', () => {
     expect(m.host.innerHTML).toContain('Section empty')
     expect(m.host.innerHTML).not.toContain('<h3')
   })
+
+  it('renders composable children directly inside the empty state', async () => {
+    const m = await render(
+      `<section mol-empty-state [className]="'composed-empty'"><div data-custom>Custom empty body</div></section>`,
+      EmptyState,
+    )
+    expect(m.host.innerHTML).toContain('composed-empty')
+    expect(m.host.innerHTML).toContain('data-custom')
+    expect(m.host.innerHTML).toContain('Custom empty body')
+    expect(m.host.querySelector('h3')).toBeNull()
+  })
+
+  it('renders EmptyState compound sub-components with merged className and data-mol-id', async () => {
+    const m = await render(
+      `<section mol-empty-state size="md" dataMolId="es-root">` +
+        `<div mol-empty-state-icon size="md" className="ico-cls" dataMolId="es-ico">I</div>` +
+        `<mol-empty-state-title size="md" [headingLevel]="2" className="ttl-cls" dataMolId="es-ttl">Empty title</mol-empty-state-title>` +
+        `<p mol-empty-state-description className="dsc-cls" dataMolId="es-dsc">Empty description</p>` +
+        `<div mol-empty-state-actions className="act-cls" dataMolId="es-act"><button type="button">Create</button></div>` +
+        `</section>`,
+      [EmptyState, EmptyStateIcon, EmptyStateTitle, EmptyStateDescription, EmptyStateActions],
+    )
+    expect(m.host.innerHTML).toContain('ico-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="es-ico"')
+    expect(m.host.innerHTML).toContain('<h2')
+    expect(m.host.innerHTML).toContain('ttl-cls')
+    expect(m.host.innerHTML).toContain('Empty title')
+    expect(m.host.innerHTML).toContain('dsc-cls')
+    expect(m.host.innerHTML).toContain('Empty description')
+    expect(m.host.innerHTML).toContain('act-cls')
+    expect(m.host.innerHTML).toContain('Create')
+  })
 })
 
 describe('CtaCard', () => {
@@ -410,5 +451,48 @@ describe('CtaCard', () => {
     expect(projected.textContent).toBe('New')
     await m.setProps({ on: false })
     expect(m.host.querySelector('[data-eyebrow]')).toBeNull()
+  })
+
+  it('renders composable children directly inside the CTA card', async () => {
+    const m = await render(
+      `<section mol-cta-card [className]="'composed-cta'"><div data-custom>Custom CTA content</div></section>`,
+      CtaCard,
+    )
+    expect(m.host.innerHTML).toContain('composed-cta')
+    expect(m.host.innerHTML).toContain('data-custom')
+    expect(m.host.innerHTML).toContain('Custom CTA content')
+    expect(m.host.querySelector('h3')).toBeNull()
+  })
+
+  it('renders CtaCard compound sub-components with merged className and data-mol-id', async () => {
+    const m = await render(
+      `<section mol-cta-card layout="horizontal" dataMolId="cta-root">` +
+        `<div mol-cta-card-media className="med-cls" dataMolId="cta-med">M</div>` +
+        `<div mol-cta-card-body className="bdy-cls" dataMolId="cta-bdy">` +
+        `<div mol-cta-card-eyebrow className="eye-cls" dataMolId="cta-eye">NEW</div>` +
+        `<h3 mol-cta-card-title className="ttl-cls" dataMolId="cta-ttl">Upgrade</h3>` +
+        `<p mol-cta-card-description className="dsc-cls" dataMolId="cta-dsc">More features</p>` +
+        `<div mol-cta-card-actions className="act-cls" dataMolId="cta-act"><button type="button">Start</button></div>` +
+        `</div>` +
+        `</section>`,
+      [
+        CtaCard,
+        CtaCardMedia,
+        CtaCardBody,
+        CtaCardEyebrow,
+        CtaCardTitle,
+        CtaCardDescription,
+        CtaCardActions,
+      ],
+    )
+    expect(m.host.innerHTML).toContain('med-cls')
+    expect(m.host.innerHTML).toContain('bdy-cls')
+    expect(m.host.innerHTML).toContain('eye-cls')
+    expect(m.host.innerHTML).toContain('ttl-cls')
+    expect(m.host.innerHTML).toContain('dsc-cls')
+    expect(m.host.innerHTML).toContain('act-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="cta-ttl"')
+    expect(m.host.innerHTML).toContain('Upgrade')
+    expect(m.host.innerHTML).toContain('Start')
   })
 })

@@ -55,7 +55,8 @@ import { Button } from '@molecule/app-ui-angular'
     }
     <pre
       [class]="preClasses()"
-    ><code>@if (lineNumbers()) {<span>@for (line of lines(); track $index) {<span><span aria-hidden="true" style="display: inline-block; width: 2.5em; opacity: 0.4; user-select: none">{{ $index + 1 }}</span>{{ line }}{{ eol }}</span>}</span>} @else {<ng-container>{{ code }}</ng-container>}</code></pre>`,
+    ><code>@if (lineNumbers()) {<span>@for (line of lines(); track $index) {<span><span aria-hidden="true" style="display: inline-block; width: 2.5em; opacity: 0.4; user-select: none">{{ $index + 1 }}</span>{{ line }}{{ eol }}</span>}</span>} @else {<ng-container>{{ code }}</ng-container>}</code></pre>
+    <ng-content></ng-content>`,
 })
 export class CodeBlock implements OnDestroy {
   /** Source code to display. */

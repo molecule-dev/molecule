@@ -46,7 +46,7 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
 }))
 
 const { AvatarStack } = await import('../AvatarStack.jsx')
-const { UserChip } = await import('../UserChip.jsx')
+const { UserChip, UserChipBody, UserChipName, UserChipSubtitle } = await import('../UserChip.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -114,6 +114,17 @@ describe('AvatarStack', () => {
     )).innerHTML
     expect(markup).toContain('stack-cls')
   })
+
+  it('renders children inside the stack', () => {
+    const markup = mount(() => (
+      <AvatarStack people={people.slice(0, 2)}>
+        <button type="button" data-add="">
+          +
+        </button>
+      </AvatarStack>
+    )).innerHTML
+    expect(markup).toContain('data-add=""')
+  })
 })
 
 describe('UserChip', () => {
@@ -143,5 +154,50 @@ describe('UserChip', () => {
   it('forwards className', () => {
     const markup = mount(() => <UserChip name="A" className="chip-cls" />).innerHTML
     expect(markup).toContain('chip-cls')
+  })
+
+  it('renders children alongside preset props', () => {
+    const markup = mount(() => (
+      <UserChip name="Alice">
+        <span data-child="">Verified</span>
+      </UserChip>
+    )).innerHTML
+    expect(markup).toContain('Alice')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Verified')
+  })
+
+  it('composes freely with children and compound sub-components without requiring name', () => {
+    const markup = mount(() => (
+      <UserChip className="custom-chip">
+        <UserChipBody>
+          <UserChipName>Grace Hopper</UserChipName>
+          <UserChipSubtitle>Admiral</UserChipSubtitle>
+        </UserChipBody>
+      </UserChip>
+    )).innerHTML
+    expect(markup).toContain('custom-chip')
+    expect(markup).toContain('Grace Hopper')
+    expect(markup).toContain('Admiral')
+    expect(markup).not.toContain('data-avatar-name=')
+  })
+
+  it('forwards className and dataMolId on UserChipBody, UserChipName, and UserChipSubtitle', () => {
+    const markup = mount(() => (
+      <UserChipBody className="body-cls" dataMolId="chip-body">
+        <UserChipName className="name-cls" dataMolId="chip-name">
+          Ada
+        </UserChipName>
+        <UserChipSubtitle className="sub-cls" dataMolId="chip-sub">
+          Maintainer
+        </UserChipSubtitle>
+      </UserChipBody>
+    )).innerHTML
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="chip-body"')
+    expect(markup).toContain('name-cls')
+    expect(markup).toContain('data-mol-id="chip-name"')
+    expect(markup).toContain('sub-cls')
+    expect(markup).toContain('data-mol-id="chip-sub"')
   })
 })

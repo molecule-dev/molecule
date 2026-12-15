@@ -113,7 +113,8 @@ type Channel = 'r' | 'g' | 'b'
           />
         </label>
       }
-    </div>`,
+    </div>
+    <ng-content></ng-content>`,
 })
 export class ColorPicker implements AfterViewChecked {
   /** Current color as a 6-character HEX string with leading `#`. */

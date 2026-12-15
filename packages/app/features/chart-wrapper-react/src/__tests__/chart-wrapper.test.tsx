@@ -41,7 +41,16 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
   }) => createElement('div', { 'data-card': '', 'data-mol-id': molId, className }, children),
 }))
 
-const { ChartCard } = await import('../ChartCard.js')
+const {
+  ChartCard,
+  ChartCardActions,
+  ChartCardBody,
+  ChartCardDescription,
+  ChartCardFooter,
+  ChartCardHeader,
+  ChartCardSummary,
+  ChartCardTitle,
+} = await import('../ChartCard.js')
 const { ChartLegend } = await import('../ChartLegend.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
@@ -105,6 +114,85 @@ describe('ChartCard', () => {
     expect(markup).toContain('data-mol-id="chart-x"')
     expect(markup).toContain('cc-cls')
   })
+
+  it('composes freely with children and compound sub-components without requiring title', () => {
+    const markup = html(
+      createElement(ChartCard, {
+        className: 'composed-card',
+        children: [
+          createElement(ChartCardHeader, {
+            key: 'h',
+            children: [
+              createElement(
+                'div',
+                { key: 't' },
+                createElement(ChartCardTitle, { children: 'Revenue' }),
+                createElement(ChartCardDescription, { children: 'Last 12 months' }),
+              ),
+              createElement(ChartCardActions, {
+                key: 'a',
+                children: createElement('button', { type: 'button' }, '30d'),
+              }),
+            ],
+          }),
+          createElement(ChartCardSummary, { key: 's', children: 'Total 12,345' }),
+          createElement(ChartCardBody, {
+            key: 'b',
+            minChartHeight: 320,
+            children: createElement('div', { 'data-plot': '' }, 'plot'),
+          }),
+          createElement(ChartCardFooter, { key: 'f', children: 'Source: ledger' }),
+        ],
+      }),
+    )
+    expect(markup).toContain('composed-card')
+    expect(markup).toContain('<header')
+    expect(markup).toContain('Revenue')
+    expect(markup).toContain('Last 12 months')
+    expect(markup).toContain('30d')
+    expect(markup).toContain('Total 12,345')
+    expect(markup).toContain('data-plot=""')
+    expect(markup).toContain('Source: ledger')
+    expect(markup).toMatch(/min-height:\s*320px/)
+  })
+
+  it('forwards className and dataMolId on ChartCard compound sub-components', () => {
+    const markup = html(
+      createElement(
+        'div',
+        null,
+        createElement(ChartCardHeader, { className: 'h-cls', dataMolId: 'cc-h', children: 'H' }),
+        createElement(ChartCardTitle, { className: 't-cls', dataMolId: 'cc-t', children: 'T' }),
+        createElement(ChartCardDescription, {
+          className: 'd-cls',
+          dataMolId: 'cc-d',
+          children: 'D',
+        }),
+        createElement(ChartCardActions, { className: 'a-cls', dataMolId: 'cc-a', children: 'A' }),
+        createElement(ChartCardSummary, { className: 's-cls', dataMolId: 'cc-s', children: 'S' }),
+        createElement(ChartCardBody, { className: 'b-cls', dataMolId: 'cc-b', children: 'B' }),
+        createElement(ChartCardFooter, { className: 'f-cls', dataMolId: 'cc-f', children: 'F' }),
+      ),
+    )
+    for (const token of [
+      'h-cls',
+      'data-mol-id="cc-h"',
+      't-cls',
+      'data-mol-id="cc-t"',
+      'd-cls',
+      'data-mol-id="cc-d"',
+      'a-cls',
+      'data-mol-id="cc-a"',
+      's-cls',
+      'data-mol-id="cc-s"',
+      'b-cls',
+      'data-mol-id="cc-b"',
+      'f-cls',
+      'data-mol-id="cc-f"',
+    ]) {
+      expect(markup).toContain(token)
+    }
+  })
 })
 
 describe('ChartLegend', () => {
@@ -153,5 +241,16 @@ describe('ChartLegend', () => {
   it('forwards className', () => {
     const markup = html(createElement(ChartLegend, { items, className: 'leg-cls' }))
     expect(markup).toContain('leg-cls')
+  })
+
+  it('renders children inside the legend', () => {
+    const markup = html(
+      createElement(ChartLegend, {
+        items,
+        children: createElement('span', { 'data-extra': '' }, 'Custom item'),
+      }),
+    )
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Custom item')
   })
 })

@@ -68,7 +68,7 @@ const isTemplate = (value: unknown): value is TemplateRef<unknown> =>
         ><ng-container [ngTemplateOutlet]="custom" [ngTemplateOutletContext]="renderContext()"
       /></span>
     } @else {
-      <span [class]="classes()">{{ display() }}</span>
+      <span [class]="classes()">{{ display() }}<ng-content></ng-content></span>
     }`,
 })
 export class Countdown implements DoCheck, OnDestroy {

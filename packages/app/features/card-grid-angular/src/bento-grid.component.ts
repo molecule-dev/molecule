@@ -33,14 +33,15 @@ import type { BentoItem } from './types.js'
     '[style.grid-template-areas]': 'gridTemplateAreas()',
   },
   template: `@for (item of items; track item.id) {
-    <div [attr.style]="itemStyle(item)">
-      @if (isNode(item.content)) {
-        <ng-container [ngTemplateOutlet]="item.content" />
-      } @else {
-        <ng-container>{{ textOf(item.content) }}</ng-container>
-      }
-    </div>
-  }`,
+      <div [attr.style]="itemStyle(item)">
+        @if (isNode(item.content)) {
+          <ng-container [ngTemplateOutlet]="item.content" />
+        } @else {
+          <ng-container>{{ textOf(item.content) }}</ng-container>
+        }
+      </div>
+    }
+    <ng-content></ng-content>`,
 })
 export class BentoGrid {
   /** Items to render. */

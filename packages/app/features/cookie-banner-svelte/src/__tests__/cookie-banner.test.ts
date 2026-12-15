@@ -53,7 +53,7 @@ vi.mock('@molecule/app-ui-svelte', async (importOriginal) => {
   return { ...(await importOriginal<Record<string, unknown>>()), Button, Switch }
 })
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 
 import { CookieBanner } from '../components.js'
 
@@ -202,5 +202,17 @@ describe('CookieBanner', () => {
     expect(details.getAttribute('aria-expanded')).toBe('false')
     expect(details.getAttribute('aria-controls')).toBeNull()
     expect(target.querySelectorAll('input[data-switch]')).toHaveLength(0)
+  })
+
+  it('renders children and merges className', () => {
+    const extraSnippet = createRawSnippet(() => ({
+      render: () => '<p data-extra="">Region notice</p>',
+    }))
+    const markup = render({
+      className: 'custom-cookie-banner',
+      children: extraSnippet,
+    })
+    expect(markup).toContain('custom-cookie-banner')
+    expect(markup).toContain('Region notice')
   })
 })

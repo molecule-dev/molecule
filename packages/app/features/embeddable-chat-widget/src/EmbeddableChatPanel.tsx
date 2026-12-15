@@ -1,4 +1,4 @@
-import type { CSSProperties, FormEvent, JSX } from 'react'
+import type { CSSProperties, FormEvent, JSX, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { sendChatRequest } from './sendChatRequest.js'
@@ -19,6 +19,10 @@ export interface EmbeddableChatPanelProps {
   position: EmbeddableChatWidgetPosition
   /** Resolved widget config. */
   config: EmbeddableChatWidgetConfig
+  /** Optional custom content rendered inside the panel above the composer. */
+  children?: ReactNode
+  /** Extra classes applied to the panel container. */
+  className?: string
 }
 
 /**
@@ -35,6 +39,8 @@ export function EmbeddableChatPanel({
   onClose,
   position,
   config,
+  children,
+  className,
 }: EmbeddableChatPanelProps): JSX.Element | null {
   const { t } = useSafeTranslation()
   const [input, setInput] = useState('')
@@ -217,6 +223,7 @@ export function EmbeddableChatPanel({
       role="dialog"
       aria-label={headerLabel}
       data-mol-id="embeddable-chat-panel"
+      className={className}
       style={panelStyle}
     >
       <header style={headerStyle}>
@@ -257,6 +264,8 @@ export function EmbeddableChatPanel({
           </p>
         ) : null}
       </div>
+
+      {children}
 
       <form onSubmit={handleSubmit} style={composerStyle}>
         <textarea

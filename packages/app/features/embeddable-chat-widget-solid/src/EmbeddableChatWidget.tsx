@@ -6,7 +6,7 @@
  * @module
  */
 
-import { type Component, createSignal } from 'solid-js'
+import { type Component, createSignal, type JSX } from 'solid-js'
 
 import { EmbeddableChatLauncher } from './EmbeddableChatLauncher.jsx'
 import { EmbeddableChatPanel } from './EmbeddableChatPanel.jsx'
@@ -18,6 +18,10 @@ export interface EmbeddableChatWidgetProps {
   config: EmbeddableChatWidgetConfig
   /** Optional initial expanded state (default: collapsed). */
   defaultOpen?: boolean
+  /** Optional custom content rendered inside the expanded chat panel. */
+  children?: JSX.Element
+  /** Extra classes forwarded to the active widget root (launcher or panel). */
+  className?: string
 }
 
 /**
@@ -44,13 +48,17 @@ export const EmbeddableChatWidget: Component<EmbeddableChatWidgetProps> = (props
         onOpen={() => setOpen(true)}
         position={position()}
         theme={props.config.theme}
+        className={props.className}
       />
       <EmbeddableChatPanel
         visible={open()}
         onClose={() => setOpen(false)}
         position={position()}
         config={props.config}
-      />
+        className={props.className}
+      >
+        {props.children}
+      </EmbeddableChatPanel>
     </>
   )
 }

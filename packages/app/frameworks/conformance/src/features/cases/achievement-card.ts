@@ -117,6 +117,123 @@ export const achievementCardFeature: FeatureCases = {
           },
           interactions: [{ type: 'locale', locale: 'en-XA' }],
         },
+        {
+          name: 'composed with compound sub-components as children',
+          props: { earned: true, className: 'parity-token' },
+          children: [
+            {
+              component: 'AchievementCardIcon',
+              props: { dataMolId: 'ach-icon' },
+              children: ['🏆'],
+            },
+            {
+              component: 'AchievementCardBody',
+              children: [
+                {
+                  component: 'AchievementCardHeader',
+                  children: [
+                    { component: 'AchievementCardTitle', children: ['First Login'] },
+                    { component: 'AchievementCardTier', children: ['Legendary'] },
+                  ],
+                },
+                {
+                  component: 'AchievementCardDescription',
+                  children: ['Signed in for the first time.'],
+                },
+                { component: 'AchievementCardStatus', children: ['Earned Jan 3, 2025'] },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'children alongside legacy props',
+          props: { name: 'First Login', earned: true },
+          slots: { icon },
+          children: [{ tag: 'span', attrs: { 'data-extra': '' }, children: ['Bonus XP'] }],
+        },
+      ],
+    },
+    {
+      component: 'AchievementCardIcon',
+      cases: [
+        { name: 'defaults', children: ['🏆'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ach-icon' },
+          children: ['🏆'],
+        },
+      ],
+    },
+    {
+      component: 'AchievementCardBody',
+      cases: [
+        { name: 'defaults', children: ['Body content'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ach-body' },
+          children: ['Body content'],
+        },
+      ],
+    },
+    {
+      component: 'AchievementCardHeader',
+      cases: [
+        {
+          name: 'defaults',
+          children: [
+            { component: 'AchievementCardTitle', children: ['Title'] },
+            { component: 'AchievementCardTier', children: ['Rare'] },
+          ],
+        },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ach-header' },
+          children: ['Header'],
+        },
+      ],
+    },
+    {
+      component: 'AchievementCardTitle',
+      cases: [
+        { name: 'defaults', children: ['First Login'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ach-title' },
+          children: ['First Login'],
+        },
+      ],
+    },
+    {
+      component: 'AchievementCardTier',
+      cases: [
+        { name: 'defaults', children: ['Legendary'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ach-tier' },
+          children: ['Legendary'],
+        },
+      ],
+    },
+    {
+      component: 'AchievementCardDescription',
+      cases: [
+        { name: 'defaults', children: ['Signed in for the first time.'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ach-desc' },
+          children: ['Signed in for the first time.'],
+        },
+      ],
+    },
+    {
+      component: 'AchievementCardStatus',
+      cases: [
+        { name: 'defaults', children: ['Earned Jan 3, 2025'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ach-status' },
+          children: ['Earned Jan 3, 2025'],
+        },
       ],
     },
   ],

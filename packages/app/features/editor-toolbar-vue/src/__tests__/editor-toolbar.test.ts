@@ -39,9 +39,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
-import { EditorToolbar } from '../EditorToolbar.js'
+import {
+  EditorToolbar,
+  EditorToolbarActions,
+  EditorToolbarGroup,
+  EditorToolbarTitle,
+} from '../EditorToolbar.js'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -51,12 +56,16 @@ afterEach(() => {
  * Renders an {@link EditorToolbar} and returns the markup it produced.
  *
  * @param props - The toolbar props.
+ * @param slots - Optional named/default slot functions.
  * @returns The rendered markup.
  */
-const render = (props: Record<string, unknown>): string => {
+const render = (
+  props: Record<string, unknown>,
+  slots?: Record<string, () => VNodeChild[]>,
+): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(EditorToolbar, props) }))
+  const app = createApp(defineComponent({ render: () => h(EditorToolbar, props, slots) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -116,5 +125,41 @@ describe('EditorToolbar', () => {
     const markup = render({ title: 'T', dataMolId: 'et-x', className: 'et-cls' })
     expect(markup).toContain('data-mol-id="et-x"')
     expect(markup).toContain('et-cls')
+  })
+
+  it('renders composable children directly inside the toolbar', () => {
+    const markup = render(
+      { className: 'custom-toolbar' },
+      { default: () => [h('span', { 'data-custom': '' }, 'Custom toolbar content')] },
+    )
+    expect(markup).toContain('custom-toolbar')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom toolbar content')
+    expect(markup).not.toContain('<h1')
+  })
+
+  it('renders compound sub-components with merged className and data-mol-id', () => {
+    const markup = render(
+      { dataMolId: 'tb' },
+      {
+        default: () => [
+          h(EditorToolbarGroup, { className: 'grp-cls', dataMolId: 'grp' }, () => [
+            h(EditorToolbarTitle, { className: 'title-cls', dataMolId: 'ttl' }, () => ['Draft']),
+          ]),
+          h(EditorToolbarActions, { className: 'act-cls', dataMolId: 'act' }, () => [
+            h('button', { type: 'button' }, 'Save'),
+          ]),
+        ],
+      },
+    )
+    expect(markup).toContain('grp-cls')
+    expect(markup).toContain('data-mol-id="grp"')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('data-mol-id="ttl"')
+    expect(markup).toContain('<h1')
+    expect(markup).toContain('Draft')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="act"')
+    expect(markup).toContain('Save')
   })
 })

@@ -89,7 +89,13 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
   return { ...(await importOriginal<Record<string, unknown>>()), Button, ConfirmDialog }
 })
 
-const { DangerZoneSection } = await import('../danger-zone-section.component.js')
+const {
+  DangerZoneSection,
+  DangerZoneSectionActions,
+  DangerZoneSectionDescription,
+  DangerZoneSectionHeader,
+  DangerZoneSectionTitle,
+} = await import('../danger-zone-section.component.js')
 const { ConfirmDialog } = await import('../confirm-dialog.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
@@ -113,13 +119,14 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
+  const imports = Array.isArray(component) ? component : [component]
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports,
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -290,5 +297,64 @@ describe('DangerZoneSection', () => {
     // React renders `{loading ? '…' : actionLabel}`: the label leaves, nothing is added.
     expect(shape()).toBe('I,DIV,I')
     expect(button().querySelector('[data-label]')).toBeNull()
+  })
+
+  it('composes freely with children and compound sub-components without legacy props', async () => {
+    const m = await mount(
+      `<div mol-danger-zone-section [className]="'composed-card'">
+        <header mol-danger-zone-section-header>
+          <h3 mol-danger-zone-section-title>Purge project</h3>
+          <p mol-danger-zone-section-description>Removes all stored records.</p>
+        </header>
+        <div mol-danger-zone-section-actions>
+          <button type="button" data-custom-action="">Purge</button>
+        </div>
+      </div>`,
+      [
+        DangerZoneSection as Type<unknown>,
+        DangerZoneSectionHeader as Type<unknown>,
+        DangerZoneSectionTitle as Type<unknown>,
+        DangerZoneSectionDescription as Type<unknown>,
+        DangerZoneSectionActions as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    const markup = m.host.innerHTML
+    expect(markup).toContain('composed-card')
+    expect(markup).toContain('<header')
+    expect(markup).toContain('<h3')
+    expect(markup).toContain('Purge project')
+    expect(markup).toContain('Removes all stored records.')
+    expect(markup).toContain('data-custom-action=""')
+    expect(markup).not.toContain('data-button=""')
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', async () => {
+    const m = await mount(
+      `<div mol-danger-zone-section>
+        <header mol-danger-zone-section-header [className]="'hdr-cls'" [dataMolId]="'dz-hdr'">
+          <h3 mol-danger-zone-section-title [className]="'ttl-cls'" [dataMolId]="'dz-ttl'">T</h3>
+          <p mol-danger-zone-section-description [className]="'dsc-cls'" [dataMolId]="'dz-dsc'">D</p>
+        </header>
+        <div mol-danger-zone-section-actions [className]="'act-cls'" [dataMolId]="'dz-act'">A</div>
+      </div>`,
+      [
+        DangerZoneSection as Type<unknown>,
+        DangerZoneSectionHeader as Type<unknown>,
+        DangerZoneSectionTitle as Type<unknown>,
+        DangerZoneSectionDescription as Type<unknown>,
+        DangerZoneSectionActions as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    const markup = m.host.innerHTML
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="dz-hdr"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="dz-ttl"')
+    expect(markup).toContain('dsc-cls')
+    expect(markup).toContain('data-mol-id="dz-dsc"')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="dz-act"')
   })
 })

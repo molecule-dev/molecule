@@ -32,8 +32,8 @@ export interface AppHeaderNavigation {
 
 /** Props for the {@link AppHeader} component. */
 export interface AppHeaderProps {
-  /** Brand display name shown next to the logo. */
-  appName: string
+  /** Brand display name shown next to the logo. Optional when composing via `children`. */
+  appName?: string
   /** Logo image source. Defaults to `/logo.svg` (the convention scaffolded by mlcl). */
   logoSrc?: string
   /** Logo size in pixels (square). Defaults to 30 to match the flagship-app convention. */
@@ -63,7 +63,39 @@ export interface AppHeaderProps {
    * matching the flagship-app convention. Set to `false` for a non-sticky header.
    */
   fixed?: boolean
+  /** Custom composable content rendered inside the header bar. */
+  children?: Snippet | string
   /** Extra className on the outer `<header>` (composed with `cm.headerBar` + optional `cm.headerFixed`). */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link AppHeaderBrand}. */
+export interface AppHeaderBrandProps {
+  /** Brand logo and title content. */
+  children?: Snippet | string
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link AppHeaderNav}. */
+export interface AppHeaderNavProps {
+  /** Primary navigation links or items. */
+  children?: Snippet | string
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link AppHeaderActions}. */
+export interface AppHeaderActionsProps {
+  /** Action controls (theme toggle, menus, buttons). */
+  children?: Snippet | string
+  /** Extra classes. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string

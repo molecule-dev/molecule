@@ -125,4 +125,17 @@ describe('CodeBlock', () => {
     })
     expect(copyButton().textContent).toBe('Copy')
   })
+
+  it('renders custom children and merges className', () => {
+    const markup = html(
+      createElement(
+        CodeBlock,
+        { code, className: 'custom-cb' },
+        createElement('div', { 'data-child': 'caption' }, 'Caption'),
+      ),
+    )
+    expect(markup).toContain('data-child="caption"')
+    expect(markup).toContain('Caption')
+    expect(markup).toContain('custom-cb')
+  })
 })

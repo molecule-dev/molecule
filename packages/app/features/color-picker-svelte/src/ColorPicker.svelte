@@ -12,7 +12,7 @@
   import { hexToRgb, hsvToRgb, isValidHex, rgbToHex, rgbToHsv } from './conversions.js'
   import type { ColorPickerProps } from './types.js'
 
-  let { value, onChange, dataMolId, className }: ColorPickerProps = $props()
+  let { value, onChange, dataMolId, className, children }: ColorPickerProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -248,4 +248,5 @@
       </label>
     {/each}
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

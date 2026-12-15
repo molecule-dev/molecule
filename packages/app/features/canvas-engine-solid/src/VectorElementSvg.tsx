@@ -13,6 +13,8 @@
 
 import { type Component, For, type JSX } from 'solid-js'
 
+import { getClassMap } from '@molecule/app-ui'
+
 import type { VectorElement, VectorStyle } from './types.js'
 
 /** `<VectorElementSvg>` props. */
@@ -21,6 +23,10 @@ export interface VectorElementSvgProps {
   element: VectorElement
   /** Whether the element is currently selected (drives `data-selected`). */
   selected?: boolean
+  /** Extra classes merged onto the element `<g>` wrapper. */
+  className?: string
+  /** Optional custom SVG children rendered inside the element `<g>` wrapper. */
+  children?: JSX.Element
 }
 
 /** The style declarations an element's style fields resolve to. */
@@ -80,6 +86,7 @@ function transformAttr(element: VectorElement): string | undefined {
  * @returns The rendered SVG element.
  */
 export const VectorElementSvg: Component<VectorElementSvgProps> = (props) => {
+  const cm = getClassMap()
   /**
    * The element's own drawing tags, one branch per kind.
    *
@@ -162,10 +169,12 @@ export const VectorElementSvg: Component<VectorElementSvgProps> = (props) => {
       data-canvas-element-id={props.element.id}
       data-canvas-element-kind={props.element.kind}
       data-selected={props.selected ? 'true' : 'false'}
+      class={cm.cn(props.className) || undefined}
       transform={transformAttr(props.element)}
       style={resolveStyle(props.element).style}
     >
       {drawing()}
+      {props.children}
     </g>
   )
 }

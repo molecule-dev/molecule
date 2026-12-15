@@ -46,7 +46,14 @@ vi.mock('@molecule/app-ui-svelte', async (importOriginal) => {
 
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 
-const { ConfirmDialog, DangerZoneSection } = await import('../components.js')
+const {
+  ConfirmDialog,
+  DangerZoneSection,
+  DangerZoneSectionActions,
+  DangerZoneSectionDescription,
+  DangerZoneSectionHeader,
+  DangerZoneSectionTitle,
+} = await import('../components.js')
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -56,17 +63,23 @@ afterEach(() => {
 const raw = (html: string): ReturnType<typeof createRawSnippet> =>
   createRawSnippet(() => ({ render: () => html }))
 
-/** Renders a {@link DangerZoneSection} and returns the markup it produced. */
-const render = (props: Record<string, unknown>): string => {
+/** Renders any Svelte component with the given props and returns its markup. */
+const renderComp = (
+  component: Parameters<typeof mount>[0],
+  props: Record<string, unknown>,
+): string => {
   const target = document.createElement('div')
   document.body.appendChild(target)
-  const component = mount(DangerZoneSection, { target, props })
+  const mounted = mount(component, { target, props })
   flushSync()
   const markup = target.innerHTML
-  void unmount(component)
+  void unmount(mounted)
   target.remove()
   return markup
 }
+
+/** Renders a {@link DangerZoneSection} and returns the markup it produced. */
+const render = (props: Record<string, unknown>): string => renderComp(DangerZoneSection, props)
 
 const noop = (): void => {}
 
@@ -118,5 +131,62 @@ describe('DangerZoneSection', () => {
     const markup = render({ ...base, dataMolId: 'danger-x', className: 'dz-cls' })
     expect(markup).toContain('data-mol-id="danger-x"')
     expect(markup).toContain('dz-cls')
+  })
+
+  it('composes freely with children and compound sub-components without legacy props', () => {
+    const titleHtml = renderComp(DangerZoneSectionTitle, { children: 'Purge project' })
+    const descHtml = renderComp(DangerZoneSectionDescription, {
+      children: 'Removes all stored records.',
+    })
+    const headerHtml = renderComp(DangerZoneSectionHeader, {
+      children: raw(`<div>${titleHtml}${descHtml}</div>`),
+    })
+    const actionsHtml = renderComp(DangerZoneSectionActions, {
+      children: raw('<button type="button" data-custom-action="">Purge</button>'),
+    })
+    const markup = render({
+      className: 'composed-card',
+      children: raw(`<div>${headerHtml}${actionsHtml}</div>`),
+    })
+    expect(markup).toContain('composed-card')
+    expect(markup).toContain('<header')
+    expect(markup).toContain('<h3')
+    expect(markup).toContain('Purge project')
+    expect(markup).toContain('Removes all stored records.')
+    expect(markup).toContain('data-custom-action=""')
+    expect(markup).not.toContain('data-button=""')
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', () => {
+    const markup = [
+      renderComp(DangerZoneSectionHeader, {
+        className: 'hdr-cls',
+        dataMolId: 'dz-hdr',
+        children: raw('<span>H</span>'),
+      }),
+      renderComp(DangerZoneSectionTitle, {
+        className: 'ttl-cls',
+        dataMolId: 'dz-ttl',
+        children: 'T',
+      }),
+      renderComp(DangerZoneSectionDescription, {
+        className: 'dsc-cls',
+        dataMolId: 'dz-dsc',
+        children: 'D',
+      }),
+      renderComp(DangerZoneSectionActions, {
+        className: 'act-cls',
+        dataMolId: 'dz-act',
+        children: 'A',
+      }),
+    ].join('')
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="dz-hdr"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="dz-ttl"')
+    expect(markup).toContain('dsc-cls')
+    expect(markup).toContain('data-mol-id="dz-dsc"')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="dz-act"')
   })
 })

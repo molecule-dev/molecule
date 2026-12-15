@@ -8,9 +8,9 @@ import { Box, Text } from '@molecule/app-ui-react/elements'
 /** Props for {@link ComparisonRow}. */
 export interface ComparisonRowProps {
   /** Label for the metric (e.g. "Revenue"). */
-  label: ReactNode
+  label?: ReactNode
   /** Current period value (formatted). */
-  current: ReactNode
+  current?: ReactNode
   /** Previous period value (formatted). */
   previous?: ReactNode
   /** Numeric delta% — drives direction + color when present. */
@@ -19,6 +19,8 @@ export interface ComparisonRowProps {
   formatDelta?: (deltaPct: number) => ReactNode
   /** Optional sub-text ("vs. last week"). */
   periodLabel?: ReactNode
+  /** Composable child content rendered inside the comparison row. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -38,65 +40,80 @@ const TONE = (n: number): ColorVariant => (n > 0 ? 'success' : n < 0 ? 'error' :
  * @param props - Component props (see {@link ComparisonRowProps}).
  */
 export function ComparisonRow({
-  label,
-  current,
+  label: labelProp,
+  current: currentProp,
   previous: previousProp,
   deltaPct,
   formatDelta,
   periodLabel: periodLabelProp,
+  children,
   className,
 }: ComparisonRowProps): JSX.Element {
+  const label = slot(labelProp)
+  const current = slot(currentProp)
   const previous = slot(previousProp)
   const periodLabel = slot(periodLabelProp)
   const cm = getClassMap()
+  const hasDelta = deltaPct !== undefined && Number.isFinite(deltaPct)
+  const hasLeft = label !== undefined || periodLabel !== undefined
+  const hasRight = current !== undefined || previous !== undefined || hasDelta
   return (
     <Box
       as="div"
       className={cm.cn(cm.flex({ align: 'baseline', justify: 'between', gap: 'md' }), className)}
     >
-      <Box as="div" className={cm.stack(0 as const)}>
-        <Text as="span" className={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}>
-          {label}
-        </Text>
-        {periodLabel && (
-          <Text as="span" className={cm.textSize('xs')}>
-            {periodLabel}
-          </Text>
-        )}
-      </Box>
-      <Box as="div" className={cm.flex({ align: 'baseline', gap: 'sm' })}>
-        <Text as="span" className={cm.cn(cm.textSize('lg'), cm.fontWeight('bold'))}>
-          {current}
-        </Text>
-        {previous !== undefined && (
-          <Text
-            as="span"
-            className={cm.cn(cm.textSize('xs'))}
-            style={{ opacity: 0.6 }}
-            webStyle={{ textDecoration: 'line-through' }}
-          >
-            {previous}
-          </Text>
-        )}
-        {deltaPct !== undefined && Number.isFinite(deltaPct) && (
-          <Text
-            as="span"
-            className={cm.cn(
-              cm.textSize('xs'),
-              cm.fontWeight('semibold'),
-              cm.textTone(TONE(deltaPct)),
-            )}
-          >
-            {formatDelta ? (
-              formatDelta(deltaPct)
-            ) : (
-              <>
-                {ARROW(deltaPct)} {Math.abs(deltaPct).toFixed(1)}%
-              </>
-            )}
-          </Text>
-        )}
-      </Box>
+      {hasLeft && (
+        <Box as="div" className={cm.stack(0 as const)}>
+          {label !== undefined && (
+            <Text as="span" className={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}>
+              {label}
+            </Text>
+          )}
+          {periodLabel !== undefined && (
+            <Text as="span" className={cm.textSize('xs')}>
+              {periodLabel}
+            </Text>
+          )}
+        </Box>
+      )}
+      {hasRight && (
+        <Box as="div" className={cm.flex({ align: 'baseline', gap: 'sm' })}>
+          {current !== undefined && (
+            <Text as="span" className={cm.cn(cm.textSize('lg'), cm.fontWeight('bold'))}>
+              {current}
+            </Text>
+          )}
+          {previous !== undefined && (
+            <Text
+              as="span"
+              className={cm.cn(cm.textSize('xs'))}
+              style={{ opacity: 0.6 }}
+              webStyle={{ textDecoration: 'line-through' }}
+            >
+              {previous}
+            </Text>
+          )}
+          {hasDelta && (
+            <Text
+              as="span"
+              className={cm.cn(
+                cm.textSize('xs'),
+                cm.fontWeight('semibold'),
+                cm.textTone(TONE(deltaPct)),
+              )}
+            >
+              {formatDelta ? (
+                formatDelta(deltaPct)
+              ) : (
+                <>
+                  {ARROW(deltaPct)} {Math.abs(deltaPct).toFixed(1)}%
+                </>
+              )}
+            </Text>
+          )}
+        </Box>
+      )}
+      {children}
     </Box>
   )
 }

@@ -48,7 +48,16 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { ChartCard } = await import('../chart-card.component.js')
+const {
+  ChartCard,
+  ChartCardActions,
+  ChartCardBody,
+  ChartCardDescription,
+  ChartCardFooter,
+  ChartCardHeader,
+  ChartCardSummary,
+  ChartCardTitle,
+} = await import('../chart-card.component.js')
 const { ChartLegend } = await import('../chart-legend.component.js')
 
 /** A mounted spec host: its DOM, a props setter and a teardown. */
@@ -70,13 +79,14 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
+  const imports = Array.isArray(component) ? component : [component]
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports,
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -116,7 +126,7 @@ const mounted: Mounted[] = []
  */
 const render = async (
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> => {
   const m = await mount(template, component, props)
@@ -203,6 +213,66 @@ describe('ChartCard', () => {
     expect(card.getAttribute('data-mol-id')).toBe('chart-x')
     expect(card.getAttribute('class')).toContain('cc-cls')
   })
+
+  it('composes freely with children and compound sub-components without requiring title', async () => {
+    const m = await render(
+      `<div mol-chart-card className="composed-card"><header mol-chart-card-header><div><h3 mol-chart-card-title>Revenue</h3><p mol-chart-card-description>Last 12 months</p></div><div mol-chart-card-actions><button type="button">30d</button></div></header><div mol-chart-card-summary>Total 12,345</div><div mol-chart-card-body [minChartHeight]="320"><div data-plot>plot</div></div><div mol-chart-card-footer>Source: ledger</div></div>`,
+      [
+        ChartCard as Type<unknown>,
+        ChartCardHeader as Type<unknown>,
+        ChartCardTitle as Type<unknown>,
+        ChartCardDescription as Type<unknown>,
+        ChartCardActions as Type<unknown>,
+        ChartCardSummary as Type<unknown>,
+        ChartCardBody as Type<unknown>,
+        ChartCardFooter as Type<unknown>,
+      ],
+    )
+    const markup = m.host.innerHTML
+    expect(markup).toContain('composed-card')
+    expect(markup).toContain('<header')
+    expect(markup).toContain('Revenue')
+    expect(markup).toContain('Last 12 months')
+    expect(markup).toContain('30d')
+    expect(markup).toContain('Total 12,345')
+    expect(markup).toContain('data-plot')
+    expect(markup).toContain('Source: ledger')
+    expect(markup).toMatch(/min-height:\s*320px/)
+  })
+
+  it('forwards className and dataMolId on ChartCard compound sub-components', async () => {
+    const m = await render(
+      `<div><header mol-chart-card-header className="h-cls" dataMolId="cc-h">H</header><h3 mol-chart-card-title className="t-cls" dataMolId="cc-t">T</h3><p mol-chart-card-description className="d-cls" dataMolId="cc-d">D</p><div mol-chart-card-actions className="a-cls" dataMolId="cc-a">A</div><div mol-chart-card-summary className="s-cls" dataMolId="cc-s">S</div><div mol-chart-card-body className="b-cls" dataMolId="cc-b">B</div><div mol-chart-card-footer className="f-cls" dataMolId="cc-f">F</div></div>`,
+      [
+        ChartCardHeader as Type<unknown>,
+        ChartCardTitle as Type<unknown>,
+        ChartCardDescription as Type<unknown>,
+        ChartCardActions as Type<unknown>,
+        ChartCardSummary as Type<unknown>,
+        ChartCardBody as Type<unknown>,
+        ChartCardFooter as Type<unknown>,
+      ],
+    )
+    const markup = m.host.innerHTML
+    for (const token of [
+      'h-cls',
+      'data-mol-id="cc-h"',
+      't-cls',
+      'data-mol-id="cc-t"',
+      'd-cls',
+      'data-mol-id="cc-d"',
+      'a-cls',
+      'data-mol-id="cc-a"',
+      's-cls',
+      'data-mol-id="cc-s"',
+      'b-cls',
+      'data-mol-id="cc-b"',
+      'f-cls',
+      'data-mol-id="cc-f"',
+    ]) {
+      expect(markup).toContain(token)
+    }
+  })
 })
 
 describe('ChartLegend', () => {
@@ -254,5 +324,15 @@ describe('ChartLegend', () => {
     const m = await render(template, ChartLegend as Type<unknown>, { items, className: 'leg-cls' })
     const el = m.host.querySelector('[mol-chart-legend]')
     expect(el?.getAttribute('class')).toContain('leg-cls')
+  })
+
+  it('renders children inside the legend', async () => {
+    const m = await render(
+      `<div mol-chart-legend [items]="p['items']"><span data-extra>Custom item</span></div>`,
+      ChartLegend as Type<unknown>,
+      { items },
+    )
+    expect(m.host.innerHTML).toContain('data-extra')
+    expect(m.host.textContent).toContain('Custom item')
   })
 })

@@ -30,6 +30,7 @@
     visible = true,
     onDismiss,
     className,
+    children,
   }: CookieBannerProps = $props()
 
   /** React's inline style for the banner, written the way React writes it. */
@@ -189,6 +190,7 @@
         {/each}
       </div>
     {/if}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
     <footer class={cm.flex({ align: 'center', justify: 'end', gap: 'sm', wrap: 'wrap' })}>
       {#if categories}<Button
           variant="ghost"

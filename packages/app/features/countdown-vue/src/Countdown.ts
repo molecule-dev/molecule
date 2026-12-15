@@ -55,6 +55,7 @@ export const Countdown = defineComponent({
     },
     render: Function as PropType<CountdownProps['render']>,
     expired: null,
+    children: null,
     className: String,
   },
   setup(props, { slots }) {
@@ -81,10 +82,18 @@ export const Countdown = defineComponent({
           Array.isArray(rendered) ? rendered : [rendered],
         )
       }
+      const display = formatDisplay(
+        props.format,
+        current.days,
+        current.hours,
+        current.minutes,
+        current.seconds,
+      )
+      const defaultChildren = slotOrProp(slots.default, props.children)
       return h(
         'span',
         { class: cm.cn(props.className) },
-        formatDisplay(props.format, current.days, current.hours, current.minutes, current.seconds),
+        defaultChildren.length > 0 ? [display, ...defaultChildren] : display,
       ) as VNode
     }
   },

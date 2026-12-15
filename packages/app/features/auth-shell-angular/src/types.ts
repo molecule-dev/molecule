@@ -57,12 +57,30 @@ export interface AuthFormState {
 export interface AuthFormStateProviderProps {
   /** Children rendered inside the provider, projected as default content. */
   children?: unknown
+  /** Optional className; when provided, wraps children in a styled container element. */
+  className?: string
   /** Storage provider backing persistence (defaults to a shared in-memory provider). */
   storage?: StorageProvider
   /** Storage key for the persisted fields. */
   storageKey?: string
   /** Seed values used before hydration / when storage is empty. */
   initialFields?: AuthFormFields
+}
+
+/** Props accepted by {@link AuthShellDecoration}. */
+export interface AuthShellDecorationProps {
+  /** Background decoration elements, projected as default content. */
+  children?: unknown
+  /** Extra classes appended after the defaults. */
+  className?: string
+}
+
+/** Props accepted by {@link AuthShellFooter}. */
+export interface AuthShellFooterProps {
+  /** Footer content, projected as default content. */
+  children?: unknown
+  /** Extra classes appended after the defaults. */
+  className?: string
 }
 
 /** Props accepted by {@link AuthShellContainer}. */
@@ -96,7 +114,7 @@ export interface AuthShellCardProps {
 /** Props accepted by {@link AuthShellHeading}. */
 export interface AuthShellHeadingProps {
   /** The heading text. */
-  heading: string
+  heading?: string
   /** Optional subheading paragraph. */
   subheading?: string
   /** Optional small uppercase tag rendered above the heading. */
@@ -105,6 +123,10 @@ export interface AuthShellHeadingProps {
   headingClassName?: string
   /** Optional override for the h1 style. */
   headingStyle?: AuthShellStyle
+  /** Extra classes appended to the header wrapper. */
+  className?: string
+  /** Optional additional or custom content projected inside the header block. */
+  children?: unknown
 }
 
 /** Props accepted by {@link AuthShellBackLink}. */
@@ -113,6 +135,10 @@ export interface AuthShellBackLinkProps {
   to?: string
   /** Translated label override; falls back to `auth.backHome` → "Back to home" when absent, empty or blank. */
   label?: string
+  /** Optional custom link content projected in place of the default label. */
+  children?: unknown
+  /** Extra classes appended to the outer paragraph wrapper. */
+  className?: string
 }
 
 /** Props accepted by {@link AuthShellSplit}. */
@@ -152,9 +178,9 @@ export interface AuthShellCardColumnProps {
 /** Props accepted by {@link AuthShell}. */
 export interface AuthShellProps {
   /** The heading text. */
-  heading: string
+  heading?: string
   /** The subheading text. */
-  subheading: string
+  subheading?: string
   /** The form body, projected as default content. */
   children?: unknown
   /** Optional footer node, projected as `[slot=footer]`. */
@@ -167,6 +193,8 @@ export interface AuthShellProps {
   backTo?: string
   /** Whether to render the back link. Defaults to `true`. */
   showBackLink?: boolean
+  /** Extra classes appended to the outer container. */
+  className?: string
   /** Storage provider backing cross-view auth form persistence. */
   formStateStorage?: StorageProvider
   /** Storage key for the persisted auth form state. */

@@ -62,6 +62,7 @@ export const Countdown: Component<CountdownProps> = (props) => {
               current.minutes,
               current.seconds,
             )}
+            {props.children}
           </span>
         )
       })()}

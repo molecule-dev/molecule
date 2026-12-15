@@ -49,7 +49,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { DetailPageLayout } = await import('../detail-page-layout.component.js')
+const { DetailPageLayout, DetailPageLayoutBody, DetailPageLayoutMain, DetailPageLayoutSidebar } =
+  await import('../detail-page-layout.component.js')
 
 /** Hosts mounted so far: each gets its own id, so JIT component ids do not collide (NG0912). */
 let hostCount = 0
@@ -74,14 +75,15 @@ interface Mounted {
  * @returns The mounted host.
  */
 async function mount(
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
   content = '',
 ): Promise<Mounted> {
+  const imports = Array.isArray(component) ? component : [component]
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports,
     changeDetection: ChangeDetectionStrategy.Eager,
     // Angular derives a component id from the definition, so two cases with
     // the same template collide (NG0912); a unique host attribute avoids it.
@@ -213,5 +215,52 @@ describe('DetailPageLayout', () => {
     expect(asides[0].querySelector('[data-sidebar]')).not.toBeNull()
     await m.setProps({ on: false })
     expect(m.host.querySelectorAll('aside')).toHaveLength(0)
+  })
+
+  it('composes freely with children and compound sub-components without legacy main prop', async () => {
+    const m = await mount(
+      [
+        DetailPageLayout as Type<unknown>,
+        DetailPageLayoutBody as Type<unknown>,
+        DetailPageLayoutMain as Type<unknown>,
+        DetailPageLayoutSidebar as Type<unknown>,
+      ],
+      { className: 'composed-layout' },
+      `<div mol-detail-page-layout-body>
+        <main mol-detail-page-layout-main><div data-body="">M</div></main>
+        <aside mol-detail-page-layout-sidebar [width]="'sm'"><div data-side="">S</div></aside>
+      </div>`,
+    )
+    mounted.push(m)
+    const markup = m.host.innerHTML
+    expect(markup).toContain('composed-layout')
+    expect(markup).toContain('data-body=""')
+    expect(markup).toContain('data-side=""')
+    expect(markup).toContain('flex-basis: 256px')
+    expect(m.host.querySelectorAll('main')).toHaveLength(1)
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', async () => {
+    const m = await mount(
+      [
+        DetailPageLayout as Type<unknown>,
+        DetailPageLayoutBody as Type<unknown>,
+        DetailPageLayoutMain as Type<unknown>,
+        DetailPageLayoutSidebar as Type<unknown>,
+      ],
+      {},
+      `<div mol-detail-page-layout-body [className]="'body-cls'" [dataMolId]="'dpl-body'">
+        <main mol-detail-page-layout-main [className]="'main-cls'" [dataMolId]="'dpl-main'">M</main>
+        <aside mol-detail-page-layout-sidebar [className]="'side-cls'" [dataMolId]="'dpl-side'" [width]="'lg'">S</aside>
+      </div>`,
+    )
+    mounted.push(m)
+    const markup = m.host.innerHTML
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="dpl-body"')
+    expect(markup).toContain('main-cls')
+    expect(markup).toContain('data-mol-id="dpl-main"')
+    expect(markup).toContain('side-cls')
+    expect(markup).toContain('data-mol-id="dpl-side"')
   })
 })

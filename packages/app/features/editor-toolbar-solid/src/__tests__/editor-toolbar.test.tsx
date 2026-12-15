@@ -42,7 +42,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { EditorToolbar } = await import('../EditorToolbar.jsx')
+const { EditorToolbar, EditorToolbarActions, EditorToolbarGroup, EditorToolbarTitle } =
+  await import('../EditorToolbar.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -116,5 +117,55 @@ describe('EditorToolbar', () => {
     const markup = renderToolbar({ title: 'T', dataMolId: 'et-x', className: 'et-cls' })
     expect(markup).toContain('data-mol-id="et-x"')
     expect(markup).toContain('et-cls')
+  })
+
+  it('renders composable children directly inside the toolbar', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <EditorToolbar className="custom-toolbar">
+            <span data-custom="">Custom toolbar content</span>
+          </EditorToolbar>
+        ),
+        container,
+      ),
+    )
+    expect(container.innerHTML).toContain('custom-toolbar')
+    expect(container.innerHTML).toContain('data-custom=""')
+    expect(container.innerHTML).toContain('Custom toolbar content')
+    expect(container.innerHTML).not.toContain('<h1')
+  })
+
+  it('renders compound sub-components with merged className and data-mol-id', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <EditorToolbar dataMolId="tb">
+            <EditorToolbarGroup className="grp-cls" dataMolId="grp">
+              <EditorToolbarTitle className="title-cls" dataMolId="ttl">
+                Draft
+              </EditorToolbarTitle>
+            </EditorToolbarGroup>
+            <EditorToolbarActions className="act-cls" dataMolId="act">
+              <button type="button">Save</button>
+            </EditorToolbarActions>
+          </EditorToolbar>
+        ),
+        container,
+      ),
+    )
+    expect(container.innerHTML).toContain('grp-cls')
+    expect(container.innerHTML).toContain('data-mol-id="grp"')
+    expect(container.innerHTML).toContain('title-cls')
+    expect(container.innerHTML).toContain('data-mol-id="ttl"')
+    expect(container.innerHTML).toContain('<h1')
+    expect(container.innerHTML).toContain('Draft')
+    expect(container.innerHTML).toContain('act-cls')
+    expect(container.innerHTML).toContain('data-mol-id="act"')
+    expect(container.innerHTML).toContain('Save')
   })
 })

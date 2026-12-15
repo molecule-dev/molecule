@@ -50,6 +50,8 @@ const slotOrProp = (
 export const ComparisonRow = defineComponent({
   name: 'ComparisonRow',
   props: {
+    children: null,
+    className: String,
     label: null,
     current: null,
     previous: null,
@@ -59,15 +61,27 @@ export const ComparisonRow = defineComponent({
       default: undefined,
     },
     periodLabel: null,
-    className: { type: String, default: undefined },
   },
   setup(props, { slots }) {
     const cm = getClassMap()
 
     return (): VNode => {
       const deltaPct = props.deltaPct
+      const hasDelta = deltaPct !== undefined && Number.isFinite(deltaPct)
+      const labelNodes = slotOrProp(slots.label, props.label)
+      const currentNodes = slotOrProp(slots.current, props.current)
       const previous = slotOrProp(slots.previous, props.previous)
       const periodLabel = slotOrProp(slots.periodLabel, props.periodLabel)
+      const hasLabel = labelNodes.length > 0
+      const hasCurrent = currentNodes.length > 0
+      const hasLeft = hasLabel || periodLabel.length > 0
+      const hasRight = hasCurrent || previous.length > 0 || hasDelta
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+
       return h(
         'div',
         {
@@ -77,53 +91,70 @@ export const ComparisonRow = defineComponent({
           ),
         },
         [
-          h('div', { class: cm.stack(0) }, [
-            h(
-              'span',
-              { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold')) },
-              slotOrProp(slots.label, props.label),
-            ),
-            // React's `{periodLabel && …}`: a falsy label renders nothing.
-            ...(periodLabel.length > 0
-              ? [h('span', { class: cm.textSize('xs') }, periodLabel)]
-              : []),
-          ]),
-          h('div', { class: cm.flex({ align: 'baseline', gap: 'sm' }) }, [
-            h(
-              'span',
-              { class: cm.cn(cm.textSize('lg'), cm.fontWeight('bold')) },
-              slotOrProp(slots.current, props.current),
-            ),
-            ...(previous.length > 0
-              ? [
-                  h(
-                    'span',
-                    {
-                      class: cm.cn(cm.textSize('xs')),
-                      style: { textDecoration: 'line-through', opacity: 0.6 },
-                    },
-                    previous,
-                  ),
-                ]
-              : []),
-            ...(deltaPct !== undefined && Number.isFinite(deltaPct)
-              ? [
-                  h(
-                    'span',
-                    {
-                      class: cm.cn(
-                        cm.textSize('xs'),
-                        cm.fontWeight('semibold'),
-                        cm.textTone(TONE(deltaPct)),
-                      ),
-                    },
-                    props.formatDelta
-                      ? [props.formatDelta(deltaPct)]
-                      : [`${ARROW(deltaPct)} ${Math.abs(deltaPct).toFixed(1)}%`],
-                  ),
-                ]
-              : []),
-          ]),
+          ...(hasLeft
+            ? [
+                h('div', { class: cm.stack(0) }, [
+                  ...(hasLabel
+                    ? [
+                        h(
+                          'span',
+                          { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold')) },
+                          labelNodes,
+                        ),
+                      ]
+                    : []),
+                  // React's `{periodLabel && …}`: a falsy label renders nothing.
+                  ...(periodLabel.length > 0
+                    ? [h('span', { class: cm.textSize('xs') }, periodLabel)]
+                    : []),
+                ]),
+              ]
+            : []),
+          ...(hasRight
+            ? [
+                h('div', { class: cm.flex({ align: 'baseline', gap: 'sm' }) }, [
+                  ...(hasCurrent
+                    ? [
+                        h(
+                          'span',
+                          { class: cm.cn(cm.textSize('lg'), cm.fontWeight('bold')) },
+                          currentNodes,
+                        ),
+                      ]
+                    : []),
+                  ...(previous.length > 0
+                    ? [
+                        h(
+                          'span',
+                          {
+                            class: cm.cn(cm.textSize('xs')),
+                            style: { textDecoration: 'line-through', opacity: 0.6 },
+                          },
+                          previous,
+                        ),
+                      ]
+                    : []),
+                  ...(hasDelta
+                    ? [
+                        h(
+                          'span',
+                          {
+                            class: cm.cn(
+                              cm.textSize('xs'),
+                              cm.fontWeight('semibold'),
+                              cm.textTone(TONE(deltaPct)),
+                            ),
+                          },
+                          props.formatDelta
+                            ? [props.formatDelta(deltaPct)]
+                            : [`${ARROW(deltaPct)} ${Math.abs(deltaPct).toFixed(1)}%`],
+                        ),
+                      ]
+                    : []),
+                ]),
+              ]
+            : []),
+          ...defaultChildren,
         ],
       )
     }

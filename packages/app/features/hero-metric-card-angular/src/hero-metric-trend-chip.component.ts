@@ -29,11 +29,11 @@ import type { HeroMetricTrend } from './types.js'
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `<span [attr.aria-label]="label()" role="img">{{ arrow() }}</span><span>{{ trend.delta }}</span>`,
+  template: `@if (trend) {<span [attr.aria-label]="label()" role="img">{{ arrow() }}</span><span>{{ trend.delta }}</span>}<ng-content></ng-content>`,
 })
 export class HeroMetricTrendChip {
-  /** Direction + pre-formatted delta string. */
-  trend!: HeroMetricTrend
+  /** Direction + pre-formatted delta string. Optional when composing via `children`. */
+  trend?: HeroMetricTrend
   /** Extra classes. */
   className?: string
 
@@ -53,7 +53,7 @@ export class HeroMetricTrendChip {
    * @returns The arrow character.
    */
   arrow(): string {
-    return this.trend.direction === 'up' ? '▲' : '▼'
+    return this.trend?.direction === 'up' ? '▲' : '▼'
   }
 
   /**
@@ -61,7 +61,7 @@ export class HeroMetricTrendChip {
    * @returns The aria label.
    */
   label(): string {
-    return this.trend.direction === 'up'
+    return this.trend?.direction === 'up'
       ? this.i18n.t('hero-metric-card.trend.up', {}, { defaultValue: 'Trending up' })
       : this.i18n.t('hero-metric-card.trend.down', {}, { defaultValue: 'Trending down' })
   }

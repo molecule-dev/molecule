@@ -55,6 +55,7 @@ export const ColorSwatchPicker = defineComponent({
       default: 'sm',
     },
     preview: null,
+    children: null,
     className: String,
     ariaLabel: String,
   },
@@ -98,6 +99,7 @@ export const ColorSwatchPicker = defineComponent({
           }),
         ),
         ...slotOrProp(slots.preview, props.preview),
+        ...slotOrProp(slots.default, props.children),
       ])
   },
 })

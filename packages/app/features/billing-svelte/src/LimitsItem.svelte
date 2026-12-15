@@ -9,7 +9,7 @@
 
   import type { LimitsItemProps } from './types.js'
 
-  let { children, included = true }: LimitsItemProps = $props()
+  let { children, included = true, className }: LimitsItemProps = $props()
 
   const cm = $derived(getClassMap())
 </script>
@@ -19,6 +19,7 @@
     cm.flex({ direction: 'row', align: 'start', gap: 'sm' }),
     cm.textSize('sm'),
     !included && cm.textMuted,
+    className,
   )}
 >
   <Icon

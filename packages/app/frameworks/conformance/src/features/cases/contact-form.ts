@@ -165,6 +165,66 @@ export const contactFormFeature: FeatureCases = {
             { type: 'props', props: { className: 'parity-token' } },
           ],
         },
+        {
+          name: 'renders children inside the form',
+          props: { className: 'parity-token' },
+          children: [{ tag: 'input', attrs: { 'data-child-field': '', placeholder: 'Company' } }],
+        },
+      ],
+    },
+    {
+      component: 'ContactFormHeader',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'cf-header' },
+          children: [{ tag: 'h3', children: ['Get in touch'] }],
+        },
+      ],
+    },
+    {
+      component: 'ContactFormTitle',
+      cases: [
+        {
+          name: 'renders heading children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'cf-title' },
+          children: ['Get in touch'],
+        },
+      ],
+    },
+    {
+      component: 'ContactFormDescription',
+      cases: [
+        {
+          name: 'renders paragraph children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'cf-description' },
+          children: ['We reply within one business day.'],
+        },
+      ],
+    },
+    {
+      component: 'ContactFormError',
+      cases: [
+        {
+          name: 'renders alert children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'cf-error' },
+          children: ['Please try again later'],
+        },
+      ],
+    },
+    {
+      component: 'ContactFormSuccess',
+      cases: [
+        {
+          name: 'renders success children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'cf-success' },
+          children: success,
+        },
+        {
+          name: 'omits empty class attribute when className is omitted',
+          props: {},
+          children: success,
+        },
       ],
     },
   ],

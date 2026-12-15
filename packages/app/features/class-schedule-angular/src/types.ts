@@ -68,4 +68,6 @@ export interface ClassScheduleProps {
   onSlotClick?: (slot: ScheduleSlot) => void
   /** Extra classes for the root container. */
   className?: string
+  /** Optional custom children rendered inside the schedule container after the grid. */
+  children?: unknown
 }

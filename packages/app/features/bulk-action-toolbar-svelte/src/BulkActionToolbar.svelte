@@ -18,6 +18,7 @@
     onClearSelection,
     position = 'sticky-bottom',
     className,
+    children,
   }: BulkActionToolbarProps = $props()
 
   const { t } = useTranslation()
@@ -69,6 +70,7 @@
           {/if}
         </Button>
       {/each}
+      {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
       {#if onClearSelection}
         <Button variant="ghost" size="sm" onClick={onClearSelection}>
           {t('bulkActions.clear', {}, { defaultValue: 'Clear' })}

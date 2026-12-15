@@ -70,9 +70,20 @@ vi.mock('../hooks.js', () => ({
     loading: () => false,
     error: () => null,
   }),
+  useBillingStatus: () => ({
+    data: () => ({ planKey: 'pro', category: 'pro', name: 'Pro', limits: {}, isFree: false }),
+    loading: () => false,
+    error: () => null,
+  }),
+  useCancelSubscription: () => ({
+    cancel: async () => ({ canceled: true }),
+    loading: () => false,
+    error: () => null,
+  }),
 }))
 
-const { PricingPage } = await import('../PricingPage.jsx')
+const { BillingStatusBadge } = await import('../BillingStatusBadge.jsx')
+const { LimitsItem, LimitsList, PricingPage } = await import('../PricingPage.jsx')
 
 /** The disposers of the renders one test made, cleaned up in `afterEach`. */
 const disposers: Array<() => void> = []
@@ -161,5 +172,84 @@ describe('PricingPage default limits text', () => {
         value: originalLocation,
       })
     }
+  })
+
+  it('renders children inside PricingPage', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const { render } = await import('solid-js/web')
+    const { createRoot } = await import('solid-js')
+    let dispose: (() => void) | undefined
+    createRoot((d) => {
+      dispose = d
+      render(
+        () => (
+          <PricingPage>
+            <div data-faq="">Custom FAQ</div>
+          </PricingPage>
+        ),
+        host,
+      )
+    })
+    disposers.push(() => dispose?.())
+    expect(host.innerHTML).toContain('data-faq=""')
+    expect(host.textContent).toContain('Custom FAQ')
+  })
+
+  it('renders children inside BillingStatusBadge', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const { render } = await import('solid-js/web')
+    const { createRoot } = await import('solid-js')
+    let dispose: (() => void) | undefined
+    createRoot((d) => {
+      dispose = d
+      render(
+        () => (
+          <BillingStatusBadge>
+            <span data-extra="">Manage</span>
+          </BillingStatusBadge>
+        ),
+        host,
+      )
+    })
+    disposers.push(() => dispose?.())
+    expect(host.innerHTML).toContain('data-extra=""')
+    expect(host.textContent).toContain('Manage')
+  })
+
+  it('forwards className on LimitsList', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const { render } = await import('solid-js/web')
+    const { createRoot } = await import('solid-js')
+    let dispose: (() => void) | undefined
+    createRoot((d) => {
+      dispose = d
+      render(
+        () => (
+          <LimitsList className="limits-list-cls">
+            <LimitsItem>3 projects</LimitsItem>
+          </LimitsList>
+        ),
+        host,
+      )
+    })
+    disposers.push(() => dispose?.())
+    expect(host.querySelector('ul')?.className).toContain('limits-list-cls')
+  })
+
+  it('forwards className on LimitsItem', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const { render } = await import('solid-js/web')
+    const { createRoot } = await import('solid-js')
+    let dispose: (() => void) | undefined
+    createRoot((d) => {
+      dispose = d
+      render(() => <LimitsItem className="limits-item-cls">3 projects</LimitsItem>, host)
+    })
+    disposers.push(() => dispose?.())
+    expect(host.querySelector('li')?.className).toContain('limits-item-cls')
   })
 })

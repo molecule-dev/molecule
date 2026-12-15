@@ -10,7 +10,7 @@
   import EmbeddableChatPanel from './EmbeddableChatPanel.svelte'
   import type { EmbeddableChatWidgetProps } from './types.js'
 
-  let { config, defaultOpen = false }: EmbeddableChatWidgetProps = $props()
+  let { config, defaultOpen = false, children, className }: EmbeddableChatWidgetProps = $props()
 
   // svelte-ignore state_referenced_locally
   // React seeds `open` from the `defaultOpen` PROP VALUE once (later prop
@@ -26,5 +26,13 @@
   onOpen={() => (open = true)}
   {position}
   theme={config.theme}
+  {className}
 />
-<EmbeddableChatPanel visible={open} onClose={() => (open = false)} {position} {config} />
+<EmbeddableChatPanel
+  visible={open}
+  onClose={() => (open = false)}
+  {position}
+  {config}
+  {className}
+  {children}
+/>

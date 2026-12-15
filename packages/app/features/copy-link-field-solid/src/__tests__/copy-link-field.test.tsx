@@ -178,4 +178,21 @@ describe('CopyLinkField', () => {
     expect(copyButton(container)?.textContent).toBe('Copy')
     expect(onCopy).not.toHaveBeenCalled()
   })
+
+  it('renders children and merges className', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <CopyLinkField value="https://x.test/abc" className="custom-copy-field">
+            <span data-extra="">Expires in 24h</span>
+          </CopyLinkField>
+        ),
+        container,
+      ),
+    )
+    expect(container.innerHTML).toContain('custom-copy-field')
+    expect(container.innerHTML).toContain('Expires in 24h')
+  })
 })

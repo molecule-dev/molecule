@@ -13,7 +13,7 @@ import { useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Avatar } from '@molecule/app-ui-solid'
 
-import type { AvatarStackProps } from './types.js'
+import type { AvatarStackPerson, AvatarStackProps } from './types.js'
 
 /**
  * Negative left margin that pulls each avatar over its predecessor so the
@@ -42,8 +42,9 @@ export const AvatarStack: Component<AvatarStackProps> = (props) => {
   const { t } = useTranslation()
   const max = (): number => props.max ?? 4
   const size = (): 'xs' | 'sm' | 'md' | 'lg' => props.size ?? 'sm'
-  const visible = (): AvatarStackProps['people'] => props.people.slice(0, max())
-  const overflow = (): number => Math.max(0, props.people.length - visible().length)
+  const people = (): AvatarStackPerson[] => props.people ?? []
+  const visible = (): AvatarStackPerson[] => people().slice(0, max())
+  const overflow = (): number => Math.max(0, people().length - visible().length)
 
   return (
     <div class={cm.cn(cm.flex({ align: 'center' }), props.className)}>
@@ -78,6 +79,7 @@ export const AvatarStack: Component<AvatarStackProps> = (props) => {
           {overflow()}
         </span>
       </Show>
+      {props.children}
     </div>
   )
 }

@@ -35,4 +35,6 @@ export interface BulkActionToolbarProps {
   position?: 'sticky-bottom' | 'sticky-top' | 'inline'
   /** Extra classes. */
   className?: string
+  /** Optional custom children rendered inside the toolbar actions row. */
+  children?: JSX.Element
 }

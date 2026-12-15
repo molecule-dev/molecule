@@ -5,6 +5,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 /** Props for {@link CurrencyDisplay}. */
 export interface CurrencyDisplayProps {
   /** Current amount in major units. */
@@ -25,4 +27,6 @@ export interface CurrencyDisplayProps {
   savingsLabel?: (saved: number, pct: number) => string
   /** Extra classes. */
   className?: string
+  /** Content rendered after the price inside the same line (e.g. a tax or shipping note). */
+  children?: VNodeChild
 }

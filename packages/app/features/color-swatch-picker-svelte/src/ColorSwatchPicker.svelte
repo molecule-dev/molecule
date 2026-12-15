@@ -16,6 +16,7 @@
     size = 28,
     gap = 'sm',
     preview,
+    children,
     className,
     ariaLabel,
   }: ColorSwatchPickerProps = $props()
@@ -45,4 +46,5 @@
     {/each}
   </div>
   {#if preview}{@render preview?.()}{/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

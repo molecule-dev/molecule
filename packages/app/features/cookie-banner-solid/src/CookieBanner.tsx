@@ -210,6 +210,7 @@ export const CookieBanner: Component<CookieBannerProps> = (props) => {
             </For>
           </div>
         </Show>
+        {props.children}
         <footer class={cm.flex({ align: 'center', justify: 'end', gap: 'sm', wrap: 'wrap' })}>
           <Show when={props.categories}>
             <DetailsToggle

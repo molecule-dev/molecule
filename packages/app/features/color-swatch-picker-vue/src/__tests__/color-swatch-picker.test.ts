@@ -9,6 +9,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
+import type { VNodeChild } from 'vue'
 
 import type { ColorSwatchPickerProps } from '../types.js'
 
@@ -47,8 +48,10 @@ const { h } = await import('vue')
  * @param props - The component props.
  * @returns The serialized markup.
  */
-const html = async (props: ColorSwatchPickerProps): Promise<string> =>
-  renderToString(h(ColorSwatchPicker, props))
+const html = async (
+  props: ColorSwatchPickerProps,
+  slots?: Record<string, () => VNodeChild[]>,
+): Promise<string> => renderToString(h(ColorSwatchPicker, props, slots))
 
 const swatches = [
   { value: 'red', color: '#ff0000', label: 'Red' },
@@ -102,5 +105,19 @@ describe('ColorSwatchPicker', () => {
     expect(markup).toContain('role="radiogroup"')
     expect(markup).toContain('aria-label="Tag color"')
     expect(markup).toContain('csp-cls')
+  })
+
+  it('renders children and merges className', async () => {
+    const markup = await html(
+      {
+        swatches,
+        value: 'red',
+        onChange: () => {},
+        className: 'custom-swatch-picker',
+      },
+      { default: () => [h('span', { 'data-extra': '' }, 'Custom swatch note')] },
+    )
+    expect(markup).toContain('custom-swatch-picker')
+    expect(markup).toContain('Custom swatch note')
   })
 })

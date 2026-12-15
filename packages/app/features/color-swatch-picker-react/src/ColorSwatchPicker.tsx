@@ -27,6 +27,8 @@ export interface ColorSwatchPickerProps {
   gap?: 'xs' | 'sm' | 'md'
   /** Optional child rendered below (e.g. a live preview). */
   preview?: ReactNode
+  /** Optional composable child content rendered below the swatches. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
   /** `aria-label` for the group. */
@@ -45,6 +47,7 @@ export function ColorSwatchPicker({
   size = 28,
   gap = 'sm',
   preview,
+  children,
   className,
   ariaLabel,
 }: ColorSwatchPickerProps): JSX.Element {
@@ -88,6 +91,7 @@ export function ColorSwatchPicker({
         })}
       </Box>
       {preview}
+      {children}
     </Box>
   )
 }

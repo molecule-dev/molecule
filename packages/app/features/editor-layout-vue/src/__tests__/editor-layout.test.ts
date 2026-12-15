@@ -36,7 +36,13 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
-import { EditorLayout } from '../EditorLayout.js'
+import {
+  EditorLayout,
+  EditorLayoutBody,
+  EditorLayoutCanvas,
+  EditorLayoutSidePanel,
+  EditorLayoutTopBar,
+} from '../EditorLayout.js'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -98,5 +104,46 @@ describe('EditorLayout', () => {
     const markup = render({ dataMolId: 'el-x', className: 'el-cls' }, { topBar, canvas })
     expect(markup).toContain('data-mol-id="el-x"')
     expect(markup).toContain('el-cls')
+  })
+
+  it('renders composable children directly inside the layout container', () => {
+    const markup = render(
+      { className: 'composed-root' },
+      { default: () => [h('section', { 'data-composed': '' }, 'Custom editor')] },
+    )
+    expect(markup).toContain('composed-root')
+    expect(markup).toContain('data-composed=""')
+    expect(markup).toContain('Custom editor')
+    expect(markup).not.toContain('<main')
+  })
+
+  it('renders compound sub-components with merged className and data-mol-id', () => {
+    const markup = render(
+      { dataMolId: 'layout' },
+      {
+        default: () => [
+          h(EditorLayoutTopBar, { className: 'bar-cls', dataMolId: 'bar' }, () => [
+            'Top bar content',
+          ]),
+          h(EditorLayoutBody, { className: 'body-cls', dataMolId: 'body' }, () => [
+            h(EditorLayoutCanvas, { className: 'canvas-cls', dataMolId: 'canvas' }, () => [
+              'Canvas content',
+            ]),
+            h(EditorLayoutSidePanel, { className: 'panel-cls', dataMolId: 'panel' }, () => [
+              'Panel content',
+            ]),
+          ]),
+        ],
+      },
+    )
+    expect(markup).toContain('bar-cls')
+    expect(markup).toContain('data-mol-id="bar"')
+    expect(markup.replace(/\s+/g, '')).toContain('position:sticky')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="body"')
+    expect(markup).toContain('canvas-cls')
+    expect(markup).toContain('<main')
+    expect(markup).toContain('panel-cls')
+    expect(markup).toContain('<aside')
   })
 })

@@ -8,6 +8,7 @@ import { Component, type ElementRef, signal, ViewChild } from '@angular/core'
 
 import {
   MolPlacement,
+  placeContentBefore,
   setElementPresent,
   type SlotReader,
   usePlacement,
@@ -20,6 +21,93 @@ import { Button } from '@molecule/app-ui-angular'
 import type { SrsGrade } from './types.js'
 
 /**
+ * Progress header region for composing a {@link FlashcardCard}.
+ */
+@Component({
+  selector: 'div[mol-flashcard-card-progress]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class FlashcardCardProgress {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the progress container class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), cm.textCenter, this.className)
+  }
+}
+
+/**
+ * Primary face content region for composing a {@link FlashcardCard}.
+ */
+@Component({
+  selector: 'div[mol-flashcard-card-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class FlashcardCardBody {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the body container class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.sp('p', 6), cm.textCenter, cm.textSize('xl'), this.className)
+  }
+}
+
+/**
+ * Action grid region for composing grade or reveal controls inside a {@link FlashcardCard}.
+ */
+@Component({
+  selector: 'div[mol-flashcard-card-actions]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class FlashcardCardActions {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the actions grid class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.grid({ cols: 4, gap: 'sm' }), this.className)
+  }
+}
+
+/**
  * FlashcardCard component.
  *
  * Flashcard study component — front face → reveal back → SM-2 style grade
@@ -27,8 +115,9 @@ import type { SrsGrade } from './types.js'
  * (`div[mol-flashcard-card]`), carrying the `Card` classes exactly as React's
  * `Card` does. `front` / `back` / `progress` are projected content
  * (`[slot=front]`, `[slot=back]`, `[slot=progress]`) or plain string inputs;
- * the button labels go through `useTranslation()` with React's exact keys and
- * English defaults. Grading flips the card back to its front face.
+ * default `<ng-content>` supports composable children; the button labels go
+ * through `useTranslation()` with React's exact keys and English defaults.
+ * Grading flips the card back to its front face.
  */
 @Component({
   selector: 'div[mol-flashcard-card]',
@@ -40,7 +129,7 @@ import type { SrsGrade } from './types.js'
     '[class]': 'cardClasses()',
   },
   // prettier-ignore
-  template: `<div [class]="stackClasses()"><div #progressWrap [class]="progressClasses()">@if (hasProgress) {<ng-container>{{ progress }}</ng-container>}<ng-content select="[slot=progress]"></ng-content></div><div [class]="faceClasses()" #face>@if (revealed()) {@if (hasBack) {<ng-container>{{ back }}</ng-container>}<ng-content select="[slot=back]"></ng-content>} @else {@if (hasFront) {<ng-container>{{ front }}</ng-container>}<ng-content select="[slot=front]"></ng-content>}</div>@if (!revealed()) {<button mol-button [variant]="'solid'" [color]="'primary'" (click)="reveal()">{{ revealLabel() }}</button>} @else {<div [class]="gridClasses()"><button mol-button [variant]="'outline'" [color]="'error'" (click)="grade('again')">{{ againLabel() }}</button><button mol-button [variant]="'outline'" [color]="'warning'" (click)="grade('hard')">{{ hardLabel() }}</button><button mol-button [variant]="'outline'" [color]="'primary'" (click)="grade('good')">{{ goodLabel() }}</button><button mol-button [variant]="'outline'" [color]="'success'" (click)="grade('easy')">{{ easyLabel() }}</button></div>}</div>`,
+  template: `<div [class]="stackClasses()"><div #progressWrap [class]="progressClasses()">@if (hasProgress) {<ng-container>{{ progress }}</ng-container>}<ng-content select="[slot=progress]"></ng-content></div><div [class]="faceClasses()" #face>@if (revealed()) {@if (hasBack) {<ng-container>{{ back }}</ng-container>}<ng-content select="[slot=back]"></ng-content>} @else {@if (hasFront) {<ng-container>{{ front }}</ng-container>}<ng-content select="[slot=front]"></ng-content>}</div>@if (showLegacy()) {@if (!revealed()) {<button mol-button [variant]="'solid'" [color]="'primary'" (click)="reveal()">{{ revealLabel() }}</button>} @else {<div [class]="gridClasses()"><button mol-button [variant]="'outline'" [color]="'error'" (click)="grade('again')">{{ againLabel() }}</button><button mol-button [variant]="'outline'" [color]="'warning'" (click)="grade('hard')">{{ hardLabel() }}</button><button mol-button [variant]="'outline'" [color]="'primary'" (click)="grade('good')">{{ goodLabel() }}</button><button mol-button [variant]="'outline'" [color]="'success'" (click)="grade('easy')">{{ easyLabel() }}</button></div>}}<span #childrenSlot><ng-content></ng-content></span></div>`,
 })
 export class FlashcardCard {
   /** Front content (prompt) — a string input, or `[slot=front]` projected content. */
@@ -60,6 +149,8 @@ export class FlashcardCard {
   @ViewChild('progressWrap') private progressWrap?: ElementRef<HTMLDivElement>
   /** The face element the front/back content renders into. */
   @ViewChild('face') private face?: ElementRef<HTMLDivElement>
+  /** The default children capture span (its projected nodes move directly into the stack). */
+  @ViewChild('childrenSlot') private childrenSlot?: ElementRef<HTMLSpanElement>
 
   /** The i18n provider above the card (the button labels). */
   private readonly i18n = useTranslation()
@@ -70,8 +161,19 @@ export class FlashcardCard {
   /** Whether a `[slot=progress]` projection landed (an empty wrapper is withheld). */
   private readonly progressProjected = signal(false)
 
+  /** Whether legacy front/back/actions regions render. */
+  private readonly showLegacyState = signal(true)
+
   constructor() {
     usePlacement((hasContent) => this.reconcile(hasContent))
+  }
+
+  /**
+   * Whether the legacy card regions render.
+   * @returns True when legacy content should render.
+   */
+  showLegacy(): boolean {
+    return this.showLegacyState()
   }
 
   /**
@@ -220,17 +322,32 @@ export class FlashcardCard {
   }
 
   /**
-   * Keeps the progress row in the DOM exactly while React renders it: reads
-   * the projected slot and withholds the wrapper when neither a text input nor
-   * projected content landed.
+   * Keeps the progress row and legacy regions in the DOM exactly while React
+   * renders them, and places projected default `children` directly inside the
+   * card stack without a capture wrapper.
    *
    * @param hasContent - Reads whether a slot has content.
    */
   private reconcile(hasContent: SlotReader): void {
     const wrap = this.progressWrap?.nativeElement
+    const face = this.face?.nativeElement
+    const childrenEl = this.childrenSlot?.nativeElement
     const projected = wrap ? hasContent(wrap) : false
+    const faceProjected = face ? hasContent(face) : false
+    const hasChildren = childrenEl ? hasContent(childrenEl) : false
+    if (childrenEl) {
+      placeContentBefore(childrenEl, childrenEl)
+      setElementPresent(childrenEl, false)
+    }
     this.progressProjected.set(projected)
     const hasProgress = (typeof this.progress === 'string' && this.progress.length > 0) || projected
-    setElementPresent(wrap, hasProgress)
+    const hasLegacy =
+      this.front !== undefined || this.back !== undefined || hasProgress || faceProjected
+    const showLegacy = hasLegacy || !hasChildren
+    if (this.showLegacyState() !== showLegacy) {
+      this.showLegacyState.set(showLegacy)
+    }
+    setElementPresent(wrap, showLegacy && hasProgress)
+    setElementPresent(face, showLegacy)
   }
 }

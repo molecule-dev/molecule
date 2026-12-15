@@ -6,10 +6,14 @@
   attributes, styles and text for the same element.
 -->
 <script lang="ts">
+  import { getClassMap } from '@molecule/app-ui'
+
   import type { VectorElement, VectorElementSvgProps, VectorStyle } from './types.js'
   import VectorElementSvgSelf from './VectorElementSvg.svelte'
 
-  let { element, selected }: VectorElementSvgProps = $props()
+  let { element, selected, className, children }: VectorElementSvgProps = $props()
+
+  const cm = $derived(getClassMap())
 
   /**
    * Apply an element's transform to an SVG `transform` string.
@@ -68,6 +72,7 @@
   data-canvas-element-id={element.id}
   data-canvas-element-kind={element.kind}
   data-selected={selectedAttr}
+  class={cm.cn(className) || undefined}
   {transform}
   style={styleText || undefined}
 >
@@ -122,4 +127,5 @@
       <VectorElementSvgSelf element={child} {selected} />
     {/each}
   {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </g>

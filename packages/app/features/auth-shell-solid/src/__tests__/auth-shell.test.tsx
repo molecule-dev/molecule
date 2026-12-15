@@ -51,6 +51,7 @@ vi.mock('@molecule/app-solid', async (importOriginal) => ({
   }),
 }))
 
+const { AuthFormStateProvider } = await import('../AuthFormStateProvider.jsx')
 const {
   AuthShell,
   AuthShellBackLink,
@@ -108,6 +109,16 @@ describe('AuthShellDecoration', () => {
     expect(markup).toContain('data-orb=""')
     expect(markup).toContain('authShellDecoration')
   })
+
+  it('forwards className on AuthShellDecoration', () => {
+    const markup = html(() => (
+      <AuthShellDecoration className="dec-cls">
+        <div data-orb="" />
+      </AuthShellDecoration>
+    ))
+    expect(markup).toContain('dec-cls')
+    expect(markup).toContain('authShellDecoration')
+  })
 })
 
 describe('AuthShellCard', () => {
@@ -147,6 +158,27 @@ describe('AuthShellHeading', () => {
     expect(bare).not.toContain('welcome back')
     expect(bare).not.toContain('ACCOUNT')
   })
+
+  it('renders children and forwards className on AuthShellHeading', () => {
+    const markup = html(() => (
+      <AuthShellHeading heading="Sign in" className="head-cls">
+        <span data-extra="">extra</span>
+      </AuthShellHeading>
+    ))
+    expect(markup).toContain('head-cls')
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('extra')
+  })
+
+  it('renders children without requiring heading on AuthShellHeading', () => {
+    const markup = html(() => (
+      <AuthShellHeading>
+        <h2 data-custom="">Custom Title</h2>
+      </AuthShellHeading>
+    ))
+    expect(markup).toContain('Custom Title')
+    expect(markup).not.toContain('<h1')
+  })
 })
 
 describe('AuthShellFooter', () => {
@@ -158,6 +190,16 @@ describe('AuthShellFooter', () => {
     ))
     expect(markup).toContain('<footer')
     expect(markup).toContain('data-f=""')
+  })
+
+  it('forwards className on AuthShellFooter', () => {
+    const markup = html(() => (
+      <AuthShellFooter className="foot-cls">
+        <span data-f="" />
+      </AuthShellFooter>
+    ))
+    expect(markup).toContain('foot-cls')
+    expect(markup).toContain('authShellFooter')
   })
 })
 
@@ -202,6 +244,19 @@ describe('AuthShellBackLink', () => {
     expect(markup).toContain('Go back')
     // An explicit label bypasses t(), so no marker wraps it.
     expect(markup).not.toContain('«')
+  })
+
+  it('renders children and forwards className on AuthShellBackLink', () => {
+    const markup = html(() => (
+      <AuthShellBackLink to="/dashboard" className="back-cls">
+        <span data-custom-link="">Return</span>
+      </AuthShellBackLink>
+    ))
+    expect(markup).toContain('back-cls')
+    expect(markup).toContain('href="/dashboard"')
+    expect(markup).toContain('data-custom-link=""')
+    expect(markup).toContain('Return')
+    expect(markup).not.toContain('«auth.backHome»')
   })
 })
 
@@ -323,5 +378,28 @@ describe('AuthShell (preset)', () => {
     ))
     expect(markup).not.toContain('«auth.backHome»')
     expect(markup).not.toContain('arrow_back')
+  })
+
+  it('forwards className and allows composing children without heading on AuthShell', () => {
+    const markup = html(() => (
+      <AuthShell className="shell-cls" showBackLink={false}>
+        <div data-composed="">Composed</div>
+      </AuthShell>
+    ))
+    expect(markup).toContain('shell-cls')
+    expect(markup).toContain('data-composed=""')
+    expect(markup).not.toContain('<h1')
+  })
+})
+
+describe('AuthFormStateProvider', () => {
+  it('forwards className when provided on AuthFormStateProvider', () => {
+    const markup = html(() => (
+      <AuthFormStateProvider className="provider-cls">
+        <span data-p="">inner</span>
+      </AuthFormStateProvider>
+    ))
+    expect(markup).toContain('provider-cls')
+    expect(markup).toContain('data-p=""')
   })
 })

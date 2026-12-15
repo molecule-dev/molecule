@@ -38,6 +38,13 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 
 import AchievementCard from '../AchievementCard.svelte'
+import AchievementCardBody from '../AchievementCardBody.svelte'
+import AchievementCardDescription from '../AchievementCardDescription.svelte'
+import AchievementCardHeader from '../AchievementCardHeader.svelte'
+import AchievementCardIcon from '../AchievementCardIcon.svelte'
+import AchievementCardStatus from '../AchievementCardStatus.svelte'
+import AchievementCardTier from '../AchievementCardTier.svelte'
+import AchievementCardTitle from '../AchievementCardTitle.svelte'
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
@@ -163,5 +170,85 @@ describe('AchievementCard', () => {
     const lockedMarkup = render({ name: 'X' })
     expect(lockedMarkup).toContain('Bloqueado')
     expect(lockedMarkup).not.toContain('Locked')
+  })
+
+  it('renders children without requiring legacy slot props', () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    const instance = mount(AchievementCard, {
+      target,
+      props: {
+        earned: true,
+        className: 'custom-card',
+        children: raw('<span data-custom>Custom achievement</span>'),
+      },
+    })
+    instances.push(instance)
+    flushSync()
+    const markup = target.innerHTML
+    expect(markup).toContain('custom-card')
+    expect(markup).toContain('Custom achievement')
+    expect(markup).not.toContain('Locked')
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', () => {
+    const mountPart = (
+      component: typeof AchievementCardIcon,
+      props: Record<string, unknown>,
+    ): string => {
+      const target = document.createElement('div')
+      document.body.appendChild(target)
+      const instance = mount(component, { target, props: props as never })
+      instances.push(instance)
+      flushSync()
+      return target.innerHTML
+    }
+    const iconHtml = mountPart(AchievementCardIcon, {
+      className: 'icon-cls',
+      dataMolId: 'ach-icon',
+      children: '🏆',
+    })
+    const bodyHtml = mountPart(AchievementCardBody, {
+      className: 'body-cls',
+      dataMolId: 'ach-body',
+      children: 'Body',
+    })
+    const headerHtml = mountPart(AchievementCardHeader, {
+      className: 'header-cls',
+      dataMolId: 'ach-header',
+      children: 'Header',
+    })
+    const titleHtml = mountPart(AchievementCardTitle, {
+      className: 'title-cls',
+      dataMolId: 'ach-title',
+      children: 'First Login',
+    })
+    const tierHtml = mountPart(AchievementCardTier, {
+      className: 'tier-cls',
+      dataMolId: 'ach-tier',
+      children: 'Legendary',
+    })
+    const descHtml = mountPart(AchievementCardDescription, {
+      className: 'desc-cls',
+      dataMolId: 'ach-desc',
+      children: 'Signed in once.',
+    })
+    const statusHtml = mountPart(AchievementCardStatus, {
+      className: 'status-cls',
+      dataMolId: 'ach-status',
+      children: 'Unlocked',
+    })
+    expect(iconHtml).toContain('icon-cls')
+    expect(iconHtml).toContain('data-mol-id="ach-icon"')
+    expect(bodyHtml).toContain('body-cls')
+    expect(headerHtml).toContain('header-cls')
+    expect(titleHtml).toContain('title-cls')
+    expect(titleHtml).toContain('First Login')
+    expect(tierHtml).toContain('tier-cls')
+    expect(tierHtml).toContain('Legendary')
+    expect(descHtml).toContain('desc-cls')
+    expect(descHtml).toContain('Signed in once.')
+    expect(statusHtml).toContain('status-cls')
+    expect(statusHtml).toContain('Unlocked')
   })
 })

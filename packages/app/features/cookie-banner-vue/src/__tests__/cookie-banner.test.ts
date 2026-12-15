@@ -83,6 +83,7 @@ import {
   Fragment,
   h,
   nextTick,
+  type VNodeChild,
 } from 'vue'
 
 import { CookieBanner } from '../CookieBanner.js'
@@ -121,10 +122,13 @@ const mountBanner = (props: Record<string, unknown>): HTMLElement => {
 }
 
 /** Renders a {@link CookieBanner} and returns the markup it produced. */
-const render = (props: Record<string, unknown>): string => {
+const render = (
+  props: Record<string, unknown>,
+  slots?: Record<string, () => VNodeChild[]>,
+): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(CookieBanner, props) }))
+  const app = createApp(defineComponent({ render: () => h(CookieBanner, props, slots) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -246,5 +250,14 @@ describe('CookieBanner', () => {
     })
     const namedBy = host.querySelector('input[data-switch]')!.getAttribute('aria-labelledby')!
     expect(document.getElementById(namedBy)!.innerHTML).toBe('<b>Anal</b><b>ytics</b>')
+  })
+
+  it('renders children and merges className', () => {
+    const markup = render(
+      { className: 'custom-cookie-banner' },
+      { default: () => [h('p', { 'data-extra': '' }, 'Region notice')] },
+    )
+    expect(markup).toContain('custom-cookie-banner')
+    expect(markup).toContain('Region notice')
   })
 })

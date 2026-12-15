@@ -134,6 +134,7 @@ export const Checklist: Component<ChecklistProps> = (props) => {
           }}
         </For>
       </ul>
+      {props.children}
     </div>
   )
 }

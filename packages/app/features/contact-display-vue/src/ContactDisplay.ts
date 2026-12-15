@@ -48,6 +48,7 @@ export const ContactDisplay = defineComponent({
       default: 'card',
     },
     actions: null,
+    children: null,
     onClick: { type: Function as PropType<() => void>, default: undefined },
     className: { type: String, default: undefined },
   },
@@ -60,6 +61,13 @@ export const ContactDisplay = defineComponent({
       const isCompact = props.layout === 'compact'
       const direction = props.layout === 'card' ? 'col' : 'row'
       const actions = toChildArray(slots.actions ? slots.actions() : nodeValue(props.actions))
+      const defaultChildren = toChildArray(
+        slots.default
+          ? slots.default()
+          : props.children !== undefined && props.children !== null
+            ? [props.children]
+            : [],
+      )
       const nameClass = cm.cn(cm.textSize(isCompact ? 'sm' : 'base'), cm.fontWeight('semibold'))
       const linkClass = cm.cn(cm.link, props.onClick ? cm.position('relative') : undefined)
 
@@ -134,6 +142,7 @@ export const ContactDisplay = defineComponent({
           ...(actions.length
             ? [h('div', { class: props.onClick ? cm.position('relative') : undefined }, actions)]
             : []),
+          ...defaultChildren,
         ],
       )
     }

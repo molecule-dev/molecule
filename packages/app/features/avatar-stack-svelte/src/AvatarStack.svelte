@@ -14,7 +14,7 @@
 
   import type { AvatarStackProps } from './types.js'
 
-  let { people, max = 4, size = 'sm', className }: AvatarStackProps = $props()
+  let { people = [], max = 4, size = 'sm', className, children }: AvatarStackProps = $props()
 
   const { t } = useTranslation()
   const cm = $derived(getClassMap())
@@ -43,5 +43,10 @@
       aria-label={t('avatarStack.more', { count: overflow }, { defaultValue: '+{{count}} more' })}
       >{t('avatarStack.overflowPrefix', undefined, { defaultValue: '+' })}{overflow}</span
     >
+  {/if}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
   {/if}
 </div>

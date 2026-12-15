@@ -6,7 +6,7 @@
  * @module
  */
 
-import { type Component, Show } from 'solid-js'
+import { type Component, type JSX, Show } from 'solid-js'
 
 import type { EmbeddableChatWidgetPosition, EmbeddableChatWidgetTheme } from './types.js'
 import { useSafeTranslation } from './useSafeTranslation.js'
@@ -56,6 +56,8 @@ export interface EmbeddableChatLauncherProps {
   position: EmbeddableChatWidgetPosition
   /** Optional theme. */
   theme?: EmbeddableChatWidgetTheme
+  /** Optional custom launcher content (replaces the default chat icon when provided). */
+  children?: JSX.Element
   /** Extra classes. */
   className?: string
 }
@@ -86,19 +88,26 @@ export const EmbeddableChatLauncher: Component<EmbeddableChatLauncherProps> = (p
         style={buttonStyle(props.theme, props.position)}
       >
         {/* Inline SVG keeps the launcher self-contained — no font/icon dep. */}
-        <svg
-          aria-hidden="true"
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
+        <Show
+          when={'children' in props}
+          fallback={
+            <svg
+              aria-hidden="true"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+          }
         >
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-        </svg>
+          {props.children}
+        </Show>
       </button>
     </Show>
   )

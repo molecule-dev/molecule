@@ -425,4 +425,17 @@ describe('<ClassSchedule>', () => {
     await act(() => provider.setLocale('de'))
     expect(monday?.textContent).toBe('ma')
   })
+
+  it('renders custom children and merges className', () => {
+    const { container } = render(
+      <Wrap>
+        <ClassSchedule events={events} className="custom-schedule">
+          <div data-child="legend">Legend</div>
+        </ClassSchedule>
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="class-schedule"]')
+    expect(root?.getAttribute('class')).toContain('custom-schedule')
+    expect(container.querySelector('[data-child="legend"]')?.textContent).toBe('Legend')
+  })
 })

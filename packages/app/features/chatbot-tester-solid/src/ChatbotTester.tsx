@@ -59,7 +59,7 @@ export const ChatbotTester: Component<ChatbotTesterProps> = (props) => {
     const text = input().trim()
     if (!text) return
     setInput('')
-    await props.onSend(text)
+    await props.onSend?.(text)
   }
 
   /**
@@ -74,6 +74,7 @@ export const ChatbotTester: Component<ChatbotTesterProps> = (props) => {
   }
 
   const pickerVisible = (): boolean => bots().length > 1
+  const hasLegacy = (): boolean => props.messages !== undefined || props.onSend !== undefined
 
   return (
     <div class={cm.cn(cm.flex({ direction: 'col' }), cm.flex1, cm.minW(0), props.className)}>
@@ -115,11 +116,13 @@ export const ChatbotTester: Component<ChatbotTesterProps> = (props) => {
           </select>
         </div>
       </Show>
-      <ChatbotTesterMessages
-        messages={props.messages}
-        loading={props.loading}
-        emptyState={props.emptyState}
-      />
+      <Show when={hasLegacy()}>
+        <ChatbotTesterMessages
+          messages={props.messages ?? []}
+          loading={props.loading}
+          emptyState={props.emptyState}
+        />
+      </Show>
       <PresentWhileNode node={props.error}>
         {(error) => (
           <p
@@ -130,14 +133,17 @@ export const ChatbotTester: Component<ChatbotTesterProps> = (props) => {
           </p>
         )}
       </PresentWhileNode>
-      <ChatbotTesterInput
-        value={input()}
-        onChange={setInput}
-        onSend={handleSend}
-        loading={props.loading}
-        placeholder={props.inputPlaceholder}
-        sendLabel={props.sendLabel}
-      />
+      <Show when={hasLegacy()}>
+        <ChatbotTesterInput
+          value={input()}
+          onChange={setInput}
+          onSend={handleSend}
+          loading={props.loading}
+          placeholder={props.inputPlaceholder}
+          sendLabel={props.sendLabel}
+        />
+      </Show>
+      {props.children}
     </div>
   )
 }

@@ -56,10 +56,10 @@ export type HeroMetricAccent = HeroMetricSemanticAccent | (string & { __raw?: ne
  * `icon`) are snippet props, or plain strings.
  */
 export interface HeroMetricCardProps {
-  /** Title / label for the metric: a snippet, or a plain string. */
-  title: Snippet | string
-  /** The large primary value: a snippet, or a plain string. */
-  value: Snippet | string
+  /** Title / label for the metric: a snippet, or a plain string. Optional when composing via `children`. */
+  title?: Snippet | string
+  /** The large primary value: a snippet, or a plain string. Optional when composing via `children`. */
+  value?: Snippet | string
   /** Optional unit shown next to the value (e.g. `'kcal'`, `'bpm'`): a snippet, or a plain string. */
   unit?: Snippet | string | null
   /** Optional trend chip rendered below the value. */
@@ -79,7 +79,69 @@ export interface HeroMetricCardProps {
    * announces a loading state to assistive tech.
    */
   loading?: boolean
+  /** Custom composable content rendered inside the metric card body. */
+  children?: Snippet | string
   /** Extra classes on the outer Card. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroMetricCardBody}. */
+export interface HeroMetricCardBodyProps {
+  /** Metric column content (title, value, trend, subtitle). */
+  children?: Snippet | string
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroMetricCardTitle}. */
+export interface HeroMetricCardTitleProps {
+  /** Metric label content. */
+  children?: Snippet | string
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroMetricCardValue}. */
+export interface HeroMetricCardValueProps {
+  /** Primary display value content. */
+  children?: Snippet | string
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroMetricCardUnit}. */
+export interface HeroMetricCardUnitProps {
+  /** Unit text or elements displayed next to the value. */
+  children?: Snippet | string
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroMetricCardSubtitle}. */
+export interface HeroMetricCardSubtitleProps {
+  /** Supporting subtitle content. */
+  children?: Snippet | string
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroMetricCardAside}. */
+export interface HeroMetricCardAsideProps {
+  /** Right-side visual content (progress ring, sparkline, or icon). */
+  children?: Snippet | string
+  /** Extra classes. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
@@ -87,8 +149,10 @@ export interface HeroMetricCardProps {
 
 /** Props accepted by `<HeroMetricTrendChip>`. */
 export interface HeroMetricTrendChipProps {
-  /** Direction + pre-formatted delta string. */
-  trend: HeroMetricTrend
+  /** Direction + pre-formatted delta string. Optional when composing via `children`. */
+  trend?: HeroMetricTrend
+  /** Optional custom or appended chip content. */
+  children?: Snippet | string
   /** Extra classes. */
   className?: string
 }

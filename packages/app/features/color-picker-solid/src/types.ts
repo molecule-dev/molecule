@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 /** RGB color, 8-bit components (0–255). */
 export interface RgbColor {
   /** Red (0–255). */
@@ -34,4 +36,6 @@ export interface ColorPickerProps {
   dataMolId?: string
   /** Extra classes appended via the ClassMap `cn()` helper. */
   className?: string
+  /** Optional composable child content rendered inside the picker container. */
+  children?: JSX.Element
 }

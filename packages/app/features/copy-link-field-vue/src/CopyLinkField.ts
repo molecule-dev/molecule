@@ -54,8 +54,9 @@ export const CopyLinkField = defineComponent({
       default: 'sm',
     },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const copied = ref(false)
@@ -75,39 +76,47 @@ export const CopyLinkField = defineComponent({
 
     onUnmounted(() => clearTimeout(timer))
 
-    return (): VNodeChild => [
-      h(
-        'div',
-        {
-          class: cm.cn(cm.stack(1), props.className),
-        },
-        [
-          ...(props.label
-            ? [
-                h(
-                  'span',
-                  { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold')) },
-                  props.label,
-                ),
-              ]
-            : []),
-          h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
-            h('input', {
-              type: 'text',
-              readonly: true,
-              value: props.value,
-              onFocus: (event: FocusEvent) => (event.target as HTMLInputElement).select(),
-              class: cm.cn(cm.input(), cm.flex1),
-              'aria-label': props.label ?? t('copyLink.field', {}, { defaultValue: 'Link' }),
-            }),
-            h(Button, { variant: 'solid', size: props.size, onClick: copy }, () => [
-              copied.value
-                ? t('copyLink.copied', {}, { defaultValue: 'Copied!' })
-                : t('copyLink.copy', {}, { defaultValue: 'Copy' }),
+    return (): VNodeChild => {
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return [
+        h(
+          'div',
+          {
+            class: cm.cn(cm.stack(1), props.className),
+          },
+          [
+            ...(props.label
+              ? [
+                  h(
+                    'span',
+                    { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold')) },
+                    props.label,
+                  ),
+                ]
+              : []),
+            h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
+              h('input', {
+                type: 'text',
+                readonly: true,
+                value: props.value,
+                onFocus: (event: FocusEvent) => (event.target as HTMLInputElement).select(),
+                class: cm.cn(cm.input(), cm.flex1),
+                'aria-label': props.label ?? t('copyLink.field', {}, { defaultValue: 'Link' }),
+              }),
+              h(Button, { variant: 'solid', size: props.size, onClick: copy }, () => [
+                copied.value
+                  ? t('copyLink.copied', {}, { defaultValue: 'Copied!' })
+                  : t('copyLink.copy', {}, { defaultValue: 'Copy' }),
+              ]),
             ]),
-          ]),
-        ],
-      ),
-    ]
+            ...defaultChildren,
+          ],
+        ),
+      ]
+    }
   },
 })

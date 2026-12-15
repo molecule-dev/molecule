@@ -11,7 +11,7 @@
  * renders the real Svelte `Button` over the stubbed map.
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createSimpleI18nProvider, setProvider as setI18nProvider } from '@molecule/app-i18n'
@@ -127,5 +127,15 @@ describe('BulkActionToolbar', () => {
     expect(markup).toContain('role="region"')
     expect(markup).toContain('aria-label="Bulk actions"')
     expect(markup).toContain('bat-cls')
+  })
+
+  it('renders custom children and merges className', () => {
+    const extra: Snippet = createRawSnippet(() => ({
+      render: () => '<span data-child="extra">Extra action</span>',
+    }))
+    const markup = render({ count: 2, actions, className: 'custom-bat', children: extra })
+    expect(markup).toContain('data-child="extra"')
+    expect(markup).toContain('Extra action')
+    expect(markup).toContain('custom-bat')
   })
 })

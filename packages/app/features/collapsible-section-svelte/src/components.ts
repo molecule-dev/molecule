@@ -6,4 +6,8 @@
  */
 
 export { default as CollapsibleSection } from './CollapsibleSection.svelte'
+export { default as CollapsibleSectionActions } from './CollapsibleSectionActions.svelte'
+export { default as CollapsibleSectionBody } from './CollapsibleSectionBody.svelte'
+export { default as CollapsibleSectionHeader } from './CollapsibleSectionHeader.svelte'
+export { default as CollapsibleSectionTitle } from './CollapsibleSectionTitle.svelte'
 export { default as ShowMore } from './ShowMore.svelte'

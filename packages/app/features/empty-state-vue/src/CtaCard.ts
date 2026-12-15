@@ -40,6 +40,159 @@ const slotOrProp = (
 }
 
 /**
+ * Media container for composing a {@link CtaCard}.
+ *
+ * @param props - Component props (see {@link CtaCardMediaProps}).
+ * @returns The media container component.
+ */
+export const CtaCardMedia = defineComponent({
+  name: 'CtaCardMedia',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        { 'data-mol-id': props.dataMolId, class: cm.cn(cm.shrink0, props.className) },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Body column container for composing a {@link CtaCard}.
+ *
+ * @param props - Component props (see {@link CtaCardBodyProps}).
+ * @returns The body column component.
+ */
+export const CtaCardBody = defineComponent({
+  name: 'CtaCardBody',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        { 'data-mol-id': props.dataMolId, class: cm.cn(cm.flex1, cm.stack(2), props.className) },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Eyebrow label for composing a {@link CtaCard}.
+ *
+ * @param props - Component props (see {@link CtaCardEyebrowProps}).
+ * @returns The eyebrow component.
+ */
+export const CtaCardEyebrow = defineComponent({
+  name: 'CtaCardEyebrow',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), props.className),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Heading element (`<h3>`) for composing a {@link CtaCard}.
+ *
+ * @param props - Component props (see {@link CtaCardTitleProps}).
+ * @returns The heading component.
+ */
+export const CtaCardTitle = defineComponent({
+  name: 'CtaCardTitle',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'h3',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(cm.textSize('xl'), cm.fontWeight('bold'), props.className),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Description paragraph for composing a {@link CtaCard}.
+ *
+ * @param props - Component props (see {@link CtaCardDescriptionProps}).
+ * @returns The description component.
+ */
+export const CtaCardDescription = defineComponent({
+  name: 'CtaCardDescription',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'p',
+        {
+          'data-mol-id': props.dataMolId,
+          class: props.className ? cm.cn(props.className) : undefined,
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Call-to-action wrapper for composing a {@link CtaCard}.
+ *
+ * @param props - Component props (see {@link CtaCardActionsProps}).
+ * @returns The actions wrapper component.
+ */
+export const CtaCardActions = defineComponent({
+  name: 'CtaCardActions',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        { 'data-mol-id': props.dataMolId, class: cm.cn(cm.sp('mt', 2), props.className) },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
  * The props this component declares: every {@link CtaCardProps} field, with
  * `null`/`String` runtime validators (`null` accepts any value, so node props
  * are not restricted to one runtime type).
@@ -50,6 +203,7 @@ const propsOption = {
   description: null,
   action: null,
   media: null,
+  children: null,
   layout: { type: String as PropType<'vertical' | 'horizontal'>, default: 'vertical' },
   dataMolId: String,
   className: String,
@@ -79,6 +233,14 @@ export const CtaCard = defineComponent({
       const title = slotOrProp(slots.title, props.title)
       const description = slotOrProp(slots.description, props.description)
       const action = slotOrProp(slots.action, props.action)
+      const defaultChildren = slotOrProp(slots.default, props.children)
+      const hasLegacy =
+        media.length > 0 ||
+        eyebrow.length > 0 ||
+        title.length > 0 ||
+        description.length > 0 ||
+        action.length > 0
+      const showLegacy = hasLegacy || defaultChildren.length === 0
       const horizontal = props.layout === 'horizontal'
       return h(
         'section',
@@ -95,15 +257,26 @@ export const CtaCard = defineComponent({
           ),
         },
         [
-          ...(media.length > 0 ? [h('div', { class: cm.shrink0 }, media)] : []),
-          h('div', { class: cm.cn(cm.flex1, cm.stack(2)) }, [
-            ...(eyebrow.length > 0
-              ? [h('div', { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold')) }, eyebrow)]
-              : []),
-            h('h3', { class: cm.cn(cm.textSize('xl'), cm.fontWeight('bold')) }, title),
-            ...(description.length > 0 ? [h('p', {}, description)] : []),
-            ...(action.length > 0 ? [h('div', { class: cm.sp('mt', 2) }, action)] : []),
-          ]),
+          ...(showLegacy
+            ? [
+                ...(media.length > 0 ? [h('div', { class: cm.shrink0 }, media)] : []),
+                h('div', { class: cm.cn(cm.flex1, cm.stack(2)) }, [
+                  ...(eyebrow.length > 0
+                    ? [
+                        h(
+                          'div',
+                          { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold')) },
+                          eyebrow,
+                        ),
+                      ]
+                    : []),
+                  h('h3', { class: cm.cn(cm.textSize('xl'), cm.fontWeight('bold')) }, title),
+                  ...(description.length > 0 ? [h('p', {}, description)] : []),
+                  ...(action.length > 0 ? [h('div', { class: cm.sp('mt', 2) }, action)] : []),
+                ]),
+              ]
+            : []),
+          ...defaultChildren,
         ],
       )
     }

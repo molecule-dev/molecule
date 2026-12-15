@@ -31,8 +31,8 @@ export interface AppHeaderNavigation {
 
 /** Props for the {@link AppHeader} component. */
 export interface AppHeaderProps {
-  /** Brand display name shown next to the logo. */
-  appName: string
+  /** Brand display name shown next to the logo. Optional when composing via `children`. */
+  appName?: string
   /** Logo image source. Defaults to `/logo.svg` (the convention scaffolded by mlcl). */
   logoSrc?: string
   /** Logo size in pixels (square). Defaults to 30 to match the flagship-app convention. */
@@ -62,10 +62,107 @@ export interface AppHeaderProps {
    * matching the flagship-app convention. Set to `false` for a non-sticky header.
    */
   fixed?: boolean
+  /** Custom composable content rendered inside the header bar. */
+  children?: ReactNode
   /** Extra className on the outer `<header>` (composed with `cm.headerBar` + optional `cm.headerFixed`). */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
+}
+
+/** Props for {@link AppHeaderBrand}. */
+export interface AppHeaderBrandProps {
+  /** Brand logo and title content. */
+  children?: ReactNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link AppHeaderNav}. */
+export interface AppHeaderNavProps {
+  /** Primary navigation links or items. */
+  children?: ReactNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link AppHeaderActions}. */
+export interface AppHeaderActionsProps {
+  /** Action controls (theme toggle, menus, buttons). */
+  children?: ReactNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/**
+ * Brand region for composing an {@link AppHeader}.
+ *
+ * @param props - Component props (see {@link AppHeaderBrandProps}).
+ * @returns The rendered brand container.
+ */
+export function AppHeaderBrand({
+  children,
+  className,
+  dataMolId,
+}: AppHeaderBrandProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      className={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Navigation landmark region for composing an {@link AppHeader}.
+ *
+ * @param props - Component props (see {@link AppHeaderNavProps}).
+ * @returns The rendered navigation element.
+ */
+export function AppHeaderNav({ children, className, dataMolId }: AppHeaderNavProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="nav"
+      className={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Right-side actions cluster for composing an {@link AppHeader}.
+ *
+ * @param props - Component props (see {@link AppHeaderActionsProps}).
+ * @returns The rendered actions container.
+ */
+export function AppHeaderActions({
+  children,
+  className,
+  dataMolId,
+}: AppHeaderActionsProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      className={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
 }
 
 /**
@@ -109,6 +206,7 @@ export function AppHeader({
   themeToggle: themeToggleProp,
   extraActions,
   fixed = true,
+  children,
   className,
   dataMolId,
 }: AppHeaderProps): ReactElement {
@@ -116,6 +214,14 @@ export function AppHeader({
   // that renders nothing (`[]`, `false`, `''`) behaves like an omitted one and takes the default.
   const themeToggle =
     themeToggleProp === null ? null : (slot(themeToggleProp) ?? DEFAULT_THEME_TOGGLE)
+  const hasChildren = slot(children) !== undefined
+  const hasLegacy =
+    appName !== undefined ||
+    navigation !== undefined ||
+    themeToggleProp !== undefined ||
+    slot(extraActions) !== undefined ||
+    slot(userMenu) !== undefined
+  const showLegacy = hasLegacy || !hasChildren
   const cm = getClassMap()
   const inner = navigation ? 'nav' : 'div'
   return (
@@ -132,30 +238,35 @@ export function AppHeader({
         aria-label={navigation?.label}
       >
         <Flex align="center" justify="between" className={cm.h('full')}>
-          <Link className={brandClassName} to={brandTo}>
-            <Flex align="center" gap="xs">
-              <Image src={logoSrc} width={logoSize} height={logoSize} alt="" />
-              <Text as="span" className={cm.logoText}>
-                {appName}
-              </Text>
+          {showLegacy && (
+            <Link className={brandClassName} to={brandTo}>
+              <Flex align="center" gap="xs">
+                <Image src={logoSrc} width={logoSize} height={logoSize} alt="" />
+                <Text as="span" className={cm.logoText}>
+                  {appName}
+                </Text>
+              </Flex>
+            </Link>
+          )}
+          {children}
+          {showLegacy && (
+            <Flex align="center" gap="sm">
+              {navigation && (
+                <Box as="ul" className={navigation.listClassName}>
+                  {Object.entries(navigation.links).map(([to, link]) =>
+                    link ? (
+                      <Box as="li" key={to} className={navigation.itemClassName}>
+                        <Link {...link} to={to} />
+                      </Box>
+                    ) : null,
+                  )}
+                </Box>
+              )}
+              {themeToggle}
+              {extraActions}
+              {userMenu}
             </Flex>
-          </Link>
-          <Flex align="center" gap="sm">
-            {navigation && (
-              <Box as="ul" className={navigation.listClassName}>
-                {Object.entries(navigation.links).map(([to, link]) =>
-                  link ? (
-                    <Box as="li" key={to} className={navigation.itemClassName}>
-                      <Link {...link} to={to} />
-                    </Box>
-                  ) : null,
-                )}
-              </Box>
-            )}
-            {themeToggle}
-            {extraActions}
-            {userMenu}
-          </Flex>
+          )}
         </Flex>
       </Box>
     </Box>

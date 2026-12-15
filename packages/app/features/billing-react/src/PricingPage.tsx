@@ -9,6 +9,14 @@ import { usePricingTiers, useStartCheckout } from './hooks.js'
 import { billingBilledLabel, billingLimitLabel, billingLimitValue } from './labels.js'
 import type { PricingTierEntry, PricingTierPrice } from './types.js'
 
+/** Props for `<LimitsList>`. */
+export interface LimitsListProps {
+  /** Checklist items (`<LimitsItem>` elements or custom list items). */
+  children?: ReactNode
+  /** Optional extra className applied to the `<ul>` container. */
+  className?: string
+}
+
 /**
  * Container for a tier's feature list. Apps use this in their
  * `renderLimits` prop with `<LimitsItem>` children to get the polished
@@ -27,10 +35,10 @@ import type { PricingTierEntry, PricingTierPrice } from './types.js'
  * />
  * ```
  */
-export function LimitsList({ children }: { children: ReactNode }): React.ReactElement {
+export function LimitsList({ children, className }: LimitsListProps): React.ReactElement {
   const cm = getClassMap()
   return (
-    <Box as="ul" className={cm.stack(3)} data-mol-id="pricing-limits-list">
+    <Box as="ul" className={cm.cn(cm.stack(3), className)} data-mol-id="pricing-limits-list">
       {children}
     </Box>
   )
@@ -39,20 +47,26 @@ export function LimitsList({ children }: { children: ReactNode }): React.ReactEl
 /** Props for `<LimitsItem>`. */
 export interface LimitsItemProps {
   /** Row content (typically a translated label + number). */
-  children: ReactNode
+  children?: ReactNode
   /**
    * Whether this feature is included in the tier. When `false`, the row
    * renders with a muted line-through and a dash glyph instead of the
    * check icon. Defaults to `true`.
    */
   included?: boolean
+  /** Optional extra className applied to the `<li>` element. */
+  className?: string
 }
 
 /**
  * Single row in a tier's feature list — a check (or em-dash) icon
  * followed by the row label. Use inside `<LimitsList>`.
  */
-export function LimitsItem({ children, included = true }: LimitsItemProps): React.ReactElement {
+export function LimitsItem({
+  children,
+  included = true,
+  className,
+}: LimitsItemProps): React.ReactElement {
   const cm = getClassMap()
   return (
     <Box
@@ -61,6 +75,7 @@ export function LimitsItem({ children, included = true }: LimitsItemProps): Reac
         cm.flex({ direction: 'row', align: 'start', gap: 'sm' }),
         cm.textSize('sm'),
         !included && cm.textMuted,
+        className,
       )}
     >
       <Icon
@@ -160,6 +175,9 @@ export interface PricingPageProps<TLimits = unknown> {
    * the theme.
    */
   headlineFontFamily?: string | null
+
+  /** Optional extra content rendered inside the pricing page section (e.g. FAQ or enterprise CTA). */
+  children?: ReactNode
 }
 
 /**
@@ -192,6 +210,7 @@ export function PricingPage<TLimits = unknown>(
     unauthenticatedRedirect = DEFAULT_UNAUTHENTICATED_REDIRECT,
     popularTierKey,
     headlineFontFamily = DEFAULT_HEADLINE_FONT,
+    children,
   } = props
   const headlineStyle = headlineFontFamily === null ? undefined : { fontFamily: headlineFontFamily }
 
@@ -350,6 +369,7 @@ export function PricingPage<TLimits = unknown>(
           defaultValue: 'Cancel anytime · No credit card required to start',
         })}
       </Text>
+      {children}
     </Box>
   )
 }

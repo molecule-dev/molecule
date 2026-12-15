@@ -51,9 +51,11 @@ const nodeOrSlot = (
 export const ContactForm = defineComponent({
   name: 'ContactForm',
   props: {
+    children: null,
+    className: String,
     onSubmit: {
       type: Function as PropType<(values: ContactFormValues) => void | Promise<void>>,
-      required: true,
+      default: undefined,
     },
     // Node-valued props: declared with `null` (any runtime type, no
     // validation — a VNode, a string, or `null` to hide).
@@ -62,7 +64,6 @@ export const ContactForm = defineComponent({
     submitLabel: null,
     successContent: null,
     extraFields: null,
-    className: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -85,7 +86,7 @@ export const ContactForm = defineComponent({
       submitting.value = true
       error.value = null
       try {
-        await props.onSubmit({ name: name.value, email: email.value, message: message.value })
+        await props.onSubmit?.({ name: name.value, email: email.value, message: message.value })
         submitted.value = true
         name.value = ''
         email.value = ''
@@ -138,6 +139,11 @@ export const ContactForm = defineComponent({
       const title = nodeOrSlot(props.title, slots.title)
       const description = nodeOrSlot(props.description, slots.description)
       const extraFields = nodeOrSlot(props.extraFields, slots.extraFields)
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
 
       const headerChildren: VNodeChild[] = []
       if (title.length)
@@ -169,6 +175,7 @@ export const ContactForm = defineComponent({
           'aria-label': t('contactForm.label.email', {}, { defaultValue: 'Email' }),
         }),
         ...extraFields,
+        ...defaultChildren,
         h(Textarea, {
           value: message.value,
           onChange: (event: Event) => {

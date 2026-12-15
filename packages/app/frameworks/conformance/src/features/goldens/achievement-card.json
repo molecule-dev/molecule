@@ -1,6 +1,13 @@
 {
  "exports": [
-  "AchievementCard"
+  "AchievementCard",
+  "AchievementCardBody",
+  "AchievementCardDescription",
+  "AchievementCardHeader",
+  "AchievementCardIcon",
+  "AchievementCardStatus",
+  "AchievementCardTier",
+  "AchievementCardTitle"
  ],
  "values": {},
  "cases": {
@@ -98,10 +105,33 @@
     ],
     "calls": []
    },
+   "composed with compound sub-components as children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\">\n<div class=\"ca596e575\" data-mol-id=\"ach-icon\" style=\"font-size: 36px\">\n🏆\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nLegendary\n</span>\n</header>\n<p class=\"c445db9b9\">\nSigned in for the first time.\n</p>\n<span class=\"c4647f690\">\nEarned Jan 3, 2025\n</span>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children alongside legacy props": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" style=\"font-size: 36px\">\n<span data-icon>\n🏆\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n</header>\n</div>\n</div>\n<span data-extra>\nBonus XP\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "locked, name and icon only, then a locale switch": {
     "snapshots": [
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\" style=\"filter: grayscale(0.6); opacity: 0.5\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" style=\"font-size: 36px\">\n<span data-icon>\n🏆\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n</header>\n<span class=\"c4647f690 c7f74399a\">\nLocked\n</span>\n</div>\n</div>\n</div>\n@route /",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\" style=\"filter: grayscale(0.6); opacity: 0.5\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" style=\"font-size: 36px\">\n<span data-icon>\n🏆\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n</header>\n<span class=\"c4647f690 c7f74399a\">\n⟦Locked⟧\n</span>\n</div>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children, then children change": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\">\n<div class=\"ca596e575\" data-mol-id=\"ach-icon\" style=\"font-size: 36px\">\n🏆\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nLegendary\n</span>\n</header>\n<p class=\"c445db9b9\">\nSigned in for the first time.\n</p>\n<span class=\"c4647f690\">\nEarned Jan 3, 2025\n</span>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\">\n<div class=\"ca596e575\" data-mol-id=\"ach-icon\" style=\"font-size: 36px\">\n🏆\n</div>\n<div class=\"ca596e575\" data-mol-id=\"ach-icon\" style=\"font-size: 36px\">\n🏆\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nLegendary\n</span>\n</header>\n<p class=\"c445db9b9\">\nSigned in for the first time.\n</p>\n<span class=\"c4647f690\">\nEarned Jan 3, 2025\n</span>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\">\n<div class=\"ca596e575\" data-mol-id=\"ach-icon\" style=\"font-size: 36px\">\n🏆\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nLegendary\n</span>\n</header>\n<p class=\"c445db9b9\">\nSigned in for the first time.\n</p>\n<span class=\"c4647f690\">\nEarned Jan 3, 2025\n</span>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\">\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nLegendary\n</span>\n</header>\n<p class=\"c445db9b9\">\nSigned in for the first time.\n</p>\n<span class=\"c4647f690\">\nEarned Jan 3, 2025\n</span>\n</div>\n<div class=\"ca596e575\" data-mol-id=\"ach-icon\" style=\"font-size: 36px\">\n🏆\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\">\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\">\n<div class=\"ca596e575\" data-mol-id=\"ach-icon\" style=\"font-size: 36px\">\n🏆\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nLegendary\n</span>\n</header>\n<p class=\"c445db9b9\">\nSigned in for the first time.\n</p>\n<span class=\"c4647f690\">\nEarned Jan 3, 2025\n</span>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -270,11 +300,259 @@
     ],
     "calls": []
    },
+   "composed with compound sub-components as children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\">\n<div class=\"ca596e575\" data-mol-id=\"ach-icon\" style=\"font-size: 36px\">\n🏆\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nLegendary\n</span>\n</header>\n<p class=\"c445db9b9\">\nSigned in for the first time.\n</p>\n<span class=\"c4647f690\">\nEarned Jan 3, 2025\n</span>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\">\n<div class=\"ca596e575\" data-mol-id=\"ach-icon\" style=\"font-size: 36px\">\n🏆\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nLegendary\n</span>\n</header>\n<p class=\"c445db9b9\">\nSigned in for the first time.\n</p>\n<span class=\"c4647f690\">\nEarned Jan 3, 2025\n</span>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children alongside legacy props, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" style=\"font-size: 36px\">\n<span data-icon>\n🏆\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n</header>\n</div>\n</div>\n<span data-extra>\nBonus XP\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" style=\"font-size: 36px\">\n<span data-icon>\n🏆\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n</header>\n</div>\n</div>\n<span data-extra>\nBonus XP\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children alongside legacy props, with a stateful icon": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" style=\"font-size: 36px\">\n<span data-icon>\n🏆\n<i data-parity-lifetime=\"icon\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n</header>\n</div>\n</div>\n<span data-extra>\nBonus XP\n</span>\n</div>\n@route /\n@lifetime icon created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" style=\"font-size: 36px\">\n<span data-icon>\n🏆\n<i data-parity-lifetime=\"icon\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n</header>\n</div>\n</div>\n<span data-extra>\nBonus XP\n</span>\n</div>\n@route /\n@lifetime icon created=1 disposed=0"
+    ],
+    "calls": []
+   },
    "locked, name and icon only, then a locale switch, with a stateful icon": {
     "snapshots": [
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\" style=\"filter: grayscale(0.6); opacity: 0.5\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" style=\"font-size: 36px\">\n<span data-icon>\n🏆\n<i data-parity-lifetime=\"icon\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n</header>\n<span class=\"c4647f690 c7f74399a\">\nLocked\n</span>\n</div>\n</div>\n</div>\n@route /\n@lifetime icon created=1 disposed=0",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\" style=\"filter: grayscale(0.6); opacity: 0.5\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" style=\"font-size: 36px\">\n<span data-icon>\n🏆\n<i data-parity-lifetime=\"icon\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n</header>\n<span class=\"c4647f690 c7f74399a\">\n⟦Locked⟧\n</span>\n</div>\n</div>\n</div>\n@route /\n@lifetime icon created=1 disposed=0",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\" style=\"filter: grayscale(0.6); opacity: 0.5\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" style=\"font-size: 36px\">\n<span data-icon>\n🏆\n<i data-parity-lifetime=\"icon\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n</header>\n<span class=\"c4647f690 c7f74399a\">\n⟦Locked⟧\n</span>\n</div>\n</div>\n</div>\n@route /\n@lifetime icon created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "AchievementCardBody": {
+   "defaults": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\nBody content\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"ach-body\">\nBody content\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\nBody content\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\nBody content\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\nBody content\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\nBody content\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "AchievementCardDescription": {
+   "defaults": {
+    "snapshots": [
+     "<p class=\"c445db9b9\">\nSigned in for the first time.\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<p class=\"c445db9b9 cd75bbd18\" data-mol-id=\"ach-desc\">\nSigned in for the first time.\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<p class=\"c445db9b9\">\nSigned in for the first time.\n</p>\n@route /",
+     "<p class=\"c445db9b9\">\nSigned in for the first time.\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children emptied and refilled": {
+    "snapshots": [
+     "<p class=\"c445db9b9\">\nSigned in for the first time.\n</p>\n@route /",
+     "<p class=\"c445db9b9\">\n</p>\n@route /",
+     "<p class=\"c445db9b9\">\n</p>\n@route /",
+     "<p class=\"c445db9b9\">\nSigned in for the first time.\n</p>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "AchievementCardHeader": {
+   "defaults": {
+    "snapshots": [
+     "<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nTitle\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nRare\n</span>\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ach-header\">\nHeader\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nTitle\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nRare\n</span>\n</header>\n@route /",
+     "<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nTitle\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nRare\n</span>\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children change": {
+    "snapshots": [
+     "<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nTitle\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nRare\n</span>\n</header>\n@route /",
+     "<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nTitle\n</h3>\n<h3 class=\"c0d99ed10 c504afaf4\">\nTitle\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nRare\n</span>\n</header>\n@route /",
+     "<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nTitle\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nRare\n</span>\n</header>\n@route /",
+     "<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c4647f690 c7f74399a\">\nRare\n</span>\n<h3 class=\"c0d99ed10 c504afaf4\">\nTitle\n</h3>\n</header>\n@route /",
+     "<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</header>\n@route /",
+     "<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nTitle\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nRare\n</span>\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, with a stateful children": {
+    "snapshots": [
+     "<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nTitle\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nRare\n</span>\n</header>\n@route /\n@lifetime children created=1 disposed=0",
+     "<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nTitle\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nRare\n</span>\n</header>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nTitle\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nRare\n</span>\n</header>\n@route /\n@lifetime children created=1 disposed=0",
+     "<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nTitle\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nRare\n</span>\n</header>\n@route /\n@lifetime children created=1 disposed=0",
+     "<header class=\"c42740ba6 c50554581 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c0d99ed10 c504afaf4\">\nTitle\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</h3>\n<span class=\"c4647f690 c7f74399a\">\nRare\n</span>\n</header>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "AchievementCardIcon": {
+   "defaults": {
+    "snapshots": [
+     "<div class=\"ca596e575\" style=\"font-size: 36px\">\n🏆\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<div class=\"ca596e575 cd75bbd18\" data-mol-id=\"ach-icon\" style=\"font-size: 36px\">\n🏆\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<div class=\"ca596e575\" style=\"font-size: 36px\">\n🏆\n</div>\n@route /",
+     "<div class=\"ca596e575\" style=\"font-size: 36px\">\n🏆\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"ca596e575\" style=\"font-size: 36px\">\n🏆\n</div>\n@route /",
+     "<div class=\"ca596e575\" style=\"font-size: 36px\">\n</div>\n@route /",
+     "<div class=\"ca596e575\" style=\"font-size: 36px\">\n</div>\n@route /",
+     "<div class=\"ca596e575\" style=\"font-size: 36px\">\n🏆\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "AchievementCardStatus": {
+   "defaults": {
+    "snapshots": [
+     "<span class=\"c4647f690\">\nEarned Jan 3, 2025\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"ach-status\">\nEarned Jan 3, 2025\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c4647f690\">\nEarned Jan 3, 2025\n</span>\n@route /",
+     "<span class=\"c4647f690\">\nEarned Jan 3, 2025\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c4647f690\">\nEarned Jan 3, 2025\n</span>\n@route /",
+     "<span class=\"c4647f690\">\n</span>\n@route /",
+     "<span class=\"c4647f690\">\n</span>\n@route /",
+     "<span class=\"c4647f690\">\nEarned Jan 3, 2025\n</span>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "AchievementCardTier": {
+   "defaults": {
+    "snapshots": [
+     "<span class=\"c4647f690 c7f74399a\">\nLegendary\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<span class=\"c4647f690 c7f74399a cd75bbd18\" data-mol-id=\"ach-tier\">\nLegendary\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c4647f690 c7f74399a\">\nLegendary\n</span>\n@route /",
+     "<span class=\"c4647f690 c7f74399a\">\nLegendary\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c4647f690 c7f74399a\">\nLegendary\n</span>\n@route /",
+     "<span class=\"c4647f690 c7f74399a\">\n</span>\n@route /",
+     "<span class=\"c4647f690 c7f74399a\">\n</span>\n@route /",
+     "<span class=\"c4647f690 c7f74399a\">\nLegendary\n</span>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "AchievementCardTitle": {
+   "defaults": {
+    "snapshots": [
+     "<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<h3 class=\"c0d99ed10 c504afaf4 cd75bbd18\" data-mol-id=\"ach-title\">\nFirst Login\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n@route /",
+     "<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children emptied and refilled": {
+    "snapshots": [
+     "<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n@route /",
+     "<h3 class=\"c0d99ed10 c504afaf4\">\n</h3>\n@route /",
+     "<h3 class=\"c0d99ed10 c504afaf4\">\n</h3>\n@route /",
+     "<h3 class=\"c0d99ed10 c504afaf4\">\nFirst Login\n</h3>\n@route /"
     ],
     "calls": []
    }

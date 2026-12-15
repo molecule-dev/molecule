@@ -60,6 +60,7 @@ import type { BillingStatusBadgeProps } from './types.js'
             }}
           </p>
         }
+        <ng-content></ng-content>
       </div>
     }`,
 })

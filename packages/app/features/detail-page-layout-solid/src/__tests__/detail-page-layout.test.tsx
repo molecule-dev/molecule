@@ -37,7 +37,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import type { JSX } from 'solid-js'
 
-const { DetailPageLayout } = await import('../DetailPageLayout.jsx')
+const { DetailPageLayout, DetailPageLayoutBody, DetailPageLayoutMain, DetailPageLayoutSidebar } =
+  await import('../DetailPageLayout.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -111,5 +112,46 @@ describe('DetailPageLayout', () => {
     ))
     expect(container.innerHTML).toContain('data-mol-id="dpl-x"')
     expect(container.innerHTML).toContain('dpl-cls')
+  })
+
+  it('composes freely with children and compound sub-components without legacy main prop', () => {
+    const container = mount(() => (
+      <DetailPageLayout className="composed-layout">
+        <DetailPageLayoutBody>
+          <DetailPageLayoutMain>
+            <div data-body="">M</div>
+          </DetailPageLayoutMain>
+          <DetailPageLayoutSidebar width="sm">
+            <div data-side="">S</div>
+          </DetailPageLayoutSidebar>
+        </DetailPageLayoutBody>
+      </DetailPageLayout>
+    ))
+    expect(container.innerHTML).toContain('composed-layout')
+    expect(container.innerHTML).toContain('data-body=""')
+    expect(container.innerHTML).toContain('data-side=""')
+    expect(container.innerHTML).toContain('flex-basis: 256px')
+    expect(container.innerHTML.match(/<main/g)?.length).toBe(1)
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', () => {
+    const container = mount(() => (
+      <DetailPageLayout>
+        <DetailPageLayoutBody className="body-cls" dataMolId="dpl-body">
+          <DetailPageLayoutMain className="main-cls" dataMolId="dpl-main">
+            M
+          </DetailPageLayoutMain>
+          <DetailPageLayoutSidebar className="side-cls" dataMolId="dpl-side" width="lg">
+            S
+          </DetailPageLayoutSidebar>
+        </DetailPageLayoutBody>
+      </DetailPageLayout>
+    ))
+    expect(container.innerHTML).toContain('body-cls')
+    expect(container.innerHTML).toContain('data-mol-id="dpl-body"')
+    expect(container.innerHTML).toContain('main-cls')
+    expect(container.innerHTML).toContain('data-mol-id="dpl-main"')
+    expect(container.innerHTML).toContain('side-cls')
+    expect(container.innerHTML).toContain('data-mol-id="dpl-side"')
   })
 })

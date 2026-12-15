@@ -9,6 +9,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /** Stable identifier for a {@link VectorElement}. */
 export type VectorElementId = string
 
@@ -266,6 +268,8 @@ export interface CanvasEngineProps {
   historyLimit?: number
   /** Extra classes merged onto the outer surface. */
   className?: string
+  /** Optional custom children rendered inside the canvas engine container. */
+  children?: Snippet | string
 }
 
 /** `<VectorElementSvg>` props. */
@@ -274,4 +278,8 @@ export interface VectorElementSvgProps {
   element: VectorElement
   /** Whether the element is currently selected (drives `data-selected`). */
   selected?: boolean
+  /** Extra classes merged onto the element `<g>` wrapper. */
+  className?: string
+  /** Optional custom SVG children rendered inside the element `<g>` wrapper. */
+  children?: Snippet | string
 }

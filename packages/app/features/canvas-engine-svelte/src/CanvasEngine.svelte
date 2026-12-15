@@ -51,6 +51,7 @@
     ariaLabel,
     historyLimit = DEFAULT_HISTORY_LIMIT,
     className,
+    children,
   }: CanvasEngineProps = $props()
 
   const cm = $derived(getClassMap())
@@ -512,4 +513,5 @@
       {/if}
     </svg>
   </CanvasSurface>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

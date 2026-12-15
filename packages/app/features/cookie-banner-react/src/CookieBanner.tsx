@@ -40,6 +40,8 @@ export interface CookieBannerProps {
   onDismiss?: () => void
   /** Extra classes. */
   className?: string
+  /** Optional composable child content rendered inside the banner body. */
+  children?: ReactNode
 }
 
 /**
@@ -61,6 +63,7 @@ export function CookieBanner({
   visible = true,
   onDismiss,
   className,
+  children,
 }: CookieBannerProps): ReactElement | null {
   const title = slot(titleProp)
   const description = slot(descriptionProp)
@@ -179,6 +182,7 @@ export function CookieBanner({
           ))}
         </Box>
       )}
+      {children}
       <Box
         as="footer"
         className={cm.flex({ align: 'center', justify: 'end', gap: 'sm', wrap: 'wrap' })}

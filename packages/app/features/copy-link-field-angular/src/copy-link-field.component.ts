@@ -63,7 +63,8 @@ import { Button } from '@molecule/app-ui-angular'
       <button mol-button [variant]="'solid'" [size]="size ?? 'sm'" (click)="copyValue()">
         {{ buttonLabel() }}
       </button>
-    </div>`,
+    </div>
+    <ng-content></ng-content>`,
 })
 export class CopyLinkField implements DoCheck, OnDestroy {
   /** Value to display (and copy on click). */

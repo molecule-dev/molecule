@@ -83,7 +83,7 @@ import type { ThemeProvider } from '@molecule/app-theme'
 import { UserMenu } from '@molecule/app-ui-vue'
 import { createRouterPlugin, I18nKey, ThemeKey } from '@molecule/app-vue'
 
-import { AppHeader } from '../AppHeader.js'
+import { AppHeader, AppHeaderActions, AppHeaderBrand, AppHeaderNav } from '../AppHeader.js'
 import type { AppHeaderProps } from '../types.js'
 
 afterEach(() => {
@@ -373,5 +373,47 @@ describe('AppHeader', () => {
     expect(markup).toContain('href="/mine"')
     expect(markup).not.toContain('href="/login"')
     expect(markup).not.toContain('href="/hidden"')
+  })
+
+  it('renders custom children without legacy appName prop', () => {
+    const markup = render(
+      { className: 'custom-hdr' },
+      { default: () => [h('span', { 'data-custom': '' }, 'Custom bar')] },
+    )
+    expect(markup).toContain('custom-hdr')
+    expect(markup).toContain('Custom bar')
+    expect(markup).not.toContain('src="/logo.svg"')
+  })
+
+  it('renders children alongside legacy header brand and actions', () => {
+    const markup = render(
+      { appName: 'Acme' },
+      { default: () => [h('span', { 'data-search': '' }, 'Search')] },
+    )
+    expect(markup).toContain('Acme')
+    expect(markup).toContain('Search')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    const markup = render(
+      { className: 'root-cls' },
+      {
+        default: () => [
+          h(AppHeaderBrand, { className: 'brand-cls', dataMolId: 'hdr-brand' }, () => 'Brand'),
+          h(AppHeaderNav, { className: 'nav-cls', dataMolId: 'hdr-nav' }, () => 'Nav'),
+          h(AppHeaderActions, { className: 'act-cls', dataMolId: 'hdr-act' }, () => 'Act'),
+        ],
+      },
+    )
+    expect(markup).toContain('root-cls')
+    expect(markup).toContain('brand-cls')
+    expect(markup).toContain('data-mol-id="hdr-brand"')
+    expect(markup).toContain('Brand')
+    expect(markup).toContain('nav-cls')
+    expect(markup).toContain('data-mol-id="hdr-nav"')
+    expect(markup).toContain('<nav')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="hdr-act"')
+    expect(markup).toContain('Act')
   })
 })

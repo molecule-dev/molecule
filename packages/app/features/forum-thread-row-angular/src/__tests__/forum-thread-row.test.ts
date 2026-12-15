@@ -49,7 +49,16 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { ForumThreadRow } = await import('../forum-thread-row.component.js')
+const {
+  ForumThreadRow,
+  ForumThreadRowBody,
+  ForumThreadRowExcerpt,
+  ForumThreadRowHeader,
+  ForumThreadRowMeta,
+  ForumThreadRowTags,
+  ForumThreadRowTitle,
+  ForumThreadRowVotes,
+} = await import('../forum-thread-row.component.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -72,13 +81,13 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: Array.isArray(component) ? component : [component],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -265,5 +274,55 @@ describe('ForumThreadRow', () => {
     expect(excerpt?.textContent?.trim()).toBe('some body')
     await m.setProps({ on: false })
     expect(m.host.querySelector('p')).toBeNull()
+  })
+
+  it('renders custom children without legacy title prop', async () => {
+    const m = await render({ className: 'custom-row' }, '<span data-custom="">Custom thread</span>')
+    expect(m.host.innerHTML).toContain('custom-row')
+    expect(m.host.innerHTML).toContain('Custom thread')
+    expect(m.host.innerHTML).not.toContain('<h3')
+  })
+
+  it('renders children alongside legacy thread content', async () => {
+    const m = await render({ title: 'Legacy title' }, '<span data-extra="">Bookmark</span>')
+    expect(m.host.innerHTML).toContain('Legacy title')
+    expect(m.host.innerHTML).toContain('Bookmark')
+  })
+
+  it('renders compound sub-components with children and className', async () => {
+    const m = await mount(
+      `<article mol-forum-thread-row [className]="'root-cls'">
+        <div mol-forum-thread-row-votes [className]="'votes-cls'" [dataMolId]="'ftr-votes'">12</div>
+        <div mol-forum-thread-row-body [className]="'body-cls'" [dataMolId]="'ftr-body'">
+          <header mol-forum-thread-row-header [className]="'hdr-cls'" [dataMolId]="'ftr-hdr'">
+            <h3 mol-forum-thread-row-title [className]="'ttl-cls'" [dataMolId]="'ftr-ttl'">Q</h3>
+          </header>
+          <p mol-forum-thread-row-excerpt [className]="'exc-cls'" [dataMolId]="'ftr-exc'">Ex</p>
+          <div mol-forum-thread-row-meta [className]="'meta-cls'" [dataMolId]="'ftr-meta'">Me</div>
+          <div mol-forum-thread-row-tags [className]="'tags-cls'" [dataMolId]="'ftr-tags'">Tg</div>
+        </div>
+      </article>`,
+      [
+        ForumThreadRow as Type<unknown>,
+        ForumThreadRowVotes as Type<unknown>,
+        ForumThreadRowBody as Type<unknown>,
+        ForumThreadRowHeader as Type<unknown>,
+        ForumThreadRowTitle as Type<unknown>,
+        ForumThreadRowExcerpt as Type<unknown>,
+        ForumThreadRowMeta as Type<unknown>,
+        ForumThreadRowTags as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('root-cls')
+    expect(m.host.innerHTML).toContain('votes-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="ftr-votes"')
+    expect(m.host.innerHTML).toContain('body-cls')
+    expect(m.host.innerHTML).toContain('hdr-cls')
+    expect(m.host.innerHTML).toContain('ttl-cls')
+    expect(m.host.innerHTML).toContain('exc-cls')
+    expect(m.host.innerHTML).toContain('meta-cls')
+    expect(m.host.innerHTML).toContain('tags-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="ftr-tags"')
   })
 })

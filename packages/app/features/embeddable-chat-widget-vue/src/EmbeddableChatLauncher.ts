@@ -6,7 +6,7 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode } from 'vue'
+import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import type { EmbeddableChatWidgetPosition, EmbeddableChatWidgetTheme } from './types.js'
 import { useSafeTranslation } from './useSafeTranslation.js'
@@ -21,6 +21,8 @@ export interface EmbeddableChatLauncherProps {
   position: EmbeddableChatWidgetPosition
   /** Optional theme. */
   theme?: EmbeddableChatWidgetTheme
+  /** Optional custom launcher content (replaces the default chat icon when provided). */
+  children?: VNodeChild
   /** Extra classes. */
   className?: string
 }
@@ -46,10 +48,11 @@ export const EmbeddableChatLauncher = defineComponent({
       required: true,
     },
     theme: { type: Object as PropType<EmbeddableChatWidgetTheme>, default: undefined },
+    children: null,
     className: { type: String as PropType<string | undefined>, default: undefined },
   },
   emits: ['open'],
-  setup(props, { emit }) {
+  setup(props, { emit, slots }) {
     const { t } = useSafeTranslation()
 
     return (): VNode | null => {
@@ -85,6 +88,12 @@ export const EmbeddableChatLauncher = defineComponent({
         { defaultValue: 'Open chat' },
       )
 
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null && props.children !== ''
+          ? [props.children]
+          : []
+
       return h(
         'button',
         {
@@ -95,28 +104,30 @@ export const EmbeddableChatLauncher = defineComponent({
           class: props.className,
           style: buttonStyle,
         },
-        [
-          // Inline SVG keeps the launcher self-contained — no font/icon dep.
-          h(
-            'svg',
-            {
-              'aria-hidden': 'true',
-              width: '24',
-              height: '24',
-              viewBox: '0 0 24 24',
-              fill: 'none',
-              stroke: 'currentColor',
-              'stroke-width': '2',
-              'stroke-linecap': 'round',
-              'stroke-linejoin': 'round',
-            },
-            [
-              h('path', {
-                d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
-              }),
+        defaultChildren.length > 0
+          ? defaultChildren
+          : [
+              // Inline SVG keeps the launcher self-contained — no font/icon dep.
+              h(
+                'svg',
+                {
+                  'aria-hidden': 'true',
+                  width: '24',
+                  height: '24',
+                  viewBox: '0 0 24 24',
+                  fill: 'none',
+                  stroke: 'currentColor',
+                  'stroke-width': '2',
+                  'stroke-linecap': 'round',
+                  'stroke-linejoin': 'round',
+                },
+                [
+                  h('path', {
+                    d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+                  }),
+                ],
+              ),
             ],
-          ),
-        ],
       )
     }
   },

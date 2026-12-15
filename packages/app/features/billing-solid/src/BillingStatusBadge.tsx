@@ -8,7 +8,7 @@
  * @module
  */
 
-import { type Component, Show } from 'solid-js'
+import { type Component, type JSX, Show } from 'solid-js'
 
 import { useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
@@ -31,6 +31,9 @@ export interface BillingStatusBadgeProps {
    * on a paid tier. Defaults to `true`.
    */
   showCancel?: boolean
+
+  /** Optional extra content rendered inside the status wrapper. */
+  children?: JSX.Element
 }
 
 /**
@@ -91,6 +94,7 @@ export const BillingStatusBadge: Component<BillingStatusBadgeProps> = (props) =>
                 })}
               </p>
             </Show>
+            {props.children}
           </div>
         )}
       </Show>

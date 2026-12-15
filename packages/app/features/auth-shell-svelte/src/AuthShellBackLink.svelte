@@ -11,18 +11,24 @@
 
   import type { AuthShellBackLinkProps } from './types.js'
 
-  let { to = '/', label }: AuthShellBackLinkProps = $props()
+  let { to = '/', label, children, className }: AuthShellBackLinkProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
 </script>
 
-<p class={cm.cn(cm.textCenter, cm.textSize('xs'), cm.sp('mt', 6), cm.authShellBackLink)}>
+<p class={cm.cn(cm.textCenter, cm.textSize('xs'), cm.sp('mt', 6), cm.authShellBackLink, className)}>
   <Link {to} class={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.authShellBackLinkAnchor)}>
     <!-- The Material Symbols ligature name paints a glyph, not text — hidden
     from the accessibility tree so the link's accessible name is its t() label
     alone. Svelte strips this comment from the rendered DOM. -->
     <span class={cm.iconGlyphFont} style="font-size: 14px" aria-hidden="true">arrow_back</span>
-    {label?.trim() ? label : t('auth.backHome', undefined, { defaultValue: 'Back to home' })}
+    {#if typeof children === 'function'}
+      {@render children?.()}
+    {:else if children !== undefined && children !== null}
+      {children}
+    {:else}
+      {label?.trim() ? label : t('auth.backHome', undefined, { defaultValue: 'Back to home' })}
+    {/if}
   </Link>
 </p>

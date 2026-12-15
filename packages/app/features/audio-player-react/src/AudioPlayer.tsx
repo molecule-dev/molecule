@@ -5,9 +5,22 @@ import { useTranslation } from '@molecule/app-react'
 
 import { AudioPlayerChrome } from './AudioPlayerChrome.js'
 
+export {
+  AudioPlayerControls,
+  type AudioPlayerControlsProps,
+  AudioPlayerHeader,
+  type AudioPlayerHeaderProps,
+  AudioPlayerSubtitle,
+  type AudioPlayerSubtitleProps,
+  AudioPlayerTitle,
+  type AudioPlayerTitleProps,
+  AudioPlayerVisualizer,
+  type AudioPlayerVisualizerProps,
+} from './AudioPlayerChrome.js'
+
 /** Props for {@link AudioPlayer}. */
 export interface AudioPlayerProps {
-  src: string
+  src?: string
   /** Optional title / track name. */
   title?: ReactNode
   /** Optional artist / source label. */
@@ -34,6 +47,8 @@ export interface AudioPlayerProps {
   onPlay?: () => void
   onPause?: () => void
   onEnded?: () => void
+  /** Composable child content. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -41,7 +56,8 @@ export interface AudioPlayerProps {
 /**
  * HTML5 audio player chrome — play/pause, scrub, time, mute, optional
  * visualizer slot. Use for podcasts, voice notes, music previews,
- * narrated lessons.
+ * narrated lessons. Compose freely with `children` and the `AudioPlayer*`
+ * sub-components, or pass legacy props.
  * @param props - Component props (see {@link AudioPlayerProps}).
  */
 export function AudioPlayer({
@@ -57,6 +73,7 @@ export function AudioPlayer({
   onPlay,
   onPause,
   onEnded,
+  children,
   className,
 }: AudioPlayerProps): JSX.Element {
   const { t } = useTranslation()
@@ -145,17 +162,20 @@ export function AudioPlayer({
   }
 
   // This media element exists only in the browser entry. The controls are portable.
-  const media = createElement(
-    'audio',
-    { ref, src, autoPlay, muted, preload: 'metadata', style: { display: 'none' } },
-    createElement('track', {
-      ref: trackRef,
-      kind: 'captions',
-      src: captions,
-      srcLang: captionsLang,
-      label: captionsLabel ?? t('audio.captions', {}, { defaultValue: 'Captions' }),
-    }),
-  )
+  const media =
+    src !== undefined
+      ? createElement(
+          'audio',
+          { ref, src, autoPlay, muted, preload: 'metadata', style: { display: 'none' } },
+          createElement('track', {
+            ref: trackRef,
+            kind: 'captions',
+            src: captions,
+            srcLang: captionsLang,
+            label: captionsLabel ?? t('audio.captions', {}, { defaultValue: 'Captions' }),
+          }),
+        )
+      : undefined
 
   return (
     <AudioPlayerChrome
@@ -164,6 +184,7 @@ export function AudioPlayer({
       visualizer={visualizer}
       className={className}
       media={media}
+      showControls={src !== undefined}
       caption={captions ? caption : undefined}
       captionsLang={captionsLang}
       playing={playing}
@@ -173,6 +194,8 @@ export function AudioPlayer({
       toggle={toggle}
       seek={seek}
       toggleMute={toggleMute}
-    />
+    >
+      {children}
+    </AudioPlayerChrome>
   )
 }

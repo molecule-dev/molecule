@@ -33,6 +33,7 @@ import {
   setElementPresent,
   usePlacement,
 } from '@molecule/app-angular'
+import { getClassMap } from '@molecule/app-ui'
 
 import { findAuthFormState, provideAuthFormState } from './form-state-context.js'
 import type { AuthFormFields, AuthFormState, UseAuthFormStateOptions } from './types.js'
@@ -87,10 +88,13 @@ export function useAuthFormStateContext(): AuthFormState {
   selector: 'div[mol-auth-form-state-provider]',
   standalone: true,
   hostDirectives: [MolPlacement],
-  inputs: ['storage', 'storageKey', 'initialFields'],
+  inputs: ['className', 'storage', 'storageKey', 'initialFields'],
+  host: { '[class]': 'classes()' },
   template: `<ng-content></ng-content>`,
 })
 export class AuthFormStateProvider implements OnInit, OnDestroy {
+  /** Optional className; when provided, keeps the host wrapper element visible with these classes. */
+  className?: string
   /** Storage provider backing persistence (defaults to a shared in-memory provider). */
   storage?: UseAuthFormStateOptions['storage']
   /** Storage key for the persisted fields. */
@@ -104,12 +108,26 @@ export class AuthFormStateProvider implements OnInit, OnDestroy {
   private unregister: (() => void) | null = null
 
   constructor() {
-    // React's context provider renders its children with no DOM of its own: everything
-    // the host holds renders in the host's place, and the host itself leaves the page.
+    // React's context provider renders its children with no DOM of its own unless
+    // className is provided: when className is omitted, everything the host holds
+    // renders in the host's place and the host itself leaves the page.
     usePlacement(() => {
-      placeContentBefore(this.host, this.host)
-      setElementPresent(this.host, false)
+      if (this.className) {
+        setElementPresent(this.host, true)
+      } else {
+        placeContentBefore(this.host, this.host)
+        setElementPresent(this.host, false)
+      }
     })
+  }
+
+  /**
+   * The optional wrapper class string when `className` is supplied.
+   *
+   * @returns Merged class string or `null`.
+   */
+  classes(): string | null {
+    return this.className ? getClassMap().cn(this.className) : null
   }
 
   /**

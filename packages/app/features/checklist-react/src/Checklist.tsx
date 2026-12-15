@@ -29,6 +29,8 @@ export interface ChecklistProps {
   title?: ReactNode
   /** Extra classes. */
   className?: string
+  /** Optional custom children rendered inside the checklist container after the list. */
+  children?: ReactNode
 }
 
 /**
@@ -42,6 +44,7 @@ export function Checklist({
   showProgress = true,
   title: titleProp,
   className,
+  children,
 }: ChecklistProps): JSX.Element {
   const title = slot(titleProp)
   const cm = getClassMap()
@@ -111,6 +114,7 @@ export function Checklist({
           </Box>
         ))}
       </Box>
+      {children}
     </Box>
   )
 }

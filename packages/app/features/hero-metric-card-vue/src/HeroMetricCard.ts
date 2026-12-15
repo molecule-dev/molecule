@@ -69,6 +69,150 @@ const slotOrProp = (slot: (() => VNodeChild[]) | undefined, prop: VNodeChild): V
   return prop != null ? toChildArray(prop) : []
 }
 
+/** Primary metric column stack for composing a {@link HeroMetricCard}. */
+export const HeroMetricCardBody = defineComponent({
+  name: 'HeroMetricCardBody',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: cm.cn(cm.stack(2), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/** Uppercase muted title label for composing a {@link HeroMetricCard}. */
+export const HeroMetricCardTitle = defineComponent({
+  name: 'HeroMetricCardTitle',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'span',
+        {
+          class: cm.cn(
+            cm.textSize('xs'),
+            cm.fontWeight('bold'),
+            cm.uppercase,
+            cm.trackingWide,
+            cm.textMuted,
+            props.className,
+          ),
+          'data-mol-id': props.dataMolId,
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/** Large display metric value for composing a {@link HeroMetricCard}. */
+export const HeroMetricCardValue = defineComponent({
+  name: 'HeroMetricCardValue',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'span',
+        {
+          class: cm.cn(
+            cm.textSize('5xl'),
+            cm.fontWeight('extrabold'),
+            cm.heroMetricCardValue,
+            props.className,
+          ),
+          'data-mol-id': props.dataMolId,
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/** Muted unit suffix for composing a {@link HeroMetricCard}. */
+export const HeroMetricCardUnit = defineComponent({
+  name: 'HeroMetricCardUnit',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'span',
+        {
+          class: cm.cn(cm.textSize('lg'), cm.fontWeight('medium'), cm.textMuted, props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/** Supporting muted subtitle for composing a {@link HeroMetricCard}. */
+export const HeroMetricCardSubtitle = defineComponent({
+  name: 'HeroMetricCardSubtitle',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'span',
+        {
+          class: cm.cn(cm.textSize('sm'), cm.textMuted, props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/** Right-side visual region (ring, sparkline, or icon) for composing a {@link HeroMetricCard}. */
+export const HeroMetricCardAside = defineComponent({
+  name: 'HeroMetricCardAside',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: cm.cn(cm.flex({ align: 'center', justify: 'center' }), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
 /**
  * Top-of-dashboard hero metric card.
  *
@@ -93,6 +237,7 @@ export const HeroMetricCard = defineComponent({
     accent: { type: String as PropType<HeroMetricAccent>, default: undefined },
     onClick: { type: Function as PropType<(event?: MouseEvent) => void>, default: undefined },
     loading: { type: Boolean, default: false },
+    children: null,
     className: String,
     dataMolId: String,
   },
@@ -125,6 +270,18 @@ export const HeroMetricCard = defineComponent({
       const hasUnit = unitNodes.length > 0
       const hasSubtitle = subtitleNodes.length > 0
       const right = rightNodes()
+      const defaultChildren = slotOrProp(slots.default, props.children)
+      const hasLegacy =
+        props.title !== undefined ||
+        slots.title !== undefined ||
+        props.value !== undefined ||
+        slots.value !== undefined ||
+        hasUnit ||
+        props.trend !== undefined ||
+        hasSubtitle ||
+        right.length > 0 ||
+        loading
+      const showLegacy = hasLegacy || defaultChildren.length === 0
 
       return h(
         Card,
@@ -157,64 +314,79 @@ export const HeroMetricCard = defineComponent({
                   'aria-busy': loading ? 'true' : undefined,
                 },
                 [
-                  h('div', { class: cm.stack(2) }, [
-                    h(
-                      'span',
-                      {
-                        class: cm.cn(
-                          cm.textSize('xs'),
-                          cm.fontWeight('bold'),
-                          cm.uppercase,
-                          cm.trackingWide,
-                          cm.textMuted,
-                        ),
-                      },
-                      slotOrProp(slots.title, props.title),
-                    ),
-                    loading
-                      ? h(
-                          'span',
-                          {
-                            class: cm.cn(cm.textSize('5xl'), cm.fontWeight('bold')),
-                            role: 'status',
-                            'aria-live': 'polite',
-                          },
-                          loadingLabel,
-                        )
-                      : h('div', { class: cm.flex({ align: 'baseline', gap: 'xs' }) }, [
+                  ...(showLegacy
+                    ? [
+                        h('div', { class: cm.stack(2) }, [
                           h(
                             'span',
                             {
                               class: cm.cn(
-                                cm.textSize('5xl'),
-                                cm.fontWeight('extrabold'),
-                                cm.heroMetricCardValue,
+                                cm.textSize('xs'),
+                                cm.fontWeight('bold'),
+                                cm.uppercase,
+                                cm.trackingWide,
+                                cm.textMuted,
                               ),
                             },
-                            slotOrProp(slots.value, props.value),
+                            slotOrProp(slots.title, props.title),
                           ),
-                          hasUnit
+                          loading
                             ? h(
                                 'span',
                                 {
-                                  class: cm.cn(
-                                    cm.textSize('lg'),
-                                    cm.fontWeight('medium'),
-                                    cm.textMuted,
-                                  ),
+                                  class: cm.cn(cm.textSize('5xl'), cm.fontWeight('bold')),
+                                  role: 'status',
+                                  'aria-live': 'polite',
                                 },
-                                unitNodes,
+                                loadingLabel,
+                              )
+                            : h('div', { class: cm.flex({ align: 'baseline', gap: 'xs' }) }, [
+                                h(
+                                  'span',
+                                  {
+                                    class: cm.cn(
+                                      cm.textSize('5xl'),
+                                      cm.fontWeight('extrabold'),
+                                      cm.heroMetricCardValue,
+                                    ),
+                                  },
+                                  slotOrProp(slots.value, props.value),
+                                ),
+                                hasUnit
+                                  ? h(
+                                      'span',
+                                      {
+                                        class: cm.cn(
+                                          cm.textSize('lg'),
+                                          cm.fontWeight('medium'),
+                                          cm.textMuted,
+                                        ),
+                                      },
+                                      unitNodes,
+                                    )
+                                  : null,
+                              ]),
+                          !loading && props.trend
+                            ? h(HeroMetricTrendChip, { trend: props.trend })
+                            : null,
+                          !loading && hasSubtitle
+                            ? h(
+                                'span',
+                                { class: cm.cn(cm.textSize('sm'), cm.textMuted) },
+                                subtitleNodes,
                               )
                             : null,
                         ]),
-                    !loading && props.trend ? h(HeroMetricTrendChip, { trend: props.trend }) : null,
-                    !loading && hasSubtitle
-                      ? h('span', { class: cm.cn(cm.textSize('sm'), cm.textMuted) }, subtitleNodes)
-                      : null,
-                  ]),
-                  right.length > 0
-                    ? h('div', { class: cm.flex({ align: 'center', justify: 'center' }) }, right)
-                    : null,
+                        right.length > 0
+                          ? h(
+                              'div',
+                              { class: cm.flex({ align: 'center', justify: 'center' }) },
+                              right,
+                            )
+                          : null,
+                      ]
+                    : []),
+                  ...defaultChildren,
                 ],
               ),
             ]),

@@ -52,7 +52,7 @@ import type { PricingPageProps, PricingTierEntry, PricingTierPrice } from './typ
     } @else if (tiersState.error() || !hasTiers()) {
       <p [class]="cm.formError">{{ t('billing.pricing.error', undefined, { defaultValue: 'Could not load pricing. Try again later.' }) }}</p>
     } @else {
-      <!-- A \`<section>\`, not \`<header>\`: the app's own top bar is the page's
+      <!-- A <section>, not <header>: the app's own top bar is the page's
            single banner — a second header element here reads as a duplicate. -->
       <section [class]="cm.cn(cm.textCenter, cm.sp('mb', 10))">
         <h1 [class]="headingClasses()" [style]="headlineStyle()" data-mol-id="pricing-page-heading">{{ t(headingKey ?? 'billing.pricing.heading', undefined, { defaultValue: headingDefault ?? 'Choose your plan' }) }}</h1>
@@ -106,6 +106,7 @@ import type { PricingPageProps, PricingTierEntry, PricingTierPrice } from './typ
         <p [class]="cm.cn(cm.formError, cm.sp('mt', 6), cm.textCenter)" role="alert">{{ t('billing.pricing.checkoutError', undefined, { defaultValue: 'Could not start checkout. Please try again.' }) }}</p>
       }
       <p [class]="reassuranceClasses()" data-mol-id="pricing-page-reassurance">{{ t('billing.pricing.reassurance', undefined, { defaultValue: 'Cancel anytime · No credit card required to start' }) }}</p>
+      <ng-content></ng-content>
     }`,
 })
 export class PricingPage implements PricingPageProps {

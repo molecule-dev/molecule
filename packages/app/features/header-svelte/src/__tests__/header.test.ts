@@ -13,6 +13,9 @@ import { createFakeThemeProvider } from '@molecule/app-framework-conformance/ui'
 import { createSimpleI18nProvider } from '@molecule/app-i18n'
 import { createMemoryRouter } from '@molecule/app-routing'
 
+import AppHeaderActions from '../AppHeaderActions.svelte'
+import AppHeaderBrand from '../AppHeaderBrand.svelte'
+import AppHeaderNav from '../AppHeaderNav.svelte'
 import type { AppHeaderProps } from '../types.js'
 import HeaderHost from './HeaderHost.svelte'
 import UserMenuHeaderHost from './UserMenuHeaderHost.svelte'
@@ -213,5 +216,61 @@ describe('AppHeader', () => {
     expect(document.body.querySelector('a[href="/mine"]')).not.toBeNull()
     expect(document.body.querySelector('a[href="/login"]')).toBeNull()
     expect(document.body.querySelector('a[href="/hidden"]')).toBeNull()
+  })
+
+  it('renders custom children without legacy appName prop', async () => {
+    await render({
+      className: 'custom-hdr',
+      children: raw('<span data-custom="">Custom bar</span>'),
+    })
+    expect(document.body.innerHTML).toContain('custom-hdr')
+    expect(document.body.innerHTML).toContain('Custom bar')
+    expect(document.body.querySelector('img')).toBeNull()
+  })
+
+  it('renders children alongside legacy header brand and actions', async () => {
+    await render({
+      appName: 'Acme',
+      children: raw('<span data-search="">Search</span>'),
+    })
+    expect(document.body.innerHTML).toContain('Acme')
+    expect(document.body.innerHTML).toContain('Search')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    const mountSub = <T extends typeof AppHeaderBrand>(
+      component: T,
+      props: ComponentProps<T>,
+    ): string => {
+      const target = document.createElement('div')
+      document.body.appendChild(target)
+      mount(component, { target, props })
+      flushSync()
+      return target.innerHTML
+    }
+    const brand = mountSub(AppHeaderBrand, {
+      className: 'brand-cls',
+      dataMolId: 'hdr-brand',
+      children: 'Brand',
+    })
+    const nav = mountSub(AppHeaderNav, {
+      className: 'nav-cls',
+      dataMolId: 'hdr-nav',
+      children: 'Nav',
+    })
+    const act = mountSub(AppHeaderActions, {
+      className: 'act-cls',
+      dataMolId: 'hdr-act',
+      children: 'Act',
+    })
+    expect(brand).toContain('brand-cls')
+    expect(brand).toContain('data-mol-id="hdr-brand"')
+    expect(brand).toContain('Brand')
+    expect(nav).toContain('nav-cls')
+    expect(nav).toContain('data-mol-id="hdr-nav"')
+    expect(nav).toContain('<nav')
+    expect(act).toContain('act-cls')
+    expect(act).toContain('data-mol-id="hdr-act"')
+    expect(act).toContain('Act')
   })
 })

@@ -54,7 +54,7 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
 import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { AvatarStack } from '../AvatarStack.js'
-import { UserChip } from '../UserChip.js'
+import { UserChip, UserChipBody, UserChipName, UserChipSubtitle } from '../UserChip.js'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -126,6 +126,15 @@ describe('AvatarStack', () => {
     const markup = render(AvatarStack, { people: people.slice(0, 2), className: 'stack-cls' })
     expect(markup).toContain('stack-cls')
   })
+
+  it('renders children inside the stack', () => {
+    const markup = render(
+      AvatarStack,
+      { people: people.slice(0, 2) },
+      { default: () => [h('button', { type: 'button', 'data-add': '' }, '+')] },
+    )
+    expect(markup).toContain('data-add=""')
+  })
 })
 
 describe('UserChip', () => {
@@ -159,5 +168,64 @@ describe('UserChip', () => {
   it('forwards className', () => {
     const markup = render(UserChip, { name: 'A', className: 'chip-cls' })
     expect(markup).toContain('chip-cls')
+  })
+
+  it('renders children alongside preset props', () => {
+    const markup = render(
+      UserChip,
+      { name: 'Alice' },
+      { default: () => [h('span', { 'data-child': '' }, 'Verified')] },
+    )
+    expect(markup).toContain('Alice')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Verified')
+  })
+
+  it('composes freely with children and compound sub-components without requiring name', () => {
+    const markup = render(
+      UserChip,
+      { className: 'custom-chip' },
+      {
+        default: () => [
+          h(UserChipBody, null, {
+            default: () => [
+              h(UserChipName, null, { default: () => ['Grace Hopper'] }),
+              h(UserChipSubtitle, null, { default: () => ['Admiral'] }),
+            ],
+          }),
+        ],
+      },
+    )
+    expect(markup).toContain('custom-chip')
+    expect(markup).toContain('Grace Hopper')
+    expect(markup).toContain('Admiral')
+    expect(markup).not.toContain('data-avatar-name=')
+  })
+
+  it('forwards className and dataMolId on UserChipBody, UserChipName, and UserChipSubtitle', () => {
+    const markup = render(
+      UserChipBody,
+      { className: 'body-cls', dataMolId: 'chip-body' },
+      {
+        default: () => [
+          h(
+            UserChipName,
+            { className: 'name-cls', dataMolId: 'chip-name' },
+            { default: () => ['Ada'] },
+          ),
+          h(
+            UserChipSubtitle,
+            { className: 'sub-cls', dataMolId: 'chip-sub' },
+            { default: () => ['Maintainer'] },
+          ),
+        ],
+      },
+    )
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="chip-body"')
+    expect(markup).toContain('name-cls')
+    expect(markup).toContain('data-mol-id="chip-name"')
+    expect(markup).toContain('sub-cls')
+    expect(markup).toContain('data-mol-id="chip-sub"')
   })
 })

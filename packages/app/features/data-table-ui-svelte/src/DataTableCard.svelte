@@ -17,11 +17,12 @@
     title,
     titleAction,
     columns,
-    rows,
+    rows = [],
     rowKey,
     loading = false,
     onRowClick,
     emptyMessage,
+    children,
     className,
     dataMolId,
   }: DataTableCardProps<T> = $props()
@@ -65,68 +66,71 @@
       {@render node(titleAction)}
     </PresentWhileContent>
   {/if}
-  <div class={cm.dataTableCardScroller}>
-    <table class={cm.cn(cm.w('full'), cm.dataTableCardTable)}>
-      <thead>
-        <tr class={cm.dataTableCardHead}>
-          {#each columns as column, index (column.key)}
-            <th
-              class={cm.cn(
-                index === 0 ? cm.sp('px', 8) : cm.sp('px', 4),
-                cm.sp('py', 4),
-                cm.dataTableCardHeaderCell,
-                column.headerClassName,
-              )}
-            >
-              {@render node(column.header)}
-            </th>
-          {/each}
-        </tr>
-      </thead>
-      <tbody class={cm.dataTableCardBody}>
-        {#if loading}
-          {#each [0, 1, 2, 3, 4] as index (index)}
-            <tr aria-hidden="true">
-              <td colspan={columns.length} class={cm.cn(cm.sp('px', 8), cm.sp('py', 5))}>
-                <div class={cm.cn(cm.h(4), cm.dataTableCardSkeletonBar)}></div>
+  {#if columns !== undefined}
+    <div class={cm.dataTableCardScroller}>
+      <table class={cm.cn(cm.w('full'), cm.dataTableCardTable)}>
+        <thead>
+          <tr class={cm.dataTableCardHead}>
+            {#each columns as column, index (column.key)}
+              <th
+                class={cm.cn(
+                  index === 0 ? cm.sp('px', 8) : cm.sp('px', 4),
+                  cm.sp('py', 4),
+                  cm.dataTableCardHeaderCell,
+                  column.headerClassName,
+                )}
+              >
+                {@render node(column.header)}
+              </th>
+            {/each}
+          </tr>
+        </thead>
+        <tbody class={cm.dataTableCardBody}>
+          {#if loading}
+            {#each [0, 1, 2, 3, 4] as index (index)}
+              <tr aria-hidden="true">
+                <td colspan={columns.length} class={cm.cn(cm.sp('px', 8), cm.sp('py', 5))}>
+                  <div class={cm.cn(cm.h(4), cm.dataTableCardSkeletonBar)}></div>
+                </td>
+              </tr>
+            {/each}
+          {:else if rows.length === 0}
+            <tr>
+              <td
+                colspan={columns.length}
+                class={cm.cn(
+                  cm.sp('px', 8),
+                  cm.sp('py', 12),
+                  cm.textCenter,
+                  cm.dataTableCardEmptyCell,
+                )}
+              >
+                {@render node(emptyMessage)}
               </td>
             </tr>
-          {/each}
-        {:else if rows.length === 0}
-          <tr>
-            <td
-              colspan={columns.length}
-              class={cm.cn(
-                cm.sp('px', 8),
-                cm.sp('py', 12),
-                cm.textCenter,
-                cm.dataTableCardEmptyCell,
-              )}
-            >
-              {@render node(emptyMessage)}
-            </td>
-          </tr>
-        {:else}
-          {#each rows as row (rowKey(row))}
-            <tr
-              onclick={onRowClick ? () => onRowClick?.(row) : undefined}
-              class={cm.cn(onRowClick ? cm.cursorPointer : '', cm.dataTableCardRowHover)}
-            >
-              {#each columns as column, index (column.key)}
-                <td
-                  class={cm.cn(
-                    index === 0 ? cm.sp('px', 8) : cm.sp('px', 4),
-                    cm.sp('py', 5),
-                    column.cellClassName,
-                  )}
-                >
-                  {@render column.cell?.(row)}
-                </td>
-              {/each}
-            </tr>
-          {/each}
-        {/if}
-      </tbody>
-    </table>
-  </div>
+          {:else}
+            {#each rows as row, rowIndex (rowKey ? rowKey(row) : String(rowIndex))}
+              <tr
+                onclick={onRowClick ? () => onRowClick?.(row) : undefined}
+                class={cm.cn(onRowClick ? cm.cursorPointer : '', cm.dataTableCardRowHover)}
+              >
+                {#each columns as column, index (column.key)}
+                  <td
+                    class={cm.cn(
+                      index === 0 ? cm.sp('px', 8) : cm.sp('px', 4),
+                      cm.sp('py', 5),
+                      column.cellClassName,
+                    )}
+                  >
+                    {@render column.cell?.(row)}
+                  </td>
+                {/each}
+              </tr>
+            {/each}
+          {/if}
+        </tbody>
+      </table>
+    </div>
+  {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </section>

@@ -42,7 +42,8 @@ vi.mock('@molecule/app-ui-svelte', async (importOriginal) => {
 
 import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 
-const { AvatarStack, UserChip } = await import('../components.js')
+const { AvatarStack, UserChip, UserChipBody, UserChipName, UserChipSubtitle } =
+  await import('../components.js')
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -111,6 +112,14 @@ describe('AvatarStack', () => {
     const markup = render(AvatarStack, { people: people.slice(0, 2), className: 'stack-cls' })
     expect(markup).toContain('stack-cls')
   })
+
+  it('renders children inside the stack', () => {
+    const markup = render(AvatarStack, {
+      people: people.slice(0, 2),
+      children: raw('<button type="button" data-add="">+</button>'),
+    })
+    expect(markup).toContain('data-add=""')
+  })
 })
 
 describe('UserChip', () => {
@@ -140,5 +149,54 @@ describe('UserChip', () => {
   it('forwards className', () => {
     const markup = render(UserChip, { name: 'A', className: 'chip-cls' })
     expect(markup).toContain('chip-cls')
+  })
+
+  it('renders children alongside preset props', () => {
+    const markup = render(UserChip, {
+      name: 'Alice',
+      children: raw('<span data-child="">Verified</span>'),
+    })
+    expect(markup).toContain('Alice')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Verified')
+  })
+
+  it('composes freely with children and compound sub-components without requiring name', () => {
+    const nameHtml = render(UserChipName, { children: raw('<span>Grace Hopper</span>') })
+    const subHtml = render(UserChipSubtitle, { children: raw('<span>Admiral</span>') })
+    const bodyHtml = render(UserChipBody, { children: raw(`<div>${nameHtml}${subHtml}</div>`) })
+    const markup = render(UserChip, {
+      className: 'custom-chip',
+      children: raw(bodyHtml),
+    })
+    expect(markup).toContain('custom-chip')
+    expect(markup).toContain('Grace Hopper')
+    expect(markup).toContain('Admiral')
+    expect(markup).not.toContain('data-avatar-name=')
+  })
+
+  it('forwards className and dataMolId on UserChipBody, UserChipName, and UserChipSubtitle', () => {
+    const body = render(UserChipBody, {
+      className: 'body-cls',
+      dataMolId: 'chip-body',
+      children: raw('<span>body</span>'),
+    })
+    const name = render(UserChipName, {
+      className: 'name-cls',
+      dataMolId: 'chip-name',
+      children: raw('<span>Ada</span>'),
+    })
+    const sub = render(UserChipSubtitle, {
+      className: 'sub-cls',
+      dataMolId: 'chip-sub',
+      children: raw('<span>Maintainer</span>'),
+    })
+    const markup = `${body}${name}${sub}`
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="chip-body"')
+    expect(markup).toContain('name-cls')
+    expect(markup).toContain('data-mol-id="chip-name"')
+    expect(markup).toContain('sub-cls')
+    expect(markup).toContain('data-mol-id="chip-sub"')
   })
 })

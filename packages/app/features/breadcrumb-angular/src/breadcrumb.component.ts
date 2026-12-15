@@ -92,6 +92,7 @@ import type { BreadcrumbItem } from './types.js'
         }
       </span>
     }
+    <ng-content></ng-content>
     <ng-template #crumbContent let-icon="icon" let-label="label">
       <span [class]="contentClasses()">
         @if (isTemplate(icon)) {

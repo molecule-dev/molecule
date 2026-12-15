@@ -44,6 +44,78 @@ export interface ForumThreadRowProps {
    * no arguments, the way React's transparent button calls it.
    */
   onClick?: () => void
+  /** Custom composable content projected as default `<ng-content>`. */
+  children?: unknown
   /** Extra classes. */
   className?: string
+}
+
+/** Props for {@link ForumThreadRowVotes}. */
+export interface ForumThreadRowVotesProps {
+  /** Vote score or voting controls content projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link ForumThreadRowBody}. */
+export interface ForumThreadRowBodyProps {
+  /** Primary thread body column content projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link ForumThreadRowHeader}. */
+export interface ForumThreadRowHeaderProps {
+  /** Header row content projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link ForumThreadRowTitle}. */
+export interface ForumThreadRowTitleProps {
+  /** Thread title text or elements projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link ForumThreadRowExcerpt}. */
+export interface ForumThreadRowExcerptProps {
+  /** Excerpt content projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link ForumThreadRowMeta}. */
+export interface ForumThreadRowMetaProps {
+  /** Metadata items projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link ForumThreadRowTags}. */
+export interface ForumThreadRowTagsProps {
+  /** Tag chips content projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
 }

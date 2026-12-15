@@ -36,7 +36,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { DetailHeader } = await import('../DetailHeader.jsx')
+const {
+  DetailHeader,
+  DetailHeaderActions,
+  DetailHeaderMain,
+  DetailHeaderMeta,
+  DetailHeaderSubtitle,
+  DetailHeaderTitle,
+} = await import('../DetailHeader.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -97,5 +104,61 @@ describe('DetailHeader', () => {
     const container = mount(() => <DetailHeader title="T" dataMolId="dh-x" className="dh-cls" />)
     expect(container.innerHTML).toContain('data-mol-id="dh-x"')
     expect(container.innerHTML).toContain('dh-cls')
+  })
+
+  it('composes freely with children and compound sub-components without legacy title prop', () => {
+    const container = mount(() => (
+      <DetailHeader className="composed-hdr">
+        <DetailHeaderMain>
+          <DetailHeaderTitle>Project Beta</DetailHeaderTitle>
+          <DetailHeaderSubtitle>Updated now</DetailHeaderSubtitle>
+          <DetailHeaderActions>
+            <button type="button" data-act="">
+              Save
+            </button>
+          </DetailHeaderActions>
+        </DetailHeaderMain>
+        <DetailHeaderMeta>
+          <span data-chip="">Core</span>
+        </DetailHeaderMeta>
+      </DetailHeader>
+    ))
+    expect(container.innerHTML).toContain('composed-hdr')
+    expect(container.innerHTML).toContain('Project Beta')
+    expect(container.innerHTML).toContain('Updated now')
+    expect(container.innerHTML).toContain('data-act=""')
+    expect(container.innerHTML).toContain('data-chip=""')
+    expect(container.innerHTML.match(/<h1/g)?.length).toBe(1)
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', () => {
+    const container = mount(() => (
+      <DetailHeader>
+        <DetailHeaderMain className="main-cls" dataMolId="dh-main">
+          <DetailHeaderTitle className="ttl-cls" dataMolId="dh-ttl">
+            T
+          </DetailHeaderTitle>
+          <DetailHeaderSubtitle className="sub-cls" dataMolId="dh-sub">
+            S
+          </DetailHeaderSubtitle>
+          <DetailHeaderActions className="act-cls" dataMolId="dh-act">
+            A
+          </DetailHeaderActions>
+        </DetailHeaderMain>
+        <DetailHeaderMeta className="meta-cls" dataMolId="dh-meta">
+          M
+        </DetailHeaderMeta>
+      </DetailHeader>
+    ))
+    expect(container.innerHTML).toContain('main-cls')
+    expect(container.innerHTML).toContain('data-mol-id="dh-main"')
+    expect(container.innerHTML).toContain('ttl-cls')
+    expect(container.innerHTML).toContain('data-mol-id="dh-ttl"')
+    expect(container.innerHTML).toContain('sub-cls')
+    expect(container.innerHTML).toContain('data-mol-id="dh-sub"')
+    expect(container.innerHTML).toContain('act-cls')
+    expect(container.innerHTML).toContain('data-mol-id="dh-act"')
+    expect(container.innerHTML).toContain('meta-cls')
+    expect(container.innerHTML).toContain('data-mol-id="dh-meta"')
   })
 })

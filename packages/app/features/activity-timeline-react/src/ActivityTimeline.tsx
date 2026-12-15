@@ -13,7 +13,7 @@ import { ActivityTimelineRow } from './ActivityTimelineRow.js'
 import type { TimelineEventData, TimelineKindTone } from './types.js'
 
 interface ActivityTimelineProps {
-  events: TimelineEventData[]
+  events?: TimelineEventData[]
   /** Visual treatment per event kind. Falls back to a generic dot for unknown kinds. */
   toneByKind?: Record<string, TimelineKindTone>
   /** Default tone applied when `toneByKind` doesn't list the event's kind. */
@@ -24,6 +24,8 @@ interface ActivityTimelineProps {
   header?: ReactNode
   /** Slot rendered below the timeline (load-more link, footer chips, etc.). */
   footer?: ReactNode
+  /** Composable child content rendered inside the timeline rail. */
+  children?: ReactNode
   className?: string
 }
 
@@ -33,16 +35,17 @@ const FALLBACK_TONE: TimelineKindTone = {
 
 /**
  * Stack events vertically with a connector line and per-kind dot
- * markers. Compose with `header`/`footer` slots or pass `rowWrapper` to
- * make each row a router `<Link>`.
+ * markers. Compose with `children`, `header`/`footer` slots, or pass
+ * `rowWrapper` to make each row a router `<Link>`.
  */
 export function ActivityTimeline({
-  events,
+  events = [],
   toneByKind,
   defaultTone,
   rowWrapper,
   header,
   footer,
+  children,
   className,
 }: ActivityTimelineProps): JSX.Element {
   const cm = getClassMap()
@@ -70,10 +73,11 @@ export function ActivityTimeline({
               key={event.id}
               event={event}
               tone={tone}
-              wrapper={rowWrapper ? (children) => rowWrapper(event, children) : undefined}
+              wrapper={rowWrapper ? (rowChildren) => rowWrapper(event, rowChildren) : undefined}
             />
           )
         })}
+        {children}
       </Box>
       {footer ?? null}
     </Box>

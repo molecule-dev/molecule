@@ -101,6 +101,7 @@ async function mountHost(host: Type<unknown>): Promise<Mounted> {
 async function render(
   props: Record<string, unknown> = {},
   templates: { expired?: string; render?: string } = {},
+  projected = '',
 ): Promise<Mounted> {
   const ended = templates.expired
   const custom = templates.render
@@ -118,7 +119,7 @@ async function render(
         [className]="p['className']"
         ${ended === undefined ? '' : '[expired]="endedTpl"'}
         ${custom === undefined ? '' : '[render]="customTpl"'}
-      ></mol-countdown>
+      >${projected}</mol-countdown>
     `,
   })(
     class SpecHost {
@@ -305,5 +306,18 @@ describe('Countdown', () => {
     m.set({ format: 'long' })
     expect(children()).toEqual(['i', 'span', 'i'])
     expect(m.host.textContent).toContain('30 seconds')
+  })
+
+  it('renders children and merges className', async () => {
+    const markup = (
+      await render(
+        { target: 30_000, className: 'custom-countdown' },
+        {},
+        '<span data-extra=""> remaining</span>',
+      )
+    ).markup
+    expect(markup).toContain('custom-countdown')
+    expect(markup).toContain('30s')
+    expect(markup).toContain(' remaining')
   })
 })

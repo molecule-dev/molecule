@@ -420,6 +420,7 @@ export const ClassSchedule: Component<ClassScheduleProps> = (props) => {
           )}
         </For>
       </div>
+      {props.children}
     </div>
   )
 }

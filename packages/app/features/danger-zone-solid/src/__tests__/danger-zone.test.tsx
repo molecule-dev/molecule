@@ -54,7 +54,13 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
   ConfirmDialog: () => <div data-confirm-dialog="" />,
 }))
 
-const { DangerZoneSection } = await import('../DangerZoneSection.jsx')
+const {
+  DangerZoneSection,
+  DangerZoneSectionActions,
+  DangerZoneSectionDescription,
+  DangerZoneSectionHeader,
+  DangerZoneSectionTitle,
+} = await import('../DangerZoneSection.jsx')
 const { ConfirmDialog } = await import('../ConfirmDialog.jsx')
 
 const disposers: Array<() => void> = []
@@ -124,5 +130,72 @@ describe('DangerZoneSection', () => {
     const markup = html({ ...base, dataMolId: 'danger-x', className: 'dz-cls' })
     expect(markup).toContain('data-mol-id="danger-x"')
     expect(markup).toContain('dz-cls')
+  })
+
+  it('composes freely with children and compound sub-components without legacy props', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <DangerZoneSection className="composed-card">
+            <DangerZoneSectionHeader>
+              <DangerZoneSectionTitle>Purge project</DangerZoneSectionTitle>
+              <DangerZoneSectionDescription>
+                Removes all stored records.
+              </DangerZoneSectionDescription>
+            </DangerZoneSectionHeader>
+            <DangerZoneSectionActions>
+              <button type="button" data-custom-action="">
+                Purge
+              </button>
+            </DangerZoneSectionActions>
+          </DangerZoneSection>
+        ),
+        container,
+      ),
+    )
+    const markup = container.innerHTML
+    expect(markup).toContain('composed-card')
+    expect(markup).toContain('<header')
+    expect(markup).toContain('<h3')
+    expect(markup).toContain('Purge project')
+    expect(markup).toContain('Removes all stored records.')
+    expect(markup).toContain('data-custom-action=""')
+    expect(markup).not.toContain('data-button=""')
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <DangerZoneSection>
+            <DangerZoneSectionHeader className="hdr-cls" dataMolId="dz-hdr">
+              <DangerZoneSectionTitle className="ttl-cls" dataMolId="dz-ttl">
+                T
+              </DangerZoneSectionTitle>
+              <DangerZoneSectionDescription className="dsc-cls" dataMolId="dz-dsc">
+                D
+              </DangerZoneSectionDescription>
+            </DangerZoneSectionHeader>
+            <DangerZoneSectionActions className="act-cls" dataMolId="dz-act">
+              A
+            </DangerZoneSectionActions>
+          </DangerZoneSection>
+        ),
+        container,
+      ),
+    )
+    const markup = container.innerHTML
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="dz-hdr"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="dz-ttl"')
+    expect(markup).toContain('dsc-cls')
+    expect(markup).toContain('data-mol-id="dz-dsc"')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="dz-act"')
   })
 })

@@ -43,6 +43,7 @@ import { createApp, defineComponent, h } from 'vue'
 
 const { ActivityTimeline } = await import('../ActivityTimeline.js')
 const { ActivityTimelineDot } = await import('../ActivityTimelineDot.js')
+const { ActivityTimelineRow } = await import('../ActivityTimelineRow.js')
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -76,10 +77,14 @@ function ownClasses(container: HTMLElement): string[] {
 }
 
 /** Mounts one component and returns the host element it rendered into. */
-function render(component: unknown, props: Record<string, unknown>): HTMLElement {
+function render(
+  component: unknown,
+  props: Record<string, unknown>,
+  slots?: Record<string, () => unknown[]>,
+): HTMLElement {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(component as never, props) }))
+  const app = createApp(defineComponent({ render: () => h(component as never, props, slots) }))
   app.mount(host)
   return host
 }
@@ -107,6 +112,16 @@ describe('ActivityTimeline (theme-aware surface)', () => {
     const container = render(ActivityTimeline, { events })
     expect(ownClasses(container)).toEqual([])
   })
+
+  it('renders children inside the timeline rail', () => {
+    const container = render(
+      ActivityTimeline,
+      { className: 'tl-custom' },
+      { default: () => [h('div', { 'data-child-row': '' }, 'Custom milestone')] },
+    )
+    expect(container.querySelector('.tl-custom')).not.toBeNull()
+    expect(container.querySelector('[data-child-row]')?.textContent).toBe('Custom milestone')
+  })
 })
 
 describe('ActivityTimelineRow text tokens', () => {
@@ -118,6 +133,16 @@ describe('ActivityTimelineRow text tokens', () => {
     const classes = allClasses(container)
     expect(classes).toContain('cm-textMuted')
     expect(classes).toContain('cm-uppercase')
+  })
+
+  it('renders children and merges className onto the row', () => {
+    const container = render(
+      ActivityTimelineRow,
+      { className: 'row-custom' },
+      { default: () => [h('span', { 'data-row-child': '' }, 'Extra detail')] },
+    )
+    expect(container.firstElementChild?.getAttribute('class')).toContain('row-custom')
+    expect(container.querySelector('[data-row-child]')?.textContent).toBe('Extra detail')
   })
 })
 
@@ -143,5 +168,15 @@ describe('ActivityTimelineDot default tone', () => {
     expect(cls).toContain('custom-dot')
     expect(cls).toContain('custom-icon')
     expect(cls).not.toContain('cm-bgPrimarySubtle')
+  })
+
+  it('renders children inside the dot', () => {
+    const container = render(
+      ActivityTimelineDot,
+      { className: 'dot-custom' },
+      { default: () => [h('span', { 'data-dot-child': '' }, '★')] },
+    )
+    expect(container.firstElementChild?.getAttribute('class')).toContain('dot-custom')
+    expect(container.querySelector('[data-dot-child]')?.textContent).toBe('★')
   })
 })

@@ -23,7 +23,7 @@ import type { ChatbotTesterInputProps } from './types.js'
 @Component({
   selector: 'div[mol-chatbot-tester-input]',
   standalone: true,
-  inputs: ['value', 'onChange', 'onSend', 'loading', 'placeholder', 'sendLabel'],
+  inputs: ['value', 'onChange', 'onSend', 'loading', 'placeholder', 'sendLabel', 'className'],
   host: {
     '[class]': 'classes()',
   },
@@ -43,8 +43,8 @@ import type { ChatbotTesterInputProps } from './types.js'
       [class]="buttonClasses()"
       (click)="callSend($event)"
     >
-      {{ sendLabelOf() }}
-    </button>`,
+      {{ sendLabelOf() }}</button
+    ><ng-content></ng-content>`,
 })
 export class ChatbotTesterInput {
   /** The composer's current text (controlled). */
@@ -59,6 +59,8 @@ export class ChatbotTesterInput {
   placeholder?: string
   /** Send button label — an explicit value overrides `t('chatbotTester.label.send')` (`'Send'`). */
   sendLabel?: string
+  /** Extra classes on the composer row. */
+  className?: string
 
   /** The i18n handle (locale-reactive), read in an injection context. */
   private readonly i18n = useTranslation()
@@ -81,6 +83,7 @@ export class ChatbotTesterInput {
       this.cm().sp('px', 6),
       this.cm().sp('py', 4),
       this.cm().chatbotTesterInputRow,
+      this.className,
     )
   }
 

@@ -1,4 +1,5 @@
 import type React from 'react'
+import type { ReactNode } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
@@ -8,8 +9,10 @@ import type { HeroMetricTrend } from './types.js'
 
 /** Props for {@link HeroMetricTrendChip}. */
 export interface HeroMetricTrendChipProps {
-  /** Direction + pre-formatted delta string. */
-  trend: HeroMetricTrend
+  /** Direction + pre-formatted delta string. Optional when composing via `children`. */
+  trend?: HeroMetricTrend
+  /** Optional custom or appended chip content. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -27,15 +30,17 @@ export interface HeroMetricTrendChipProps {
  */
 export function HeroMetricTrendChip({
   trend,
+  children,
   className,
 }: HeroMetricTrendChipProps): React.ReactElement {
   const { t } = useTranslation()
   const cm = getClassMap()
-  const arrow = trend.direction === 'up' ? '▲' : '▼'
-  const label =
-    trend.direction === 'up'
+  const arrow = trend ? (trend.direction === 'up' ? '▲' : '▼') : undefined
+  const label = trend
+    ? trend.direction === 'up'
       ? t('hero-metric-card.trend.up', {}, { defaultValue: 'Trending up' })
       : t('hero-metric-card.trend.down', {}, { defaultValue: 'Trending down' })
+    : undefined
   return (
     <Box
       as="span"
@@ -46,10 +51,15 @@ export function HeroMetricTrendChip({
         className,
       )}
     >
-      <Text as="span" aria-label={label} role="img">
-        {arrow}
-      </Text>
-      <Text as="span">{trend.delta}</Text>
+      {trend ? (
+        <>
+          <Text as="span" aria-label={label} role="img">
+            {arrow}
+          </Text>
+          <Text as="span">{trend.delta}</Text>
+        </>
+      ) : null}
+      {children}
     </Box>
   )
 }

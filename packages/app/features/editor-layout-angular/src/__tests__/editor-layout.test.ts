@@ -49,7 +49,13 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { EditorLayout } = await import('../editor-layout.component.js')
+const {
+  EditorLayout,
+  EditorLayoutBody,
+  EditorLayoutCanvas,
+  EditorLayoutSidePanel,
+  EditorLayoutTopBar,
+} = await import('../editor-layout.component.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -62,23 +68,23 @@ interface Mounted {
 }
 
 /**
- * Mounts one standalone component through a JIT host template, written
+ * Mounts one or more standalone components through a JIT host template, written
  * exactly the way an Angular app would write it.
  *
  * @param template - The host template (the component element + projected content).
- * @param component - The component class under test.
+ * @param components - The component class(es) under test.
  * @param props - The props object the template reads as `p['name']`.
  * @returns The mounted host.
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  components: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: Array.isArray(components) ? components : [components],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -123,8 +129,12 @@ const openTag = (host: HTMLElement): string => {
 
 const mounted: Mounted[] = []
 
-const render = async (template: string, props: Record<string, unknown> = {}): Promise<Mounted> => {
-  const m = await mount(template, EditorLayout as Type<unknown>, props)
+const render = async (
+  template: string,
+  props: Record<string, unknown> = {},
+  components: Type<unknown>[] = [EditorLayout as Type<unknown>],
+): Promise<Mounted> => {
+  const m = await mount(template, components, props)
   mounted.push(m)
   return m
 }
@@ -189,6 +199,47 @@ describe('EditorLayout', () => {
     const tag = openTag(m.host)
     expect(tag).toContain('data-mol-id="el-x"')
     expect(tag).toContain('el-cls')
+  })
+
+  it('renders composable children directly inside the layout container', async () => {
+    const m = await render(
+      `<div mol-editor-layout [className]="'composed-root'"><section data-composed>Custom editor</section></div>`,
+    )
+    expect(m.host.innerHTML).toContain('composed-root')
+    expect(m.host.innerHTML).toContain('data-composed')
+    expect(m.host.innerHTML).toContain('Custom editor')
+    expect(m.host.querySelector('main')).toBeNull()
+  })
+
+  it('renders compound sub-components with merged className and data-mol-id', async () => {
+    const m = await render(
+      `<div mol-editor-layout [dataMolId]="'layout'">
+        <div mol-editor-layout-top-bar [className]="'bar-cls'" [dataMolId]="'bar'">Top bar content</div>
+        <div mol-editor-layout-body [className]="'body-cls'" [dataMolId]="'body'">
+          <main mol-editor-layout-canvas [className]="'canvas-cls'" [dataMolId]="'canvas'">Canvas content</main>
+          <aside mol-editor-layout-side-panel [className]="'panel-cls'" [dataMolId]="'panel'">Panel content</aside>
+        </div>
+      </div>`,
+      {},
+      [
+        EditorLayout as Type<unknown>,
+        EditorLayoutTopBar as Type<unknown>,
+        EditorLayoutBody as Type<unknown>,
+        EditorLayoutCanvas as Type<unknown>,
+        EditorLayoutSidePanel as Type<unknown>,
+      ],
+    )
+    expect(m.host.innerHTML).toContain('bar-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="bar"')
+    expect(m.host.querySelector('[mol-editor-layout-top-bar]')?.getAttribute('style')).toContain(
+      'position: sticky',
+    )
+    expect(m.host.innerHTML).toContain('body-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="body"')
+    expect(m.host.innerHTML).toContain('canvas-cls')
+    expect(m.host.querySelector('main')).not.toBeNull()
+    expect(m.host.innerHTML).toContain('panel-cls')
+    expect(m.host.querySelector('aside')).not.toBeNull()
   })
 
   it('keeps a consumer list in order when an item is inserted in the middle of the sidePanel slot', async () => {

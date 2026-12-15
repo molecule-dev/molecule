@@ -94,6 +94,7 @@
     unauthenticatedRedirect = '/login',
     popularTierKey,
     headlineFontFamily = 'var(--font-headline, inherit)',
+    children,
   }: PricingPageProps = $props()
 
   const cm = $derived(getClassMap())
@@ -431,5 +432,10 @@
         defaultValue: 'Cancel anytime · No credit card required to start',
       })}
     </p>
+    {#if typeof children === 'function'}
+      {@render children?.()}
+    {:else if children !== undefined && children !== null}
+      {children}
+    {/if}
   </section>
 {/if}

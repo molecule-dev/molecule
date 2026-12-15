@@ -26,7 +26,7 @@ export interface ContactFormValues {
  */
 export interface ContactFormProps {
   /** Called with the form values on submit. Return a Promise to block double-submit. */
-  onSubmit: (values: ContactFormValues) => void | Promise<void>
+  onSubmit?: (values: ContactFormValues) => void | Promise<void>
   /** Form heading. */
   title?: TemplateRef<unknown> | string | null
   /** Optional supporting copy under the heading. */
@@ -37,6 +37,58 @@ export interface ContactFormProps {
   successContent?: TemplateRef<unknown> | string | null
   /** Extra fields rendered above the message textarea. */
   extraFields?: TemplateRef<unknown> | string | null
+  /** Additional fields or custom content projected inside the form. */
+  children?: unknown
   /** Extra classes. */
   className?: string
+}
+
+/** Props accepted by {@link ContactFormHeader}. */
+export interface ContactFormHeaderProps {
+  /** Header contents (e.g. title and description). */
+  children?: unknown
+  /** Extra classes on the header element. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ContactFormTitle}. */
+export interface ContactFormTitleProps {
+  /** Form heading text or nodes. */
+  children?: unknown
+  /** Extra classes on the heading. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ContactFormDescription}. */
+export interface ContactFormDescriptionProps {
+  /** Supporting copy displayed beneath the heading. */
+  children?: unknown
+  /** Extra classes on the paragraph. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ContactFormError}. */
+export interface ContactFormErrorProps {
+  /** Error message content. */
+  children?: unknown
+  /** Extra classes on the error paragraph. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ContactFormSuccess}. */
+export interface ContactFormSuccessProps {
+  /** Success state content shown after submission. */
+  children?: unknown
+  /** Extra classes on the success container. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
 }

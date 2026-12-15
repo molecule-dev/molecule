@@ -58,9 +58,172 @@ function fmt(s: number): string {
 }
 
 /**
+ * Header stack holding title and subtitle for a composed {@link AudioPlayer}.
+ *
+ * @param props - Component props (see {@link AudioPlayerHeaderProps}).
+ * @returns The header component.
+ */
+export const AudioPlayerHeader = defineComponent({
+  name: 'AudioPlayerHeader',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
+        'header',
+        { class: cm.cn(cm.stack(0), props.className), 'data-mol-id': props.dataMolId },
+        defaultChildren,
+      )
+    }
+  },
+})
+
+/**
+ * Title text for a composed {@link AudioPlayer}.
+ *
+ * @param props - Component props (see {@link AudioPlayerTitleProps}).
+ * @returns The title component.
+ */
+export const AudioPlayerTitle = defineComponent({
+  name: 'AudioPlayerTitle',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
+        'span',
+        {
+          class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildren,
+      )
+    }
+  },
+})
+
+/**
+ * Subtitle / artist text for a composed {@link AudioPlayer}.
+ *
+ * @param props - Component props (see {@link AudioPlayerSubtitleProps}).
+ * @returns The subtitle component.
+ */
+export const AudioPlayerSubtitle = defineComponent({
+  name: 'AudioPlayerSubtitle',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
+        'span',
+        {
+          class: cm.cn(cm.textSize('xs'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildren,
+      )
+    }
+  },
+})
+
+/**
+ * Visualizer / waveform container for a composed {@link AudioPlayer}.
+ *
+ * @param props - Component props (see {@link AudioPlayerVisualizerProps}).
+ * @returns The visualizer container component.
+ */
+export const AudioPlayerVisualizer = defineComponent({
+  name: 'AudioPlayerVisualizer',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
+        'div',
+        {
+          class: cm.cn(cm.w('full'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildren,
+      )
+    }
+  },
+})
+
+/**
+ * Playback controls row for a composed {@link AudioPlayer}.
+ *
+ * @param props - Component props (see {@link AudioPlayerControlsProps}).
+ * @returns The controls row component.
+ */
+export const AudioPlayerControls = defineComponent({
+  name: 'AudioPlayerControls',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
+        'div',
+        {
+          class: cm.cn(cm.flex({ align: 'center', gap: 'sm' }), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildren,
+      )
+    }
+  },
+})
+
+/**
  * HTML5 audio player chrome — play/pause, scrub, time, mute, optional
  * visualizer slot. Use for podcasts, voice notes, music previews, narrated
- * lessons.
+ * lessons. Compose freely with `children` and the `AudioPlayer*`
+ * sub-components, or pass legacy props.
  *
  * @param props - Component props (see {@link AudioPlayerProps}).
  * @returns The audio player component.
@@ -68,7 +231,7 @@ function fmt(s: number): string {
 export const AudioPlayer = defineComponent({
   name: 'AudioPlayer',
   props: {
-    src: { type: String, required: true },
+    src: String,
     title: null,
     subtitle: null,
     visualizer: null,
@@ -86,6 +249,7 @@ export const AudioPlayer = defineComponent({
     onPlay: Function as PropType<AudioPlayerProps['onPlay']>,
     onPause: Function as PropType<AudioPlayerProps['onPause']>,
     onEnded: Function as PropType<AudioPlayerProps['onEnded']>,
+    children: null,
     className: String,
   },
   setup(props, { slots }) {
@@ -218,27 +382,36 @@ export const AudioPlayer = defineComponent({
       const title = slotOrProp(slots.title, props.title)
       const subtitle = slotOrProp(slots.subtitle, props.subtitle)
       const visualizer = slotOrProp(slots.visualizer, props.visualizer)
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      const showControls = props.src !== undefined
       return h('div', { class: cm.cn(cm.stack(2), cm.sp('p', 3), props.className) }, [
-        h(
-          'audio',
-          {
-            ref: audio,
-            src: props.src,
-            autoplay: props.autoPlay,
-            muted: muted.value,
-            preload: 'metadata',
-            style: { display: 'none' },
-          },
-          [
-            h('track', {
-              ref: track,
-              kind: 'captions',
-              src: props.captions,
-              srclang: props.captionsLang,
-              label: props.captionsLabel ?? t('audio.captions', {}, { defaultValue: 'Captions' }),
-            }),
-          ],
-        ),
+        showControls
+          ? h(
+              'audio',
+              {
+                ref: audio,
+                src: props.src,
+                autoplay: props.autoPlay,
+                muted: muted.value,
+                preload: 'metadata',
+                style: { display: 'none' },
+              },
+              [
+                h('track', {
+                  ref: track,
+                  kind: 'captions',
+                  src: props.captions,
+                  srclang: props.captionsLang,
+                  label:
+                    props.captionsLabel ?? t('audio.captions', {}, { defaultValue: 'Captions' }),
+                }),
+              ],
+            )
+          : null,
         title || subtitle
           ? h('header', { class: cm.stack(0) }, [
               title
@@ -248,48 +421,50 @@ export const AudioPlayer = defineComponent({
             ])
           : null,
         visualizer,
-        h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
-          h(
-            Button,
-            {
-              variant: 'ghost',
-              size: 'sm',
-              onClick: toggle,
-              'data-mol-id': 'audio-player-toggle',
-              'aria-label': playing.value
-                ? t('audio.pause', {}, { defaultValue: 'Pause' })
-                : t('audio.play', {}, { defaultValue: 'Play' }),
-            },
-            () => [h('span', { 'aria-hidden': true }, playing.value ? '⏸' : '▶')],
-          ),
-          h('span', { class: cm.textSize('xs'), style: { minWidth: '64px' } }, [
-            `${fmt(current.value)} / ${fmt(duration.value)}`,
-          ]),
-          h('input', {
-            type: 'range',
-            min: 0,
-            max: duration.value || 0,
-            step: 0.1,
-            value: current.value,
-            onInput: onSeek,
-            'aria-label': t('audio.seek', {}, { defaultValue: 'Seek' }),
-            'data-mol-id': 'audio-player-seek',
-            class: cm.flex1,
-          }),
-          h(
-            Button,
-            {
-              variant: 'ghost',
-              size: 'sm',
-              onClick: toggleMute,
-              'data-mol-id': 'audio-player-mute',
-              'aria-label': muted.value
-                ? t('audio.unmute', {}, { defaultValue: 'Unmute' })
-                : t('audio.mute', {}, { defaultValue: 'Mute' }),
-            },
-            () => [h('span', { 'aria-hidden': true }, muted.value ? '🔇' : '🔊')],
-          ),
-        ]),
+        showControls
+          ? h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
+              h(
+                Button,
+                {
+                  variant: 'ghost',
+                  size: 'sm',
+                  onClick: toggle,
+                  'data-mol-id': 'audio-player-toggle',
+                  'aria-label': playing.value
+                    ? t('audio.pause', {}, { defaultValue: 'Pause' })
+                    : t('audio.play', {}, { defaultValue: 'Play' }),
+                },
+                () => [h('span', { 'aria-hidden': true }, playing.value ? '⏸' : '▶')],
+              ),
+              h('span', { class: cm.textSize('xs'), style: { minWidth: '64px' } }, [
+                `${fmt(current.value)} / ${fmt(duration.value)}`,
+              ]),
+              h('input', {
+                type: 'range',
+                min: 0,
+                max: duration.value || 0,
+                step: 0.1,
+                value: current.value,
+                onInput: onSeek,
+                'aria-label': t('audio.seek', {}, { defaultValue: 'Seek' }),
+                'data-mol-id': 'audio-player-seek',
+                class: cm.flex1,
+              }),
+              h(
+                Button,
+                {
+                  variant: 'ghost',
+                  size: 'sm',
+                  onClick: toggleMute,
+                  'data-mol-id': 'audio-player-mute',
+                  'aria-label': muted.value
+                    ? t('audio.unmute', {}, { defaultValue: 'Unmute' })
+                    : t('audio.mute', {}, { defaultValue: 'Mute' }),
+                },
+                () => [h('span', { 'aria-hidden': true }, muted.value ? '🔇' : '🔊')],
+              ),
+            ])
+          : null,
         props.captions
           ? h(
               'p',
@@ -303,6 +478,7 @@ export const AudioPlayer = defineComponent({
               [caption.value],
             )
           : null,
+        ...defaultChildren,
       ])
     }
   },

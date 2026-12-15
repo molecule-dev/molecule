@@ -90,4 +90,16 @@ describe('ColorSwatchPicker', () => {
     expect(markup).toContain('aria-label="Tag color"')
     expect(markup).toContain('csp-cls')
   })
+
+  it('renders children and merges className', () => {
+    const markup = html(
+      createElement(
+        ColorSwatchPicker,
+        { swatches, value: 'red', onChange: () => {}, className: 'custom-swatch-picker' },
+        createElement('span', { 'data-extra': '' }, 'Custom swatch note'),
+      ),
+    )
+    expect(markup).toContain('custom-swatch-picker')
+    expect(markup).toContain('Custom swatch note')
+  })
 })

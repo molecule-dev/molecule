@@ -69,9 +69,20 @@ vi.mock('../hooks.js', () => ({
     loading: false,
     error: null,
   }),
+  useBillingStatus: () => ({
+    data: { planKey: 'pro', category: 'pro', name: 'Pro', limits: {}, isFree: false },
+    loading: false,
+    error: null,
+  }),
+  useCancelSubscription: () => ({
+    cancel: async () => ({ canceled: true }),
+    loading: false,
+    error: null,
+  }),
 }))
 
-const { PricingPage } = await import('../PricingPage.js')
+const { BillingStatusBadge } = await import('../BillingStatusBadge.js')
+const { LimitsItem, LimitsList, PricingPage } = await import('../PricingPage.js')
 
 let root: Root | null = null
 let host: HTMLElement | null = null
@@ -159,5 +170,65 @@ describe('PricingPage default limits text', () => {
         value: originalLocation,
       })
     }
+  })
+
+  it('renders children inside PricingPage', async () => {
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    await act(async () => {
+      root?.render(
+        createElement(PricingPage, {
+          children: createElement('div', { 'data-faq': '' }, 'Custom FAQ'),
+        }),
+      )
+    })
+    expect(host.innerHTML).toContain('data-faq=""')
+    expect(host.textContent).toContain('Custom FAQ')
+  })
+
+  it('renders children inside BillingStatusBadge', async () => {
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    await act(async () => {
+      root?.render(
+        createElement(BillingStatusBadge, {
+          children: createElement('span', { 'data-extra': '' }, 'Manage'),
+        }),
+      )
+    })
+    expect(host.innerHTML).toContain('data-extra=""')
+    expect(host.textContent).toContain('Manage')
+  })
+
+  it('forwards className on LimitsList', async () => {
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    await act(async () => {
+      root?.render(
+        createElement(LimitsList, {
+          className: 'limits-list-cls',
+          children: createElement(LimitsItem, { children: '3 projects' }),
+        }),
+      )
+    })
+    expect(host.querySelector('ul')?.className).toContain('limits-list-cls')
+  })
+
+  it('forwards className on LimitsItem', async () => {
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    await act(async () => {
+      root?.render(
+        createElement(LimitsItem, {
+          className: 'limits-item-cls',
+          children: '3 projects',
+        }),
+      )
+    })
+    expect(host.querySelector('li')?.className).toContain('limits-item-cls')
   })
 })

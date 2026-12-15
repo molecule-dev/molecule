@@ -59,7 +59,16 @@ import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 
-import { AchievementCard } from '../AchievementCard.js'
+import {
+  AchievementCard,
+  AchievementCardBody,
+  AchievementCardDescription,
+  AchievementCardHeader,
+  AchievementCardIcon,
+  AchievementCardStatus,
+  AchievementCardTier,
+  AchievementCardTitle,
+} from '../AchievementCard.js'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -179,5 +188,54 @@ describe('AchievementCard', () => {
     const lockedMarkup = render({ name: 'X' }, iconSlot)
     expect(lockedMarkup).toContain('Bloqueado')
     expect(lockedMarkup).not.toContain('Locked')
+  })
+
+  it('renders children without requiring legacy slot props', () => {
+    const markup = render(
+      { earned: true, className: 'custom-card' },
+      { default: () => [h('span', { 'data-custom': '' }, 'Custom achievement')] },
+    )
+    expect(markup).toContain('custom-card')
+    expect(markup).toContain('Custom achievement')
+    expect(markup).not.toContain('Locked')
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', () => {
+    const markup = render(
+      { earned: true },
+      {
+        default: () => [
+          h(AchievementCardIcon, { className: 'icon-cls', dataMolId: 'ach-icon' }, () => ['🏆']),
+          h(AchievementCardBody, { className: 'body-cls', dataMolId: 'ach-body' }, () => [
+            h(AchievementCardHeader, { className: 'header-cls', dataMolId: 'ach-header' }, () => [
+              h(AchievementCardTitle, { className: 'title-cls', dataMolId: 'ach-title' }, () => [
+                'First Login',
+              ]),
+              h(AchievementCardTier, { className: 'tier-cls', dataMolId: 'ach-tier' }, () => [
+                'Legendary',
+              ]),
+            ]),
+            h(AchievementCardDescription, { className: 'desc-cls', dataMolId: 'ach-desc' }, () => [
+              'Signed in once.',
+            ]),
+            h(AchievementCardStatus, { className: 'status-cls', dataMolId: 'ach-status' }, () => [
+              'Unlocked',
+            ]),
+          ]),
+        ],
+      },
+    )
+    expect(markup).toContain('icon-cls')
+    expect(markup).toContain('data-mol-id="ach-icon"')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('header-cls')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('First Login')
+    expect(markup).toContain('tier-cls')
+    expect(markup).toContain('Legendary')
+    expect(markup).toContain('desc-cls')
+    expect(markup).toContain('Signed in once.')
+    expect(markup).toContain('status-cls')
+    expect(markup).toContain('Unlocked')
   })
 })

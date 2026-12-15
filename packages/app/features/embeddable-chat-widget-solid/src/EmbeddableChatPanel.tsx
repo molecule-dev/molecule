@@ -6,7 +6,7 @@
  * @module
  */
 
-import { type Component, createEffect, createSignal, Show } from 'solid-js'
+import { type Component, createEffect, createSignal, type JSX, Show } from 'solid-js'
 
 import { sendChatRequest } from './sendChatRequest.js'
 import type {
@@ -225,6 +225,10 @@ export interface EmbeddableChatPanelProps {
   position: EmbeddableChatWidgetPosition
   /** Resolved widget config. */
   config: EmbeddableChatWidgetConfig
+  /** Optional custom content rendered inside the panel above the composer. */
+  children?: JSX.Element
+  /** Extra classes applied to the panel container. */
+  className?: string
 }
 
 /** Props for the panel's internal message bubble. */
@@ -378,6 +382,7 @@ export const EmbeddableChatPanel: Component<EmbeddableChatPanelProps> = (props) 
         role="dialog"
         aria-label={headerLabel()}
         data-mol-id="embeddable-chat-panel"
+        class={props.className}
         style={panelStyle(props.position)}
       >
         <header style={headerStyle(props.config)}>
@@ -413,6 +418,8 @@ export const EmbeddableChatPanel: Component<EmbeddableChatPanelProps> = (props) 
             </p>
           ) : null}
         </div>
+
+        {props.children}
 
         <form
           onSubmit={(event) => {

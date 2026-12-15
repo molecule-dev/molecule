@@ -33,7 +33,7 @@ export interface ToolbarAction {
 /** Props accepted by the {@link EditorToolbar} component. */
 export interface EditorToolbarProps {
   /** Document title. */
-  title: Snippet
+  title?: Snippet
   /** Optional version / status badge next to the title. */
   badge?: Snippet
   /** Primary actions (e.g. Save, Publish) rendered on the right. */
@@ -44,6 +44,38 @@ export interface EditorToolbarProps {
   leading?: Snippet
   /** Sticky top — defaults to true. */
   sticky?: boolean
+  /** Composable children (e.g. `<EditorToolbarGroup>`, `<EditorToolbarTitle>`, `<EditorToolbarActions>`). */
+  children?: Snippet | string
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link EditorToolbarGroup} component. */
+export interface EditorToolbarGroupProps {
+  /** Group content (e.g. back button, `<EditorToolbarTitle>`, status badge). */
+  children?: Snippet | string
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link EditorToolbarTitle} component. */
+export interface EditorToolbarTitleProps {
+  /** Heading content. */
+  children?: Snippet | string
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link EditorToolbarActions} component. */
+export interface EditorToolbarActionsProps {
+  /** Action buttons or controls. */
+  children?: Snippet | string
   /** Extra classes. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */

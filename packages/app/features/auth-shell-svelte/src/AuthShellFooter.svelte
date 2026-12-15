@@ -4,15 +4,15 @@
   a top border inside the card.
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte'
-
   import { getClassMap } from '@molecule/app-ui'
 
-  let { children }: { children?: Snippet } = $props()
+  import type { AuthShellFooterProps } from './types.js'
+
+  let { children, className }: AuthShellFooterProps = $props()
 
   const cm = $derived(getClassMap())
 </script>
 
-<footer class={cm.cn(cm.textCenter, cm.textSize('sm'), cm.authShellFooter)}>
+<footer class={cm.cn(cm.textCenter, cm.textSize('sm'), cm.authShellFooter, className)}>
   {@render children?.()}
 </footer>

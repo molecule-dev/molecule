@@ -84,9 +84,20 @@ vi.mock('../hooks.js', () => ({
     loading: { value: false },
     error: { value: null },
   }),
+  useBillingStatus: () => ({
+    data: { value: { planKey: 'pro', category: 'pro', name: 'Pro', limits: {}, isFree: false } },
+    loading: { value: false },
+    error: { value: null },
+  }),
+  useCancelSubscription: () => ({
+    cancel: async () => ({ canceled: true }),
+    loading: { value: false },
+    error: { value: null },
+  }),
 }))
 
-const { PricingPage } = await import('../PricingPage.js')
+const { BillingStatusBadge } = await import('../BillingStatusBadge.js')
+const { LimitsItem, LimitsList, PricingPage } = await import('../PricingPage.js')
 
 /** The apps mounted during one test, unmounted in `afterEach`. */
 const mounted: Array<() => void> = []
@@ -174,5 +185,83 @@ describe('PricingPage default limits text', () => {
         value: originalLocation,
       })
     }
+  })
+
+  it('renders children inside PricingPage', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(PricingPage, {}, { default: () => [h('div', { 'data-faq': '' }, 'Custom FAQ')] }),
+      }),
+    )
+    app.mount(host)
+    mounted.push(() => {
+      app.unmount()
+      host.remove()
+    })
+    await nextTick()
+    expect(host.innerHTML).toContain('data-faq=""')
+    expect(host.textContent).toContain('Custom FAQ')
+  })
+
+  it('renders children inside BillingStatusBadge', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(BillingStatusBadge, {}, { default: () => [h('span', { 'data-extra': '' }, 'Manage')] }),
+      }),
+    )
+    app.mount(host)
+    mounted.push(() => {
+      app.unmount()
+      host.remove()
+    })
+    await nextTick()
+    expect(host.innerHTML).toContain('data-extra=""')
+    expect(host.textContent).toContain('Manage')
+  })
+
+  it('forwards className on LimitsList', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(
+            LimitsList,
+            { className: 'limits-list-cls' },
+            { default: () => [h(LimitsItem, {}, { default: () => ['3 projects'] })] },
+          ),
+      }),
+    )
+    app.mount(host)
+    mounted.push(() => {
+      app.unmount()
+      host.remove()
+    })
+    await nextTick()
+    expect(host.querySelector('ul')?.className).toContain('limits-list-cls')
+  })
+
+  it('forwards className on LimitsItem', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(LimitsItem, { className: 'limits-item-cls' }, { default: () => ['3 projects'] }),
+      }),
+    )
+    app.mount(host)
+    mounted.push(() => {
+      app.unmount()
+      host.remove()
+    })
+    await nextTick()
+    expect(host.querySelector('li')?.className).toContain('limits-item-cls')
   })
 })

@@ -7,11 +7,14 @@
 <script lang="ts">
   import { setContext } from 'svelte'
 
+  import { getClassMap } from '@molecule/app-ui'
+
   import { AUTH_FORM_STATE_KEY } from './keys.js'
   import type { AuthFormStateProviderProps } from './types.js'
   import { useAuthFormState } from './useAuthFormState.js'
 
-  let { children, storage, storageKey, initialFields }: AuthFormStateProviderProps = $props()
+  let { children, className, storage, storageKey, initialFields }: AuthFormStateProviderProps =
+    $props()
 
   setContext(
     AUTH_FORM_STATE_KEY,
@@ -19,4 +22,8 @@
   )
 </script>
 
-{@render children?.()}
+{#if className}
+  <div class={getClassMap().cn(className)}>{@render children?.()}</div>
+{:else}
+  {@render children?.()}
+{/if}

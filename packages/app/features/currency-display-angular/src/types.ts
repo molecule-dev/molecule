@@ -25,4 +25,6 @@ export interface CurrencyDisplayProps {
   savingsLabel?: (saved: number, pct: number) => string
   /** Extra classes. */
   className?: string
+  /** Content projected after the price inside the same line (e.g. a tax or shipping note). */
+  children?: unknown
 }

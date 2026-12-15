@@ -49,7 +49,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { AddressDisplay } = await import('../address-display.component.js')
+const {
+  AddressDisplay,
+  AddressDisplayActions,
+  AddressDisplayBody,
+  AddressDisplayLeading,
+  AddressDisplayLines,
+  AddressDisplayName,
+} = await import('../address-display.component.js')
 
 const address = {
   line1: '123 Main St',
@@ -184,5 +191,52 @@ describe('AddressDisplay', () => {
   it('forwards className', async () => {
     const m = await render({ address, className: 'ad-cls' })
     expect(m.host.innerHTML).toContain('ad-cls')
+  })
+
+  it('renders children without requiring address prop', async () => {
+    const m = await render({ className: 'ad-custom' }, `<span data-custom="">PO Box 42</span>`)
+    expect(m.host.innerHTML).toContain('ad-custom')
+    expect(m.host.innerHTML).toContain('PO Box 42')
+    expect(m.host.innerHTML).not.toContain('<address')
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', async () => {
+    const Host = Component({
+      selector: 'mol-spec-compound-host',
+      standalone: true,
+      imports: [
+        AddressDisplay,
+        AddressDisplayLeading,
+        AddressDisplayBody,
+        AddressDisplayName,
+        AddressDisplayLines,
+        AddressDisplayActions,
+      ],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div mol-address-display><div mol-address-display-leading [className]="'lead-cls'" [dataMolId]="'addr-lead'">📍</div><div mol-address-display-body [className]="'body-cls'" [dataMolId]="'addr-body'"><span mol-address-display-name [className]="'name-cls'" [dataMolId]="'addr-name'">Acme HQ</span><address mol-address-display-lines [className]="'lines-cls'" [dataMolId]="'addr-lines'">123 Main St</address></div><div mol-address-display-actions [className]="'act-cls'" [dataMolId]="'addr-act'">Edit</div></div>`,
+    })(class SpecCompoundHost {})
+    const appRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    try {
+      const markup = host.innerHTML
+      expect(markup).toContain('lead-cls')
+      expect(markup).toContain('data-mol-id="addr-lead"')
+      expect(markup).toContain('body-cls')
+      expect(markup).toContain('name-cls')
+      expect(markup).toContain('Acme HQ')
+      expect(markup).toContain('lines-cls')
+      expect(markup).toContain('123 Main St')
+      expect(markup).toContain('act-cls')
+      expect(markup).toContain('Edit')
+    } finally {
+      appRef.destroy()
+      host.remove()
+    }
   })
 })

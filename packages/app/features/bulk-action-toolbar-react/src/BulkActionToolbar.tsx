@@ -27,6 +27,8 @@ export interface BulkActionToolbarProps {
   position?: 'sticky-bottom' | 'sticky-top' | 'inline'
   /** Extra classes. */
   className?: string
+  /** Optional custom children rendered inside the toolbar actions row. */
+  children?: ReactNode
 }
 
 /**
@@ -41,6 +43,7 @@ export function BulkActionToolbar({
   onClearSelection,
   position = 'sticky-bottom',
   className,
+  children,
 }: BulkActionToolbarProps): ReactElement | null {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -82,6 +85,7 @@ export function BulkActionToolbar({
             {a.label && <Box as="span">{a.label}</Box>}
           </Button>
         ))}
+        {children}
         {onClearSelection && (
           <Button variant="ghost" size="sm" onClick={onClearSelection}>
             {t('bulkActions.clear', {}, { defaultValue: 'Clear' })}

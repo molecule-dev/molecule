@@ -67,6 +67,10 @@ export interface EmbeddableChatWidgetProps {
   config: EmbeddableChatWidgetConfig
   /** Optional initial expanded state (default: collapsed) — the `defaultOpen` input. */
   defaultOpen?: boolean
+  /** Optional custom projected content rendered inside the expanded chat panel. */
+  children?: unknown
+  /** Extra classes forwarded to the active widget root (launcher or panel). */
+  className?: string
 }
 
 /**
@@ -83,6 +87,8 @@ export interface EmbeddableChatLauncherProps {
   position: EmbeddableChatWidgetPosition
   /** Optional theme. */
   theme?: EmbeddableChatWidgetTheme
+  /** Optional custom projected launcher content (replaces the default chat icon). */
+  children?: unknown
   /** Extra classes. */
   className?: string
 }
@@ -101,6 +107,10 @@ export interface EmbeddableChatPanelProps {
   position: EmbeddableChatWidgetPosition
   /** Resolved widget config. */
   config: EmbeddableChatWidgetConfig
+  /** Optional custom projected content rendered inside the panel above the composer. */
+  children?: unknown
+  /** Extra classes applied to the panel container. */
+  className?: string
 }
 
 /** Props for the panel's internal message bubble (React's `PanelMessage`). */

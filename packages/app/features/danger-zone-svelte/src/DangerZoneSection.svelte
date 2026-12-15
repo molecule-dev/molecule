@@ -32,6 +32,10 @@
   }: DangerZoneSectionProps = $props()
 
   const cm = $derived(getClassMap())
+  const hasHeader = $derived(title !== undefined || description !== undefined)
+  const hasAction = $derived(
+    actionLabel !== undefined || onAction !== undefined || loading === true,
+  )
 </script>
 
 {#snippet node(value: ReactNodeProp | undefined)}
@@ -40,15 +44,19 @@
 
 <Card {className} data-mol-id={dataMolId}>
   <div class={cm.stack(3)}>
-    <header class={cm.stack(1)}>
-      <h3 class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>{@render node(title)}</h3>
-      <p class={cm.textSize('sm')}>{@render node(description)}</p>
-    </header>
-    {@render children?.()}
-    <div class={cm.flex({ justify: 'end' })}>
-      <Button variant="solid" color="error" disabled={disabled || loading} onClick={onAction}>
-        {#if loading}…{:else}{@render node(actionLabel)}{/if}
-      </Button>
-    </div>
+    {#if hasHeader}
+      <header class={cm.stack(1)}>
+        <h3 class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>{@render node(title)}</h3>
+        <p class={cm.textSize('sm')}>{@render node(description)}</p>
+      </header>
+    {/if}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
+    {#if hasAction}
+      <div class={cm.flex({ justify: 'end' })}>
+        <Button variant="solid" color="error" disabled={disabled || loading} onClick={onAction}>
+          {#if loading}…{:else}{@render node(actionLabel)}{/if}
+        </Button>
+      </div>
+    {/if}
   </div>
 </Card>

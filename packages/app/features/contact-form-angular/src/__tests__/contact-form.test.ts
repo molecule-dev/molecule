@@ -174,7 +174,14 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
   }
 })
 
-const { ContactForm } = await import('../contact-form.component.js')
+const {
+  ContactForm,
+  ContactFormDescription,
+  ContactFormError,
+  ContactFormHeader,
+  ContactFormSuccess,
+  ContactFormTitle,
+} = await import('../index.js')
 
 /** A mounted spec host: its DOM and a teardown. */
 interface Mounted {
@@ -199,13 +206,13 @@ interface Mounted {
  */
 async function mount(
   templateUrl: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: Array.isArray(component) ? component : [component],
     changeDetection: ChangeDetectionStrategy.Eager,
     template: templateUrl,
   })(
@@ -340,5 +347,41 @@ describe('ContactForm', () => {
     await Promise.resolve()
     m.tick()
     expect(children()).toEqual(['i', 'div', 'i'])
+  })
+
+  it('renders children inside the form', async () => {
+    const m = await mount(
+      `<mol-contact-form [onSubmit]="p['onSubmit']" [className]="'cf-with-children'"><input data-child-field="" /></mol-contact-form>`,
+      ContactForm as Type<unknown>,
+      { onSubmit: () => {} },
+    )
+    mounted.push(m)
+    expect(m.markup).toContain('cf-with-children')
+    expect(m.markup).toContain('data-child-field=""')
+  })
+
+  it('renders compound sub-components ContactFormHeader, ContactFormTitle, ContactFormDescription, ContactFormError, and ContactFormSuccess', async () => {
+    const m = await mount(
+      `<div><header mol-contact-form-header [className]="'hdr-cls'" [dataMolId]="'hdr-id'"><h3 mol-contact-form-title [className]="'ttl-cls'" [dataMolId]="'ttl-id'">Contact</h3><p mol-contact-form-description [className]="'desc-cls'" [dataMolId]="'desc-id'">Fast reply</p></header><p mol-contact-form-error [className]="'err-cls'" [dataMolId]="'err-id'">Failed</p><div mol-contact-form-success [className]="'ok-cls'" [dataMolId]="'ok-id'">Sent</div></div>`,
+      [
+        ContactFormHeader as Type<unknown>,
+        ContactFormTitle as Type<unknown>,
+        ContactFormDescription as Type<unknown>,
+        ContactFormError as Type<unknown>,
+        ContactFormSuccess as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    expect(m.markup).toContain('hdr-cls')
+    expect(m.markup).toContain('data-mol-id="hdr-id"')
+    expect(m.markup).toContain('ttl-cls')
+    expect(m.markup).toContain('Contact')
+    expect(m.markup).toContain('desc-cls')
+    expect(m.markup).toContain('Fast reply')
+    expect(m.markup).toContain('role="alert"')
+    expect(m.markup).toContain('err-cls')
+    expect(m.markup).toContain('Failed')
+    expect(m.markup).toContain('ok-cls')
+    expect(m.markup).toContain('Sent')
   })
 })

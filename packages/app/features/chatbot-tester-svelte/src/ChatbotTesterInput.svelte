@@ -11,8 +11,16 @@
 
   import type { ChatbotTesterInputProps } from './types.js'
 
-  let { value, onChange, onSend, loading, placeholder, sendLabel }: ChatbotTesterInputProps =
-    $props()
+  let {
+    value,
+    onChange,
+    onSend,
+    loading,
+    placeholder,
+    sendLabel,
+    children,
+    className,
+  }: ChatbotTesterInputProps = $props()
 
   const { t } = useTranslation()
   const cm = $derived(getClassMap())
@@ -69,6 +77,7 @@
     cm.sp('px', 6),
     cm.sp('py', 4),
     cm.chatbotTesterInputRow,
+    className,
   )}
 >
   <textarea
@@ -98,4 +107,5 @@
   >
     {sendText}
   </button>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

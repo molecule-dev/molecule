@@ -9,9 +9,17 @@
  */
 
 import { NgStyle } from '@angular/common'
-import { Component } from '@angular/core'
+import { Component, ElementRef, ViewChild } from '@angular/core'
 
-import { Link, useTranslation } from '@molecule/app-angular'
+import {
+  Link,
+  MolPlacement,
+  placeContent,
+  setElementPresent,
+  type SlotReader,
+  usePlacement,
+  useTranslation,
+} from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
@@ -68,10 +76,14 @@ export class AuthShellContainer {
 @Component({
   selector: 'div[mol-auth-shell-decoration]',
   standalone: true,
+  inputs: ['className'],
   host: { '[class]': 'classes()' },
   template: `<ng-content></ng-content>`,
 })
 export class AuthShellDecoration {
+  /** Extra classes appended after the defaults. */
+  className?: string
+
   /**
    * The current class map.
    * @returns The UIClassMap.
@@ -85,7 +97,7 @@ export class AuthShellDecoration {
    * @returns The class string.
    */
   classes(): string {
-    return this.cm().cn(this.cm().authShellDecoration)
+    return this.cm().cn(this.cm().authShellDecoration, this.className)
   }
 }
 
@@ -151,19 +163,22 @@ export class AuthShellCard {
   selector: 'header[mol-auth-shell-heading]',
   standalone: true,
   imports: [NgStyle],
-  inputs: ['heading', 'subheading', 'eyebrow', 'headingClassName', 'headingStyle'],
+  inputs: ['heading', 'subheading', 'eyebrow', 'headingClassName', 'headingStyle', 'className'],
   host: { '[class]': 'headerClasses()' },
   template: `@if (eyebrow) {
       <span [class]="eyebrowClasses()">{{ eyebrow }}</span>
     }
-    <h1 [class]="titleClasses()" [ngStyle]="headingStyle ?? null">{{ heading }}</h1>
+    @if (heading !== undefined) {
+      <h1 [class]="titleClasses()" [ngStyle]="headingStyle ?? null">{{ heading }}</h1>
+    }
     @if (subheading) {
       <p [class]="subheadingClasses()">{{ subheading }}</p>
-    }`,
+    }
+    <ng-content></ng-content>`,
 })
 export class AuthShellHeading {
   /** The heading text. */
-  heading = ''
+  heading?: string
   /** Optional subheading paragraph. */
   subheading?: string
   /** Optional small uppercase tag rendered above the heading. */
@@ -172,6 +187,8 @@ export class AuthShellHeading {
   headingClassName?: string
   /** Optional override for the h1 style. */
   headingStyle?: AuthShellStyle
+  /** Extra classes appended to the header wrapper. */
+  className?: string
 
   /**
    * The current class map.
@@ -186,7 +203,8 @@ export class AuthShellHeading {
    * @returns The class string.
    */
   headerClasses(): string {
-    return this.cm().flex({ direction: 'col', align: 'center', gap: 'xs' })
+    const cm = this.cm()
+    return cm.cn(cm.flex({ direction: 'col', align: 'center', gap: 'xs' }), this.className)
   }
 
   /**
@@ -228,10 +246,14 @@ export class AuthShellHeading {
 @Component({
   selector: 'footer[mol-auth-shell-footer]',
   standalone: true,
+  inputs: ['className'],
   host: { '[class]': 'classes()' },
   template: `<ng-content></ng-content>`,
 })
 export class AuthShellFooter {
+  /** Extra classes appended after the defaults. */
+  className?: string
+
   /**
    * The current class map.
    * @returns The UIClassMap.
@@ -246,7 +268,7 @@ export class AuthShellFooter {
    */
   classes(): string {
     const cm = this.cm()
-    return cm.cn(cm.textCenter, cm.textSize('sm'), cm.authShellFooter)
+    return cm.cn(cm.textCenter, cm.textSize('sm'), cm.authShellFooter, this.className)
   }
 }
 
@@ -259,26 +281,34 @@ export class AuthShellFooter {
 @Component({
   selector: 'p[mol-auth-shell-back-link]',
   standalone: true,
+  hostDirectives: [MolPlacement],
   imports: [Link],
-  inputs: ['to', 'label'],
+  inputs: ['to', 'label', 'className'],
   host: { '[class]': 'classes()' },
-  template: `<a [molLink]="toValue()" [class]="anchorClasses()"
-    ><span [class]="glyphClasses()" style="font-size: 14px" aria-hidden="true">arrow_back</span
-    >{{
-      label?.trim()
-        ? label
-        : translation.t('auth.backHome', undefined, { defaultValue: 'Back to home' })
-    }}</a
-  >`,
+  // prettier-ignore
+  template: `<span #childrenCapture style="display: none"><ng-content></ng-content></span><a #anchor [molLink]="toValue()" [class]="anchorClasses()"><span [class]="glyphClasses()" style="font-size: 14px" aria-hidden="true">arrow_back</span><span #defaultLabel>{{ label?.trim() ? label : translation.t('auth.backHome', undefined, { defaultValue: 'Back to home' }) }}</span></a>`,
 })
 export class AuthShellBackLink {
   /** Destination (defaults to `/` at read time). */
   to?: string
   /** Translated label override; falls back to `auth.backHome` → "Back to home" when absent, empty or blank. */
   label?: string
+  /** Extra classes appended to the outer paragraph wrapper. */
+  className?: string
+
+  /** Hidden capture element for projected default-slot link content. */
+  @ViewChild('childrenCapture') private childrenCapture?: ElementRef<HTMLSpanElement>
+  /** Anchor element receiving the link text or projected children. */
+  @ViewChild('anchor', { read: ElementRef }) private anchorRef?: ElementRef<HTMLAnchorElement>
+  /** Wrapper holding the fallback text node (unwrapped bare into the anchor when no children are projected). */
+  @ViewChild('defaultLabel') private defaultLabelRef?: ElementRef<HTMLSpanElement>
 
   /** The i18n translation function, reactive to locale switches. */
   readonly translation = useTranslation()
+
+  constructor() {
+    usePlacement((hasContent) => this.reconcile(hasContent))
+  }
 
   /**
    * The current class map.
@@ -302,7 +332,13 @@ export class AuthShellBackLink {
    */
   classes(): string {
     const cm = this.cm()
-    return cm.cn(cm.textCenter, cm.textSize('xs'), cm.sp('mt', 6), cm.authShellBackLink)
+    return cm.cn(
+      cm.textCenter,
+      cm.textSize('xs'),
+      cm.sp('mt', 6),
+      cm.authShellBackLink,
+      this.className,
+    )
   }
 
   /**
@@ -321,5 +357,30 @@ export class AuthShellBackLink {
   glyphClasses(): string {
     const cm = this.cm()
     return cm.cn(cm.iconGlyphFont)
+  }
+
+  /**
+   * Moves projected children into the anchor when supplied, or unwraps the default
+   * translated label directly into the anchor as a bare text node to match React.
+   *
+   * @param hasContent - Reads whether a slot has content.
+   */
+  private reconcile(hasContent: SlotReader): void {
+    const capture = this.childrenCapture?.nativeElement
+    const anchor = this.anchorRef?.nativeElement
+    const def = this.defaultLabelRef?.nativeElement
+    const hasChildren = capture ? hasContent(capture) : false
+
+    if (capture && anchor) {
+      if (hasChildren) placeContent(capture, anchor)
+      else placeContent(capture, null)
+      setElementPresent(capture, false)
+    }
+
+    if (def && anchor) {
+      if (hasChildren) placeContent(def, null)
+      else placeContent(def, anchor)
+      setElementPresent(def, false)
+    }
   }
 }

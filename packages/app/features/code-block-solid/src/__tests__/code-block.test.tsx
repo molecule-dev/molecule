@@ -175,4 +175,22 @@ describe('CodeBlock', () => {
     expect(copyTextWithFallbackMock).toHaveBeenCalledWith(code)
     expect(copyButton(container)?.textContent).toBe('Copy')
   })
+
+  it('renders custom children and merges className', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <CodeBlock code={code} className="custom-cb">
+            <div data-child="caption">Caption</div>
+          </CodeBlock>
+        ),
+        container,
+      ),
+    )
+    expect(container.innerHTML).toContain('data-child="caption"')
+    expect(container.innerHTML).toContain('Caption')
+    expect(container.innerHTML).toContain('custom-cb')
+  })
 })

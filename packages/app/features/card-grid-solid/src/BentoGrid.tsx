@@ -35,6 +35,7 @@ export const BentoGrid: Component<BentoGridProps> = (props) => {
   return (
     <div class={cm.cn(cm.grid({ gap: gap() }), props.className)} style={gridStyle()}>
       <For each={props.items}>{(item) => <div style={itemStyle(item)}>{item.content}</div>}</For>
+      {props.children}
     </div>
   )
 }

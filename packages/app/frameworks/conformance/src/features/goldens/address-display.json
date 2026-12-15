@@ -1,6 +1,11 @@
 {
  "exports": [
-  "AddressDisplay"
+  "AddressDisplay",
+  "AddressDisplayActions",
+  "AddressDisplayBody",
+  "AddressDisplayLeading",
+  "AddressDisplayLines",
+  "AddressDisplayName"
  ],
  "values": {},
  "cases": {
@@ -73,10 +78,33 @@
     ],
     "calls": []
    },
+   "composed with compound sub-components as children": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" data-mol-id=\"addr-leading\">\n<span data-icon>\n📍\n</span>\n</div>\n<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c7f74399a\">\nAcme HQ\n</span>\n<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n</span>\n</address>\n</div>\n<div class=\"ca596e575\" data-mol-id=\"addr-actions\">\n<span>\nEdit\n</span>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children alongside legacy props": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<address style=\"font-style: normal\">\n<span style=\"display: block\">\n123 Main St\n</span>\n<span style=\"display: block\">\nSuite 4\n</span>\n<span style=\"display: block\">\nSpringfield, IL 62704\n</span>\n<span style=\"display: block\">\nUSA\n</span>\n</address>\n</div>\n<span data-extra>\nVerified\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "full address, multi-line, then a locale switch": {
     "snapshots": [
      "<div class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<address style=\"font-style: normal\">\n<span style=\"display: block\">\n123 Main St\n</span>\n<span style=\"display: block\">\nSuite 4\n</span>\n<span style=\"display: block\">\nSpringfield, IL 62704\n</span>\n<span style=\"display: block\">\nUSA\n</span>\n</address>\n</div>\n</div>\n@route /",
      "<div class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<address style=\"font-style: normal\">\n<span style=\"display: block\">\n123 Main St\n</span>\n<span style=\"display: block\">\nSuite 4\n</span>\n<span style=\"display: block\">\nSpringfield, IL 62704\n</span>\n<span style=\"display: block\">\nUSA\n</span>\n</address>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children, then children change": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" data-mol-id=\"addr-leading\">\n<span data-icon>\n📍\n</span>\n</div>\n<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c7f74399a\">\nAcme HQ\n</span>\n<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n</span>\n</address>\n</div>\n<div class=\"ca596e575\" data-mol-id=\"addr-actions\">\n<span>\nEdit\n</span>\n</div>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" data-mol-id=\"addr-leading\">\n<span data-icon>\n📍\n</span>\n</div>\n<div class=\"ca596e575\" data-mol-id=\"addr-leading\">\n<span data-icon>\n📍\n</span>\n</div>\n<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c7f74399a\">\nAcme HQ\n</span>\n<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n</span>\n</address>\n</div>\n<div class=\"ca596e575\" data-mol-id=\"addr-actions\">\n<span>\nEdit\n</span>\n</div>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" data-mol-id=\"addr-leading\">\n<span data-icon>\n📍\n</span>\n</div>\n<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c7f74399a\">\nAcme HQ\n</span>\n<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n</span>\n</address>\n</div>\n<div class=\"ca596e575\" data-mol-id=\"addr-actions\">\n<span>\nEdit\n</span>\n</div>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" data-mol-id=\"addr-actions\">\n<span>\nEdit\n</span>\n</div>\n<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c7f74399a\">\nAcme HQ\n</span>\n<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n</span>\n</address>\n</div>\n<div class=\"ca596e575\" data-mol-id=\"addr-leading\">\n<span data-icon>\n📍\n</span>\n</div>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf322c086\">\n</div>\n@route /",
+     "<div class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" data-mol-id=\"addr-leading\">\n<span data-icon>\n📍\n</span>\n</div>\n<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c7f74399a\">\nAcme HQ\n</span>\n<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n</span>\n</address>\n</div>\n<div class=\"ca596e575\" data-mol-id=\"addr-actions\">\n<span>\nEdit\n</span>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -139,6 +167,192 @@
     "snapshots": [
      "<div class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf322c086\">\n<span data-leading>\n</span>\n<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c7f74399a\">\nJane Smith\n</span>\n<address style=\"font-style: normal\">\n<span style=\"display: block\">\n123 Main St\n</span>\n<span style=\"display: block\">\nSuite 4\n</span>\n<span style=\"display: block\">\nSpringfield, IL 62704\n</span>\n<span style=\"display: block\">\nUSA\n</span>\n</address>\n<a class=\"c1477cccf\" href=\"tel:+1 555-867-5309\">\n+1 555-867-5309\n</a>\n</div>\n<span data-actions>\n<i data-parity-lifetime=\"actions\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime actions created=1 disposed=0",
      "<div class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf322c086\">\n<span data-leading>\n</span>\n<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c7f74399a\">\nJane Smith\n</span>\n<address style=\"font-style: normal\">\n<span style=\"display: block\">\n123 Main St\n</span>\n<span style=\"display: block\">\nSuite 4\n</span>\n<span style=\"display: block\">\nSpringfield, IL 62704\n</span>\n<span style=\"display: block\">\nUSA\n</span>\n</address>\n<a class=\"c1477cccf\" href=\"tel:+1 555-867-5309\">\n+1 555-867-5309\n</a>\n</div>\n<span data-actions>\n<i data-parity-lifetime=\"actions\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime actions created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" data-mol-id=\"addr-leading\">\n<span data-icon>\n📍\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c7f74399a\">\nAcme HQ\n</span>\n<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n</span>\n</address>\n</div>\n<div class=\"ca596e575\" data-mol-id=\"addr-actions\">\n<span>\nEdit\n</span>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf322c086\">\n<div class=\"ca596e575\" data-mol-id=\"addr-leading\">\n<span data-icon>\n📍\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c7f74399a\">\nAcme HQ\n</span>\n<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n</span>\n</address>\n</div>\n<div class=\"ca596e575\" data-mol-id=\"addr-actions\">\n<span>\nEdit\n</span>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children alongside legacy props, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<address style=\"font-style: normal\">\n<span style=\"display: block\">\n123 Main St\n</span>\n<span style=\"display: block\">\nSuite 4\n</span>\n<span style=\"display: block\">\nSpringfield, IL 62704\n</span>\n<span style=\"display: block\">\nUSA\n</span>\n</address>\n</div>\n<span data-extra>\nVerified\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<address style=\"font-style: normal\">\n<span style=\"display: block\">\n123 Main St\n</span>\n<span style=\"display: block\">\nSuite 4\n</span>\n<span style=\"display: block\">\nSpringfield, IL 62704\n</span>\n<span style=\"display: block\">\nUSA\n</span>\n</address>\n</div>\n<span data-extra>\nVerified\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "AddressDisplayActions": {
+   "defaults": {
+    "snapshots": [
+     "<div class=\"ca596e575\">\nEdit\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<div class=\"ca596e575 cd75bbd18\" data-mol-id=\"addr-actions\">\nEdit\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<div class=\"ca596e575\">\nEdit\n</div>\n@route /",
+     "<div class=\"ca596e575\">\nEdit\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"ca596e575\">\nEdit\n</div>\n@route /",
+     "<div class=\"ca596e575\">\n</div>\n@route /",
+     "<div class=\"ca596e575\">\n</div>\n@route /",
+     "<div class=\"ca596e575\">\nEdit\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "AddressDisplayBody": {
+   "defaults": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n123 Main St\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"addr-body\">\n123 Main St\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n123 Main St\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n123 Main St\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n123 Main St\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c445db9b9 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n123 Main St\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "AddressDisplayLeading": {
+   "defaults": {
+    "snapshots": [
+     "<div class=\"ca596e575\">\n📍\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<div class=\"ca596e575 cd75bbd18\" data-mol-id=\"addr-leading\">\n📍\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<div class=\"ca596e575\">\n📍\n</div>\n@route /",
+     "<div class=\"ca596e575\">\n📍\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"ca596e575\">\n📍\n</div>\n@route /",
+     "<div class=\"ca596e575\">\n</div>\n@route /",
+     "<div class=\"ca596e575\">\n</div>\n@route /",
+     "<div class=\"ca596e575\">\n📍\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "AddressDisplayLines": {
+   "defaults": {
+    "snapshots": [
+     "<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n</span>\n</address>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"addr-lines\" style=\"font-style: normal\">\n<span>\n123 Main St\n</span>\n</address>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n</span>\n</address>\n@route /",
+     "<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n</span>\n</address>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children emptied and refilled": {
+    "snapshots": [
+     "<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n</span>\n</address>\n@route /",
+     "<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n</address>\n@route /",
+     "<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n</address>\n@route /",
+     "<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n</span>\n</address>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, with a stateful children": {
+    "snapshots": [
+     "<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</address>\n@route /\n@lifetime children created=1 disposed=0",
+     "<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</address>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"addr-lines\" style=\"font-style: normal\">\n<span>\n123 Main St\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</address>\n@route /\n@lifetime children created=1 disposed=0",
+     "<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"addr-lines\" style=\"font-style: normal\">\n<span>\n123 Main St\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</address>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</address>\n@route /\n@lifetime children created=1 disposed=0",
+     "<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</address>\n@route /\n@lifetime children created=1 disposed=0",
+     "<address class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\" style=\"font-style: normal\">\n<span>\n123 Main St\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</address>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "AddressDisplayName": {
+   "defaults": {
+    "snapshots": [
+     "<span class=\"c7f74399a\">\nAcme HQ\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and dataMolId": {
+    "snapshots": [
+     "<span class=\"c7f74399a cd75bbd18\" data-mol-id=\"addr-name\">\nAcme HQ\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c7f74399a\">\nAcme HQ\n</span>\n@route /",
+     "<span class=\"c7f74399a\">\nAcme HQ\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "defaults, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c7f74399a\">\nAcme HQ\n</span>\n@route /",
+     "<span class=\"c7f74399a\">\n</span>\n@route /",
+     "<span class=\"c7f74399a\">\n</span>\n@route /",
+     "<span class=\"c7f74399a\">\nAcme HQ\n</span>\n@route /"
     ],
     "calls": []
    }

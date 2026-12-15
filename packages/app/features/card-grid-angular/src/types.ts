@@ -44,6 +44,8 @@ export interface BentoGridProps {
   gap?: 'xs' | 'sm' | 'md' | 'lg'
   /** Extra classes. */
   className?: string
+  /** Optional custom children rendered inside the bento grid after the items. */
+  children?: unknown
 }
 
 /**

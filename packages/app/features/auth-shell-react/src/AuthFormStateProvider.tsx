@@ -14,6 +14,8 @@
 import { createContext, type JSX, type ReactNode, useContext } from 'react'
 
 import type { StorageProvider } from '@molecule/app-storage'
+import { getClassMap } from '@molecule/app-ui'
+import { Box } from '@molecule/app-ui-react/elements'
 
 import { type AuthFormFields, type AuthFormState, useAuthFormState } from './useAuthFormState.js'
 
@@ -23,7 +25,9 @@ const AuthFormStateContext = createContext<AuthFormState | null>(null)
  * Props for {@link AuthFormStateProvider}.
  */
 export interface AuthFormStateProviderProps {
-  children: ReactNode
+  children?: ReactNode
+  /** Optional className; when provided, wraps children in a styled container element. */
+  className?: string
   /** Storage provider backing persistence (defaults to a shared in-memory provider). */
   storage?: StorageProvider
   /** Storage key for the persisted fields. */
@@ -36,17 +40,28 @@ export interface AuthFormStateProviderProps {
  * Provides a single {@link useAuthFormState} instance to all descendants
  * via React context, so sibling/child auth forms share the same email.
  *
- * @param props - Children plus optional storage provider, key, and seed fields.
+ * @param props - Children plus optional className, storage provider, key, and seed fields.
  * @returns The provider element.
  */
 export function AuthFormStateProvider({
   children,
+  className,
   storage,
   storageKey,
   initialFields,
 }: AuthFormStateProviderProps): JSX.Element {
   const state = useAuthFormState({ storage, storageKey, initialFields })
-  return <AuthFormStateContext.Provider value={state}>{children}</AuthFormStateContext.Provider>
+  return (
+    <AuthFormStateContext.Provider value={state}>
+      {className ? (
+        <Box as="div" className={getClassMap().cn(className)}>
+          {children}
+        </Box>
+      ) : (
+        children
+      )}
+    </AuthFormStateContext.Provider>
+  )
 }
 
 /**

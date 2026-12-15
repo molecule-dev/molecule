@@ -44,7 +44,15 @@ import { useAuthFormState } from './use-auth-form-state.js'
   standalone: true,
   hostDirectives: [MolPlacement],
   imports: [AuthShellBackLink],
-  inputs: ['heading', 'subheading', 'backTo', 'showBackLink', 'formStateStorage', 'formStateKey'],
+  inputs: [
+    'heading',
+    'subheading',
+    'backTo',
+    'showBackLink',
+    'className',
+    'formStateStorage',
+    'formStateKey',
+  ],
   host: { '[class]': 'containerClasses()' },
   template: `<div #decorationSlot [class]="decorationClasses()">
       <ng-content select="[slot=decoration]"></ng-content>
@@ -53,12 +61,16 @@ import { useAuthFormState } from './use-auth-form-state.js'
       <main [class]="cardOuterClasses()">
         <div [class]="cardSurfaceClasses()">
           <ng-content select="[slot=brand]"></ng-content>
-          <header [class]="headerClasses()">
-            <h1 [class]="titleClasses()">{{ heading }}</h1>
-            @if (subheading) {
-              <p [class]="subheadingClasses()">{{ subheading }}</p>
-            }
-          </header>
+          @if (heading !== undefined || subheading !== undefined) {
+            <header [class]="headerClasses()">
+              @if (heading !== undefined) {
+                <h1 [class]="titleClasses()">{{ heading }}</h1>
+              }
+              @if (subheading) {
+                <p [class]="subheadingClasses()">{{ subheading }}</p>
+              }
+            </header>
+          }
           <ng-content></ng-content>
           <footer #footerSlot [class]="footerClasses()">
             <ng-content select="[slot=footer]"></ng-content>
@@ -72,13 +84,15 @@ import { useAuthFormState } from './use-auth-form-state.js'
 })
 export class AuthShell implements OnInit, OnDestroy {
   /** The heading text. */
-  heading = ''
+  heading?: string
   /** The subheading text. */
-  subheading = ''
+  subheading?: string
   /** Destination of the back link (defaults to `/` at read time). */
   backTo?: string
   /** Whether to render the back link (defaults to `true` at read time). */
   showBackLink?: boolean
+  /** Extra classes appended to the outer container. */
+  className?: string
   /** Storage provider backing cross-view auth form persistence. */
   formStateStorage?: UseAuthFormStateOptions['storage']
   /** Storage key for the persisted auth form state. */
@@ -116,6 +130,7 @@ export class AuthShell implements OnInit, OnDestroy {
       cm.minH('screen'),
       cm.sp('p', 6),
       cm.authShellContainer,
+      this.className,
     )
   }
 

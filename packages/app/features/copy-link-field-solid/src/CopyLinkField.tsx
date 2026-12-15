@@ -70,6 +70,7 @@ export const CopyLinkField: Component<CopyLinkFieldProps> = (props) => {
             : t('copyLink.copy', {}, { defaultValue: 'Copy' })}
         </Button>
       </div>
+      {props.children}
     </div>
   )
 }

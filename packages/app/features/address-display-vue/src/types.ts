@@ -25,7 +25,7 @@ export interface Address {
 /** Props for {@link AddressDisplay}. */
 export interface AddressDisplayProps {
   /** Address fields. */
-  address: Address
+  address?: Address
   /** Optional name / label preceding the address. Passed as a prop or as the same-named slot. */
   name?: VNodeChild
   /** Optional phone number rendered under the address. */
@@ -36,6 +36,58 @@ export interface AddressDisplayProps {
   actions?: VNodeChild
   /** Format as a single line instead of multi-line. */
   inline?: boolean
+  /** Composable child content. */
+  children?: VNodeChild
   /** Extra classes. */
   className?: string
+}
+
+/** Props for {@link AddressDisplayLeading}. */
+export interface AddressDisplayLeadingProps {
+  /** Leading icon / avatar content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props for {@link AddressDisplayBody}. */
+export interface AddressDisplayBodyProps {
+  /** Body content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props for {@link AddressDisplayName}. */
+export interface AddressDisplayNameProps {
+  /** Name / label content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props for {@link AddressDisplayLines}. */
+export interface AddressDisplayLinesProps {
+  /** Address lines content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props for {@link AddressDisplayActions}. */
+export interface AddressDisplayActionsProps {
+  /** Actions content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
 }

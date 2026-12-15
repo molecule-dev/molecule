@@ -30,7 +30,7 @@ export interface Address {
  */
 export interface AddressDisplayProps {
   /** Address fields. */
-  address: Address
+  address?: Address
   /** Optional name / label preceding the address, projected as `[slot=name]` content. */
   name?: unknown
   /** Optional phone number rendered under the address. */
@@ -41,6 +41,58 @@ export interface AddressDisplayProps {
   actions?: unknown
   /** Format as a single line instead of multi-line. */
   inline?: boolean
+  /** Composable child content, projected as default `<ng-content>`. */
+  children?: unknown
   /** Extra classes. */
   className?: string
+}
+
+/** Props accepted by {@link AddressDisplayLeading}. */
+export interface AddressDisplayLeadingProps {
+  /** Leading icon / avatar content, projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link AddressDisplayBody}. */
+export interface AddressDisplayBodyProps {
+  /** Body content, projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link AddressDisplayName}. */
+export interface AddressDisplayNameProps {
+  /** Name / label content, projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link AddressDisplayLines}. */
+export interface AddressDisplayLinesProps {
+  /** Address lines content, projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link AddressDisplayActions}. */
+export interface AddressDisplayActionsProps {
+  /** Actions content, projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
 }

@@ -6,7 +6,7 @@
  * @module
  */
 
-import { computed, defineComponent, h, type PropType, ref, type VNode } from 'vue'
+import { computed, defineComponent, h, type PropType, ref, type VNode, type VNodeChild } from 'vue'
 
 import { EmbeddableChatLauncher } from './EmbeddableChatLauncher.js'
 import { EmbeddableChatPanel } from './EmbeddableChatPanel.js'
@@ -18,6 +18,10 @@ export interface EmbeddableChatWidgetProps {
   config: EmbeddableChatWidgetConfig
   /** Optional initial expanded state (default: collapsed). */
   defaultOpen?: boolean
+  /** Optional custom content rendered inside the expanded chat panel. */
+  children?: VNodeChild
+  /** Extra classes forwarded to the active widget root (launcher or panel). */
+  className?: string
 }
 
 /**
@@ -35,28 +39,44 @@ export const EmbeddableChatWidget = defineComponent({
   props: {
     config: { type: Object as PropType<EmbeddableChatWidgetConfig>, required: true },
     defaultOpen: { type: Boolean as PropType<boolean | undefined>, default: false },
+    children: null,
+    className: { type: String as PropType<string | undefined>, default: undefined },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const open = ref(props.defaultOpen)
     const position = computed(() => props.config.position ?? 'bottom-right')
 
-    return (): VNode[] => [
-      h(EmbeddableChatLauncher, {
-        visible: !open.value,
-        onOpen: () => {
-          open.value = true
-        },
-        position: position.value,
-        theme: props.config.theme,
-      }),
-      h(EmbeddableChatPanel, {
-        visible: open.value,
-        onClose: () => {
-          open.value = false
-        },
-        position: position.value,
-        config: props.config,
-      }),
-    ]
+    return (): VNode[] => {
+      const panelSlots = slots.default
+        ? { default: slots.default }
+        : props.children !== undefined && props.children !== null
+          ? { default: () => [props.children] }
+          : undefined
+
+      return [
+        h(EmbeddableChatLauncher, {
+          visible: !open.value,
+          onOpen: () => {
+            open.value = true
+          },
+          position: position.value,
+          theme: props.config.theme,
+          className: props.className,
+        }),
+        h(
+          EmbeddableChatPanel,
+          {
+            visible: open.value,
+            onClose: () => {
+              open.value = false
+            },
+            position: position.value,
+            config: props.config,
+            className: props.className,
+          },
+          panelSlots,
+        ),
+      ]
+    }
   },
 })

@@ -23,7 +23,7 @@ import type { LimitsItemProps } from './types.js'
   selector: 'li[mol-pricing-limits-item]',
   standalone: true,
   imports: [Icon],
-  inputs: ['included'],
+  inputs: ['included', 'className'],
   host: { '[class]': 'classes()' },
   // prettier-ignore
   template: `<svg mol-icon-root [name]="iconName()" [size]="18" [className]="iconClass()" [ariaHidden]="'true'"></svg><span><ng-content></ng-content></span>`,
@@ -35,6 +35,8 @@ export class LimitsItem implements LimitsItemProps {
    * `true`.
    */
   included?: boolean
+  /** Optional extra className applied to the `<li>` element. */
+  className?: string
 
   /** The bonded ClassMap (styling tokens resolve at render time). */
   protected readonly cm: UIClassMap = getClassMap()
@@ -58,6 +60,7 @@ export class LimitsItem implements LimitsItemProps {
       this.cm.flex({ direction: 'row', align: 'start', gap: 'sm' }),
       this.cm.textSize('sm'),
       !this.isIncluded() && this.cm.textMuted,
+      this.className,
     )
   }
 

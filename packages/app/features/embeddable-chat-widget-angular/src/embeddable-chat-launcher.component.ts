@@ -49,9 +49,8 @@ import { useSafeTranslation } from './useSafeTranslation.js'
       data-mol-id="embeddable-chat-launcher"
       [class]="className ?? null"
       [style]="buttonStyle()"
-    >
-      <!-- Inline SVG keeps the launcher self-contained — no font/icon dep. -->
-      <svg
+    ><svg
+        #defaultIcon
         aria-hidden="true"
         width="24"
         height="24"
@@ -61,10 +60,7 @@ import { useSafeTranslation } from './useSafeTranslation.js'
         stroke-width="2"
         stroke-linecap="round"
         stroke-linejoin="round"
-      >
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-      </svg>
-    </button>`,
+      ><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg><ng-content></ng-content></button>`,
 })
 export class EmbeddableChatLauncher {
   /** Whether the launcher should render. Hidden while the panel is expanded. */
@@ -81,6 +77,8 @@ export class EmbeddableChatLauncher {
 
   /** The launcher button (React's root, rendered beside the host when visible). */
   @ViewChild('root') private root?: ElementRef<HTMLButtonElement>
+  /** Default SVG icon (hidden when custom children are projected). */
+  @ViewChild('defaultIcon') private defaultIcon?: ElementRef<SVGElement>
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
 
@@ -90,6 +88,15 @@ export class EmbeddableChatLauncher {
     usePlacement(() => {
       const button = this.root?.nativeElement
       if (!button) return
+      const icon = this.defaultIcon?.nativeElement
+      if (icon) {
+        const hasCustom = Array.from(button.childNodes).some((node) => {
+          if (node === icon || node.nodeType === Node.COMMENT_NODE) return false
+          if (node.nodeType === Node.TEXT_NODE) return (node.textContent ?? '').length > 0
+          return true
+        })
+        setElementPresent(icon, !hasCustom)
+      }
       // React renders the button or nothing; either way its host is not in the page.
       if (this.visible ?? false) placeElementBefore(button, this.host.nativeElement)
       else setElementPresent(button, false)

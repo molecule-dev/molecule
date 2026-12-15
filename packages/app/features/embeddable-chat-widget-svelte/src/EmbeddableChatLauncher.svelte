@@ -8,7 +8,8 @@
   import type { EmbeddableChatLauncherProps } from './types.js'
   import { useSafeTranslation } from './useSafeTranslation.js'
 
-  let { visible, onOpen, position, theme, className }: EmbeddableChatLauncherProps = $props()
+  let { visible, onOpen, position, theme, children, className }: EmbeddableChatLauncherProps =
+    $props()
 
   const { t } = useSafeTranslation()
 
@@ -51,18 +52,24 @@
     style={buttonStyle()}
   >
     <!-- Inline SVG keeps the launcher self-contained — no font/icon dep. -->
-    <svg
-      aria-hidden="true"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-    </svg>
+    {#if typeof children === 'function'}
+      {@render children?.()}
+    {:else if children !== undefined && children !== null && children !== ''}
+      {children}
+    {:else}
+      <svg
+        aria-hidden="true"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </svg>
+    {/if}
   </button>
 {/if}

@@ -154,4 +154,14 @@ describe('Checklist', () => {
     const markup = render({ items, onToggle: () => {}, className: 'cl-cls' })
     expect(markup).toContain('cl-cls')
   })
+
+  it('renders custom children and merges className', () => {
+    const markup = render(
+      { items, onToggle: () => {}, className: 'custom-cl' },
+      { default: () => [h('div', { 'data-child': 'footer' }, 'Footer note')] },
+    )
+    expect(markup).toContain('data-child="footer"')
+    expect(markup).toContain('Footer note')
+    expect(markup).toContain('custom-cl')
+  })
 })

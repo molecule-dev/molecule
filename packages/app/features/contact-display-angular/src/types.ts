@@ -38,6 +38,8 @@ export interface ContactDisplayProps {
   layout?: 'card' | 'row' | 'compact'
   /** Optional right-side actions, projected as `[slot=actions]` content. */
   actions?: unknown
+  /** Optional composable child content projected inside the contact display. */
+  children?: unknown
   /**
    * Activates the contact: the whole row becomes clickable through a
    * transparent native button covering it, named by the contact name (the

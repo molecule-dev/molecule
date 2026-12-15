@@ -17,7 +17,7 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, ref, type VNode, watch } from 'vue'
+import { defineComponent, h, type PropType, ref, type VNode, type VNodeChild, watch } from 'vue'
 
 import type { Bounds, CanvasViewport } from '@molecule/app-feature-canvas-vue'
 import { CanvasSurface, screenToCanvas } from '@molecule/app-feature-canvas-vue'
@@ -67,6 +67,8 @@ export interface CanvasEngineProps {
   historyLimit?: number
   /** Extra classes merged onto the outer surface. */
   className?: string
+  /** Optional custom children rendered inside the canvas engine container. */
+  children?: VNodeChild
 }
 
 /** Helper — produce a fresh element id, opaque to consumers. */
@@ -153,8 +155,9 @@ export const CanvasEngine = defineComponent({
     ariaLabel: { type: String, default: undefined },
     historyLimit: { type: Number, default: DEFAULT_HISTORY_LIMIT },
     className: { type: String, default: undefined },
+    children: null,
   },
-  setup(props, { expose }) {
+  setup(props, { expose, slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -398,6 +401,12 @@ export const CanvasEngine = defineComponent({
         props.ariaLabel ??
         t('canvasEngine.aria.surface', {}, { defaultValue: 'Vector canvas editor' })
 
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+
       return h(
         'div',
         {
@@ -525,6 +534,7 @@ export const CanvasEngine = defineComponent({
               ),
             ],
           ),
+          ...defaultChildren,
         ],
       )
     }

@@ -21,6 +21,14 @@ import type { PricingTierEntry, PricingTierPrice } from './types.js'
 /** The nodes a `renderLimits` call returns, in this framework's node type. */
 type LimitsRenderer<TLimits> = (limits: TLimits) => JSX.Element
 
+/** Props for {@link LimitsList}. */
+export interface LimitsListProps {
+  /** Checklist items (`<LimitsItem>` elements or custom list items). */
+  children?: JSX.Element
+  /** Optional extra className applied to the `<ul>` container. */
+  className?: string
+}
+
 /** Props for {@link LimitsItem}. */
 export interface LimitsItemProps {
   /** Row content (typically a translated label + number). */
@@ -31,6 +39,8 @@ export interface LimitsItemProps {
    * check icon. Defaults to `true`.
    */
   included?: boolean
+  /** Optional extra className applied to the `<li>` element. */
+  className?: string
 }
 
 /**
@@ -39,13 +49,13 @@ export interface LimitsItemProps {
  * stacked-checklist layout (check icon prefix, muted/primary colors,
  * spacing) that matches the rest of `<PricingPage />`.
  *
- * @param props - The rows to render.
+ * @param props - Component props (see {@link LimitsListProps}).
  * @returns The list a tier's limits render into.
  */
-export const LimitsList: Component<{ children?: JSX.Element }> = (props) => {
+export const LimitsList: Component<LimitsListProps> = (props) => {
   const cm = getClassMap()
   return (
-    <ul class={cm.stack(3)} data-mol-id="pricing-limits-list">
+    <ul class={cm.cn(cm.stack(3), props.className)} data-mol-id="pricing-limits-list">
       {props.children}
     </ul>
   )
@@ -67,6 +77,7 @@ export const LimitsItem: Component<LimitsItemProps> = (props) => {
         cm.flex({ direction: 'row', align: 'start', gap: 'sm' }),
         cm.textSize('sm'),
         !included() && cm.textMuted,
+        props.className,
       )}
     >
       <Icon
@@ -159,6 +170,9 @@ export interface PricingPageProps<TLimits = unknown> {
    * inherit from the theme.
    */
   headlineFontFamily?: string | null
+
+  /** Optional extra content rendered inside the pricing page section (e.g. FAQ or enterprise CTA). */
+  children?: JSX.Element
 }
 
 /** One card's inputs. */
@@ -510,6 +524,7 @@ export const PricingPage: Component<PricingPageProps> = (props) => {
               defaultValue: 'Cancel anytime · No credit card required to start',
             })}
           </p>
+          {props.children}
         </section>
       </Show>
     </Show>

@@ -22,20 +22,22 @@
   }
 
   let {
-    events,
+    events = [],
     toneByKind,
     defaultTone,
     rowWrapper,
     header,
     footer,
+    children,
     className,
   }: {
-    events: TimelineEventData[]
+    events?: TimelineEventData[]
     toneByKind?: Record<string, TimelineKindTone>
     defaultTone?: TimelineKindTone
     rowWrapper?: Snippet<[TimelineEventData, Snippet]>
     header?: Snippet | string | number
     footer?: Snippet | string | number
+    children?: Snippet | string | number
     className?: string
   } = $props()
 
@@ -89,11 +91,12 @@
     ></span>
     {#each events as event (event.id)}
       {@const tone = toneOf(event)}
-      {#snippet curriedWrapper(children: Snippet)}
-        {#if rowWrapper}{@render rowWrapper?.(event, children)}{/if}
+      {#snippet curriedWrapper(rowChildren: Snippet)}
+        {#if rowWrapper}{@render rowWrapper?.(event, rowChildren)}{/if}
       {/snippet}
       <ActivityTimelineRow {event} {tone} wrapper={rowWrapper ? curriedWrapper : undefined} />
     {/each}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
   {#if footer != null}{#if isSnippet(footer)}{@render footer?.()}{:else}{textOf(footer)}{/if}{/if}
 </div>

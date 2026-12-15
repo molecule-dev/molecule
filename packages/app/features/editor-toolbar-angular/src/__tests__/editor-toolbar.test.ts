@@ -51,7 +51,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   }),
 }))
 
-const { EditorToolbar } = await import('../editor-toolbar.component.js')
+const { EditorToolbar, EditorToolbarActions, EditorToolbarGroup, EditorToolbarTitle } =
+  await import('../editor-toolbar.component.js')
 
 /** A mounted spec host: its DOM and a teardown. */
 interface Mounted {
@@ -77,7 +78,7 @@ async function mount(body: string, props: Record<string, unknown> = {}): Promise
   const Host = Component({
     selector: 'mol-editor-toolbar-spec-host',
     standalone: true,
-    imports: [EditorToolbar],
+    imports: [EditorToolbar, EditorToolbarGroup, EditorToolbarTitle, EditorToolbarActions],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -185,5 +186,36 @@ describe('EditorToolbar', () => {
     })
     expect(markup).toContain('data-mol-id="et-x"')
     expect(markup).toContain('et-cls')
+  })
+
+  it('renders composable children directly inside the toolbar', async () => {
+    const markup = await render('<span data-custom>Custom toolbar content</span>', {
+      className: 'custom-toolbar',
+    })
+    expect(markup).toContain('custom-toolbar')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom toolbar content')
+    expect(markup).not.toContain('<h1')
+  })
+
+  it('renders compound sub-components with merged className and data-mol-id', async () => {
+    const markup = await render(
+      `<div mol-editor-toolbar-group [className]="'grp-cls'" [dataMolId]="'grp'">` +
+        `<h1 mol-editor-toolbar-title [className]="'title-cls'" [dataMolId]="'ttl'">Draft</h1>` +
+        `</div>` +
+        `<div mol-editor-toolbar-actions [className]="'act-cls'" [dataMolId]="'act'">` +
+        `<button type="button">Save</button>` +
+        `</div>`,
+      { dataMolId: 'tb' },
+    )
+    expect(markup).toContain('grp-cls')
+    expect(markup).toContain('data-mol-id="grp"')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('data-mol-id="ttl"')
+    expect(markup).toContain('<h1')
+    expect(markup).toContain('Draft')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="act"')
+    expect(markup).toContain('Save')
   })
 })

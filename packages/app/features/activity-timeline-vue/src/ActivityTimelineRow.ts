@@ -47,58 +47,72 @@ const childrenOf = (value: VNodeChild): VNodeChild[] =>
 export const ActivityTimelineRow = defineComponent({
   name: 'ActivityTimelineRow',
   props: {
-    event: { type: Object as PropType<TimelineEventData>, required: true },
+    event: Object as PropType<TimelineEventData>,
     tone: Object as PropType<TimelineKindTone>,
     wrapper: Function as PropType<RowWrapper>,
+    children: null,
+    className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
     return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       const inner: VNodeChild[] = [
-        h(ActivityTimelineDot, { tone: props.tone ?? DEFAULT_TONE }),
-        h('div', [
-          h(
-            'div',
-            { class: cm.cn(cm.flex({ justify: 'between', align: 'center' }), cm.sp('mb', 1)) },
-            [
-              // Title inherits the theme foreground from the card surface — no explicit color.
-              h(
-                'h3',
-                { class: cm.cn(cm.textSize('sm'), cm.fontWeight('bold')) },
-                childrenOf(props.event.title),
-              ),
-              props.event.meta
-                ? h(
-                    'span',
-                    {
-                      class: cm.cn(
-                        cm.fontWeight('medium'),
-                        cm.textSize('xs'),
-                        cm.textMuted,
-                        cm.uppercase,
-                      ),
-                      style: { whiteSpace: 'nowrap' },
-                    },
-                    childrenOf(props.event.meta),
-                  )
-                : null,
-            ],
-          ),
-          props.event.description
-            ? h(
-                'p',
-                { class: cm.cn(cm.textSize('xs'), cm.textMuted) },
-                childrenOf(props.event.description),
-              )
-            : null,
-          props.event.footer ?? null,
-        ]),
+        ...(props.event
+          ? [
+              h(ActivityTimelineDot, { tone: props.tone ?? DEFAULT_TONE }),
+              h('div', [
+                h(
+                  'div',
+                  {
+                    class: cm.cn(cm.flex({ justify: 'between', align: 'center' }), cm.sp('mb', 1)),
+                  },
+                  [
+                    // Title inherits the theme foreground from the card surface — no explicit color.
+                    h(
+                      'h3',
+                      { class: cm.cn(cm.textSize('sm'), cm.fontWeight('bold')) },
+                      childrenOf(props.event.title),
+                    ),
+                    props.event.meta
+                      ? h(
+                          'span',
+                          {
+                            class: cm.cn(
+                              cm.fontWeight('medium'),
+                              cm.textSize('xs'),
+                              cm.textMuted,
+                              cm.uppercase,
+                            ),
+                            style: { whiteSpace: 'nowrap' },
+                          },
+                          childrenOf(props.event.meta),
+                        )
+                      : null,
+                  ],
+                ),
+                props.event.description
+                  ? h(
+                      'p',
+                      { class: cm.cn(cm.textSize('xs'), cm.textMuted) },
+                      childrenOf(props.event.description),
+                    )
+                  : null,
+                props.event.footer ?? null,
+              ]),
+            ]
+          : []),
+        ...defaultChildren,
       ]
 
       return h(
         'div',
-        { class: cm.cn(cm.sp('pl', 10), cm.position('relative')) },
+        { class: cm.cn(cm.sp('pl', 10), cm.position('relative'), props.className) },
         props.wrapper ? [props.wrapper(inner)] : inner,
       )
     }

@@ -29,6 +29,38 @@ export interface FlashcardCardProps {
   onGrade?: (grade: SrsGrade) => void
   /** Initially show the answer. Read once, like React's `useState`. */
   defaultRevealed?: boolean
+  /** Custom composable content projected as default `<ng-content>`. */
+  children?: unknown
   /** Extra classes on the card. */
   className?: string
+}
+
+/** Props accepted by {@link FlashcardCardProgress}. */
+export interface FlashcardCardProgressProps {
+  /** Progress content projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link FlashcardCardBody}. */
+export interface FlashcardCardBodyProps {
+  /** Card face content projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link FlashcardCardActions}. */
+export interface FlashcardCardActionsProps {
+  /** Action controls projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
 }

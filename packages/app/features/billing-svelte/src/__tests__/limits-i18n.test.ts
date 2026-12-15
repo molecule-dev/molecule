@@ -9,7 +9,7 @@
  * @module
  */
 
-import { mount, unmount } from 'svelte'
+import { createRawSnippet, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // The limits the tier carries; each test sets its own before mounting.
@@ -83,9 +83,24 @@ vi.mock('../hooks.js', () => ({
     loading: store(false),
     error: store(null),
   }),
+  useBillingStatus: () => ({
+    data: store({ planKey: 'pro', category: 'pro', name: 'Pro', limits: {}, isFree: false }),
+    loading: store(false),
+    error: store(null),
+  }),
+  useCancelSubscription: () => ({
+    cancel: async () => ({ canceled: true }),
+    loading: store(false),
+    error: store(null),
+  }),
 }))
 
+const { default: BillingStatusBadge } = await import('../BillingStatusBadge.svelte')
+const { default: LimitsItem } = await import('../LimitsItem.svelte')
+const { default: LimitsList } = await import('../LimitsList.svelte')
 const { default: PricingPage } = await import('../PricingPage.svelte')
+
+const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
 
 /** The mounts one test made, destroyed in `afterEach`. */
 const apps: Array<ReturnType<typeof mount>> = []
@@ -168,5 +183,51 @@ describe('PricingPage default limits text', () => {
         value: originalLocation,
       })
     }
+  })
+
+  it('renders children inside PricingPage', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = mount(PricingPage, {
+      target: host,
+      props: { children: raw('<div data-faq="">Custom FAQ</div>') },
+    })
+    apps.push(app)
+    expect(host.innerHTML).toContain('data-faq=""')
+    expect(host.textContent).toContain('Custom FAQ')
+  })
+
+  it('renders children inside BillingStatusBadge', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = mount(BillingStatusBadge, {
+      target: host,
+      props: { children: raw('<span data-extra="">Manage</span>') },
+    })
+    apps.push(app)
+    expect(host.innerHTML).toContain('data-extra=""')
+    expect(host.textContent).toContain('Manage')
+  })
+
+  it('forwards className on LimitsList', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = mount(LimitsList, {
+      target: host,
+      props: { className: 'limits-list-cls', children: raw('<li>3 projects</li>') },
+    })
+    apps.push(app)
+    expect(host.querySelector('ul')?.className).toContain('limits-list-cls')
+  })
+
+  it('forwards className on LimitsItem', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = mount(LimitsItem, {
+      target: host,
+      props: { className: 'limits-item-cls', children: raw('<span>3 projects</span>') },
+    })
+    apps.push(app)
+    expect(host.querySelector('li')?.className).toContain('limits-item-cls')
   })
 })

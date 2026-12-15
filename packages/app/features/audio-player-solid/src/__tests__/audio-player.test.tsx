@@ -70,7 +70,14 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
   ),
 }))
 
-import { AudioPlayer } from '../AudioPlayer.jsx'
+import {
+  AudioPlayer,
+  AudioPlayerControls,
+  AudioPlayerHeader,
+  AudioPlayerSubtitle,
+  AudioPlayerTitle,
+  AudioPlayerVisualizer,
+} from '../AudioPlayer.jsx'
 import type { AudioPlayerProps } from '../types.js'
 
 const disposers: Array<() => void> = []
@@ -202,5 +209,54 @@ describe('AudioPlayer', () => {
     expect(container.textContent).not.toContain('-1:')
     expect(container.textContent).not.toContain('NaN')
     expect(container.textContent).not.toContain('Infinity')
+  })
+
+  it('renders children without requiring src prop', () => {
+    const markup = renderPlayer({
+      className: 'ap-custom',
+      children: <span data-custom="">Show notes</span>,
+    })
+    expect(markup).toContain('ap-custom')
+    expect(markup).toContain('Show notes')
+    expect(markup).not.toContain('<audio')
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <AudioPlayer>
+            <AudioPlayerHeader className="hdr-cls" dataMolId="ap-hdr">
+              <AudioPlayerTitle className="title-cls" dataMolId="ap-title">
+                Episode 1
+              </AudioPlayerTitle>
+              <AudioPlayerSubtitle className="sub-cls" dataMolId="ap-sub">
+                My Podcast
+              </AudioPlayerSubtitle>
+            </AudioPlayerHeader>
+            <AudioPlayerVisualizer className="viz-cls" dataMolId="ap-viz">
+              <canvas data-viz="" />
+            </AudioPlayerVisualizer>
+            <AudioPlayerControls className="ctrl-cls" dataMolId="ap-ctrl">
+              0:00 / 3:15
+            </AudioPlayerControls>
+          </AudioPlayer>
+        ),
+        container,
+      ),
+    )
+    const markup = container.innerHTML
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="ap-hdr"')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('Episode 1')
+    expect(markup).toContain('sub-cls')
+    expect(markup).toContain('My Podcast')
+    expect(markup).toContain('viz-cls')
+    expect(markup).toContain('data-viz=""')
+    expect(markup).toContain('ctrl-cls')
+    expect(markup).toContain('0:00 / 3:15')
   })
 })

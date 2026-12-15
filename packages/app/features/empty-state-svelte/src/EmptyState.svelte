@@ -17,6 +17,7 @@
     title,
     description,
     action,
+    children,
     view,
     size = 'lg',
     headingLevel = 3,
@@ -28,20 +29,28 @@
   const cm = $derived(getClassMap())
   /** The message to render: the selected view, or the general props. */
   const content = $derived(view ?? { title, description, action })
+  const hasLegacy = $derived(Boolean(view || icon || title || description || action))
+  const hasChildrenProp = $derived(children !== undefined && children !== null && children !== '')
 
-  // React reads the action through `slot()`, so the description's bottom margin follows what the
-  // action rendered, not the snippet's value (an `{#each}` over no rows leaves nothing behind).
+  // React reads the action and children through `slot()`, so both the description's bottom margin
+  // and legacy fallback follow what actually rendered (an `{#each}` over no rows leaves nothing).
+  let titleEl: HTMLElement | undefined = $state()
   let actionRenders = $state(false)
+  let childrenRenders = $state(true)
   let syncAction: (() => void) | undefined
   const trackAction: Attachment<HTMLElement> = (section) => {
     const sync = (): void => {
-      const description = section.querySelector(':scope > p')
+      const descriptionEl = section.querySelector(':scope > p')
       // The template's own indentation is whitespace text nodes; only real content counts.
       const nodes = Array.from(section.childNodes).filter(
         (node) =>
           node.nodeType === 1 || (node.nodeType === 3 && (node.textContent ?? '').trim() !== ''),
       )
-      actionRenders = description !== null && nodes[nodes.length - 1] !== description
+      actionRenders =
+        Boolean(content.action) &&
+        descriptionEl !== null &&
+        nodes[nodes.length - 1] !== descriptionEl
+      childrenRenders = hasLegacy || nodes.some((node) => node !== titleEl)
     }
     syncAction = sync
     sync()
@@ -54,8 +63,12 @@
   }
   $effect(() => {
     void content.action
+    void children
+    void hasLegacy
     syncAction?.()
   })
+
+  const showLegacy = $derived(hasLegacy || !hasChildrenProp || !childrenRenders)
 </script>
 
 <section
@@ -68,47 +81,51 @@
     className,
   )}
 >
-  {#if icon}
-    <PresentWhileContent
-      tag="div"
+  {#if showLegacy}
+    {#if icon}
+      <PresentWhileContent
+        tag="div"
+        class={cm.cn(
+          size === 'sm' ? cm.w(8) : size === 'md' ? cm.w(12) : cm.w(20),
+          size === 'sm' ? cm.h(8) : size === 'md' ? cm.h(12) : cm.h(20),
+          cm.roundedFull,
+          cm.flex({ align: 'center', justify: 'center' }),
+          size === 'sm' ? cm.sp('mb', 2) : size === 'md' ? cm.sp('mb', 4) : cm.sp('mb', 6),
+          iconWrapperClassName,
+        )}
+      >
+        {#if typeof icon === 'function'}{@render icon?.()}{:else}{icon}{/if}
+      </PresentWhileContent>
+    {/if}
+    <svelte:element
+      this={`h${headingLevel}`}
+      bind:this={titleEl}
       class={cm.cn(
-        size === 'sm' ? cm.w(8) : size === 'md' ? cm.w(12) : cm.w(20),
-        size === 'sm' ? cm.h(8) : size === 'md' ? cm.h(12) : cm.h(20),
-        cm.roundedFull,
-        cm.flex({ align: 'center', justify: 'center' }),
-        size === 'sm' ? cm.sp('mb', 2) : size === 'md' ? cm.sp('mb', 4) : cm.sp('mb', 6),
-        iconWrapperClassName,
+        size === 'sm' ? cm.textSize('sm') : size === 'md' ? cm.textSize('lg') : cm.textSize('2xl'),
+        size === 'sm' || size === 'md' ? cm.fontWeight('semibold') : cm.fontWeight('bold'),
+        size === 'sm' || size === 'md' ? cm.sp('mb', 1) : cm.sp('mb', 2),
       )}
     >
-      {#if typeof icon === 'function'}{@render icon?.()}{:else}{icon}{/if}
-    </PresentWhileContent>
+      {#if typeof content.title === 'function'}{@render content.title?.()}{:else}{content.title}{/if}
+    </svelte:element>
+    {#if content.description}
+      <PresentWhileContent
+        tag="p"
+        class={cm.cn(
+          cm.maxW('md'),
+          actionRenders
+            ? size === 'sm'
+              ? cm.sp('mb', 3)
+              : size === 'md'
+                ? cm.sp('mb', 4)
+                : cm.sp('mb', 6)
+            : cm.sp('mb', 0),
+        )}
+      >
+        {#if typeof content.description === 'function'}{@render content.description?.()}{:else}{content.description}{/if}
+      </PresentWhileContent>
+    {/if}
+    {#if typeof content.action === 'function'}{@render content.action?.()}{:else}{content.action}{/if}
   {/if}
-  <svelte:element
-    this={`h${headingLevel}`}
-    class={cm.cn(
-      size === 'sm' ? cm.textSize('sm') : size === 'md' ? cm.textSize('lg') : cm.textSize('2xl'),
-      size === 'sm' || size === 'md' ? cm.fontWeight('semibold') : cm.fontWeight('bold'),
-      size === 'sm' || size === 'md' ? cm.sp('mb', 1) : cm.sp('mb', 2),
-    )}
-  >
-    {#if typeof content.title === 'function'}{@render content.title?.()}{:else}{content.title}{/if}
-  </svelte:element>
-  {#if content.description}
-    <PresentWhileContent
-      tag="p"
-      class={cm.cn(
-        cm.maxW('md'),
-        actionRenders
-          ? size === 'sm'
-            ? cm.sp('mb', 3)
-            : size === 'md'
-              ? cm.sp('mb', 4)
-              : cm.sp('mb', 6)
-          : cm.sp('mb', 0),
-      )}
-    >
-      {#if typeof content.description === 'function'}{@render content.description?.()}{:else}{content.description}{/if}
-    </PresentWhileContent>
-  {/if}
-  {#if typeof content.action === 'function'}{@render content.action?.()}{:else}{content.action}{/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </section>

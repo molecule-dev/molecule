@@ -30,6 +30,11 @@ const nodeOrSlot = (
   return toChildArray(nodes).length > 0 ? nodes : []
 }
 
+const defaultSlot = (
+  prop: VNodeChild | null | undefined,
+  slot: (() => VNodeChild[]) | undefined,
+): VNodeChild[] => (slot ? slot() : prop !== undefined && prop !== null ? [prop] : [])
+
 /**
  * Outer full-screen container — centered flex, padded, with optional
  * absolute-positioned background decoration child.
@@ -77,9 +82,18 @@ export const AuthShellContainer = defineComponent({
  */
 export const AuthShellDecoration = defineComponent({
   name: 'AuthShellDecoration',
-  setup(_props, { slots }) {
+  props: {
+    children: null,
+    className: String,
+  },
+  setup(props, { slots }) {
     const cm = getClassMap()
-    return (): VNode => h('div', { class: cm.cn(cm.authShellDecoration) }, slots.default?.() ?? [])
+    return (): VNode =>
+      h(
+        'div',
+        { class: cm.cn(cm.authShellDecoration, props.className) },
+        defaultSlot(props.children, slots.default),
+      )
   },
 })
 
@@ -131,61 +145,80 @@ export const AuthShellCard = defineComponent({
 export const AuthShellHeading = defineComponent({
   name: 'AuthShellHeading',
   props: {
-    heading: { type: String, required: true },
+    heading: String,
     subheading: String,
     eyebrow: String,
     headingClassName: String,
     headingStyle: null,
+    className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     return (): VNode =>
-      h('header', { class: cm.flex({ direction: 'col', align: 'center', gap: 'xs' }) }, [
-        props.eyebrow
-          ? h(
-              'span',
-              {
-                class: cm.cn(cm.textSize('xs'), cm.fontWeight('bold'), cm.authShellHeadingEyebrow),
-              },
-              props.eyebrow,
-            )
-          : null,
-        h(
-          'h1',
-          {
-            class: cm.cn(
-              cm.textSize('2xl'),
-              cm.fontWeight('bold'),
-              cm.authShellHeadingTitle,
-              props.headingClassName,
-            ),
-            style: props.headingStyle,
-          },
-          props.heading,
-        ),
-        props.subheading
-          ? h('p', { class: cm.cn(cm.textSize('sm'), cm.authShellHeadingSub) }, props.subheading)
-          : null,
-      ])
+      h(
+        'header',
+        {
+          class: cm.cn(cm.flex({ direction: 'col', align: 'center', gap: 'xs' }), props.className),
+        },
+        [
+          props.eyebrow
+            ? h(
+                'span',
+                {
+                  class: cm.cn(
+                    cm.textSize('xs'),
+                    cm.fontWeight('bold'),
+                    cm.authShellHeadingEyebrow,
+                  ),
+                },
+                props.eyebrow,
+              )
+            : null,
+          props.heading !== undefined
+            ? h(
+                'h1',
+                {
+                  class: cm.cn(
+                    cm.textSize('2xl'),
+                    cm.fontWeight('bold'),
+                    cm.authShellHeadingTitle,
+                    props.headingClassName,
+                  ),
+                  style: props.headingStyle,
+                },
+                props.heading,
+              )
+            : null,
+          props.subheading
+            ? h('p', { class: cm.cn(cm.textSize('sm'), cm.authShellHeadingSub) }, props.subheading)
+            : null,
+          ...defaultSlot(props.children, slots.default),
+        ],
+      )
   },
 })
 
 /**
  * Footer inside the card — small text with a top border.
  *
- * @param props - Component props (no data props; the default slot is the content).
+ * @param props - Component props (see the exported `AuthShellFooterProps`).
  * @param context - The setup context (default slot = children).
  * @returns The footer component.
  */
 export const AuthShellFooter = defineComponent({
   name: 'AuthShellFooter',
-  setup(_props, { slots }) {
+  props: {
+    children: null,
+    className: String,
+  },
+  setup(props, { slots }) {
     const cm = getClassMap()
     return (): VNode =>
       h(
         'footer',
-        { class: cm.cn(cm.textCenter, cm.textSize('sm'), cm.authShellFooter) },
-        slots.default?.() ?? [],
+        { class: cm.cn(cm.textCenter, cm.textSize('sm'), cm.authShellFooter, props.className) },
+        defaultSlot(props.children, slots.default),
       )
   },
 })
@@ -197,6 +230,7 @@ export const AuthShellFooter = defineComponent({
  * link's accessible name is its `t()` label alone.
  *
  * @param props - Component props (see the exported `AuthShellBackLinkProps`).
+ * @param context - The setup context (default slot = optional custom link content).
  * @returns The back-link component.
  */
 export const AuthShellBackLink = defineComponent({
@@ -204,14 +238,26 @@ export const AuthShellBackLink = defineComponent({
   props: {
     to: { type: String, default: '/' },
     label: String,
+    className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const customChildren = defaultSlot(props.children, slots.default)
+      const hasCustom = toChildArray(customChildren).length > 0
+      return h(
         'p',
-        { class: cm.cn(cm.textCenter, cm.textSize('xs'), cm.sp('mt', 6), cm.authShellBackLink) },
+        {
+          class: cm.cn(
+            cm.textCenter,
+            cm.textSize('xs'),
+            cm.sp('mt', 6),
+            cm.authShellBackLink,
+            props.className,
+          ),
+        },
         [
           h(
             Link,
@@ -229,14 +275,19 @@ export const AuthShellBackLink = defineComponent({
                   { class: cm.iconGlyphFont, style: { fontSize: '14px' }, 'aria-hidden': 'true' },
                   'arrow_back',
                 ),
-                props.label?.trim()
-                  ? props.label
-                  : t('auth.backHome', undefined, { defaultValue: 'Back to home' }),
+                ...(hasCustom
+                  ? customChildren
+                  : [
+                      props.label?.trim()
+                        ? props.label
+                        : t('auth.backHome', undefined, { defaultValue: 'Back to home' }),
+                    ]),
               ],
             },
           ),
         ],
       )
+    }
   },
 })
 
@@ -340,13 +391,15 @@ export const AuthShellCardColumn = defineComponent({
 export const AuthShell = defineComponent({
   name: 'AuthShell',
   props: {
-    heading: { type: String, required: true },
-    subheading: { type: String, required: true },
+    heading: String,
+    subheading: String,
+    children: null,
     footer: null,
     brand: null,
     decoration: null,
     backTo: { type: String, default: '/' },
     showBackLink: { type: Boolean, default: true },
+    className: String,
     formStateStorage: null,
     formStateKey: String,
   },
@@ -357,34 +410,41 @@ export const AuthShell = defineComponent({
         { storage: props.formStateStorage, storageKey: props.formStateKey },
         {
           default: () => [
-            h(AuthShellContainer, null, {
-              default: () => {
-                const decoration = nodeOrSlot(props.decoration, slots.decoration)
-                const brand = nodeOrSlot(props.brand, slots.brand)
-                const footer = nodeOrSlot(props.footer, slots.footer)
-                return [
-                  decoration.length > 0
-                    ? h(AuthShellDecoration, null, { default: () => decoration })
-                    : null,
-                  h('div', null, [
-                    h(AuthShellCard, null, {
-                      default: () => [
-                        ...brand,
-                        h(AuthShellHeading, {
-                          heading: props.heading,
-                          subheading: props.subheading,
-                        }),
-                        ...(slots.default?.() ?? []),
-                        footer.length > 0
-                          ? h(AuthShellFooter, null, { default: () => footer })
-                          : null,
-                      ],
-                    }),
-                    props.showBackLink ? h(AuthShellBackLink, { to: props.backTo }) : null,
-                  ]),
-                ]
+            h(
+              AuthShellContainer,
+              { className: props.className },
+              {
+                default: () => {
+                  const decoration = nodeOrSlot(props.decoration, slots.decoration)
+                  const brand = nodeOrSlot(props.brand, slots.brand)
+                  const footer = nodeOrSlot(props.footer, slots.footer)
+                  const showHeading = props.heading !== undefined || props.subheading !== undefined
+                  return [
+                    decoration.length > 0
+                      ? h(AuthShellDecoration, null, { default: () => decoration })
+                      : null,
+                    h('div', null, [
+                      h(AuthShellCard, null, {
+                        default: () => [
+                          ...brand,
+                          showHeading
+                            ? h(AuthShellHeading, {
+                                heading: props.heading,
+                                subheading: props.subheading,
+                              })
+                            : null,
+                          ...defaultSlot(props.children, slots.default),
+                          footer.length > 0
+                            ? h(AuthShellFooter, null, { default: () => footer })
+                            : null,
+                        ],
+                      }),
+                      props.showBackLink ? h(AuthShellBackLink, { to: props.backTo }) : null,
+                    ]),
+                  ]
+                },
               },
-            }),
+            ),
           ],
         },
       )

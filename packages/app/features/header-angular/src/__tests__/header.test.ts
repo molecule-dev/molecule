@@ -138,7 +138,8 @@ vi.mock('@molecule/app-angular', async (importOriginal) => {
   }
 })
 
-const { AppHeader } = await import('../app-header.component.js')
+const { AppHeader, AppHeaderActions, AppHeaderBrand, AppHeaderNav } =
+  await import('../app-header.component.js')
 const { I18N_PROVIDER, THEME_PROVIDER, provideRouter } = await import('@molecule/app-angular')
 
 /** The host template for one AppHeader render: every React prop is bound. */
@@ -177,14 +178,14 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
   providers: (Provider | EnvironmentProviders)[] = [],
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: Array.isArray(component) ? component : [component],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -636,5 +637,49 @@ describe('AppHeader', () => {
     expect(m.host.querySelector('a[href="/mine"]')).not.toBeNull()
     expect(m.host.querySelector('a[href="/login"]')).toBeNull()
     expect(m.host.querySelector('a[href="/hidden"]')).toBeNull()
+  })
+
+  it('renders custom children without legacy appName prop', async () => {
+    const m = await renderHeader(
+      { className: 'custom-hdr' },
+      [],
+      '<span data-custom="">Custom bar</span>',
+    )
+    expect(m.host.innerHTML).toContain('custom-hdr')
+    expect(m.host.innerHTML).toContain('Custom bar')
+    expect(m.host.querySelector('img')).toBeNull()
+  })
+
+  it('renders children alongside legacy header brand and actions', async () => {
+    const m = await renderHeader({ appName: 'Acme' }, [], '<span data-search="">Search</span>')
+    expect(m.host.innerHTML).toContain('Acme')
+    expect(m.host.innerHTML).toContain('Search')
+  })
+
+  it('renders compound sub-components with children and className', async () => {
+    const m = await mount(
+      `<header mol-app-header [className]="'root-cls'">
+        <div mol-app-header-brand [className]="'brand-cls'" [dataMolId]="'hdr-brand'">Brand</div>
+        <nav mol-app-header-nav [className]="'nav-cls'" [dataMolId]="'hdr-nav'">Nav</nav>
+        <div mol-app-header-actions [className]="'act-cls'" [dataMolId]="'hdr-act'">Act</div>
+      </header>`,
+      [
+        AppHeader as Type<unknown>,
+        AppHeaderBrand as Type<unknown>,
+        AppHeaderNav as Type<unknown>,
+        AppHeaderActions as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('root-cls')
+    expect(m.host.innerHTML).toContain('brand-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="hdr-brand"')
+    expect(m.host.innerHTML).toContain('Brand')
+    expect(m.host.innerHTML).toContain('nav-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="hdr-nav"')
+    expect(m.host.innerHTML).toContain('<nav')
+    expect(m.host.innerHTML).toContain('act-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="hdr-act"')
+    expect(m.host.innerHTML).toContain('Act')
   })
 })

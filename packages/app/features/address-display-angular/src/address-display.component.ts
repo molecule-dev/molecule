@@ -49,13 +49,7 @@ function joinAddress(a: Address): string[] {
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `<ng-content select="[slot=leading]" />
-    <div [class]="innerClass()">
-      <span #nameSpan [class]="nameClass()">@if (hasName) {<ng-container>{{ name }}</ng-container>}<ng-content select="[slot=name]" /></span>
-      @if (inline) {<span>{{ inlineText() }}</span>} @else {<address [style.font-style]="'normal'">@for (line of lines(); track $index) {<span [style.display]="'block'">{{ line }}</span>}</address>}
-      @if (hasPhone) {<a [attr.href]="'tel:' + phone" [class]="linkClass()">{{ phone }}</a>}
-    </div>
-    <ng-content select="[slot=actions]" />`,
+  template: `<ng-content select="[slot=leading]" /><div #bodyDiv [class]="innerClass()"><span #nameSpan [class]="nameClass()">@if (hasName) {<ng-container>{{ name }}</ng-container>}<ng-content select="[slot=name]" /></span>@if (address) {@if (inline) {<span>{{ inlineText() }}</span>} @else {<address [style.font-style]="'normal'">@for (line of lines(); track $index) {<span [style.display]="'block'">{{ line }}</span>}</address>}}@if (hasPhone) {<a [attr.href]="'tel:' + phone" [class]="linkClass()">{{ phone }}</a>}</div><ng-content select="[slot=actions]" /><ng-content></ng-content>`,
 })
 export class AddressDisplay {
   /** Address fields. */
@@ -69,18 +63,30 @@ export class AddressDisplay {
   /** Extra classes. */
   className?: string
 
+  /** The body wrapper (detached when no legacy address/name/phone is provided). */
+  @ViewChild('bodyDiv', { static: true }) private bodyDiv?: ElementRef<HTMLDivElement>
   /** The name span (always in the body; detached while it has nothing to render). */
   @ViewChild('nameSpan', { static: true }) private nameSpan?: ElementRef<HTMLSpanElement>
 
   /**
-   * Keeps the name span on the page only while it renders a text input or
-   * projected `[slot=name]` content, re-decided whenever either changes (a
-   * name taken away and given back included).
+   * Keeps the body wrapper and name span on the page only while they render
+   * legacy inputs or projected `[slot=name]` content, re-decided whenever
+   * either changes (a name taken away and given back included).
    */
   constructor() {
     usePlacement((hasContent) => {
       const span = this.nameSpan?.nativeElement
-      setElementPresent(span, this.hasName || (span ? hasContent(span) : false))
+      const showName = this.hasName || (span ? hasContent(span) : false)
+      const hasBody = this.address !== undefined || showName || this.hasPhone
+      const bodyDiv = this.bodyDiv?.nativeElement
+      if (bodyDiv) {
+        if (hasBody) {
+          setElementPresent(bodyDiv, true)
+          setElementPresent(span, showName)
+        } else {
+          setElementPresent(bodyDiv, false)
+        }
+      }
     })
   }
 
@@ -159,5 +165,141 @@ export class AddressDisplay {
    */
   inlineText(): string {
     return this.lines().join(', ')
+  }
+}
+
+/** Leading icon / avatar container for a composed {@link AddressDisplay}. */
+@Component({
+  selector: 'div[mol-address-display-leading]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AddressDisplayLeading {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the leading container class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.shrink0, this.className)
+  }
+}
+
+/** Content column for a composed {@link AddressDisplay}. */
+@Component({
+  selector: 'div[mol-address-display-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AddressDisplayBody {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the body column class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex1, cm.stack(1), cm.textSize('sm'), this.className)
+  }
+}
+
+/** Name / label span for a composed {@link AddressDisplay}. */
+@Component({
+  selector: 'span[mol-address-display-name]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AddressDisplayName {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the name span class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.fontWeight('semibold'), this.className)
+  }
+}
+
+/** Address lines container (`<address>`) for a composed {@link AddressDisplay}. */
+@Component({
+  selector: 'address[mol-address-display-lines]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[style.font-style]': "'normal'",
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AddressDisplayLines {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the address lines class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.stack(0), this.className)
+  }
+}
+
+/** Trailing actions container for a composed {@link AddressDisplay}. */
+@Component({
+  selector: 'div[mol-address-display-actions]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AddressDisplayActions {
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+
+  /**
+   * Computes the actions container class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.shrink0, this.className)
   }
 }

@@ -15,7 +15,8 @@
   } from './types.js'
   import { useSafeTranslation } from './useSafeTranslation.js'
 
-  let { visible, onClose, position, config }: EmbeddableChatPanelProps = $props()
+  let { visible, onClose, position, config, children, className }: EmbeddableChatPanelProps =
+    $props()
 
   const { t } = useSafeTranslation()
 
@@ -263,6 +264,7 @@
     role="dialog"
     aria-label={headerLabel}
     data-mol-id="embeddable-chat-panel"
+    class={className}
     style={panelStyle()}
   >
     <header style={headerStyle()}>
@@ -314,6 +316,8 @@
         <p role="alert" data-mol-id="embeddable-chat-error" style={errorStyle}>{error}</p>
       {/if}
     </div>
+
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 
     <form
       onsubmit={(event) => {

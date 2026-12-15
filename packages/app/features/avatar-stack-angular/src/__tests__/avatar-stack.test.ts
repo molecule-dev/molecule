@@ -85,7 +85,8 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
 })
 
 const { AvatarStack } = await import('../avatar-stack.component.js')
-const { UserChip } = await import('../user-chip.component.js')
+const { UserChip, UserChipBody, UserChipName, UserChipSubtitle } =
+  await import('../user-chip.component.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -108,13 +109,14 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
+  const imports = Array.isArray(component) ? component : [component]
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports,
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -219,6 +221,16 @@ describe('AvatarStack', () => {
     const m = await renderStack({ people: people.slice(0, 2), className: 'stack-cls' })
     expect(m.host.innerHTML).toContain('stack-cls')
   })
+
+  it('renders children inside the stack', async () => {
+    const m = await mount(
+      `<div mol-avatar-stack [people]="p['people']"><button type="button" data-add>+</button></div>`,
+      AvatarStack as Type<unknown>,
+      { people: people.slice(0, 2) },
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('data-add')
+  })
 })
 
 describe('UserChip', () => {
@@ -270,5 +282,52 @@ describe('UserChip', () => {
   it('forwards className', async () => {
     const m = await renderChip({ name: 'A', className: 'chip-cls' })
     expect(m.host.innerHTML).toContain('chip-cls')
+  })
+
+  it('renders children alongside preset props', async () => {
+    const m = await mount(
+      `<div mol-user-chip [name]="p['name']"><span data-child>Verified</span></div>`,
+      UserChip as Type<unknown>,
+      { name: 'Alice' },
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('Alice')
+    expect(m.host.innerHTML).toContain('data-child')
+    expect(m.host.innerHTML).toContain('Verified')
+  })
+
+  it('composes freely with children and compound sub-components without requiring name', async () => {
+    const m = await mount(
+      `<div mol-user-chip className="custom-chip"><div mol-user-chip-body><span mol-user-chip-name>Grace Hopper</span><span mol-user-chip-subtitle>Admiral</span></div></div>`,
+      [
+        UserChip as Type<unknown>,
+        UserChipBody as Type<unknown>,
+        UserChipName as Type<unknown>,
+        UserChipSubtitle as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('custom-chip')
+    expect(m.host.innerHTML).toContain('Grace Hopper')
+    expect(m.host.innerHTML).toContain('Admiral')
+    expect(m.host.innerHTML).not.toContain('data-avatar-name=')
+  })
+
+  it('forwards className and dataMolId on UserChipBody, UserChipName, and UserChipSubtitle', async () => {
+    const m = await mount(
+      `<div mol-user-chip-body className="body-cls" dataMolId="chip-body"><span mol-user-chip-name className="name-cls" dataMolId="chip-name">Ada</span><span mol-user-chip-subtitle className="sub-cls" dataMolId="chip-sub">Maintainer</span></div>`,
+      [
+        UserChipBody as Type<unknown>,
+        UserChipName as Type<unknown>,
+        UserChipSubtitle as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('body-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="chip-body"')
+    expect(m.host.innerHTML).toContain('name-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="chip-name"')
+    expect(m.host.innerHTML).toContain('sub-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="chip-sub"')
   })
 })

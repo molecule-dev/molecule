@@ -16,6 +16,8 @@ import {
 
 import {
   MolPlacement,
+  placeContent,
+  placeContentBefore,
   setElementPresent,
   type SlotReader,
   usePlacement,
@@ -85,19 +87,19 @@ const textOf = (value: unknown): string =>
   },
   template: `@switch (levelTag()) {
       @case (2) {
-        <h2><ng-container [ngTemplateOutlet]="headingBody" /></h2>
+        <h2 #headingEl><ng-container [ngTemplateOutlet]="headingBody" /></h2>
       }
       @case (4) {
-        <h4><ng-container [ngTemplateOutlet]="headingBody" /></h4>
+        <h4 #headingEl><ng-container [ngTemplateOutlet]="headingBody" /></h4>
       }
       @case (5) {
-        <h5><ng-container [ngTemplateOutlet]="headingBody" /></h5>
+        <h5 #headingEl><ng-container [ngTemplateOutlet]="headingBody" /></h5>
       }
       @case (6) {
-        <h6><ng-container [ngTemplateOutlet]="headingBody" /></h6>
+        <h6 #headingEl><ng-container [ngTemplateOutlet]="headingBody" /></h6>
       }
       @default {
-        <h3><ng-container [ngTemplateOutlet]="headingBody" /></h3>
+        <h3 #headingEl><ng-container [ngTemplateOutlet]="headingBody" /></h3>
       }
     }
     <div #bodyWrap [attr.hidden]="keepMounted && !isOpen() ? '' : null">
@@ -138,7 +140,7 @@ const textOf = (value: unknown): string =>
           } @else {
             <span aria-hidden="true">{{ isOpen() ? '▾' : '▸' }}</span>
           }
-          <span
+          <span #titleWrap
             ><ng-content select="[slot=title]"></ng-content>
             @if (titleTemplate(); as titleTpl) {
               <ng-container [ngTemplateOutlet]="titleTpl" />
@@ -146,7 +148,7 @@ const textOf = (value: unknown): string =>
               {{ title }}
             }
           </span>
-          <ng-content select="[slot=badge]"></ng-content>
+          <span #badgeCapture><ng-content select="[slot=badge]"></ng-content></span>
           @if (badgeTemplate(); as badgeTpl) {
             <ng-container [ngTemplateOutlet]="badgeTpl" />
           } @else if (badgeText()) {
@@ -191,6 +193,12 @@ export class CollapsibleSection implements OnInit {
   /** Extra classes. */
   className?: string
 
+  /** The heading element (detached when composing purely with children). */
+  @ViewChild('headingEl') headingEl?: ElementRef<HTMLElement>
+  /** The title wrapper (for detecting `[slot=title]` projection). */
+  @ViewChild('titleWrap') titleWrap?: ElementRef<HTMLElement>
+  /** The badge slot capture point (for detecting `[slot=badge]` projection). */
+  @ViewChild('badgeCapture') badgeCapture?: ElementRef<HTMLElement>
   /** The body `<div>` (detached while collapsed, as React renders it conditionally). */
   @ViewChild('bodyWrap') bodyWrap?: ElementRef<HTMLElement>
   /** The actions `<span>` (detached when there are no actions). */
@@ -407,9 +415,44 @@ export class CollapsibleSection implements OnInit {
    * @param hasContent - Reads whether a slot has content.
    */
   private reconcile(hasContent: SlotReader): void {
+    const headingEl = this.headingEl?.nativeElement
+    const titleWrap = this.titleWrap?.nativeElement
+    const badgeCapture = this.badgeCapture?.nativeElement
     const actions = this.actionsWrap?.nativeElement
+    const bodyWrap = this.bodyWrap?.nativeElement
+
+    placeContentBefore(badgeCapture, badgeCapture)
+    setElementPresent(badgeCapture, false)
+
+    const hasTitleSlot = titleWrap ? hasContent(titleWrap) : false
+    const hasBadgeSlot = badgeCapture ? hasContent(badgeCapture) : false
     if (actions) this.hasActionsSlot = hasContent(actions)
-    setElementPresent(actions, this.actionsContent())
-    setElementPresent(this.bodyWrap?.nativeElement, this.isOpen() || Boolean(this.keepMounted))
+
+    const hasLegacyHeader =
+      typeof this.title === 'string' ||
+      this.titleTemplate() !== null ||
+      this.badge !== undefined ||
+      this.actions !== undefined ||
+      this.indicator !== undefined ||
+      this.renderIndicator !== undefined ||
+      this.expanded !== undefined ||
+      this.defaultExpanded !== undefined ||
+      this.onExpandedChange !== undefined ||
+      this.level !== undefined ||
+      this.keepMounted !== undefined ||
+      hasTitleSlot ||
+      hasBadgeSlot ||
+      this.hasActionsSlot
+
+    if (hasLegacyHeader) {
+      setElementPresent(headingEl, true)
+      setElementPresent(actions, this.actionsContent())
+      placeContent(bodyWrap, null)
+      setElementPresent(bodyWrap, this.isOpen() || Boolean(this.keepMounted))
+    } else {
+      setElementPresent(headingEl, false)
+      placeContentBefore(bodyWrap, bodyWrap)
+      setElementPresent(bodyWrap, false)
+    }
   }
 }

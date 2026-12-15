@@ -93,7 +93,14 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
 
 import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
-import { ContactForm } from '../ContactForm.js'
+import {
+  ContactForm,
+  ContactFormDescription,
+  ContactFormError,
+  ContactFormHeader,
+  ContactFormSuccess,
+  ContactFormTitle,
+} from '../index.js'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -156,5 +163,69 @@ describe('ContactForm', () => {
   it('forwards className onto the form', () => {
     const markup = render({ className: 'cf-cls' })
     expect(markup).toContain('cf-cls')
+  })
+
+  it('renders children inside the form', () => {
+    const markup = render(
+      { className: 'cf-with-children' },
+      { default: () => [h('input', { 'data-child-field': '' })] },
+    )
+    expect(markup).toContain('cf-with-children')
+    expect(markup).toContain('data-child-field=""')
+  })
+
+  it('renders compound sub-components ContactFormHeader, ContactFormTitle, ContactFormDescription, ContactFormError, and ContactFormSuccess', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h('div', [
+            h(
+              ContactFormHeader,
+              { className: 'hdr-cls', dataMolId: 'hdr-id' },
+              {
+                default: () => [
+                  h(
+                    ContactFormTitle,
+                    { className: 'ttl-cls', dataMolId: 'ttl-id' },
+                    { default: () => ['Contact'] },
+                  ),
+                  h(
+                    ContactFormDescription,
+                    { className: 'desc-cls', dataMolId: 'desc-id' },
+                    { default: () => ['Fast reply'] },
+                  ),
+                ],
+              },
+            ),
+            h(
+              ContactFormError,
+              { className: 'err-cls', dataMolId: 'err-id' },
+              { default: () => ['Failed'] },
+            ),
+            h(
+              ContactFormSuccess,
+              { className: 'ok-cls', dataMolId: 'ok-id' },
+              { default: () => ['Sent'] },
+            ),
+          ]),
+      }),
+    )
+    app.mount(host)
+    const markup = host.innerHTML
+    app.unmount()
+    host.remove()
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="hdr-id"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('Contact')
+    expect(markup).toContain('desc-cls')
+    expect(markup).toContain('Fast reply')
+    expect(markup).toContain('role="alert"')
+    expect(markup).toContain('err-cls')
+    expect(markup).toContain('Failed')
+    expect(markup).toContain('ok-cls')
+    expect(markup).toContain('Sent')
   })
 })

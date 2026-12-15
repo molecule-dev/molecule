@@ -19,6 +19,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createSimpleI18nProvider, setProvider as setI18nProvider } from '@molecule/app-i18n'
 
+import { EmbeddableChatLauncher } from '../EmbeddableChatLauncher.jsx'
+import { EmbeddableChatPanel } from '../EmbeddableChatPanel.jsx'
 import { EmbeddableChatWidget, type EmbeddableChatWidgetProps } from '../EmbeddableChatWidget.jsx'
 import { mountEmbeddableChatWidget } from '../mount.jsx'
 import type { EmbeddableChatWidgetConfig } from '../types.js'
@@ -171,6 +173,75 @@ describe('<EmbeddableChatWidget>', () => {
     const launcher = host.querySelector('[data-mol-id="embeddable-chat-launcher"]') as HTMLElement
     expect(launcher.style.left).toBe('24px')
     expect(launcher.style.right).toBe('')
+  })
+
+  it('renders custom children and className on EmbeddableChatLauncher', () => {
+    setI18nProvider(createSimpleI18nProvider('en'))
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    disposers.push(
+      render(
+        () => (
+          <EmbeddableChatLauncher
+            visible
+            onOpen={() => {}}
+            position="bottom-right"
+            className="launcher-custom"
+          >
+            <span data-custom-launcher="">Help</span>
+          </EmbeddableChatLauncher>
+        ),
+        host,
+      ),
+    )
+    const launcher = host.querySelector('[data-mol-id="embeddable-chat-launcher"]') as HTMLElement
+    expect(launcher.className).toContain('launcher-custom')
+    expect(launcher.querySelector('[data-custom-launcher]')?.textContent).toBe('Help')
+    expect(launcher.querySelector('svg')).toBeNull()
+  })
+
+  it('renders custom children and className on EmbeddableChatPanel and EmbeddableChatWidget', () => {
+    setI18nProvider(createSimpleI18nProvider('en'))
+    const cfg = configWith(makeStreamingFetch([]))
+    const panelHost = document.createElement('div')
+    document.body.appendChild(panelHost)
+    disposers.push(
+      render(
+        () => (
+          <EmbeddableChatPanel
+            visible
+            onClose={() => {}}
+            position="bottom-right"
+            config={cfg}
+            className="panel-custom"
+          >
+            <div data-panel-extra="">Disclaimer</div>
+          </EmbeddableChatPanel>
+        ),
+        panelHost,
+      ),
+    )
+    const panel = panelHost.querySelector('[data-mol-id="embeddable-chat-panel"]') as HTMLElement
+    expect(panel.className).toContain('panel-custom')
+    expect(panel.querySelector('[data-panel-extra]')?.textContent).toBe('Disclaimer')
+
+    const widgetHost = document.createElement('div')
+    document.body.appendChild(widgetHost)
+    disposers.push(
+      render(
+        () => (
+          <EmbeddableChatWidget config={cfg} defaultOpen className="widget-custom">
+            <div data-widget-extra="">Quick replies</div>
+          </EmbeddableChatWidget>
+        ),
+        widgetHost,
+      ),
+    )
+    const widgetPanel = widgetHost.querySelector(
+      '[data-mol-id="embeddable-chat-panel"]',
+    ) as HTMLElement
+    expect(widgetPanel.className).toContain('widget-custom')
+    expect(widgetPanel.querySelector('[data-widget-extra]')?.textContent).toBe('Quick replies')
   })
 })
 

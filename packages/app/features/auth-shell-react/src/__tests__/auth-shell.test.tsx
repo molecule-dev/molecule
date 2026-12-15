@@ -39,6 +39,7 @@ vi.mock('@molecule/app-react/link', async (importOriginal) => ({
     createElement('a', { href: to, 'data-link': '' }, children),
 }))
 
+const { AuthFormStateProvider } = await import('../AuthFormStateProvider.js')
 const {
   AuthShell,
   AuthShellContainer,
@@ -76,6 +77,17 @@ describe('AuthShellDecoration', () => {
       createElement(AuthShellDecoration, { children: createElement('div', { 'data-orb': '' }) }),
     )
     expect(markup).toContain('data-orb=""')
+    expect(markup).toContain('authShellDecoration')
+  })
+
+  it('forwards className on AuthShellDecoration', () => {
+    const markup = html(
+      createElement(AuthShellDecoration, {
+        className: 'dec-cls',
+        children: createElement('div', { 'data-orb': '' }),
+      }),
+    )
+    expect(markup).toContain('dec-cls')
     expect(markup).toContain('authShellDecoration')
   })
 })
@@ -124,6 +136,29 @@ describe('AuthShellHeading', () => {
     expect(bare).not.toContain('welcome back')
     expect(bare).not.toContain('ACCOUNT')
   })
+
+  it('renders children and forwards className on AuthShellHeading', () => {
+    const markup = html(
+      createElement(AuthShellHeading, {
+        heading: 'Sign in',
+        className: 'head-cls',
+        children: createElement('span', { 'data-extra': '' }, 'extra'),
+      }),
+    )
+    expect(markup).toContain('head-cls')
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('extra')
+  })
+
+  it('renders children without requiring heading on AuthShellHeading', () => {
+    const markup = html(
+      createElement(AuthShellHeading, {
+        children: createElement('h2', { 'data-custom': '' }, 'Custom Title'),
+      }),
+    )
+    expect(markup).toContain('Custom Title')
+    expect(markup).not.toContain('<h1')
+  })
 })
 
 describe('AuthShellFooter', () => {
@@ -133,6 +168,17 @@ describe('AuthShellFooter', () => {
     )
     expect(markup).toContain('<footer')
     expect(markup).toContain('data-f=""')
+  })
+
+  it('forwards className on AuthShellFooter', () => {
+    const markup = html(
+      createElement(AuthShellFooter, {
+        className: 'foot-cls',
+        children: createElement('span', { 'data-f': '' }),
+      }),
+    )
+    expect(markup).toContain('foot-cls')
+    expect(markup).toContain('authShellFooter')
   })
 })
 
@@ -175,6 +221,21 @@ describe('AuthShellBackLink', () => {
     expect(markup).toContain('Go back')
     // An explicit label bypasses t(), so no marker wraps it.
     expect(markup).not.toContain('«')
+  })
+
+  it('renders children and forwards className on AuthShellBackLink', () => {
+    const markup = html(
+      createElement(AuthShellBackLink, {
+        to: '/dashboard',
+        className: 'back-cls',
+        children: createElement('span', { 'data-custom-link': '' }, 'Return'),
+      }),
+    )
+    expect(markup).toContain('back-cls')
+    expect(markup).toContain('href="/dashboard"')
+    expect(markup).toContain('data-custom-link=""')
+    expect(markup).toContain('Return')
+    expect(markup).not.toContain('«auth.backHome»')
   })
 })
 
@@ -306,5 +367,31 @@ describe('AuthShell (preset)', () => {
     )
     expect(markup).not.toContain('«auth.backHome»')
     expect(markup).not.toContain('arrow_back')
+  })
+
+  it('forwards className and allows composing children without heading on AuthShell', () => {
+    const markup = html(
+      createElement(AuthShell, {
+        className: 'shell-cls',
+        showBackLink: false,
+        children: createElement('div', { 'data-composed': '' }, 'Composed'),
+      }),
+    )
+    expect(markup).toContain('shell-cls')
+    expect(markup).toContain('data-composed=""')
+    expect(markup).not.toContain('<h1')
+  })
+})
+
+describe('AuthFormStateProvider', () => {
+  it('forwards className when provided on AuthFormStateProvider', () => {
+    const markup = html(
+      createElement(AuthFormStateProvider, {
+        className: 'provider-cls',
+        children: createElement('span', { 'data-p': '' }, 'inner'),
+      }),
+    )
+    expect(markup).toContain('provider-cls')
+    expect(markup).toContain('data-p=""')
   })
 })

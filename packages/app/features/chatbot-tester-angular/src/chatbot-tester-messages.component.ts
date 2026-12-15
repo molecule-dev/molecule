@@ -9,6 +9,7 @@ import { Component, ElementRef, inject, TemplateRef, ViewChild } from '@angular/
 
 import {
   MolPlacement,
+  placeContent,
   placeContentBefore,
   placeElementBefore,
   setElementPresent,
@@ -38,18 +39,20 @@ import type { TesterMessage } from './types.js'
   standalone: true,
   hostDirectives: [MolPlacement],
   imports: [NgTemplateOutlet],
-  inputs: ['messages', 'loading', 'emptyState'],
+  inputs: ['messages', 'loading', 'emptyState', 'className'],
   // prettier-ignore
   template: `<div #emptyRoot [class]="emptyClasses()"><span #emptySlot>@if (emptyTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (hasEmptyText()) {<ng-container>{{ textOf(emptyState) }}</ng-container>}<ng-content select="[slot=emptyState]"></ng-content></span></div>
-<div #listRoot [class]="listClasses()"><div [class]="stackClasses()">@for (msg of messagesOf(); track msg.id) {<div [class]="rowClasses(msg)"><div [class]="bubbleClasses(msg)">{{ msg.content }}@if (msg.timestamp) {<div [class]="timeClasses(msg)">{{ msg.timestamp }}</div>}</div></div>}@if (loading) {<div [class]="typingClasses()">...</div>}<div></div></div></div>`,
+<div #listRoot [class]="listClasses()"><div [class]="stackClasses()">@for (msg of messagesOf(); track msg.id) {<div [class]="rowClasses(msg)"><div [class]="bubbleClasses(msg)">{{ msg.content }}@if (msg.timestamp) {<div [class]="timeClasses(msg)">{{ msg.timestamp }}</div>}</div></div>}@if (loading) {<div [class]="typingClasses()">...</div>}<span #childrenSlot><ng-content></ng-content></span><div #scrollAnchor></div></div></div>`,
 })
 export class ChatbotTesterMessages {
   /** The transcript, in display order. */
-  messages: TesterMessage[] = []
+  messages?: TesterMessage[]
   /** A reply is in flight: the typing indicator is appended. */
   loading?: boolean
   /** Empty-state content — a template reference or `[slot=emptyState]` content. */
   emptyState?: unknown
+  /** Extra classes on the transcript container. */
+  className?: string
 
   /** The empty-state wrapper (React's first root). */
   @ViewChild('emptyRoot') private emptyRoot?: ElementRef<HTMLElement>
@@ -57,6 +60,10 @@ export class ChatbotTesterMessages {
   @ViewChild('listRoot') private listRoot?: ElementRef<HTMLElement>
   /** The projected empty-state capture point. */
   @ViewChild('emptySlot') private emptySlot?: ElementRef<HTMLElement>
+  /** The projected default children capture point. */
+  @ViewChild('childrenSlot') private childrenSlot?: ElementRef<HTMLElement>
+  /** The bottom scroll anchor inside the stack. */
+  @ViewChild('scrollAnchor') private scrollAnchor?: ElementRef<HTMLElement>
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
 
@@ -87,7 +94,11 @@ export class ChatbotTesterMessages {
    * @returns The class string.
    */
   emptyClasses(): string {
-    return this.cm().cn(this.cm().flex1, this.cm().flex({ align: 'center', justify: 'center' }))
+    return this.cm().cn(
+      this.cm().flex1,
+      this.cm().flex({ align: 'center', justify: 'center' }),
+      this.className,
+    )
   }
 
   /**
@@ -100,6 +111,7 @@ export class ChatbotTesterMessages {
       this.cm().sp('px', 6),
       this.cm().sp('py', 4),
       this.cm().chatbotTesterMessageList,
+      this.className,
     )
   }
 
@@ -197,6 +209,8 @@ export class ChatbotTesterMessages {
   private reconcile(hasContent: SlotReader): void {
     const host = this.host.nativeElement
     const emptySlot = this.emptySlot?.nativeElement
+    const childrenSlot = this.childrenSlot?.nativeElement
+    const scrollAnchor = this.scrollAnchor?.nativeElement
     const emptyRoot = this.emptyRoot?.nativeElement
     const listRoot = this.listRoot?.nativeElement
     const hasEmpty =
@@ -207,6 +221,9 @@ export class ChatbotTesterMessages {
     // itself leaves the page.
     placeContentBefore(emptySlot, emptySlot)
     setElementPresent(emptySlot, false)
+    if (hasEmpty) placeContent(childrenSlot, emptyRoot ?? null)
+    else placeContentBefore(childrenSlot, scrollAnchor)
+    setElementPresent(childrenSlot, false)
     setElementPresent(emptyRoot, hasEmpty)
     setElementPresent(listRoot, !hasEmpty)
     const root = hasEmpty ? emptyRoot : listRoot

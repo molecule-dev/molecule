@@ -4,13 +4,13 @@
   background decoration (orbs, mesh gradients, radial glows).
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte'
-
   import { getClassMap } from '@molecule/app-ui'
 
-  let { children }: { children?: Snippet } = $props()
+  import type { AuthShellDecorationProps } from './types.js'
+
+  let { children, className }: AuthShellDecorationProps = $props()
 
   const cm = $derived(getClassMap())
 </script>
 
-<div class={cm.cn(cm.authShellDecoration)}>{@render children?.()}</div>
+<div class={cm.cn(cm.authShellDecoration, className)}>{@render children?.()}</div>

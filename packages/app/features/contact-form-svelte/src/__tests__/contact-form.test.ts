@@ -51,6 +51,11 @@ vi.mock('@molecule/app-svelte', async (importOriginal) => ({
 // suite's UI mocks produce (`aria-label`, placeholder, button text).
 
 import ContactForm from '../ContactForm.svelte'
+import ContactFormDescription from '../ContactFormDescription.svelte'
+import ContactFormError from '../ContactFormError.svelte'
+import ContactFormHeader from '../ContactFormHeader.svelte'
+import ContactFormSuccess from '../ContactFormSuccess.svelte'
+import ContactFormTitle from '../ContactFormTitle.svelte'
 import type { ContactFormProps } from '../types.js'
 
 interface Mounted {
@@ -123,5 +128,59 @@ describe('ContactForm', () => {
 
   it('forwards className onto the form', () => {
     expect(render({ className: 'cf-cls' }).target.innerHTML).toContain('cf-cls')
+  })
+
+  it('renders children inside the form', () => {
+    const children = createRawSnippet(() => ({ render: () => '<input data-child-field="" />' }))
+    const markup = render({ className: 'cf-with-children', children }).target.innerHTML
+    expect(markup).toContain('cf-with-children')
+    expect(markup).toContain('data-child-field=""')
+  })
+
+  it('renders compound sub-components ContactFormHeader, ContactFormTitle, ContactFormDescription, ContactFormError, and ContactFormSuccess', () => {
+    const mountPart = (comp: never, props: Record<string, unknown>): string => {
+      const target = document.createElement('div')
+      document.body.appendChild(target)
+      const instance = mount(comp, { target, props })
+      const out = target.innerHTML
+      void unmount(instance)
+      target.remove()
+      return out
+    }
+    expect(
+      mountPart(ContactFormHeader as never, {
+        className: 'hdr-cls',
+        dataMolId: 'hdr-id',
+        children: 'Hdr',
+      }),
+    ).toContain('data-mol-id="hdr-id"')
+    expect(
+      mountPart(ContactFormTitle as never, {
+        className: 'ttl-cls',
+        dataMolId: 'ttl-id',
+        children: 'Contact',
+      }),
+    ).toContain('Contact')
+    expect(
+      mountPart(ContactFormDescription as never, {
+        className: 'desc-cls',
+        dataMolId: 'desc-id',
+        children: 'Fast reply',
+      }),
+    ).toContain('Fast reply')
+    const errOut = mountPart(ContactFormError as never, {
+      className: 'err-cls',
+      dataMolId: 'err-id',
+      children: 'Failed',
+    })
+    expect(errOut).toContain('role="alert"')
+    expect(errOut).toContain('Failed')
+    const okOut = mountPart(ContactFormSuccess as never, {
+      className: 'ok-cls',
+      dataMolId: 'ok-id',
+      children: 'Sent',
+    })
+    expect(okOut).toContain('ok-cls')
+    expect(okOut).toContain('Sent')
   })
 })

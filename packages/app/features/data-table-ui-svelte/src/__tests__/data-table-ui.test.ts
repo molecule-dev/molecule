@@ -38,10 +38,15 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 
 import DataTableCard from '../DataTableCard.svelte'
+import DataTableCardBody from '../DataTableCardBody.svelte'
+import DataTableCardHeader from '../DataTableCardHeader.svelte'
+import DataTableCardTitle from '../DataTableCardTitle.svelte'
 import RowWithActions from '../RowWithActions.svelte'
 import TableEmpty from '../TableEmpty.svelte'
 import TableFooter from '../TableFooter.svelte'
 import TableToolbar from '../TableToolbar.svelte'
+import TableToolbarGroup from '../TableToolbarGroup.svelte'
+import TableToolbarRow from '../TableToolbarRow.svelte'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -149,6 +154,41 @@ describe('DataTableCard', () => {
     expect(markup).toContain('data-mol-id="tbl-x"')
     expect(markup).toContain('card-cls')
   })
+
+  it('composes freely with children and compound sub-components without legacy columns prop', () => {
+    const titleHtml = render(DataTableCardTitle, { children: 'Custom Table' })
+    const headerHtml = render(DataTableCardHeader, { children: raw(titleHtml) })
+    const bodyHtml = render(DataTableCardBody, {
+      children: raw('<div data-custom="">Body</div>'),
+    })
+    const markup = render(DataTableCard, {
+      className: 'composed-card',
+      children: raw(`<div>${headerHtml}${bodyHtml}</div>`),
+    })
+    expect(markup).toContain('composed-card')
+    expect(markup).toContain('<h3')
+    expect(markup).toContain('Custom Table')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).not.toContain('<table')
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', () => {
+    const markup = [
+      render(DataTableCardHeader, {
+        className: 'hdr-cls',
+        dataMolId: 'dtc-hdr',
+        children: raw('<span>H</span>'),
+      }),
+      render(DataTableCardTitle, { className: 'ttl-cls', dataMolId: 'dtc-ttl', children: 'T' }),
+      render(DataTableCardBody, { className: 'body-cls', dataMolId: 'dtc-body', children: 'B' }),
+    ].join('')
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="dtc-hdr"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="dtc-ttl"')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="dtc-body"')
+  })
 })
 
 describe('RowWithActions', () => {
@@ -223,6 +263,17 @@ describe('TableFooter', () => {
     const markup = render(TableFooter, { className: 'foot-cls' })
     expect(markup).toContain('foot-cls')
   })
+
+  it('composes freely with children without legacy left/right slots', () => {
+    const markup = render(TableFooter, {
+      className: 'composed-foot',
+      children: raw('<span data-summary="">10 rows</span>'),
+    })
+    expect(markup).toContain('composed-foot')
+    expect(markup).toContain('data-summary=""')
+    expect(markup).toContain('10 rows')
+    expect(markup).not.toContain('<div></div>')
+  })
 })
 
 describe('TableToolbar', () => {
@@ -240,5 +291,28 @@ describe('TableToolbar', () => {
   it('forwards className', () => {
     const markup = render(TableToolbar, { className: 'tb-cls' })
     expect(markup).toContain('tb-cls')
+  })
+
+  it('composes freely with children and compound sub-components without legacy left/right slots', () => {
+    const grpHtml = render(TableToolbarGroup, {
+      className: 'grp-cls',
+      dataMolId: 'tb-grp',
+      children: raw('<span data-search="">Search</span>'),
+    })
+    const rowHtml = render(TableToolbarRow, {
+      className: 'row-cls',
+      dataMolId: 'tb-row',
+      children: raw(grpHtml),
+    })
+    const markup = render(TableToolbar, {
+      className: 'composed-tb',
+      children: raw(rowHtml),
+    })
+    expect(markup).toContain('composed-tb')
+    expect(markup).toContain('row-cls')
+    expect(markup).toContain('data-mol-id="tb-row"')
+    expect(markup).toContain('grp-cls')
+    expect(markup).toContain('data-mol-id="tb-grp"')
+    expect(markup).toContain('data-search=""')
   })
 })

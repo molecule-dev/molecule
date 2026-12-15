@@ -9,7 +9,13 @@
 
   import type { ChartLegendItem, ChartLegendProps } from './types.js'
 
-  let { items, onToggle, layout = 'horizontal', className }: ChartLegendProps = $props()
+  let {
+    items = [],
+    onToggle,
+    layout = 'horizontal',
+    className,
+    children,
+  }: ChartLegendProps = $props()
 
   const cm = $derived(getClassMap())
   const rootClass = $derived(
@@ -54,4 +60,9 @@
       <span>{@render content(item)}</span>
     {/if}
   {/each}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </div>

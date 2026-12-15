@@ -7,7 +7,7 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, ref, type VNode } from 'vue'
+import { defineComponent, h, type PropType, ref, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
@@ -47,8 +47,9 @@ export const ColorPicker = defineComponent({
     },
     dataMolId: String,
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -141,6 +142,12 @@ export const ColorPicker = defineComponent({
           }),
         )
       }
+
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
 
       return h(
         'div',
@@ -266,6 +273,7 @@ export const ColorPicker = defineComponent({
               ]),
             ),
           ),
+          ...defaultChildren,
         ],
       )
     }

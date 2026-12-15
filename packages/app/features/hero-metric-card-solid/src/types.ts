@@ -53,10 +53,10 @@ export type HeroMetricAccent = HeroMetricSemanticAccent | (string & { __raw?: ne
  * Props for `<HeroMetricCard>`.
  */
 export interface HeroMetricCardProps {
-  /** Title / label for the metric (usually `t('...')`). */
-  title: JSX.Element
-  /** The large primary value (string or formatted number). */
-  value: JSX.Element
+  /** Title / label for the metric (usually `t('...')`). Optional when composing via `children`. */
+  title?: JSX.Element
+  /** The large primary value (string or formatted number). Optional when composing via `children`. */
+  value?: JSX.Element
   /** Optional unit shown next to the value (e.g. `'kcal'`, `'bpm'`). */
   unit?: JSX.Element | null
   /** Optional trend chip rendered below the value. */
@@ -76,7 +76,69 @@ export interface HeroMetricCardProps {
    * announces a loading state to assistive tech.
    */
   loading?: boolean
+  /** Custom composable content rendered inside the metric card body. */
+  children?: JSX.Element
   /** Extra classes on the outer Card. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardBody}. */
+export interface HeroMetricCardBodyProps {
+  /** Metric column content (title, value, trend, subtitle). */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardTitle}. */
+export interface HeroMetricCardTitleProps {
+  /** Metric label content. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardValue}. */
+export interface HeroMetricCardValueProps {
+  /** Primary display value content. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardUnit}. */
+export interface HeroMetricCardUnitProps {
+  /** Unit text or elements displayed next to the value. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardSubtitle}. */
+export interface HeroMetricCardSubtitleProps {
+  /** Supporting subtitle content. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardAside}. */
+export interface HeroMetricCardAsideProps {
+  /** Right-side visual content (progress ring, sparkline, or icon). */
+  children?: JSX.Element
+  /** Extra classes. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
@@ -84,8 +146,10 @@ export interface HeroMetricCardProps {
 
 /** Props for `<HeroMetricTrendChip>`. */
 export interface HeroMetricTrendChipProps {
-  /** Direction + pre-formatted delta string. */
-  trend: HeroMetricTrend
+  /** Direction + pre-formatted delta string. Optional when composing via `children`. */
+  trend?: HeroMetricTrend
+  /** Optional custom or appended chip content. */
+  children?: JSX.Element
   /** Extra classes. */
   className?: string
 }

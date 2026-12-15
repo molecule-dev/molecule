@@ -29,8 +29,17 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { CtaCard } = await import('../CtaCard.js')
-const { EmptyState } = await import('../EmptyState.js')
+const {
+  CtaCard,
+  CtaCardActions,
+  CtaCardBody,
+  CtaCardDescription,
+  CtaCardEyebrow,
+  CtaCardMedia,
+  CtaCardTitle,
+} = await import('../CtaCard.js')
+const { EmptyState, EmptyStateActions, EmptyStateDescription, EmptyStateIcon, EmptyStateTitle } =
+  await import('../EmptyState.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -135,6 +144,58 @@ describe('EmptyState', () => {
     expect(markup).toContain('Section empty')
     expect(markup).not.toContain('<h3')
   })
+
+  it('renders composable children directly inside the empty state', () => {
+    const markup = html(
+      createElement(
+        EmptyState,
+        { className: 'composed-empty' },
+        createElement('div', { 'data-custom': '' }, 'Custom empty body'),
+      ),
+    )
+    expect(markup).toContain('composed-empty')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom empty body')
+    expect(markup).not.toContain('<h3')
+  })
+
+  it('renders EmptyState compound sub-components with merged className and data-mol-id', () => {
+    const markup = html(
+      createElement(
+        EmptyState,
+        { size: 'md', dataMolId: 'es-root' },
+        createElement(
+          EmptyStateIcon,
+          { size: 'md', className: 'ico-cls', dataMolId: 'es-ico' },
+          'I',
+        ),
+        createElement(
+          EmptyStateTitle,
+          { size: 'md', headingLevel: 2, className: 'ttl-cls', dataMolId: 'es-ttl' },
+          'Empty title',
+        ),
+        createElement(
+          EmptyStateDescription,
+          { className: 'dsc-cls', dataMolId: 'es-dsc' },
+          'Empty description',
+        ),
+        createElement(
+          EmptyStateActions,
+          { className: 'act-cls', dataMolId: 'es-act' },
+          createElement('button', { type: 'button' }, 'Create'),
+        ),
+      ),
+    )
+    expect(markup).toContain('ico-cls')
+    expect(markup).toContain('data-mol-id="es-ico"')
+    expect(markup).toContain('<h2')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('Empty title')
+    expect(markup).toContain('dsc-cls')
+    expect(markup).toContain('Empty description')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('Create')
+  })
 })
 
 describe('CtaCard', () => {
@@ -176,5 +237,54 @@ describe('CtaCard', () => {
     )
     expect(markup).toContain('data-mol-id="cta-x"')
     expect(markup).toContain('cta-cls')
+  })
+
+  it('renders composable children directly inside the CTA card', () => {
+    const markup = html(
+      createElement(
+        CtaCard,
+        { className: 'composed-cta' },
+        createElement('div', { 'data-custom': '' }, 'Custom CTA content'),
+      ),
+    )
+    expect(markup).toContain('composed-cta')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom CTA content')
+    expect(markup).not.toContain('<h3')
+  })
+
+  it('renders CtaCard compound sub-components with merged className and data-mol-id', () => {
+    const markup = html(
+      createElement(
+        CtaCard,
+        { layout: 'horizontal', dataMolId: 'cta-root' },
+        createElement(CtaCardMedia, { className: 'med-cls', dataMolId: 'cta-med' }, 'M'),
+        createElement(
+          CtaCardBody,
+          { className: 'bdy-cls', dataMolId: 'cta-bdy' },
+          createElement(CtaCardEyebrow, { className: 'eye-cls', dataMolId: 'cta-eye' }, 'NEW'),
+          createElement(CtaCardTitle, { className: 'ttl-cls', dataMolId: 'cta-ttl' }, 'Upgrade'),
+          createElement(
+            CtaCardDescription,
+            { className: 'dsc-cls', dataMolId: 'cta-dsc' },
+            'More features',
+          ),
+          createElement(
+            CtaCardActions,
+            { className: 'act-cls', dataMolId: 'cta-act' },
+            createElement('button', { type: 'button' }, 'Start'),
+          ),
+        ),
+      ),
+    )
+    expect(markup).toContain('med-cls')
+    expect(markup).toContain('bdy-cls')
+    expect(markup).toContain('eye-cls')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('dsc-cls')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="cta-ttl"')
+    expect(markup).toContain('Upgrade')
+    expect(markup).toContain('Start')
   })
 })

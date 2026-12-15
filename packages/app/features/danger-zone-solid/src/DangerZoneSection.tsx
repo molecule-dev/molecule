@@ -9,12 +9,84 @@
  * @module
  */
 
-import type { JSX } from 'solid-js'
+import { type JSX, Show } from 'solid-js'
 
+import { ResolveNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Card } from '@molecule/app-ui-solid'
 
-import type { DangerZoneSectionProps } from './types.js'
+import type {
+  DangerZoneSectionActionsProps,
+  DangerZoneSectionDescriptionProps,
+  DangerZoneSectionHeaderProps,
+  DangerZoneSectionProps,
+  DangerZoneSectionTitleProps,
+} from './types.js'
+
+/**
+ * Header region for a composed {@link DangerZoneSection}.
+ *
+ * @param props - Component props (see {@link DangerZoneSectionHeaderProps}).
+ * @returns The rendered header element.
+ */
+export function DangerZoneSectionHeader(props: DangerZoneSectionHeaderProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <header data-mol-id={props.dataMolId} class={cm.cn(cm.stack(1 as const), props.className)}>
+      {props.children}
+    </header>
+  )
+}
+
+/**
+ * Heading for a composed {@link DangerZoneSection}.
+ *
+ * @param props - Component props (see {@link DangerZoneSectionTitleProps}).
+ * @returns The rendered heading element.
+ */
+export function DangerZoneSectionTitle(props: DangerZoneSectionTitleProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <h3
+      data-mol-id={props.dataMolId}
+      class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'), props.className)}
+    >
+      {props.children}
+    </h3>
+  )
+}
+
+/**
+ * Description text for a composed {@link DangerZoneSection}.
+ *
+ * @param props - Component props (see {@link DangerZoneSectionDescriptionProps}).
+ * @returns The rendered paragraph element.
+ */
+export function DangerZoneSectionDescription(
+  props: DangerZoneSectionDescriptionProps,
+): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <p data-mol-id={props.dataMolId} class={cm.cn(cm.textSize('sm'), props.className)}>
+      {props.children}
+    </p>
+  )
+}
+
+/**
+ * Right-aligned action row for a composed {@link DangerZoneSection}.
+ *
+ * @param props - Component props (see {@link DangerZoneSectionActionsProps}).
+ * @returns The rendered actions row.
+ */
+export function DangerZoneSectionActions(props: DangerZoneSectionActionsProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <div data-mol-id={props.dataMolId} class={cm.cn(cm.flex({ justify: 'end' }), props.className)}>
+      {props.children}
+    </div>
+  )
+}
 
 /**
  * Card-wrapped section for destructive actions — delete account, reset data,
@@ -30,21 +102,37 @@ export function DangerZoneSection(props: DangerZoneSectionProps): JSX.Element {
   return (
     <Card className={props.className} data-mol-id={props.dataMolId}>
       <div class={cm.stack(3)}>
-        <header class={cm.stack(1 as const)}>
-          <h3 class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>{props.title}</h3>
-          <p class={cm.textSize('sm')}>{props.description}</p>
-        </header>
+        <ResolveNode node={props.title}>
+          {(title, hasTitle) => (
+            <ResolveNode node={props.description}>
+              {(description, hasDescription) => (
+                <Show when={hasTitle() || hasDescription()}>
+                  <header class={cm.stack(1 as const)}>
+                    <h3 class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>{title()}</h3>
+                    <p class={cm.textSize('sm')}>{description()}</p>
+                  </header>
+                </Show>
+              )}
+            </ResolveNode>
+          )}
+        </ResolveNode>
         {props.children}
-        <div class={cm.flex({ justify: 'end' })}>
-          <Button
-            variant="solid"
-            color="error"
-            onClick={props.onAction}
-            disabled={props.disabled || props.loading}
-          >
-            {props.loading ? '…' : props.actionLabel}
-          </Button>
-        </div>
+        <ResolveNode node={props.actionLabel}>
+          {(actionLabel, hasActionLabel) => (
+            <Show when={hasActionLabel() || props.onAction !== undefined || props.loading === true}>
+              <div class={cm.flex({ justify: 'end' })}>
+                <Button
+                  variant="solid"
+                  color="error"
+                  onClick={props.onAction}
+                  disabled={props.disabled || props.loading}
+                >
+                  {props.loading ? '…' : actionLabel()}
+                </Button>
+              </div>
+            </Show>
+          )}
+        </ResolveNode>
       </div>
     </Card>
   )

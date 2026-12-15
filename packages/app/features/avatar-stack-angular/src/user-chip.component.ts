@@ -38,6 +38,96 @@ const OWNED_NAME_LINK_KEYS = new Set([
 ])
 
 /**
+ * Stacked text column (name + optional subtitle) inside a composed {@link UserChip}.
+ */
+@Component({
+  selector: 'div[mol-user-chip-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class UserChipBody {
+  /** Extra classes on the body column. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+
+  /**
+   * Computes the body column's class list (`cm.flex1` + `cm.stack(0)` + `className`).
+   *
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex1, cm.stack(0), this.className)
+  }
+}
+
+/**
+ * Styled display-name text element for composing a {@link UserChip}.
+ */
+@Component({
+  selector: 'span[mol-user-chip-name]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class UserChipName {
+  /** Extra classes on the name text element. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+
+  /**
+   * Computes the name span's class list (`cm.textSize('sm')` + `cm.fontWeight('medium')` + `className`).
+   *
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), cm.fontWeight('medium'), this.className)
+  }
+}
+
+/**
+ * Styled secondary line (role / email / handle) for composing a {@link UserChip}.
+ */
+@Component({
+  selector: 'span[mol-user-chip-subtitle]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class UserChipSubtitle {
+  /** Extra classes on the subtitle text element. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+
+  /**
+   * Computes the subtitle span's class list (`cm.textSize('xs')` + `className`).
+   *
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), this.className)
+  }
+}
+
+/**
  * UserChip component.
  *
  * Avatar + name + optional subtitle row — useful in dropdowns, mention
@@ -59,18 +149,17 @@ const OWNED_NAME_LINK_KEYS = new Set([
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `@if (href === undefined) {<div mol-avatar [src]="src" [alt]="name" [name]="name" [size]="avatarSize()"></div>}
+  template: `@if (name !== undefined) {@if (href === undefined) {<div mol-avatar [src]="src" [alt]="name" [name]="name" [size]="avatarSize()"></div>}
     @else {<div aria-hidden="true"><div mol-avatar [src]="src" [alt]="name" [name]="name" [size]="avatarSize()"></div></div>}
     <div [class]="bodyClasses()">
       @if (href === undefined) {<span [class]="nameClasses()">{{ name }}</span>}
       @else {<a #nameLink data-mol-id="user-chip-profile" [href]="href" [class]="nameClasses(true)" [attr.style]="nameLinkStyle()">{{ name }}</a>}
       <span #subtitleEl [class]="cm().textSize('xs')">@if (hasTextSubtitle()) {<ng-container>{{ subtitle }}</ng-container>}<ng-content select="[slot=subtitle]"></ng-content></span>
-    </div>
-    <ng-content select="[slot=trailing]"></ng-content>`,
+    </div>}<ng-content select="[slot=trailing]"></ng-content><ng-content></ng-content>`,
 })
 export class UserChip implements AfterViewChecked, OnDestroy {
-  /** Display name. */
-  name = ''
+  /** Display name. Omit when composing freely with projected default content. */
+  name?: string
   /** Profile destination. The avatar stays outside the single name link. */
   href?: string
   /** Attributes, classes and event handlers for the canonical name link. */
@@ -87,7 +176,7 @@ export class UserChip implements AfterViewChecked, OnDestroy {
   className?: string
 
   /** The subtitle span (a text input or projected content lands here). */
-  @ViewChild('subtitleEl', { static: true }) private subtitleEl?: ElementRef<HTMLSpanElement>
+  @ViewChild('subtitleEl') private subtitleEl?: ElementRef<HTMLSpanElement>
 
   /** The name anchor, present only while href is defined. */
   @ViewChild('nameLink') private nameLink?: ElementRef<HTMLAnchorElement>
@@ -104,7 +193,9 @@ export class UserChip implements AfterViewChecked, OnDestroy {
   constructor() {
     usePlacement((hasContent) => {
       const subtitle = this.subtitleEl?.nativeElement
-      setElementPresent(subtitle, this.hasTextSubtitle() || (!!subtitle && hasContent(subtitle)))
+      if (subtitle) {
+        setElementPresent(subtitle, this.hasTextSubtitle() || hasContent(subtitle))
+      }
     })
   }
 

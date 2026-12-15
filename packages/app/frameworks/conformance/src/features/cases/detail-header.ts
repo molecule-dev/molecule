@@ -104,6 +104,82 @@ export const detailHeaderFeature: FeatureCases = {
             { type: 'props', props: { className: 'parity-other', dataMolId: 'dh-y' } },
           ],
         },
+        {
+          name: 'composed with children and compound sub-components',
+          props: { className: 'parity-token', dataMolId: 'dh-composed' },
+          children: [
+            {
+              component: 'DetailHeaderMain',
+              children: [
+                {
+                  tag: 'div',
+                  children: [
+                    { component: 'DetailHeaderTitle', children: ['Project Beta'] },
+                    { component: 'DetailHeaderSubtitle', children: ['Updated just now'] },
+                  ],
+                },
+                {
+                  component: 'DetailHeaderActions',
+                  children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Save'] }],
+                },
+              ],
+            },
+            {
+              component: 'DetailHeaderMeta',
+              children: [{ tag: 'span', children: ['Owner: Bob'] }],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'DetailHeaderMain',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'dh-main' },
+          children: [{ tag: 'span', children: ['Main row'] }],
+        },
+      ],
+    },
+    {
+      component: 'DetailHeaderTitle',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'dh-title' },
+          children: ['Invoice #99'],
+        },
+      ],
+    },
+    {
+      component: 'DetailHeaderSubtitle',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'dh-subtitle' },
+          children: ['Due tomorrow'],
+        },
+      ],
+    },
+    {
+      component: 'DetailHeaderActions',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'dh-actions' },
+          children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Edit'] }],
+        },
+      ],
+    },
+    {
+      component: 'DetailHeaderMeta',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'dh-meta' },
+          children: [{ tag: 'span', children: ['Status: Open'] }],
+        },
       ],
     },
   ],

@@ -23,6 +23,8 @@ export interface ContactDisplayProps {
   layout?: 'card' | 'row' | 'compact'
   /** Optional right-side actions. */
   actions?: ReactNode
+  /** Optional composable child content rendered inside the contact display. */
+  children?: ReactNode
   /**
    * Activates the contact: the whole row becomes clickable through a
    * transparent native button covering it, named by the contact name (the
@@ -45,6 +47,7 @@ export function ContactDisplay({
   contact,
   layout = 'card',
   actions: actionsProp,
+  children,
   onClick,
   className,
 }: ContactDisplayProps): JSX.Element {
@@ -145,6 +148,7 @@ export function ContactDisplay({
           {actions}
         </Box>
       )}
+      {children}
     </Box>
   )
 }

@@ -43,6 +43,147 @@ const slotOrProp = (
 }
 
 /**
+ * Circular icon badge for composing an {@link EmptyState}.
+ *
+ * @param props - Component props (see {@link EmptyStateIconProps}).
+ * @returns The icon-badge component.
+ */
+export const EmptyStateIcon = defineComponent({
+  name: 'EmptyStateIcon',
+  props: {
+    size: String as PropType<'sm' | 'md' | 'lg'>,
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode => {
+      const size = props.size ?? 'lg'
+      return h(
+        'div',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(
+            size === 'sm' ? cm.w(8) : size === 'md' ? cm.w(12) : cm.w(20),
+            size === 'sm' ? cm.h(8) : size === 'md' ? cm.h(12) : cm.h(20),
+            cm.roundedFull,
+            cm.flex({ align: 'center', justify: 'center' }),
+            size === 'sm' ? cm.sp('mb', 2) : size === 'md' ? cm.sp('mb', 4) : cm.sp('mb', 6),
+            props.className,
+          ),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+    }
+  },
+})
+
+/**
+ * Heading element for composing an {@link EmptyState}.
+ *
+ * @param props - Component props (see {@link EmptyStateTitleProps}).
+ * @returns The heading component.
+ */
+export const EmptyStateTitle = defineComponent({
+  name: 'EmptyStateTitle',
+  props: {
+    size: String as PropType<'sm' | 'md' | 'lg'>,
+    headingLevel: Number as PropType<2 | 3 | 4 | 5 | 6>,
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode => {
+      const size = props.size ?? 'lg'
+      const headingTag =
+        props.headingLevel === 2
+          ? 'h2'
+          : props.headingLevel === 4
+            ? 'h4'
+            : props.headingLevel === 5
+              ? 'h5'
+              : props.headingLevel === 6
+                ? 'h6'
+                : 'h3'
+      return h(
+        headingTag,
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(
+            size === 'sm'
+              ? cm.textSize('sm')
+              : size === 'md'
+                ? cm.textSize('lg')
+                : cm.textSize('2xl'),
+            size === 'sm' || size === 'md' ? cm.fontWeight('semibold') : cm.fontWeight('bold'),
+            size === 'sm' || size === 'md' ? cm.sp('mb', 1) : cm.sp('mb', 2),
+            props.className,
+          ),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+    }
+  },
+})
+
+/**
+ * Supporting description paragraph for composing an {@link EmptyState}.
+ *
+ * @param props - Component props (see {@link EmptyStateDescriptionProps}).
+ * @returns The description component.
+ */
+export const EmptyStateDescription = defineComponent({
+  name: 'EmptyStateDescription',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'p',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(cm.maxW('md'), props.className),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Actions wrapper for composing an {@link EmptyState}.
+ *
+ * @param props - Component props (see {@link EmptyStateActionsProps}).
+ * @returns The actions wrapper component.
+ */
+export const EmptyStateActions = defineComponent({
+  name: 'EmptyStateActions',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(cm.sp('mt', 4), props.className),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
  * Generic centred empty-state panel for lists, feeds, boards, and tables.
  *
  * Renders a vertical stack of [icon, title, description, action]. Typography
@@ -61,6 +202,7 @@ export const EmptyState = defineComponent({
     title: null,
     description: null,
     action: null,
+    children: null,
     view: Object as PropType<SelectedView>,
     size: String as PropType<'sm' | 'md' | 'lg'>,
     headingLevel: Number as PropType<2 | 3 | 4 | 5 | 6>,
@@ -88,6 +230,14 @@ export const EmptyState = defineComponent({
       const title = pick('title', content.title)
       const description = pick('description', content.description)
       const action = pick('action', content.action)
+      const defaultChildren = slotOrProp(slots.default, props.children)
+      const hasLegacy =
+        Boolean(view) ||
+        icon.length > 0 ||
+        title.length > 0 ||
+        description.length > 0 ||
+        action.length > 0
+      const showLegacy = hasLegacy || defaultChildren.length === 0
       const size = props.size ?? 'lg'
       const headingTag =
         props.headingLevel === 2
@@ -111,64 +261,71 @@ export const EmptyState = defineComponent({
           ),
         },
         [
-          ...(icon.length > 0
+          ...(showLegacy
             ? [
+                ...(icon.length > 0
+                  ? [
+                      h(
+                        'div',
+                        {
+                          class: cm.cn(
+                            size === 'sm' ? cm.w(8) : size === 'md' ? cm.w(12) : cm.w(20),
+                            size === 'sm' ? cm.h(8) : size === 'md' ? cm.h(12) : cm.h(20),
+                            cm.roundedFull,
+                            cm.flex({ align: 'center', justify: 'center' }),
+                            size === 'sm'
+                              ? cm.sp('mb', 2)
+                              : size === 'md'
+                                ? cm.sp('mb', 4)
+                                : cm.sp('mb', 6),
+                            props.iconWrapperClassName,
+                          ),
+                        },
+                        icon,
+                      ),
+                    ]
+                  : []),
                 h(
-                  'div',
+                  headingTag,
                   {
                     class: cm.cn(
-                      size === 'sm' ? cm.w(8) : size === 'md' ? cm.w(12) : cm.w(20),
-                      size === 'sm' ? cm.h(8) : size === 'md' ? cm.h(12) : cm.h(20),
-                      cm.roundedFull,
-                      cm.flex({ align: 'center', justify: 'center' }),
                       size === 'sm'
-                        ? cm.sp('mb', 2)
+                        ? cm.textSize('sm')
                         : size === 'md'
-                          ? cm.sp('mb', 4)
-                          : cm.sp('mb', 6),
-                      props.iconWrapperClassName,
+                          ? cm.textSize('lg')
+                          : cm.textSize('2xl'),
+                      size === 'sm' || size === 'md'
+                        ? cm.fontWeight('semibold')
+                        : cm.fontWeight('bold'),
+                      size === 'sm' || size === 'md' ? cm.sp('mb', 1) : cm.sp('mb', 2),
                     ),
                   },
-                  icon,
+                  title,
                 ),
+                ...(description.length > 0
+                  ? [
+                      h(
+                        'p',
+                        {
+                          class: cm.cn(
+                            cm.maxW('md'),
+                            action.length > 0
+                              ? size === 'sm'
+                                ? cm.sp('mb', 3)
+                                : size === 'md'
+                                  ? cm.sp('mb', 4)
+                                  : cm.sp('mb', 6)
+                              : cm.sp('mb', 0),
+                          ),
+                        },
+                        description,
+                      ),
+                    ]
+                  : []),
+                ...action,
               ]
             : []),
-          h(
-            headingTag,
-            {
-              class: cm.cn(
-                size === 'sm'
-                  ? cm.textSize('sm')
-                  : size === 'md'
-                    ? cm.textSize('lg')
-                    : cm.textSize('2xl'),
-                size === 'sm' || size === 'md' ? cm.fontWeight('semibold') : cm.fontWeight('bold'),
-                size === 'sm' || size === 'md' ? cm.sp('mb', 1) : cm.sp('mb', 2),
-              ),
-            },
-            title,
-          ),
-          ...(description.length > 0
-            ? [
-                h(
-                  'p',
-                  {
-                    class: cm.cn(
-                      cm.maxW('md'),
-                      action.length > 0
-                        ? size === 'sm'
-                          ? cm.sp('mb', 3)
-                          : size === 'md'
-                            ? cm.sp('mb', 4)
-                            : cm.sp('mb', 6)
-                        : cm.sp('mb', 0),
-                    ),
-                  },
-                  description,
-                ),
-              ]
-            : []),
-          ...action,
+          ...defaultChildren,
         ],
       )
     }

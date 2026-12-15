@@ -9,7 +9,7 @@ import type { JSX } from 'solid-js'
 /** Props accepted by the {@link AudioPlayer} component. */
 export interface AudioPlayerProps {
   /** Audio source URL (a file, a stream or a data URI). */
-  src: string
+  src?: string
   /** Optional title / track name. */
   title?: JSX.Element
   /** Optional artist / source label. */
@@ -40,6 +40,58 @@ export interface AudioPlayerProps {
   onPause?: () => void
   /** Called when the media reaches its end. */
   onEnded?: () => void
+  /** Composable child content. */
+  children?: JSX.Element
   /** Extra classes on the outer wrapper. */
   className?: string
+}
+
+/** Props accepted by the {@link AudioPlayerHeader} component. */
+export interface AudioPlayerHeaderProps {
+  /** Header content (title and subtitle). */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link AudioPlayerTitle} component. */
+export interface AudioPlayerTitleProps {
+  /** Track title content. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link AudioPlayerSubtitle} component. */
+export interface AudioPlayerSubtitleProps {
+  /** Track subtitle / artist content. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link AudioPlayerVisualizer} component. */
+export interface AudioPlayerVisualizerProps {
+  /** Waveform / visualizer content. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link AudioPlayerControls} component. */
+export interface AudioPlayerControlsProps {
+  /** Playback controls content. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
 }

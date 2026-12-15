@@ -30,7 +30,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 
-const { ChatbotTester, ChatbotTesterInput } = await import('../index.js')
+const {
+  ChatbotTester,
+  ChatbotTesterBotBar,
+  ChatbotTesterEmptyState,
+  ChatbotTesterError,
+  ChatbotTesterInput,
+  ChatbotTesterMessages,
+} = await import('../index.js')
 
 /** The marker translations the bonded provider carries for the three keys. */
 const MARKERS = {
@@ -132,5 +139,95 @@ describe('ChatbotTester text', () => {
     })
     expect(markup).toContain('>Pick a bot</label>')
     expect(markup).not.toContain('Bot auswählen')
+  })
+})
+
+describe('chatbot-tester composability', () => {
+  it('renders children directly in ChatbotTester without legacy props', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <ChatbotTester className="custom-shell">
+            <div data-custom="true">Composed body</div>
+          </ChatbotTester>
+        ),
+        container,
+      ),
+    )
+    expect(container.innerHTML).toContain('custom-shell')
+    expect(container.innerHTML).toContain('Composed body')
+    expect(container.innerHTML).not.toContain('<textarea')
+  })
+
+  it('renders children and merges className in ChatbotTesterInput and ChatbotTesterMessages', () => {
+    const inputHost = document.createElement('div')
+    document.body.appendChild(inputHost)
+    disposers.push(
+      render(
+        () => (
+          <ChatbotTesterInput
+            value=""
+            onChange={() => {}}
+            onSend={() => {}}
+            className="custom-input"
+          >
+            <span data-slot="extra">Attach</span>
+          </ChatbotTesterInput>
+        ),
+        inputHost,
+      ),
+    )
+    expect(inputHost.innerHTML).toContain('custom-input')
+    expect(inputHost.innerHTML).toContain('Attach')
+
+    const msgHost = document.createElement('div')
+    document.body.appendChild(msgHost)
+    disposers.push(
+      render(
+        () => (
+          <ChatbotTesterMessages messages={[]} className="custom-messages">
+            <div data-slot="msg">Custom row</div>
+          </ChatbotTesterMessages>
+        ),
+        msgHost,
+      ),
+    )
+    expect(msgHost.innerHTML).toContain('custom-messages')
+    expect(msgHost.innerHTML).toContain('Custom row')
+  })
+
+  it('renders compound sub-components ChatbotTesterBotBar, ChatbotTesterEmptyState, and ChatbotTesterError', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    disposers.push(
+      render(
+        () => (
+          <div>
+            <ChatbotTesterBotBar className="bar-cls" dataMolId="bar-id">
+              Pick a bot
+            </ChatbotTesterBotBar>
+            <ChatbotTesterEmptyState className="empty-cls" dataMolId="empty-id">
+              Nothing yet
+            </ChatbotTesterEmptyState>
+            <ChatbotTesterError className="err-cls" dataMolId="err-id">
+              Failed to connect
+            </ChatbotTesterError>
+          </div>
+        ),
+        host,
+      ),
+    )
+    expect(host.innerHTML).toContain('bar-cls')
+    expect(host.innerHTML).toContain('data-mol-id="bar-id"')
+    expect(host.innerHTML).toContain('Pick a bot')
+    expect(host.innerHTML).toContain('empty-cls')
+    expect(host.innerHTML).toContain('data-mol-id="empty-id"')
+    expect(host.innerHTML).toContain('Nothing yet')
+    expect(host.innerHTML).toContain('role="alert"')
+    expect(host.innerHTML).toContain('err-cls')
+    expect(host.innerHTML).toContain('data-mol-id="err-id"')
+    expect(host.innerHTML).toContain('Failed to connect')
   })
 })

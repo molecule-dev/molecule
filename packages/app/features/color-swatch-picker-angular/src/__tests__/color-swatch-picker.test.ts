@@ -178,4 +178,18 @@ describe('ColorSwatchPicker', () => {
     expect(m.host.innerHTML).toContain('aria-label="Tag color"')
     expect(m.host.innerHTML).toContain('csp-cls')
   })
+
+  it('renders children and merges className', async () => {
+    const m = await render(
+      {
+        swatches,
+        value: 'red',
+        onChange: () => {},
+        className: 'custom-swatch-picker',
+      },
+      '<span data-extra="">Custom swatch note</span>',
+    )
+    expect(m.host.innerHTML).toContain('custom-swatch-picker')
+    expect(m.host.innerHTML).toContain('Custom swatch note')
+  })
 })

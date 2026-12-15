@@ -65,6 +65,7 @@ interface Discount {
         <span [class]="savingsClass()">{{ savingsText(d) }}</span>
       }
     }
+    <ng-content></ng-content>
   `,
 })
 export class CurrencyDisplay implements CurrencyDisplayProps {

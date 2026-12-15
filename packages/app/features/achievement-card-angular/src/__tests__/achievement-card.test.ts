@@ -50,7 +50,16 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 
-const { AchievementCard } = await import('../achievement-card.component.js')
+const {
+  AchievementCard,
+  AchievementCardBody,
+  AchievementCardDescription,
+  AchievementCardHeader,
+  AchievementCardIcon,
+  AchievementCardStatus,
+  AchievementCardTier,
+  AchievementCardTitle,
+} = await import('../achievement-card.component.js')
 
 /** The host template: an icon projected into `[slot=icon]`, and the props bound. */
 const TEMPLATE = `<div mol-achievement-card [name]="p['name']" [description]="p['description']" [earned]="p['earned']" [earnedAt]="p['earnedAt']" [earnedLabel]="p['earnedLabel']" [lockedLabel]="p['lockedLabel']" [progress]="p['progress']" [tier]="p['tier']" [className]="p['className']"><ng-container ngProjectAs="[slot=icon]"><span data-icon=""></span></ng-container></div>`
@@ -235,5 +244,76 @@ describe('AchievementCard', () => {
     const lockedMarkup = await render({ name: 'X' })
     expect(lockedMarkup.host.innerHTML).toContain('Bloqueado')
     expect(lockedMarkup.host.innerHTML).not.toContain('Locked')
+  })
+
+  it('renders children without requiring legacy slot props', async () => {
+    const Host = Component({
+      selector: 'mol-spec-children-host',
+      standalone: true,
+      imports: [AchievementCard],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div mol-achievement-card [earned]="true" [className]="'custom-card'"><span data-custom="">Custom achievement</span></div>`,
+    })(class SpecChildrenHost {})
+    const appRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    try {
+      expect(cardEl(host).getAttribute('class')).toContain('custom-card')
+      expect(host.innerHTML).toContain('Custom achievement')
+      expect(host.innerHTML).not.toContain('Locked')
+    } finally {
+      appRef.destroy()
+      host.remove()
+    }
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', async () => {
+    const Host = Component({
+      selector: 'mol-spec-compound-host',
+      standalone: true,
+      imports: [
+        AchievementCard,
+        AchievementCardIcon,
+        AchievementCardBody,
+        AchievementCardHeader,
+        AchievementCardTitle,
+        AchievementCardTier,
+        AchievementCardDescription,
+        AchievementCardStatus,
+      ],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div mol-achievement-card [earned]="true"><div mol-achievement-card-icon [className]="'icon-cls'" [dataMolId]="'ach-icon'">🏆</div><div mol-achievement-card-body [className]="'body-cls'" [dataMolId]="'ach-body'"><header mol-achievement-card-header [className]="'header-cls'" [dataMolId]="'ach-header'"><h3 mol-achievement-card-title [className]="'title-cls'" [dataMolId]="'ach-title'">First Login</h3><span mol-achievement-card-tier [className]="'tier-cls'" [dataMolId]="'ach-tier'">Legendary</span></header><p mol-achievement-card-description [className]="'desc-cls'" [dataMolId]="'ach-desc'">Signed in once.</p><span mol-achievement-card-status [className]="'status-cls'" [dataMolId]="'ach-status'">Unlocked</span></div></div>`,
+    })(class SpecCompoundHost {})
+    const appRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    try {
+      const markup = host.innerHTML
+      expect(markup).toContain('icon-cls')
+      expect(markup).toContain('data-mol-id="ach-icon"')
+      expect(markup).toContain('body-cls')
+      expect(markup).toContain('header-cls')
+      expect(markup).toContain('title-cls')
+      expect(markup).toContain('First Login')
+      expect(markup).toContain('tier-cls')
+      expect(markup).toContain('Legendary')
+      expect(markup).toContain('desc-cls')
+      expect(markup).toContain('Signed in once.')
+      expect(markup).toContain('status-cls')
+      expect(markup).toContain('Unlocked')
+    } finally {
+      appRef.destroy()
+      host.remove()
+    }
   })
 })

@@ -148,6 +148,11 @@ export const collapsibleSectionFeature: FeatureCases = {
             { type: 'props', props: { defaultExpanded: true } },
           ],
         },
+        {
+          name: 'composes children directly without legacy header props',
+          props: { className: 'parity-token' },
+          children: body,
+        },
       ],
     },
     {
@@ -223,6 +228,51 @@ export const collapsibleSectionFeature: FeatureCases = {
             { type: 'click', selector: 'button' },
             { type: 'props', props: { initialCount: 1 } },
           ],
+        },
+      ],
+    },
+    {
+      component: 'CollapsibleSectionHeader',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'sec-header' },
+          children: [{ tag: 'span', children: ['Section heading'] }],
+        },
+      ],
+    },
+    {
+      component: 'CollapsibleSectionTitle',
+      cases: [
+        {
+          name: 'renders heading children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'sec-title' },
+          children: ['Key concepts'],
+        },
+      ],
+    },
+    {
+      component: 'CollapsibleSectionActions',
+      cases: [
+        {
+          name: 'renders actions children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'sec-actions' },
+          children: [{ tag: 'span', children: ['Edit'] }],
+        },
+      ],
+    },
+    {
+      component: 'CollapsibleSectionBody',
+      cases: [
+        {
+          name: 'renders body children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'sec-body' },
+          children: body,
+        },
+        {
+          name: 'omits empty class attribute when className is omitted',
+          props: {},
+          children: body,
         },
       ],
     },

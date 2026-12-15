@@ -263,4 +263,17 @@ describe('<ColorPicker>', () => {
     const m = await render({ dataMolId: 'stroke-color', value: '#000000', onChange: () => {} })
     expect(m.host.querySelector('[data-mol-id="stroke-color"]')).not.toBeNull()
   })
+
+  it('renders children and merges className', async () => {
+    const m = await mount(
+      `<div mol-color-picker ${BINDINGS}><span data-testid="picker-extra">Presets</span></div>`,
+      ColorPicker as Type<unknown>,
+      { value: '#3366ff', onChange: () => {}, className: 'custom-picker' },
+    )
+    mounted.push(m)
+    const root = m.host.querySelector('[data-mol-id="color-picker"]')
+    expect(root?.getAttribute('class')).toContain('custom-picker')
+    const extra = m.host.querySelector('[data-testid="picker-extra"]')
+    expect(extra?.textContent).toBe('Presets')
+  })
 })

@@ -356,4 +356,15 @@ describe('<ClassSchedule>', () => {
     await nextTick()
     expect(monday?.textContent).toBe('ma')
   })
+
+  it('renders custom children and merges className', () => {
+    const container = render({
+      events,
+      className: 'custom-schedule',
+      children: h('div', { 'data-child': 'legend' }, 'Legend'),
+    })
+    const root = container.querySelector('[data-mol-id="class-schedule"]')
+    expect(root?.getAttribute('class')).toContain('custom-schedule')
+    expect(container.querySelector('[data-child="legend"]')?.textContent).toBe('Legend')
+  })
 })

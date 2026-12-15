@@ -36,7 +36,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import { createApp, defineComponent, h } from 'vue'
 
-import { AddressDisplay } from '../AddressDisplay.js'
+import {
+  AddressDisplay,
+  AddressDisplayActions,
+  AddressDisplayBody,
+  AddressDisplayLeading,
+  AddressDisplayLines,
+  AddressDisplayName,
+} from '../AddressDisplay.js'
 import type { AddressDisplayProps } from '../types.js'
 
 const address = {
@@ -53,10 +60,10 @@ afterEach(() => {
 })
 
 /** Renders an {@link AddressDisplay} and returns the markup it produced. */
-const render = (props: AddressDisplayProps): string => {
+const render = (props: AddressDisplayProps, slots?: Record<string, () => unknown[]>): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(AddressDisplay, props) }))
+  const app = createApp(defineComponent({ render: () => h(AddressDisplay, props, slots) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -107,5 +114,44 @@ describe('AddressDisplay', () => {
   it('forwards className', () => {
     const markup = render({ address, className: 'ad-cls' })
     expect(markup).toContain('ad-cls')
+  })
+
+  it('renders children without requiring address prop', () => {
+    const markup = render(
+      { className: 'ad-custom' },
+      { default: () => [h('span', { 'data-custom': '' }, 'PO Box 42')] },
+    )
+    expect(markup).toContain('ad-custom')
+    expect(markup).toContain('PO Box 42')
+    expect(markup).not.toContain('<address')
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', () => {
+    const markup = render(
+      {},
+      {
+        default: () => [
+          h(AddressDisplayLeading, { className: 'lead-cls', dataMolId: 'addr-lead' }, () => ['📍']),
+          h(AddressDisplayBody, { className: 'body-cls', dataMolId: 'addr-body' }, () => [
+            h(AddressDisplayName, { className: 'name-cls', dataMolId: 'addr-name' }, () => [
+              'Acme HQ',
+            ]),
+            h(AddressDisplayLines, { className: 'lines-cls', dataMolId: 'addr-lines' }, () => [
+              '123 Main St',
+            ]),
+          ]),
+          h(AddressDisplayActions, { className: 'act-cls', dataMolId: 'addr-act' }, () => ['Edit']),
+        ],
+      },
+    )
+    expect(markup).toContain('lead-cls')
+    expect(markup).toContain('data-mol-id="addr-lead"')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('name-cls')
+    expect(markup).toContain('Acme HQ')
+    expect(markup).toContain('lines-cls')
+    expect(markup).toContain('123 Main St')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('Edit')
   })
 })

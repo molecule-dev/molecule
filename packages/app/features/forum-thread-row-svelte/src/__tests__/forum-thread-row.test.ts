@@ -8,7 +8,14 @@
  * @module
  */
 
-import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
+import {
+  type ComponentProps,
+  createRawSnippet,
+  flushSync,
+  mount,
+  type Snippet,
+  unmount,
+} from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
@@ -36,6 +43,13 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 }))
 
 import ForumThreadRow from '../ForumThreadRow.svelte'
+import ForumThreadRowBody from '../ForumThreadRowBody.svelte'
+import ForumThreadRowExcerpt from '../ForumThreadRowExcerpt.svelte'
+import ForumThreadRowHeader from '../ForumThreadRowHeader.svelte'
+import ForumThreadRowMeta from '../ForumThreadRowMeta.svelte'
+import ForumThreadRowTags from '../ForumThreadRowTags.svelte'
+import ForumThreadRowTitle from '../ForumThreadRowTitle.svelte'
+import ForumThreadRowVotes from '../ForumThreadRowVotes.svelte'
 import type { ForumThreadRowProps } from '../types.js'
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
@@ -166,5 +180,82 @@ describe('ForumThreadRow', () => {
     const target = mountEl({ title: 'T', onClick })
     target.querySelector('article')!.click()
     expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('renders custom children without legacy title prop', () => {
+    const markup = render({
+      className: 'custom-row',
+      children: raw('<span data-custom="">Custom thread</span>'),
+    })
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('Custom thread')
+    expect(markup).not.toContain('<h3')
+  })
+
+  it('renders children alongside legacy thread content', () => {
+    const markup = render({
+      title: 'Legacy title',
+      children: raw('<span data-extra="">Bookmark</span>'),
+    })
+    expect(markup).toContain('Legacy title')
+    expect(markup).toContain('Bookmark')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    const renderSub = <T extends typeof ForumThreadRowVotes>(
+      component: T,
+      props: ComponentProps<T>,
+    ): string => {
+      const target = document.createElement('div')
+      document.body.appendChild(target)
+      instances.push(mount(component, { target, props }))
+      flushSync()
+      return target.innerHTML
+    }
+    expect(
+      renderSub(ForumThreadRowVotes, {
+        className: 'votes-cls',
+        dataMolId: 'ftr-votes',
+        children: '12',
+      }),
+    ).toContain('votes-cls')
+    expect(
+      renderSub(ForumThreadRowBody, {
+        className: 'body-cls',
+        dataMolId: 'ftr-body',
+        children: 'B',
+      }),
+    ).toContain('body-cls')
+    expect(
+      renderSub(ForumThreadRowHeader, {
+        className: 'hdr-cls',
+        dataMolId: 'ftr-hdr',
+        children: 'H',
+      }),
+    ).toContain('hdr-cls')
+    expect(
+      renderSub(ForumThreadRowTitle, { className: 'ttl-cls', dataMolId: 'ftr-ttl', children: 'Q' }),
+    ).toContain('ttl-cls')
+    expect(
+      renderSub(ForumThreadRowExcerpt, {
+        className: 'exc-cls',
+        dataMolId: 'ftr-exc',
+        children: 'Ex',
+      }),
+    ).toContain('exc-cls')
+    expect(
+      renderSub(ForumThreadRowMeta, {
+        className: 'meta-cls',
+        dataMolId: 'ftr-meta',
+        children: 'Me',
+      }),
+    ).toContain('meta-cls')
+    const tagsMarkup = renderSub(ForumThreadRowTags, {
+      className: 'tags-cls',
+      dataMolId: 'ftr-tags',
+      children: 'Tg',
+    })
+    expect(tagsMarkup).toContain('tags-cls')
+    expect(tagsMarkup).toContain('data-mol-id="ftr-tags"')
   })
 })

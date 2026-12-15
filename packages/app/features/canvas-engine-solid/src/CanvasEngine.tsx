@@ -17,7 +17,7 @@
  * @module
  */
 
-import { type Component, createEffect, createSignal, For, Show } from 'solid-js'
+import { type Component, createEffect, createSignal, For, type JSX, Show } from 'solid-js'
 
 import type { Bounds, CanvasViewport } from '@molecule/app-feature-canvas-solid'
 import { CanvasSurface, screenToCanvas } from '@molecule/app-feature-canvas-solid'
@@ -68,6 +68,8 @@ export interface CanvasEngineProps {
   historyLimit?: number
   /** Extra classes merged onto the outer surface. */
   className?: string
+  /** Optional custom children rendered inside the canvas engine container. */
+  children?: JSX.Element
   /**
    * Receives the imperative handle once, at mount. Solid has no component
    * instance, so this is how a host keeps `undo` / `align` / `group`.
@@ -477,6 +479,7 @@ export const CanvasEngine: Component<CanvasEngineProps> = (props) => {
           </Show>
         </svg>
       </CanvasSurface>
+      {props.children}
     </div>
   )
 }

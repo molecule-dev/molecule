@@ -15,7 +15,7 @@ import { type Component, For, type JSX, Show } from 'solid-js'
 import { ResolveNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
-import type { ChatbotTesterMessagesProps } from './types.js'
+import type { ChatbotTesterMessagesProps, TesterMessage } from './types.js'
 
 /**
  * Scrollable transcript pane. Renders the empty-state node instead of the list
@@ -27,11 +27,20 @@ import type { ChatbotTesterMessagesProps } from './types.js'
  */
 export const ChatbotTesterMessages: Component<ChatbotTesterMessagesProps> = (props) => {
   const cm = getClassMap()
+  const messages = (): TesterMessage[] => props.messages ?? []
 
   const list = (): JSX.Element => (
-    <div class={cm.cn(cm.flex1, cm.sp('px', 6), cm.sp('py', 4), cm.chatbotTesterMessageList)}>
+    <div
+      class={cm.cn(
+        cm.flex1,
+        cm.sp('px', 6),
+        cm.sp('py', 4),
+        cm.chatbotTesterMessageList,
+        props.className,
+      )}
+    >
       <div class={cm.stack(3)}>
-        <For each={props.messages}>
+        <For each={messages()}>
           {(msg) => {
             const isUser = (): boolean => msg.role === 'user'
             return (
@@ -65,18 +74,26 @@ export const ChatbotTesterMessages: Component<ChatbotTesterMessagesProps> = (pro
         <Show when={props.loading}>
           <div class={cm.cn(cm.textSize('xs'), cm.chatbotTesterTypingIndicator)}>...</div>
         </Show>
+        {props.children}
         <div />
       </div>
     </div>
   )
 
   return (
-    <Show when={!props.loading && props.messages.length === 0} fallback={list()}>
+    <Show when={!props.loading && messages().length === 0} fallback={list()}>
       <ResolveNode node={props.emptyState}>
         {(emptyState, hasEmptyState) => (
           <Show when={hasEmptyState()} fallback={list()}>
-            <div class={cm.cn(cm.flex1, cm.flex({ align: 'center', justify: 'center' }))}>
+            <div
+              class={cm.cn(
+                cm.flex1,
+                cm.flex({ align: 'center', justify: 'center' }),
+                props.className,
+              )}
+            >
               {emptyState()}
+              {props.children}
             </div>
           </Show>
         )}

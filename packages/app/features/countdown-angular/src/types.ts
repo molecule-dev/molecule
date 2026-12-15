@@ -41,4 +41,6 @@ export interface CountdownProps {
   expired?: TemplateRef<unknown> | null
   /** Extra classes. */
   className?: string
+  /** Optional composable child content projected inside the countdown span. */
+  children?: unknown
 }

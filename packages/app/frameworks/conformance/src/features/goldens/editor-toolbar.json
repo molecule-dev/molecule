@@ -1,6 +1,9 @@
 {
  "exports": [
-  "EditorToolbar"
+  "EditorToolbar",
+  "EditorToolbarActions",
+  "EditorToolbarGroup",
+  "EditorToolbarTitle"
  ],
  "values": {},
  "cases": {
@@ -186,6 +189,18 @@
     ],
     "calls": []
    },
+   "composed with children directly": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c8f3cd634 c9366def6 c937ba156 caa6eb57d ccae02ff2 cd9b20003 ceacde2ad\" style=\"position: sticky; top: 0px; z-index: 10\">\n<span data-custom>\nCustom toolbar\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "legacy slots alongside children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c8f3cd634 c9366def6 c937ba156 caa6eb57d ccae02ff2 cd9b20003 ceacde2ad\" style=\"position: sticky; top: 0px; z-index: 10\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h1 class=\"c504afaf4 c7f74399a\">\nDraft\n</h1>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n<span data-extra>\nExtra\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "title only, then a locale switch": {
     "snapshots": [
      "<div class=\"c1e8176ab c8f3cd634 c9366def6 c937ba156 caa6eb57d ccae02ff2 cd9b20003 ceacde2ad\" style=\"position: sticky; top: 0px; z-index: 10\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h1 class=\"c504afaf4 c7f74399a\">\nMy Post\n</h1>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n</div>\n@route /",
@@ -206,6 +221,15 @@
      "<div class=\"c1e8176ab c8f3cd634 c9366def6 c937ba156 caa6eb57d ccae02ff2 cd9b20003 ceacde2ad\" data-mol-id=\"toolbar\" style=\"position: sticky; top: 0px; z-index: 10\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h1 class=\"c504afaf4 c7f74399a\">\nDraft\n</h1>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n<span>\nSave\n</span>\n</button>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n<span>\nExport\n</span>\n</button>\n</div>\n</div>\n@route /",
      "<div class=\"c1e8176ab c8f3cd634 c9366def6 c937ba156 caa6eb57d ccae02ff2 cd9b20003 ceacde2ad\" data-mol-id=\"toolbar\" style=\"position: sticky; top: 0px; z-index: 10\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h1 class=\"c504afaf4 c7f74399a\">\nDraft\n</h1>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" data-conformance-mark=\"0\" type=\"button\">\n<span>\nSave\n</span>\n</button>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" data-conformance-mark=\"1\" type=\"button\">\n<span>\nExport\n</span>\n</button>\n</div>\n</div>\n@route /",
      "<div class=\"c1e8176ab c8f3cd634 c9366def6 c937ba156 caa6eb57d ccae02ff2 cd9b20003 ceacde2ad\" data-mol-id=\"toolbar\" style=\"position: sticky; top: 0px; z-index: 10\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h1 class=\"c504afaf4 c7f74399a\">\nDraft\n</h1>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" data-conformance-mark=\"1\" type=\"button\">\n<span>\nExport\n</span>\n</button>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" data-conformance-mark=\"0\" type=\"button\">\n<span>\nSave\n</span>\n</button>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed with children directly, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c8f3cd634 c9366def6 c937ba156 caa6eb57d ccae02ff2 cd9b20003 ceacde2ad\" style=\"position: sticky; top: 0px; z-index: 10\">\n<span data-custom>\nCustom toolbar\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c8f3cd634 c9366def6 c937ba156 caa6eb57d ccae02ff2 cd9b20003 ceacde2ad\" style=\"position: sticky; top: 0px; z-index: 10\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h1 class=\"c504afaf4 c7f74399a\">\n</h1>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c8f3cd634 c9366def6 c937ba156 caa6eb57d ccae02ff2 cd9b20003 ceacde2ad\" style=\"position: sticky; top: 0px; z-index: 10\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h1 class=\"c504afaf4 c7f74399a\">\n</h1>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c8f3cd634 c9366def6 c937ba156 caa6eb57d ccae02ff2 cd9b20003 ceacde2ad\" style=\"position: sticky; top: 0px; z-index: 10\">\n<span data-custom>\nCustom toolbar\n</span>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -254,6 +278,147 @@
     "snapshots": [
      "<div class=\"c1e8176ab c8f3cd634 c9366def6 c937ba156 caa6eb57d ccae02ff2 cd9b20003 ceacde2ad\" style=\"position: sticky; top: 0px; z-index: 10\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h1 class=\"c504afaf4 c7f74399a\">\n<strong data-title-node>\nDraft\n<i data-parity-lifetime=\"title\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</h1>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n</div>\n@route /\n@lifetime title created=1 disposed=0",
      "<div class=\"c1e8176ab c8f3cd634 c9366def6 c937ba156 caa6eb57d ccae02ff2 cd9b20003 ceacde2ad\" style=\"position: sticky; top: 0px; z-index: 10\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h1 class=\"c504afaf4 c7f74399a\">\n<strong data-title-node>\nDraft\n<i data-parity-lifetime=\"title\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</h1>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n</div>\n@route /\n@lifetime title created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "composed with children directly, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c8f3cd634 c9366def6 c937ba156 caa6eb57d ccae02ff2 cd9b20003 ceacde2ad\" style=\"position: sticky; top: 0px; z-index: 10\">\n<span data-custom>\nCustom toolbar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c8f3cd634 c9366def6 c937ba156 caa6eb57d ccae02ff2 cd9b20003 ceacde2ad\" style=\"position: sticky; top: 0px; z-index: 10\">\n<span data-custom>\nCustom toolbar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "legacy slots alongside children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c8f3cd634 c9366def6 c937ba156 caa6eb57d ccae02ff2 cd9b20003 ceacde2ad\" style=\"position: sticky; top: 0px; z-index: 10\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h1 class=\"c504afaf4 c7f74399a\">\nDraft\n</h1>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n<span data-extra>\nExtra\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c8f3cd634 c9366def6 c937ba156 caa6eb57d ccae02ff2 cd9b20003 ceacde2ad\" style=\"position: sticky; top: 0px; z-index: 10\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h1 class=\"c504afaf4 c7f74399a\">\nDraft\n</h1>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n<span data-extra>\nExtra\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "EditorToolbarActions": {
+   "renders children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button type=\"button\">\nSave\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c8374a9de c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"et-actions\">\n<button type=\"button\">\nSave\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button type=\"button\">\nSave\n</button>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button type=\"button\">\nSave\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button type=\"button\">\nSave\n</button>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button type=\"button\">\nSave\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button type=\"button\">\nSave\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button type=\"button\">\nSave\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c8374a9de c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"et-actions\">\n<button type=\"button\">\nSave\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c8374a9de c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"et-actions\">\n<button type=\"button\">\nSave\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button type=\"button\">\nSave\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button type=\"button\">\nSave\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button type=\"button\">\nSave\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "EditorToolbarGroup": {
+   "renders children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nGroup\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003 cf380a3b2\" data-mol-id=\"et-group\">\nGroup\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nGroup\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nGroup\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nGroup\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nGroup\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nGroup\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nGroup\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nGroup\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nGroup\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nGroup\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "EditorToolbarTitle": {
+   "renders children": {
+    "snapshots": [
+     "<h1 class=\"c504afaf4 c7f74399a\">\nDraft\n</h1>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<h1 class=\"c504afaf4 c7f74399a ca369069b\" data-mol-id=\"et-title\">\nDraft\n</h1>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<h1 class=\"c504afaf4 c7f74399a\">\nDraft\n</h1>\n@route /",
+     "<h1 class=\"c504afaf4 c7f74399a\">\nDraft\n</h1>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<h1 class=\"c504afaf4 c7f74399a\">\nDraft\n</h1>\n@route /",
+     "<h1 class=\"c504afaf4 c7f74399a\">\n</h1>\n@route /",
+     "<h1 class=\"c504afaf4 c7f74399a\">\n</h1>\n@route /",
+     "<h1 class=\"c504afaf4 c7f74399a\">\nDraft\n</h1>\n@route /"
     ],
     "calls": []
    }

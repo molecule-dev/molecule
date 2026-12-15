@@ -203,6 +203,16 @@ export const heroMetricCardFeature: FeatureCases = {
           },
           interactions: [{ type: 'locale', locale: 'en-XA' }],
         },
+        {
+          name: 'custom children without legacy title and value',
+          props: { accent: 'success', className: 'parity-token' },
+          children: [{ tag: 'span', children: ['Custom hero metric'] }],
+        },
+        {
+          name: 'children alongside legacy title and value',
+          props: { title: 'Steps', value: '9,420' },
+          children: [{ tag: 'span', attrs: { 'data-extra': '' }, children: ['Goal met'] }],
+        },
       ],
     },
     {
@@ -249,6 +259,82 @@ export const heroMetricCardFeature: FeatureCases = {
             },
           },
           interactions: [{ type: 'locale', locale: 'en-XA' }],
+        },
+        {
+          name: 'renders children alongside trend',
+          props: { trend: upTrend, className: 'parity-token' },
+          children: [{ tag: 'span', children: ['vs last week'] }],
+        },
+        {
+          name: 'renders custom children without trend',
+          props: { className: 'parity-token' },
+          children: ['Flat'],
+        },
+      ],
+    },
+    {
+      component: 'HeroMetricCardBody',
+      cases: [
+        { name: 'renders children', children: ['Body'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'hmc-body' },
+          children: ['Body'],
+        },
+      ],
+    },
+    {
+      component: 'HeroMetricCardTitle',
+      cases: [
+        { name: 'renders children', children: ['Revenue'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'hmc-title' },
+          children: ['Revenue'],
+        },
+      ],
+    },
+    {
+      component: 'HeroMetricCardValue',
+      cases: [
+        { name: 'renders children', children: ['$84,320'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'hmc-value' },
+          children: ['$84,320'],
+        },
+      ],
+    },
+    {
+      component: 'HeroMetricCardUnit',
+      cases: [
+        { name: 'renders children', children: ['USD'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'hmc-unit' },
+          children: ['USD'],
+        },
+      ],
+    },
+    {
+      component: 'HeroMetricCardSubtitle',
+      cases: [
+        { name: 'renders children', children: ['vs last month'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'hmc-subtitle' },
+          children: ['vs last month'],
+        },
+      ],
+    },
+    {
+      component: 'HeroMetricCardAside',
+      cases: [
+        { name: 'renders children', children: progressRing },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'hmc-aside' },
+          children: progressRing,
         },
       ],
     },

@@ -10,16 +10,18 @@
 
   import type { HeroMetricTrendChipProps } from './types.js'
 
-  let { trend, className }: HeroMetricTrendChipProps = $props()
+  let { trend, children, className }: HeroMetricTrendChipProps = $props()
 
   const { t } = useTranslation()
 
   const cm = $derived(getClassMap())
-  const arrow = $derived(trend.direction === 'up' ? '▲' : '▼')
+  const arrow = $derived(trend ? (trend.direction === 'up' ? '▲' : '▼') : undefined)
   const label = $derived(
-    trend.direction === 'up'
-      ? t('hero-metric-card.trend.up', {}, { defaultValue: 'Trending up' })
-      : t('hero-metric-card.trend.down', {}, { defaultValue: 'Trending down' }),
+    trend
+      ? trend.direction === 'up'
+        ? t('hero-metric-card.trend.up', {}, { defaultValue: 'Trending up' })
+        : t('hero-metric-card.trend.down', {}, { defaultValue: 'Trending down' })
+      : undefined,
   )
   const chipClass = $derived(
     cm.cn(
@@ -32,6 +34,9 @@
 </script>
 
 <span class={chipClass}>
-  <span aria-label={label} role="img">{arrow}</span>
-  <span>{trend.delta}</span>
+  {#if trend}
+    <span aria-label={label} role="img">{arrow}</span>
+    <span>{trend.delta}</span>
+  {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </span>

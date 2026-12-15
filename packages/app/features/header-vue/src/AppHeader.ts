@@ -44,6 +44,72 @@ const linkSlot =
   () =>
     Array.isArray(children) ? children : [children]
 
+/** Brand region for composing an {@link AppHeader}. */
+export const AppHeaderBrand = defineComponent({
+  name: 'AppHeaderBrand',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNodeChild =>
+      h(
+        'div',
+        {
+          class: cm.cn(cm.flex({ align: 'center', gap: 'xs' }), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        toChildArray(nodeOrSlot(props.children, slots.default)),
+      )
+  },
+})
+
+/** Navigation landmark region for composing an {@link AppHeader}. */
+export const AppHeaderNav = defineComponent({
+  name: 'AppHeaderNav',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNodeChild =>
+      h(
+        'nav',
+        {
+          class: cm.cn(cm.flex({ align: 'center', gap: 'sm' }), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        toChildArray(nodeOrSlot(props.children, slots.default)),
+      )
+  },
+})
+
+/** Right-side actions cluster for composing an {@link AppHeader}. */
+export const AppHeaderActions = defineComponent({
+  name: 'AppHeaderActions',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNodeChild =>
+      h(
+        'div',
+        {
+          class: cm.cn(cm.flex({ align: 'center', gap: 'sm' }), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        toChildArray(nodeOrSlot(props.children, slots.default)),
+      )
+  },
+})
+
 /**
  * Sticky top app-shell header — logo + appName on the left, slotted actions
  * on the right. All visual styling routes through ClassMap tokens
@@ -59,10 +125,7 @@ const linkSlot =
 export const AppHeader = defineComponent({
   name: 'AppHeader',
   props: {
-    appName: {
-      type: String,
-      required: true,
-    },
+    appName: String,
     logoSrc: {
       type: String,
       default: '/logo.svg',
@@ -82,6 +145,7 @@ export const AppHeader = defineComponent({
     userMenu: null,
     themeToggle: null,
     extraActions: null,
+    children: null,
     fixed: {
       type: Boolean,
       default: true,
@@ -112,6 +176,17 @@ export const AppHeader = defineComponent({
 
     return (): VNodeChild => {
       const navigation = props.navigation
+      const defaultChildren = toChildArray(nodeOrSlot(props.children, slots.default))
+      const extraActions = nodeOrSlot(props.extraActions, slots.extraActions)
+      const userMenu = nodeOrSlot(props.userMenu, slots.userMenu)
+      const hasLegacy =
+        props.appName !== undefined ||
+        navigation !== undefined ||
+        props.themeToggle !== undefined ||
+        slots.themeToggle !== undefined ||
+        toChildArray(extraActions).length > 0 ||
+        toChildArray(userMenu).length > 0
+      const showLegacy = hasLegacy || defaultChildren.length === 0
       // With declared destinations the inner element is a named navigation
       // landmark wrapping the brand and the actions (React's `Inner`).
       const Inner = navigation ? 'nav' : 'div'
@@ -136,57 +211,66 @@ export const AppHeader = defineComponent({
                 { align: 'center', justify: 'between', className: cm.h('full') },
                 {
                   default: () => [
-                    h(
-                      Link,
-                      { to: props.brandTo, class: props.brandClassName },
-                      {
-                        default: () => [
+                    ...(showLegacy
+                      ? [
                           h(
-                            Flex,
-                            { align: 'center', gap: 'xs' },
+                            Link,
+                            { to: props.brandTo, class: props.brandClassName },
                             {
                               default: () => [
-                                h('img', {
-                                  src: props.logoSrc,
-                                  width: props.logoSize,
-                                  height: props.logoSize,
-                                  alt: '',
-                                }),
-                                h('span', { class: cm.logoText }, props.appName),
+                                h(
+                                  Flex,
+                                  { align: 'center', gap: 'xs' },
+                                  {
+                                    default: () => [
+                                      h('img', {
+                                        src: props.logoSrc,
+                                        width: props.logoSize,
+                                        height: props.logoSize,
+                                        alt: '',
+                                      }),
+                                      h('span', { class: cm.logoText }, props.appName),
+                                    ],
+                                  },
+                                ),
                               ],
                             },
                           ),
-                        ],
-                      },
-                    ),
-                    h(
-                      Flex,
-                      { align: 'center', gap: 'sm' },
-                      {
-                        default: () => [
-                          ...(navigation
-                            ? [
-                                h(
-                                  'ul',
-                                  { class: navigation.listClassName },
-                                  Object.entries(navigation.links).flatMap(([to, link]) => {
-                                    if (!link) return []
-                                    const { children, ...attributes } = link
-                                    return [
-                                      h('li', { class: navigation?.itemClassName }, [
-                                        h(Link, { to, ...attributes }, linkSlot(children)),
-                                      ]),
+                        ]
+                      : []),
+                    ...defaultChildren,
+                    ...(showLegacy
+                      ? [
+                          h(
+                            Flex,
+                            { align: 'center', gap: 'sm' },
+                            {
+                              default: () => [
+                                ...(navigation
+                                  ? [
+                                      h(
+                                        'ul',
+                                        { class: navigation.listClassName },
+                                        Object.entries(navigation.links).flatMap(([to, link]) => {
+                                          if (!link) return []
+                                          const { children, ...attributes } = link
+                                          return [
+                                            h('li', { class: navigation?.itemClassName }, [
+                                              h(Link, { to, ...attributes }, linkSlot(children)),
+                                            ]),
+                                          ]
+                                        }),
+                                      ),
                                     ]
-                                  }),
-                                ),
-                              ]
-                            : []),
-                          ...themeToggle(),
-                          ...nodeOrSlot(props.extraActions, slots.extraActions),
-                          ...nodeOrSlot(props.userMenu, slots.userMenu),
-                        ],
-                      },
-                    ),
+                                  : []),
+                                ...themeToggle(),
+                                ...extraActions,
+                                ...userMenu,
+                              ],
+                            },
+                          ),
+                        ]
+                      : []),
                   ],
                 },
               ),

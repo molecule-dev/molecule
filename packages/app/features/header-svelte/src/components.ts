@@ -6,3 +6,6 @@
  */
 
 export { default as AppHeader } from './AppHeader.svelte'
+export { default as AppHeaderActions } from './AppHeaderActions.svelte'
+export { default as AppHeaderBrand } from './AppHeaderBrand.svelte'
+export { default as AppHeaderNav } from './AppHeaderNav.svelte'

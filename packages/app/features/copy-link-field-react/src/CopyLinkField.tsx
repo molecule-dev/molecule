@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { useCallback, useState } from 'react'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
@@ -21,6 +21,8 @@ export interface CopyLinkFieldProps {
   size?: 'sm' | 'md'
   /** Extra classes. */
   className?: string
+  /** Optional composable child content rendered below the link row. */
+  children?: ReactNode
 }
 
 /**
@@ -35,6 +37,7 @@ export function CopyLinkField({
   feedbackMs = 1500,
   size = 'sm',
   className,
+  children,
 }: CopyLinkFieldProps): ReactElement {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -79,6 +82,7 @@ export function CopyLinkField({
             : t('copyLink.copy', {}, { defaultValue: 'Copy' })}
         </Button>
       </Box>
+      {children}
     </Box>
   )
 }

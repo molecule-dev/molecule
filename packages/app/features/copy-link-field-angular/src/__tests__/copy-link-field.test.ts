@@ -268,4 +268,15 @@ describe('CopyLinkField', () => {
     expect(copyButton(m.host)?.textContent?.trim()).toBe('Copy')
     expect(onCopy).not.toHaveBeenCalled()
   })
+
+  it('renders children and merges className', async () => {
+    const m = await mount(
+      `<div mol-copy-link-field [value]="p['value']" [className]="p['className']"><span data-extra="">Expires in 24h</span></div>`,
+      CopyLinkField as Type<unknown>,
+      { value: 'https://x.test/abc', className: 'custom-copy-field' },
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('custom-copy-field')
+    expect(m.host.innerHTML).toContain('Expires in 24h')
+  })
 })

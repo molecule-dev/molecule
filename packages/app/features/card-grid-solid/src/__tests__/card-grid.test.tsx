@@ -108,4 +108,15 @@ describe('BentoGrid', () => {
     const markup = mount(() => <BentoGrid items={items} className="bento-cls" />)
     expect(markup).toContain('bento-cls')
   })
+
+  it('renders custom children and merges className', () => {
+    const markup = mount(() => (
+      <BentoGrid items={items} className="custom-bento">
+        <div data-child="extra">Extra cell</div>
+      </BentoGrid>
+    ))
+    expect(markup).toContain('data-child="extra"')
+    expect(markup).toContain('Extra cell')
+    expect(markup).toContain('custom-bento')
+  })
 })

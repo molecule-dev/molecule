@@ -47,7 +47,7 @@ export const ChartLegend: Component<ChartLegendProps> = (props) => {
         props.className,
       )}
     >
-      {props.items.map((item) => {
+      {(props.items ?? []).map((item) => {
         const content = (
           <span class={cm.flex({ align: 'center', gap: 'xs' })}>
             <span aria-hidden="true" style={swatchStyle(item)} />
@@ -71,6 +71,7 @@ export const ChartLegend: Component<ChartLegendProps> = (props) => {
           </button>
         )
       })}
+      {props.children}
     </div>
   )
 }

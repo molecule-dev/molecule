@@ -40,4 +40,6 @@ export interface CountdownProps {
   expired?: Snippet
   /** Extra classes. */
   className?: string
+  /** Optional composable child content rendered inside the countdown span. */
+  children?: string | Snippet
 }

@@ -30,6 +30,89 @@ const nodeOrSlot = (
 }
 
 /**
+ * Progress header region for composing a {@link FlashcardCard}.
+ */
+export const FlashcardCardProgress = defineComponent({
+  name: 'FlashcardCardProgress',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode => {
+      const defaultChildren = toChildArray(nodeOrSlot(props.children, slots.default))
+      return h(
+        'div',
+        {
+          class: cm.cn(
+            cm.textSize('xs'),
+            cm.fontWeight('semibold'),
+            cm.textCenter,
+            props.className,
+          ),
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildren,
+      )
+    }
+  },
+})
+
+/**
+ * Primary face content region for composing a {@link FlashcardCard}.
+ */
+export const FlashcardCardBody = defineComponent({
+  name: 'FlashcardCardBody',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode => {
+      const defaultChildren = toChildArray(nodeOrSlot(props.children, slots.default))
+      return h(
+        'div',
+        {
+          class: cm.cn(cm.sp('p', 6), cm.textCenter, cm.textSize('xl'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildren,
+      )
+    }
+  },
+})
+
+/**
+ * Action grid region for composing grade or reveal controls inside a {@link FlashcardCard}.
+ */
+export const FlashcardCardActions = defineComponent({
+  name: 'FlashcardCardActions',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode => {
+      const defaultChildren = toChildArray(nodeOrSlot(props.children, slots.default))
+      return h(
+        'div',
+        {
+          class: cm.cn(cm.grid({ cols: 4, gap: 'sm' }), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        defaultChildren,
+      )
+    }
+  },
+})
+
+/**
  * Flashcard study component — front face → reveal back → SM-2 style grade
  * buttons (Again / Hard / Good / Easy). Apps own the spaced-repetition
  * scheduling logic.
@@ -49,9 +132,10 @@ export const FlashcardCard = defineComponent({
   props: {
     // Node-valued props: declared with `null` (any runtime type, no
     // validation — a VNode, a string, or `null`).
-    front: { type: null, required: true },
-    back: { type: null, required: true },
+    front: null,
+    back: null,
     progress: null,
+    children: null,
     onGrade: Function as PropType<(grade: SrsGrade) => void>,
     defaultRevealed: Boolean,
     className: String,
@@ -73,56 +157,69 @@ export const FlashcardCard = defineComponent({
 
     return (): VNode => {
       const progress = toChildArray(nodeOrSlot(props.progress, slots.progress))
+      const defaultChildren = toChildArray(nodeOrSlot(props.children, slots.default))
+      const hasLegacy =
+        props.front !== undefined ||
+        slots.front !== undefined ||
+        props.back !== undefined ||
+        slots.back !== undefined ||
+        progress.length > 0
+      const showLegacy = hasLegacy || defaultChildren.length === 0
       return h(Card, { className: props.className }, () => [
         h('div', { class: cm.stack(4) }, [
-          progress.length > 0
-            ? h(
-                'div',
-                { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), cm.textCenter) },
-                progress,
-              )
-            : null,
-          h(
-            'div',
-            { class: cm.cn(cm.sp('p', 6), cm.textCenter, cm.cn(cm.textSize('xl'))) },
-            revealed.value
-              ? nodeOrSlot(props.back, slots.back)
-              : nodeOrSlot(props.front, slots.front),
-          ),
-          !revealed.value
-            ? h(
-                Button,
-                {
-                  variant: 'solid',
-                  color: 'primary',
-                  onClick: () => {
-                    revealed.value = true
-                  },
-                },
-                () => t('flashcard.reveal', {}, { defaultValue: 'Show answer' }),
-              )
-            : h('div', { class: cm.grid({ cols: 4, gap: 'sm' }) }, [
+          ...(showLegacy
+            ? [
+                progress.length > 0
+                  ? h(
+                      'div',
+                      { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), cm.textCenter) },
+                      progress,
+                    )
+                  : null,
                 h(
-                  Button,
-                  { variant: 'outline', color: 'error', onClick: () => grade('again') },
-                  () => t('flashcard.again', {}, { defaultValue: 'Again' }),
+                  'div',
+                  { class: cm.cn(cm.sp('p', 6), cm.textCenter, cm.cn(cm.textSize('xl'))) },
+                  revealed.value
+                    ? nodeOrSlot(props.back, slots.back)
+                    : nodeOrSlot(props.front, slots.front),
                 ),
-                h(
-                  Button,
-                  { variant: 'outline', color: 'warning', onClick: () => grade('hard') },
-                  () => t('flashcard.hard', {}, { defaultValue: 'Hard' }),
-                ),
-                h(
-                  Button,
-                  { variant: 'outline', color: 'primary', onClick: () => grade('good') },
-                  () => t('flashcard.good', {}, { defaultValue: 'Good' }),
-                ),
-                h(
-                  Button,
-                  { variant: 'outline', color: 'success', onClick: () => grade('easy') },
-                  () => t('flashcard.easy', {}, { defaultValue: 'Easy' }),
-                ),
-              ]),
+                !revealed.value
+                  ? h(
+                      Button,
+                      {
+                        variant: 'solid',
+                        color: 'primary',
+                        onClick: () => {
+                          revealed.value = true
+                        },
+                      },
+                      () => t('flashcard.reveal', {}, { defaultValue: 'Show answer' }),
+                    )
+                  : h('div', { class: cm.grid({ cols: 4, gap: 'sm' }) }, [
+                      h(
+                        Button,
+                        { variant: 'outline', color: 'error', onClick: () => grade('again') },
+                        () => t('flashcard.again', {}, { defaultValue: 'Again' }),
+                      ),
+                      h(
+                        Button,
+                        { variant: 'outline', color: 'warning', onClick: () => grade('hard') },
+                        () => t('flashcard.hard', {}, { defaultValue: 'Hard' }),
+                      ),
+                      h(
+                        Button,
+                        { variant: 'outline', color: 'primary', onClick: () => grade('good') },
+                        () => t('flashcard.good', {}, { defaultValue: 'Good' }),
+                      ),
+                      h(
+                        Button,
+                        { variant: 'outline', color: 'success', onClick: () => grade('easy') },
+                        () => t('flashcard.easy', {}, { defaultValue: 'Easy' }),
+                      ),
+                    ]),
+              ]
+            : []),
+          ...defaultChildren,
         ]),
       ])
     }

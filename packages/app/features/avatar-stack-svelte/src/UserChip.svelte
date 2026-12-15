@@ -22,6 +22,7 @@
     className,
     class: rootClass,
     onClick,
+    children,
     ...rest
   }: UserChipProps = $props()
 
@@ -41,23 +42,30 @@
   onclick={onClick ?? rest.onclick}
   class={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), className, rootClass)}
 >
-  {#if href === undefined}
-    <Avatar {src} alt={name} {name} {size} />
-  {:else}
-    <div aria-hidden="true"><Avatar {src} alt={name} {name} {size} /></div>
-  {/if}
-  <div class={cm.cn(cm.flex1, cm.stack(0))}>
+  {#if name !== undefined}
     {#if href === undefined}
-      <span class={cm.cn(cm.textSize('sm'), cm.fontWeight('medium'))}>{name}</span>
+      <Avatar {src} alt={name} {name} {size} />
     {:else}
-      <a data-mol-id="user-chip-profile" {...linkAttrs} {href}>{name}</a>
+      <div aria-hidden="true"><Avatar {src} alt={name} {name} {size} /></div>
     {/if}
-    <!-- React's `{subtitle && …}`: a falsy subtitle renders nothing. -->
-    {#if subtitle}
-      <PresentWhileContent tag="span" class={cm.textSize('xs')}>
-        {#if typeof subtitle === 'function'}{@render subtitle?.()}{:else}{subtitle}{/if}
-      </PresentWhileContent>
-    {/if}
-  </div>
+    <div class={cm.cn(cm.flex1, cm.stack(0))}>
+      {#if href === undefined}
+        <span class={cm.cn(cm.textSize('sm'), cm.fontWeight('medium'))}>{name}</span>
+      {:else}
+        <a data-mol-id="user-chip-profile" {...linkAttrs} {href}>{name}</a>
+      {/if}
+      <!-- React's `{subtitle && …}`: a falsy subtitle renders nothing. -->
+      {#if subtitle}
+        <PresentWhileContent tag="span" class={cm.textSize('xs')}>
+          {#if typeof subtitle === 'function'}{@render subtitle?.()}{:else}{subtitle}{/if}
+        </PresentWhileContent>
+      {/if}
+    </div>
+  {/if}
   {#if trailing}{@render trailing?.()}{/if}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </div>

@@ -34,6 +34,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 const { ActivityTimeline } = await import('../ActivityTimeline.js')
 const { ActivityTimelineDot } = await import('../ActivityTimelineDot.js')
+const { ActivityTimelineRow } = await import('../ActivityTimelineRow.js')
 
 afterEach(() => cleanup())
 
@@ -87,6 +88,18 @@ describe('ActivityTimeline (theme-aware surface)', () => {
     const { container } = render(createElement(ActivityTimeline, { events }))
     expect(ownClasses(container)).toEqual([])
   })
+
+  it('renders children inside the timeline rail', () => {
+    const { container } = render(
+      createElement(
+        ActivityTimeline,
+        { className: 'tl-custom' },
+        createElement('div', { 'data-child-row': '' }, 'Custom milestone'),
+      ),
+    )
+    expect(container.querySelector('.tl-custom')).not.toBeNull()
+    expect(container.querySelector('[data-child-row]')?.textContent).toBe('Custom milestone')
+  })
 })
 
 describe('ActivityTimelineRow text tokens', () => {
@@ -98,6 +111,18 @@ describe('ActivityTimelineRow text tokens', () => {
     const classes = allClasses(container)
     expect(classes).toContain('cm-textMuted')
     expect(classes).toContain('cm-uppercase')
+  })
+
+  it('renders children and merges className onto the row', () => {
+    const { container } = render(
+      createElement(
+        ActivityTimelineRow,
+        { className: 'row-custom' },
+        createElement('span', { 'data-row-child': '' }, 'Extra detail'),
+      ),
+    )
+    expect(container.firstElementChild?.getAttribute('class')).toContain('row-custom')
+    expect(container.querySelector('[data-row-child]')?.textContent).toBe('Extra detail')
   })
 })
 
@@ -125,5 +150,17 @@ describe('ActivityTimelineDot default tone', () => {
     expect(cls).toContain('custom-dot')
     expect(cls).toContain('custom-icon')
     expect(cls).not.toContain('cm-bgPrimarySubtle')
+  })
+
+  it('renders children inside the dot', () => {
+    const { container } = render(
+      createElement(
+        ActivityTimelineDot,
+        { className: 'dot-custom' },
+        createElement('span', { 'data-dot-child': '' }, '★'),
+      ),
+    )
+    expect(container.firstElementChild?.getAttribute('class')).toContain('dot-custom')
+    expect(container.querySelector('[data-dot-child]')?.textContent).toBe('★')
   })
 })

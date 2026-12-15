@@ -36,6 +36,8 @@ export interface ColorSwatchPickerProps {
   gap?: 'xs' | 'sm' | 'md'
   /** Optional child rendered below (e.g. a live preview), projected as `[slot=preview]` content. */
   preview?: unknown
+  /** Optional composable child content projected below the swatches. */
+  children?: unknown
   /** Extra classes. */
   className?: string
   /** `aria-label` for the group. */

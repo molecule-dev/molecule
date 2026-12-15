@@ -96,6 +96,7 @@ afterEach(async () => {
 async function mount(
   props: Record<string, unknown> = {},
   outputs: string[] = ['onEventClick', 'onSlotClick'],
+  projected = '',
 ): Promise<Mounted> {
   const calls: RecordedCall[] = []
   const bindings = outputs
@@ -115,7 +116,7 @@ async function mount(
       [locale]="p['locale']"
       [className]="p['className']"
       ${bindings}
-    ></div>`,
+    >${projected}</div>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -462,5 +463,16 @@ describe('<ClassSchedule>', () => {
     await provider.setLocale('de')
     await refresh()
     expect(monday?.textContent?.trim()).toBe('ma')
+  })
+
+  it('renders custom children and merges className', async () => {
+    const { host } = await mount(
+      { events, className: 'custom-schedule' },
+      [],
+      '<div data-child="legend">Legend</div>',
+    )
+    const el = root(host)
+    expect(el.getAttribute('class')).toContain('custom-schedule')
+    expect(host.querySelector('[data-child="legend"]')?.textContent).toBe('Legend')
   })
 })

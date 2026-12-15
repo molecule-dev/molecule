@@ -159,9 +159,9 @@ const mounted: Mounted[] = []
  * @param props - The code block's props.
  * @returns The mounted host.
  */
-const render = async (props: Record<string, unknown> = {}): Promise<Mounted> => {
+const render = async (props: Record<string, unknown> = {}, projected = ''): Promise<Mounted> => {
   const m = await mount(
-    `<div mol-code-block [code]="p['code']" [language]="p['language']" [showLineNumbers]="p['showLineNumbers']" [showCopy]="p['showCopy']" [filename]="p['filename']" [className]="p['className']"></div>`,
+    `<div mol-code-block [code]="p['code']" [language]="p['language']" [showLineNumbers]="p['showLineNumbers']" [showCopy]="p['showCopy']" [filename]="p['filename']" [className]="p['className']">${projected}</div>`,
     CodeBlock as Type<unknown>,
     props,
   )
@@ -248,5 +248,15 @@ describe('CodeBlock', () => {
     m.tick()
     expect(copyTextWithFallbackMock).toHaveBeenCalledWith(code)
     expect(copyButton(m.host)?.textContent?.trim()).toBe('Copy')
+  })
+
+  it('renders custom children and merges className', async () => {
+    const m = await render(
+      { code, className: 'custom-cb' },
+      '<div data-child="caption">Caption</div>',
+    )
+    expect(m.host.innerHTML).toContain('data-child="caption"')
+    expect(m.host.innerHTML).toContain('Caption')
+    expect(m.host.innerHTML).toContain('custom-cb')
   })
 })

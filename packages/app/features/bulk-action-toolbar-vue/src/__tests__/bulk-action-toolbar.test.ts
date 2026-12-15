@@ -129,4 +129,16 @@ describe('BulkActionToolbar', () => {
     expect(markup).toContain('aria-label="Bulk actions"')
     expect(markup).toContain('bat-cls')
   })
+
+  it('renders custom children and merges className', () => {
+    const markup = render({
+      count: 2,
+      actions,
+      className: 'custom-bat',
+      children: h('span', { 'data-child': 'extra' }, 'Extra action'),
+    })
+    expect(markup).toContain('data-child="extra"')
+    expect(markup).toContain('Extra action')
+    expect(markup).toContain('custom-bat')
+  })
 })

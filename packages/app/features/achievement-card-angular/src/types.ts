@@ -37,6 +37,78 @@ export interface AchievementCardProps {
   progress?: { value: number; max: number }
   /** Optional rarity / tier label ("Legendary", "Common") — a string input or `[slot=tier]` content. */
   tier?: unknown
+  /** Composable child content, projected as default `<ng-content>`. */
+  children?: unknown
   /** Extra classes. */
   className?: string
+}
+
+/** Props accepted by {@link AchievementCardIcon}. */
+export interface AchievementCardIconProps {
+  /** Icon / illustration content, projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link AchievementCardBody}. */
+export interface AchievementCardBodyProps {
+  /** Body content, projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link AchievementCardHeader}. */
+export interface AchievementCardHeaderProps {
+  /** Header content, projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link AchievementCardTitle}. */
+export interface AchievementCardTitleProps {
+  /** Title content, projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link AchievementCardTier}. */
+export interface AchievementCardTierProps {
+  /** Tier / rarity label content, projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link AchievementCardDescription}. */
+export interface AchievementCardDescriptionProps {
+  /** Description content, projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link AchievementCardStatus}. */
+export interface AchievementCardStatusProps {
+  /** Status / earned-at content, projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
 }

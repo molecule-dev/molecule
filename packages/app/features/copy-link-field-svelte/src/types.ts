@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /** Props for the {@link CopyLinkField} component. */
 export interface CopyLinkFieldProps {
   /** Value to display (and copy on click). */
@@ -18,4 +20,6 @@ export interface CopyLinkFieldProps {
   size?: 'sm' | 'md'
   /** Extra classes. */
   className?: string
+  /** Optional composable child content rendered below the link row. */
+  children?: string | Snippet
 }

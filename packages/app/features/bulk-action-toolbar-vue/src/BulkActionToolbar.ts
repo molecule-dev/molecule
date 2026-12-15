@@ -41,8 +41,9 @@ export const BulkActionToolbar = defineComponent({
       default: 'sticky-bottom',
     },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -84,6 +85,12 @@ export const BulkActionToolbar = defineComponent({
           },
         ),
       )
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      buttons.push(...defaultChildren)
       if (props.onClearSelection) {
         buttons.push(
           h(Button, { variant: 'ghost', size: 'sm', onClick: props.onClearSelection }, () =>

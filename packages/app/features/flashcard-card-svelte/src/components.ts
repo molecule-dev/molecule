@@ -6,3 +6,6 @@
  */
 
 export { default as FlashcardCard } from './FlashcardCard.svelte'
+export { default as FlashcardCardActions } from './FlashcardCardActions.svelte'
+export { default as FlashcardCardBody } from './FlashcardCardBody.svelte'
+export { default as FlashcardCardProgress } from './FlashcardCardProgress.svelte'

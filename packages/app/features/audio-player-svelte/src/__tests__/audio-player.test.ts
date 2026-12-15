@@ -56,7 +56,14 @@ vi.mock('@molecule/app-ui-svelte', async (importOriginal) => {
 
 import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 
-import { AudioPlayer } from '../components.js'
+import {
+  AudioPlayer,
+  AudioPlayerControls,
+  AudioPlayerHeader,
+  AudioPlayerSubtitle,
+  AudioPlayerTitle,
+  AudioPlayerVisualizer,
+} from '../components.js'
 import type { AudioPlayerProps } from '../types.js'
 
 afterEach(() => {
@@ -196,5 +203,66 @@ describe('AudioPlayer', () => {
     expect(target.textContent).not.toContain('Infinity')
     void unmount(component)
     target.remove()
+  })
+
+  it('renders children without requiring src prop', () => {
+    const markup = render({
+      className: 'ap-custom',
+      children: raw('<span data-custom="">Show notes</span>'),
+    })
+    expect(markup).toContain('ap-custom')
+    expect(markup).toContain('Show notes')
+    expect(markup).not.toContain('<audio')
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', () => {
+    const mountPart = (
+      component: typeof AudioPlayerHeader,
+      props: Record<string, unknown>,
+    ): string => {
+      const target = document.createElement('div')
+      document.body.appendChild(target)
+      const instance = mount(component, { target, props: props as never })
+      flushSync()
+      const markup = target.innerHTML
+      void unmount(instance)
+      target.remove()
+      return markup
+    }
+    const hdrHtml = mountPart(AudioPlayerHeader, {
+      className: 'hdr-cls',
+      dataMolId: 'ap-hdr',
+      children: 'Header',
+    })
+    const titleHtml = mountPart(AudioPlayerTitle, {
+      className: 'title-cls',
+      dataMolId: 'ap-title',
+      children: 'Episode 1',
+    })
+    const subHtml = mountPart(AudioPlayerSubtitle, {
+      className: 'sub-cls',
+      dataMolId: 'ap-sub',
+      children: 'My Podcast',
+    })
+    const vizHtml = mountPart(AudioPlayerVisualizer, {
+      className: 'viz-cls',
+      dataMolId: 'ap-viz',
+      children: raw('<canvas data-viz=""></canvas>'),
+    })
+    const ctrlHtml = mountPart(AudioPlayerControls, {
+      className: 'ctrl-cls',
+      dataMolId: 'ap-ctrl',
+      children: '0:00 / 3:15',
+    })
+    expect(hdrHtml).toContain('hdr-cls')
+    expect(hdrHtml).toContain('data-mol-id="ap-hdr"')
+    expect(titleHtml).toContain('title-cls')
+    expect(titleHtml).toContain('Episode 1')
+    expect(subHtml).toContain('sub-cls')
+    expect(subHtml).toContain('My Podcast')
+    expect(vizHtml).toContain('viz-cls')
+    expect(vizHtml).toContain('data-viz=""')
+    expect(ctrlHtml).toContain('ctrl-cls')
+    expect(ctrlHtml).toContain('0:00 / 3:15')
   })
 })

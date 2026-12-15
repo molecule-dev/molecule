@@ -24,6 +24,48 @@ export interface EditorLayoutProps {
   sidePanelPosition?: 'left' | 'right'
   /** Whether the side panel is currently visible. */
   sidePanelOpen?: boolean
+  /** Composable children (passed via default slot or `children` prop). */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link EditorLayoutTopBar} component. */
+export interface EditorLayoutTopBarProps {
+  /** Top bar content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link EditorLayoutBody} component. */
+export interface EditorLayoutBodyProps {
+  /** Main body row content (typically `<EditorLayoutCanvas>` and optional `<EditorLayoutSidePanel>`). */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link EditorLayoutCanvas} component. */
+export interface EditorLayoutCanvasProps {
+  /** Main editing canvas content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link EditorLayoutSidePanel} component. */
+export interface EditorLayoutSidePanelProps {
+  /** Side panel content. */
+  children?: VNodeChild
   /** Extra classes. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */

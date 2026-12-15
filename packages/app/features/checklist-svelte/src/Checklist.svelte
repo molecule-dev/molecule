@@ -12,7 +12,14 @@
 
   import type { ChecklistItem, ChecklistProps } from './types.js'
 
-  let { items, onToggle, showProgress = true, title, className }: ChecklistProps = $props()
+  let {
+    items,
+    onToggle,
+    showProgress = true,
+    title,
+    className,
+    children,
+  }: ChecklistProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -99,4 +106,5 @@
       </li>
     {/each}
   </ul>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

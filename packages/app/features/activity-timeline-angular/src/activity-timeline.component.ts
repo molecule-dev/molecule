@@ -42,11 +42,11 @@ const FALLBACK_TONE: TimelineKindTone = {
   // nodes between elements), so every block is glued and no literal text
   // separates them.
   // prettier-ignore
-  template: `@if (isNode(header)) {<ng-container [ngTemplateOutlet]="templateOf(header)"></ng-container>}@else if (header != null) {{{ textOf(header) }}}<ng-content select="[slot=header]"></ng-content><div [class]="stackClasses()"><span aria-hidden="true" [class]="railClasses()" style="position: absolute; left: 0.75rem; top: 0.5rem; bottom: 0.5rem; width: 1px"></span>@for (event of events; track event.id) {<div mol-activity-timeline-row [event]="event" [tone]="toneOf(event)" [wrapper]="rowWrapper"></div>}</div>@if (isNode(footer)) {<ng-container [ngTemplateOutlet]="templateOf(footer)"></ng-container>}@else if (footer != null) {{{ textOf(footer) }}}<ng-content select="[slot=footer]"></ng-content>`,
+  template: `@if (isNode(header)) {<ng-container [ngTemplateOutlet]="templateOf(header)"></ng-container>}@else if (header != null) {{{ textOf(header) }}}<ng-content select="[slot=header]"></ng-content><div [class]="stackClasses()"><span aria-hidden="true" [class]="railClasses()" style="position: absolute; left: 0.75rem; top: 0.5rem; bottom: 0.5rem; width: 1px"></span>@for (event of events ?? []; track event.id) {<div mol-activity-timeline-row [event]="event" [tone]="toneOf(event)" [wrapper]="rowWrapper"></div>}<ng-content></ng-content></div>@if (isNode(footer)) {<ng-container [ngTemplateOutlet]="templateOf(footer)"></ng-container>}@else if (footer != null) {{{ textOf(footer) }}}<ng-content select="[slot=footer]"></ng-content>`,
 })
 export class ActivityTimeline {
   /** The events to stack, in display order. */
-  events: TimelineEventData[] = []
+  events?: TimelineEventData[] = []
   /** Visual treatment per event kind. Falls back to a generic dot for unknown kinds. */
   toneByKind?: Record<string, TimelineKindTone>
   /** Default tone applied when `toneByKind` doesn't list the event's kind. */

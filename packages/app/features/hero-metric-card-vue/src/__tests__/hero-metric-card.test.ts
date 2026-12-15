@@ -16,7 +16,15 @@ import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 import { getClassMap, setClassMap } from '@molecule/app-ui'
 import { classMap } from '@molecule/app-ui-tailwind'
 
-import { HeroMetricCard } from '../HeroMetricCard.js'
+import {
+  HeroMetricCard,
+  HeroMetricCardAside,
+  HeroMetricCardBody,
+  HeroMetricCardSubtitle,
+  HeroMetricCardTitle,
+  HeroMetricCardUnit,
+  HeroMetricCardValue,
+} from '../HeroMetricCard.js'
 import { HeroMetricTrendChip } from '../HeroMetricTrendChip.js'
 import type { HeroMetricAccent } from '../types.js'
 
@@ -216,6 +224,57 @@ describe('<HeroMetricCard>', () => {
       render(HeroMetricCard, { title: 'X', value: '1', dataMolId: 'hero-card-test' }),
     ).not.toThrow()
   })
+
+  it('renders custom children without legacy title and value props', () => {
+    const host = render(
+      HeroMetricCard,
+      { className: 'custom-hero' },
+      { default: () => [h('span', { 'data-testid': 'custom' }, 'Custom metric')] },
+    )
+    expect(host.innerHTML).toContain('custom-hero')
+    expect(host.querySelector('[data-testid="custom"]')?.textContent).toBe('Custom metric')
+  })
+
+  it('renders children alongside legacy hero metric content', () => {
+    const host = render(
+      HeroMetricCard,
+      { title: 'Steps', value: '9,420' },
+      { default: () => [h('span', { 'data-testid': 'extra' }, 'Goal met')] },
+    )
+    expect(host.textContent).toContain('Steps')
+    expect(host.textContent).toContain('9,420')
+    expect(host.querySelector('[data-testid="extra"]')?.textContent).toBe('Goal met')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    const host = render(
+      HeroMetricCard,
+      { className: 'root-cls' },
+      {
+        default: () => [
+          h(HeroMetricCardBody, { className: 'body-cls', dataMolId: 'hmc-body' }, () => [
+            h(HeroMetricCardTitle, { className: 'ttl-cls', dataMolId: 'hmc-ttl' }, () => 'Revenue'),
+            h(HeroMetricCardValue, { className: 'val-cls', dataMolId: 'hmc-val' }, () => '$84k'),
+            h(HeroMetricCardUnit, { className: 'unit-cls', dataMolId: 'hmc-unit' }, () => 'USD'),
+            h(
+              HeroMetricCardSubtitle,
+              { className: 'sub-cls', dataMolId: 'hmc-sub' },
+              () => 'vs last month',
+            ),
+          ]),
+          h(HeroMetricCardAside, { className: 'aside-cls', dataMolId: 'hmc-aside' }, () => 'Ring'),
+        ],
+      },
+    )
+    expect(host.innerHTML).toContain('root-cls')
+    expect(host.innerHTML).toContain('body-cls')
+    expect(host.innerHTML).toContain('ttl-cls')
+    expect(host.innerHTML).toContain('val-cls')
+    expect(host.innerHTML).toContain('unit-cls')
+    expect(host.innerHTML).toContain('sub-cls')
+    expect(host.innerHTML).toContain('aside-cls')
+    expect(host.innerHTML).toContain('data-mol-id="hmc-aside"')
+  })
 })
 
 describe('<HeroMetricTrendChip>', () => {
@@ -238,5 +297,16 @@ describe('<HeroMetricTrendChip>', () => {
       className: 'parity-token',
     })
     expect(host.innerHTML).toContain('parity-token')
+  })
+
+  it('renders custom children inside HeroMetricTrendChip', () => {
+    const host = render(
+      HeroMetricTrendChip,
+      { trend: { direction: 'up', delta: '+4%' }, className: 'chip-cls' },
+      { default: () => [h('span', { 'data-testid': 'chip-extra' }, 'today')] },
+    )
+    expect(host.innerHTML).toContain('chip-cls')
+    expect(host.textContent).toContain('+4%')
+    expect(host.querySelector('[data-testid="chip-extra"]')?.textContent).toBe('today')
   })
 })

@@ -98,6 +98,91 @@ export const comparisonRowFeature: FeatureCases = {
           props: { label: 'Revenue', current: '$1' },
           interactions: [{ type: 'props', props: { deltaPct: -4 } }],
         },
+        {
+          name: 'composes children directly without legacy props',
+          props: { className: 'parity-token' },
+          children: [{ tag: 'span', attrs: { 'data-custom': '' }, children: ['Custom stat'] }],
+        },
+        {
+          name: 'renders children alongside legacy props',
+          props: { label: 'Revenue', current: '$1' },
+          children: [{ tag: 'span', attrs: { 'data-extra': '' }, children: ['Extra'] }],
+        },
+      ],
+    },
+    {
+      component: 'ComparisonRowHeader',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'cr-header' },
+          children: [{ tag: 'span', children: ['Revenue'] }],
+        },
+      ],
+    },
+    {
+      component: 'ComparisonRowLabel',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'cr-label' },
+          children: ['Revenue'],
+        },
+      ],
+    },
+    {
+      component: 'ComparisonRowPeriod',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'cr-period' },
+          children: ['vs. last month'],
+        },
+      ],
+    },
+    {
+      component: 'ComparisonRowValues',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'cr-values' },
+          children: [{ tag: 'span', children: ['$24,800'] }],
+        },
+      ],
+    },
+    {
+      component: 'ComparisonRowValue',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'cr-value' },
+          children: ['$24,800'],
+        },
+      ],
+    },
+    {
+      component: 'ComparisonRowPrevious',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'cr-prev' },
+          children: ['$21,300'],
+        },
+      ],
+    },
+    {
+      component: 'ComparisonRowDelta',
+      cases: [
+        {
+          name: 'renders children with tone, className and dataMolId',
+          props: { tone: 'success', className: 'parity-token', dataMolId: 'cr-delta' },
+          children: ['▲ 16.4%'],
+        },
+        {
+          name: 'renders children without tone',
+          props: {},
+          children: ['0.0%'],
+        },
       ],
     },
   ],

@@ -42,7 +42,16 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import type { JSX } from 'solid-js'
 
-const { ComparisonRow } = await import('../ComparisonRow.jsx')
+const {
+  ComparisonRow,
+  ComparisonRowDelta,
+  ComparisonRowHeader,
+  ComparisonRowLabel,
+  ComparisonRowPeriod,
+  ComparisonRowPrevious,
+  ComparisonRowValue,
+  ComparisonRowValues,
+} = await import('../index.js')
 
 const disposers: Array<() => void> = []
 
@@ -130,5 +139,57 @@ describe('ComparisonRow', () => {
     ))
     expect(infContainer.innerHTML).not.toContain('Infinity')
     expect(infContainer.innerHTML).not.toContain('%')
+  })
+
+  it('composes children directly without legacy props', () => {
+    const container = mount(() => (
+      <ComparisonRow className="custom-row">
+        <span data-custom="">Custom metric</span>
+      </ComparisonRow>
+    ))
+    expect(container.innerHTML).toContain('custom-row')
+    expect(container.innerHTML).toContain('Custom metric')
+    expect(container.innerHTML).not.toContain('cm-stack')
+  })
+
+  it('renders compound sub-components for header, label, period, values, value, previous, and delta', () => {
+    const container = mount(() => (
+      <ComparisonRow className="root-cls">
+        <ComparisonRowHeader className="hdr-cls" dataMolId="hdr-id">
+          <ComparisonRowLabel className="lbl-cls" dataMolId="lbl-id">
+            MRR
+          </ComparisonRowLabel>
+          <ComparisonRowPeriod className="per-cls" dataMolId="per-id">
+            vs. last month
+          </ComparisonRowPeriod>
+        </ComparisonRowHeader>
+        <ComparisonRowValues className="vals-cls" dataMolId="vals-id">
+          <ComparisonRowValue className="val-cls" dataMolId="val-id">
+            $24,800
+          </ComparisonRowValue>
+          <ComparisonRowPrevious className="prev-cls" dataMolId="prev-id">
+            $21,300
+          </ComparisonRowPrevious>
+          <ComparisonRowDelta tone="success" className="del-cls" dataMolId="del-id">
+            +16.4%
+          </ComparisonRowDelta>
+        </ComparisonRowValues>
+      </ComparisonRow>
+    ))
+    const markup = container.innerHTML
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="hdr-id"')
+    expect(markup).toContain('lbl-cls')
+    expect(markup).toContain('MRR')
+    expect(markup).toContain('per-cls')
+    expect(markup).toContain('vs. last month')
+    expect(markup).toContain('vals-cls')
+    expect(markup).toContain('val-cls')
+    expect(markup).toContain('$24,800')
+    expect(markup).toContain('prev-cls')
+    expect(markup).toContain('$21,300')
+    expect(markup).toContain('del-cls')
+    expect(markup).toContain('cm-textTone-success')
+    expect(markup).toContain('+16.4%')
   })
 })

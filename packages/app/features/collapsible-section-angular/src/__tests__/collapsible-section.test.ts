@@ -59,8 +59,14 @@ vi.mock('@molecule/app-angular', async (importOriginal) => ({
   }),
 }))
 
-const { CollapsibleSection } = await import('../collapsible-section.component.js')
-const { ShowMore } = await import('../show-more.component.js')
+const {
+  CollapsibleSection,
+  CollapsibleSectionActions,
+  CollapsibleSectionBody,
+  CollapsibleSectionHeader,
+  CollapsibleSectionTitle,
+  ShowMore,
+} = await import('../index.js')
 
 /** A mounted spec host: its markup and a teardown. */
 interface Mounted {
@@ -85,13 +91,13 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: Array.isArray(component) ? component : [component],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -292,6 +298,43 @@ describe('CollapsibleSection', () => {
     )
     expect(expanded.innerHTML).toContain('data-body=""')
     expect(expanded.innerHTML).not.toContain('hidden=""')
+  })
+
+  it('composes children directly when legacy header props are omitted', async () => {
+    const m = await mount(
+      `<section mol-collapsible-section [className]="p['className']"><p data-composed>Direct child</p></section>`,
+      CollapsibleSection as Type<unknown>,
+      { className: 'custom-sec' },
+    )
+    mounted.push(m)
+    expect(m.innerHTML).toContain('custom-sec')
+    expect(m.innerHTML).toContain('Direct child')
+    expect(m.host.querySelector('button')).toBeNull()
+  })
+
+  it('renders compound sub-components CollapsibleSectionHeader, CollapsibleSectionTitle, CollapsibleSectionActions, and CollapsibleSectionBody', async () => {
+    const m = await mount(
+      `<section mol-collapsible-section [className]="'root-cls'"><div mol-collapsible-section-header [className]="'hdr-cls'" [dataMolId]="'hdr-id'"><h3 mol-collapsible-section-title [className]="'ttl-cls'" [dataMolId]="'ttl-id'">Title</h3><div mol-collapsible-section-actions [className]="'act-cls'" [dataMolId]="'act-id'">Act</div></div><div mol-collapsible-section-body [className]="'body-cls'" [dataMolId]="'body-id'">Body</div></section>`,
+      [
+        CollapsibleSection as Type<unknown>,
+        CollapsibleSectionHeader as Type<unknown>,
+        CollapsibleSectionTitle as Type<unknown>,
+        CollapsibleSectionActions as Type<unknown>,
+        CollapsibleSectionBody as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    expect(m.innerHTML).toContain('hdr-cls')
+    expect(m.innerHTML).toContain('data-mol-id="hdr-id"')
+    expect(m.innerHTML).toContain('ttl-cls')
+    expect(m.innerHTML).toContain('data-mol-id="ttl-id"')
+    expect(m.innerHTML).toContain('Title')
+    expect(m.innerHTML).toContain('act-cls')
+    expect(m.innerHTML).toContain('data-mol-id="act-id"')
+    expect(m.innerHTML).toContain('Act')
+    expect(m.innerHTML).toContain('body-cls')
+    expect(m.innerHTML).toContain('data-mol-id="body-id"')
+    expect(m.innerHTML).toContain('Body')
   })
 })
 

@@ -22,9 +22,49 @@ export interface DangerZoneSectionProps {
   loading?: boolean
   /** When true, the button is disabled without loading. */
   disabled?: boolean
-  /** Additional content between description and button (e.g. a confirm-text input). */
-  children?: Snippet
+  /** Additional content between description and button (e.g. a confirm-text input), or composed sub-components when legacy slot props are omitted. */
+  children?: Snippet | string
   /** Extra classes on the Card. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DangerZoneSectionHeader}. */
+export interface DangerZoneSectionHeaderProps {
+  /** Header content (e.g. {@link DangerZoneSectionTitle} and {@link DangerZoneSectionDescription}). */
+  children?: Snippet | string
+  /** Extra classes on the header element. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DangerZoneSectionTitle}. */
+export interface DangerZoneSectionTitleProps {
+  /** Title content. */
+  children?: Snippet | string
+  /** Extra classes on the heading element. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DangerZoneSectionDescription}. */
+export interface DangerZoneSectionDescriptionProps {
+  /** Description content. */
+  children?: Snippet | string
+  /** Extra classes on the paragraph element. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DangerZoneSectionActions}. */
+export interface DangerZoneSectionActionsProps {
+  /** Action controls (e.g. destructive `<Button>`). */
+  children?: Snippet | string
+  /** Extra classes on the actions row. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string

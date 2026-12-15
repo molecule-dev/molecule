@@ -8,6 +8,7 @@
  * @module
  */
 
+import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
@@ -41,6 +42,7 @@ vi.mock('@molecule/app-solid', async (importOriginal) => ({
 
 import { CanvasEngine } from '../CanvasEngine.jsx'
 import type { CanvasDocument, VectorElement } from '../types.js'
+import { VectorElementSvg } from '../VectorElementSvg.jsx'
 import { type MountedEngine, mountEngine } from './helpers.jsx'
 
 const mounted: MountedEngine[] = []
@@ -174,5 +176,44 @@ describe('<CanvasEngine>', () => {
     expect(m.doc()).not.toBe(aligned)
     m.engine()!.redo()
     expect(m.doc()).toEqual(aligned)
+  })
+
+  it('renders custom children and merges className on CanvasEngine', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const dispose = render(
+      () => (
+        <CanvasEngine document={baseDoc()} className="custom-engine">
+          <span data-child="overlay">Overlay</span>
+        </CanvasEngine>
+      ),
+      container,
+    )
+    const root = container.querySelector('[data-mol-id="canvas-engine"]')
+    expect(root?.getAttribute('class')).toContain('custom-engine')
+    expect(container.querySelector('[data-child="overlay"]')?.textContent).toBe('Overlay')
+    dispose()
+    container.remove()
+  })
+
+  it('renders custom children and merges className on VectorElementSvg', () => {
+    const el: VectorElement = { id: 'r1', kind: 'rect', x: 0, y: 0, width: 10, height: 10 }
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const dispose = render(
+      () => (
+        <svg>
+          <VectorElementSvg element={el} className="custom-vec">
+            <circle data-child="handle" cx={0} cy={0} r={3} />
+          </VectorElementSvg>
+        </svg>
+      ),
+      container,
+    )
+    const group = container.querySelector('[data-mol-id="canvas-engine-element"]')
+    expect(group?.getAttribute('class')).toContain('custom-vec')
+    expect(container.querySelector('[data-child="handle"]')).not.toBeNull()
+    dispose()
+    container.remove()
   })
 })

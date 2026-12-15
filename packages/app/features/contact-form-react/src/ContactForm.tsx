@@ -19,7 +19,7 @@ export interface ContactFormValues {
 /** Props for {@link ContactForm}. */
 export interface ContactFormProps {
   /** Called with the form values on submit. Return a Promise to block double-submit. */
-  onSubmit: (values: ContactFormValues) => void | Promise<void>
+  onSubmit?: (values: ContactFormValues) => void | Promise<void>
   /** Form heading. */
   title?: ReactNode
   /** Optional supporting copy under the heading. */
@@ -30,6 +30,8 @@ export interface ContactFormProps {
   successContent?: ReactNode
   /** Extra fields rendered above the message textarea. */
   extraFields?: ReactNode
+  /** Additional fields or custom content rendered inside the form. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -47,6 +49,7 @@ export function ContactForm({
   submitLabel,
   successContent,
   extraFields,
+  children,
   className,
 }: ContactFormProps): JSX.Element | null {
   const title = slot(titleProp)
@@ -70,7 +73,7 @@ export function ContactForm({
     setSubmitting(true)
     setError(null)
     try {
-      await onSubmit({ name, email, message })
+      await onSubmit?.({ name, email, message })
       setSubmitted(true)
       setName('')
       setEmail('')
@@ -127,6 +130,7 @@ export function ContactForm({
         aria-label={t('contactForm.label.email', {}, { defaultValue: 'Email' })}
       />
       {extraFields}
+      {children}
       <Textarea
         value={message}
         onChange={(e) => setMessage((e.target as HTMLTextAreaElement).value)}

@@ -15,6 +15,7 @@ import type {
   ForwardedRef,
   PointerEvent as ReactPointerEvent,
   ReactElement,
+  ReactNode,
 } from 'react'
 import {
   forwardRef,
@@ -76,6 +77,8 @@ export interface CanvasEngineProps {
   historyLimit?: number
   /** Extra classes merged onto the outer surface. */
   className?: string
+  /** Optional custom children rendered inside the canvas engine container. */
+  children?: ReactNode
 }
 
 /** Helper — produce a fresh element id, opaque to consumers. */
@@ -111,6 +114,7 @@ export const CanvasEngine = forwardRef(function CanvasEngine(
     ariaLabel,
     historyLimit = DEFAULT_HISTORY_LIMIT,
     className,
+    children,
   } = props
 
   const isDocControlled = onChange != null
@@ -464,6 +468,7 @@ export const CanvasEngine = forwardRef(function CanvasEngine(
           ) : null}
         </svg>
       </CanvasSurface>
+      {children}
     </div>
   )
 }) as ReturnType<typeof forwardRef<CanvasEngineHandle, CanvasEngineProps>>

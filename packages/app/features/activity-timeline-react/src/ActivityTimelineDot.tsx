@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 /**
  * Single dot + icon marker used by `<ActivityTimeline>`. Exposed so
@@ -13,12 +13,18 @@ import { Box, GlyphIcon } from '@molecule/app-ui-react/elements'
 import type { TimelineKindTone } from './types.js'
 
 interface ActivityTimelineDotProps {
-  tone: TimelineKindTone
+  tone?: TimelineKindTone
+  /** Composable child content rendered inside the dot. */
+  children?: ReactNode
   className?: string
 }
 
 /** Dot + icon marker. */
-export function ActivityTimelineDot({ tone, className }: ActivityTimelineDotProps): JSX.Element {
+export function ActivityTimelineDot({
+  tone,
+  children,
+  className,
+}: ActivityTimelineDotProps): JSX.Element {
   const cm = getClassMap()
   return (
     <Box
@@ -32,13 +38,14 @@ export function ActivityTimelineDot({ tone, className }: ActivityTimelineDotProp
         // Consumer-supplied `dotClass`/`iconClass` win; the package defaults use
         // theme tokens (subtle primary fill + primary icon) that read correctly
         // in both light and dark — never a light-only literal.
-        tone.dotClass ?? cm.bgPrimarySubtle,
-        tone.iconClass ?? cm.textPrimary,
+        tone?.dotClass ?? cm.bgPrimarySubtle,
+        tone?.iconClass ?? cm.textPrimary,
         className,
       )}
       style={{ left: 0, top: 0 }}
     >
-      <GlyphIcon name={tone.icon} className={cm.textSize('xs')} />
+      {tone ? <GlyphIcon name={tone.icon} className={cm.textSize('xs')} /> : null}
+      {children}
     </Box>
   )
 }

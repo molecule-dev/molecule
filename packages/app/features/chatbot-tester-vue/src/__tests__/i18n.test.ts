@@ -30,7 +30,14 @@ import { createApp, defineComponent, h } from 'vue'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 
-import { ChatbotTester, ChatbotTesterInput } from '../index.js'
+import {
+  ChatbotTester,
+  ChatbotTesterBotBar,
+  ChatbotTesterEmptyState,
+  ChatbotTesterError,
+  ChatbotTesterInput,
+  ChatbotTesterMessages,
+} from '../index.js'
 
 /** The marker translations the bonded provider carries for the three keys. */
 const MARKERS = {
@@ -53,10 +60,17 @@ afterEach(() => {
  * @param props - Its props.
  * @returns The rendered markup.
  */
-const render = (component: unknown, props: Record<string, unknown>): string => {
+const render = (component: unknown, props: Record<string, unknown>, children?: unknown): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(component as never, props) }))
+  const app = createApp(
+    defineComponent({
+      render: () =>
+        children !== undefined
+          ? h(component as never, props, { default: () => children })
+          : h(component as never, props),
+    }),
+  )
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -117,5 +131,66 @@ describe('ChatbotTester text', () => {
     })
     expect(markup).toContain('>Pick a bot</label>')
     expect(markup).not.toContain('Bot auswählen')
+  })
+})
+
+describe('chatbot-tester composability', () => {
+  it('renders children directly in ChatbotTester without legacy props', () => {
+    const markup = render(
+      ChatbotTester,
+      { className: 'custom-shell' },
+      h('div', { 'data-custom': 'true' }, 'Composed body'),
+    )
+    expect(markup).toContain('custom-shell')
+    expect(markup).toContain('Composed body')
+    expect(markup).not.toContain('<textarea')
+  })
+
+  it('renders children and merges className in ChatbotTesterInput and ChatbotTesterMessages', () => {
+    const inputMarkup = render(
+      ChatbotTesterInput,
+      { value: '', className: 'custom-input' },
+      h('span', { 'data-slot': 'extra' }, 'Attach'),
+    )
+    expect(inputMarkup).toContain('custom-input')
+    expect(inputMarkup).toContain('Attach')
+
+    const messagesMarkup = render(
+      ChatbotTesterMessages,
+      { messages: [], className: 'custom-messages' },
+      h('div', { 'data-slot': 'msg' }, 'Custom row'),
+    )
+    expect(messagesMarkup).toContain('custom-messages')
+    expect(messagesMarkup).toContain('Custom row')
+  })
+
+  it('renders compound sub-components ChatbotTesterBotBar, ChatbotTesterEmptyState, and ChatbotTesterError', () => {
+    const barMarkup = render(
+      ChatbotTesterBotBar,
+      { className: 'bar-cls', dataMolId: 'bar-id' },
+      'Pick a bot',
+    )
+    expect(barMarkup).toContain('bar-cls')
+    expect(barMarkup).toContain('data-mol-id="bar-id"')
+    expect(barMarkup).toContain('Pick a bot')
+
+    const emptyMarkup = render(
+      ChatbotTesterEmptyState,
+      { className: 'empty-cls', dataMolId: 'empty-id' },
+      'Nothing yet',
+    )
+    expect(emptyMarkup).toContain('empty-cls')
+    expect(emptyMarkup).toContain('data-mol-id="empty-id"')
+    expect(emptyMarkup).toContain('Nothing yet')
+
+    const errorMarkup = render(
+      ChatbotTesterError,
+      { className: 'err-cls', dataMolId: 'err-id' },
+      'Failed to connect',
+    )
+    expect(errorMarkup).toContain('role="alert"')
+    expect(errorMarkup).toContain('err-cls')
+    expect(errorMarkup).toContain('data-mol-id="err-id"')
+    expect(errorMarkup).toContain('Failed to connect')
   })
 })

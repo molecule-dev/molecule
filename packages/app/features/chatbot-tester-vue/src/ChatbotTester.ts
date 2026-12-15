@@ -35,9 +35,11 @@ export const ChatbotTester = defineComponent({
   name: 'ChatbotTester',
   inheritAttrs: false,
   props: {
+    children: null,
+    className: String,
     messages: {
       type: Array as PropType<TesterMessage[]>,
-      required: true,
+      default: undefined,
     },
     loading: Boolean,
     onSend: {
@@ -58,7 +60,6 @@ export const ChatbotTester = defineComponent({
     botPickerLabel: null,
     inputPlaceholder: String,
     sendLabel: String,
-    className: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -121,6 +122,7 @@ export const ChatbotTester = defineComponent({
 
     return (): VNode => {
       const children: VNodeChild[] = []
+      const hasLegacy = props.messages !== undefined || props.onSend !== undefined
 
       if (bots().length > 1) {
         children.push(
@@ -162,15 +164,17 @@ export const ChatbotTester = defineComponent({
         )
       }
 
-      children.push(
-        h(ChatbotTesterMessages, {
-          messages: props.messages,
-          loading: props.loading,
-          emptyState: hasNodeValue(slots.emptyState, props.emptyState)
-            ? nodeChildren(slots.emptyState, props.emptyState)
-            : undefined,
-        }),
-      )
+      if (hasLegacy) {
+        children.push(
+          h(ChatbotTesterMessages, {
+            messages: props.messages ?? [],
+            loading: props.loading,
+            emptyState: hasNodeValue(slots.emptyState, props.emptyState)
+              ? nodeChildren(slots.emptyState, props.emptyState)
+              : undefined,
+          }),
+        )
+      }
 
       if (hasNodeValue(slots.error, props.error)) {
         children.push(
@@ -185,18 +189,27 @@ export const ChatbotTester = defineComponent({
         )
       }
 
-      children.push(
-        h(ChatbotTesterInput, {
-          value: input.value,
-          onChange: (next: string) => {
-            input.value = next
-          },
-          onSend: handleSend,
-          loading: props.loading,
-          placeholder: props.inputPlaceholder,
-          sendLabel: props.sendLabel,
-        }),
-      )
+      if (hasLegacy) {
+        children.push(
+          h(ChatbotTesterInput, {
+            value: input.value,
+            onChange: (next: string) => {
+              input.value = next
+            },
+            onSend: handleSend,
+            loading: props.loading,
+            placeholder: props.inputPlaceholder,
+            sendLabel: props.sendLabel,
+          }),
+        )
+      }
+
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      children.push(...defaultChildren)
 
       return h(
         'div',

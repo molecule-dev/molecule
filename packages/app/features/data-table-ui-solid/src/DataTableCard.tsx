@@ -13,7 +13,73 @@ import { For, type JSX, Show } from 'solid-js'
 import { ResolveNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
-import type { DataTableCardProps } from './types.js'
+import type {
+  DataTableCardBodyProps,
+  DataTableCardHeaderProps,
+  DataTableCardProps,
+  DataTableCardTitleProps,
+} from './types.js'
+
+/**
+ * Header row for a composed {@link DataTableCard}.
+ *
+ * @param props - Component props (see {@link DataTableCardHeaderProps}).
+ * @returns The rendered header row.
+ */
+export function DataTableCardHeader(props: DataTableCardHeaderProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <div
+      data-mol-id={props.dataMolId}
+      class={cm.cn(
+        cm.flex({ justify: 'between', align: 'center' }),
+        cm.sp('px', 8),
+        cm.sp('pt', 8),
+        props.className,
+      )}
+    >
+      {props.children}
+    </div>
+  )
+}
+
+/**
+ * Heading for a composed {@link DataTableCard}.
+ *
+ * @param props - Component props (see {@link DataTableCardTitleProps}).
+ * @returns The rendered heading.
+ */
+export function DataTableCardTitle(props: DataTableCardTitleProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <h3
+      data-mol-id={props.dataMolId}
+      class={cm.cn(
+        cm.textSize('xl'),
+        cm.fontWeight('bold'),
+        cm.dataTableCardTitle,
+        props.className,
+      )}
+    >
+      {props.children}
+    </h3>
+  )
+}
+
+/**
+ * Scrollable body wrapper for a composed {@link DataTableCard}.
+ *
+ * @param props - Component props (see {@link DataTableCardBodyProps}).
+ * @returns The rendered scrollable body container.
+ */
+export function DataTableCardBody(props: DataTableCardBodyProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <div data-mol-id={props.dataMolId} class={cm.cn(cm.dataTableCardScroller, props.className)}>
+      {props.children}
+    </div>
+  )
+}
 
 /**
  * Drop-in card-shaped data table matching the polished flagship pattern.
@@ -36,10 +102,13 @@ import type { DataTableCardProps } from './types.js'
  * @param props - Component props (see {@link DataTableCardProps}).
  * @returns The rendered data table.
  */
-export function DataTableCard<T>(props: DataTableCardProps<T>): JSX.Element {
+export function DataTableCard<T = unknown>(props: DataTableCardProps<T>): JSX.Element {
   const cm = getClassMap()
   /** One stable record per row key, so `<For>` keys rows by key like React. */
   const records = new Map<string, { key: string }>()
+  const rowsList = (): ReadonlyArray<T> => props.rows ?? []
+  const keyOf = (row: T, index: number): string =>
+    props.rowKey ? props.rowKey(row) : String(index)
 
   /**
    * The current rows' stable records, in render order.
@@ -49,8 +118,10 @@ export function DataTableCard<T>(props: DataTableCardProps<T>): JSX.Element {
   const keyedRows = (): { key: string }[] => {
     const seen = new Set<string>()
     const ordered: { key: string }[] = []
-    for (const row of props.rows) {
-      const key = props.rowKey(row)
+    const current = rowsList()
+    for (let i = 0; i < current.length; i++) {
+      const row = current[i]!
+      const key = keyOf(row, i)
       seen.add(key)
       const existing = records.get(key)
       if (existing) {
@@ -72,7 +143,14 @@ export function DataTableCard<T>(props: DataTableCardProps<T>): JSX.Element {
    * @param key - The record's key.
    * @returns The row, or undefined while it is leaving.
    */
-  const rowFor = (key: string): T | undefined => props.rows.find((row) => props.rowKey(row) === key)
+  const rowFor = (key: string): T | undefined => {
+    const current = rowsList()
+    for (let i = 0; i < current.length; i++) {
+      const row = current[i]!
+      if (keyOf(row, i) === key) return row
+    }
+    return undefined
+  }
 
   return (
     <section
@@ -105,92 +183,97 @@ export function DataTableCard<T>(props: DataTableCardProps<T>): JSX.Element {
           </ResolveNode>
         )}
       </ResolveNode>
-      <div class={cm.dataTableCardScroller}>
-        <table class={cm.cn(cm.w('full'), cm.dataTableCardTable)}>
-          <thead>
-            <tr class={cm.dataTableCardHead}>
-              <For each={props.columns}>
-                {(column, index) => (
-                  <th
-                    class={cm.cn(
-                      index() === 0 ? cm.sp('px', 8) : cm.sp('px', 4),
-                      cm.sp('py', 4),
-                      cm.dataTableCardHeaderCell,
-                      column.headerClassName,
-                    )}
-                  >
-                    {column.header}
-                  </th>
-                )}
-              </For>
-            </tr>
-          </thead>
-          <tbody class={cm.dataTableCardBody}>
-            <Show when={props.loading}>
-              <For each={[0, 1, 2, 3, 4]}>
-                {() => (
-                  <tr aria-hidden="true">
-                    <td
-                      colSpan={props.columns.length}
-                      class={cm.cn(cm.sp('px', 8), cm.sp('py', 5))}
-                    >
-                      <div class={cm.cn(cm.h(4), cm.dataTableCardSkeletonBar)} />
-                    </td>
-                  </tr>
-                )}
-              </For>
-            </Show>
-            <Show when={!props.loading && props.rows.length === 0}>
-              <tr>
-                <td
-                  colSpan={props.columns.length}
-                  class={cm.cn(
-                    cm.sp('px', 8),
-                    cm.sp('py', 12),
-                    cm.textCenter,
-                    cm.dataTableCardEmptyCell,
-                  )}
-                >
-                  {props.emptyMessage}
-                </td>
-              </tr>
-            </Show>
-            <Show when={!props.loading && props.rows.length > 0}>
-              <For each={keyedRows()}>
-                {(record) => (
-                  <Show when={rowFor(record.key)}>
-                    {(row) => (
-                      <tr
-                        onClick={
-                          props.onRowClick ? (): void => props.onRowClick?.(row()) : undefined
-                        }
+      <Show when={props.columns}>
+        {(columns) => (
+          <div class={cm.dataTableCardScroller}>
+            <table class={cm.cn(cm.w('full'), cm.dataTableCardTable)}>
+              <thead>
+                <tr class={cm.dataTableCardHead}>
+                  <For each={columns()}>
+                    {(column, index) => (
+                      <th
                         class={cm.cn(
-                          props.onRowClick ? cm.cursorPointer : '',
-                          cm.dataTableCardRowHover,
+                          index() === 0 ? cm.sp('px', 8) : cm.sp('px', 4),
+                          cm.sp('py', 4),
+                          cm.dataTableCardHeaderCell,
+                          column.headerClassName,
                         )}
                       >
-                        <For each={props.columns}>
-                          {(column, index) => (
-                            <td
-                              class={cm.cn(
-                                index() === 0 ? cm.sp('px', 8) : cm.sp('px', 4),
-                                cm.sp('py', 5),
-                                column.cellClassName,
-                              )}
-                            >
-                              {column.cell(row())}
-                            </td>
-                          )}
-                        </For>
+                        {column.header}
+                      </th>
+                    )}
+                  </For>
+                </tr>
+              </thead>
+              <tbody class={cm.dataTableCardBody}>
+                <Show when={props.loading}>
+                  <For each={[0, 1, 2, 3, 4]}>
+                    {() => (
+                      <tr aria-hidden="true">
+                        <td
+                          colSpan={columns().length}
+                          class={cm.cn(cm.sp('px', 8), cm.sp('py', 5))}
+                        >
+                          <div class={cm.cn(cm.h(4), cm.dataTableCardSkeletonBar)} />
+                        </td>
                       </tr>
                     )}
-                  </Show>
-                )}
-              </For>
-            </Show>
-          </tbody>
-        </table>
-      </div>
+                  </For>
+                </Show>
+                <Show when={!props.loading && rowsList().length === 0}>
+                  <tr>
+                    <td
+                      colSpan={columns().length}
+                      class={cm.cn(
+                        cm.sp('px', 8),
+                        cm.sp('py', 12),
+                        cm.textCenter,
+                        cm.dataTableCardEmptyCell,
+                      )}
+                    >
+                      {props.emptyMessage}
+                    </td>
+                  </tr>
+                </Show>
+                <Show when={!props.loading && rowsList().length > 0}>
+                  <For each={keyedRows()}>
+                    {(record) => (
+                      <Show when={rowFor(record.key)}>
+                        {(row) => (
+                          <tr
+                            onClick={
+                              props.onRowClick ? (): void => props.onRowClick?.(row()) : undefined
+                            }
+                            class={cm.cn(
+                              props.onRowClick ? cm.cursorPointer : '',
+                              cm.dataTableCardRowHover,
+                            )}
+                          >
+                            <For each={columns()}>
+                              {(column, index) => (
+                                <td
+                                  class={cm.cn(
+                                    index() === 0 ? cm.sp('px', 8) : cm.sp('px', 4),
+                                    cm.sp('py', 5),
+                                    column.cellClassName,
+                                  )}
+                                >
+                                  {column.cell(row())}
+                                </td>
+                              )}
+                            </For>
+                          </tr>
+                        )}
+                      </Show>
+                    )}
+                  </For>
+                </Show>
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Show>
+      {props.children}
     </section>
   )
 }

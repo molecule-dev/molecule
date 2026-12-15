@@ -7,6 +7,8 @@
 
 import type { TemplateRef } from '@angular/core'
 
+import type { ColorVariant } from '@molecule/app-ui'
+
 /**
  * Props accepted by {@link ComparisonRow} — the same props
  * `@molecule/app-comparison-row-react` accepts. Node-valued props are
@@ -27,6 +29,80 @@ export interface ComparisonRowProps {
   formatDelta?: TemplateRef<unknown> | null
   /** Optional sub-text ("vs. last week"). */
   periodLabel?: unknown
+  /** Composable child content projected inside the comparison row. */
+  children?: unknown
   /** Extra classes. */
   className?: string
+}
+
+/** Props accepted by {@link ComparisonRowHeader}. */
+export interface ComparisonRowHeaderProps {
+  /** Header stack contents (e.g. label and period sub-label). */
+  children?: unknown
+  /** Extra classes on the header stack. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ComparisonRowLabel}. */
+export interface ComparisonRowLabelProps {
+  /** Metric label content. */
+  children?: unknown
+  /** Extra classes on the label. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ComparisonRowPeriod}. */
+export interface ComparisonRowPeriodProps {
+  /** Period sub-label content (e.g. "vs. last month"). */
+  children?: unknown
+  /** Extra classes on the period label. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ComparisonRowValues}. */
+export interface ComparisonRowValuesProps {
+  /** Value row contents (current value, previous value, delta). */
+  children?: unknown
+  /** Extra classes on the values container. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ComparisonRowValue}. */
+export interface ComparisonRowValueProps {
+  /** Current period value content. */
+  children?: unknown
+  /** Extra classes on the value text. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ComparisonRowPrevious}. */
+export interface ComparisonRowPreviousProps {
+  /** Previous period value content. */
+  children?: unknown
+  /** Extra classes on the previous value. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ComparisonRowDelta}. */
+export interface ComparisonRowDeltaProps {
+  /** Delta display content. */
+  children?: unknown
+  /** Optional semantic color tone (`success`, `error`, `secondary`, etc.). */
+  tone?: ColorVariant
+  /** Extra classes on the delta chip. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
 }

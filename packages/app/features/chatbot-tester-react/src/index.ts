@@ -50,4 +50,5 @@
 export * from './ChatbotTester.js'
 export * from './ChatbotTesterInput.js'
 export * from './ChatbotTesterMessages.js'
+export * from './ChatbotTesterParts.js'
 export * from './types.js'

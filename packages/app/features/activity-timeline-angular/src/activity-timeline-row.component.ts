@@ -32,16 +32,16 @@ const DEFAULT_TONE: TimelineKindTone = { icon: 'event' }
   selector: 'div[mol-activity-timeline-row]',
   standalone: true,
   imports: [NgTemplateOutlet, ActivityTimelineDot],
-  inputs: ['event', 'tone', 'wrapper'],
+  inputs: ['event', 'tone', 'wrapper', 'className'],
   host: {
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `<ng-template #innerTpl><div mol-activity-timeline-dot [tone]="activeTone()"></div><div><div [class]="titleRowClasses()"><h3 [class]="titleClasses()">@if (isNode(event.title)) {<ng-container [ngTemplateOutlet]="templateOf(event.title)"></ng-container>}@else {{{ textOf(event.title) }}}</h3>@if (event.meta) {<span [class]="metaClasses()" style="white-space: nowrap">@if (isNode(event.meta)) {<ng-container [ngTemplateOutlet]="templateOf(event.meta)"></ng-container>}@else {{{ textOf(event.meta) }}}</span>}</div>@if (event.description) {<p [class]="descriptionClasses()">@if (isNode(event.description)) {<ng-container [ngTemplateOutlet]="templateOf(event.description)"></ng-container>}@else {{{ textOf(event.description) }}}</p>}@if (event.footer != null) {@if (isNode(event.footer)) {<ng-container [ngTemplateOutlet]="templateOf(event.footer)"></ng-container>}@else {{{ textOf(event.footer) }}}}</div></ng-template>@if (wrapper) {<ng-container [ngTemplateOutlet]="wrapper" [ngTemplateOutletContext]="wrapperContext(innerTpl)"></ng-container>}@else {<ng-container [ngTemplateOutlet]="innerTpl"></ng-container>}`,
+  template: `<ng-template #innerTpl>@if (event) {<div mol-activity-timeline-dot [tone]="activeTone()"></div><div><div [class]="titleRowClasses()"><h3 [class]="titleClasses()">@if (isNode(event.title)) {<ng-container [ngTemplateOutlet]="templateOf(event.title)"></ng-container>}@else {{{ textOf(event.title) }}}</h3>@if (event.meta) {<span [class]="metaClasses()" style="white-space: nowrap">@if (isNode(event.meta)) {<ng-container [ngTemplateOutlet]="templateOf(event.meta)"></ng-container>}@else {{{ textOf(event.meta) }}}</span>}</div>@if (event.description) {<p [class]="descriptionClasses()">@if (isNode(event.description)) {<ng-container [ngTemplateOutlet]="templateOf(event.description)"></ng-container>}@else {{{ textOf(event.description) }}}</p>}@if (event.footer != null) {@if (isNode(event.footer)) {<ng-container [ngTemplateOutlet]="templateOf(event.footer)"></ng-container>}@else {{{ textOf(event.footer) }}}}</div>}<ng-content></ng-content></ng-template>@if (wrapper) {<ng-container [ngTemplateOutlet]="wrapper" [ngTemplateOutletContext]="wrapperContext(innerTpl)"></ng-container>}@else {<ng-container [ngTemplateOutlet]="innerTpl"></ng-container>}`,
 })
 export class ActivityTimelineRow {
   /** The event the row shows. */
-  event!: TimelineEventData
+  event?: TimelineEventData
   /** Visual treatment for the event's kind. */
   tone?: TimelineKindTone
   /**
@@ -49,6 +49,8 @@ export class ActivityTimelineRow {
    * carries the event as `$implicit`/`a0` and the row's content as `a1`).
    */
   wrapper?: TemplateRef<unknown>
+  /** Extra classes on the row container. */
+  className?: string
 
   /**
    * The current class map.
@@ -63,7 +65,7 @@ export class ActivityTimelineRow {
    * @returns The class string.
    */
   classes(): string {
-    return this.cm().cn(this.cm().sp('pl', 10), this.cm().position('relative'))
+    return this.cm().cn(this.cm().sp('pl', 10), this.cm().position('relative'), this.className)
   }
 
   /**

@@ -5,7 +5,7 @@
  * @module
  */
 
-import { type JSX, useEffect, useRef } from 'react'
+import { type JSX, type ReactNode, useEffect, useRef } from 'react'
 
 import { slot } from '@molecule/app-react/render'
 import { getClassMap } from '@molecule/app-ui'
@@ -15,16 +15,22 @@ import type { TesterMessage } from './types.js'
 
 /** Props for {@link ChatbotTesterMessages}. */
 export interface ChatbotTesterMessagesProps {
-  messages: TesterMessage[]
+  messages?: TesterMessage[]
   loading?: boolean
-  emptyState?: React.ReactNode
+  emptyState?: ReactNode
+  /** Additional content rendered inside the transcript area. */
+  children?: ReactNode
+  /** Extra classes on the transcript container. */
+  className?: string
 }
 
 /** Scrollable transcript pane. */
 export function ChatbotTesterMessages({
-  messages,
+  messages = [],
   loading,
   emptyState: emptyStateProp,
+  children,
+  className,
 }: ChatbotTesterMessagesProps): JSX.Element {
   const emptyState = slot(emptyStateProp)
   const cm = getClassMap()
@@ -36,15 +42,25 @@ export function ChatbotTesterMessages({
 
   if (!loading && messages.length === 0 && emptyState) {
     return (
-      <Box as="div" className={cm.cn(cm.flex1, cm.flex({ align: 'center', justify: 'center' }))}>
+      <Box
+        as="div"
+        className={cm.cn(cm.flex1, cm.flex({ align: 'center', justify: 'center' }), className)}
+      >
         {emptyState}
+        {children}
       </Box>
     )
   }
   return (
     <Box
       as="div"
-      className={cm.cn(cm.flex1, cm.sp('px', 6), cm.sp('py', 4), cm.chatbotTesterMessageList)}
+      className={cm.cn(
+        cm.flex1,
+        cm.sp('px', 6),
+        cm.sp('py', 4),
+        cm.chatbotTesterMessageList,
+        className,
+      )}
     >
       <Box as="div" className={cm.stack(3)}>
         {messages.map((msg) => {
@@ -87,6 +103,7 @@ export function ChatbotTesterMessages({
             ...
           </Box>
         ) : null}
+        {children}
         <Box as="div" ref={endRef} />
       </Box>
     </Box>

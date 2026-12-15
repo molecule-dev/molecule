@@ -104,4 +104,15 @@ describe('Breadcrumb', () => {
     expect(nav?.getAttribute('data-mol-id')).toBe('bc-x')
     expect(nav?.getAttribute('class')).toContain('bc-cls')
   })
+
+  it('renders custom children and merges className', () => {
+    const { nav } = render({
+      items,
+      className: 'custom-bc',
+      children: raw('<span data-child="extra">Extra</span>'),
+    })
+    expect(nav?.innerHTML).toContain('data-child="extra"')
+    expect(nav?.innerHTML).toContain('Extra')
+    expect(nav?.getAttribute('class')).toContain('custom-bc')
+  })
 })

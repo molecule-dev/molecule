@@ -46,10 +46,10 @@ export type HeroMetricAccent = HeroMetricSemanticAccent | (string & { __raw?: ne
  * Props for `<HeroMetricCard>`.
  */
 export interface HeroMetricCardProps {
-  /** Title / label for the metric (usually `t('...')`). */
-  title: ReactNode
-  /** The large primary value (string or formatted number). */
-  value: ReactNode
+  /** Title / label for the metric (usually `t('...')`). Optional when composing via `children`. */
+  title?: ReactNode
+  /** The large primary value (string or formatted number). Optional when composing via `children`. */
+  value?: ReactNode
   /** Optional unit shown next to the value (e.g. `'kcal'`, `'bpm'`). */
   unit?: ReactNode
   /** Optional trend chip rendered below the value. */
@@ -69,7 +69,69 @@ export interface HeroMetricCardProps {
    * announces a loading state to assistive tech.
    */
   loading?: boolean
+  /** Custom composable content rendered inside the metric card body. */
+  children?: ReactNode
   /** Extra classes on the outer Card. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardBody}. */
+export interface HeroMetricCardBodyProps {
+  /** Metric column content (title, value, trend, subtitle). */
+  children?: ReactNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardTitle}. */
+export interface HeroMetricCardTitleProps {
+  /** Metric label content. */
+  children?: ReactNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardValue}. */
+export interface HeroMetricCardValueProps {
+  /** Primary display value content. */
+  children?: ReactNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardUnit}. */
+export interface HeroMetricCardUnitProps {
+  /** Unit text or elements displayed next to the value. */
+  children?: ReactNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardSubtitle}. */
+export interface HeroMetricCardSubtitleProps {
+  /** Supporting subtitle content. */
+  children?: ReactNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardAside}. */
+export interface HeroMetricCardAsideProps {
+  /** Right-side visual content (progress ring, sparkline, or icon). */
+  children?: ReactNode
+  /** Extra classes. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string

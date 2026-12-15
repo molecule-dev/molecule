@@ -12,6 +12,10 @@ import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelt
 import { afterEach, describe, expect, it } from 'vitest'
 
 import CollapsibleSection from '../CollapsibleSection.svelte'
+import CollapsibleSectionActions from '../CollapsibleSectionActions.svelte'
+import CollapsibleSectionBody from '../CollapsibleSectionBody.svelte'
+import CollapsibleSectionHeader from '../CollapsibleSectionHeader.svelte'
+import CollapsibleSectionTitle from '../CollapsibleSectionTitle.svelte'
 import ShowMore from '../ShowMore.svelte'
 import ShowMoreList from './ShowMoreList.svelte'
 
@@ -148,6 +152,53 @@ describe('CollapsibleSection', () => {
     })
     expect(expanded).toContain('data-body=""')
     expect(expanded).not.toContain('hidden=""')
+  })
+
+  it('composes children directly when legacy header props are omitted', () => {
+    const markup = render(CollapsibleSection as never, {
+      className: 'custom-sec',
+      children: raw('<p data-composed="">Direct child</p>'),
+    })
+    expect(markup).toContain('custom-sec')
+    expect(markup).toContain('Direct child')
+    expect(markup).not.toContain('<button')
+  })
+
+  it('renders compound sub-components CollapsibleSectionHeader, CollapsibleSectionTitle, CollapsibleSectionActions, and CollapsibleSectionBody', () => {
+    const hdr = render(CollapsibleSectionHeader as never, {
+      className: 'hdr-cls',
+      dataMolId: 'hdr-id',
+      children: 'Header',
+    })
+    expect(hdr).toContain('hdr-cls')
+    expect(hdr).toContain('data-mol-id="hdr-id"')
+
+    const ttl = render(CollapsibleSectionTitle as never, {
+      className: 'ttl-cls',
+      dataMolId: 'ttl-id',
+      children: 'Title',
+    })
+    expect(ttl).toContain('ttl-cls')
+    expect(ttl).toContain('data-mol-id="ttl-id"')
+    expect(ttl).toContain('Title')
+
+    const act = render(CollapsibleSectionActions as never, {
+      className: 'act-cls',
+      dataMolId: 'act-id',
+      children: 'Act',
+    })
+    expect(act).toContain('act-cls')
+    expect(act).toContain('data-mol-id="act-id"')
+    expect(act).toContain('Act')
+
+    const bdy = render(CollapsibleSectionBody as never, {
+      className: 'body-cls',
+      dataMolId: 'body-id',
+      children: 'Body',
+    })
+    expect(bdy).toContain('body-cls')
+    expect(bdy).toContain('data-mol-id="body-id"')
+    expect(bdy).toContain('Body')
   })
 })
 

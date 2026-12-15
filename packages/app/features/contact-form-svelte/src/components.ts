@@ -6,3 +6,8 @@
  */
 
 export { default as ContactForm } from './ContactForm.svelte'
+export { default as ContactFormDescription } from './ContactFormDescription.svelte'
+export { default as ContactFormError } from './ContactFormError.svelte'
+export { default as ContactFormHeader } from './ContactFormHeader.svelte'
+export { default as ContactFormSuccess } from './ContactFormSuccess.svelte'
+export { default as ContactFormTitle } from './ContactFormTitle.svelte'

@@ -128,4 +128,22 @@ describe('BulkActionToolbar', () => {
     expect(markup).toContain('aria-label="Bulk actions"')
     expect(markup).toContain('bat-cls')
   })
+
+  it('renders custom children and merges className', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <BulkActionToolbar count={2} actions={actions} className="custom-bat">
+            <span data-child="extra">Extra action</span>
+          </BulkActionToolbar>
+        ),
+        container,
+      ),
+    )
+    expect(container.innerHTML).toContain('data-child="extra"')
+    expect(container.innerHTML).toContain('Extra action')
+    expect(container.innerHTML).toContain('custom-bat')
+  })
 })

@@ -76,6 +76,7 @@ const STICKY_TOP = { position: 'sticky', top: 16, zIndex: 30 } as const
           }
         </button>
       }
+      <ng-content></ng-content>
       @if (onClearSelection) {
         <button mol-button [variant]="'ghost'" [size]="'sm'" (click)="onClearSelection($event)">
           {{ clearText() }}

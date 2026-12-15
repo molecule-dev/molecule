@@ -87,6 +87,7 @@ interface DrawProps {
   showProgress?: boolean
   title?: JSX.Element
   className?: string
+  children?: JSX.Element
 }
 
 /** Renders {@link Checklist} with Solid's browser renderer and returns its markup. */
@@ -102,7 +103,9 @@ function draw(props: DrawProps): string {
           showProgress={props.showProgress}
           title={props.title}
           className={props.className}
-        />
+        >
+          {props.children}
+        </Checklist>
       ),
       container,
     ),
@@ -154,5 +157,17 @@ describe('Checklist', () => {
   it('forwards className', () => {
     const markup = draw({ items, onToggle: () => {}, className: 'cl-cls' })
     expect(markup).toContain('cl-cls')
+  })
+
+  it('renders custom children and merges className', () => {
+    const markup = draw({
+      items,
+      onToggle: () => {},
+      className: 'custom-cl',
+      children: <div data-child="footer">Footer note</div>,
+    })
+    expect(markup).toContain('data-child="footer"')
+    expect(markup).toContain('Footer note')
+    expect(markup).toContain('custom-cl')
   })
 })

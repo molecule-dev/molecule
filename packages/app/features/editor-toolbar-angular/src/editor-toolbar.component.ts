@@ -5,7 +5,18 @@
  */
 
 import { NgTemplateOutlet } from '@angular/common'
-import { Component, type TemplateRef } from '@angular/core'
+import {
+  afterEveryRender,
+  type AfterViewChecked,
+  type AfterViewInit,
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  inject,
+  signal,
+  type TemplateRef,
+  ViewChild,
+} from '@angular/core'
 
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
@@ -20,6 +31,116 @@ const STICKY_STYLE = 'position: sticky; top: 0px; z-index: 10'
 const DIVIDER_STYLE = 'width: 1px; height: 24px; opacity: 0.2; background: currentColor'
 
 /**
+ * Checks whether an element contains any non-comment, non-empty child nodes outside `excluded`.
+ *
+ * @param parent - Container node to inspect.
+ * @param excluded - Child nodes to ignore.
+ * @returns True when any other visible node exists.
+ */
+function hasVisibleChildNodes(parent: Node, excluded: readonly Node[] = []): boolean {
+  for (const node of Array.from(parent.childNodes)) {
+    if (excluded.includes(node)) continue
+    if (node.nodeType === Node.COMMENT_NODE) continue
+    if (node.nodeType === Node.TEXT_NODE) {
+      if ((node.textContent ?? '').length > 0) return true
+      continue
+    }
+    return true
+  }
+  return false
+}
+
+/**
+ * Horizontal cluster for composing an {@link EditorToolbar}'s leading/title/badge items.
+ */
+@Component({
+  selector: 'div[mol-editor-toolbar-group]',
+  standalone: true,
+  imports: [],
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class EditorToolbarGroup {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the group class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm' }), this.className)
+  }
+}
+
+/**
+ * Document title heading (`<h1>`) for composing an {@link EditorToolbar}.
+ */
+@Component({
+  selector: 'h1[mol-editor-toolbar-title]',
+  standalone: true,
+  imports: [],
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class EditorToolbarTitle {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the heading class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('base'), cm.fontWeight('semibold'), this.className)
+  }
+}
+
+/**
+ * Actions cluster for composing an {@link EditorToolbar}'s right-side controls.
+ */
+@Component({
+  selector: 'div[mol-editor-toolbar-actions]',
+  standalone: true,
+  imports: [],
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class EditorToolbarActions {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the actions class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm' }), this.className)
+  }
+}
+
+/**
  * EditorToolbar component.
  *
  * Editor-page top toolbar — title + optional version/status badge + primary
@@ -32,9 +153,8 @@ const DIVIDER_STYLE = 'width: 1px; height: 24px; opacity: 0.2; background: curre
  *
  * Node props (`title`, `badge`, `leading`) are projected content
  * (`[slot=title]`, `[slot=badge]`, `[slot=leading]`) — an input cannot carry
- * a node. An action's node fields (`label`, `icon`) are template refs from a
- * data prop, rendered through `ngTemplateOutlet`. Angular's `@for` tracks the
- * action's `id`, the way React keys its button lists.
+ * a node. Default projected content (`<ng-content></ng-content>`) allows
+ * composing freely with compound sub-components or arbitrary children.
  */
 @Component({
   selector: 'div[mol-editor-toolbar]',
@@ -46,46 +166,49 @@ const DIVIDER_STYLE = 'width: 1px; height: 24px; opacity: 0.2; background: curre
     '[attr.data-mol-id]': 'dataMolId ?? null',
     '[style]': 'stickyStyle()',
   },
-  template: `<div [class]="titleRowClasses()">
-      <ng-content select="[slot=leading]"></ng-content>
-      <h1 [class]="headingClasses()"><ng-content select="[slot=title]"></ng-content></h1>
-      <ng-content select="[slot=badge]"></ng-content>
-    </div>
-    <div [class]="actionsRowClasses()">
-      @for (action of primaryList(); track action.id) {
-        @if (action.href) {
-          <a [attr.href]="action.href">
+  template: `@if (showLegacy()) {
+      <div #titleRow [class]="titleRowClasses()">
+        <ng-content select="[slot=leading]"></ng-content>
+        <h1 #titleEl [class]="headingClasses()"><ng-content select="[slot=title]"></ng-content></h1>
+        <ng-content select="[slot=badge]"></ng-content>
+      </div>
+      <div #actionsRow [class]="actionsRowClasses()">
+        @for (action of primaryList(); track action.id) {
+          @if (action.href) {
+            <a [attr.href]="action.href">
+              <ng-container
+                [ngTemplateOutlet]="actionButton"
+                [ngTemplateOutletContext]="context(action)"
+              />
+            </a>
+          } @else {
             <ng-container
               [ngTemplateOutlet]="actionButton"
               [ngTemplateOutletContext]="context(action)"
             />
-          </a>
-        } @else {
-          <ng-container
-            [ngTemplateOutlet]="actionButton"
-            [ngTemplateOutletContext]="context(action)"
-          />
+          }
         }
-      }
-      @if (showDivider()) {
-        <span aria-hidden="true" [style]="dividerStyle"></span>
-      }
-      @for (action of secondaryList(); track action.id) {
-        @if (action.href) {
-          <a [attr.href]="action.href">
+        @if (showDivider()) {
+          <span aria-hidden="true" [style]="dividerStyle"></span>
+        }
+        @for (action of secondaryList(); track action.id) {
+          @if (action.href) {
+            <a [attr.href]="action.href">
+              <ng-container
+                [ngTemplateOutlet]="actionButton"
+                [ngTemplateOutletContext]="context(action)"
+              />
+            </a>
+          } @else {
             <ng-container
               [ngTemplateOutlet]="actionButton"
               [ngTemplateOutletContext]="context(action)"
             />
-          </a>
-        } @else {
-          <ng-container
-            [ngTemplateOutlet]="actionButton"
-            [ngTemplateOutletContext]="context(action)"
-          />
+          }
         }
-      }
-    </div>
+      </div>
+    }
+    <ng-content></ng-content>
     <ng-template #actionButton let-action>
       <button
         mol-button
@@ -111,7 +234,7 @@ const DIVIDER_STYLE = 'width: 1px; height: 24px; opacity: 0.2; background: curre
       </button>
     </ng-template>`,
 })
-export class EditorToolbar {
+export class EditorToolbar implements AfterViewInit, AfterViewChecked {
   /** Primary actions (e.g. Save, Publish) rendered on the right. */
   primaryActions?: ToolbarAction[]
   /** Secondary icon-only actions (theme, settings, help). */
@@ -125,6 +248,68 @@ export class EditorToolbar {
 
   /** React's divider inline style text. */
   readonly dividerStyle = DIVIDER_STYLE
+
+  /** The legacy title/leading/badge row. */
+  @ViewChild('titleRow') titleRow?: ElementRef<HTMLElement>
+  /** The legacy title heading. */
+  @ViewChild('titleEl') titleEl?: ElementRef<HTMLElement>
+  /** The legacy actions row. */
+  @ViewChild('actionsRow') actionsRow?: ElementRef<HTMLElement>
+
+  /** Whether the legacy title and actions rows are currently rendered. */
+  readonly showLegacy = signal(true)
+
+  private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef)
+  private readonly cdr = inject(ChangeDetectorRef)
+
+  constructor() {
+    afterEveryRender({
+      read: () => {
+        this.syncLegacyRows(false)
+      },
+    })
+  }
+
+  /** Syncs legacy row visibility once the initial view and projected content exist. */
+  ngAfterViewInit(): void {
+    this.syncLegacyRows(true)
+  }
+
+  /** Re-checks projected content and action lists after each view check. */
+  ngAfterViewChecked(): void {
+    this.syncLegacyRows(false)
+  }
+
+  /**
+   * Computes whether the legacy title/actions rows should render and updates
+   * {@link showLegacy} when the state changes.
+   *
+   * @param flushSync - Whether to flush local change detection immediately.
+   */
+  private syncLegacyRows(flushSync: boolean): void {
+    const titleRow = this.titleRow?.nativeElement
+    const titleEl = this.titleEl?.nativeElement
+    const actionsRow = this.actionsRow?.nativeElement
+    const excluded = [titleRow, actionsRow].filter((el): el is HTMLElement => el !== undefined)
+
+    const host = this.hostRef.nativeElement
+    const hasLegacy =
+      (titleEl ? hasVisibleChildNodes(titleEl) : false) ||
+      (titleRow ? hasVisibleChildNodes(titleRow, titleEl ? [titleEl] : []) : false) ||
+      this.primaryList().length > 0 ||
+      this.secondaryList().length > 0
+    const hasDefaultChildren = hasVisibleChildNodes(host, excluded)
+    const nextShowLegacy = hasLegacy || !hasDefaultChildren
+
+    if (nextShowLegacy !== this.showLegacy()) {
+      this.showLegacy.set(nextShowLegacy)
+      if (flushSync) {
+        this.cdr.detectChanges()
+      } else {
+        this.cdr.markForCheck()
+      }
+    }
+  }
 
   /**
    * The current class map.

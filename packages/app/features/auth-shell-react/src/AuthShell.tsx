@@ -56,14 +56,27 @@ export function AuthShellContainer({
 }
 
 /**
+ * Props for {@link AuthShellDecoration}.
+ */
+export interface AuthShellDecorationProps {
+  /** Background decoration elements. */
+  children?: ReactNode
+  /** Optional extra className appended after defaults. */
+  className?: string
+}
+
+/**
  * Absolute-positioned background decoration layer — orbs, mesh gradients,
  * radial glows. Children render inside a `pointer-events-none absolute
  * inset-0 -z-10 overflow-hidden` wrapper.
  */
-export function AuthShellDecoration({ children }: { children: ReactNode }): JSX.Element {
+export function AuthShellDecoration({
+  children,
+  className,
+}: AuthShellDecorationProps): JSX.Element {
   const cm = getClassMap()
   return (
-    <Box as="div" className={cm.cn(cm.authShellDecoration)}>
+    <Box as="div" className={cm.cn(cm.authShellDecoration, className)}>
       {children}
     </Box>
   )
@@ -126,7 +139,7 @@ export function AuthShellCard({
  * Heading block — optional eyebrow + h1 + optional subheading. All centered.
  */
 export interface AuthShellHeadingProps {
-  heading: string
+  heading?: string
   subheading?: string
   /** Optional small uppercase tag rendered above the heading. */
   eyebrow?: string
@@ -134,6 +147,10 @@ export interface AuthShellHeadingProps {
   headingClassName?: string
   /** Optional override for the h1 style. */
   headingStyle?: WebStyle
+  /** Optional extra className appended to the header wrapper. */
+  className?: string
+  /** Optional additional or custom content rendered inside the header block. */
+  children?: ReactNode
 }
 
 /**
@@ -145,10 +162,15 @@ export function AuthShellHeading({
   eyebrow,
   headingClassName,
   headingStyle,
+  className,
+  children,
 }: AuthShellHeadingProps): JSX.Element {
   const cm = getClassMap()
   return (
-    <Box as="header" className={cm.flex({ direction: 'col', align: 'center', gap: 'xs' })}>
+    <Box
+      as="header"
+      className={cm.cn(cm.flex({ direction: 'col', align: 'center', gap: 'xs' }), className)}
+    >
       {eyebrow ? (
         <Text
           as="span"
@@ -157,34 +179,50 @@ export function AuthShellHeading({
           {eyebrow}
         </Text>
       ) : null}
-      <Text
-        as="h1"
-        className={cm.cn(
-          cm.textSize('2xl'),
-          cm.fontWeight('bold'),
-          cm.authShellHeadingTitle,
-          headingClassName,
-        )}
-        webStyle={headingStyle}
-      >
-        {heading}
-      </Text>
+      {heading !== undefined ? (
+        <Text
+          as="h1"
+          className={cm.cn(
+            cm.textSize('2xl'),
+            cm.fontWeight('bold'),
+            cm.authShellHeadingTitle,
+            headingClassName,
+          )}
+          webStyle={headingStyle}
+        >
+          {heading}
+        </Text>
+      ) : null}
       {subheading ? (
         <Text as="p" className={cm.cn(cm.textSize('sm'), cm.authShellHeadingSub)}>
           {subheading}
         </Text>
       ) : null}
+      {children}
     </Box>
   )
 }
 
 /**
+ * Props for {@link AuthShellFooter}.
+ */
+export interface AuthShellFooterProps {
+  /** Footer content. */
+  children?: ReactNode
+  /** Optional extra className appended after defaults. */
+  className?: string
+}
+
+/**
  * Footer inside the card — small text with a top border.
  */
-export function AuthShellFooter({ children }: { children: ReactNode }): JSX.Element {
+export function AuthShellFooter({ children, className }: AuthShellFooterProps): JSX.Element {
   const cm = getClassMap()
   return (
-    <Box as="footer" className={cm.cn(cm.textCenter, cm.textSize('sm'), cm.authShellFooter)}>
+    <Box
+      as="footer"
+      className={cm.cn(cm.textCenter, cm.textSize('sm'), cm.authShellFooter, className)}
+    >
       {children}
     </Box>
   )
@@ -197,18 +235,34 @@ export interface AuthShellBackLinkProps {
   to?: string
   /** Translated label override; falls back to `auth.backHome` → "Back to home" when absent, empty or blank. */
   label?: string
+  /** Optional custom link content replacing the default label. */
+  children?: ReactNode
+  /** Optional extra className appended to the outer paragraph wrapper. */
+  className?: string
 }
 
 /**
  * Back-navigation link rendered below the card, defaulting to "Back to home" via i18n.
  */
-export function AuthShellBackLink({ to = '/', label }: AuthShellBackLinkProps): JSX.Element {
+export function AuthShellBackLink({
+  to = '/',
+  label,
+  children,
+  className,
+}: AuthShellBackLinkProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
+  const customContent = slot(children)
   return (
     <Box
       as="p"
-      className={cm.cn(cm.textCenter, cm.textSize('xs'), cm.sp('mt', 6), cm.authShellBackLink)}
+      className={cm.cn(
+        cm.textCenter,
+        cm.textSize('xs'),
+        cm.sp('mt', 6),
+        cm.authShellBackLink,
+        className,
+      )}
     >
       <Link
         className={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.authShellBackLinkAnchor)}
@@ -223,7 +277,8 @@ export function AuthShellBackLink({ to = '/', label }: AuthShellBackLinkProps): 
           style={{ fontSize: 14 }}
           aria-hidden="true"
         />
-        {label?.trim() ? label : t('auth.backHome', undefined, { defaultValue: 'Back to home' })}
+        {customContent ??
+          (label?.trim() ? label : t('auth.backHome', undefined, { defaultValue: 'Back to home' }))}
       </Link>
     </Box>
   )
@@ -392,14 +447,16 @@ export function AuthShellCardColumn({
  * + `<AuthShellPanel>` + `<AuthShellCardColumn>` instead.
  */
 export interface AuthShellProps {
-  heading: string
-  subheading: string
-  children: ReactNode
+  heading?: string
+  subheading?: string
+  children?: ReactNode
   footer?: ReactNode
   brand?: ReactNode
   decoration?: ReactNode
   backTo?: string
   showBackLink?: boolean
+  /** Optional extra className appended to the outer container. */
+  className?: string
   /**
    * Storage provider backing the cross-view auth form persistence
    * (email shared across Login/Signup/Forgot/Reset, cleared on success).
@@ -430,6 +487,7 @@ export function AuthShell({
   decoration: decorationProp,
   backTo = '/',
   showBackLink = true,
+  className,
   formStateStorage,
   formStateKey,
 }: AuthShellProps): JSX.Element {
@@ -437,12 +495,14 @@ export function AuthShell({
   const decoration = slot(decorationProp)
   return (
     <AuthFormStateProvider storage={formStateStorage} storageKey={formStateKey}>
-      <AuthShellContainer>
+      <AuthShellContainer className={className}>
         {decoration ? <AuthShellDecoration>{decoration}</AuthShellDecoration> : null}
         <Box as="div">
           <AuthShellCard>
             {brand}
-            <AuthShellHeading heading={heading} subheading={subheading} />
+            {heading !== undefined || subheading !== undefined ? (
+              <AuthShellHeading heading={heading} subheading={subheading} />
+            ) : null}
             {children}
             {footer ? <AuthShellFooter>{footer}</AuthShellFooter> : null}
           </AuthShellCard>

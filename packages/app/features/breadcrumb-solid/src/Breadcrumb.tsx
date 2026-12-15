@@ -128,6 +128,7 @@ export const Breadcrumb: Component<BreadcrumbProps> = (props) => {
           )
         }}
       </Index>
+      {props.children}
     </nav>
   )
 }

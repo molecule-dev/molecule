@@ -92,7 +92,7 @@ export const ContactForm: Component<ContactFormProps> = (props) => {
     setSubmitting(true)
     setError(null)
     try {
-      await props.onSubmit({ name: name(), email: email(), message: message() })
+      await props.onSubmit?.({ name: name(), email: email(), message: message() })
       setSubmitted(true)
       setName('')
       setEmail('')
@@ -157,6 +157,7 @@ export const ContactForm: Component<ContactFormProps> = (props) => {
           aria-label={t('contactForm.label.email', {}, { defaultValue: 'Email' })}
         />
         {props.extraFields}
+        {props.children}
         <Textarea
           value={message()}
           onChange={(event) => setMessage((event.target as HTMLTextAreaElement).value)}

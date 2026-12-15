@@ -7,7 +7,7 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode } from 'vue'
+import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Avatar } from '@molecule/app-ui-vue'
@@ -40,21 +40,28 @@ const OVERLAP_MARGIN = { marginLeft: '-0.5rem' }
 export const AvatarStack = defineComponent({
   name: 'AvatarStack',
   props: {
-    people: { type: Array as PropType<AvatarStackPerson[]>, required: true },
+    people: { type: Array as PropType<AvatarStackPerson[]>, default: () => [] },
     max: { type: Number, default: 4 },
     size: {
       type: String as PropType<'xs' | 'sm' | 'md' | 'lg'>,
       default: 'sm',
     },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
     return (): VNode => {
-      const visible = props.people.slice(0, props.max)
-      const overflow = Math.max(0, props.people.length - visible.length)
+      const people = props.people ?? []
+      const visible = people.slice(0, props.max)
+      const overflow = Math.max(0, people.length - visible.length)
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       return h('div', { class: cm.cn(cm.flex({ align: 'center' }), props.className) }, [
         ...visible.map((person, index) =>
           h('span', { key: index, style: index === 0 ? undefined : OVERLAP_MARGIN }, [
@@ -87,6 +94,7 @@ export const AvatarStack = defineComponent({
               [`${t('avatarStack.overflowPrefix', undefined, { defaultValue: '+' })}${overflow}`],
             )
           : null,
+        ...defaultChildren,
       ])
     }
   },

@@ -69,7 +69,14 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => ({
   },
 }))
 
-const { DetailHeader } = await import('../detail-header.component.js')
+const {
+  DetailHeader,
+  DetailHeaderActions,
+  DetailHeaderMain,
+  DetailHeaderMeta,
+  DetailHeaderSubtitle,
+  DetailHeaderTitle,
+} = await import('../detail-header.component.js')
 
 /** A mounted spec host: its DOM and a teardown. */
 interface Mounted {
@@ -89,13 +96,14 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
+  const imports = Array.isArray(component) ? component : [component]
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports,
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -185,5 +193,67 @@ describe('DetailHeader', () => {
     const m = await render({ title: 'T', dataMolId: 'dh-x', className: 'dh-cls' })
     expect(m.host.innerHTML).toContain('data-mol-id="dh-x"')
     expect(m.host.innerHTML).toContain('dh-cls')
+  })
+
+  it('composes freely with children and compound sub-components without legacy title prop', async () => {
+    const m = await mount(
+      `<header mol-detail-header [className]="'composed-hdr'">
+        <div mol-detail-header-main>
+          <h1 mol-detail-header-title>Project Beta</h1>
+          <p mol-detail-header-subtitle>Updated now</p>
+          <div mol-detail-header-actions><button type="button" data-act="">Save</button></div>
+        </div>
+        <div mol-detail-header-meta><span data-chip="">Core</span></div>
+      </header>`,
+      [
+        DetailHeader as Type<unknown>,
+        DetailHeaderMain as Type<unknown>,
+        DetailHeaderTitle as Type<unknown>,
+        DetailHeaderSubtitle as Type<unknown>,
+        DetailHeaderActions as Type<unknown>,
+        DetailHeaderMeta as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    const markup = m.host.innerHTML
+    expect(markup).toContain('composed-hdr')
+    expect(markup).toContain('Project Beta')
+    expect(markup).toContain('Updated now')
+    expect(markup).toContain('data-act=""')
+    expect(markup).toContain('data-chip=""')
+    expect(m.host.querySelectorAll('h1')).toHaveLength(1)
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', async () => {
+    const m = await mount(
+      `<header mol-detail-header>
+        <div mol-detail-header-main [className]="'main-cls'" [dataMolId]="'dh-main'">
+          <h1 mol-detail-header-title [className]="'ttl-cls'" [dataMolId]="'dh-ttl'">T</h1>
+          <p mol-detail-header-subtitle [className]="'sub-cls'" [dataMolId]="'dh-sub'">S</p>
+          <div mol-detail-header-actions [className]="'act-cls'" [dataMolId]="'dh-act'">A</div>
+        </div>
+        <div mol-detail-header-meta [className]="'meta-cls'" [dataMolId]="'dh-meta'">M</div>
+      </header>`,
+      [
+        DetailHeader as Type<unknown>,
+        DetailHeaderMain as Type<unknown>,
+        DetailHeaderTitle as Type<unknown>,
+        DetailHeaderSubtitle as Type<unknown>,
+        DetailHeaderActions as Type<unknown>,
+        DetailHeaderMeta as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    const markup = m.host.innerHTML
+    expect(markup).toContain('main-cls')
+    expect(markup).toContain('data-mol-id="dh-main"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="dh-ttl"')
+    expect(markup).toContain('sub-cls')
+    expect(markup).toContain('data-mol-id="dh-sub"')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="dh-act"')
+    expect(markup).toContain('meta-cls')
+    expect(markup).toContain('data-mol-id="dh-meta"')
   })
 })

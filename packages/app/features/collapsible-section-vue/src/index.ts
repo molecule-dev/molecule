@@ -42,4 +42,5 @@
  */
 
 export * from './CollapsibleSection.js'
+export * from './CollapsibleSectionParts.js'
 export * from './types.js'

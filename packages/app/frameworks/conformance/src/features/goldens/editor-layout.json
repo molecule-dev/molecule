@@ -1,6 +1,10 @@
 {
  "exports": [
-  "EditorLayout"
+  "EditorLayout",
+  "EditorLayoutBody",
+  "EditorLayoutCanvas",
+  "EditorLayoutSidePanel",
+  "EditorLayoutTopBar"
  ],
  "values": {},
  "cases": {
@@ -50,10 +54,31 @@
     ],
     "calls": []
    },
+   "composed with children directly": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div data-custom>\nCustom editor\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "legacy slots alongside children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div style=\"position: sticky; top: 0px; z-index: 10\">\n<div data-topbar>\nToolbar\n</div>\n</div>\n<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<main class=\"cb5823274\">\n<div data-canvas>\nCanvas\n</div>\n</main>\n</div>\n<div data-extra>\nExtra\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "top bar and canvas, then a locale switch": {
     "snapshots": [
      "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div style=\"position: sticky; top: 0px; z-index: 10\">\n<div data-topbar>\nToolbar\n</div>\n</div>\n<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<main class=\"cb5823274\">\n<div data-canvas>\nCanvas\n</div>\n</main>\n</div>\n</div>\n@route /",
      "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div style=\"position: sticky; top: 0px; z-index: 10\">\n<div data-topbar>\nToolbar\n</div>\n</div>\n<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<main class=\"cb5823274\">\n<div data-canvas>\nCanvas\n</div>\n</main>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed with children directly, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div data-custom>\nCustom editor\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div style=\"position: sticky; top: 0px; z-index: 10\">\n</div>\n<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<main class=\"cb5823274\">\n</main>\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div style=\"position: sticky; top: 0px; z-index: 10\">\n</div>\n<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<main class=\"cb5823274\">\n</main>\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div data-custom>\nCustom editor\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -226,6 +251,34 @@
     ],
     "calls": []
    },
+   "composed with children directly, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div data-custom>\nCustom editor\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div data-custom>\nCustom editor\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "legacy slots alongside children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div style=\"position: sticky; top: 0px; z-index: 10\">\n<div data-topbar>\nToolbar\n</div>\n</div>\n<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<main class=\"cb5823274\">\n<div data-canvas>\nCanvas\n</div>\n</main>\n</div>\n<div data-extra>\nExtra\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div style=\"position: sticky; top: 0px; z-index: 10\">\n<div data-topbar>\nToolbar\n</div>\n</div>\n<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<main class=\"cb5823274\">\n<div data-canvas>\nCanvas\n</div>\n</main>\n</div>\n<div data-extra>\nExtra\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "legacy slots alongside children, with a stateful topBar": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div style=\"position: sticky; top: 0px; z-index: 10\">\n<div data-topbar>\nToolbar\n<i data-parity-lifetime=\"topBar\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</div>\n<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<main class=\"cb5823274\">\n<div data-canvas>\nCanvas\n</div>\n</main>\n</div>\n<div data-extra>\nExtra\n</div>\n</div>\n@route /\n@lifetime topBar created=1 disposed=0",
+     "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div style=\"position: sticky; top: 0px; z-index: 10\">\n<div data-topbar>\nToolbar\n<i data-parity-lifetime=\"topBar\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</div>\n<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<main class=\"cb5823274\">\n<div data-canvas>\nCanvas\n</div>\n</main>\n</div>\n<div data-extra>\nExtra\n</div>\n</div>\n@route /\n@lifetime topBar created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "legacy slots alongside children, with a stateful canvas": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div style=\"position: sticky; top: 0px; z-index: 10\">\n<div data-topbar>\nToolbar\n</div>\n</div>\n<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<main class=\"cb5823274\">\n<div data-canvas>\nCanvas\n<i data-parity-lifetime=\"canvas\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</main>\n</div>\n<div data-extra>\nExtra\n</div>\n</div>\n@route /\n@lifetime canvas created=1 disposed=0",
+     "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div style=\"position: sticky; top: 0px; z-index: 10\">\n<div data-topbar>\nToolbar\n</div>\n</div>\n<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<main class=\"cb5823274\">\n<div data-canvas>\nCanvas\n<i data-parity-lifetime=\"canvas\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</main>\n</div>\n<div data-extra>\nExtra\n</div>\n</div>\n@route /\n@lifetime canvas created=1 disposed=0"
+    ],
+    "calls": []
+   },
    "top bar and canvas, then a locale switch, with a stateful topBar": {
     "snapshots": [
      "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div style=\"position: sticky; top: 0px; z-index: 10\">\n<div data-topbar>\nToolbar\n<i data-parity-lifetime=\"topBar\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</div>\n<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<main class=\"cb5823274\">\n<div data-canvas>\nCanvas\n</div>\n</main>\n</div>\n</div>\n@route /\n@lifetime topBar created=1 disposed=0",
@@ -239,6 +292,186 @@
      "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div style=\"position: sticky; top: 0px; z-index: 10\">\n<div data-topbar>\nToolbar\n</div>\n</div>\n<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<main class=\"cb5823274\">\n<div data-canvas>\nCanvas\n<i data-parity-lifetime=\"canvas\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</main>\n</div>\n</div>\n@route /\n@lifetime canvas created=1 disposed=0",
      "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div style=\"position: sticky; top: 0px; z-index: 10\">\n<div data-topbar>\nToolbar\n</div>\n</div>\n<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<main class=\"cb5823274\">\n<div data-canvas>\nCanvas\n<i data-parity-lifetime=\"canvas\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</main>\n</div>\n</div>\n@route /\n@lifetime canvas created=1 disposed=0",
      "<div class=\"c2cbb8333 c2f1a3c22 c42740ba6 cbaac6b89 cc2d72006 ccae02ff2\">\n<div style=\"position: sticky; top: 0px; z-index: 10\">\n<div data-topbar>\nToolbar\n</div>\n</div>\n<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<main class=\"cb5823274\">\n<div data-canvas>\nCanvas\n<i data-parity-lifetime=\"canvas\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</main>\n</div>\n</div>\n@route /\n@lifetime canvas created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "EditorLayoutBody": {
+   "renders children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<div>\nBody\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c42740ba6 c8be4ea03 cb5823274 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"el-body\">\nBody\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<div>\nBody\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<div>\nBody\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<div>\nBody\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<div>\nBody\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<div>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<div>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<div>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<div>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c42740ba6 cb5823274 cc2d72006 ccae02ff2 cd9b20003\">\n<div>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "EditorLayoutCanvas": {
+   "renders children": {
+    "snapshots": [
+     "<main class=\"cb5823274\">\n<div>\nCanvas\n</div>\n</main>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<main class=\"c851d7ef7 cb5823274\" data-mol-id=\"el-canvas\">\nCanvas\n</main>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<main class=\"cb5823274\">\n<div>\nCanvas\n</div>\n</main>\n@route /",
+     "<main class=\"cb5823274\">\n<div>\nCanvas\n</div>\n</main>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<main class=\"cb5823274\">\n<div>\nCanvas\n</div>\n</main>\n@route /",
+     "<main class=\"cb5823274\">\n</main>\n@route /",
+     "<main class=\"cb5823274\">\n</main>\n@route /",
+     "<main class=\"cb5823274\">\n<div>\nCanvas\n</div>\n</main>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, with a stateful children": {
+    "snapshots": [
+     "<main class=\"cb5823274\">\n<div>\nCanvas\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</main>\n@route /\n@lifetime children created=1 disposed=0",
+     "<main class=\"cb5823274\">\n<div>\nCanvas\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</main>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<main class=\"cb5823274\">\n<div>\nCanvas\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</main>\n@route /\n@lifetime children created=1 disposed=0",
+     "<main class=\"cb5823274\">\n<div>\nCanvas\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</main>\n@route /\n@lifetime children created=1 disposed=0",
+     "<main class=\"cb5823274\">\n<div>\nCanvas\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</main>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "EditorLayoutSidePanel": {
+   "renders children": {
+    "snapshots": [
+     "<aside class=\"ca596e575\">\n<div>\nPanel\n</div>\n</aside>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<aside class=\"c1b29ccd3 ca596e575\" data-mol-id=\"el-panel\">\nPanel\n</aside>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<aside class=\"ca596e575\">\n<div>\nPanel\n</div>\n</aside>\n@route /",
+     "<aside class=\"ca596e575\">\n<div>\nPanel\n</div>\n</aside>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<aside class=\"ca596e575\">\n<div>\nPanel\n</div>\n</aside>\n@route /",
+     "<aside class=\"ca596e575\">\n</aside>\n@route /",
+     "<aside class=\"ca596e575\">\n</aside>\n@route /",
+     "<aside class=\"ca596e575\">\n<div>\nPanel\n</div>\n</aside>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, with a stateful children": {
+    "snapshots": [
+     "<aside class=\"ca596e575\">\n<div>\nPanel\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</aside>\n@route /\n@lifetime children created=1 disposed=0",
+     "<aside class=\"ca596e575\">\n<div>\nPanel\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</aside>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<aside class=\"ca596e575\">\n<div>\nPanel\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</aside>\n@route /\n@lifetime children created=1 disposed=0",
+     "<aside class=\"ca596e575\">\n<div>\nPanel\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</aside>\n@route /\n@lifetime children created=1 disposed=0",
+     "<aside class=\"ca596e575\">\n<div>\nPanel\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</aside>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "EditorLayoutTopBar": {
+   "renders children": {
+    "snapshots": [
+     "<div style=\"position: sticky; top: 0px; z-index: 10\">\n<span>\nBar\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"cb0a57674\" data-mol-id=\"el-bar\" style=\"position: sticky; top: 0px; z-index: 10\">\nBar\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<div style=\"position: sticky; top: 0px; z-index: 10\">\n<span>\nBar\n</span>\n</div>\n@route /",
+     "<div style=\"position: sticky; top: 0px; z-index: 10\">\n<span>\nBar\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<div style=\"position: sticky; top: 0px; z-index: 10\">\n<span>\nBar\n</span>\n</div>\n@route /",
+     "<div style=\"position: sticky; top: 0px; z-index: 10\">\n</div>\n@route /",
+     "<div style=\"position: sticky; top: 0px; z-index: 10\">\n</div>\n@route /",
+     "<div style=\"position: sticky; top: 0px; z-index: 10\">\n<span>\nBar\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, with a stateful children": {
+    "snapshots": [
+     "<div style=\"position: sticky; top: 0px; z-index: 10\">\n<span>\nBar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div style=\"position: sticky; top: 0px; z-index: 10\">\n<span>\nBar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div style=\"position: sticky; top: 0px; z-index: 10\">\n<span>\nBar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div style=\"position: sticky; top: 0px; z-index: 10\">\n<span>\nBar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div style=\"position: sticky; top: 0px; z-index: 10\">\n<span>\nBar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
     ],
     "calls": []
    }

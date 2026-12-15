@@ -8,6 +8,7 @@
  * @module
  */
 
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
@@ -40,6 +41,7 @@ vi.mock('@molecule/app-svelte', async (importOriginal) => ({
 }))
 
 import type { CanvasDocument, VectorElement } from '../types.js'
+import VectorElementSvg from '../VectorElementSvg.svelte'
 import { cleanup, type MountedEngine, mountEngine } from './helpers.js'
 
 const mounted: MountedEngine[] = []
@@ -162,5 +164,38 @@ describe('<CanvasEngine>', () => {
     expect(m.doc()).not.toBe(aligned)
     m.engine()!.redo()
     expect(m.doc()).toEqual(aligned)
+  })
+
+  it('renders custom children and merges className on CanvasEngine', () => {
+    const overlay: Snippet = createRawSnippet(() => ({
+      render: () => '<span data-child="overlay">Overlay</span>',
+    }))
+    const m = mountEngine({
+      doc: baseDoc(),
+      props: { className: 'custom-engine', children: overlay },
+    })
+    mounted.push(m)
+    const root = m.container.querySelector('[data-mol-id="canvas-engine"]')
+    expect(root?.getAttribute('class')).toContain('custom-engine')
+    expect(m.container.querySelector('[data-child="overlay"]')?.textContent).toBe('Overlay')
+  })
+
+  it('renders custom children and merges className on VectorElementSvg', async () => {
+    const el: VectorElement = { id: 'r1', kind: 'rect', x: 0, y: 0, width: 10, height: 10 }
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    document.body.appendChild(svg)
+    const handle: Snippet = createRawSnippet(() => ({
+      render: () => '<circle data-child="handle" cx="0" cy="0" r="3"></circle>',
+    }))
+    const inst = mount(VectorElementSvg, {
+      target: svg,
+      props: { element: el, className: 'custom-vec', children: handle },
+    })
+    flushSync()
+    const group = svg.querySelector('[data-mol-id="canvas-engine-element"]')
+    expect(group?.getAttribute('class')).toContain('custom-vec')
+    expect(svg.querySelector('[data-child="handle"]')).not.toBeNull()
+    await unmount(inst)
+    svg.remove()
   })
 })

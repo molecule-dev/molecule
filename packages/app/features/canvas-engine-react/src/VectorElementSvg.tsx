@@ -7,7 +7,9 @@
  * @module
  */
 
-import type { CSSProperties, ReactElement } from 'react'
+import type { CSSProperties, ReactElement, ReactNode } from 'react'
+
+import { getClassMap } from '@molecule/app-ui'
 
 import type { VectorElement, VectorStyle } from './types.js'
 
@@ -17,6 +19,10 @@ export interface VectorElementSvgProps {
   element: VectorElement
   /** Whether the element is currently selected (drives `data-selected`). */
   selected?: boolean
+  /** Extra classes merged onto the element `<g>` wrapper. */
+  className?: string
+  /** Optional custom SVG children rendered inside the element `<g>` wrapper. */
+  children?: ReactNode
 }
 
 /** Read style fields off an element with sensible defaults applied. */
@@ -69,14 +75,17 @@ function transformAttr(element: VectorElement): string | undefined {
  * @returns The rendered SVG element.
  */
 export function VectorElementSvg(props: VectorElementSvgProps): ReactElement {
-  const { element, selected } = props
+  const { element, selected, className, children } = props
+  const cm = getClassMap()
   const { fill, stroke, strokeWidth, style } = resolveStyle(element)
   const transform = transformAttr(element)
+  const rootClass = cm.cn(className) || undefined
   const common = {
     'data-mol-id': 'canvas-engine-element',
     'data-canvas-element-id': element.id,
     'data-canvas-element-kind': element.kind,
     'data-selected': selected ? 'true' : 'false',
+    className: rootClass,
     transform,
     style,
   } as const
@@ -96,6 +105,7 @@ export function VectorElementSvg(props: VectorElementSvgProps): ReactElement {
             stroke={stroke}
             strokeWidth={strokeWidth}
           />
+          {children}
         </g>
       )
     case 'ellipse':
@@ -110,6 +120,7 @@ export function VectorElementSvg(props: VectorElementSvgProps): ReactElement {
             stroke={stroke}
             strokeWidth={strokeWidth}
           />
+          {children}
         </g>
       )
     case 'line':
@@ -123,6 +134,7 @@ export function VectorElementSvg(props: VectorElementSvgProps): ReactElement {
             stroke={stroke ?? fill}
             strokeWidth={strokeWidth ?? 1}
           />
+          {children}
         </g>
       )
     case 'path':
@@ -131,6 +143,7 @@ export function VectorElementSvg(props: VectorElementSvgProps): ReactElement {
           <g transform={`translate(${element.x} ${element.y})`}>
             <path d={element.d} fill={fill} stroke={stroke} strokeWidth={strokeWidth} />
           </g>
+          {children}
         </g>
       )
     case 'text':
@@ -148,6 +161,7 @@ export function VectorElementSvg(props: VectorElementSvgProps): ReactElement {
           >
             {element.text}
           </text>
+          {children}
         </g>
       )
     case 'group':
@@ -156,6 +170,7 @@ export function VectorElementSvg(props: VectorElementSvgProps): ReactElement {
           {element.children.map((child) => (
             <VectorElementSvg key={child.id} element={child} selected={selected} />
           ))}
+          {children}
         </g>
       )
   }

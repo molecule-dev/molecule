@@ -44,6 +44,7 @@ export const Breadcrumb = defineComponent({
     onNavigate: Function as PropType<(to: string) => void>,
     separator: null,
     className: String,
+    children: null,
     dataMolId: String,
   },
   setup(props, { slots }) {
@@ -71,8 +72,13 @@ export const Breadcrumb = defineComponent({
       return [isVNode(given) ? cloneVNode(given) : given]
     }
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
         'nav',
         {
           // The nav's accessible name: `t()` with the English default
@@ -85,28 +91,32 @@ export const Breadcrumb = defineComponent({
             props.className,
           ),
         },
-        props.items.map((item, i) => {
-          const isLast = i === props.items.length - 1
-          const crumb =
-            isLast || !item.to
-              ? h('span', { 'aria-current': isLast ? 'page' : undefined }, [content(item)])
-              : props.onNavigate
-                ? h(
-                    'button',
-                    {
-                      type: 'button',
-                      class: cm.link,
-                      onClick: () => props.onNavigate?.(item.to!),
-                    },
-                    [content(item)],
-                  )
-                : h('a', { href: item.to, class: cm.link }, [content(item)])
-          return h(
-            'span',
-            { class: cm.flex({ align: 'center', gap: 'xs' }) },
-            isLast ? [crumb] : [crumb, h('span', separatorOnce())],
-          )
-        }),
+        [
+          ...props.items.map((item, i) => {
+            const isLast = i === props.items.length - 1
+            const crumb =
+              isLast || !item.to
+                ? h('span', { 'aria-current': isLast ? 'page' : undefined }, [content(item)])
+                : props.onNavigate
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        class: cm.link,
+                        onClick: () => props.onNavigate?.(item.to!),
+                      },
+                      [content(item)],
+                    )
+                  : h('a', { href: item.to, class: cm.link }, [content(item)])
+            return h(
+              'span',
+              { class: cm.flex({ align: 'center', gap: 'xs' }) },
+              isLast ? [crumb] : [crumb, h('span', separatorOnce())],
+            )
+          }),
+          ...defaultChildren,
+        ],
       )
+    }
   },
 })

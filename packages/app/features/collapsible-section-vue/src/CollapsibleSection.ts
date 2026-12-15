@@ -60,8 +60,9 @@ const shows = (nodes: VNodeChild[]): boolean => nodes.length > 0
 export const CollapsibleSection = defineComponent({
   name: 'CollapsibleSection',
   props: {
-    title: null,
     children: null,
+    className: String,
+    title: null,
     expanded: null,
     defaultExpanded: null,
     onExpandedChange: {
@@ -76,8 +77,7 @@ export const CollapsibleSection = defineComponent({
       type: Function as PropType<(expanded: boolean) => VNodeChild>,
       default: undefined,
     },
-    keepMounted: { type: Boolean, default: false },
-    className: String,
+    keepMounted: { type: Boolean, default: undefined },
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -93,6 +93,28 @@ export const CollapsibleSection = defineComponent({
     }
 
     return (): VNode => {
+      const hasLegacyHeader =
+        typeof props.title === 'string' ||
+        nodeValue(props.title, slots.title).length > 0 ||
+        nodeValue(props.badge, slots.badge).length > 0 ||
+        nodeValue(props.actions, slots.actions).length > 0 ||
+        props.indicator !== undefined ||
+        Boolean(slots.indicator) ||
+        props.renderIndicator !== undefined ||
+        props.expanded !== undefined ||
+        props.defaultExpanded !== undefined ||
+        props.onExpandedChange !== undefined ||
+        props.level !== undefined ||
+        props.keepMounted !== undefined
+
+      if (!hasLegacyHeader) {
+        return h(
+          'section',
+          { class: cm.cn(cm.stack(2), props.className) },
+          nodeValue(props.children, slots.default),
+        )
+      }
+
       const indicatorNodes: VNodeChild[] = props.renderIndicator
         ? toChildArray(props.renderIndicator(isOpen.value))
         : props.indicator !== undefined

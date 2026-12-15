@@ -8,7 +8,14 @@
  * @module
  */
 
-import { type ComponentProps, flushSync, mount, unmount } from 'svelte'
+import {
+  type ComponentProps,
+  createRawSnippet,
+  flushSync,
+  mount,
+  type Snippet,
+  unmount,
+} from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
@@ -160,5 +167,15 @@ describe('CodeBlock', () => {
     await flush()
     expect(copyTextWithFallbackMock).toHaveBeenCalledWith(code)
     expect(copyButton(target)?.textContent).toBe('Copy')
+  })
+
+  it('renders custom children and merges className', () => {
+    const caption: Snippet = createRawSnippet(() => ({
+      render: () => '<div data-child="caption">Caption</div>',
+    }))
+    const markup = render({ code, className: 'custom-cb', children: caption })
+    expect(markup).toContain('data-child="caption"')
+    expect(markup).toContain('Caption')
+    expect(markup).toContain('custom-cb')
   })
 })

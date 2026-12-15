@@ -26,9 +26,11 @@ export const ChatbotTesterMessages = defineComponent({
   name: 'ChatbotTesterMessages',
   inheritAttrs: false,
   props: {
+    children: null,
+    className: String,
     messages: {
       type: Array as PropType<TesterMessage[]>,
-      required: true,
+      default: undefined,
     },
     loading: Boolean,
     emptyState: null,
@@ -37,24 +39,40 @@ export const ChatbotTesterMessages = defineComponent({
     const cm = getClassMap()
 
     /**
+     * The transcript, tolerating an unset `messages` prop.
+     *
+     * @returns The message list.
+     */
+    const messages = (): TesterMessage[] => props.messages ?? []
+
+    /**
      * Whether React takes the empty-state branch.
      *
      * @returns True when the empty state renders instead of the list.
      */
     const showsEmptyState = (): boolean =>
-      !props.loading &&
-      props.messages.length === 0 &&
-      hasNodeValue(slots.emptyState, props.emptyState)
+      !props.loading && messages().length === 0 && hasNodeValue(slots.emptyState, props.emptyState)
 
     return (): VNode => {
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       if (showsEmptyState()) {
         return h(
           'div',
-          { class: cm.cn(cm.flex1, cm.flex({ align: 'center', justify: 'center' })) },
-          nodeChildren(slots.emptyState, props.emptyState),
+          {
+            class: cm.cn(
+              cm.flex1,
+              cm.flex({ align: 'center', justify: 'center' }),
+              props.className,
+            ),
+          },
+          [...nodeChildren(slots.emptyState, props.emptyState), ...defaultChildren],
         )
       }
-      const rows: VNodeChild[] = props.messages.map((msg) => {
+      const rows: VNodeChild[] = messages().map((msg) => {
         const isUser = msg.role === 'user'
         return h(
           'div',
@@ -93,7 +111,15 @@ export const ChatbotTesterMessages = defineComponent({
       })
       return h(
         'div',
-        { class: cm.cn(cm.flex1, cm.sp('px', 6), cm.sp('py', 4), cm.chatbotTesterMessageList) },
+        {
+          class: cm.cn(
+            cm.flex1,
+            cm.sp('px', 6),
+            cm.sp('py', 4),
+            cm.chatbotTesterMessageList,
+            props.className,
+          ),
+        },
         [
           h('div', { class: cm.stack(3) }, [
             ...rows,
@@ -104,6 +130,7 @@ export const ChatbotTesterMessages = defineComponent({
                   '...',
                 )
               : null,
+            ...defaultChildren,
             h('div'),
           ]),
         ],

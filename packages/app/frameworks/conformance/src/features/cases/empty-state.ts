@@ -170,6 +170,59 @@ export const emptyStateFeature: FeatureCases = {
           props: { title: 'No comments yet' },
           interactions: [{ type: 'props', props: { title: 'Still no comments' } }],
         },
+        {
+          name: 'composed with children directly',
+          children: [{ tag: 'div', attrs: { 'data-custom': '' }, children: ['Custom empty'] }],
+        },
+        {
+          name: 'legacy slots alongside children',
+          props: { title: 'No comments yet' },
+          children: [{ tag: 'div', attrs: { 'data-extra': '' }, children: ['Extra'] }],
+        },
+      ],
+    },
+    {
+      component: 'EmptyStateIcon',
+      cases: [
+        { name: 'default large icon badge', children: icon },
+        {
+          name: 'small icon badge with className and data-mol-id',
+          props: { size: 'sm', className: 'parity-icon', dataMolId: 'es-icon' },
+          children: icon,
+        },
+      ],
+    },
+    {
+      component: 'EmptyStateTitle',
+      cases: [
+        { name: 'default heading', children: ['No comments yet'] },
+        {
+          name: 'custom heading level and size with className and data-mol-id',
+          props: { size: 'md', headingLevel: 2, className: 'parity-title', dataMolId: 'es-title' },
+          children: ['No comments yet'],
+        },
+      ],
+    },
+    {
+      component: 'EmptyStateDescription',
+      cases: [
+        { name: 'renders children', children: ['Nothing here yet.'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-desc', dataMolId: 'es-desc' },
+          children: ['Nothing here yet.'],
+        },
+      ],
+    },
+    {
+      component: 'EmptyStateActions',
+      cases: [
+        { name: 'renders children', children: actionButton },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-actions', dataMolId: 'es-actions' },
+          children: actionButton,
+        },
       ],
     },
     {
@@ -238,6 +291,81 @@ export const emptyStateFeature: FeatureCases = {
           name: 'the title changes on a later render',
           props: { title: 'Connect your bank' },
           interactions: [{ type: 'props', props: { title: 'Link your account' } }],
+        },
+        {
+          name: 'composed with children directly',
+          children: [{ tag: 'div', attrs: { 'data-custom': '' }, children: ['Custom CTA'] }],
+        },
+        {
+          name: 'legacy slots alongside children',
+          props: { title: 'Connect your bank' },
+          children: [{ tag: 'div', attrs: { 'data-extra': '' }, children: ['Extra'] }],
+        },
+      ],
+    },
+    {
+      component: 'CtaCardMedia',
+      cases: [
+        { name: 'renders children', children: [{ tag: 'span', children: ['Media'] }] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-media', dataMolId: 'cta-media' },
+          children: ['Media'],
+        },
+      ],
+    },
+    {
+      component: 'CtaCardBody',
+      cases: [
+        { name: 'renders children', children: [{ tag: 'span', children: ['Body'] }] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-body', dataMolId: 'cta-body' },
+          children: ['Body'],
+        },
+      ],
+    },
+    {
+      component: 'CtaCardEyebrow',
+      cases: [
+        { name: 'renders children', children: ['NEW'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-eyebrow', dataMolId: 'cta-eyebrow' },
+          children: ['NEW'],
+        },
+      ],
+    },
+    {
+      component: 'CtaCardTitle',
+      cases: [
+        { name: 'renders children', children: ['Connect your bank'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-title', dataMolId: 'cta-title' },
+          children: ['Connect your bank'],
+        },
+      ],
+    },
+    {
+      component: 'CtaCardDescription',
+      cases: [
+        { name: 'renders children', children: ['Link an account.'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-desc', dataMolId: 'cta-desc' },
+          children: ['Link an account.'],
+        },
+      ],
+    },
+    {
+      component: 'CtaCardActions',
+      cases: [
+        { name: 'renders children', children: actionButton },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-actions', dataMolId: 'cta-actions' },
+          children: actionButton,
         },
       ],
     },

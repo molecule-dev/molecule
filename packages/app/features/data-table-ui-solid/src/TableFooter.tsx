@@ -8,14 +8,16 @@
  * @module
  */
 
-import type { JSX } from 'solid-js'
+import { type JSX, Show } from 'solid-js'
 
+import { ResolveNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { TableFooterProps } from './types.js'
 
 /**
- * Footer bar rendered below a table. Pass a pagination bar in `right`.
+ * Footer bar rendered below a table. Pass a pagination bar in `right`, or
+ * compose freely with `children`.
  *
  * @param props - Component props (see {@link TableFooterProps}).
  * @returns The rendered footer.
@@ -30,8 +32,25 @@ export function TableFooter(props: TableFooterProps): JSX.Element {
         props.className,
       )}
     >
-      <div>{props.left}</div>
-      <div>{props.right}</div>
+      <ResolveNode node={props.left}>
+        {(left, hasLeft) => (
+          <ResolveNode node={props.right}>
+            {(right, hasRight) => (
+              <ResolveNode node={props.children}>
+                {(children, hasChildren) => (
+                  <>
+                    <Show when={hasLeft() || hasRight() || !hasChildren()}>
+                      <div>{left()}</div>
+                      <div>{right()}</div>
+                    </Show>
+                    {children()}
+                  </>
+                )}
+              </ResolveNode>
+            )}
+          </ResolveNode>
+        )}
+      </ResolveNode>
     </div>
   )
 }

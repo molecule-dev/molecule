@@ -26,7 +26,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
     ),
 }))
 
-const { ChatbotTester, ChatbotTesterInput } = await import('../index.js')
+const {
+  ChatbotTester,
+  ChatbotTesterBotBar,
+  ChatbotTesterEmptyState,
+  ChatbotTesterError,
+  ChatbotTesterInput,
+  ChatbotTesterMessages,
+} = await import('../index.js')
 
 /** The marker translations the bonded provider carries for the three keys. */
 const MARKERS = {
@@ -124,5 +131,78 @@ describe('ChatbotTester text', () => {
     )
     expect(html).toContain('>Pick a bot</label>')
     expect(html).not.toContain('Bot auswählen')
+  })
+})
+
+describe('chatbot-tester composability', () => {
+  it('renders children directly in ChatbotTester without legacy props', () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        ChatbotTester,
+        { className: 'custom-shell' },
+        createElement('div', { 'data-custom': 'true' }, 'Composed body'),
+      ),
+    )
+    expect(html).toContain('custom-shell')
+    expect(html).toContain('Composed body')
+    expect(html).not.toContain('<textarea')
+  })
+
+  it('renders children and merges className in ChatbotTesterInput and ChatbotTesterMessages', () => {
+    const inputHtml = renderToStaticMarkup(
+      createElement(
+        ChatbotTesterInput,
+        { value: '', onChange: () => {}, onSend: () => {}, className: 'custom-input' },
+        createElement('span', { 'data-slot': 'extra' }, 'Attach'),
+      ),
+    )
+    expect(inputHtml).toContain('custom-input')
+    expect(inputHtml).toContain('Attach')
+
+    const messagesHtml = renderToStaticMarkup(
+      createElement(
+        ChatbotTesterMessages,
+        { messages: [], className: 'custom-messages' },
+        createElement('div', { 'data-slot': 'msg' }, 'Custom row'),
+      ),
+    )
+    expect(messagesHtml).toContain('custom-messages')
+    expect(messagesHtml).toContain('Custom row')
+  })
+
+  it('renders compound sub-components ChatbotTesterBotBar, ChatbotTesterEmptyState, and ChatbotTesterError', () => {
+    const barHtml = renderToStaticMarkup(
+      createElement(
+        ChatbotTesterBotBar,
+        { className: 'bar-cls', dataMolId: 'bar-id' },
+        'Pick a bot',
+      ),
+    )
+    expect(barHtml).toContain('bar-cls')
+    expect(barHtml).toContain('data-mol-id="bar-id"')
+    expect(barHtml).toContain('Pick a bot')
+
+    const emptyHtml = renderToStaticMarkup(
+      createElement(
+        ChatbotTesterEmptyState,
+        { className: 'empty-cls', dataMolId: 'empty-id' },
+        'Nothing yet',
+      ),
+    )
+    expect(emptyHtml).toContain('empty-cls')
+    expect(emptyHtml).toContain('data-mol-id="empty-id"')
+    expect(emptyHtml).toContain('Nothing yet')
+
+    const errorHtml = renderToStaticMarkup(
+      createElement(
+        ChatbotTesterError,
+        { className: 'err-cls', dataMolId: 'err-id' },
+        'Failed to connect',
+      ),
+    )
+    expect(errorHtml).toContain('role="alert"')
+    expect(errorHtml).toContain('err-cls')
+    expect(errorHtml).toContain('data-mol-id="err-id"')
+    expect(errorHtml).toContain('Failed to connect')
   })
 })

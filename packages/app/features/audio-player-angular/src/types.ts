@@ -15,7 +15,7 @@
  */
 export interface AudioPlayerProps {
   /** Audio source URL (a file, a stream or a data URI). */
-  src: string
+  src?: string
   /** Optional title / track name, projected as `[slot=title]` content or a plain string. */
   title?: unknown
   /** Optional artist / source label, projected as `[slot=subtitle]` content or a plain string. */
@@ -46,6 +46,58 @@ export interface AudioPlayerProps {
   onPause?: () => void
   /** Called when the media reaches its end. */
   onEnded?: () => void
+  /** Composable child content, projected as default `<ng-content>`. */
+  children?: unknown
   /** Extra classes on the outer wrapper. */
   className?: string
+}
+
+/** Props accepted by {@link AudioPlayerHeader}. */
+export interface AudioPlayerHeaderProps {
+  /** Header content (title and subtitle), projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link AudioPlayerTitle}. */
+export interface AudioPlayerTitleProps {
+  /** Track title content, projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link AudioPlayerSubtitle}. */
+export interface AudioPlayerSubtitleProps {
+  /** Track subtitle / artist content, projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link AudioPlayerVisualizer}. */
+export interface AudioPlayerVisualizerProps {
+  /** Waveform / visualizer content, projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link AudioPlayerControls}. */
+export interface AudioPlayerControlsProps {
+  /** Playback controls content, projected as default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
 }

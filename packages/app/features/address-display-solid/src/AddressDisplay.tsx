@@ -8,12 +8,102 @@
  * @module
  */
 
-import type { Component } from 'solid-js'
+import { type Component, Show } from 'solid-js'
 
-import { PresentWhileNode } from '@molecule/app-solid'
+import { ResolveNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
-import type { Address, AddressDisplayProps } from './types.js'
+import type {
+  Address,
+  AddressDisplayActionsProps,
+  AddressDisplayBodyProps,
+  AddressDisplayLeadingProps,
+  AddressDisplayLinesProps,
+  AddressDisplayNameProps,
+  AddressDisplayProps,
+} from './types.js'
+
+/**
+ * Leading icon / avatar container for a composed {@link AddressDisplay}.
+ *
+ * @param props - Component props (see {@link AddressDisplayLeadingProps}).
+ * @returns The rendered leading container.
+ */
+export const AddressDisplayLeading: Component<AddressDisplayLeadingProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div class={cm.cn(cm.shrink0, props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </div>
+  )
+}
+
+/**
+ * Content column for a composed {@link AddressDisplay}.
+ *
+ * @param props - Component props (see {@link AddressDisplayBodyProps}).
+ * @returns The rendered body column.
+ */
+export const AddressDisplayBody: Component<AddressDisplayBodyProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div
+      class={cm.cn(cm.flex1, cm.stack(1), cm.textSize('sm'), props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </div>
+  )
+}
+
+/**
+ * Name / label span for a composed {@link AddressDisplay}.
+ *
+ * @param props - Component props (see {@link AddressDisplayNameProps}).
+ * @returns The rendered name span.
+ */
+export const AddressDisplayName: Component<AddressDisplayNameProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span class={cm.cn(cm.fontWeight('semibold'), props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </span>
+  )
+}
+
+/**
+ * Address lines container (`<address>`) for a composed {@link AddressDisplay}.
+ *
+ * @param props - Component props (see {@link AddressDisplayLinesProps}).
+ * @returns The rendered address lines container.
+ */
+export const AddressDisplayLines: Component<AddressDisplayLinesProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <address
+      class={cm.cn(cm.stack(0), props.className)}
+      style={{ 'font-style': 'normal' }}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </address>
+  )
+}
+
+/**
+ * Trailing actions container for a composed {@link AddressDisplay}.
+ *
+ * @param props - Component props (see {@link AddressDisplayActionsProps}).
+ * @returns The rendered actions container.
+ */
+export const AddressDisplayActions: Component<AddressDisplayActionsProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div class={cm.cn(cm.shrink0, props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </div>
+  )
+}
 
 /**
  * Converts an Address object into an ordered array of non-empty display lines.
@@ -34,7 +124,8 @@ function joinAddress(a: Address): string[] {
 /**
  * Formatted multi-line address display with optional name, phone, leading
  * slot, and right-side actions. Set `inline` to render all fields on a single
- * line (e.g., in a table cell).
+ * line (e.g., in a table cell). Compose freely with `children` and the
+ * `AddressDisplay*` sub-components, or pass legacy props.
  *
  * This is the Solid counterpart of `@molecule/app-address-display-react`:
  * the same props, the same ClassMap tokens, and the same DOM for the same
@@ -45,30 +136,39 @@ function joinAddress(a: Address): string[] {
  */
 export const AddressDisplay: Component<AddressDisplayProps> = (props) => {
   const cm = getClassMap()
-  const lines = (): string[] => joinAddress(props.address)
+  const lines = (): string[] => (props.address ? joinAddress(props.address) : [])
   return (
     <div class={cm.cn(cm.flex({ align: 'start', gap: 'sm' }), props.className)}>
       {props.leading}
-      <div class={cm.cn(cm.flex1, cm.stack(1), cm.textSize('sm'))}>
-        <PresentWhileNode node={props.name}>
-          {(name) => <span class={cm.fontWeight('semibold')}>{name()}</span>}
-        </PresentWhileNode>
-        {props.inline ? (
-          <span>{lines().join(', ')}</span>
-        ) : (
-          <address style={{ 'font-style': 'normal' }}>
-            {lines().map((line) => (
-              <span style={{ display: 'block' }}>{line}</span>
-            ))}
-          </address>
+      <ResolveNode node={props.name}>
+        {(name, hasName) => (
+          <Show when={props.address !== undefined || hasName() || Boolean(props.phone)}>
+            <div class={cm.cn(cm.flex1, cm.stack(1), cm.textSize('sm'))}>
+              <Show when={hasName()}>
+                <span class={cm.fontWeight('semibold')}>{name()}</span>
+              </Show>
+              <Show when={props.address !== undefined}>
+                {props.inline ? (
+                  <span>{lines().join(', ')}</span>
+                ) : (
+                  <address style={{ 'font-style': 'normal' }}>
+                    {lines().map((line) => (
+                      <span style={{ display: 'block' }}>{line}</span>
+                    ))}
+                  </address>
+                )}
+              </Show>
+              {props.phone && (
+                <a href={`tel:${props.phone}`} class={cm.link}>
+                  {props.phone}
+                </a>
+              )}
+            </div>
+          </Show>
         )}
-        {props.phone && (
-          <a href={`tel:${props.phone}`} class={cm.link}>
-            {props.phone}
-          </a>
-        )}
-      </div>
+      </ResolveNode>
       {props.actions}
+      {props.children}
     </div>
   )
 }

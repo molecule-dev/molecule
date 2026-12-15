@@ -10,10 +10,28 @@ import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelt
 import { afterEach, describe, expect, it } from 'vitest'
 
 import DetailPageLayout from '../DetailPageLayout.svelte'
+import DetailPageLayoutBody from '../DetailPageLayoutBody.svelte'
+import DetailPageLayoutMain from '../DetailPageLayoutMain.svelte'
+import DetailPageLayoutSidebar from '../DetailPageLayoutSidebar.svelte'
 import type { DetailPageLayoutProps } from '../types.js'
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
+
+/** Renders any Svelte component with the given props and returns its markup. */
+const renderComp = (
+  component: Parameters<typeof mount>[0],
+  props: Record<string, unknown>,
+): string => {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const instance = mount(component, { target: host, props })
+  flushSync()
+  const markup = host.innerHTML
+  void unmount(instance)
+  host.remove()
+  return markup
+}
 
 interface Mounted {
   instance: ReturnType<typeof mount>
@@ -126,5 +144,54 @@ describe('DetailPageLayout', () => {
     const { root } = await renderTracked({ dataMolId: 'dpl-x', className: 'dpl-cls' })
     expect(root.getAttribute('data-mol-id')).toBe('dpl-x')
     expect(root.getAttribute('class')).toContain('dpl-cls')
+  })
+
+  it('composes freely with children and compound sub-components without legacy main prop', () => {
+    const mainHtml = renderComp(DetailPageLayoutMain, {
+      children: raw('<div data-body="">M</div>'),
+    })
+    const sideHtml = renderComp(DetailPageLayoutSidebar, {
+      width: 'sm',
+      children: raw('<div data-side="">S</div>'),
+    })
+    const bodyHtml = renderComp(DetailPageLayoutBody, {
+      children: raw(`<div>${mainHtml}${sideHtml}</div>`),
+    })
+    const markup = renderComp(DetailPageLayout, {
+      className: 'composed-layout',
+      children: raw(bodyHtml),
+    })
+    expect(markup).toContain('composed-layout')
+    expect(markup).toContain('data-body=""')
+    expect(markup).toContain('data-side=""')
+    expect(markup).toContain('flex-basis: 256px')
+    expect(markup.match(/<main/g)?.length).toBe(1)
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', () => {
+    const markup = [
+      renderComp(DetailPageLayoutBody, {
+        className: 'body-cls',
+        dataMolId: 'dpl-body',
+        children: raw('<span>B</span>'),
+      }),
+      renderComp(DetailPageLayoutMain, {
+        className: 'main-cls',
+        dataMolId: 'dpl-main',
+        children: 'M',
+      }),
+      renderComp(DetailPageLayoutSidebar, {
+        className: 'side-cls',
+        dataMolId: 'dpl-side',
+        width: 'lg',
+        children: 'S',
+      }),
+    ].join('')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="dpl-body"')
+    expect(markup).toContain('main-cls')
+    expect(markup).toContain('data-mol-id="dpl-main"')
+    expect(markup).toContain('side-cls')
+    expect(markup).toContain('data-mol-id="dpl-side"')
   })
 })

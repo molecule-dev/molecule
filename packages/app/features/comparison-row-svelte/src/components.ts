@@ -6,3 +6,10 @@
  */
 
 export { default as ComparisonRow } from './ComparisonRow.svelte'
+export { default as ComparisonRowDelta } from './ComparisonRowDelta.svelte'
+export { default as ComparisonRowHeader } from './ComparisonRowHeader.svelte'
+export { default as ComparisonRowLabel } from './ComparisonRowLabel.svelte'
+export { default as ComparisonRowPeriod } from './ComparisonRowPeriod.svelte'
+export { default as ComparisonRowPrevious } from './ComparisonRowPrevious.svelte'
+export { default as ComparisonRowValue } from './ComparisonRowValue.svelte'
+export { default as ComparisonRowValues } from './ComparisonRowValues.svelte'

@@ -11,7 +11,9 @@
  * @module
  */
 
-import { defineComponent, inject, type InjectionKey, provide } from 'vue'
+import { defineComponent, h, inject, type InjectionKey, provide, type VNodeChild } from 'vue'
+
+import { getClassMap } from '@molecule/app-ui'
 
 import type { AuthFormState } from './types.js'
 import { useAuthFormState } from './useAuthFormState.js'
@@ -23,13 +25,14 @@ const AuthFormStateKey: InjectionKey<AuthFormState> = Symbol('molecule-auth-form
  * Provides a single {@link useAuthFormState} instance to all descendants via
  * provide/inject, so sibling/child auth forms share the same email.
  *
- * @param props - Children plus optional storage provider, key, and seed fields.
+ * @param props - Children plus optional className, storage provider, key, and seed fields.
  * @returns The provider component.
  */
 export const AuthFormStateProvider = defineComponent({
   name: 'AuthFormStateProvider',
   props: {
     children: null,
+    className: String,
     storage: null,
     storageKey: String,
     initialFields: null,
@@ -41,7 +44,16 @@ export const AuthFormStateProvider = defineComponent({
       initialFields: props.initialFields,
     })
     provide(AuthFormStateKey, state)
-    return () => (slots.default ? slots.default() : [])
+    return () => {
+      const content: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return props.className
+        ? h('div', { class: getClassMap().cn(props.className) }, content)
+        : content
+    }
   },
 })
 

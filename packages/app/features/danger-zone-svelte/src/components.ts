@@ -10,5 +10,9 @@
  */
 
 export { default as DangerZoneSection } from './DangerZoneSection.svelte'
+export { default as DangerZoneSectionActions } from './DangerZoneSectionActions.svelte'
+export { default as DangerZoneSectionDescription } from './DangerZoneSectionDescription.svelte'
+export { default as DangerZoneSectionHeader } from './DangerZoneSectionHeader.svelte'
+export { default as DangerZoneSectionTitle } from './DangerZoneSectionTitle.svelte'
 export type { ConfirmDialogProps } from '@molecule/app-ui-svelte'
 export { ConfirmDialog } from '@molecule/app-ui-svelte'

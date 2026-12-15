@@ -248,6 +248,96 @@ export const audioPlayerFeature: FeatureCases = {
             { type: 'props', props: { visualizer: undefined } },
           ],
         },
+        {
+          name: 'composed with compound sub-components as children',
+          props: { className: 'parity-token' },
+          children: [
+            {
+              component: 'AudioPlayerHeader',
+              props: { dataMolId: 'ap-header' },
+              children: [
+                { component: 'AudioPlayerTitle', children: ['Episode 1'] },
+                { component: 'AudioPlayerSubtitle', children: ['My Podcast'] },
+              ],
+            },
+            {
+              component: 'AudioPlayerVisualizer',
+              props: { dataMolId: 'ap-visualizer' },
+              children: visualizerNodes,
+            },
+            {
+              component: 'AudioPlayerControls',
+              props: { dataMolId: 'ap-controls' },
+              children: [{ tag: 'span', children: ['0:00 / 3:15'] }],
+            },
+          ],
+        },
+        {
+          name: 'children alongside src player controls',
+          props: { src: 'episode.mp3' },
+          children: [{ tag: 'span', attrs: { 'data-extra': '' }, children: ['Show notes'] }],
+        },
+      ],
+    },
+    {
+      component: 'AudioPlayerHeader',
+      cases: [
+        {
+          name: 'defaults',
+          children: [
+            { component: 'AudioPlayerTitle', children: ['Episode 1'] },
+            { component: 'AudioPlayerSubtitle', children: ['My Podcast'] },
+          ],
+        },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ap-header' },
+          children: ['Header'],
+        },
+      ],
+    },
+    {
+      component: 'AudioPlayerTitle',
+      cases: [
+        { name: 'defaults', children: ['Episode 1'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ap-title' },
+          children: ['Episode 1'],
+        },
+      ],
+    },
+    {
+      component: 'AudioPlayerSubtitle',
+      cases: [
+        { name: 'defaults', children: ['My Podcast'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ap-subtitle' },
+          children: ['My Podcast'],
+        },
+      ],
+    },
+    {
+      component: 'AudioPlayerVisualizer',
+      cases: [
+        { name: 'defaults', children: visualizerNodes },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ap-visualizer' },
+          children: visualizerNodes,
+        },
+      ],
+    },
+    {
+      component: 'AudioPlayerControls',
+      cases: [
+        { name: 'defaults', children: [{ tag: 'span', children: ['0:00'] }] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ap-controls' },
+          children: [{ tag: 'span', children: ['0:00'] }],
+        },
       ],
     },
   ],

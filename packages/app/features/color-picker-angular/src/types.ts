@@ -34,4 +34,6 @@ export interface ColorPickerProps {
   dataMolId?: string
   /** Extra classes appended via the ClassMap `cn()` helper. */
   className?: string
+  /** Optional composable child content projected inside the picker container. */
+  children?: unknown
 }

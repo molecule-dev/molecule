@@ -72,7 +72,7 @@ vi.mock('@molecule/app-clipboard', async (importOriginal) => ({
   copyTextWithFallback: vi.fn(async () => true),
 }))
 
-import { type App, createApp, defineComponent, h } from 'vue'
+import { type App, createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
 
@@ -92,10 +92,10 @@ afterEach(() => {
 })
 
 /** Renders a {@link CopyLinkField} and returns the markup it produced. */
-const render = (props: CopyLinkFieldProps): string => {
+const render = (props: CopyLinkFieldProps, slots?: Record<string, () => VNodeChild[]>): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(CopyLinkField, props) }))
+  const app = createApp(defineComponent({ render: () => h(CopyLinkField, props, slots) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -192,5 +192,14 @@ describe('CopyLinkField', () => {
     } finally {
       app.unmount()
     }
+  })
+
+  it('renders children and merges className', () => {
+    const markup = render(
+      { value: 'https://x.test/abc', className: 'custom-copy-field' },
+      { default: () => [h('span', { 'data-extra': '' }, 'Expires in 24h')] },
+    )
+    expect(markup).toContain('custom-copy-field')
+    expect(markup).toContain('Expires in 24h')
   })
 })

@@ -10,7 +10,7 @@
 
   import type { BentoGridProps, BentoItem } from './types.js'
 
-  let { items, areas, columns = 12, gap = 'md', className }: BentoGridProps = $props()
+  let { items, areas, columns = 12, gap = 'md', className, children }: BentoGridProps = $props()
 
   const cm = getClassMap()
   const classes = $derived(cm.cn(cm.grid({ gap }), className))
@@ -41,4 +41,5 @@
           ''}{/if}
     </div>
   {/each}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

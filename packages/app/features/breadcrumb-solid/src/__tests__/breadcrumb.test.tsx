@@ -131,4 +131,15 @@ describe('Breadcrumb', () => {
     expect(container.innerHTML).toContain('data-mol-id="bc-x"')
     expect(container.innerHTML).toContain('bc-cls')
   })
+
+  it('renders custom children and merges className', () => {
+    const container = mountView(() => (
+      <Breadcrumb items={items} className="custom-bc">
+        <span data-child="extra">Extra</span>
+      </Breadcrumb>
+    ))
+    expect(container.innerHTML).toContain('data-child="extra"')
+    expect(container.innerHTML).toContain('Extra')
+    expect(container.innerHTML).toContain('custom-bc')
+  })
 })

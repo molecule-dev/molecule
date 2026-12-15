@@ -51,8 +51,9 @@ export const CodeBlock = defineComponent({
       default: undefined,
     },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const copied = ref(false)
@@ -104,6 +105,12 @@ export const CodeBlock = defineComponent({
           )
         : props.code
 
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+
       return h('div', { class: cm.cn(cm.stack(0), props.className) }, [
         props.filename || props.language || props.showCopy
           ? h('header', { class: cm.flex({ justify: 'between', align: 'center', gap: 'sm' }) }, [
@@ -125,6 +132,7 @@ export const CodeBlock = defineComponent({
         h('pre', { class: cm.cn(cm.sp('p', 3), cm.textSize('sm')) }, [
           h('code', null, lineContent),
         ]),
+        ...defaultChildren,
       ])
     }
   },

@@ -18,6 +18,48 @@ export interface EditorLayoutProps {
   sidePanelPosition?: 'left' | 'right'
   /** Whether the side panel is currently visible. */
   sidePanelOpen?: boolean
+  /** Composable children (e.g. `<EditorLayoutTopBar>`, `<EditorLayoutBody>`, or custom content). */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link EditorLayoutTopBar} component. */
+export interface EditorLayoutTopBarProps {
+  /** Top bar content. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link EditorLayoutBody} component. */
+export interface EditorLayoutBodyProps {
+  /** Main body row content (typically `<EditorLayoutCanvas>` and optional `<EditorLayoutSidePanel>`). */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link EditorLayoutCanvas} component. */
+export interface EditorLayoutCanvasProps {
+  /** Main editing canvas content. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link EditorLayoutSidePanel} component. */
+export interface EditorLayoutSidePanelProps {
+  /** Side panel content. */
+  children?: JSX.Element
   /** Extra classes. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */

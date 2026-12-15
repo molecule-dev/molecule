@@ -58,6 +58,7 @@ export const ChatbotTesterInput: Component<ChatbotTesterInputProps> = (props) =>
         cm.sp('px', 6),
         cm.sp('py', 4),
         cm.chatbotTesterInputRow,
+        props.className,
       )}
     >
       <textarea
@@ -97,6 +98,7 @@ export const ChatbotTesterInput: Component<ChatbotTesterInputProps> = (props) =>
           ? t('chatbotTester.label.send', undefined, { defaultValue: 'Send' })
           : props.sendLabel}
       </button>
+      {props.children}
     </div>
   )
 }

@@ -55,16 +55,16 @@ import { Button } from '@molecule/app-ui-angular'
     '[attr.data-mol-id]': 'dataMolId ?? null',
   },
   template: `<div [class]="cm().stack(3)">
-    <header [class]="cm().stack(1)">
-      <h3 [class]="titleClasses()">
+    <header #headerEl [class]="cm().stack(1)">
+      <h3 #titleEl [class]="titleClasses()">
         {{ titleText() }}<ng-content select="[slot=title]"></ng-content>
       </h3>
-      <p [class]="cm().textSize('sm')">
+      <p #descriptionEl [class]="cm().textSize('sm')">
         {{ descriptionText() }}<ng-content select="[slot=description]"></ng-content>
       </p>
     </header>
     <ng-content></ng-content>
-    <div [class]="cm().flex({ justify: 'end' })">
+    <div #actionEl [class]="cm().flex({ justify: 'end' })">
       <button
         mol-button
         [variant]="'solid'"
@@ -96,11 +96,19 @@ export class DangerZoneSection {
   /** Called when the button is clicked; receives the DOM click event (React's `onAction`). */
   onAction?: (event: MouseEvent) => void
 
+  /** The optional header wrapper (detached when neither title nor description is provided). */
+  @ViewChild('headerEl') headerEl?: ElementRef<HTMLElement>
+  /** The heading element holding the title slot. */
+  @ViewChild('titleEl') titleEl?: ElementRef<HTMLHeadingElement>
+  /** The paragraph element holding the description slot. */
+  @ViewChild('descriptionEl') descriptionEl?: ElementRef<HTMLParagraphElement>
+  /** The optional action button wrapper (detached when no action props/slot are provided). */
+  @ViewChild('actionEl') actionEl?: ElementRef<HTMLDivElement>
   /** The action label's capture wrapper (moved out of the DOM once read). */
   @ViewChild('labelSlot') labelSlot?: ElementRef<HTMLSpanElement>
 
   constructor() {
-    usePlacement((hasContent) => this.syncLabels(hasContent))
+    usePlacement((hasContent) => this.syncRegions(hasContent))
   }
 
   /**
@@ -178,17 +186,39 @@ export class DangerZoneSection {
   }
 
   /**
-   * Applies React's label branch: the projected label renders only while
-   * there is one and the button is not loading (`{loading ? '…' : actionLabel}`),
-   * and it renders BARE — the capture wrapper never shows in the DOM, and the
-   * content follows the wrapper's own place.
+   * Keeps the legacy header and action row present only when legacy props or
+   * slots are provided, and places the projected action label bare on the
+   * button while not loading.
    *
    * @param hasContent - Reads whether a slot has content.
    */
-  private syncLabels(hasContent: SlotReader): void {
+  private syncRegions(hasContent: SlotReader): void {
+    const header = this.headerEl?.nativeElement
+    const titleEl = this.titleEl?.nativeElement
+    const descEl = this.descriptionEl?.nativeElement
+    if (header) {
+      const hasHeader =
+        this.title !== undefined ||
+        this.description !== undefined ||
+        (titleEl ? hasContent(titleEl, 1) : false) ||
+        (descEl ? hasContent(descEl, 1) : false)
+      setElementPresent(header, hasHeader)
+    }
+
     const span = this.labelSlot?.nativeElement
+    const hasLabelSlot = span ? hasContent(span) : false
+    const actionEl = this.actionEl?.nativeElement
+    if (actionEl) {
+      const hasAction =
+        this.actionLabel !== undefined ||
+        this.onAction !== undefined ||
+        this.loading === true ||
+        hasLabelSlot
+      setElementPresent(actionEl, hasAction)
+    }
+
     if (!span) return
-    if (hasContent(span) && this.loading !== true) {
+    if (hasLabelSlot && this.loading !== true) {
       // The content stands bare in front of the capture point's place, and the
       // point itself leaves the page: React renders `{actionLabel}` with no wrapper.
       placeContentBefore(span, span)
@@ -199,5 +229,121 @@ export class DangerZoneSection {
     // back inside the hidden capture wrapper.
     placeContent(span, null)
     setElementPresent(span, false)
+  }
+}
+
+/**
+ * Header region for a composed {@link DangerZoneSection}.
+ */
+@Component({
+  selector: 'header[mol-danger-zone-section-header]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class DangerZoneSectionHeader {
+  /** Extra classes on the header element. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the header class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.stack(1), this.className)
+  }
+}
+
+/**
+ * Heading for a composed {@link DangerZoneSection}.
+ */
+@Component({
+  selector: 'h3[mol-danger-zone-section-title]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class DangerZoneSectionTitle {
+  /** Extra classes on the heading element. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the heading class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('base'), cm.fontWeight('semibold'), this.className)
+  }
+}
+
+/**
+ * Description text for a composed {@link DangerZoneSection}.
+ */
+@Component({
+  selector: 'p[mol-danger-zone-section-description]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class DangerZoneSectionDescription {
+  /** Extra classes on the paragraph element. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the paragraph class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), this.className)
+  }
+}
+
+/**
+ * Right-aligned action row for a composed {@link DangerZoneSection}.
+ */
+@Component({
+  selector: 'div[mol-danger-zone-section-actions]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class DangerZoneSectionActions {
+  /** Extra classes on the actions row. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the actions row class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ justify: 'end' }), this.className)
   }
 }

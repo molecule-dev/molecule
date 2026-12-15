@@ -6,7 +6,7 @@
  * bonded i18n provider.
  */
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
@@ -149,5 +149,18 @@ describe('CopyLinkField', () => {
     expect(copyTextWithFallbackMock).toHaveBeenCalledWith('https://x.test/abc')
     expect(copyButton(host)?.textContent?.trim()).toBe('Copy')
     expect(onCopy).not.toHaveBeenCalled()
+  })
+
+  it('renders children and merges className', () => {
+    const extraSnippet = createRawSnippet(() => ({
+      render: () => '<span data-extra="">Expires in 24h</span>',
+    }))
+    const { wrapper } = render({
+      value: 'https://x.test/abc',
+      className: 'custom-copy-field',
+      children: extraSnippet,
+    })
+    expect(wrapper.getAttribute('class')).toContain('custom-copy-field')
+    expect(wrapper.innerHTML).toContain('Expires in 24h')
   })
 })

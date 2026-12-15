@@ -23,10 +23,10 @@ import type { TesterBotOption, TesterMessage } from './types.js'
 
 /** Props for {@link ChatbotTester}. */
 export interface ChatbotTesterProps {
-  messages: TesterMessage[]
+  messages?: TesterMessage[]
   loading?: boolean
   /** When provided, send invokes this with the composer text. */
-  onSend: (text: string) => void | Promise<void>
+  onSend?: (text: string) => void | Promise<void>
   /** Optional bot list — when length >= 2, a picker is rendered. */
   bots?: TesterBotOption[]
   botId?: string
@@ -41,6 +41,8 @@ export interface ChatbotTesterProps {
   inputPlaceholder?: string
   /** Send button label — an explicit value overrides `t('chatbotTester.label.send')`. */
   sendLabel?: string
+  /** Composable child content rendered inside the tester container. */
+  children?: ReactNode
   className?: string
 }
 
@@ -57,6 +59,7 @@ export function ChatbotTester({
   botPickerLabel: botPickerLabelProp,
   inputPlaceholder,
   sendLabel,
+  children,
   className,
 }: ChatbotTesterProps): JSX.Element {
   const error = slot(errorProp)
@@ -72,8 +75,9 @@ export function ChatbotTester({
     const text = input.trim()
     if (!text) return
     setInput('')
-    await onSend(text)
+    await onSend?.(text)
   }
+  const hasLegacy = messages !== undefined || onSend !== undefined
 
   return (
     <Box as="div" className={cm.cn(cm.flex({ direction: 'col' }), cm.flex1, cm.minW(0), className)}>
@@ -104,7 +108,13 @@ export function ChatbotTester({
           />
         </Box>
       ) : null}
-      <ChatbotTesterMessages messages={messages} loading={loading} emptyState={emptyState} />
+      {hasLegacy ? (
+        <ChatbotTesterMessages
+          messages={messages ?? []}
+          loading={loading}
+          emptyState={emptyState}
+        />
+      ) : null}
       {error ? (
         <Text
           as="p"
@@ -114,14 +124,17 @@ export function ChatbotTester({
           {error}
         </Text>
       ) : null}
-      <ChatbotTesterInput
-        value={input}
-        onChange={setInput}
-        onSend={handleSend}
-        loading={loading}
-        placeholder={inputPlaceholder}
-        sendLabel={sendLabel}
-      />
+      {hasLegacy ? (
+        <ChatbotTesterInput
+          value={input}
+          onChange={setInput}
+          onSend={handleSend}
+          loading={loading}
+          placeholder={inputPlaceholder}
+          sendLabel={sendLabel}
+        />
+      ) : null}
+      {children}
     </Box>
   )
 }

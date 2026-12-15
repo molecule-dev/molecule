@@ -5,8 +5,17 @@
  */
 
 import { NgTemplateOutlet } from '@angular/common'
-import { Component, type TemplateRef } from '@angular/core'
+import { Component, type ElementRef, type TemplateRef, ViewChild } from '@angular/core'
 
+import {
+  MolPlacement,
+  placeContent,
+  placeContentBefore,
+  rendersNode,
+  setElementPresent,
+  type SlotReader,
+  usePlacement,
+} from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
@@ -21,23 +30,24 @@ import { templateOf, textOf } from './slot-dom.js'
  * names), the same ClassMap tokens, and the same DOM for the same input. The
  * host IS the outer stack `<div>` (`div[mol-table-toolbar]`), matching React's
  * root exactly. `left`, `right` and `below` are `[slot=…]` content,
- * `TemplateRef`s, or text.
+ * `TemplateRef`s, or text; default content (`<ng-content>`) composes freely.
  */
 @Component({
   selector: 'div[mol-table-toolbar]',
   standalone: true,
+  hostDirectives: [MolPlacement],
   imports: [NgTemplateOutlet],
   inputs: ['left', 'right', 'below', 'className'],
   host: { '[class]': 'classes()' },
-  template: `<div [class]="rowClasses()">
-      <div [class]="sectionClasses()">
+  template: `<div #rowEl [class]="rowClasses()">
+      <div #leftEl [class]="sectionClasses()">
         <ng-content select="[slot=left]"></ng-content>
         @if (leftTemplate(); as tpl) {
           <ng-container [ngTemplateOutlet]="tpl" />
         }
         {{ leftText() }}
       </div>
-      <div [class]="sectionClasses()">
+      <div #rightEl [class]="sectionClasses()">
         <ng-content select="[slot=right]"></ng-content>
         @if (rightTemplate(); as tpl) {
           <ng-container [ngTemplateOutlet]="tpl" />
@@ -49,7 +59,7 @@ import { templateOf, textOf } from './slot-dom.js'
     @if (belowTemplate(); as tpl) {
       <ng-container [ngTemplateOutlet]="tpl" />
     }
-    {{ belowText() }}`,
+    {{ belowText() }}<span #childrenSlot><ng-content></ng-content></span>`,
 })
 export class TableToolbar {
   /** Left-aligned content (a `TemplateRef` or `[slot=left]` content). */
@@ -60,6 +70,44 @@ export class TableToolbar {
   below?: unknown
   /** Extra classes. */
   className?: string
+
+  /** The legacy left/right top row. */
+  @ViewChild('rowEl') private rowEl?: ElementRef<HTMLDivElement>
+  /** The left legacy group. */
+  @ViewChild('leftEl') private leftEl?: ElementRef<HTMLDivElement>
+  /** The right legacy group. */
+  @ViewChild('rightEl') private rightEl?: ElementRef<HTMLDivElement>
+  /** Default children capture wrapper (moved bare into the host). */
+  @ViewChild('childrenSlot') private childrenSlot?: ElementRef<HTMLSpanElement>
+
+  constructor() {
+    usePlacement((hasContent) => this.syncRegions(hasContent))
+  }
+
+  /**
+   * Keeps the legacy left/right row when legacy slots exist or no default
+   * children are supplied, and renders default children bare in the toolbar.
+   *
+   * @param hasContent - Reads whether a slot has content.
+   */
+  private syncRegions(hasContent: SlotReader): void {
+    const row = this.rowEl?.nativeElement
+    const left = this.leftEl?.nativeElement
+    const right = this.rightEl?.nativeElement
+    const childrenSpan = this.childrenSlot?.nativeElement
+    const hasChildren = childrenSpan ? hasContent(childrenSpan) : false
+    const hasLegacy =
+      rendersNode(this.left) ||
+      rendersNode(this.right) ||
+      (left ? hasContent(left) : false) ||
+      (right ? hasContent(right) : false)
+    if (row) setElementPresent(row, hasLegacy || !hasChildren)
+    if (childrenSpan) {
+      if (hasChildren) placeContentBefore(childrenSpan, childrenSpan)
+      else placeContent(childrenSpan, null)
+      setElementPresent(childrenSpan, false)
+    }
+  }
 
   /**
    * The current class map.
@@ -143,5 +191,66 @@ export class TableToolbar {
    */
   belowTemplate(): TemplateRef<unknown> | null {
     return templateOf(this.below)
+  }
+}
+
+/**
+ * Horizontal top-bar row for a composed {@link TableToolbar}.
+ */
+@Component({
+  selector: 'div[mol-table-toolbar-row]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class TableToolbarRow {
+  /** Extra classes on the row container. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the row class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      cm.flex({ justify: 'between', align: 'center', gap: 'sm', wrap: 'wrap' }),
+      this.className,
+    )
+  }
+}
+
+/**
+ * Inline group of controls for a composed {@link TableToolbar}.
+ */
+@Component({
+  selector: 'div[mol-table-toolbar-group]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class TableToolbarGroup {
+  /** Extra classes on the group container. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the group class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm' }), this.className)
   }
 }

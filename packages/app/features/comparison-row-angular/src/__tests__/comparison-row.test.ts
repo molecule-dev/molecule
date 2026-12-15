@@ -53,7 +53,16 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { ComparisonRow } = await import('../comparison-row.component.js')
+const {
+  ComparisonRow,
+  ComparisonRowDelta,
+  ComparisonRowHeader,
+  ComparisonRowLabel,
+  ComparisonRowPeriod,
+  ComparisonRowPrevious,
+  ComparisonRowValue,
+  ComparisonRowValues,
+} = await import('../index.js')
 
 /** A mounted spec host: its DOM and a teardown. */
 interface Mounted {
@@ -82,7 +91,16 @@ async function render(
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [ComparisonRow as Type<unknown>],
+    imports: [
+      ComparisonRow as Type<unknown>,
+      ComparisonRowHeader as Type<unknown>,
+      ComparisonRowLabel as Type<unknown>,
+      ComparisonRowPeriod as Type<unknown>,
+      ComparisonRowValues as Type<unknown>,
+      ComparisonRowValue as Type<unknown>,
+      ComparisonRowPrevious as Type<unknown>,
+      ComparisonRowDelta as Type<unknown>,
+    ],
     changeDetection: ChangeDetectionStrategy.Eager,
     template: `<div mol-comparison-row [label]="p['label']" [current]="p['current']" [previous]="p['previous']" [deltaPct]="p['deltaPct']" [periodLabel]="p['periodLabel']" [className]="p['className']"${formatRef ? ` [formatDelta]="fmt"` : ''}>${projected}</div>`,
   })(
@@ -188,5 +206,34 @@ describe('ComparisonRow', () => {
     })
     expect(infView.host.innerHTML).not.toContain('Infinity')
     expect(infView.host.innerHTML).not.toContain('%')
+  })
+
+  it('composes children directly without legacy props', async () => {
+    const m = await render({ className: 'custom-row' }, '<span data-custom="">Custom metric</span>')
+    expect(m.host.innerHTML).toContain('custom-row')
+    expect(m.host.innerHTML).toContain('Custom metric')
+    expect(m.host.innerHTML).not.toContain('cm-stack')
+  })
+
+  it('renders compound sub-components for header, label, period, values, value, previous, and delta', async () => {
+    const m = await render(
+      { className: 'root-cls' },
+      `<div mol-comparison-row-header [className]="'hdr-cls'" [dataMolId]="'hdr-id'"><span mol-comparison-row-label [className]="'lbl-cls'" [dataMolId]="'lbl-id'">MRR</span><span mol-comparison-row-period [className]="'per-cls'" [dataMolId]="'per-id'">vs. last month</span></div><div mol-comparison-row-values [className]="'vals-cls'" [dataMolId]="'vals-id'"><span mol-comparison-row-value [className]="'val-cls'" [dataMolId]="'val-id'">$24,800</span><span mol-comparison-row-previous [className]="'prev-cls'" [dataMolId]="'prev-id'">$21,300</span><span mol-comparison-row-delta [tone]="'success'" [className]="'del-cls'" [dataMolId]="'del-id'">+16.4%</span></div>`,
+    )
+    const markup = m.host.innerHTML
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="hdr-id"')
+    expect(markup).toContain('lbl-cls')
+    expect(markup).toContain('MRR')
+    expect(markup).toContain('per-cls')
+    expect(markup).toContain('vs. last month')
+    expect(markup).toContain('vals-cls')
+    expect(markup).toContain('val-cls')
+    expect(markup).toContain('$24,800')
+    expect(markup).toContain('prev-cls')
+    expect(markup).toContain('$21,300')
+    expect(markup).toContain('del-cls')
+    expect(markup).toContain('cm-textTone-success')
+    expect(markup).toContain('+16.4%')
   })
 })

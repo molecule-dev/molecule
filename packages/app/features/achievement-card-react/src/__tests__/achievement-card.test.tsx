@@ -39,7 +39,16 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
   }) => createElement('div', { 'data-card': '', className, style }, children),
 }))
 
-const { AchievementCard } = await import('../AchievementCard.js')
+const {
+  AchievementCard,
+  AchievementCardBody,
+  AchievementCardDescription,
+  AchievementCardHeader,
+  AchievementCardIcon,
+  AchievementCardStatus,
+  AchievementCardTier,
+  AchievementCardTitle,
+} = await import('../AchievementCard.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 const icon = createElement('span', { 'data-icon': '' })
@@ -155,5 +164,68 @@ describe('AchievementCard', () => {
     const lockedMarkup = html(createElement(AchievementCard, { name: 'X', icon }))
     expect(lockedMarkup).toContain('Bloqueado')
     expect(lockedMarkup).not.toContain('Locked')
+  })
+
+  it('renders children without requiring legacy slot props', () => {
+    const markup = html(
+      createElement(
+        AchievementCard,
+        { earned: true, className: 'custom-card' },
+        createElement('span', { 'data-custom': '' }, 'Custom achievement'),
+      ),
+    )
+    expect(markup).toContain('custom-card')
+    expect(markup).toContain('Custom achievement')
+    expect(markup).not.toContain('Locked')
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', () => {
+    const markup = html(
+      createElement(
+        AchievementCard,
+        { earned: true },
+        createElement(AchievementCardIcon, { className: 'icon-cls', dataMolId: 'ach-icon' }, '🏆'),
+        createElement(
+          AchievementCardBody,
+          { className: 'body-cls', dataMolId: 'ach-body' },
+          createElement(
+            AchievementCardHeader,
+            { className: 'header-cls', dataMolId: 'ach-header' },
+            createElement(
+              AchievementCardTitle,
+              { className: 'title-cls', dataMolId: 'ach-title' },
+              'First Login',
+            ),
+            createElement(
+              AchievementCardTier,
+              { className: 'tier-cls', dataMolId: 'ach-tier' },
+              'Legendary',
+            ),
+          ),
+          createElement(
+            AchievementCardDescription,
+            { className: 'desc-cls', dataMolId: 'ach-desc' },
+            'Signed in once.',
+          ),
+          createElement(
+            AchievementCardStatus,
+            { className: 'status-cls', dataMolId: 'ach-status' },
+            'Unlocked',
+          ),
+        ),
+      ),
+    )
+    expect(markup).toContain('icon-cls')
+    expect(markup).toContain('data-mol-id="ach-icon"')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('header-cls')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('First Login')
+    expect(markup).toContain('tier-cls')
+    expect(markup).toContain('Legendary')
+    expect(markup).toContain('desc-cls')
+    expect(markup).toContain('Signed in once.')
+    expect(markup).toContain('status-cls')
+    expect(markup).toContain('Unlocked')
   })
 })

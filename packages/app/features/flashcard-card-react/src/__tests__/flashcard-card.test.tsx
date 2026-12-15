@@ -40,7 +40,8 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
     createElement('div', { 'data-card': '', className }, children),
 }))
 
-const { FlashcardCard } = await import('../FlashcardCard.js')
+const { FlashcardCard, FlashcardCardActions, FlashcardCardBody, FlashcardCardProgress } =
+  await import('../FlashcardCard.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -79,5 +80,57 @@ describe('FlashcardCard', () => {
       createElement(FlashcardCard, { front: 'Q', back: 'A', className: 'fc-cls' }),
     )
     expect(markup).toContain('fc-cls')
+  })
+
+  it('renders custom children without legacy front/back props', () => {
+    const markup = html(
+      createElement(
+        FlashcardCard,
+        { className: 'custom-card' },
+        createElement('span', { 'data-custom': '' }, 'Custom body'),
+      ),
+    )
+    expect(markup).toContain('custom-card')
+    expect(markup).toContain('Custom body')
+    expect(markup).not.toContain('Show answer')
+  })
+
+  it('renders children alongside legacy front/back content', () => {
+    const markup = html(
+      createElement(
+        FlashcardCard,
+        { front: 'Q', back: 'A' },
+        createElement('span', { 'data-extra': '' }, 'Hint text'),
+      ),
+    )
+    expect(markup).toContain('Q')
+    expect(markup).toContain('Show answer')
+    expect(markup).toContain('Hint text')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    const markup = html(
+      createElement(
+        FlashcardCard,
+        { className: 'root-cls' },
+        createElement(
+          FlashcardCardProgress,
+          { className: 'prog-cls', dataMolId: 'fc-prog' },
+          '1/10',
+        ),
+        createElement(FlashcardCardBody, { className: 'body-cls', dataMolId: 'fc-body' }, 'Prompt'),
+        createElement(FlashcardCardActions, { className: 'act-cls', dataMolId: 'fc-act' }, 'Grade'),
+      ),
+    )
+    expect(markup).toContain('root-cls')
+    expect(markup).toContain('prog-cls')
+    expect(markup).toContain('data-mol-id="fc-prog"')
+    expect(markup).toContain('1/10')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="fc-body"')
+    expect(markup).toContain('Prompt')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="fc-act"')
+    expect(markup).toContain('Grade')
   })
 })

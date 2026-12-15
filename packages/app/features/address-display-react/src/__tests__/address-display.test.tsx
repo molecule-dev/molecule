@@ -23,7 +23,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { AddressDisplay } = await import('../AddressDisplay.js')
+const {
+  AddressDisplay,
+  AddressDisplayActions,
+  AddressDisplayBody,
+  AddressDisplayLeading,
+  AddressDisplayLines,
+  AddressDisplayName,
+} = await import('../AddressDisplay.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -81,5 +88,60 @@ describe('AddressDisplay', () => {
   it('forwards className', () => {
     const markup = html(createElement(AddressDisplay, { address, className: 'ad-cls' }))
     expect(markup).toContain('ad-cls')
+  })
+
+  it('renders children without requiring address prop', () => {
+    const markup = html(
+      createElement(
+        AddressDisplay,
+        { className: 'ad-custom' },
+        createElement('span', { 'data-custom': '' }, 'PO Box 42'),
+      ),
+    )
+    expect(markup).toContain('ad-custom')
+    expect(markup).toContain('PO Box 42')
+    expect(markup).not.toContain('<address')
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', () => {
+    const markup = html(
+      createElement(
+        AddressDisplay,
+        null,
+        createElement(
+          AddressDisplayLeading,
+          { className: 'lead-cls', dataMolId: 'addr-lead' },
+          '📍',
+        ),
+        createElement(
+          AddressDisplayBody,
+          { className: 'body-cls', dataMolId: 'addr-body' },
+          createElement(
+            AddressDisplayName,
+            { className: 'name-cls', dataMolId: 'addr-name' },
+            'Acme HQ',
+          ),
+          createElement(
+            AddressDisplayLines,
+            { className: 'lines-cls', dataMolId: 'addr-lines' },
+            '123 Main St',
+          ),
+        ),
+        createElement(
+          AddressDisplayActions,
+          { className: 'act-cls', dataMolId: 'addr-act' },
+          'Edit',
+        ),
+      ),
+    )
+    expect(markup).toContain('lead-cls')
+    expect(markup).toContain('data-mol-id="addr-lead"')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('name-cls')
+    expect(markup).toContain('Acme HQ')
+    expect(markup).toContain('lines-cls')
+    expect(markup).toContain('123 Main St')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('Edit')
   })
 })

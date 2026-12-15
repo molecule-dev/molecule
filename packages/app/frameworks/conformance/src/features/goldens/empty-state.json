@@ -1,7 +1,17 @@
 {
  "exports": [
   "CtaCard",
-  "EmptyState"
+  "CtaCardActions",
+  "CtaCardBody",
+  "CtaCardDescription",
+  "CtaCardEyebrow",
+  "CtaCardMedia",
+  "CtaCardTitle",
+  "EmptyState",
+  "EmptyStateActions",
+  "EmptyStateDescription",
+  "EmptyStateIcon",
+  "EmptyStateTitle"
  ],
  "values": {},
  "cases": {
@@ -81,10 +91,31 @@
     ],
     "calls": []
    },
+   "composed with children directly": {
+    "snapshots": [
+     "<section class=\"c2cbb8333 c42740ba6 c9366def6 c97d61bf0 cbaac6b89 cc2d72006 ccae02ff2\">\n<div data-custom>\nCustom CTA\n</div>\n</section>\n@route /"
+    ],
+    "calls": []
+   },
+   "legacy slots alongside children": {
+    "snapshots": [
+     "<section class=\"c2cbb8333 c42740ba6 c9366def6 c97d61bf0 cbaac6b89 cc2d72006 ccae02ff2\">\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c0d99ed10 c4547f4fd\">\nConnect your bank\n</h3>\n</div>\n<div data-extra>\nExtra\n</div>\n</section>\n@route /"
+    ],
+    "calls": []
+   },
    "title only, then a locale switch": {
     "snapshots": [
      "<section class=\"c2cbb8333 c42740ba6 c9366def6 c97d61bf0 cbaac6b89 cc2d72006 ccae02ff2\">\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c0d99ed10 c4547f4fd\">\nConnect your bank\n</h3>\n</div>\n</section>\n@route /",
      "<section class=\"c2cbb8333 c42740ba6 c9366def6 c97d61bf0 cbaac6b89 cc2d72006 ccae02ff2\">\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c0d99ed10 c4547f4fd\">\nConnect your bank\n</h3>\n</div>\n</section>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed with children directly, then children emptied and refilled": {
+    "snapshots": [
+     "<section class=\"c2cbb8333 c42740ba6 c9366def6 c97d61bf0 cbaac6b89 cc2d72006 ccae02ff2\">\n<div data-custom>\nCustom CTA\n</div>\n</section>\n@route /",
+     "<section class=\"c2cbb8333 c42740ba6 c9366def6 c97d61bf0 cbaac6b89 cc2d72006 ccae02ff2\">\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c0d99ed10 c4547f4fd\">\n</h3>\n</div>\n</section>\n@route /",
+     "<section class=\"c2cbb8333 c42740ba6 c9366def6 c97d61bf0 cbaac6b89 cc2d72006 ccae02ff2\">\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c0d99ed10 c4547f4fd\">\n</h3>\n</div>\n</section>\n@route /",
+     "<section class=\"c2cbb8333 c42740ba6 c9366def6 c97d61bf0 cbaac6b89 cc2d72006 ccae02ff2\">\n<div data-custom>\nCustom CTA\n</div>\n</section>\n@route /"
     ],
     "calls": []
    },
@@ -156,6 +187,252 @@
     "snapshots": [
      "<section class=\"c2cbb8333 c42740ba6 c9366def6 c97d61bf0 cbaac6b89 cc2d72006 ccae02ff2\">\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c0d99ed10 c4547f4fd\">\nConnect your bank\n</h3>\n<div class=\"c98fc271b\">\n<button data-act type=\"button\">\nSend one\n<i data-parity-lifetime=\"action\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n</div>\n</section>\n@route /\n@lifetime action created=1 disposed=0",
      "<section class=\"c2cbb8333 c42740ba6 c9366def6 c97d61bf0 cbaac6b89 cc2d72006 ccae02ff2\">\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c0d99ed10 c4547f4fd\">\nConnect your bank\n</h3>\n<div class=\"c98fc271b\">\n<button data-act type=\"button\">\nSend one\n<i data-parity-lifetime=\"action\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n</div>\n</section>\n@route /\n@lifetime action created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "composed with children directly, with a stateful children": {
+    "snapshots": [
+     "<section class=\"c2cbb8333 c42740ba6 c9366def6 c97d61bf0 cbaac6b89 cc2d72006 ccae02ff2\">\n<div data-custom>\nCustom CTA\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</section>\n@route /\n@lifetime children created=1 disposed=0",
+     "<section class=\"c2cbb8333 c42740ba6 c9366def6 c97d61bf0 cbaac6b89 cc2d72006 ccae02ff2\">\n<div data-custom>\nCustom CTA\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</section>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "legacy slots alongside children, with a stateful children": {
+    "snapshots": [
+     "<section class=\"c2cbb8333 c42740ba6 c9366def6 c97d61bf0 cbaac6b89 cc2d72006 ccae02ff2\">\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c0d99ed10 c4547f4fd\">\nConnect your bank\n</h3>\n</div>\n<div data-extra>\nExtra\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</section>\n@route /\n@lifetime children created=1 disposed=0",
+     "<section class=\"c2cbb8333 c42740ba6 c9366def6 c97d61bf0 cbaac6b89 cc2d72006 ccae02ff2\">\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c0d99ed10 c4547f4fd\">\nConnect your bank\n</h3>\n</div>\n<div data-extra>\nExtra\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</section>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "CtaCardActions": {
+   "renders children": {
+    "snapshots": [
+     "<div class=\"c98fc271b\">\n<button data-act type=\"button\">\nSend one\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c8374a9de c98fc271b\" data-mol-id=\"cta-actions\">\n<button data-act type=\"button\">\nSend one\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c98fc271b\">\n<button data-act type=\"button\">\nSend one\n</button>\n</div>\n@route /",
+     "<div class=\"c98fc271b\">\n<button data-act type=\"button\">\nSend one\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c98fc271b\">\n<button data-act type=\"button\">\nSend one\n</button>\n</div>\n@route /",
+     "<div class=\"c98fc271b\">\n</div>\n@route /",
+     "<div class=\"c98fc271b\">\n</div>\n@route /",
+     "<div class=\"c98fc271b\">\n<button data-act type=\"button\">\nSend one\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c98fc271b\">\n<button data-act type=\"button\">\nSend one\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c98fc271b\">\n<button data-act type=\"button\">\nSend one\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c8374a9de c98fc271b\" data-mol-id=\"cta-actions\">\n<button data-act type=\"button\">\nSend one\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c8374a9de c98fc271b\" data-mol-id=\"cta-actions\">\n<button data-act type=\"button\">\nSend one\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c98fc271b\">\n<button data-act type=\"button\">\nSend one\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c98fc271b\">\n<button data-act type=\"button\">\nSend one\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c98fc271b\">\n<button data-act type=\"button\">\nSend one\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "CtaCardBody": {
+   "renders children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<span>\nBody\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c8be4ea03 c9566e21c cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"cta-body\">\nBody\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<span>\nBody\n</span>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<span>\nBody\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<span>\nBody\n</span>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<span>\nBody\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<span>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<span>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<span>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<span>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<span>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "CtaCardDescription": {
+   "renders children": {
+    "snapshots": [
+     "<p>\nLink an account.\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<p class=\"ccc0671b6\" data-mol-id=\"cta-desc\">\nLink an account.\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<p>\nLink an account.\n</p>\n@route /",
+     "<p>\nLink an account.\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<p>\nLink an account.\n</p>\n@route /",
+     "<p>\n</p>\n@route /",
+     "<p>\n</p>\n@route /",
+     "<p>\nLink an account.\n</p>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "CtaCardEyebrow": {
+   "renders children": {
+    "snapshots": [
+     "<div class=\"c4647f690 c7f74399a\">\nNEW\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c34a0fd6e c4647f690 c7f74399a\" data-mol-id=\"cta-eyebrow\">\nNEW\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c4647f690 c7f74399a\">\nNEW\n</div>\n@route /",
+     "<div class=\"c4647f690 c7f74399a\">\nNEW\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c4647f690 c7f74399a\">\nNEW\n</div>\n@route /",
+     "<div class=\"c4647f690 c7f74399a\">\n</div>\n@route /",
+     "<div class=\"c4647f690 c7f74399a\">\n</div>\n@route /",
+     "<div class=\"c4647f690 c7f74399a\">\nNEW\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "CtaCardMedia": {
+   "renders children": {
+    "snapshots": [
+     "<div class=\"ca596e575\">\n<span>\nMedia\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c8946859d ca596e575\" data-mol-id=\"cta-media\">\nMedia\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<div class=\"ca596e575\">\n<span>\nMedia\n</span>\n</div>\n@route /",
+     "<div class=\"ca596e575\">\n<span>\nMedia\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"ca596e575\">\n<span>\nMedia\n</span>\n</div>\n@route /",
+     "<div class=\"ca596e575\">\n</div>\n@route /",
+     "<div class=\"ca596e575\">\n</div>\n@route /",
+     "<div class=\"ca596e575\">\n<span>\nMedia\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"ca596e575\">\n<span>\nMedia\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"ca596e575\">\n<span>\nMedia\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"ca596e575\">\n<span>\nMedia\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"ca596e575\">\n<span>\nMedia\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"ca596e575\">\n<span>\nMedia\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "CtaCardTitle": {
+   "renders children": {
+    "snapshots": [
+     "<h3 class=\"c0d99ed10 c4547f4fd\">\nConnect your bank\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<h3 class=\"c0d99ed10 c4547f4fd ca369069b\" data-mol-id=\"cta-title\">\nConnect your bank\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<h3 class=\"c0d99ed10 c4547f4fd\">\nConnect your bank\n</h3>\n@route /",
+     "<h3 class=\"c0d99ed10 c4547f4fd\">\nConnect your bank\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<h3 class=\"c0d99ed10 c4547f4fd\">\nConnect your bank\n</h3>\n@route /",
+     "<h3 class=\"c0d99ed10 c4547f4fd\">\n</h3>\n@route /",
+     "<h3 class=\"c0d99ed10 c4547f4fd\">\n</h3>\n@route /",
+     "<h3 class=\"c0d99ed10 c4547f4fd\">\nConnect your bank\n</h3>\n@route /"
     ],
     "calls": []
    }
@@ -266,10 +543,31 @@
     ],
     "calls": []
    },
+   "composed with children directly": {
+    "snapshots": [
+     "<section class=\"c16e96f28 c1e8176ab c42740ba6 c9773cd2b cbaac6b89 ccae02ff2 cd21f0b45\">\n<div data-custom>\nCustom empty\n</div>\n</section>\n@route /"
+    ],
+    "calls": []
+   },
+   "legacy slots alongside children": {
+    "snapshots": [
+     "<section class=\"c16e96f28 c1e8176ab c42740ba6 c9773cd2b cbaac6b89 ccae02ff2 cd21f0b45\">\n<h3 class=\"c0d99ed10 c201466f5 c8d722291\">\nNo comments yet\n</h3>\n<div data-extra>\nExtra\n</div>\n</section>\n@route /"
+    ],
+    "calls": []
+   },
    "title only, then a locale switch": {
     "snapshots": [
      "<section class=\"c16e96f28 c1e8176ab c42740ba6 c9773cd2b cbaac6b89 ccae02ff2 cd21f0b45\">\n<h3 class=\"c0d99ed10 c201466f5 c8d722291\">\nNo comments yet\n</h3>\n</section>\n@route /",
      "<section class=\"c16e96f28 c1e8176ab c42740ba6 c9773cd2b cbaac6b89 ccae02ff2 cd21f0b45\">\n<h3 class=\"c0d99ed10 c201466f5 c8d722291\">\nNo comments yet\n</h3>\n</section>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed with children directly, then children emptied and refilled": {
+    "snapshots": [
+     "<section class=\"c16e96f28 c1e8176ab c42740ba6 c9773cd2b cbaac6b89 ccae02ff2 cd21f0b45\">\n<div data-custom>\nCustom empty\n</div>\n</section>\n@route /",
+     "<section class=\"c16e96f28 c1e8176ab c42740ba6 c9773cd2b cbaac6b89 ccae02ff2 cd21f0b45\">\n<h3 class=\"c0d99ed10 c201466f5 c8d722291\">\n</h3>\n</section>\n@route /",
+     "<section class=\"c16e96f28 c1e8176ab c42740ba6 c9773cd2b cbaac6b89 ccae02ff2 cd21f0b45\">\n<h3 class=\"c0d99ed10 c201466f5 c8d722291\">\n</h3>\n</section>\n@route /",
+     "<section class=\"c16e96f28 c1e8176ab c42740ba6 c9773cd2b cbaac6b89 ccae02ff2 cd21f0b45\">\n<div data-custom>\nCustom empty\n</div>\n</section>\n@route /"
     ],
     "calls": []
    },
@@ -348,6 +646,184 @@
     "snapshots": [
      "<section class=\"c16e96f28 c1e8176ab c42740ba6 c9773cd2b cbaac6b89 ccae02ff2 cd21f0b45 cd75bbd18\" data-mol-id=\"empty-x\">\n<div class=\"c056c420c c1e8176ab c42740ba6 c527491fb c9052b18c c917228dd c9773cd2b ccae02ff2 cd9b20003 cf65df42a\">\n<i data-icon>\n<i data-parity-lifetime=\"icon\" data-parity-ordinal=\"1\">\n</i>\n</i>\n</div>\n<h3 class=\"c0d99ed10 c201466f5 c8d722291\">\nNo comments yet\n</h3>\n</section>\n@route /\n@lifetime icon created=1 disposed=0",
      "<section class=\"c16e96f28 c1e8176ab c42740ba6 c9773cd2b cbaac6b89 ccae02ff2 cd21f0b45 cd75bbd18\" data-mol-id=\"empty-x\">\n<div class=\"c056c420c c1e8176ab c42740ba6 c527491fb c9052b18c c917228dd c9773cd2b ccae02ff2 cd9b20003 cf65df42a\">\n<i data-icon>\n<i data-parity-lifetime=\"icon\" data-parity-ordinal=\"1\">\non\n</i>\n</i>\n</div>\n<h3 class=\"c0d99ed10 c201466f5 c8d722291\">\nNo comments yet\n</h3>\n</section>\n@route /\n@lifetime icon created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "composed with children directly, with a stateful children": {
+    "snapshots": [
+     "<section class=\"c16e96f28 c1e8176ab c42740ba6 c9773cd2b cbaac6b89 ccae02ff2 cd21f0b45\">\n<div data-custom>\nCustom empty\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</section>\n@route /\n@lifetime children created=1 disposed=0",
+     "<section class=\"c16e96f28 c1e8176ab c42740ba6 c9773cd2b cbaac6b89 ccae02ff2 cd21f0b45\">\n<div data-custom>\nCustom empty\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</section>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "legacy slots alongside children, with a stateful children": {
+    "snapshots": [
+     "<section class=\"c16e96f28 c1e8176ab c42740ba6 c9773cd2b cbaac6b89 ccae02ff2 cd21f0b45\">\n<h3 class=\"c0d99ed10 c201466f5 c8d722291\">\nNo comments yet\n</h3>\n<div data-extra>\nExtra\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</section>\n@route /\n@lifetime children created=1 disposed=0",
+     "<section class=\"c16e96f28 c1e8176ab c42740ba6 c9773cd2b cbaac6b89 ccae02ff2 cd21f0b45\">\n<h3 class=\"c0d99ed10 c201466f5 c8d722291\">\nNo comments yet\n</h3>\n<div data-extra>\nExtra\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</section>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "EmptyStateActions": {
+   "renders children": {
+    "snapshots": [
+     "<div class=\"c9efc308d\">\n<button data-act type=\"button\">\nSend one\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c8374a9de c9efc308d\" data-mol-id=\"es-actions\">\n<button data-act type=\"button\">\nSend one\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c9efc308d\">\n<button data-act type=\"button\">\nSend one\n</button>\n</div>\n@route /",
+     "<div class=\"c9efc308d\">\n<button data-act type=\"button\">\nSend one\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c9efc308d\">\n<button data-act type=\"button\">\nSend one\n</button>\n</div>\n@route /",
+     "<div class=\"c9efc308d\">\n</div>\n@route /",
+     "<div class=\"c9efc308d\">\n</div>\n@route /",
+     "<div class=\"c9efc308d\">\n<button data-act type=\"button\">\nSend one\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c9efc308d\">\n<button data-act type=\"button\">\nSend one\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c9efc308d\">\n<button data-act type=\"button\">\nSend one\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c8374a9de c9efc308d\" data-mol-id=\"es-actions\">\n<button data-act type=\"button\">\nSend one\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c8374a9de c9efc308d\" data-mol-id=\"es-actions\">\n<button data-act type=\"button\">\nSend one\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c9efc308d\">\n<button data-act type=\"button\">\nSend one\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c9efc308d\">\n<button data-act type=\"button\">\nSend one\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c9efc308d\">\n<button data-act type=\"button\">\nSend one\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "EmptyStateDescription": {
+   "renders children": {
+    "snapshots": [
+     "<p class=\"cfe976fcd\">\nNothing here yet.\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and data-mol-id": {
+    "snapshots": [
+     "<p class=\"ccc0671b6 cfe976fcd\" data-mol-id=\"es-desc\">\nNothing here yet.\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then a locale switch": {
+    "snapshots": [
+     "<p class=\"cfe976fcd\">\nNothing here yet.\n</p>\n@route /",
+     "<p class=\"cfe976fcd\">\nNothing here yet.\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children, then children emptied and refilled": {
+    "snapshots": [
+     "<p class=\"cfe976fcd\">\nNothing here yet.\n</p>\n@route /",
+     "<p class=\"cfe976fcd\">\n</p>\n@route /",
+     "<p class=\"cfe976fcd\">\n</p>\n@route /",
+     "<p class=\"cfe976fcd\">\nNothing here yet.\n</p>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "EmptyStateIcon": {
+   "default large icon badge": {
+    "snapshots": [
+     "<div class=\"c056c420c c1e8176ab c42740ba6 c527491fb c9052b18c c917228dd c9773cd2b ccae02ff2 cd9b20003\">\n<i data-icon>\n</i>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "small icon badge with className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c8d722291 c9052b18c c9773cd2b cbf672402 ccae02ff2 cd54f183b cd9b20003 cf65df42a\" data-mol-id=\"es-icon\">\n<i data-icon>\n</i>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "default large icon badge, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c056c420c c1e8176ab c42740ba6 c527491fb c9052b18c c917228dd c9773cd2b ccae02ff2 cd9b20003\">\n<i data-icon>\n</i>\n</div>\n@route /",
+     "<div class=\"c056c420c c1e8176ab c42740ba6 c527491fb c9052b18c c917228dd c9773cd2b ccae02ff2 cd9b20003\">\n<i data-icon>\n</i>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "default large icon badge, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c056c420c c1e8176ab c42740ba6 c527491fb c9052b18c c917228dd c9773cd2b ccae02ff2 cd9b20003\">\n<i data-icon>\n</i>\n</div>\n@route /",
+     "<div class=\"c056c420c c1e8176ab c42740ba6 c527491fb c9052b18c c917228dd c9773cd2b ccae02ff2 cd9b20003\">\n</div>\n@route /",
+     "<div class=\"c056c420c c1e8176ab c42740ba6 c527491fb c9052b18c c917228dd c9773cd2b ccae02ff2 cd9b20003\">\n</div>\n@route /",
+     "<div class=\"c056c420c c1e8176ab c42740ba6 c527491fb c9052b18c c917228dd c9773cd2b ccae02ff2 cd9b20003\">\n<i data-icon>\n</i>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "default large icon badge, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c056c420c c1e8176ab c42740ba6 c527491fb c9052b18c c917228dd c9773cd2b ccae02ff2 cd9b20003\">\n<i data-icon>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</i>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c056c420c c1e8176ab c42740ba6 c527491fb c9052b18c c917228dd c9773cd2b ccae02ff2 cd9b20003\">\n<i data-icon>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</i>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "small icon badge with className and data-mol-id, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c8d722291 c9052b18c c9773cd2b cbf672402 ccae02ff2 cd54f183b cd9b20003 cf65df42a\" data-mol-id=\"es-icon\">\n<i data-icon>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</i>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c8d722291 c9052b18c c9773cd2b cbf672402 ccae02ff2 cd54f183b cd9b20003 cf65df42a\" data-mol-id=\"es-icon\">\n<i data-icon>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</i>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "default large icon badge, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c056c420c c1e8176ab c42740ba6 c527491fb c9052b18c c917228dd c9773cd2b ccae02ff2 cd9b20003\">\n<i data-icon>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</i>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c056c420c c1e8176ab c42740ba6 c527491fb c9052b18c c917228dd c9773cd2b ccae02ff2 cd9b20003\">\n<i data-icon>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</i>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c056c420c c1e8176ab c42740ba6 c527491fb c9052b18c c917228dd c9773cd2b ccae02ff2 cd9b20003\">\n<i data-icon>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</i>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "EmptyStateTitle": {
+   "default heading": {
+    "snapshots": [
+     "<h3 class=\"c0d99ed10 c201466f5 c8d722291\">\nNo comments yet\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom heading level and size with className and data-mol-id": {
+    "snapshots": [
+     "<h2 class=\"c6a2a1a28 c7f74399a c8a721dd8 ca369069b\" data-mol-id=\"es-title\">\nNo comments yet\n</h2>\n@route /"
+    ],
+    "calls": []
+   },
+   "default heading, then a locale switch": {
+    "snapshots": [
+     "<h3 class=\"c0d99ed10 c201466f5 c8d722291\">\nNo comments yet\n</h3>\n@route /",
+     "<h3 class=\"c0d99ed10 c201466f5 c8d722291\">\nNo comments yet\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "default heading, then children emptied and refilled": {
+    "snapshots": [
+     "<h3 class=\"c0d99ed10 c201466f5 c8d722291\">\nNo comments yet\n</h3>\n@route /",
+     "<h3 class=\"c0d99ed10 c201466f5 c8d722291\">\n</h3>\n@route /",
+     "<h3 class=\"c0d99ed10 c201466f5 c8d722291\">\n</h3>\n@route /",
+     "<h3 class=\"c0d99ed10 c201466f5 c8d722291\">\nNo comments yet\n</h3>\n@route /"
     ],
     "calls": []
    }

@@ -10,7 +10,7 @@
  * @module
  */
 
-import type { Component } from 'solid-js'
+import type { Component, JSX } from 'solid-js'
 
 import { getClassMap } from '@molecule/app-ui'
 
@@ -19,7 +19,9 @@ import type { TimelineKindTone } from './types.js'
 /** Props accepted by the {@link ActivityTimelineDot} component. */
 interface ActivityTimelineDotProps {
   /** Visual treatment for the event's kind. */
-  tone: TimelineKindTone
+  tone?: TimelineKindTone
+  /** Composable child content rendered inside the dot. */
+  children?: JSX.Element
   /** Extra classes on the dot. */
   className?: string
 }
@@ -43,13 +45,16 @@ export const ActivityTimelineDot: Component<ActivityTimelineDotProps> = (props) 
         // Consumer-supplied `dotClass`/`iconClass` win; the package defaults use
         // theme tokens (subtle primary fill + primary icon) that read correctly
         // in both light and dark — never a light-only literal.
-        props.tone.dotClass ?? cm.bgPrimarySubtle,
-        props.tone.iconClass ?? cm.textPrimary,
+        props.tone?.dotClass ?? cm.bgPrimarySubtle,
+        props.tone?.iconClass ?? cm.textPrimary,
         props.className,
       )}
       style={{ left: '0px', top: '0px' }}
     >
-      <span class={cm.cn(cm.textSize('xs'), cm.iconGlyphFont)}>{props.tone.icon}</span>
+      {props.tone ? (
+        <span class={cm.cn(cm.textSize('xs'), cm.iconGlyphFont)}>{props.tone.icon}</span>
+      ) : null}
+      {props.children}
     </div>
   )
 }

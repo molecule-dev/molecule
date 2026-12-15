@@ -13,7 +13,14 @@
 
   import type { BreadcrumbProps } from './types.js'
 
-  let { items = [], onNavigate, separator, className, dataMolId }: BreadcrumbProps = $props()
+  let {
+    items = [],
+    onNavigate,
+    separator,
+    className,
+    children,
+    dataMolId,
+  }: BreadcrumbProps = $props()
 
   const { t } = useTranslation()
 
@@ -86,4 +93,5 @@
       {/if}
     </span>
   {/each}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </nav>

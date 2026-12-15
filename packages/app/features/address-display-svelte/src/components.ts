@@ -6,3 +6,8 @@
  */
 
 export { default as AddressDisplay } from './AddressDisplay.svelte'
+export { default as AddressDisplayActions } from './AddressDisplayActions.svelte'
+export { default as AddressDisplayBody } from './AddressDisplayBody.svelte'
+export { default as AddressDisplayLeading } from './AddressDisplayLeading.svelte'
+export { default as AddressDisplayLines } from './AddressDisplayLines.svelte'
+export { default as AddressDisplayName } from './AddressDisplayName.svelte'

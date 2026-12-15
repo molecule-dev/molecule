@@ -45,4 +45,5 @@
  */
 
 export * from './comparison-row.component.js'
+export * from './comparison-row-parts.component.js'
 export * from './types.js'

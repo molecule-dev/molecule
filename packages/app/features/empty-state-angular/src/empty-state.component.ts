@@ -5,11 +5,12 @@
  */
 
 import { NgTemplateOutlet } from '@angular/common'
-import { Component, type ElementRef, signal, type TemplateRef, ViewChild } from '@angular/core'
+import { Component, ElementRef, inject, signal, type TemplateRef, ViewChild } from '@angular/core'
 
 import {
   MolPlacement,
   placeContentBefore,
+  placeElementBefore,
   rendersNode,
   setElementPresent,
   type SlotReader,
@@ -19,6 +20,157 @@ import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { EmptyStateProps } from './types.js'
+
+/**
+ * Circular icon badge for composing an {@link EmptyState}.
+ */
+@Component({
+  selector: 'div[mol-empty-state-icon]',
+  standalone: true,
+  imports: [],
+  inputs: ['size', 'className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class EmptyStateIcon {
+  /** Visual scale tier. Defaults to `'lg'`. */
+  size?: 'sm' | 'md' | 'lg'
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the icon badge class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      this.size === 'sm' ? cm.w(8) : this.size === 'md' ? cm.w(12) : cm.w(20),
+      this.size === 'sm' ? cm.h(8) : this.size === 'md' ? cm.h(12) : cm.h(20),
+      cm.roundedFull,
+      cm.flex({ align: 'center', justify: 'center' }),
+      this.size === 'sm' ? cm.sp('mb', 2) : this.size === 'md' ? cm.sp('mb', 4) : cm.sp('mb', 6),
+      this.className,
+    )
+  }
+}
+
+/**
+ * Heading element (`<h2>`–`<h6>`) for composing an {@link EmptyState}.
+ */
+@Component({
+  selector: 'mol-empty-state-title',
+  standalone: true,
+  hostDirectives: [MolPlacement],
+  imports: [NgTemplateOutlet],
+  inputs: ['size', 'headingLevel', 'className', 'dataMolId'],
+  // prettier-ignore
+  template: `<ng-template #body><ng-content></ng-content></ng-template>@switch (headingLevel) {@case (2) {<h2 #heading [class]="classes()" [attr.data-mol-id]="dataMolId ?? null"><ng-container [ngTemplateOutlet]="body" /></h2>}@case (4) {<h4 #heading [class]="classes()" [attr.data-mol-id]="dataMolId ?? null"><ng-container [ngTemplateOutlet]="body" /></h4>}@case (5) {<h5 #heading [class]="classes()" [attr.data-mol-id]="dataMolId ?? null"><ng-container [ngTemplateOutlet]="body" /></h5>}@case (6) {<h6 #heading [class]="classes()" [attr.data-mol-id]="dataMolId ?? null"><ng-container [ngTemplateOutlet]="body" /></h6>}@default {<h3 #heading [class]="classes()" [attr.data-mol-id]="dataMolId ?? null"><ng-container [ngTemplateOutlet]="body" /></h3>}}`,
+})
+export class EmptyStateTitle {
+  /** Visual scale tier. Defaults to `'lg'`. */
+  size?: 'sm' | 'md' | 'lg'
+  /** Semantic heading level (`h2`–`h6`). Defaults to `3`. */
+  headingLevel?: 2 | 3 | 4 | 5 | 6
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  @ViewChild('heading') private heading?: ElementRef<HTMLElement>
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef)
+
+  constructor() {
+    usePlacement(() => {
+      const el = this.heading?.nativeElement
+      if (el) placeElementBefore(el, this.host.nativeElement)
+      setElementPresent(this.host.nativeElement, false)
+    })
+  }
+
+  /**
+   * Computes the heading class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      this.size === 'sm'
+        ? cm.textSize('sm')
+        : this.size === 'md'
+          ? cm.textSize('lg')
+          : cm.textSize('2xl'),
+      this.size === 'sm' || this.size === 'md' ? cm.fontWeight('semibold') : cm.fontWeight('bold'),
+      this.size === 'sm' || this.size === 'md' ? cm.sp('mb', 1) : cm.sp('mb', 2),
+      this.className,
+    )
+  }
+}
+
+/**
+ * Supporting description paragraph for composing an {@link EmptyState}.
+ */
+@Component({
+  selector: 'p[mol-empty-state-description]',
+  standalone: true,
+  imports: [],
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class EmptyStateDescription {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the description class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.maxW('md'), this.className)
+  }
+}
+
+/**
+ * Actions wrapper for composing an {@link EmptyState}.
+ */
+@Component({
+  selector: 'div[mol-empty-state-actions]',
+  standalone: true,
+  imports: [],
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class EmptyStateActions {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the actions wrapper class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.sp('mt', 4), this.className)
+  }
+}
 
 /**
  * Whether a node-valued prop is an Angular template (a node) rather than plain
@@ -87,7 +239,7 @@ const textOf = (value: unknown): string | null =>
     '[attr.data-mol-id]': 'dataMolId ?? null',
   },
   // prettier-ignore
-  template: `<ng-template #titleContent>@if (templateOf(content().title); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (textOf(content().title); as t) {{{ t }}}<ng-content select="[slot=title]"></ng-content></ng-template><div #iconEl [class]="iconWrapperClasses()">@if (templateOf(icon); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (textOf(icon); as t) {{{ t }}}<ng-content select="[slot=icon]"></ng-content></div>@switch (headingLevel) {@case (2) {<h2 [class]="titleClasses()"><ng-container [ngTemplateOutlet]="titleContent" /></h2>}@case (4) {<h4 [class]="titleClasses()"><ng-container [ngTemplateOutlet]="titleContent" /></h4>}@case (5) {<h5 [class]="titleClasses()"><ng-container [ngTemplateOutlet]="titleContent" /></h5>}@case (6) {<h6 [class]="titleClasses()"><ng-container [ngTemplateOutlet]="titleContent" /></h6>}@default {<h3 [class]="titleClasses()"><ng-container [ngTemplateOutlet]="titleContent" /></h3>}}<p #descriptionEl [class]="descriptionClasses()">@if (templateOf(content().description); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (textOf(content().description); as t) {{{ t }}}<ng-content select="[slot=description]"></ng-content></p><div #actionEl>@if (templateOf(content().action); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (textOf(content().action); as t) {{{ t }}}<ng-content select="[slot=action]"></ng-content></div>`,
+  template: `<ng-template #titleContent>@if (templateOf(content().title); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (textOf(content().title); as t) {{{ t }}}<ng-content select="[slot=title]"></ng-content></ng-template><div #iconEl [class]="iconWrapperClasses()">@if (templateOf(icon); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (textOf(icon); as t) {{{ t }}}<ng-content select="[slot=icon]"></ng-content></div>@switch (headingLevel) {@case (2) {<h2 #headingEl [class]="titleClasses()"><ng-container [ngTemplateOutlet]="titleContent" /></h2>}@case (4) {<h4 #headingEl [class]="titleClasses()"><ng-container [ngTemplateOutlet]="titleContent" /></h4>}@case (5) {<h5 #headingEl [class]="titleClasses()"><ng-container [ngTemplateOutlet]="titleContent" /></h5>}@case (6) {<h6 #headingEl [class]="titleClasses()"><ng-container [ngTemplateOutlet]="titleContent" /></h6>}@default {<h3 #headingEl [class]="titleClasses()"><ng-container [ngTemplateOutlet]="titleContent" /></h3>}}<p #descriptionEl [class]="descriptionClasses()">@if (templateOf(content().description); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (textOf(content().description); as t) {{{ t }}}<ng-content select="[slot=description]"></ng-content></p><div #actionEl>@if (templateOf(content().action); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (textOf(content().action); as t) {{{ t }}}<ng-content select="[slot=action]"></ng-content></div><ng-content></ng-content>`,
 })
 export class EmptyState {
   /** Visual — an icon node as a `TemplateRef`, a string, or `[slot=icon]` content. */
@@ -113,10 +265,14 @@ export class EmptyState {
 
   /** The optional icon badge (the projected icon lands here). */
   @ViewChild('iconEl') private iconEl?: ElementRef<HTMLElement>
+  /** The legacy heading element. */
+  @ViewChild('headingEl') private headingEl?: ElementRef<HTMLElement>
   /** The optional description paragraph (the projected description lands here). */
   @ViewChild('descriptionEl') private descriptionEl?: ElementRef<HTMLElement>
   /** The action's capture point (the projected action lands here). */
   @ViewChild('actionEl') private actionEl?: ElementRef<HTMLElement>
+
+  private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef)
 
   /** Whether a `[slot=icon]` projection landed. */
   private readonly iconProjected = signal(false)
@@ -260,12 +416,31 @@ export class EmptyState {
   reconcile(hasContent: SlotReader): void {
     const icon = this.iconEl?.nativeElement
     if (icon) this.iconProjected.set(hasContent(icon))
+    const heading = this.headingEl?.nativeElement
     const description = this.descriptionEl?.nativeElement
     if (description) this.descriptionProjected.set(hasContent(description))
     const action = this.actionEl?.nativeElement
     if (action) this.actionProjected.set(hasContent(action))
-    setElementPresent(icon, this.showIcon())
-    setElementPresent(description, this.showDescription())
+
+    const hasTitle = rendersNode(this.content().title) || (heading ? hasContent(heading) : false)
+    const hasLegacy =
+      Boolean(this.view) ||
+      this.showIcon() ||
+      hasTitle ||
+      this.showDescription() ||
+      this.showAction()
+    const host = this.hostRef.nativeElement
+    const hasDefaultChildren = Array.from(host.childNodes).some((node) => {
+      if (node === icon || node === heading || node === description || node === action) return false
+      if (node.nodeType === Node.COMMENT_NODE) return false
+      if (node.nodeType === Node.TEXT_NODE) return (node.textContent ?? '').length > 0
+      return true
+    })
+    const showLegacy = hasLegacy || !hasDefaultChildren
+
+    setElementPresent(icon, showLegacy && this.showIcon())
+    setElementPresent(heading, showLegacy)
+    setElementPresent(description, showLegacy && this.showDescription())
     // React renders `{content.action}` bare: the action's content stands in the capture
     // point's place and the point itself leaves the page.
     if (action) {

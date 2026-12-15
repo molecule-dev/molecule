@@ -110,6 +110,14 @@ export interface CancelResponse {
   error?: string
 }
 
+/** Props for `<LimitsList>`. */
+export interface LimitsListProps {
+  /** Checklist items (`<LimitsItem>` elements or custom list items). */
+  children?: Snippet
+  /** Optional extra className applied to the `<ul>` container. */
+  className?: string
+}
+
 /** Props for `<LimitsItem>`. */
 export interface LimitsItemProps {
   /** Row content (typically a translated label + number). */
@@ -120,6 +128,8 @@ export interface LimitsItemProps {
    * check icon. Defaults to `true`.
    */
   included?: boolean
+  /** Optional extra className applied to the `<li>` element. */
+  className?: string
 }
 
 /** Props for `<BillingStatusBadge />`. */
@@ -138,6 +148,9 @@ export interface BillingStatusBadgeProps {
    * on a paid tier. Defaults to `true`.
    */
   showCancel?: boolean
+
+  /** Optional extra content rendered inside the status wrapper. */
+  children?: Snippet
 }
 
 /** Props for `<PricingPage />`. */
@@ -198,4 +211,7 @@ export interface PricingPageProps<TLimits = unknown> {
    * names, and hero price. Pass `null` to inherit from the theme.
    */
   headlineFontFamily?: string | null
+
+  /** Optional extra content rendered inside the pricing page section (e.g. FAQ or enterprise CTA). */
+  children?: Snippet
 }

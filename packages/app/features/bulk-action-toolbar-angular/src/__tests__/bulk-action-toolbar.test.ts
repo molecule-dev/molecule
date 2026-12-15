@@ -218,4 +218,16 @@ describe('BulkActionToolbar', () => {
     expect(toolbar.getAttribute('aria-label')).toBe('Bulk actions')
     expect(toolbar.getAttribute('class')).toContain('bat-cls')
   })
+
+  it('renders custom children and merges className', async () => {
+    const m = await mount(
+      `<div mol-bulk-action-toolbar [count]="p['count']" [actions]="p['actions']" [className]="p['className']"><span data-child="extra">Extra action</span></div>`,
+      { count: 2, actions, className: 'custom-bat' },
+    )
+    mounted.push(m)
+    const toolbar = toolbarOf(m.host)
+    expect(toolbar.innerHTML).toContain('data-child="extra"')
+    expect(toolbar.innerHTML).toContain('Extra action')
+    expect(toolbar.getAttribute('class')).toContain('custom-bat')
+  })
 })

@@ -18,4 +18,6 @@ export interface CodeBlockProps {
   filename?: string
   /** Extra classes. */
   className?: string
+  /** Optional custom children rendered inside the code block container after the `<pre>` block. */
+  children?: unknown
 }

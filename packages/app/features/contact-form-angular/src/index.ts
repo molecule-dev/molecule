@@ -54,4 +54,5 @@
  */
 
 export * from './contact-form.component.js'
+export * from './contact-form-parts.component.js'
 export * from './types.js'

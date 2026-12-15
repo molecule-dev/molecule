@@ -71,7 +71,14 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
   ),
 }))
 
-const { ContactForm } = await import('../ContactForm.jsx')
+const {
+  ContactForm,
+  ContactFormDescription,
+  ContactFormError,
+  ContactFormHeader,
+  ContactFormSuccess,
+  ContactFormTitle,
+} = await import('../index.js')
 
 const disposers: Array<() => void> = []
 
@@ -128,5 +135,47 @@ describe('ContactForm', () => {
   it('forwards className onto the form', () => {
     const markup = mount(() => <ContactForm onSubmit={() => {}} className="cf-cls" />).innerHTML
     expect(markup).toContain('cf-cls')
+  })
+
+  it('renders children inside the form', () => {
+    const markup = mount(() => (
+      <ContactForm onSubmit={() => {}} className="cf-with-children">
+        <input data-child-field="" />
+      </ContactForm>
+    )).innerHTML
+    expect(markup).toContain('cf-with-children')
+    expect(markup).toContain('data-child-field=""')
+  })
+
+  it('renders compound sub-components ContactFormHeader, ContactFormTitle, ContactFormDescription, ContactFormError, and ContactFormSuccess', () => {
+    const markup = mount(() => (
+      <div>
+        <ContactFormHeader className="hdr-cls" dataMolId="hdr-id">
+          <ContactFormTitle className="ttl-cls" dataMolId="ttl-id">
+            Contact
+          </ContactFormTitle>
+          <ContactFormDescription className="desc-cls" dataMolId="desc-id">
+            Fast reply
+          </ContactFormDescription>
+        </ContactFormHeader>
+        <ContactFormError className="err-cls" dataMolId="err-id">
+          Failed
+        </ContactFormError>
+        <ContactFormSuccess className="ok-cls" dataMolId="ok-id">
+          Sent
+        </ContactFormSuccess>
+      </div>
+    )).innerHTML
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="hdr-id"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('Contact')
+    expect(markup).toContain('desc-cls')
+    expect(markup).toContain('Fast reply')
+    expect(markup).toContain('role="alert"')
+    expect(markup).toContain('err-cls')
+    expect(markup).toContain('Failed')
+    expect(markup).toContain('ok-cls')
+    expect(markup).toContain('Sent')
   })
 })

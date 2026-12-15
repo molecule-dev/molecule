@@ -5,7 +5,7 @@
  * @module
  */
 
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
@@ -21,6 +21,10 @@ export interface ChatbotTesterInputProps {
   placeholder?: string
   /** Send button label — an explicit value overrides `t('chatbotTester.label.send')`. */
   sendLabel?: string
+  /** Additional composer controls rendered inside the input row. */
+  children?: ReactNode
+  /** Extra classes on the composer row. */
+  className?: string
 }
 
 /** Message composer + send button. */
@@ -31,6 +35,8 @@ export function ChatbotTesterInput({
   loading,
   placeholder,
   sendLabel,
+  children,
+  className,
 }: ChatbotTesterInputProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -50,6 +56,7 @@ export function ChatbotTesterInput({
         cm.sp('px', 6),
         cm.sp('py', 4),
         cm.chatbotTesterInputRow,
+        className,
       )}
     >
       <TextField
@@ -87,6 +94,7 @@ export function ChatbotTesterInput({
       >
         {sendText}
       </Pressable>
+      {children}
     </Box>
   )
 }

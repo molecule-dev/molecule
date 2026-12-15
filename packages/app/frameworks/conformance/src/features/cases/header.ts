@@ -103,6 +103,55 @@ export const headerFeature: FeatureCases = {
           props: { appName: 'Acme' },
           interactions: [{ type: 'props', props: { appName: 'Acme Cloud' } }],
         },
+        {
+          name: 'custom children without legacy appName',
+          props: { className: 'parity-token' },
+          children: [{ tag: 'span', children: ['Custom bar'] }],
+        },
+        {
+          name: 'children alongside legacy appName',
+          props: { appName: 'Acme' },
+          children: [{ tag: 'span', attrs: { 'data-search': '' }, children: ['Search'] }],
+        },
+      ],
+    },
+    {
+      component: 'AppHeaderBrand',
+      cases: [
+        { name: 'renders children', children: ['Acme'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'hdr-brand' },
+          children: ['Acme'],
+        },
+      ],
+    },
+    {
+      component: 'AppHeaderNav',
+      cases: [
+        {
+          name: 'renders children',
+          children: [{ tag: 'a', attrs: { href: '/docs' }, children: ['Docs'] }],
+        },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'hdr-nav' },
+          children: ['Links'],
+        },
+      ],
+    },
+    {
+      component: 'AppHeaderActions',
+      cases: [
+        {
+          name: 'renders children',
+          children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Sign in'] }],
+        },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'hdr-actions' },
+          children: ['Actions'],
+        },
       ],
     },
   ],

@@ -1,4 +1,4 @@
-import type { CSSProperties, JSX } from 'react'
+import type { CSSProperties, JSX, ReactNode } from 'react'
 
 import type { EmbeddableChatWidgetPosition, EmbeddableChatWidgetTheme } from './types.js'
 import { useSafeTranslation } from './useSafeTranslation.js'
@@ -13,6 +13,8 @@ export interface EmbeddableChatLauncherProps {
   position: EmbeddableChatWidgetPosition
   /** Optional theme. */
   theme?: EmbeddableChatWidgetTheme
+  /** Optional custom launcher content (replaces the default chat icon when provided). */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -34,6 +36,7 @@ export function EmbeddableChatLauncher({
   onOpen,
   position,
   theme,
+  children,
   className,
 }: EmbeddableChatLauncherProps): JSX.Element | null {
   const { t } = useSafeTranslation()
@@ -64,6 +67,8 @@ export function EmbeddableChatLauncher({
   }
 
   const ariaLabel = t('embeddableChatWidget.launcher.openLabel', {}, { defaultValue: 'Open chat' })
+  const hasChildren =
+    children !== undefined && children !== null && children !== false && children !== ''
 
   return (
     <button
@@ -74,20 +79,24 @@ export function EmbeddableChatLauncher({
       className={className}
       style={buttonStyle}
     >
-      {/* Inline SVG keeps the launcher self-contained — no font/icon dep. */}
-      <svg
-        aria-hidden
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-      </svg>
+      {hasChildren ? (
+        children
+      ) : (
+        /* Inline SVG keeps the launcher self-contained — no font/icon dep. */
+        <svg
+          aria-hidden
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+      )}
     </button>
   )
 }

@@ -56,5 +56,6 @@
  */
 
 export * from './collapsible-section.component.js'
+export * from './collapsible-section-parts.component.js'
 export * from './show-more.component.js'
 export * from './types.js'

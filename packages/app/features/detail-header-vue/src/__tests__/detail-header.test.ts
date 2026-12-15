@@ -34,19 +34,29 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
-import { DetailHeader } from '../DetailHeader.js'
+import {
+  DetailHeader,
+  DetailHeaderActions,
+  DetailHeaderMain,
+  DetailHeaderMeta,
+  DetailHeaderSubtitle,
+  DetailHeaderTitle,
+} from '../DetailHeader.js'
 
 afterEach(() => {
   document.body.innerHTML = ''
 })
 
 /** Renders a `DetailHeader` and returns the markup it produced. */
-const render = (props: Record<string, unknown>): string => {
+const render = (
+  props: Record<string, unknown>,
+  slots?: Record<string, () => VNodeChild[]>,
+): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(DetailHeader, props) }))
+  const app = createApp(defineComponent({ render: () => h(DetailHeader, props, slots) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -95,5 +105,81 @@ describe('DetailHeader', () => {
     const markup = render({ title: 'T', dataMolId: 'dh-x', className: 'dh-cls' })
     expect(markup).toContain('data-mol-id="dh-x"')
     expect(markup).toContain('dh-cls')
+  })
+
+  it('composes freely with children and compound sub-components without legacy title prop', () => {
+    const markup = render(
+      { className: 'composed-hdr' },
+      {
+        default: () => [
+          h(DetailHeaderMain, null, {
+            default: () => [
+              h(DetailHeaderTitle, null, { default: () => 'Project Beta' }),
+              h(DetailHeaderSubtitle, null, { default: () => 'Updated now' }),
+              h(DetailHeaderActions, null, {
+                default: () => [h('button', { type: 'button', 'data-act': '' }, 'Save')],
+              }),
+            ],
+          }),
+          h(DetailHeaderMeta, null, {
+            default: () => [h('span', { 'data-chip': '' }, 'Core')],
+          }),
+        ],
+      },
+    )
+    expect(markup).toContain('composed-hdr')
+    expect(markup).toContain('Project Beta')
+    expect(markup).toContain('Updated now')
+    expect(markup).toContain('data-act=""')
+    expect(markup).toContain('data-chip=""')
+    expect(markup.match(/<h1/g)?.length).toBe(1)
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', () => {
+    const markup = render(
+      {},
+      {
+        default: () => [
+          h(
+            DetailHeaderMain,
+            { className: 'main-cls', dataMolId: 'dh-main' },
+            {
+              default: () => [
+                h(
+                  DetailHeaderTitle,
+                  { className: 'ttl-cls', dataMolId: 'dh-ttl' },
+                  { default: () => 'T' },
+                ),
+                h(
+                  DetailHeaderSubtitle,
+                  { className: 'sub-cls', dataMolId: 'dh-sub' },
+                  { default: () => 'S' },
+                ),
+                h(
+                  DetailHeaderActions,
+                  { className: 'act-cls', dataMolId: 'dh-act' },
+                  { default: () => 'A' },
+                ),
+              ],
+            },
+          ),
+          h(
+            DetailHeaderMeta,
+            { className: 'meta-cls', dataMolId: 'dh-meta' },
+            { default: () => 'M' },
+          ),
+        ],
+      },
+    )
+    expect(markup).toContain('main-cls')
+    expect(markup).toContain('data-mol-id="dh-main"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="dh-ttl"')
+    expect(markup).toContain('sub-cls')
+    expect(markup).toContain('data-mol-id="dh-sub"')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="dh-act"')
+    expect(markup).toContain('meta-cls')
+    expect(markup).toContain('data-mol-id="dh-meta"')
   })
 })

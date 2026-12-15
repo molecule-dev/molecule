@@ -34,4 +34,6 @@ export interface ChecklistProps {
   title?: string | Snippet
   /** Extra classes on the outer wrapper. */
   className?: string
+  /** Optional custom children rendered inside the checklist container after the list. */
+  children?: Snippet | string
 }

@@ -14,11 +14,20 @@
  * @module
  */
 
-import { type ComponentProps, flushSync, mount, unmount } from 'svelte'
+import {
+  type ComponentProps,
+  createRawSnippet,
+  flushSync,
+  mount,
+  type Snippet,
+  unmount,
+} from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createSimpleI18nProvider, setProvider as setI18nProvider } from '@molecule/app-i18n'
 
+import Launcher from '../EmbeddableChatLauncher.svelte'
+import Panel from '../EmbeddableChatPanel.svelte'
 import Widget from '../EmbeddableChatWidget.svelte'
 import { mountEmbeddableChatWidget } from '../mount.js'
 import type { EmbeddableChatWidgetConfig } from '../types.js'
@@ -177,6 +186,67 @@ describe('<EmbeddableChatWidget>', () => {
     const launcher = host.querySelector('[data-mol-id="embeddable-chat-launcher"]') as HTMLElement
     expect(launcher.style.left).toBe('24px')
     expect(launcher.style.right).toBe('')
+  })
+
+  it('renders custom children and className on EmbeddableChatLauncher', () => {
+    setI18nProvider(createSimpleI18nProvider('en'))
+    const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    mounted.push(
+      mount(Launcher, {
+        target: host,
+        props: {
+          visible: true,
+          onOpen: () => {},
+          position: 'bottom-right',
+          className: 'launcher-custom',
+          children: raw('<span data-custom-launcher>Help</span>'),
+        },
+      }),
+    )
+    flushSync()
+    const launcher = host.querySelector('[data-mol-id="embeddable-chat-launcher"]') as HTMLElement
+    expect(launcher.className).toContain('launcher-custom')
+    expect(launcher.querySelector('[data-custom-launcher]')?.textContent).toBe('Help')
+    expect(launcher.querySelector('svg')).toBeNull()
+  })
+
+  it('renders custom children and className on EmbeddableChatPanel and EmbeddableChatWidget', () => {
+    setI18nProvider(createSimpleI18nProvider('en'))
+    const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
+    const cfg = configWith(makeStreamingFetch([]))
+    const panelHost = document.createElement('div')
+    document.body.appendChild(panelHost)
+    mounted.push(
+      mount(Panel, {
+        target: panelHost,
+        props: {
+          visible: true,
+          onClose: () => {},
+          position: 'bottom-right',
+          config: cfg,
+          className: 'panel-custom',
+          children: raw('<div data-panel-extra>Disclaimer</div>'),
+        },
+      }),
+    )
+    flushSync()
+    const panel = panelHost.querySelector('[data-mol-id="embeddable-chat-panel"]') as HTMLElement
+    expect(panel.className).toContain('panel-custom')
+    expect(panel.querySelector('[data-panel-extra]')?.textContent).toBe('Disclaimer')
+
+    const widgetHost = render({
+      config: cfg,
+      defaultOpen: true,
+      className: 'widget-custom',
+      children: raw('<div data-widget-extra>Quick replies</div>'),
+    })
+    const widgetPanel = widgetHost.querySelector(
+      '[data-mol-id="embeddable-chat-panel"]',
+    ) as HTMLElement
+    expect(widgetPanel.className).toContain('widget-custom')
+    expect(widgetPanel.querySelector('[data-widget-extra]')?.textContent).toBe('Quick replies')
   })
 })
 

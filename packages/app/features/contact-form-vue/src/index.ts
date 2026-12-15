@@ -51,4 +51,5 @@
  */
 
 export * from './ContactForm.js'
+export * from './ContactFormParts.js'
 export * from './types.js'

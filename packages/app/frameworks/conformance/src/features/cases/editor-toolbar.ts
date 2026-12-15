@@ -231,8 +231,53 @@ export const editorToolbarFeature: FeatureCases = {
             },
           ],
         },
+        {
+          name: 'composed with children directly',
+          children: [{ tag: 'span', attrs: { 'data-custom': '' }, children: ['Custom toolbar'] }],
+        },
+        {
+          name: 'legacy slots alongside children',
+          slots: { title: ['Draft'] },
+          children: [{ tag: 'span', attrs: { 'data-extra': '' }, children: ['Extra'] }],
+        },
       ],
       keyedLists: [{ prop: 'primaryActions', selector: 'button', caseName: 'two primary actions' }],
+    },
+    {
+      component: 'EditorToolbarGroup',
+      cases: [
+        { name: 'renders children', children: [{ tag: 'span', children: ['Group'] }] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-group', dataMolId: 'et-group' },
+          children: ['Group'],
+        },
+      ],
+    },
+    {
+      component: 'EditorToolbarTitle',
+      cases: [
+        { name: 'renders children', children: ['Draft'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-title', dataMolId: 'et-title' },
+          children: ['Draft'],
+        },
+      ],
+    },
+    {
+      component: 'EditorToolbarActions',
+      cases: [
+        {
+          name: 'renders children',
+          children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Save'] }],
+        },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-actions', dataMolId: 'et-actions' },
+          children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Save'] }],
+        },
+      ],
     },
   ],
 }

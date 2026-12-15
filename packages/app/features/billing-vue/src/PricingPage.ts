@@ -18,6 +18,14 @@ import { usePricingTiers, useStartCheckout } from './hooks.js'
 import { billingBilledLabel, billingLimitLabel, billingLimitValue } from './labels.js'
 import type { PricingTierEntry, PricingTierPrice } from './types.js'
 
+/** Props for `<LimitsList>`. */
+export interface LimitsListProps {
+  /** Checklist items (`<LimitsItem>` elements or custom list items). */
+  children?: VNodeChild
+  /** Optional extra className applied to the `<ul>` container. */
+  className?: string
+}
+
 /**
  * Container for a tier's feature list. Apps use this in their
  * `renderLimits` prop with `<LimitsItem>` children to get the polished
@@ -37,21 +45,37 @@ import type { PricingTierEntry, PricingTierPrice } from './types.js'
  */
 export const LimitsList = defineComponent({
   name: 'LimitsList',
-  setup(_props, { slots }) {
+  props: {
+    children: null,
+    className: String,
+  },
+  setup(props: LimitsListProps, { slots }) {
     const cm = getClassMap()
     return (): VNode =>
-      h('ul', { class: cm.stack(3), 'data-mol-id': 'pricing-limits-list' }, slots.default?.() ?? [])
+      h(
+        'ul',
+        { class: cm.cn(cm.stack(3), props.className), 'data-mol-id': 'pricing-limits-list' },
+        slots.default
+          ? slots.default()
+          : props.children !== undefined && props.children !== null
+            ? [props.children]
+            : [],
+      )
   },
 })
 
 /** Props for `<LimitsItem>`. */
 export interface LimitsItemProps {
+  /** Row content (typically a translated label + number). */
+  children?: VNodeChild
   /**
    * Whether this feature is included in the tier. When `false`, the row
    * renders with a muted line-through and a dash glyph instead of the
    * check icon. Defaults to `true`.
    */
   included?: boolean
+  /** Optional extra className applied to the `<li>` element. */
+  className?: string
 }
 
 /**
@@ -64,6 +88,8 @@ export interface LimitsItemProps {
 export const LimitsItem = defineComponent({
   name: 'LimitsItem',
   props: {
+    children: null,
+    className: String,
     included: {
       type: Boolean,
       default: true,
@@ -79,6 +105,7 @@ export const LimitsItem = defineComponent({
             cm.flex({ direction: 'row', align: 'start', gap: 'sm' }),
             cm.textSize('sm'),
             !props.included && cm.textMuted,
+            props.className,
           ),
         },
         [
@@ -88,7 +115,14 @@ export const LimitsItem = defineComponent({
             'aria-hidden': 'true',
             className: props.included ? cm.textPrimary : cm.textSubtle,
           }),
-          h('span', slots.default?.() ?? []),
+          h(
+            'span',
+            slots.default
+              ? slots.default()
+              : props.children !== undefined && props.children !== null
+                ? [props.children]
+                : [],
+          ),
         ],
       )
   },
@@ -173,6 +207,9 @@ export interface PricingPageProps<TLimits = unknown> {
    * inherit from the theme.
    */
   headlineFontFamily?: string | null
+
+  /** Optional extra content rendered inside the pricing page section (e.g. FAQ or enterprise CTA). */
+  children?: VNodeChild
 }
 
 /** One card's inputs: the tier, the price resolved for the page's period. */
@@ -238,8 +275,9 @@ export const PricingPage = defineComponent({
       type: String as PropType<string | null>,
       default: DEFAULT_HEADLINE_FONT,
     },
+    children: null,
   },
-  setup(props: PricingPageProps) {
+  setup(props: PricingPageProps, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const auth = useAuth()
@@ -605,6 +643,11 @@ export const PricingPage = defineComponent({
               defaultValue: 'Cancel anytime · No credit card required to start',
             }),
           ),
+          ...(slots.default
+            ? slots.default()
+            : props.children !== undefined && props.children !== null
+              ? [props.children]
+              : []),
         ],
       )
     }

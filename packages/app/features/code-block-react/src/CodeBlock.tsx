@@ -1,4 +1,4 @@
-import { type JSX, useCallback, useState } from 'react'
+import { type JSX, type ReactNode, useCallback, useState } from 'react'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
 import { useTranslation } from '@molecule/app-react'
@@ -20,6 +20,8 @@ export interface CodeBlockProps {
   filename?: string
   /** Extra classes. */
   className?: string
+  /** Optional custom children rendered inside the code block container after the `<pre>` block. */
+  children?: ReactNode
 }
 
 /**
@@ -41,6 +43,7 @@ export function CodeBlock({
   showCopy = true,
   filename,
   className,
+  children,
 }: CodeBlockProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -106,6 +109,7 @@ export function CodeBlock({
           )}
         </Text>
       </Text>
+      {children}
     </Box>
   )
 }

@@ -49,11 +49,11 @@ const OVERLAP_MARGIN = '-0.5rem'
     </span>
   }@if (overflow() > 0) {
     <span [class]="overflowClasses()" [style.margin-left]="overlapMargin" [attr.aria-label]="overflowLabel()">{{ overflowText() }}</span>
-  }`,
+  }<ng-content></ng-content>`,
 })
 export class AvatarStack {
   /** People to render. */
-  people: AvatarStackPerson[] = []
+  people?: AvatarStackPerson[]
   /** Maximum visible avatars (defaults to `4` at read time). */
   max?: number
   /** Avatar size preset (defaults to `'sm'` at read time). */
@@ -92,7 +92,7 @@ export class AvatarStack {
    * @returns The visible people.
    */
   visible(): AvatarStackPerson[] {
-    return this.people.slice(0, this.max ?? 4)
+    return (this.people ?? []).slice(0, this.max ?? 4)
   }
 
   /**
@@ -101,7 +101,7 @@ export class AvatarStack {
    * @returns The overflow count.
    */
   overflow(): number {
-    return Math.max(0, this.people.length - this.visible().length)
+    return Math.max(0, (this.people ?? []).length - this.visible().length)
   }
 
   /**

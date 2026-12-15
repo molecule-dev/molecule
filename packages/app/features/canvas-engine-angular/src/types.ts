@@ -266,6 +266,8 @@ export interface CanvasEngineProps {
   historyLimit?: number
   /** Extra classes merged onto the outer surface. */
   className?: string
+  /** Optional custom children rendered inside the canvas engine container. */
+  children?: unknown
 }
 
 /** `<VectorElementSvg>` props. */
@@ -274,4 +276,8 @@ export interface VectorElementSvgProps {
   element: VectorElement
   /** Whether the element is currently selected (drives `data-selected`). */
   selected?: boolean
+  /** Extra classes merged onto the element `<g>` wrapper. */
+  className?: string
+  /** Optional custom SVG children rendered inside the element `<g>` wrapper. */
+  children?: unknown
 }

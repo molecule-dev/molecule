@@ -79,7 +79,69 @@ export interface HeroMetricCardProps {
    * announces a loading state to assistive tech.
    */
   loading?: boolean
+  /** Custom composable content rendered inside the metric card body. */
+  children?: VNodeChild
   /** Extra classes on the outer Card. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardBody}. */
+export interface HeroMetricCardBodyProps {
+  /** Metric column content (title, value, trend, subtitle). */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardTitle}. */
+export interface HeroMetricCardTitleProps {
+  /** Metric label content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardValue}. */
+export interface HeroMetricCardValueProps {
+  /** Primary display value content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardUnit}. */
+export interface HeroMetricCardUnitProps {
+  /** Unit text or elements displayed next to the value. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardSubtitle}. */
+export interface HeroMetricCardSubtitleProps {
+  /** Supporting subtitle content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link HeroMetricCardAside}. */
+export interface HeroMetricCardAsideProps {
+  /** Right-side visual content (progress ring, sparkline, or icon). */
+  children?: VNodeChild
+  /** Extra classes. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
@@ -87,8 +149,10 @@ export interface HeroMetricCardProps {
 
 /** Props for `<HeroMetricTrendChip>`. */
 export interface HeroMetricTrendChipProps {
-  /** Direction + pre-formatted delta string. */
-  trend: HeroMetricTrend
+  /** Direction + pre-formatted delta string. Optional when composing via `children`. */
+  trend?: HeroMetricTrend
+  /** Optional custom or appended chip content. */
+  children?: VNodeChild
   /** Extra classes. */
   className?: string
 }

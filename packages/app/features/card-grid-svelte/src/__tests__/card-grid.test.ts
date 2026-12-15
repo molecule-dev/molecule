@@ -107,4 +107,15 @@ describe('BentoGrid', () => {
     const markup = await renderBentoGrid({ items, className: 'bento-cls' })
     expect(markup).toContain('bento-cls')
   })
+
+  it('renders custom children and merges className', async () => {
+    const markup = await renderBentoGrid({
+      items,
+      className: 'custom-bento',
+      children: raw('<div data-child="extra">Extra cell</div>'),
+    })
+    expect(markup).toContain('data-child="extra"')
+    expect(markup).toContain('Extra cell')
+    expect(markup).toContain('custom-bento')
+  })
 })

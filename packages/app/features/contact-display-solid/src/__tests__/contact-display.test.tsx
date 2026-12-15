@@ -202,4 +202,21 @@ describe('ContactDisplay', () => {
     expect(container.querySelector('button')).toBeNull()
     expect(container.querySelector('[data-mol-id="contact-display-open"]')).toBeNull()
   })
+
+  it('renders children and merges className', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <ContactDisplay contact={contact} className="custom-contact">
+            <span data-extra="">VIP Contact</span>
+          </ContactDisplay>
+        ),
+        container,
+      ),
+    )
+    expect(container.innerHTML).toContain('custom-contact')
+    expect(container.innerHTML).toContain('VIP Contact')
+  })
 })

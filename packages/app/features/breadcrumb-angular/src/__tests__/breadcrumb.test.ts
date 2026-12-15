@@ -256,4 +256,15 @@ describe('Breadcrumb', () => {
     expect(text()).toBe('Home/Books')
     expect(m.host.querySelector('[data-sep]')).toBeNull()
   })
+
+  it('renders custom children and merges className', async () => {
+    const host = await render(`${bindAll}<span data-child="extra">Extra</span>${closeNav}`, {
+      items,
+      className: 'custom-bc',
+    })
+    const nav = navOf(host)
+    expect(nav.innerHTML).toContain('data-child="extra"')
+    expect(nav.innerHTML).toContain('Extra')
+    expect(nav.getAttribute('class')).toContain('custom-bc')
+  })
 })

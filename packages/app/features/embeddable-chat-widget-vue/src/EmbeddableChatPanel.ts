@@ -15,6 +15,7 @@ import {
   type Ref,
   ref,
   type VNode,
+  type VNodeChild,
   watch,
   withDirectives,
 } from 'vue'
@@ -38,6 +39,10 @@ export interface EmbeddableChatPanelProps {
   position: EmbeddableChatWidgetPosition
   /** Resolved widget config. */
   config: EmbeddableChatWidgetConfig
+  /** Optional custom content rendered inside the panel above the composer. */
+  children?: VNodeChild
+  /** Extra classes applied to the panel container. */
+  className?: string
 }
 
 /** Props for the panel's internal message bubble. */
@@ -175,9 +180,11 @@ export const EmbeddableChatPanel = defineComponent({
       required: true,
     },
     config: { type: Object as PropType<EmbeddableChatWidgetConfig>, required: true },
+    children: null,
+    className: { type: String as PropType<string | undefined>, default: undefined },
   },
   emits: ['close'],
-  setup(props, { emit }) {
+  setup(props, { emit, slots }) {
     const { t } = useSafeTranslation()
     const input = ref('')
     const messages = ref<EmbeddableChatMessage[]>([])
@@ -362,6 +369,11 @@ export const EmbeddableChatPanel = defineComponent({
       )
 
       const canSend = input.value.trim().length > 0 && !isStreaming.value
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
 
       return h(
         'section',
@@ -369,6 +381,7 @@ export const EmbeddableChatPanel = defineComponent({
           role: 'dialog',
           'aria-label': headerLabel,
           'data-mol-id': 'embeddable-chat-panel',
+          class: props.className,
           style: panelStyle,
         },
         [
@@ -426,6 +439,7 @@ export const EmbeddableChatPanel = defineComponent({
                 : null,
             ],
           ),
+          ...defaultChildren,
           h(
             'form',
             {

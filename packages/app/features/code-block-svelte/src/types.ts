@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /** Props for the {@link CodeBlock} component. */
 export interface CodeBlockProps {
   /** Source code to display. */
@@ -18,4 +20,6 @@ export interface CodeBlockProps {
   filename?: string
   /** Extra classes. */
   className?: string
+  /** Optional custom children rendered inside the code block container after the `<pre>` block. */
+  children?: Snippet | string
 }

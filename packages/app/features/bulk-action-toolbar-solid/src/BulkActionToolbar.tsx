@@ -111,6 +111,7 @@ export const BulkActionToolbar: Component<BulkActionToolbarProps> = (props) => {
               )
             }}
           </For>
+          {props.children}
           <Show when={props.onClearSelection}>
             <Button variant="ghost" size="sm" onClick={props.onClearSelection}>
               {t('bulkActions.clear', {}, { defaultValue: 'Clear' })}

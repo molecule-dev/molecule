@@ -147,7 +147,7 @@ function dotStyle(delay: number): Record<string, string> {
   standalone: true,
   hostDirectives: [MolPlacement],
   imports: [EmbedStyleTag],
-  inputs: ['visible', 'position', 'config'],
+  inputs: ['visible', 'position', 'config', 'className'],
   outputs: ['close'],
   // prettier-ignore
   template: `<section
@@ -155,6 +155,7 @@ function dotStyle(delay: number): Record<string, string> {
       role="dialog"
       [attr.aria-label]="headerLabel()"
       data-mol-id="embeddable-chat-panel"
+      [class]="className ?? null"
       [style]="panelStyle()"
     >
       <header [style]="headerStyle()">
@@ -204,6 +205,8 @@ function dotStyle(delay: number): Record<string, string> {
         }
       </div>
 
+      <ng-content></ng-content>
+
       <form (submit)="onSubmit($event)" [style]="composerStyle()">
         <textarea
           [value]="input()"
@@ -233,6 +236,8 @@ export class EmbeddableChatPanel {
   position?: EmbeddableChatWidgetPosition
   /** Resolved widget config. */
   config?: EmbeddableChatWidgetConfig
+  /** Extra classes applied to the panel container. */
+  className?: string
 
   /** The React `onClose` callback prop, as an Angular output. */
   readonly close = new EventEmitter<MouseEvent>()

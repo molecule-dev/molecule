@@ -96,6 +96,7 @@ export const CodeBlock: Component<CodeBlockProps> = (props) => {
           )}
         </code>
       </pre>
+      {props.children}
     </div>
   )
 }

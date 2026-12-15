@@ -6,6 +6,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /** Position of the floating launcher relative to the host viewport. */
 export type EmbeddableChatWidgetPosition = 'bottom-right' | 'bottom-left'
 
@@ -63,6 +65,10 @@ export interface EmbeddableChatWidgetProps {
   config: EmbeddableChatWidgetConfig
   /** Optional initial expanded state (default: collapsed). */
   defaultOpen?: boolean
+  /** Optional custom content rendered inside the expanded chat panel. */
+  children?: Snippet | string
+  /** Extra classes forwarded to the active widget root (launcher or panel). */
+  className?: string
 }
 
 /** Props for {@link ./components.ts!EmbeddableChatLauncher | `EmbeddableChatLauncher`}. */
@@ -75,6 +81,8 @@ export interface EmbeddableChatLauncherProps {
   position: EmbeddableChatWidgetPosition
   /** Optional theme. */
   theme?: EmbeddableChatWidgetTheme
+  /** Optional custom launcher content (replaces the default chat icon when provided). */
+  children?: Snippet | string
   /** Extra classes. */
   className?: string
 }
@@ -89,6 +97,10 @@ export interface EmbeddableChatPanelProps {
   position: EmbeddableChatWidgetPosition
   /** Resolved widget config. */
   config: EmbeddableChatWidgetConfig
+  /** Optional custom content rendered inside the panel above the composer. */
+  children?: Snippet | string
+  /** Extra classes applied to the panel container. */
+  className?: string
 }
 
 /** Props for the panel's internal message bubble (React's `PanelMessage`). */

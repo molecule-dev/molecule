@@ -16,7 +16,7 @@ type AudioPlayerNodeProp = Snippet | string | number | boolean | null | undefine
 /** Props accepted by the {@link AudioPlayer} component. */
 export interface AudioPlayerProps {
   /** Audio source URL (a file, a stream or a data URI). */
-  src: string
+  src?: string
   /** Optional title / track name. */
   title?: AudioPlayerNodeProp
   /** Optional artist / source label. */
@@ -47,6 +47,58 @@ export interface AudioPlayerProps {
   onPause?: () => void
   /** Called when the media reaches its end. */
   onEnded?: () => void
+  /** Composable child content. */
+  children?: AudioPlayerNodeProp
   /** Extra classes on the outer wrapper. */
   className?: string
+}
+
+/** Props accepted by the {@link AudioPlayerHeader} component. */
+export interface AudioPlayerHeaderProps {
+  /** Header content (title and subtitle). */
+  children?: AudioPlayerNodeProp
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link AudioPlayerTitle} component. */
+export interface AudioPlayerTitleProps {
+  /** Track title content. */
+  children?: AudioPlayerNodeProp
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link AudioPlayerSubtitle} component. */
+export interface AudioPlayerSubtitleProps {
+  /** Track subtitle / artist content. */
+  children?: AudioPlayerNodeProp
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link AudioPlayerVisualizer} component. */
+export interface AudioPlayerVisualizerProps {
+  /** Waveform / visualizer content. */
+  children?: AudioPlayerNodeProp
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link AudioPlayerControls} component. */
+export interface AudioPlayerControlsProps {
+  /** Playback controls content. */
+  children?: AudioPlayerNodeProp
+  /** Extra classes. */
+  className?: string
+  /** Optional automation id (`data-mol-id`). */
+  dataMolId?: string
 }

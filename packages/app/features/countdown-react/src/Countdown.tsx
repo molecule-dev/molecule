@@ -17,6 +17,8 @@ export interface CountdownProps {
   expired?: ReactNode
   /** Extra classes. */
   className?: string
+  /** Optional composable child content rendered inside the countdown span. */
+  children?: ReactNode
 }
 
 /**
@@ -34,6 +36,7 @@ export function Countdown({
   render,
   expired,
   className,
+  children,
 }: CountdownProps): ReactNode {
   const cm = getClassMap()
   const state = useCountdown(target)
@@ -68,6 +71,7 @@ export function Countdown({
   return (
     <Text as="span" className={cm.cn(className)}>
       {display}
+      {children}
     </Text>
   )
 }

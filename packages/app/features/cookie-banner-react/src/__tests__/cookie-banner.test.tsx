@@ -196,4 +196,16 @@ describe('CookieBanner', () => {
     expect(details.getAttribute('aria-controls')).toBeNull()
     expect(container.querySelectorAll('input[data-switch]')).toHaveLength(0)
   })
+
+  it('renders children and merges className', () => {
+    const markup = html(
+      createElement(
+        CookieBanner,
+        { className: 'custom-cookie-banner' },
+        createElement('p', { 'data-extra': '' }, 'Region notice'),
+      ),
+    )
+    expect(markup).toContain('custom-cookie-banner')
+    expect(markup).toContain('Region notice')
+  })
 })

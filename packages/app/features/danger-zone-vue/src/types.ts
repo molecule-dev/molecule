@@ -36,6 +36,8 @@ export interface ConfirmDialogProps {
    * pending — the dialog does not track it and does not auto-close.
    */
   loading?: boolean
+  /** Extra classes on the modal surface. */
+  className?: string
 }
 
 /** Props accepted by the {@link DangerZoneSection} component. */
@@ -52,9 +54,49 @@ export interface DangerZoneSectionProps {
   loading?: boolean
   /** When true, the button is disabled without loading. */
   disabled?: boolean
-  /** Additional content between description and button (e.g. a confirm-text input). */
+  /** Additional content between description and button (e.g. a confirm-text input), or composed sub-components when legacy slot props are omitted. */
   children?: VNodeChild
   /** Extra classes on the Card. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DangerZoneSectionHeader}. */
+export interface DangerZoneSectionHeaderProps {
+  /** Header content (e.g. {@link DangerZoneSectionTitle} and {@link DangerZoneSectionDescription}). */
+  children?: VNodeChild
+  /** Extra classes on the header element. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DangerZoneSectionTitle}. */
+export interface DangerZoneSectionTitleProps {
+  /** Title content. */
+  children?: VNodeChild
+  /** Extra classes on the heading element. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DangerZoneSectionDescription}. */
+export interface DangerZoneSectionDescriptionProps {
+  /** Description content. */
+  children?: VNodeChild
+  /** Extra classes on the paragraph element. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DangerZoneSectionActions}. */
+export interface DangerZoneSectionActionsProps {
+  /** Action controls (e.g. destructive `<Button>`). */
+  children?: VNodeChild
+  /** Extra classes on the actions row. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string

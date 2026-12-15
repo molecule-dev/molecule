@@ -37,10 +37,24 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { type Component, createApp, defineComponent, h } from 'vue'
+import { type Component, createApp, defineComponent, h, type VNodeChild } from 'vue'
 
-import { CtaCard } from '../CtaCard.js'
-import { EmptyState } from '../EmptyState.js'
+import {
+  CtaCard,
+  CtaCardActions,
+  CtaCardBody,
+  CtaCardDescription,
+  CtaCardEyebrow,
+  CtaCardMedia,
+  CtaCardTitle,
+} from '../CtaCard.js'
+import {
+  EmptyState,
+  EmptyStateActions,
+  EmptyStateDescription,
+  EmptyStateIcon,
+  EmptyStateTitle,
+} from '../EmptyState.js'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -51,12 +65,17 @@ afterEach(() => {
  *
  * @param component - The component to mount.
  * @param props - The props to pass.
+ * @param slots - Optional named/default slots.
  * @returns The rendered markup.
  */
-const render = (component: Component, props: Record<string, unknown> = {}): string => {
+const render = (
+  component: Component,
+  props: Record<string, unknown> = {},
+  slots?: Record<string, () => VNodeChild[]>,
+): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(component, props) }))
+  const app = createApp(defineComponent({ render: () => h(component, props, slots) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -160,6 +179,50 @@ describe('EmptyState', () => {
     expect(markup).toContain('Section empty')
     expect(markup).not.toContain('<h3')
   })
+
+  it('renders composable children directly inside the empty state', () => {
+    const markup = render(
+      EmptyState,
+      { className: 'composed-empty' },
+      { default: () => [h('div', { 'data-custom': '' }, 'Custom empty body')] },
+    )
+    expect(markup).toContain('composed-empty')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom empty body')
+    expect(markup).not.toContain('<h3')
+  })
+
+  it('renders EmptyState compound sub-components with merged className and data-mol-id', () => {
+    const markup = render(
+      EmptyState,
+      { size: 'md', dataMolId: 'es-root' },
+      {
+        default: () => [
+          h(EmptyStateIcon, { size: 'md', className: 'ico-cls', dataMolId: 'es-ico' }, () => ['I']),
+          h(
+            EmptyStateTitle,
+            { size: 'md', headingLevel: 2, className: 'ttl-cls', dataMolId: 'es-ttl' },
+            () => ['Empty title'],
+          ),
+          h(EmptyStateDescription, { className: 'dsc-cls', dataMolId: 'es-dsc' }, () => [
+            'Empty description',
+          ]),
+          h(EmptyStateActions, { className: 'act-cls', dataMolId: 'es-act' }, () => [
+            h('button', { type: 'button' }, 'Create'),
+          ]),
+        ],
+      },
+    )
+    expect(markup).toContain('ico-cls')
+    expect(markup).toContain('data-mol-id="es-ico"')
+    expect(markup).toContain('<h2')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('Empty title')
+    expect(markup).toContain('dsc-cls')
+    expect(markup).toContain('Empty description')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('Create')
+  })
 })
 
 describe('CtaCard', () => {
@@ -195,5 +258,48 @@ describe('CtaCard', () => {
     const markup = render(CtaCard, { title: 'T', dataMolId: 'cta-x', className: 'cta-cls' })
     expect(markup).toContain('data-mol-id="cta-x"')
     expect(markup).toContain('cta-cls')
+  })
+
+  it('renders composable children directly inside the CTA card', () => {
+    const markup = render(
+      CtaCard,
+      { className: 'composed-cta' },
+      { default: () => [h('div', { 'data-custom': '' }, 'Custom CTA content')] },
+    )
+    expect(markup).toContain('composed-cta')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom CTA content')
+    expect(markup).not.toContain('<h3')
+  })
+
+  it('renders CtaCard compound sub-components with merged className and data-mol-id', () => {
+    const markup = render(
+      CtaCard,
+      { layout: 'horizontal', dataMolId: 'cta-root' },
+      {
+        default: () => [
+          h(CtaCardMedia, { className: 'med-cls', dataMolId: 'cta-med' }, () => ['M']),
+          h(CtaCardBody, { className: 'bdy-cls', dataMolId: 'cta-bdy' }, () => [
+            h(CtaCardEyebrow, { className: 'eye-cls', dataMolId: 'cta-eye' }, () => ['NEW']),
+            h(CtaCardTitle, { className: 'ttl-cls', dataMolId: 'cta-ttl' }, () => ['Upgrade']),
+            h(CtaCardDescription, { className: 'dsc-cls', dataMolId: 'cta-dsc' }, () => [
+              'More features',
+            ]),
+            h(CtaCardActions, { className: 'act-cls', dataMolId: 'cta-act' }, () => [
+              h('button', { type: 'button' }, 'Start'),
+            ]),
+          ]),
+        ],
+      },
+    )
+    expect(markup).toContain('med-cls')
+    expect(markup).toContain('bdy-cls')
+    expect(markup).toContain('eye-cls')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('dsc-cls')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="cta-ttl"')
+    expect(markup).toContain('Upgrade')
+    expect(markup).toContain('Start')
   })
 })

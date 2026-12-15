@@ -65,7 +65,13 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
 }))
 
 const { ConfirmDialog } = await import('../ConfirmDialog.js')
-const { DangerZoneSection } = await import('../DangerZoneSection.js')
+const {
+  DangerZoneSection,
+  DangerZoneSectionActions,
+  DangerZoneSectionDescription,
+  DangerZoneSectionHeader,
+  DangerZoneSectionTitle,
+} = await import('../DangerZoneSection.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -126,5 +132,60 @@ describe('DangerZoneSection', () => {
     )
     expect(markup).toContain('data-mol-id="danger-x"')
     expect(markup).toContain('dz-cls')
+  })
+
+  it('composes freely with children and compound sub-components without legacy props', () => {
+    const markup = html(
+      createElement(
+        DangerZoneSection,
+        { className: 'composed-card' },
+        createElement(
+          DangerZoneSectionHeader,
+          null,
+          createElement(DangerZoneSectionTitle, null, 'Purge project'),
+          createElement(DangerZoneSectionDescription, null, 'Removes all stored records.'),
+        ),
+        createElement(
+          DangerZoneSectionActions,
+          null,
+          createElement('button', { type: 'button', 'data-custom-action': '' }, 'Purge'),
+        ),
+      ),
+    )
+    expect(markup).toContain('composed-card')
+    expect(markup).toContain('<header')
+    expect(markup).toContain('<h3')
+    expect(markup).toContain('Purge project')
+    expect(markup).toContain('Removes all stored records.')
+    expect(markup).toContain('data-custom-action=""')
+    expect(markup).not.toContain('data-button=""')
+  })
+
+  it('merges className and forwards dataMolId on compound sub-components', () => {
+    const markup = html(
+      createElement(
+        DangerZoneSection,
+        null,
+        createElement(
+          DangerZoneSectionHeader,
+          { className: 'hdr-cls', dataMolId: 'dz-hdr' },
+          createElement(DangerZoneSectionTitle, { className: 'ttl-cls', dataMolId: 'dz-ttl' }, 'T'),
+          createElement(
+            DangerZoneSectionDescription,
+            { className: 'dsc-cls', dataMolId: 'dz-dsc' },
+            'D',
+          ),
+        ),
+        createElement(DangerZoneSectionActions, { className: 'act-cls', dataMolId: 'dz-act' }, 'A'),
+      ),
+    )
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="dz-hdr"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="dz-ttl"')
+    expect(markup).toContain('dsc-cls')
+    expect(markup).toContain('data-mol-id="dz-dsc"')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="dz-act"')
   })
 })

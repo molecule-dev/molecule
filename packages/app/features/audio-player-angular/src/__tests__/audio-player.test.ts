@@ -88,7 +88,14 @@ vi.mock('@molecule/app-ui-angular', async () => {
   }
 })
 
-const { AudioPlayer } = await import('../audio-player.component.js')
+const {
+  AudioPlayer,
+  AudioPlayerControls,
+  AudioPlayerHeader,
+  AudioPlayerSubtitle,
+  AudioPlayerTitle,
+  AudioPlayerVisualizer,
+} = await import('../audio-player.component.js')
 
 /** A mounted spec host: its rendered markup and a teardown. */
 interface Mounted {
@@ -337,5 +344,54 @@ describe('AudioPlayer', () => {
     expect(m.host.textContent).not.toContain('-1:')
     expect(m.host.textContent).not.toContain('NaN')
     expect(m.host.textContent).not.toContain('Infinity')
+  })
+
+  it('renders children without requiring src prop', async () => {
+    const markup = (
+      await mount('<span data-custom="">Show notes</span>', { className: 'ap-custom' })
+    ).markup()
+    expect(markup).toContain('ap-custom')
+    expect(markup).toContain('Show notes')
+    expect(markup).not.toContain('<audio')
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', async () => {
+    const Host = Component({
+      selector: `mol-spec-compound-${specHostCount++}`,
+      standalone: true,
+      imports: [
+        AudioPlayer,
+        AudioPlayerHeader,
+        AudioPlayerTitle,
+        AudioPlayerSubtitle,
+        AudioPlayerVisualizer,
+        AudioPlayerControls,
+      ],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div mol-audio-player><header mol-audio-player-header [className]="'hdr-cls'" [dataMolId]="'ap-hdr'"><span mol-audio-player-title [className]="'title-cls'" [dataMolId]="'ap-title'">Episode 1</span><span mol-audio-player-subtitle [className]="'sub-cls'" [dataMolId]="'ap-sub'">My Podcast</span></header><div mol-audio-player-visualizer [className]="'viz-cls'" [dataMolId]="'ap-viz'"><canvas data-viz=""></canvas></div><div mol-audio-player-controls [className]="'ctrl-cls'" [dataMolId]="'ap-ctrl'">0:00 / 3:15</div></div>`,
+    })(class SpecCompoundHost {})
+    const appRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    apps.push(async () => {
+      appRef.destroy()
+      host.remove()
+    })
+    const markup = host.innerHTML
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="ap-hdr"')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('Episode 1')
+    expect(markup).toContain('sub-cls')
+    expect(markup).toContain('My Podcast')
+    expect(markup).toContain('viz-cls')
+    expect(markup).toContain('data-viz=""')
+    expect(markup).toContain('ctrl-cls')
+    expect(markup).toContain('0:00 / 3:15')
   })
 })

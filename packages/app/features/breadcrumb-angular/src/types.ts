@@ -42,6 +42,8 @@ export interface BreadcrumbProps {
   separator?: unknown
   /** Extra classes on the `<nav>` element. */
   className?: string
+  /** Optional custom children rendered inside the breadcrumb nav after the items. */
+  children?: unknown
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 }

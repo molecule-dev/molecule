@@ -319,4 +319,14 @@ describe('CookieBanner', () => {
     expect(heading().textContent).toBe('Cookie preferences')
     expect(heading().querySelector('span')).toBeNull()
   })
+
+  it('renders children and merges className', async () => {
+    const m = await mount(
+      `<div mol-cookie-banner [className]="p['className']"><p data-extra="">Region notice</p></div>`,
+      { className: 'custom-cookie-banner' },
+    )
+    mounted.push(m)
+    expect(bannerEl(m.host).className.split(' ')).toContain('custom-cookie-banner')
+    expect(m.host.innerHTML).toContain('Region notice')
+  })
 })

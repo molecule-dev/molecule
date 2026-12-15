@@ -74,7 +74,8 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
   }
 })
 
-const { FlashcardCard } = await import('../flashcard-card.component.js')
+const { FlashcardCard, FlashcardCardActions, FlashcardCardBody, FlashcardCardProgress } =
+  await import('../flashcard-card.component.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -97,13 +98,13 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: Array.isArray(component) ? component : [component],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -231,5 +232,46 @@ describe('FlashcardCard', () => {
     expect(progress()?.parentElement?.isConnected).toBe(true)
     await m.setProps({ on: false })
     expect(progress()).toBeNull()
+  })
+
+  it('renders custom children without legacy front/back props', async () => {
+    const m = await render({ className: 'custom-card' }, '<span data-custom="">Custom body</span>')
+    expect(m.host.innerHTML).toContain('custom-card')
+    expect(m.host.innerHTML).toContain('Custom body')
+    expect(m.host.innerHTML).not.toContain('Show answer')
+  })
+
+  it('renders children alongside legacy front/back content', async () => {
+    const m = await render({ front: 'Q', back: 'A' }, '<span data-extra="">Hint text</span>')
+    expect(m.host.innerHTML).toContain('Q')
+    expect(m.host.innerHTML).toContain('Show answer')
+    expect(m.host.innerHTML).toContain('Hint text')
+  })
+
+  it('renders compound sub-components with children and className', async () => {
+    const m = await mount(
+      `<div mol-flashcard-card [className]="'root-cls'">
+        <div mol-flashcard-card-progress [className]="'prog-cls'" [dataMolId]="'fc-prog'">1/10</div>
+        <div mol-flashcard-card-body [className]="'body-cls'" [dataMolId]="'fc-body'">Prompt</div>
+        <div mol-flashcard-card-actions [className]="'act-cls'" [dataMolId]="'fc-act'">Grade</div>
+      </div>`,
+      [
+        FlashcardCard as Type<unknown>,
+        FlashcardCardProgress as Type<unknown>,
+        FlashcardCardBody as Type<unknown>,
+        FlashcardCardActions as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('root-cls')
+    expect(m.host.innerHTML).toContain('prog-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="fc-prog"')
+    expect(m.host.innerHTML).toContain('1/10')
+    expect(m.host.innerHTML).toContain('body-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="fc-body"')
+    expect(m.host.innerHTML).toContain('Prompt')
+    expect(m.host.innerHTML).toContain('act-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="fc-act"')
+    expect(m.host.innerHTML).toContain('Grade')
   })
 })

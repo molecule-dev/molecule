@@ -25,7 +25,16 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { ComparisonRow } = await import('../ComparisonRow.js')
+const {
+  ComparisonRow,
+  ComparisonRowDelta,
+  ComparisonRowHeader,
+  ComparisonRowLabel,
+  ComparisonRowPeriod,
+  ComparisonRowPrevious,
+  ComparisonRowValue,
+  ComparisonRowValues,
+} = await import('../index.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -109,5 +118,70 @@ describe('ComparisonRow', () => {
     )
     expect(infMarkup).not.toContain('Infinity')
     expect(infMarkup).not.toContain('%')
+  })
+
+  it('composes children directly without legacy props', () => {
+    const markup = html(
+      createElement(
+        ComparisonRow,
+        { className: 'custom-row' },
+        createElement('span', { 'data-custom': '' }, 'Custom metric'),
+      ),
+    )
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('Custom metric')
+    expect(markup).not.toContain('cm-stack')
+  })
+
+  it('renders compound sub-components for header, label, period, values, value, previous, and delta', () => {
+    const markup = html(
+      createElement(
+        ComparisonRow,
+        { className: 'root-cls' },
+        createElement(
+          ComparisonRowHeader,
+          { className: 'hdr-cls', dataMolId: 'hdr-id' },
+          createElement(ComparisonRowLabel, { className: 'lbl-cls', dataMolId: 'lbl-id' }, 'MRR'),
+          createElement(
+            ComparisonRowPeriod,
+            { className: 'per-cls', dataMolId: 'per-id' },
+            'vs. last month',
+          ),
+        ),
+        createElement(
+          ComparisonRowValues,
+          { className: 'vals-cls', dataMolId: 'vals-id' },
+          createElement(
+            ComparisonRowValue,
+            { className: 'val-cls', dataMolId: 'val-id' },
+            '$24,800',
+          ),
+          createElement(
+            ComparisonRowPrevious,
+            { className: 'prev-cls', dataMolId: 'prev-id' },
+            '$21,300',
+          ),
+          createElement(
+            ComparisonRowDelta,
+            { tone: 'success', className: 'del-cls', dataMolId: 'del-id' },
+            '+16.4%',
+          ),
+        ),
+      ),
+    )
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="hdr-id"')
+    expect(markup).toContain('lbl-cls')
+    expect(markup).toContain('MRR')
+    expect(markup).toContain('per-cls')
+    expect(markup).toContain('vs. last month')
+    expect(markup).toContain('vals-cls')
+    expect(markup).toContain('val-cls')
+    expect(markup).toContain('$24,800')
+    expect(markup).toContain('prev-cls')
+    expect(markup).toContain('$21,300')
+    expect(markup).toContain('del-cls')
+    expect(markup).toContain('cm-textTone-success')
+    expect(markup).toContain('+16.4%')
   })
 })

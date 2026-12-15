@@ -8,11 +8,21 @@
   and dark — never a light-only literal.
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte'
+
   import { getClassMap } from '@molecule/app-ui'
 
   import type { TimelineKindTone } from './types.js'
 
-  let { tone, className }: { tone: TimelineKindTone; className?: string } = $props()
+  let {
+    tone,
+    children,
+    className,
+  }: {
+    tone?: TimelineKindTone
+    children?: Snippet | string | number
+    className?: string
+  } = $props()
 
   const cm = $derived(getClassMap())
 </script>
@@ -24,11 +34,12 @@
     cm.h(6),
     cm.position('absolute'),
     cm.roundedFull,
-    tone.dotClass ?? cm.bgPrimarySubtle,
-    tone.iconClass ?? cm.textPrimary,
+    tone?.dotClass ?? cm.bgPrimarySubtle,
+    tone?.iconClass ?? cm.textPrimary,
     className,
   )}
   style="left: 0px; top: 0px"
 >
-  <span class={cm.cn(cm.textSize('xs'), cm.iconGlyphFont)}>{tone.icon}</span>
+  {#if tone}<span class={cm.cn(cm.textSize('xs'), cm.iconGlyphFont)}>{tone.icon}</span
+    >{/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

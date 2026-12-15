@@ -46,7 +46,14 @@ vi.mock('@molecule/app-vue', async (importOriginal) => ({
 
 import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
-import { CollapsibleSection, ShowMore } from '../CollapsibleSection.js'
+import {
+  CollapsibleSection,
+  CollapsibleSectionActions,
+  CollapsibleSectionBody,
+  CollapsibleSectionHeader,
+  CollapsibleSectionTitle,
+  ShowMore,
+} from '../index.js'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -174,6 +181,62 @@ describe('CollapsibleSection', () => {
     )
     expect(expanded).toContain('data-body=""')
     expect(expanded).not.toContain('hidden=""')
+  })
+
+  it('composes children directly when legacy header props are omitted', () => {
+    const markup = render(
+      CollapsibleSection,
+      { className: 'custom-sec' },
+      { default: () => [h('p', { 'data-composed': '' }, 'Direct child')] },
+    )
+    expect(markup).toContain('custom-sec')
+    expect(markup).toContain('Direct child')
+    expect(markup).not.toContain('<button')
+  })
+
+  it('renders compound sub-components CollapsibleSectionHeader, CollapsibleSectionTitle, CollapsibleSectionActions, and CollapsibleSectionBody', () => {
+    const markup = render(
+      CollapsibleSection,
+      { className: 'root-cls' },
+      {
+        default: () => [
+          h(
+            CollapsibleSectionHeader,
+            { className: 'hdr-cls', dataMolId: 'hdr-id' },
+            {
+              default: () => [
+                h(
+                  CollapsibleSectionTitle,
+                  { className: 'ttl-cls', dataMolId: 'ttl-id' },
+                  { default: () => ['Title'] },
+                ),
+                h(
+                  CollapsibleSectionActions,
+                  { className: 'act-cls', dataMolId: 'act-id' },
+                  { default: () => ['Act'] },
+                ),
+              ],
+            },
+          ),
+          h(
+            CollapsibleSectionBody,
+            { className: 'body-cls', dataMolId: 'body-id' },
+            { default: () => ['Body'] },
+          ),
+        ],
+      },
+    )
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="hdr-id"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="ttl-id"')
+    expect(markup).toContain('Title')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="act-id"')
+    expect(markup).toContain('Act')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="body-id"')
+    expect(markup).toContain('Body')
   })
 })
 

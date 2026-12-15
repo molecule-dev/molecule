@@ -12,7 +12,7 @@ import type { Component, JSX } from 'solid-js'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { Dynamic } from 'solid-js/web'
 
-import { PresentWhileNode, ResolveNode, useTranslation } from '@molecule/app-solid'
+import { ResolveNode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { CollapsibleSectionProps, ShowMoreProps } from './types.js'
@@ -58,49 +58,84 @@ export const CollapsibleSection: Component<CollapsibleSectionProps> = (props) =>
 
   return (
     <section class={cm.cn(cm.stack(2), props.className)}>
-      <Dynamic component={heading()}>
-        {/* The header row is a container, not a button: a button may not
-            contain other controls, and `actions` typically holds them. The
-            toggle wraps the label; `actions` sits beside it, so a click there
-            never reaches the toggle (no stopPropagation needed). */}
-        <span
-          class={cm.cn(
-            cm.flex({ align: 'center', justify: 'between', gap: 'sm' }),
-            cm.w('full'),
-            cm.textSize('sm'),
-            cm.fontWeight('semibold'),
-          )}
-        >
-          <button
-            type="button"
-            onClick={toggle}
-            aria-expanded={isOpen() ? 'true' : 'false'}
-            class={cm.cn(
-              cm.flex({ align: 'center', gap: 'sm' }),
-              cm.flex1,
-              cm.sp('py', 2),
-              cm.cursorPointer,
+      <ResolveNode node={props.title}>
+        {(title, hasTitle) => (
+          <ResolveNode node={props.badge}>
+            {(badge, hasBadge) => (
+              <ResolveNode node={props.actions}>
+                {(actions, hasActions) => (
+                  <ResolveNode node={props.indicator}>
+                    {(indicator) => {
+                      const hasLegacyHeader = (): boolean =>
+                        typeof title() === 'string' ||
+                        hasTitle() ||
+                        hasBadge() ||
+                        hasActions() ||
+                        indicator() !== undefined ||
+                        props.renderIndicator !== undefined ||
+                        props.expanded !== undefined ||
+                        props.defaultExpanded !== undefined ||
+                        props.onExpandedChange !== undefined ||
+                        props.level !== undefined ||
+                        props.keepMounted !== undefined
+
+                      return (
+                        <Show when={hasLegacyHeader()} fallback={props.children}>
+                          <Dynamic component={heading()}>
+                            {/* The header row is a container, not a button: a button may not
+                                contain other controls, and `actions` typically holds them. The
+                                toggle wraps the label; `actions` sits beside it, so a click there
+                                never reaches the toggle (no stopPropagation needed). */}
+                            <span
+                              class={cm.cn(
+                                cm.flex({ align: 'center', justify: 'between', gap: 'sm' }),
+                                cm.w('full'),
+                                cm.textSize('sm'),
+                                cm.fontWeight('semibold'),
+                              )}
+                            >
+                              <button
+                                type="button"
+                                onClick={toggle}
+                                aria-expanded={isOpen() ? 'true' : 'false'}
+                                class={cm.cn(
+                                  cm.flex({ align: 'center', gap: 'sm' }),
+                                  cm.flex1,
+                                  cm.sp('py', 2),
+                                  cm.cursorPointer,
+                                )}
+                                style={toggleButtonStyle}
+                              >
+                                {props.renderIndicator ? (
+                                  props.renderIndicator(isOpen())
+                                ) : indicator() !== undefined ? (
+                                  indicator()
+                                ) : (
+                                  <span aria-hidden="true">{isOpen() ? '▾' : '▸'}</span>
+                                )}
+                                <span>{title()}</span>
+                                {badge()}
+                              </button>
+                              <Show when={hasActions()}>
+                                <span class={cm.shrink0}>{actions()}</span>
+                              </Show>
+                            </span>
+                          </Dynamic>
+                          <Show when={isOpen() || props.keepMounted}>
+                            <div hidden={props.keepMounted && !isOpen() ? true : undefined}>
+                              {props.children}
+                            </div>
+                          </Show>
+                        </Show>
+                      )
+                    }}
+                  </ResolveNode>
+                )}
+              </ResolveNode>
             )}
-            style={toggleButtonStyle}
-          >
-            {props.renderIndicator ? (
-              props.renderIndicator(isOpen())
-            ) : props.indicator !== undefined ? (
-              props.indicator
-            ) : (
-              <span aria-hidden="true">{isOpen() ? '▾' : '▸'}</span>
-            )}
-            <span>{props.title}</span>
-            {props.badge}
-          </button>
-          <PresentWhileNode node={props.actions}>
-            {(actions) => <span class={cm.shrink0}>{actions()}</span>}
-          </PresentWhileNode>
-        </span>
-      </Dynamic>
-      <Show when={isOpen() || props.keepMounted}>
-        <div hidden={props.keepMounted && !isOpen() ? true : undefined}>{props.children}</div>
-      </Show>
+          </ResolveNode>
+        )}
+      </ResolveNode>
     </section>
   )
 }

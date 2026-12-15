@@ -116,14 +116,14 @@ let hostCount = 0
  * @param props - The props object the template reads as `p['name']`.
  * @returns The mounted host.
  */
-async function render(props: Record<string, unknown>): Promise<Mounted> {
+async function render(props: Record<string, unknown>, projected = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [Checklist],
     changeDetection: ChangeDetectionStrategy.Eager,
     host: { 'data-spec-host': String(++hostCount) },
-    template: `<div mol-checklist [items]="p['items']" [onToggle]="p['onToggle']" [showProgress]="p['showProgress']" [title]="p['title']" [className]="p['className']"></div>`,
+    template: `<div mol-checklist [items]="p['items']" [onToggle]="p['onToggle']" [showProgress]="p['showProgress']" [title]="p['title']" [className]="p['className']">${projected}</div>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -203,5 +203,15 @@ describe('Checklist', () => {
   it('forwards className', async () => {
     const m = await render({ items, onToggle: () => {}, className: 'cl-cls' })
     expect(m.host.innerHTML).toContain('cl-cls')
+  })
+
+  it('renders custom children and merges className', async () => {
+    const m = await render(
+      { items, onToggle: () => {}, className: 'custom-cl' },
+      '<div data-child="footer">Footer note</div>',
+    )
+    expect(m.host.innerHTML).toContain('data-child="footer"')
+    expect(m.host.innerHTML).toContain('Footer note')
+    expect(m.host.innerHTML).toContain('custom-cl')
   })
 })

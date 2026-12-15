@@ -9,30 +9,44 @@
 
   import type { AuthShellHeadingProps } from './types.js'
 
-  let { heading, subheading, eyebrow, headingClassName, headingStyle }: AuthShellHeadingProps =
-    $props()
+  let {
+    heading,
+    subheading,
+    eyebrow,
+    headingClassName,
+    headingStyle,
+    className,
+    children,
+  }: AuthShellHeadingProps = $props()
 
   const cm = $derived(getClassMap())
 </script>
 
-<header class={cm.flex({ direction: 'col', align: 'center', gap: 'xs' })}>
+<header class={cm.cn(cm.flex({ direction: 'col', align: 'center', gap: 'xs' }), className)}>
   {#if eyebrow}
     <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('bold'), cm.authShellHeadingEyebrow)}>
       {eyebrow}
     </span>
   {/if}
-  <h1
-    class={cm.cn(
-      cm.textSize('2xl'),
-      cm.fontWeight('bold'),
-      cm.authShellHeadingTitle,
-      headingClassName,
-    )}
-    style={reactStyleText(headingStyle)}
-  >
-    {heading}
-  </h1>
+  {#if heading !== undefined}
+    <h1
+      class={cm.cn(
+        cm.textSize('2xl'),
+        cm.fontWeight('bold'),
+        cm.authShellHeadingTitle,
+        headingClassName,
+      )}
+      style={reactStyleText(headingStyle)}
+    >
+      {heading}
+    </h1>
+  {/if}
   {#if subheading}
     <p class={cm.cn(cm.textSize('sm'), cm.authShellHeadingSub)}>{subheading}</p>
+  {/if}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
   {/if}
 </header>

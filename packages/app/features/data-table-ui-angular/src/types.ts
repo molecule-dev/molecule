@@ -33,24 +33,56 @@ export interface DataTableColumn<Row> {
 }
 
 /** Props for {@link DataTableCard} — the same props the React package accepts. */
-export interface DataTableCardProps<Row> {
+export interface DataTableCardProps<Row = unknown> {
   /** Optional title above the table chrome (text, a `TemplateRef`, or `[slot=title]` content). */
   title?: unknown
   /** Right-aligned action in the title row (a `TemplateRef` or `[slot=titleAction]` content). */
   titleAction?: unknown
-  /** Column definitions. */
-  columns: ReadonlyArray<DataTableColumn<Row>>
+  /** Column definitions. Optional when composing custom `children`. */
+  columns?: ReadonlyArray<DataTableColumn<Row>>
   /** Rows to render. Falls back to `emptyMessage` if empty and not loading. */
-  rows: ReadonlyArray<Row>
+  rows?: ReadonlyArray<Row>
   /** Pull a stable key from a row. */
-  rowKey: (row: Row) => string
+  rowKey?: (row: Row) => string
   /** When true, renders 5 skeleton rows instead of `rows`. */
   loading?: boolean
   /** Optional click handler per row. */
   onRowClick?: (row: Row) => void
   /** Empty-state content (text, a `TemplateRef`, or `[slot=emptyMessage]` content). */
   emptyMessage?: unknown
+  /** Composed card content, projected as default content. */
+  children?: unknown
   /** Extra classes on the outer card. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link DataTableCardHeader}. */
+export interface DataTableCardHeaderProps {
+  /** Header row content (projected as default content). */
+  children?: unknown
+  /** Extra classes on the header row. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link DataTableCardTitle}. */
+export interface DataTableCardTitleProps {
+  /** Title text or nodes (projected as default content). */
+  children?: unknown
+  /** Extra classes on the `<h3>` element. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link DataTableCardBody}. */
+export interface DataTableCardBodyProps {
+  /** Scrollable table or custom body content (projected as default content). */
+  children?: unknown
+  /** Extra classes on the scrollable body container. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
@@ -86,6 +118,8 @@ export interface TableFooterProps {
   left?: unknown
   /** Right slot — typically a pagination bar (a `TemplateRef` or `[slot=right]` content). */
   right?: unknown
+  /** Custom footer content, projected as default content. */
+  children?: unknown
   /** Extra classes. */
   className?: string
 }
@@ -98,6 +132,28 @@ export interface TableToolbarProps {
   right?: unknown
   /** Optional filter sub-row (a `TemplateRef` or `[slot=below]` content). */
   below?: unknown
+  /** Composed toolbar content, projected as default content. */
+  children?: unknown
   /** Extra classes. */
   className?: string
+}
+
+/** Props for {@link TableToolbarRow}. */
+export interface TableToolbarRowProps {
+  /** Toolbar row content (projected as default content). */
+  children?: unknown
+  /** Extra classes on the row container. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link TableToolbarGroup}. */
+export interface TableToolbarGroupProps {
+  /** Grouped controls (projected as default content). */
+  children?: unknown
+  /** Extra classes on the group container. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
 }

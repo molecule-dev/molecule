@@ -11,12 +11,13 @@
 
   import type { ChatbotTesterMessagesProps } from './types.js'
 
-  let { messages, loading, emptyState }: ChatbotTesterMessagesProps = $props()
+  let { messages, loading, emptyState, children, className }: ChatbotTesterMessagesProps = $props()
 
   const cm = $derived(getClassMap())
+  const shownMessages = $derived(messages ?? [])
 
   /** React's branch: no messages, not loading, and an empty state was given. */
-  const showsEmptyState = $derived(!loading && messages.length === 0 && Boolean(emptyState))
+  const showsEmptyState = $derived(!loading && shownMessages.length === 0 && Boolean(emptyState))
 
   /**
    * React's `slot(emptyState)`: `undefined` until the empty state has rendered once, then whether
@@ -27,18 +28,21 @@
 
 {#if showsEmptyState}
   <PresentWhileContent
-    class={cm.cn(cm.flex1, cm.flex({ align: 'center', justify: 'center' }))}
+    class={cm.cn(cm.flex1, cm.flex({ align: 'center', justify: 'center' }), className)}
     present={hasEmpty}
   >
     <ContentOrElse bind:present={hasEmpty}>
       {#if typeof emptyState === 'function'}{@render emptyState?.()}{:else}{emptyState}{/if}
     </ContentOrElse>
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </PresentWhileContent>
 {/if}
 {#if !showsEmptyState || hasEmpty === false}
-  <div class={cm.cn(cm.flex1, cm.sp('px', 6), cm.sp('py', 4), cm.chatbotTesterMessageList)}>
+  <div
+    class={cm.cn(cm.flex1, cm.sp('px', 6), cm.sp('py', 4), cm.chatbotTesterMessageList, className)}
+  >
     <div class={cm.stack(3)}>
-      {#each messages as msg (msg.id)}
+      {#each shownMessages as msg (msg.id)}
         {@const isUser = msg.role === 'user'}
         <div class={cm.cn(cm.flex({ justify: isUser ? 'end' : 'start' }))}>
           <!-- prettier-ignore -->
@@ -60,6 +64,7 @@
       {#if loading}
         <div class={cm.cn(cm.textSize('xs'), cm.chatbotTesterTypingIndicator)}>...</div>
       {/if}
+      {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
       <div></div>
     </div>
   </div>

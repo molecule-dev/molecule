@@ -51,6 +51,58 @@ export const detailPageLayoutFeature: FeatureCases = {
           slots: { main, sidebar },
           interactions: [{ type: 'props', props: { sidebarWidth: 'lg' } }],
         },
+        {
+          name: 'composed with children and compound sub-components',
+          props: { className: 'parity-token', dataMolId: 'detail-composed' },
+          children: [
+            {
+              component: 'DetailPageLayoutBody',
+              children: [
+                { component: 'DetailPageLayoutMain', children: main },
+                { component: 'DetailPageLayoutSidebar', props: { width: 'sm' }, children: sidebar },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'DetailPageLayoutBody',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'dpl-body' },
+          children: main,
+        },
+      ],
+    },
+    {
+      component: 'DetailPageLayoutMain',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'dpl-main' },
+          children: main,
+        },
+      ],
+    },
+    {
+      component: 'DetailPageLayoutSidebar',
+      cases: [
+        {
+          name: 'defaults to md width',
+          children: sidebar,
+        },
+        {
+          name: 'narrow width with className and dataMolId',
+          props: { width: 'sm', className: 'parity-token', dataMolId: 'dpl-sidebar' },
+          children: sidebar,
+        },
+        {
+          name: 'wide width',
+          props: { width: 'lg' },
+          children: sidebar,
+        },
       ],
     },
   ],

@@ -7,7 +7,7 @@
  * @module
  */
 
-import { type Component, flushSync, mount, unmount } from 'svelte'
+import { type Component, createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // The same ClassMap mock the React tests use: enough of the map for the
@@ -194,5 +194,21 @@ describe('<ColorPicker>', () => {
       onChange: () => {},
     })
     expect(container.querySelector('[data-mol-id="stroke-color"]')).not.toBeNull()
+  })
+
+  it('renders children and merges className', () => {
+    const extraSnippet = createRawSnippet(() => ({
+      render: () => '<span data-testid="picker-extra">Presets</span>',
+    }))
+    const container = render(ColorPicker, {
+      value: '#3366ff',
+      onChange: () => {},
+      className: 'custom-picker',
+      children: extraSnippet,
+    })
+    const root = container.querySelector('[data-mol-id="color-picker"]')
+    expect(root?.getAttribute('class')).toContain('custom-picker')
+    const extra = container.querySelector('[data-testid="picker-extra"]')
+    expect(extra?.textContent).toBe('Presets')
   })
 })

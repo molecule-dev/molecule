@@ -37,27 +37,36 @@ export const BentoGrid = defineComponent({
       default: 'md',
     },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
     return (): VNode => {
       const gridStyle = props.areas
         ? { display: 'grid', gridTemplateAreas: props.areas }
         : { display: 'grid', gridTemplateColumns: `repeat(${props.columns}, minmax(0, 1fr))` }
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       return h(
         'div',
         { class: cm.cn(cm.grid({ gap: props.gap }), props.className), style: gridStyle },
-        props.items.map((it) => {
-          // React writes `{ gridArea: it.area }`; an absent area renders no
-          // style declaration at all, so an empty style object is equivalent.
-          const itemStyle = props.areas
-            ? it.area !== undefined
-              ? { gridArea: it.area }
-              : {}
-            : { gridColumn: `span ${it.colSpan ?? 4}`, gridRow: `span ${it.rowSpan ?? 1}` }
-          return h('div', { key: it.id, style: itemStyle }, [it.content])
-        }),
+        [
+          ...props.items.map((it) => {
+            // React writes `{ gridArea: it.area }`; an absent area renders no
+            // style declaration at all, so an empty style object is equivalent.
+            const itemStyle = props.areas
+              ? it.area !== undefined
+                ? { gridArea: it.area }
+                : {}
+              : { gridColumn: `span ${it.colSpan ?? 4}`, gridRow: `span ${it.rowSpan ?? 1}` }
+            return h('div', { key: it.id, style: itemStyle }, [it.content])
+          }),
+          ...defaultChildren,
+        ],
       )
     }
   },

@@ -32,6 +32,8 @@ export interface BentoGridProps {
   gap?: 'xs' | 'sm' | 'md' | 'lg'
   /** Extra classes. */
   className?: string
+  /** Optional custom children rendered inside the bento grid after the items. */
+  children?: ReactNode
 }
 
 /**
@@ -46,6 +48,7 @@ export function BentoGrid({
   columns = 12,
   gap = 'md',
   className,
+  children,
 }: BentoGridProps): ReactElement {
   const cm = getClassMap()
   const gridStyle: WebStyle = areas
@@ -66,6 +69,7 @@ export function BentoGrid({
           {it.content}
         </Box>
       ))}
+      {children}
     </Box>
   )
 }

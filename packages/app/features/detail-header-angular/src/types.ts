@@ -30,7 +30,59 @@ export interface DetailHeaderProps {
   search?: unknown
   /** Whether to render with a sticky-top style (position: sticky). */
   sticky?: boolean
+  /** Composed header content, projected as default content. */
+  children?: unknown
   /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DetailHeaderMain}. */
+export interface DetailHeaderMainProps {
+  /** Main row content (projected as default content). */
+  children?: unknown
+  /** Extra classes on the main row. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DetailHeaderTitle}. */
+export interface DetailHeaderTitleProps {
+  /** Heading content (projected as default content). */
+  children?: unknown
+  /** Extra classes on the `<h1>` element. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DetailHeaderSubtitle}. */
+export interface DetailHeaderSubtitleProps {
+  /** Subtitle content (projected as default content). */
+  children?: unknown
+  /** Extra classes on the `<p>` element. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DetailHeaderActions}. */
+export interface DetailHeaderActionsProps {
+  /** Action controls (projected as default content). */
+  children?: unknown
+  /** Extra classes on the actions group. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DetailHeaderMeta}. */
+export interface DetailHeaderMetaProps {
+  /** Metadata chips or secondary fields (projected as default content). */
+  children?: unknown
+  /** Extra classes on the meta row. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string

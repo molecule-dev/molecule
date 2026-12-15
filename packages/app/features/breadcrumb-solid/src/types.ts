@@ -34,6 +34,8 @@ export interface BreadcrumbProps {
   separator?: JSX.Element
   /** Extra classes on the `<nav>` element. */
   className?: string
+  /** Optional custom children rendered inside the breadcrumb nav after the items. */
+  children?: JSX.Element
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 }

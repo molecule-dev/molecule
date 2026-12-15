@@ -47,4 +47,6 @@ export interface CookieBannerProps {
   onDismiss?: () => void
   /** Extra classes. */
   className?: string
+  /** Optional composable child content rendered inside the banner body. */
+  children?: VNodeChild
 }

@@ -72,69 +72,72 @@ import type { DataTableColumn } from './types.js'
       }
       {{ titleActionText() }}
     </div>
-    <div [class]="scrollerClasses()">
-      <table [class]="tableClasses()">
-        <thead>
-          <tr [class]="headClasses()">
-            @for (column of columns; track column.key; let index = $index) {
-              <th [class]="headerCellClasses(column, index)">
-                @if (headerTemplate(column); as tpl) {
-                  <ng-container [ngTemplateOutlet]="tpl" />
-                } @else {
-                  {{ headerText(column) }}
-                }
-              </th>
-            }
-          </tr>
-        </thead>
-        <tbody [class]="bodyClasses()">
-          @if (loading) {
-            @for (index of skeletonIndexes; track index) {
-              <tr aria-hidden="true">
-                <td [attr.colspan]="columns.length" [class]="skeletonCellClasses()">
-                  <div [class]="skeletonBarClasses()"></div>
+    @if (columns !== undefined) {
+      <div [class]="scrollerClasses()">
+        <table [class]="tableClasses()">
+          <thead>
+            <tr [class]="headClasses()">
+              @for (column of columns; track column.key; let index = $index) {
+                <th [class]="headerCellClasses(column, index)">
+                  @if (headerTemplate(column); as tpl) {
+                    <ng-container [ngTemplateOutlet]="tpl" />
+                  } @else {
+                    {{ headerText(column) }}
+                  }
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody [class]="bodyClasses()">
+            @if (loading) {
+              @for (index of skeletonIndexes; track index) {
+                <tr aria-hidden="true">
+                  <td [attr.colspan]="columns.length" [class]="skeletonCellClasses()">
+                    <div [class]="skeletonBarClasses()"></div>
+                  </td>
+                </tr>
+              }
+            } @else if (rowList().length === 0) {
+              <tr>
+                <td [attr.colspan]="columns.length" [class]="emptyCellClasses()">
+                  <ng-content select="[slot=emptyMessage]"></ng-content>
+                  @if (emptyTemplate(); as tpl) {
+                    <ng-container [ngTemplateOutlet]="tpl" />
+                  }
+                  {{ emptyText() }}
                 </td>
               </tr>
+            } @else {
+              @for (row of rowList(); track trackKey(row, $index)) {
+                <tr (click)="clickRow(row)" [class]="rowClasses()">
+                  @for (column of columns; track column.key; let index = $index) {
+                    <td [class]="cellClasses(column, index)">
+                      @if (cellTemplate(column); as tpl) {
+                        <ng-container
+                          [ngTemplateOutlet]="tpl"
+                          [ngTemplateOutletContext]="rowContext(row)"
+                        />
+                      }
+                    </td>
+                  }
+                </tr>
+              }
             }
-          } @else if (rows.length === 0) {
-            <tr>
-              <td [attr.colspan]="columns.length" [class]="emptyCellClasses()">
-                <ng-content select="[slot=emptyMessage]"></ng-content>
-                @if (emptyTemplate(); as tpl) {
-                  <ng-container [ngTemplateOutlet]="tpl" />
-                }
-                {{ emptyText() }}
-              </td>
-            </tr>
-          } @else {
-            @for (row of rows; track trackKey(row)) {
-              <tr (click)="clickRow(row)" [class]="rowClasses()">
-                @for (column of columns; track column.key; let index = $index) {
-                  <td [class]="cellClasses(column, index)">
-                    @if (cellTemplate(column); as tpl) {
-                      <ng-container
-                        [ngTemplateOutlet]="tpl"
-                        [ngTemplateOutletContext]="rowContext(row)"
-                      />
-                    }
-                  </td>
-                }
-              </tr>
-            }
-          }
-        </tbody>
-      </table>
-    </div>`,
+          </tbody>
+        </table>
+      </div>
+    }
+    <ng-content></ng-content>`,
 })
 export class DataTableCard<T = unknown> {
   /** Optional title above the table chrome (text, a `TemplateRef`, or `[slot=title]` content). */
   title?: unknown
   /** Right-aligned action in the title row (a `TemplateRef` or `[slot=titleAction]` content). */
   titleAction?: unknown
-  /** Column definitions. */
-  columns: ReadonlyArray<DataTableColumn<T>> = []
+  /** Column definitions. Optional when composing custom `children`. */
+  columns?: ReadonlyArray<DataTableColumn<T>>
   /** Rows to render. */
-  rows: ReadonlyArray<T> = []
+  rows?: ReadonlyArray<T>
   /** Pull a stable key from a row (React's `key={rowKey(row)}`). */
   rowKey?: (row: T) => string
   /** When true, renders 5 skeleton rows instead of `rows`. */
@@ -398,12 +401,21 @@ export class DataTableCard<T = unknown> {
   }
 
   /**
+   * Normalized row array (empty when `rows` is omitted).
+   * @returns The row array.
+   */
+  rowList(): ReadonlyArray<T> {
+    return this.rows ?? []
+  }
+
+  /**
    * The key a row is tracked by (React's `key={rowKey(row)}`).
    * @param row - The row.
+   * @param index - The row's fallback index when `rowKey` is omitted.
    * @returns The row's key.
    */
-  trackKey(row: T): string {
-    return this.rowKey ? this.rowKey(row) : ''
+  trackKey(row: T, index: number): string {
+    return this.rowKey ? this.rowKey(row) : String(index)
   }
 
   /**
@@ -442,5 +454,97 @@ export class DataTableCard<T = unknown> {
     const row = this.headerRow?.nativeElement
     if (!row) return false
     return hasContent(row, 1)
+  }
+}
+
+/**
+ * Header row for a composed {@link DataTableCard}.
+ */
+@Component({
+  selector: 'div[mol-data-table-card-header]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class DataTableCardHeader {
+  /** Extra classes on the header row. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the header row class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      cm.flex({ justify: 'between', align: 'center' }),
+      cm.sp('px', 8),
+      cm.sp('pt', 8),
+      this.className,
+    )
+  }
+}
+
+/**
+ * Heading for a composed {@link DataTableCard}.
+ */
+@Component({
+  selector: 'h3[mol-data-table-card-title]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class DataTableCardTitle {
+  /** Extra classes on the `<h3>` element. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the heading class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xl'), cm.fontWeight('bold'), cm.dataTableCardTitle, this.className)
+  }
+}
+
+/**
+ * Scrollable body wrapper for a composed {@link DataTableCard}.
+ */
+@Component({
+  selector: 'div[mol-data-table-card-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class DataTableCardBody {
+  /** Extra classes on the scrollable body container. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the scrollable body class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.dataTableCardScroller, this.className)
   }
 }

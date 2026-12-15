@@ -9,6 +9,7 @@ import { Component, type ElementRef, signal, ViewChild } from '@angular/core'
 import {
   MolPlacement,
   placeContent,
+  placeContentBefore,
   rendersNode,
   setElementPresent,
   type SlotReader,
@@ -45,6 +46,180 @@ const ACCENT_COLOR_VARIANT: Record<HeroMetricSemanticAccent, ColorVariant> = {
  */
 const hasText = (value: unknown): boolean =>
   typeof value === 'number' || (typeof value === 'string' && value !== '')
+
+/** Primary metric column stack for composing a {@link HeroMetricCard}. */
+@Component({
+  selector: 'div[mol-hero-metric-card-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class HeroMetricCardBody {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the body stack class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.stack(2), this.className)
+  }
+}
+
+/** Uppercase muted title label for composing a {@link HeroMetricCard}. */
+@Component({
+  selector: 'span[mol-hero-metric-card-title]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class HeroMetricCardTitle {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the title class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      cm.textSize('xs'),
+      cm.fontWeight('bold'),
+      cm.uppercase,
+      cm.trackingWide,
+      cm.textMuted,
+      this.className,
+    )
+  }
+}
+
+/** Large display metric value for composing a {@link HeroMetricCard}. */
+@Component({
+  selector: 'span[mol-hero-metric-card-value]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class HeroMetricCardValue {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the display value class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      cm.textSize('5xl'),
+      cm.fontWeight('extrabold'),
+      cm.heroMetricCardValue,
+      this.className,
+    )
+  }
+}
+
+/** Muted unit suffix for composing a {@link HeroMetricCard}. */
+@Component({
+  selector: 'span[mol-hero-metric-card-unit]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class HeroMetricCardUnit {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the unit suffix class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('lg'), cm.fontWeight('medium'), cm.textMuted, this.className)
+  }
+}
+
+/** Supporting muted subtitle for composing a {@link HeroMetricCard}. */
+@Component({
+  selector: 'span[mol-hero-metric-card-subtitle]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class HeroMetricCardSubtitle {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the subtitle class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), cm.textMuted, this.className)
+  }
+}
+
+/** Right-side visual region (ring, sparkline, or icon) for composing a {@link HeroMetricCard}. */
+@Component({
+  selector: 'div[mol-hero-metric-card-aside]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class HeroMetricCardAside {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the aside region class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', justify: 'center' }), this.className)
+  }
+}
 
 /**
  * HeroMetricCard component.
@@ -91,7 +266,7 @@ const hasText = (value: unknown): boolean =>
     '(keydown)': 'handleKeyDown($event)',
   },
   // prettier-ignore
-  template: `@if (accent) {<span #accentEl aria-hidden="true" [class]="accentClasses()" [style]="accentStyle()"></span>}<div [class]="paddingClasses()"><div [class]="rowClasses()" [attr.aria-busy]="loading ? 'true' : null"><div [class]="stackClasses()"><span [class]="titleClasses()">@if (hasTitle) {{{ title }}}<ng-content select="[slot=title]"></ng-content></span>@if (loading) {<span [class]="loadingClasses()" role="status" aria-live="polite">{{ loadingLabel() }}</span>} @else {<div [class]="valueRowClasses()"><span [class]="valueClasses()">@if (hasValue) {{{ value }}}<ng-content select="[slot=value]"></ng-content></span><span #unitWrap [class]="unitClasses()">@if (hasUnitInput) {{{ unit }}}<ng-content select="[slot=unit]"></ng-content></span></div>}@if (!loading && trend) {<span mol-hero-metric-trend-chip [trend]="trend"></span>}<span #subtitleWrap [class]="subtitleClasses()">@if (hasSubtitleInput) {{{ subtitle }}}<ng-content select="[slot=subtitle]"></ng-content></span></div><div #rightWrap [class]="rightClasses()">@if (hasRightText) {{{ rightValue }}}<span #ringSlot><ng-content select="[slot=progressRing]"></ng-content></span><span #iconSlot><ng-content select="[slot=icon]"></ng-content></span></div></div></div>`,
+  template: `@if (accent) {<span #accentEl aria-hidden="true" [class]="accentClasses()" [style]="accentStyle()"></span>}<div [class]="paddingClasses()"><div [class]="rowClasses()" [attr.aria-busy]="loading ? 'true' : null"><div #leftWrap [class]="stackClasses()"><span #titleWrap [class]="titleClasses()">@if (hasTitle) {{{ title }}}<ng-content select="[slot=title]"></ng-content></span>@if (loading) {<span [class]="loadingClasses()" role="status" aria-live="polite">{{ loadingLabel() }}</span>} @else {<div [class]="valueRowClasses()"><span #valueWrap [class]="valueClasses()">@if (hasValue) {{{ value }}}<ng-content select="[slot=value]"></ng-content></span><span #unitWrap [class]="unitClasses()">@if (hasUnitInput) {{{ unit }}}<ng-content select="[slot=unit]"></ng-content></span></div>}@if (!loading && trend) {<span mol-hero-metric-trend-chip [trend]="trend"></span>}<span #subtitleWrap [class]="subtitleClasses()">@if (hasSubtitleInput) {{{ subtitle }}}<ng-content select="[slot=subtitle]"></ng-content></span></div><div #rightWrap [class]="rightClasses()">@if (hasRightText) {{{ rightValue }}}<span #ringSlot><ng-content select="[slot=progressRing]"></ng-content></span><span #iconSlot><ng-content select="[slot=icon]"></ng-content></span></div><span #childrenSlot><ng-content></ng-content></span></div></div>`,
 })
 export class HeroMetricCard {
   /** Title / label for the metric — a string input, or `[slot=title]` content. */
@@ -119,6 +294,12 @@ export class HeroMetricCard {
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 
+  /** The legacy left stack wrapper (detached when only composable children are projected). */
+  @ViewChild('leftWrap') private leftWrap?: ElementRef<HTMLElement>
+  /** The title wrapper (used to detect `[slot=title]` projection). */
+  @ViewChild('titleWrap') private titleWrap?: ElementRef<HTMLElement>
+  /** The value wrapper (used to detect `[slot=value]` projection). */
+  @ViewChild('valueWrap') private valueWrap?: ElementRef<HTMLElement>
   /** The optional unit wrapper (its projected content is read each placement). */
   @ViewChild('unitWrap') private unitWrap?: ElementRef<HTMLElement>
   /** The optional subtitle wrapper (its projected content is read each placement). */
@@ -129,6 +310,8 @@ export class HeroMetricCard {
   @ViewChild('ringSlot') private ringSlot?: ElementRef<HTMLElement>
   /** The icon capture point (removed once its nodes are placed). */
   @ViewChild('iconSlot') private iconSlot?: ElementRef<HTMLElement>
+  /** The default children capture span (its projected nodes move directly into the flex row). */
+  @ViewChild('childrenSlot') private childrenSlot?: ElementRef<HTMLSpanElement>
 
   /** The i18n handle (locale-reactive), read in an injection context. */
   private readonly i18n = useTranslation()
@@ -156,6 +339,16 @@ export class HeroMetricCard {
    * @param hasContent - Reads whether a slot has content.
    */
   private reconcile(hasContent: SlotReader): void {
+    const childrenEl = this.childrenSlot?.nativeElement
+    const hasChildren = childrenEl ? hasContent(childrenEl) : false
+    if (childrenEl) {
+      placeContentBefore(childrenEl, childrenEl)
+      setElementPresent(childrenEl, false)
+    }
+
+    const titleProjected = hasContent(this.titleWrap?.nativeElement)
+    const valueProjected = hasContent(this.valueWrap?.nativeElement)
+
     const unit = this.unitWrap?.nativeElement
     this.unitProjected.set(this.hasUnitInput || hasContent(unit))
     setElementPresent(unit, this.showUnit())
@@ -165,7 +358,21 @@ export class HeroMetricCard {
     setElementPresent(subtitle, this.showSubtitle())
 
     this.settleRight(hasContent)
-    setElementPresent(this.rightWrap?.nativeElement, this.showRight())
+
+    const hasLegacy =
+      this.title !== undefined ||
+      titleProjected ||
+      this.value !== undefined ||
+      valueProjected ||
+      this.showUnit() ||
+      this.trend !== undefined ||
+      this.showSubtitle() ||
+      this.showRight() ||
+      Boolean(this.loading)
+    const showLegacy = hasLegacy || !hasChildren
+
+    setElementPresent(this.leftWrap?.nativeElement, showLegacy)
+    setElementPresent(this.rightWrap?.nativeElement, showLegacy && this.showRight())
   }
 
   /**

@@ -189,4 +189,14 @@ describe('BentoGrid', () => {
     )
     expect(m.host.innerHTML).toContain('bento-cls')
   })
+
+  it('renders custom children and merges className', async () => {
+    const m = await render(
+      `<div mol-bento-grid [className]="'custom-bento'" [items]="[{ id: 'a', content: 'x' }]"><div data-child="extra">Extra cell</div></div>`,
+      BentoGrid as Type<unknown>,
+    )
+    expect(m.host.innerHTML).toContain('data-child="extra"')
+    expect(m.host.innerHTML).toContain('Extra cell')
+    expect(m.host.innerHTML).toContain('custom-bento')
+  })
 })

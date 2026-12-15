@@ -15,7 +15,95 @@ import { ResolveNode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Button } from '@molecule/app-ui-solid'
 
-import type { AudioPlayerProps } from './types.js'
+import type {
+  AudioPlayerControlsProps,
+  AudioPlayerHeaderProps,
+  AudioPlayerProps,
+  AudioPlayerSubtitleProps,
+  AudioPlayerTitleProps,
+  AudioPlayerVisualizerProps,
+} from './types.js'
+
+/**
+ * Header stack holding title and subtitle for a composed {@link AudioPlayer}.
+ *
+ * @param props - Component props (see {@link AudioPlayerHeaderProps}).
+ * @returns The rendered header.
+ */
+export const AudioPlayerHeader: Component<AudioPlayerHeaderProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <header class={cm.cn(cm.stack(0), props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </header>
+  )
+}
+
+/**
+ * Title text for a composed {@link AudioPlayer}.
+ *
+ * @param props - Component props (see {@link AudioPlayerTitleProps}).
+ * @returns The rendered title.
+ */
+export const AudioPlayerTitle: Component<AudioPlayerTitleProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span
+      class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </span>
+  )
+}
+
+/**
+ * Subtitle / artist text for a composed {@link AudioPlayer}.
+ *
+ * @param props - Component props (see {@link AudioPlayerSubtitleProps}).
+ * @returns The rendered subtitle.
+ */
+export const AudioPlayerSubtitle: Component<AudioPlayerSubtitleProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span class={cm.cn(cm.textSize('xs'), props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </span>
+  )
+}
+
+/**
+ * Visualizer / waveform container for a composed {@link AudioPlayer}.
+ *
+ * @param props - Component props (see {@link AudioPlayerVisualizerProps}).
+ * @returns The rendered visualizer container.
+ */
+export const AudioPlayerVisualizer: Component<AudioPlayerVisualizerProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div class={cm.cn(cm.w('full'), props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </div>
+  )
+}
+
+/**
+ * Playback controls row for a composed {@link AudioPlayer}.
+ *
+ * @param props - Component props (see {@link AudioPlayerControlsProps}).
+ * @returns The rendered controls row.
+ */
+export const AudioPlayerControls: Component<AudioPlayerControlsProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div
+      class={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </div>
+  )
+}
 
 /**
  * Formats a duration in seconds as M:SS (90 → `1:30`), React's `fmt`.
@@ -146,22 +234,24 @@ export const AudioPlayer: Component<AudioPlayerProps> = (props) => {
 
   return (
     <div class={cm.cn(cm.stack(2), cm.sp('p', 3), props.className)}>
-      <audio
-        ref={(el) => (audio = el)}
-        src={props.src}
-        autoplay={props.autoPlay}
-        muted={muted()}
-        preload="metadata"
-        style={{ display: 'none' }}
-      >
-        <track
-          ref={(el) => (trackElement = el)}
-          kind="captions"
-          src={props.captions}
-          srclang={props.captionsLang}
-          label={props.captionsLabel ?? t('audio.captions', {}, { defaultValue: 'Captions' })}
-        />
-      </audio>
+      <Show when={props.src !== undefined}>
+        <audio
+          ref={(el) => (audio = el)}
+          src={props.src}
+          autoplay={props.autoPlay}
+          muted={muted()}
+          preload="metadata"
+          style={{ display: 'none' }}
+        >
+          <track
+            ref={(el) => (trackElement = el)}
+            kind="captions"
+            src={props.captions}
+            srclang={props.captionsLang}
+            label={props.captionsLabel ?? t('audio.captions', {}, { defaultValue: 'Captions' })}
+          />
+        </audio>
+      </Show>
       <ResolveNode node={props.title}>
         {(title, hasTitle) => (
           <ResolveNode node={props.subtitle}>
@@ -183,48 +273,50 @@ export const AudioPlayer: Component<AudioPlayerProps> = (props) => {
         )}
       </ResolveNode>
       {props.visualizer}
-      <div class={cm.flex({ align: 'center', gap: 'sm' })}>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={toggle}
-          data-mol-id="audio-player-toggle"
-          aria-label={
-            playing()
-              ? t('audio.pause', {}, { defaultValue: 'Pause' })
-              : t('audio.play', {}, { defaultValue: 'Play' })
-          }
-        >
-          <span aria-hidden="true">{playing() ? '⏸' : '▶'}</span>
-        </Button>
-        <span class={cm.textSize('xs')} style={{ 'min-width': '64px' }}>
-          {`${fmt(current())} / ${fmt(duration())}`}
-        </span>
-        <input
-          type="range"
-          min={0}
-          max={duration() || 0}
-          step={0.1}
-          attr:value={current()}
-          onInput={onSeek}
-          aria-label={t('audio.seek', {}, { defaultValue: 'Seek' })}
-          data-mol-id="audio-player-seek"
-          class={cm.flex1}
-        />
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={toggleMute}
-          data-mol-id="audio-player-mute"
-          aria-label={
-            muted()
-              ? t('audio.unmute', {}, { defaultValue: 'Unmute' })
-              : t('audio.mute', {}, { defaultValue: 'Mute' })
-          }
-        >
-          <span aria-hidden="true">{muted() ? '🔇' : '🔊'}</span>
-        </Button>
-      </div>
+      <Show when={props.src !== undefined}>
+        <div class={cm.flex({ align: 'center', gap: 'sm' })}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={toggle}
+            data-mol-id="audio-player-toggle"
+            aria-label={
+              playing()
+                ? t('audio.pause', {}, { defaultValue: 'Pause' })
+                : t('audio.play', {}, { defaultValue: 'Play' })
+            }
+          >
+            <span aria-hidden="true">{playing() ? '⏸' : '▶'}</span>
+          </Button>
+          <span class={cm.textSize('xs')} style={{ 'min-width': '64px' }}>
+            {`${fmt(current())} / ${fmt(duration())}`}
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={duration() || 0}
+            step={0.1}
+            attr:value={current()}
+            onInput={onSeek}
+            aria-label={t('audio.seek', {}, { defaultValue: 'Seek' })}
+            data-mol-id="audio-player-seek"
+            class={cm.flex1}
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={toggleMute}
+            data-mol-id="audio-player-mute"
+            aria-label={
+              muted()
+                ? t('audio.unmute', {}, { defaultValue: 'Unmute' })
+                : t('audio.mute', {}, { defaultValue: 'Mute' })
+            }
+          >
+            <span aria-hidden="true">{muted() ? '🔇' : '🔊'}</span>
+          </Button>
+        </div>
+      </Show>
       {props.captions && (
         <p
           aria-live="polite"
@@ -236,6 +328,7 @@ export const AudioPlayer: Component<AudioPlayerProps> = (props) => {
           {caption()}
         </p>
       )}
+      {props.children}
     </div>
   )
 }

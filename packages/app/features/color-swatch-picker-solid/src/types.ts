@@ -33,6 +33,8 @@ export interface ColorSwatchPickerProps {
   gap?: 'xs' | 'sm' | 'md'
   /** Optional child rendered below (e.g. a live preview). */
   preview?: JSX.Element
+  /** Optional composable child content rendered below the swatches. */
+  children?: JSX.Element
   /** Extra classes. */
   className?: string
   /** `aria-label` for the group. */

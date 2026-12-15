@@ -194,6 +194,16 @@ describe('AuthShellDecoration', () => {
     expect(m.host.innerHTML).toContain('data-orb')
     expect(m.host.innerHTML).toContain('authShellDecoration')
   })
+
+  it('forwards className on AuthShellDecoration', async () => {
+    const m = await render(
+      `<div mol-auth-shell-decoration [className]="p['className']"><div data-orb></div></div>`,
+      AuthShellDecoration,
+      { className: 'dec-cls' },
+    )
+    expect(m.host.innerHTML).toContain('dec-cls')
+    expect(m.host.innerHTML).toContain('authShellDecoration')
+  })
 })
 
 describe('AuthShellCard', () => {
@@ -250,6 +260,26 @@ describe('AuthShellHeading', () => {
     expect(bare.host.innerHTML).not.toContain('welcome back')
     expect(bare.host.innerHTML).not.toContain('ACCOUNT')
   })
+
+  it('renders children and forwards className on AuthShellHeading', async () => {
+    const m = await render(
+      `<header mol-auth-shell-heading [heading]="p['heading']" [className]="p['className']"><span data-extra>extra</span></header>`,
+      AuthShellHeading,
+      { heading: 'Sign in', className: 'head-cls' },
+    )
+    expect(m.host.innerHTML).toContain('head-cls')
+    expect(m.host.innerHTML).toContain('data-extra')
+    expect(m.host.innerHTML).toContain('extra')
+  })
+
+  it('renders children without requiring heading on AuthShellHeading', async () => {
+    const m = await render(
+      `<header mol-auth-shell-heading><h2 data-custom>Custom Title</h2></header>`,
+      AuthShellHeading,
+    )
+    expect(m.host.innerHTML).toContain('Custom Title')
+    expect(m.host.innerHTML).not.toContain('<h1')
+  })
 })
 
 describe('AuthShellFooter', () => {
@@ -260,6 +290,16 @@ describe('AuthShellFooter', () => {
     )
     expect(m.host.innerHTML).toContain('<footer')
     expect(m.host.innerHTML).toContain('data-f')
+  })
+
+  it('forwards className on AuthShellFooter', async () => {
+    const m = await render(
+      `<footer mol-auth-shell-footer [className]="p['className']"><span data-f></span></footer>`,
+      AuthShellFooter,
+      { className: 'foot-cls' },
+    )
+    expect(m.host.innerHTML).toContain('foot-cls')
+    expect(m.host.innerHTML).toContain('authShellFooter')
   })
 })
 
@@ -320,6 +360,19 @@ describe('AuthShellBackLink', () => {
     expect(m.host.innerHTML).toContain('Go back')
     // An explicit label bypasses t(), so no marker wraps it.
     expect(m.host.innerHTML).not.toContain('«')
+  })
+
+  it('renders children and forwards className on AuthShellBackLink', async () => {
+    const m = await render(
+      `<p mol-auth-shell-back-link [to]="p['to']" [className]="p['className']"><span data-custom-link>Return</span></p>`,
+      AuthShellBackLink,
+      { to: '/dashboard', className: 'back-cls' },
+    )
+    expect(m.host.innerHTML).toContain('back-cls')
+    expect(m.host.innerHTML).toContain('href="/dashboard"')
+    expect(m.host.innerHTML).toContain('data-custom-link')
+    expect(m.host.innerHTML).toContain('Return')
+    expect(m.host.innerHTML).not.toContain('«auth.backHome»')
   })
 })
 
@@ -536,5 +589,28 @@ describe('AuthShell (preset)', () => {
     expect(decoration()?.parentElement?.isConnected).toBe(true)
     await m.setProps({ on: false })
     expect(decoration()).toBeNull()
+  })
+
+  it('forwards className and allows composing children without heading on AuthShell', async () => {
+    const m = await render(
+      `<div mol-auth-shell [className]="p['className']" [showBackLink]="p['showBackLink']"><div data-composed>Composed</div></div>`,
+      AuthShell,
+      { className: 'shell-cls', showBackLink: false },
+    )
+    expect(m.host.innerHTML).toContain('shell-cls')
+    expect(m.host.innerHTML).toContain('data-composed')
+    expect(m.host.innerHTML).not.toContain('<h1')
+  })
+})
+
+describe('AuthFormStateProvider', () => {
+  it('forwards className when provided on AuthFormStateProvider', async () => {
+    const m = await render(
+      `<div mol-auth-form-state-provider [className]="p['className']"><span data-p>inner</span></div>`,
+      AuthFormStateProvider,
+      { className: 'provider-cls' },
+    )
+    expect(m.host.innerHTML).toContain('provider-cls')
+    expect(m.host.innerHTML).toContain('data-p')
   })
 })

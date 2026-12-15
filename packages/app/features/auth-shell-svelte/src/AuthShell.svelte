@@ -27,6 +27,7 @@
     decoration,
     backTo = '/',
     showBackLink = true,
+    className,
     formStateStorage,
     formStateKey,
   }: AuthShellProps = $props()
@@ -39,7 +40,7 @@
   const cm = $derived(getClassMap())
 </script>
 
-<AuthShellContainer>
+<AuthShellContainer {className}>
   <!-- React gates the decoration and footer wrappers on `slot(...)`: each wrapper is in the page
        only while its snippet renders something. -->
   {#if decoration}
@@ -50,7 +51,9 @@
   <div>
     <AuthShellCard>
       {#if brand}{@render brand?.()}{/if}
-      <AuthShellHeading {heading} {subheading} />
+      {#if heading !== undefined || subheading !== undefined}
+        <AuthShellHeading {heading} {subheading} />
+      {/if}
       {@render children?.()}
       {#if footer}
         <PresentWhileContent

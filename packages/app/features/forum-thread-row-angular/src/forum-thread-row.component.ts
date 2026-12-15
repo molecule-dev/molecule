@@ -4,10 +4,11 @@
  * @module
  */
 
-import { Component, type ElementRef, ViewChild } from '@angular/core'
+import { Component, type ElementRef, signal, ViewChild } from '@angular/core'
 
 import {
   MolPlacement,
+  placeContentBefore,
   setElementPresent,
   type SlotReader,
   usePlacement,
@@ -18,6 +19,196 @@ import { getClassMap } from '@molecule/app-ui'
 
 /** Next value of the module-wide instance counter (React `useId()`'s counterpart). */
 let nextNameId = 0
+
+/** Leading vote score / vote controls column for composing a {@link ForumThreadRow}. */
+@Component({
+  selector: 'div[mol-forum-thread-row-votes]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class ForumThreadRowVotes {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the votes column class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.shrink0, cm.textCenter, cm.stack(0), this.className)
+  }
+}
+
+/** Main flex-1 content column for composing a {@link ForumThreadRow}. */
+@Component({
+  selector: 'div[mol-forum-thread-row-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class ForumThreadRowBody {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the body column class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex1, cm.stack(1), this.className)
+  }
+}
+
+/** Header row region for composing badges and title inside a {@link ForumThreadRow}. */
+@Component({
+  selector: 'header[mol-forum-thread-row-header]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class ForumThreadRowHeader {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the header row class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm', wrap: 'wrap' }), this.className)
+  }
+}
+
+/** Thread heading (`<h3>`) for composing a {@link ForumThreadRow}. */
+@Component({
+  selector: 'h3[mol-forum-thread-row-title]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class ForumThreadRowTitle {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the title heading class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('base'), cm.fontWeight('semibold'), this.className)
+  }
+}
+
+/** Body snippet paragraph (`<p>`) for composing a {@link ForumThreadRow}. */
+@Component({
+  selector: 'p[mol-forum-thread-row-excerpt]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class ForumThreadRowExcerpt {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the excerpt paragraph class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), this.className)
+  }
+}
+
+/** Metadata row region (author, timestamp, counts) for composing a {@link ForumThreadRow}. */
+@Component({
+  selector: 'div[mol-forum-thread-row-meta]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class ForumThreadRowMeta {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the metadata row class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm', wrap: 'wrap' }), this.className)
+  }
+}
+
+/** Tag chips row region for composing a {@link ForumThreadRow}. */
+@Component({
+  selector: 'div[mol-forum-thread-row-tags]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[style.align-self]': '"flex-start"',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class ForumThreadRowTags {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the tags row class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }), this.className)
+  }
+}
 
 /**
  * ForumThreadRow component.
@@ -67,7 +258,7 @@ let nextNameId = 0
   template: `@if (onClick) {
       <button
         type="button"
-        [attr.aria-labelledby]="nameId"
+        [attr.aria-labelledby]="showLegacy() ? nameId : null"
         data-mol-id="forum-thread-row-open"
         (click)="handleClick()"
         [class]="openButtonClasses()"
@@ -82,7 +273,7 @@ let nextNameId = 0
       <span [class]="scoreValueClasses()">{{ voteScore }}</span>
       <span [class]="scoreLabelClasses()">{{ votesText() }}</span>
     </div>
-    <div [class]="stackClasses()">
+    <div #bodyWrap [class]="stackClasses()">
       <header [class]="headerClasses()">
         @if (pinned) {
           <span role="img" [attr.aria-label]="pinnedText()" [title]="pinnedText()">📌</span>
@@ -90,7 +281,7 @@ let nextNameId = 0
         @if (locked) {
           <span role="img" [attr.aria-label]="lockedText()" [title]="lockedText()">🔒</span>
         }
-        <h3 [attr.id]="onClick ? nameId : null" [class]="titleClasses()">
+        <h3 #titleWrap [attr.id]="onClick ? nameId : null" [class]="titleClasses()">
           {{ titleText() }}
           <ng-content select="[slot=title]"></ng-content>
         </h3>
@@ -119,7 +310,8 @@ let nextNameId = 0
         {{ tagsText() }}
         <ng-content select="[slot=tags]"></ng-content>
       </div>
-    </div>`,
+    </div>
+    <span #childrenSlot><ng-content></ng-content></span>`,
 })
 export class ForumThreadRow {
   /** Thread title (string/number renders as text; nodes are `[slot=title]` content). */
@@ -166,6 +358,10 @@ export class ForumThreadRow {
   @ViewChild('voteControlsWrap') voteControlsWrap?: ElementRef<HTMLElement>
   /** The score `<div>` (detached when React would not render it). */
   @ViewChild('scoreWrap') scoreWrap?: ElementRef<HTMLElement>
+  /** The legacy body stack `<div>` (detached when only composable children are projected). */
+  @ViewChild('bodyWrap') bodyWrap?: ElementRef<HTMLElement>
+  /** The title `<h3>` (used to detect `[slot=title]` projection). */
+  @ViewChild('titleWrap') titleWrap?: ElementRef<HTMLElement>
   /** The excerpt `<p>` (detached when no excerpt input and the slot is empty). */
   @ViewChild('excerptWrap') excerptWrap?: ElementRef<HTMLElement>
   /** The author `<span>` (detached when no author input and the slot is empty). */
@@ -174,12 +370,25 @@ export class ForumThreadRow {
   @ViewChild('createdAtWrap') createdAtWrap?: ElementRef<HTMLElement>
   /** The tags wrapper `<div>` (detached when no tags input and the slot is empty). */
   @ViewChild('tagsWrap') tagsWrap?: ElementRef<HTMLElement>
+  /** The default children capture span (its projected nodes move directly into the row). */
+  @ViewChild('childrenSlot') childrenSlot?: ElementRef<HTMLSpanElement>
 
   /** The i18n bond (React's `useTranslation`): the row's own text reads through it. */
   private readonly i18n = useTranslation()
 
+  /** Whether legacy thread regions render. */
+  private readonly showLegacyState = signal(true)
+
   constructor() {
     usePlacement((hasContent) => this.reconcile(hasContent))
+  }
+
+  /**
+   * Whether the legacy row regions render.
+   * @returns True when legacy content should render.
+   */
+  showLegacy(): boolean {
+    return this.showLegacyState()
   }
 
   /**
@@ -477,19 +686,48 @@ export class ForumThreadRow {
    * @param hasContent - Reads whether a slot has content.
    */
   private reconcile(hasContent: SlotReader): void {
+    const childrenEl = this.childrenSlot?.nativeElement
+    const hasChildren = childrenEl ? hasContent(childrenEl) : false
+    if (childrenEl) {
+      placeContentBefore(childrenEl, childrenEl)
+      setElementPresent(childrenEl, false)
+    }
     const hasVoteControls = this.hasVoteControls(hasContent)
-    setElementPresent(this.voteControlsWrap?.nativeElement, hasVoteControls)
+    const titleEl = this.titleWrap?.nativeElement
+    const hasTitle = this.title !== undefined || hasContent(titleEl, 1)
+    const excerpt = this.excerptWrap?.nativeElement
+    const hasExcerpt = this.excerptText() !== '' || hasContent(excerpt, 1)
+    const author = this.authorWrap?.nativeElement
+    const hasAuthor = this.authorText() !== '' || hasContent(author, 1)
+    const createdAt = this.createdAtWrap?.nativeElement
+    const hasCreatedAt = this.createdAtText() !== '' || hasContent(createdAt, 1)
+    const tags = this.tagsWrap?.nativeElement
+    const hasTags = this.tagsText() !== '' || hasContent(tags, 1)
+    const hasLegacy =
+      hasTitle ||
+      hasExcerpt ||
+      this.voteScore !== undefined ||
+      this.replyCount !== undefined ||
+      this.viewCount !== undefined ||
+      Boolean(this.pinned) ||
+      Boolean(this.locked) ||
+      hasAuthor ||
+      hasCreatedAt ||
+      hasTags ||
+      hasVoteControls
+    const showLegacy = hasLegacy || !hasChildren
+    if (this.showLegacyState() !== showLegacy) {
+      this.showLegacyState.set(showLegacy)
+    }
+    setElementPresent(this.voteControlsWrap?.nativeElement, showLegacy && hasVoteControls)
     setElementPresent(
       this.scoreWrap?.nativeElement,
-      this.voteScore !== undefined && !hasVoteControls,
+      showLegacy && this.voteScore !== undefined && !hasVoteControls,
     )
-    const excerpt = this.excerptWrap?.nativeElement
-    const author = this.authorWrap?.nativeElement
-    const createdAt = this.createdAtWrap?.nativeElement
-    const tags = this.tagsWrap?.nativeElement
-    setElementPresent(excerpt, this.excerptText() !== '' || hasContent(excerpt, 1))
-    setElementPresent(author, this.authorText() !== '' || hasContent(author, 1))
-    setElementPresent(createdAt, this.createdAtText() !== '' || hasContent(createdAt, 1))
-    setElementPresent(tags, this.tagsText() !== '' || hasContent(tags, 1))
+    setElementPresent(this.bodyWrap?.nativeElement, showLegacy)
+    setElementPresent(excerpt, hasExcerpt)
+    setElementPresent(author, hasAuthor)
+    setElementPresent(createdAt, hasCreatedAt)
+    setElementPresent(tags, hasTags)
   }
 }

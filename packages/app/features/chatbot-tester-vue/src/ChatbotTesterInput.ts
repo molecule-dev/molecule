@@ -10,7 +10,15 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, ref, type VNode, watchEffect } from 'vue'
+import {
+  defineComponent,
+  h,
+  type PropType,
+  ref,
+  type VNode,
+  type VNodeChild,
+  watchEffect,
+} from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
@@ -20,6 +28,8 @@ export const ChatbotTesterInput = defineComponent({
   name: 'ChatbotTesterInput',
   inheritAttrs: false,
   props: {
+    children: null,
+    className: String,
     value: {
       type: String,
       required: true,
@@ -36,7 +46,7 @@ export const ChatbotTesterInput = defineComponent({
     placeholder: String,
     sendLabel: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const field = ref<HTMLTextAreaElement | null>(null)
@@ -76,8 +86,13 @@ export const ChatbotTesterInput = defineComponent({
       }
     }
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
         'div',
         {
           class: cm.cn(
@@ -85,6 +100,7 @@ export const ChatbotTesterInput = defineComponent({
             cm.sp('px', 6),
             cm.sp('py', 4),
             cm.chatbotTesterInputRow,
+            props.className,
           ),
         },
         [
@@ -130,7 +146,9 @@ export const ChatbotTesterInput = defineComponent({
               ? t('chatbotTester.label.send', undefined, { defaultValue: 'Send' })
               : props.sendLabel,
           ),
+          ...defaultChildren,
         ],
       )
+    }
   },
 })

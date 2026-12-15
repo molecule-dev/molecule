@@ -9,9 +9,9 @@ import { Box, Pressable, Text } from '@molecule/app-ui-react/elements'
 /** Props for {@link CollapsibleSection}. */
 export interface CollapsibleSectionProps {
   /** Section heading — rendered as an expand-toggle button. */
-  title: ReactNode
-  /** Body to show when expanded. */
-  children: ReactNode
+  title?: ReactNode
+  /** Body to show when expanded, or composed children when legacy header props are omitted. */
+  children?: ReactNode
   /** Controlled expansion — if omitted, the component owns state. */
   expanded?: boolean
   /** Initial expanded state when uncontrolled. Defaults to false. */
@@ -50,22 +50,24 @@ export interface CollapsibleSectionProps {
  * @param props - Component props (see {@link CollapsibleSectionProps}).
  */
 export function CollapsibleSection({
-  title,
+  title: titleProp,
   children,
   expanded,
-  defaultExpanded = false,
+  defaultExpanded,
   onExpandedChange,
-  badge,
+  badge: badgeProp,
   actions: actionsProp,
-  level = 3,
+  level,
   indicator,
   renderIndicator,
-  keepMounted = false,
+  keepMounted,
   className,
 }: CollapsibleSectionProps): JSX.Element {
+  const title = slot(titleProp)
+  const badge = slot(badgeProp)
   const actions = slot(actionsProp)
   const cm = getClassMap()
-  const [internal, setInternal] = useState(defaultExpanded)
+  const [internal, setInternal] = useState(defaultExpanded ?? false)
   const isOpen = expanded ?? internal
   /** Toggles expansion state, updating internal state when uncontrolled. */
   function toggle(): void {
@@ -73,7 +75,29 @@ export function CollapsibleSection({
     if (expanded === undefined) setInternal(next)
     onExpandedChange?.(next)
   }
-  const Heading = `h${level}` as 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
+  const Heading = `h${level ?? 3}` as 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
+  const isKeepMounted = keepMounted ?? false
+  const hasLegacyHeader =
+    typeof titleProp === 'string' ||
+    title !== undefined ||
+    badge !== undefined ||
+    actions !== undefined ||
+    indicator !== undefined ||
+    renderIndicator !== undefined ||
+    expanded !== undefined ||
+    defaultExpanded !== undefined ||
+    onExpandedChange !== undefined ||
+    level !== undefined ||
+    keepMounted !== undefined
+
+  if (!hasLegacyHeader) {
+    return (
+      <Box as="section" className={cm.cn(cm.stack(2), className)}>
+        {children}
+      </Box>
+    )
+  }
+
   return (
     <Box as="section" className={cm.cn(cm.stack(2), className)}>
       <Text as={Heading}>
@@ -124,8 +148,8 @@ export function CollapsibleSection({
           )}
         </Box>
       </Text>
-      {(isOpen || keepMounted) && (
-        <Box as="div" hidden={keepMounted && !isOpen ? true : undefined}>
+      {(isOpen || isKeepMounted) && (
+        <Box as="div" hidden={isKeepMounted && !isOpen ? true : undefined}>
           {children}
         </Box>
       )}

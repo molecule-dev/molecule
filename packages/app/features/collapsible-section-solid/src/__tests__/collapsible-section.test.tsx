@@ -46,7 +46,14 @@ vi.mock('@molecule/app-solid', async (importOriginal) => ({
   }),
 }))
 
-const { CollapsibleSection, ShowMore } = await import('../CollapsibleSection.jsx')
+const {
+  CollapsibleSection,
+  CollapsibleSectionActions,
+  CollapsibleSectionBody,
+  CollapsibleSectionHeader,
+  CollapsibleSectionTitle,
+  ShowMore,
+} = await import('../index.js')
 
 const disposers: Array<() => void> = []
 
@@ -169,6 +176,46 @@ describe('CollapsibleSection', () => {
     ))
     expect(expanded).toContain('data-body=""')
     expect(expanded).not.toContain('hidden=""')
+  })
+
+  it('composes children directly when legacy header props are omitted', () => {
+    const markup = mount(() => (
+      <CollapsibleSection className="custom-sec">
+        <p data-composed="">Direct child</p>
+      </CollapsibleSection>
+    ))
+    expect(markup).toContain('custom-sec')
+    expect(markup).toContain('Direct child')
+    expect(markup).not.toContain('<button')
+  })
+
+  it('renders compound sub-components CollapsibleSectionHeader, CollapsibleSectionTitle, CollapsibleSectionActions, and CollapsibleSectionBody', () => {
+    const markup = mount(() => (
+      <CollapsibleSection className="root-cls">
+        <CollapsibleSectionHeader className="hdr-cls" dataMolId="hdr-id">
+          <CollapsibleSectionTitle className="ttl-cls" dataMolId="ttl-id">
+            Title
+          </CollapsibleSectionTitle>
+          <CollapsibleSectionActions className="act-cls" dataMolId="act-id">
+            Act
+          </CollapsibleSectionActions>
+        </CollapsibleSectionHeader>
+        <CollapsibleSectionBody className="body-cls" dataMolId="body-id">
+          Body
+        </CollapsibleSectionBody>
+      </CollapsibleSection>
+    ))
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="hdr-id"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="ttl-id"')
+    expect(markup).toContain('Title')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="act-id"')
+    expect(markup).toContain('Act')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="body-id"')
+    expect(markup).toContain('Body')
   })
 })
 

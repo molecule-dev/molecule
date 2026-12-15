@@ -8,7 +8,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ChecklistItem } from '../types.js'
@@ -71,6 +71,7 @@ interface RenderProps {
   showProgress?: boolean
   title?: string
   className?: string
+  children?: Snippet | string
 }
 
 /** Mounts {@link Checklist} into jsdom and returns its markup and teardown. */
@@ -148,6 +149,17 @@ describe('Checklist', () => {
   it('forwards className', async () => {
     const view = render({ items, className: 'cl-cls' })
     expect(view.markup).toContain('cl-cls')
+    await view.done()
+  })
+
+  it('renders custom children and merges className', async () => {
+    const footer: Snippet = createRawSnippet(() => ({
+      render: () => '<div data-child="footer">Footer note</div>',
+    }))
+    const view = render({ items, className: 'custom-cl', children: footer })
+    expect(view.markup).toContain('data-child="footer"')
+    expect(view.markup).toContain('Footer note')
+    expect(view.markup).toContain('custom-cl')
     await view.done()
   })
 })

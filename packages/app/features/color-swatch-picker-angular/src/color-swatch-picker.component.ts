@@ -46,7 +46,8 @@ import type { ColorSwatch } from './types.js'
         ></button>
       }
     </div>
-    <ng-content select="[slot=preview]"></ng-content>`,
+    <ng-content select="[slot=preview]"></ng-content>
+    <ng-content></ng-content>`,
 })
 export class ColorSwatchPicker {
   /** Swatch definitions. */

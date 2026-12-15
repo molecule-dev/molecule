@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Text } from '@molecule/app-ui-react/elements'
@@ -25,6 +25,8 @@ export interface CurrencyDisplayProps {
   savingsLabel?: (saved: number, pct: number) => string
   /** Extra classes. */
   className?: string
+  /** Content rendered after the price inside the same line (e.g. a tax or shipping note). */
+  children?: ReactNode
 }
 
 const SIZE_CLASS = {
@@ -52,6 +54,7 @@ export function CurrencyDisplay({
   showSavings = true,
   savingsLabel,
   className,
+  children,
 }: CurrencyDisplayProps): JSX.Element {
   const cm = getClassMap()
   const fmt = compact ? formatCurrencyCompact : formatCurrency
@@ -83,6 +86,7 @@ export function CurrencyDisplay({
           )}
         </>
       )}
+      {children}
     </Box>
   )
 }

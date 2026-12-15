@@ -38,7 +38,7 @@ import type { EmbeddableChatWidgetConfig, EmbeddableChatWidgetPosition } from '.
   standalone: true,
   hostDirectives: [MolPlacement],
   imports: [EmbeddableChatLauncher, EmbeddableChatPanel],
-  inputs: ['config', 'defaultOpen'],
+  inputs: ['config', 'defaultOpen', 'className'],
   // prettier-ignore
   template: `@if (!open()) {
     <mol-embeddable-chat-launcher
@@ -46,6 +46,7 @@ import type { EmbeddableChatWidgetConfig, EmbeddableChatWidgetPosition } from '.
       (open)="openWidget()"
       [position]="position()"
       [theme]="config?.theme"
+      [className]="className"
     />
   }
   @if (open()) {
@@ -54,7 +55,8 @@ import type { EmbeddableChatWidgetConfig, EmbeddableChatWidgetPosition } from '.
       (close)="closeWidget()"
       [position]="position()"
       [config]="config"
-    />
+      [className]="className"
+    ><ng-content></ng-content></mol-embeddable-chat-panel>
   }`,
 })
 export class EmbeddableChatWidget implements OnInit {
@@ -62,6 +64,8 @@ export class EmbeddableChatWidget implements OnInit {
   config?: EmbeddableChatWidgetConfig
   /** Optional initial expanded state (default: collapsed). */
   defaultOpen?: boolean
+  /** Extra classes forwarded to the active widget root (launcher or panel). */
+  className?: string
 
   private readonly expanded = signal(false)
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef)

@@ -30,7 +30,11 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 
 import ChatbotTester from '../ChatbotTester.svelte'
+import ChatbotTesterBotBar from '../ChatbotTesterBotBar.svelte'
+import ChatbotTesterEmptyState from '../ChatbotTesterEmptyState.svelte'
+import ChatbotTesterError from '../ChatbotTesterError.svelte'
 import ChatbotTesterInput from '../ChatbotTesterInput.svelte'
+import ChatbotTesterMessages from '../ChatbotTesterMessages.svelte'
 
 /** The marker translations the bonded provider carries for the three keys. */
 const MARKERS = {
@@ -137,5 +141,67 @@ describe('ChatbotTester text', () => {
     })
     expect(target.querySelector('label')?.textContent).toBe('Pick a bot')
     expect(target.innerHTML).not.toContain('Bot auswählen')
+  })
+})
+
+describe('chatbot-tester composability', () => {
+  it('renders children directly in ChatbotTester without legacy props', () => {
+    const target = render(ChatbotTester, {
+      className: 'custom-shell',
+      children: 'Composed body',
+    })
+    expect(target.innerHTML).toContain('custom-shell')
+    expect(target.innerHTML).toContain('Composed body')
+    expect(target.innerHTML).not.toContain('<textarea')
+  })
+
+  it('renders children and merges className in ChatbotTesterInput and ChatbotTesterMessages', () => {
+    const inputTarget = render(ChatbotTesterInput, {
+      value: '',
+      onChange: () => {},
+      onSend: () => {},
+      className: 'custom-input',
+      children: 'Attach',
+    })
+    expect(inputTarget.innerHTML).toContain('custom-input')
+    expect(inputTarget.innerHTML).toContain('Attach')
+
+    const msgTarget = render(ChatbotTesterMessages, {
+      messages: [],
+      className: 'custom-messages',
+      children: 'Custom row',
+    })
+    expect(msgTarget.innerHTML).toContain('custom-messages')
+    expect(msgTarget.innerHTML).toContain('Custom row')
+  })
+
+  it('renders compound sub-components ChatbotTesterBotBar, ChatbotTesterEmptyState, and ChatbotTesterError', () => {
+    const barTarget = render(ChatbotTesterBotBar, {
+      className: 'bar-cls',
+      dataMolId: 'bar-id',
+      children: 'Pick a bot',
+    })
+    expect(barTarget.innerHTML).toContain('bar-cls')
+    expect(barTarget.innerHTML).toContain('data-mol-id="bar-id"')
+    expect(barTarget.innerHTML).toContain('Pick a bot')
+
+    const emptyTarget = render(ChatbotTesterEmptyState, {
+      className: 'empty-cls',
+      dataMolId: 'empty-id',
+      children: 'Nothing yet',
+    })
+    expect(emptyTarget.innerHTML).toContain('empty-cls')
+    expect(emptyTarget.innerHTML).toContain('data-mol-id="empty-id"')
+    expect(emptyTarget.innerHTML).toContain('Nothing yet')
+
+    const errorTarget = render(ChatbotTesterError, {
+      className: 'err-cls',
+      dataMolId: 'err-id',
+      children: 'Failed to connect',
+    })
+    expect(errorTarget.innerHTML).toContain('role="alert"')
+    expect(errorTarget.innerHTML).toContain('err-cls')
+    expect(errorTarget.innerHTML).toContain('data-mol-id="err-id"')
+    expect(errorTarget.innerHTML).toContain('Failed to connect')
   })
 })

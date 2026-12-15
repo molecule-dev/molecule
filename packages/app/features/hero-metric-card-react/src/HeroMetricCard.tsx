@@ -6,7 +6,145 @@ import { Card } from '@molecule/app-ui-react'
 import { Box, Text } from '@molecule/app-ui-react/elements'
 
 import { HeroMetricTrendChip } from './HeroMetricTrendChip.js'
-import type { HeroMetricAccent, HeroMetricCardProps, HeroMetricSemanticAccent } from './types.js'
+import type {
+  HeroMetricAccent,
+  HeroMetricCardAsideProps,
+  HeroMetricCardBodyProps,
+  HeroMetricCardProps,
+  HeroMetricCardSubtitleProps,
+  HeroMetricCardTitleProps,
+  HeroMetricCardUnitProps,
+  HeroMetricCardValueProps,
+  HeroMetricSemanticAccent,
+} from './types.js'
+
+/**
+ * Primary metric column stack for composing a {@link HeroMetricCard}.
+ */
+export function HeroMetricCardBody({
+  children,
+  className,
+  dataMolId,
+}: HeroMetricCardBodyProps): React.ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box as="div" className={cm.cn(cm.stack(2), className)} data-mol-id={dataMolId}>
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Uppercase muted title label for composing a {@link HeroMetricCard}.
+ */
+export function HeroMetricCardTitle({
+  children,
+  className,
+  dataMolId,
+}: HeroMetricCardTitleProps): React.ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="span"
+      className={cm.cn(
+        cm.textSize('xs'),
+        cm.fontWeight('bold'),
+        cm.uppercase,
+        cm.trackingWide,
+        cm.textMuted,
+        className,
+      )}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Large display metric value for composing a {@link HeroMetricCard}.
+ */
+export function HeroMetricCardValue({
+  children,
+  className,
+  dataMolId,
+}: HeroMetricCardValueProps): React.ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="span"
+      className={cm.cn(
+        cm.textSize('5xl'),
+        cm.fontWeight('extrabold'),
+        cm.heroMetricCardValue,
+        className,
+      )}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Muted unit suffix for composing a {@link HeroMetricCard}.
+ */
+export function HeroMetricCardUnit({
+  children,
+  className,
+  dataMolId,
+}: HeroMetricCardUnitProps): React.ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="span"
+      className={cm.cn(cm.textSize('lg'), cm.fontWeight('medium'), cm.textMuted, className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Supporting muted subtitle for composing a {@link HeroMetricCard}.
+ */
+export function HeroMetricCardSubtitle({
+  children,
+  className,
+  dataMolId,
+}: HeroMetricCardSubtitleProps): React.ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="span"
+      className={cm.cn(cm.textSize('sm'), cm.textMuted, className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Right-side visual region (ring, sparkline, or icon) for composing a {@link HeroMetricCard}.
+ */
+export function HeroMetricCardAside({
+  children,
+  className,
+  dataMolId,
+}: HeroMetricCardAsideProps): React.ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      className={cm.cn(cm.flex({ align: 'center', justify: 'center' }), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
 
 /**
  * Maps a semantic hero accent to a real ClassMap {@link ColorVariant}.
@@ -81,17 +219,28 @@ export function HeroMetricCard({
   accent,
   onClick,
   loading = false,
+  children,
   className,
   dataMolId,
 }: HeroMetricCardProps): React.ReactElement {
   const unit = slot(unitProp)
   const subtitle = slot(subtitleProp)
   const progressRing = slot(progressRingProp)
+  const hasChildren = slot(children) !== undefined
+  const rightSlot = progressRing ?? icon
+  const hasLegacy =
+    title !== undefined ||
+    value !== undefined ||
+    unit !== undefined ||
+    trend !== undefined ||
+    Boolean(subtitle) ||
+    Boolean(rightSlot) ||
+    Boolean(loading)
+  const showLegacy = hasLegacy || !hasChildren
   const { t } = useTranslation()
   const cm = getClassMap()
   const interactive = Boolean(onClick)
   const accentBar = accent ? resolveAccentBar(cm, accent) : undefined
-  const rightSlot = progressRing ?? icon
 
   const loadingLabel = t('hero-metric-card.loading', {}, { defaultValue: 'Loading metric…' })
 
@@ -122,62 +271,67 @@ export function HeroMetricCard({
           className={cm.flex({ justify: 'between', align: 'center', gap: 'md' })}
           aria-busy={loading || undefined}
         >
-          <Box as="div" className={cm.stack(2)}>
-            <Box
-              as="span"
-              className={cm.cn(
-                cm.textSize('xs'),
-                cm.fontWeight('bold'),
-                cm.uppercase,
-                cm.trackingWide,
-                cm.textMuted,
-              )}
-            >
-              {title}
-            </Box>
-            {loading ? (
-              <Text
-                as="span"
-                className={cm.cn(cm.textSize('5xl'), cm.fontWeight('bold'))}
-                role="status"
-                aria-live="polite"
-              >
-                {loadingLabel}
-              </Text>
-            ) : (
-              <Box as="div" className={cm.flex({ align: 'baseline', gap: 'xs' })}>
+          {showLegacy ? (
+            <>
+              <Box as="div" className={cm.stack(2)}>
                 <Box
                   as="span"
                   className={cm.cn(
-                    cm.textSize('5xl'),
-                    cm.fontWeight('extrabold'),
-                    cm.heroMetricCardValue,
+                    cm.textSize('xs'),
+                    cm.fontWeight('bold'),
+                    cm.uppercase,
+                    cm.trackingWide,
+                    cm.textMuted,
                   )}
                 >
-                  {value}
+                  {title}
                 </Box>
-                {unit !== undefined && unit !== null ? (
-                  <Box
+                {loading ? (
+                  <Text
                     as="span"
-                    className={cm.cn(cm.textSize('lg'), cm.fontWeight('medium'), cm.textMuted)}
+                    className={cm.cn(cm.textSize('5xl'), cm.fontWeight('bold'))}
+                    role="status"
+                    aria-live="polite"
                   >
-                    {unit}
+                    {loadingLabel}
+                  </Text>
+                ) : (
+                  <Box as="div" className={cm.flex({ align: 'baseline', gap: 'xs' })}>
+                    <Box
+                      as="span"
+                      className={cm.cn(
+                        cm.textSize('5xl'),
+                        cm.fontWeight('extrabold'),
+                        cm.heroMetricCardValue,
+                      )}
+                    >
+                      {value}
+                    </Box>
+                    {unit !== undefined && unit !== null ? (
+                      <Box
+                        as="span"
+                        className={cm.cn(cm.textSize('lg'), cm.fontWeight('medium'), cm.textMuted)}
+                      >
+                        {unit}
+                      </Box>
+                    ) : null}
+                  </Box>
+                )}
+                {!loading && trend ? <HeroMetricTrendChip trend={trend} /> : null}
+                {!loading && subtitle ? (
+                  <Box as="span" className={cm.cn(cm.textSize('sm'), cm.textMuted)}>
+                    {subtitle}
                   </Box>
                 ) : null}
               </Box>
-            )}
-            {!loading && trend ? <HeroMetricTrendChip trend={trend} /> : null}
-            {!loading && subtitle ? (
-              <Box as="span" className={cm.cn(cm.textSize('sm'), cm.textMuted)}>
-                {subtitle}
-              </Box>
-            ) : null}
-          </Box>
-          {rightSlot ? (
-            <Box as="div" className={cm.flex({ align: 'center', justify: 'center' })}>
-              {rightSlot}
-            </Box>
+              {rightSlot ? (
+                <Box as="div" className={cm.flex({ align: 'center', justify: 'center' })}>
+                  {rightSlot}
+                </Box>
+              ) : null}
+            </>
           ) : null}
+          {children}
         </Box>
       </Box>
     </Card>

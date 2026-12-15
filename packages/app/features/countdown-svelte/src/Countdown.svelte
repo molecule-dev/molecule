@@ -11,7 +11,14 @@
   import { computeState, formatDisplay, targetMs, tickCountdown } from './state.js'
   import type { CountdownProps, CountdownState } from './types.js'
 
-  let { target, format = 'compact', render, expired, className }: CountdownProps = $props()
+  let {
+    target,
+    format = 'compact',
+    render,
+    expired,
+    className,
+    children,
+  }: CountdownProps = $props()
 
   const cm = $derived(getClassMap())
   // The effect below recomputes this on the same flush; the initial read must
@@ -36,5 +43,7 @@
 {:else if render}
   <span class={className}>{@render render?.(state)}</span>
 {:else}
-  <span class={cm.cn(className)}>{display}</span>
+  <span class={cm.cn(className)}
+    >{display}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}</span
+  >
 {/if}

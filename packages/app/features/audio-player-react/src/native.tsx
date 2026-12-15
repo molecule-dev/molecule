@@ -1,6 +1,6 @@
 import { type JSX, useEffect, useRef, useState } from 'react'
 
-import { type AudioPlayerInstance, requireProvider } from '@molecule/app-audio'
+import { type AudioPlayerInstance, type AudioProvider, requireProvider } from '@molecule/app-audio'
 import { useTranslation } from '@molecule/app-react'
 import { useEffectEvent } from '@molecule/app-react/render'
 
@@ -9,6 +9,18 @@ import { AudioPlayerChrome } from './AudioPlayerChrome.js'
 import { useCaption } from './captions.js'
 
 export type { AudioPlayerProps } from './AudioPlayer.js'
+export {
+  AudioPlayerControls,
+  type AudioPlayerControlsProps,
+  AudioPlayerHeader,
+  type AudioPlayerHeaderProps,
+  AudioPlayerSubtitle,
+  type AudioPlayerSubtitleProps,
+  AudioPlayerTitle,
+  type AudioPlayerTitleProps,
+  AudioPlayerVisualizer,
+  type AudioPlayerVisualizerProps,
+} from './AudioPlayerChrome.js'
 
 /**
  * Plays audio through the active audio bond with native controls.
@@ -29,21 +41,23 @@ export function AudioPlayer({
   ...chrome
 }: AudioPlayerProps): JSX.Element {
   const { t } = useTranslation()
-  let provider
-  try {
-    provider = requireProvider()
-  } catch (cause) {
-    throw new Error(
-      t(
-        'audio.error.missingProvider',
-        { bond: '@molecule/app-audio-expo', core: '@molecule/app-audio' },
-        {
-          defaultValue:
-            'No audio provider is bonded. Import `provider` from {{bond}} and call `setProvider(provider)` from {{core}} in `setupProviders()`.',
-        },
-      ),
-      { cause },
-    )
+  let provider: AudioProvider | undefined
+  if (src !== undefined) {
+    try {
+      provider = requireProvider()
+    } catch (cause) {
+      throw new Error(
+        t(
+          'audio.error.missingProvider',
+          { bond: '@molecule/app-audio-expo', core: '@molecule/app-audio' },
+          {
+            defaultValue:
+              'No audio provider is bonded. Import `provider` from {{bond}} and call `setProvider(provider)` from {{core}} in `setupProviders()`.',
+          },
+        ),
+        { cause },
+      )
+    }
   }
 
   const player = useRef<AudioPlayerInstance | null>(null)
@@ -65,6 +79,7 @@ export function AudioPlayer({
   })
 
   useEffect(() => {
+    if (!provider || src === undefined) return
     let active = true
     const settings = readSettings()
     playbackRequested.current = settings.autoplay
@@ -141,6 +156,7 @@ export function AudioPlayer({
   return (
     <AudioPlayerChrome
       {...chrome}
+      showControls={src !== undefined}
       caption={captions ? caption : undefined}
       captionsLang={captionsLang}
       playing={playing}

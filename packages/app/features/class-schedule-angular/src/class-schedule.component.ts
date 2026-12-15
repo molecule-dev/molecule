@@ -73,141 +73,142 @@ interface TileModel {
     '[attr.aria-label]': 'regionLabel()',
   },
   template: `<div [class]="gridClasses()" [attr.style]="gridStyle()">
-    <div [class]="spacerClasses()" aria-hidden="true"></div>
-    @for (weekday of visibleWeekdays(); track weekday) {
-      <div
-        [attr.id]="dayHeaderId(weekday)"
-        data-mol-id="class-schedule-day-header"
-        [attr.data-weekday]="weekday"
-        [class]="dayHeaderClasses()"
-      >
-        {{ weekdayLabel(weekday) }}
-      </div>
-    }
-    <div
-      data-mol-id="class-schedule-time-axis"
-      [class]="relativeClasses()"
-      [attr.style]="axisStyle()"
-    >
-      @for (index of hours(); track index) {
+      <div [class]="spacerClasses()" aria-hidden="true"></div>
+      @for (weekday of visibleWeekdays(); track weekday) {
         <div
-          data-mol-id="class-schedule-hour-label"
-          [class]="hourLabelClasses()"
-          [attr.style]="hourLabelStyle(index)"
+          [attr.id]="dayHeaderId(weekday)"
+          data-mol-id="class-schedule-day-header"
+          [attr.data-weekday]="weekday"
+          [class]="dayHeaderClasses()"
         >
-          {{ formatHourLabel(startMinutes() + index * MINUTES_PER_HOUR) }}
+          {{ weekdayLabel(weekday) }}
         </div>
       }
-    </div>
-    <!-- Day columns — each one a "group" named by its weekday header. -->
-    @for (weekday of visibleWeekdays(); track weekday) {
       <div
-        role="group"
-        [attr.aria-labelledby]="dayHeaderId(weekday)"
-        data-mol-id="class-schedule-day-column"
-        [attr.data-weekday]="weekday"
+        data-mol-id="class-schedule-time-axis"
         [class]="relativeClasses()"
-        [attr.style]="columnStyle()"
+        [attr.style]="axisStyle()"
       >
-        <!-- Empty-slot click targets — one button per hour row, only while a
+        @for (index of hours(); track index) {
+          <div
+            data-mol-id="class-schedule-hour-label"
+            [class]="hourLabelClasses()"
+            [attr.style]="hourLabelStyle(index)"
+          >
+            {{ formatHourLabel(startMinutes() + index * MINUTES_PER_HOUR) }}
+          </div>
+        }
+      </div>
+      <!-- Day columns — each one a "group" named by its weekday header. -->
+      @for (weekday of visibleWeekdays(); track weekday) {
+        <div
+          role="group"
+          [attr.aria-labelledby]="dayHeaderId(weekday)"
+          data-mol-id="class-schedule-day-column"
+          [attr.data-weekday]="weekday"
+          [class]="relativeClasses()"
+          [attr.style]="columnStyle()"
+        >
+          <!-- Empty-slot click targets — one button per hour row, only while a
              "slotClick" listener is set: a focusable button that does nothing
              would be a keyboard trap. -->
-        @if (hasSlotClick()) {
-          @for (index of hours(); track index) {
-            <button
-              type="button"
-              data-mol-id="class-schedule-slot"
-              [attr.data-weekday]="weekday"
-              [attr.data-start]="startMinutes() + index * MINUTES_PER_HOUR"
-              [attr.aria-label]="slotLabel(weekday, index)"
-              (click)="emitSlot(weekday, index)"
-              [attr.style]="slotStyle(index)"
-            ></button>
+          @if (hasSlotClick()) {
+            @for (index of hours(); track index) {
+              <button
+                type="button"
+                data-mol-id="class-schedule-slot"
+                [attr.data-weekday]="weekday"
+                [attr.data-start]="startMinutes() + index * MINUTES_PER_HOUR"
+                [attr.aria-label]="slotLabel(weekday, index)"
+                (click)="emitSlot(weekday, index)"
+                [attr.style]="slotStyle(index)"
+              ></button>
+            }
           }
-        }
-        @for (tile of tilesFor(weekday); track tile.event.id) {
-          <!-- A button only while an "eventClick" listener is set:
+          @for (tile of tilesFor(weekday); track tile.event.id) {
+            <!-- A button only while an "eventClick" listener is set:
                without a handler the tile is static content — a focusable
                button that does nothing would be a keyboard trap. -->
-          @if (hasEventClick()) {
-            <button
-              type="button"
-              data-mol-id="class-schedule-event"
-              [attr.data-event-id]="tile.event.id"
-              (click)="eventClick.emit(tile.event)"
-              [class]="tileClasses(tile.event)"
-              [attr.style]="tileStyle(tile)"
-            >
-              <span data-mol-id="class-schedule-event-title">
-                @if (templateOf(tile.event.title); as tpl) {
-                  <ng-container [ngTemplateOutlet]="tpl" />
-                } @else {
-                  {{ textOf(tile.event.title) }}
+            @if (hasEventClick()) {
+              <button
+                type="button"
+                data-mol-id="class-schedule-event"
+                [attr.data-event-id]="tile.event.id"
+                (click)="eventClick.emit(tile.event)"
+                [class]="tileClasses(tile.event)"
+                [attr.style]="tileStyle(tile)"
+              >
+                <span data-mol-id="class-schedule-event-title">
+                  @if (templateOf(tile.event.title); as tpl) {
+                    <ng-container [ngTemplateOutlet]="tpl" />
+                  } @else {
+                    {{ textOf(tile.event.title) }}
+                  }
+                </span>
+                @if (tile.event.subtitle) {
+                  <span data-mol-id="class-schedule-event-subtitle" [class]="subtitleClasses()">
+                    @if (templateOf(tile.event.subtitle); as tpl) {
+                      <ng-container [ngTemplateOutlet]="tpl" />
+                    } @else {
+                      {{ textOf(tile.event.subtitle) }}
+                    }
+                  </span>
                 }
-              </span>
-              @if (tile.event.subtitle) {
-                <span data-mol-id="class-schedule-event-subtitle" [class]="subtitleClasses()">
-                  @if (templateOf(tile.event.subtitle); as tpl) {
-                    <ng-container [ngTemplateOutlet]="tpl" />
-                  } @else {
-                    {{ textOf(tile.event.subtitle) }}
-                  }
-                </span>
-              }
-              @if (tile.event.meta) {
-                <span data-mol-id="class-schedule-event-meta" [class]="metaClasses(tile.event)">
-                  @if (templateOf(tile.event.meta); as tpl) {
-                    <ng-container [ngTemplateOutlet]="tpl" />
-                  } @else {
-                    {{ textOf(tile.event.meta) }}
-                  }
-                </span>
-              }
-              <!-- The tile's accessible name is its content — title,
+                @if (tile.event.meta) {
+                  <span data-mol-id="class-schedule-event-meta" [class]="metaClasses(tile.event)">
+                    @if (templateOf(tile.event.meta); as tpl) {
+                      <ng-container [ngTemplateOutlet]="tpl" />
+                    } @else {
+                      {{ textOf(tile.event.meta) }}
+                    }
+                  </span>
+                }
+                <!-- The tile's accessible name is its content — title,
                    subtitle, meta, then the time, through a visually hidden
                    run (the former "aria-label" REPLACED that content as the
                    name, so a screen reader never heard the class). -->
-              <span [class]="srOnlyClasses()">{{ tile.label }}</span>
-            </button>
-          } @else {
-            <div
-              data-mol-id="class-schedule-event"
-              [attr.data-event-id]="tile.event.id"
-              [class]="tileClasses(tile.event)"
-              [attr.style]="tileStyle(tile)"
-            >
-              <span data-mol-id="class-schedule-event-title">
-                @if (templateOf(tile.event.title); as tpl) {
-                  <ng-container [ngTemplateOutlet]="tpl" />
-                } @else {
-                  {{ textOf(tile.event.title) }}
+                <span [class]="srOnlyClasses()">{{ tile.label }}</span>
+              </button>
+            } @else {
+              <div
+                data-mol-id="class-schedule-event"
+                [attr.data-event-id]="tile.event.id"
+                [class]="tileClasses(tile.event)"
+                [attr.style]="tileStyle(tile)"
+              >
+                <span data-mol-id="class-schedule-event-title">
+                  @if (templateOf(tile.event.title); as tpl) {
+                    <ng-container [ngTemplateOutlet]="tpl" />
+                  } @else {
+                    {{ textOf(tile.event.title) }}
+                  }
+                </span>
+                @if (tile.event.subtitle) {
+                  <span data-mol-id="class-schedule-event-subtitle" [class]="subtitleClasses()">
+                    @if (templateOf(tile.event.subtitle); as tpl) {
+                      <ng-container [ngTemplateOutlet]="tpl" />
+                    } @else {
+                      {{ textOf(tile.event.subtitle) }}
+                    }
+                  </span>
                 }
-              </span>
-              @if (tile.event.subtitle) {
-                <span data-mol-id="class-schedule-event-subtitle" [class]="subtitleClasses()">
-                  @if (templateOf(tile.event.subtitle); as tpl) {
-                    <ng-container [ngTemplateOutlet]="tpl" />
-                  } @else {
-                    {{ textOf(tile.event.subtitle) }}
-                  }
-                </span>
-              }
-              @if (tile.event.meta) {
-                <span data-mol-id="class-schedule-event-meta" [class]="metaClasses(tile.event)">
-                  @if (templateOf(tile.event.meta); as tpl) {
-                    <ng-container [ngTemplateOutlet]="tpl" />
-                  } @else {
-                    {{ textOf(tile.event.meta) }}
-                  }
-                </span>
-              }
-              <span [class]="srOnlyClasses()">{{ tile.label }}</span>
-            </div>
+                @if (tile.event.meta) {
+                  <span data-mol-id="class-schedule-event-meta" [class]="metaClasses(tile.event)">
+                    @if (templateOf(tile.event.meta); as tpl) {
+                      <ng-container [ngTemplateOutlet]="tpl" />
+                    } @else {
+                      {{ textOf(tile.event.meta) }}
+                    }
+                  </span>
+                }
+                <span [class]="srOnlyClasses()">{{ tile.label }}</span>
+              </div>
+            }
           }
-        }
-      </div>
-    }
-  </div>`,
+        </div>
+      }
+    </div>
+    <ng-content></ng-content>`,
 })
 export class ClassSchedule {
   /** Events to render. */

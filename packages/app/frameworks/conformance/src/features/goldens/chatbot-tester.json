@@ -1,6 +1,9 @@
 {
  "exports": [
   "ChatbotTester",
+  "ChatbotTesterBotBar",
+  "ChatbotTesterEmptyState",
+  "ChatbotTesterError",
   "ChatbotTesterInput",
   "ChatbotTesterMessages"
  ],
@@ -251,10 +254,31 @@
     ],
     "calls": []
    },
+   "composes children directly without legacy props": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c42740ba6 c71a5c916 cb5823274 cbaac6b89 cc2d72006 ccae02ff2 cd75bbd18\">\n<div data-custom>\nCustom tester\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children alongside legacy layout": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c42740ba6 c71a5c916 cb5823274 cbaac6b89 cc2d72006 ccae02ff2\">\n<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div>\n</div>\n</div>\n</div>\n<div class=\"c42740ba6 c5f14bce3 c64210d2f c913cd95a c9566e21c ca46eac0b cc2d72006 ccae02ff2 cd9b20003 cf0ca6c6e\">\n<textarea class=\"c0f638af6 c10cc0a1f c1d212117 c1f523237 c28ce3678 c2bf204c1 c445db9b9 c4b92e3a8 c8f3cd634 caa6eb57d cb5823274 cd037ccc6\" placeholder=\"Type a message…\" rows=\"1\" {value=\"\"}>\n</textarea>\n<button class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c8b4b949e c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cca586305 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"chatbot-tester-send\" disabled type=\"button\">\nSend\n</button>\n</div>\n<div data-extra>\nFooter note\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "empty transcript with the default composer, then a locale switch": {
     "snapshots": [
      "<div class=\"c2cbb8333 c42740ba6 c71a5c916 cb5823274 cbaac6b89 cc2d72006 ccae02ff2\">\n<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div>\n</div>\n</div>\n</div>\n<div class=\"c42740ba6 c5f14bce3 c64210d2f c913cd95a c9566e21c ca46eac0b cc2d72006 ccae02ff2 cd9b20003 cf0ca6c6e\">\n<textarea class=\"c0f638af6 c10cc0a1f c1d212117 c1f523237 c28ce3678 c2bf204c1 c445db9b9 c4b92e3a8 c8f3cd634 caa6eb57d cb5823274 cd037ccc6\" placeholder=\"Type a message…\" rows=\"1\" {value=\"\"}>\n</textarea>\n<button class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c8b4b949e c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cca586305 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"chatbot-tester-send\" disabled type=\"button\">\nSend\n</button>\n</div>\n</div>\n@route /",
      "<div class=\"c2cbb8333 c42740ba6 c71a5c916 cb5823274 cbaac6b89 cc2d72006 ccae02ff2\">\n<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div>\n</div>\n</div>\n</div>\n<div class=\"c42740ba6 c5f14bce3 c64210d2f c913cd95a c9566e21c ca46eac0b cc2d72006 ccae02ff2 cd9b20003 cf0ca6c6e\">\n<textarea class=\"c0f638af6 c10cc0a1f c1d212117 c1f523237 c28ce3678 c2bf204c1 c445db9b9 c4b92e3a8 c8f3cd634 caa6eb57d cb5823274 cd037ccc6\" placeholder=\"⟦Type a message…⟧\" rows=\"1\" {value=\"\"}>\n</textarea>\n<button class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c8b4b949e c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cca586305 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"chatbot-tester-send\" disabled type=\"button\">\n⟦Send⟧\n</button>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composes children directly without legacy props, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c42740ba6 c71a5c916 cb5823274 cbaac6b89 cc2d72006 ccae02ff2 cd75bbd18\">\n<div data-custom>\nCustom tester\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c42740ba6 c71a5c916 cb5823274 cbaac6b89 cc2d72006 ccae02ff2 cd75bbd18\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c42740ba6 c71a5c916 cb5823274 cbaac6b89 cc2d72006 ccae02ff2 cd75bbd18\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c42740ba6 c71a5c916 cb5823274 cbaac6b89 cc2d72006 ccae02ff2 cd75bbd18\">\n<div data-custom>\nCustom tester\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -317,6 +341,122 @@
     "snapshots": [
      "<div class=\"c2cbb8333 c42740ba6 c71a5c916 cb5823274 cbaac6b89 cc2d72006 ccae02ff2\">\n<div class=\"c1e8176ab c42740ba6 c64210d2f c913cd95a c9666e3af ca96eb3ea cc2d72006 ccae02ff2 cd9b20003 ce2ca5664\">\n<label class=\"c0d99ed10 c4647f690\" for=\"#id0\">\n<em data-bot-label>\nPick one\n<i data-parity-lifetime=\"botPickerLabel\" data-parity-ordinal=\"1\">\n</i>\n</em>\n</label>\n<select class=\"c10cc0a1f c2bf204c1 c445db9b9 c8e3cd4a1 caa6eb57d cacb2c024 cd037ccc6 cd1dd5b6d\" id=\"#id0\" {value=\"b1\"}>\n<option value=\"b1\">\nb1\n</option>\n<option value=\"b2\">\nSecond bot\n</option>\n</select>\n</div>\n<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div>\n</div>\n</div>\n</div>\n<div class=\"c42740ba6 c5f14bce3 c64210d2f c913cd95a c9566e21c ca46eac0b cc2d72006 ccae02ff2 cd9b20003 cf0ca6c6e\">\n<textarea class=\"c0f638af6 c10cc0a1f c1d212117 c1f523237 c28ce3678 c2bf204c1 c445db9b9 c4b92e3a8 c8f3cd634 caa6eb57d cb5823274 cd037ccc6\" placeholder=\"Type a message…\" rows=\"1\" {value=\"\"}>\n</textarea>\n<button class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c8b4b949e c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cca586305 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"chatbot-tester-send\" disabled type=\"button\">\nSend\n</button>\n</div>\n</div>\n@route /\n@lifetime botPickerLabel created=1 disposed=0",
      "<div class=\"c2cbb8333 c42740ba6 c71a5c916 cb5823274 cbaac6b89 cc2d72006 ccae02ff2\">\n<div class=\"c1e8176ab c42740ba6 c64210d2f c913cd95a c9666e3af ca96eb3ea cc2d72006 ccae02ff2 cd9b20003 ce2ca5664\">\n<label class=\"c0d99ed10 c4647f690\" for=\"#id0\">\n<em data-bot-label>\nPick one\n<i data-parity-lifetime=\"botPickerLabel\" data-parity-ordinal=\"1\">\non\n</i>\n</em>\n</label>\n<select class=\"c10cc0a1f c2bf204c1 c445db9b9 c8e3cd4a1 caa6eb57d cacb2c024 cd037ccc6 cd1dd5b6d\" id=\"#id0\" {value=\"b1\"}>\n<option value=\"b1\">\nb1\n</option>\n<option value=\"b2\">\nSecond bot\n</option>\n</select>\n</div>\n<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div>\n</div>\n</div>\n</div>\n<div class=\"c42740ba6 c5f14bce3 c64210d2f c913cd95a c9566e21c ca46eac0b cc2d72006 ccae02ff2 cd9b20003 cf0ca6c6e\">\n<textarea class=\"c0f638af6 c10cc0a1f c1d212117 c1f523237 c28ce3678 c2bf204c1 c445db9b9 c4b92e3a8 c8f3cd634 caa6eb57d cb5823274 cd037ccc6\" placeholder=\"Type a message…\" rows=\"1\" {value=\"\"}>\n</textarea>\n<button class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c8b4b949e c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cca586305 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"chatbot-tester-send\" disabled type=\"button\">\nSend\n</button>\n</div>\n</div>\n@route /\n@lifetime botPickerLabel created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "composes children directly without legacy props, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c42740ba6 c71a5c916 cb5823274 cbaac6b89 cc2d72006 ccae02ff2 cd75bbd18\">\n<div data-custom>\nCustom tester\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c42740ba6 c71a5c916 cb5823274 cbaac6b89 cc2d72006 ccae02ff2 cd75bbd18\">\n<div data-custom>\nCustom tester\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children alongside legacy layout, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c42740ba6 c71a5c916 cb5823274 cbaac6b89 cc2d72006 ccae02ff2\">\n<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div>\n</div>\n</div>\n</div>\n<div class=\"c42740ba6 c5f14bce3 c64210d2f c913cd95a c9566e21c ca46eac0b cc2d72006 ccae02ff2 cd9b20003 cf0ca6c6e\">\n<textarea class=\"c0f638af6 c10cc0a1f c1d212117 c1f523237 c28ce3678 c2bf204c1 c445db9b9 c4b92e3a8 c8f3cd634 caa6eb57d cb5823274 cd037ccc6\" placeholder=\"Type a message…\" rows=\"1\" {value=\"\"}>\n</textarea>\n<button class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c8b4b949e c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cca586305 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"chatbot-tester-send\" disabled type=\"button\">\nSend\n</button>\n</div>\n<div data-extra>\nFooter note\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c42740ba6 c71a5c916 cb5823274 cbaac6b89 cc2d72006 ccae02ff2\">\n<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div>\n</div>\n</div>\n</div>\n<div class=\"c42740ba6 c5f14bce3 c64210d2f c913cd95a c9566e21c ca46eac0b cc2d72006 ccae02ff2 cd9b20003 cf0ca6c6e\">\n<textarea class=\"c0f638af6 c10cc0a1f c1d212117 c1f523237 c28ce3678 c2bf204c1 c445db9b9 c4b92e3a8 c8f3cd634 caa6eb57d cb5823274 cd037ccc6\" placeholder=\"Type a message…\" rows=\"1\" {value=\"\"}>\n</textarea>\n<button class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c8b4b949e c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cca586305 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"chatbot-tester-send\" disabled type=\"button\">\nSend\n</button>\n</div>\n<div data-extra>\nFooter note\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "ChatbotTesterBotBar": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c64210d2f c913cd95a c9666e3af ca96eb3ea cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ce2ca5664\" data-mol-id=\"bot-bar\">\n<span>\nSelect bot\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c64210d2f c913cd95a c9666e3af ca96eb3ea cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ce2ca5664\" data-mol-id=\"bot-bar\">\n<span>\nSelect bot\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c64210d2f c913cd95a c9666e3af ca96eb3ea cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ce2ca5664\" data-mol-id=\"bot-bar\">\n<span>\nSelect bot\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c64210d2f c913cd95a c9666e3af ca96eb3ea cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ce2ca5664\" data-mol-id=\"bot-bar\">\n<span>\nSelect bot\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c64210d2f c913cd95a c9666e3af ca96eb3ea cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ce2ca5664\" data-mol-id=\"bot-bar\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c64210d2f c913cd95a c9666e3af ca96eb3ea cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ce2ca5664\" data-mol-id=\"bot-bar\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c64210d2f c913cd95a c9666e3af ca96eb3ea cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ce2ca5664\" data-mol-id=\"bot-bar\">\n<span>\nSelect bot\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c64210d2f c913cd95a c9666e3af ca96eb3ea cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ce2ca5664\" data-mol-id=\"bot-bar\">\n<span>\nSelect bot\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c64210d2f c913cd95a c9666e3af ca96eb3ea cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ce2ca5664\" data-mol-id=\"bot-bar\">\n<span>\nSelect bot\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c64210d2f c913cd95a c9666e3af ca96eb3ea cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ce2ca5664\" data-mol-id=\"bot-bar\">\n<span>\nSelect bot\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c64210d2f c913cd95a c9666e3af ca96eb3ea cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ce2ca5664\" data-mol-id=\"bot-bar\">\n<span>\nSelect bot\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c64210d2f c913cd95a c9666e3af ca96eb3ea cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ce2ca5664\" data-mol-id=\"bot-bar\">\n<span>\nSelect bot\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "ChatbotTesterEmptyState": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9773cd2b cb5823274 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"empty-state\">\n<p>\nNo messages yet\n</p>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9773cd2b cb5823274 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"empty-state\">\n<p>\nNo messages yet\n</p>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9773cd2b cb5823274 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"empty-state\">\n<p>\nNo messages yet\n</p>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9773cd2b cb5823274 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"empty-state\">\n<p>\nNo messages yet\n</p>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9773cd2b cb5823274 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"empty-state\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9773cd2b cb5823274 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"empty-state\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9773cd2b cb5823274 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"empty-state\">\n<p>\nNo messages yet\n</p>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9773cd2b cb5823274 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"empty-state\">\n<p>\nNo messages yet\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</p>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9773cd2b cb5823274 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"empty-state\">\n<p>\nNo messages yet\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</p>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9773cd2b cb5823274 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"empty-state\">\n<p>\nNo messages yet\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</p>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9773cd2b cb5823274 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"empty-state\">\n<p>\nNo messages yet\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</p>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9773cd2b cb5823274 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"empty-state\">\n<p>\nNo messages yet\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</p>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "ChatbotTesterError": {
+   "renders alert children with className and dataMolId": {
+    "snapshots": [
+     "<p class=\"c445db9b9 c913cd95a caa6eb57d cab1062ad cd75bbd18\" data-mol-id=\"error-banner\" role=\"alert\">\nConnection failed\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders alert children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<p class=\"c445db9b9 c913cd95a caa6eb57d cab1062ad cd75bbd18\" data-mol-id=\"error-banner\" role=\"alert\">\nConnection failed\n</p>\n@route /",
+     "<p class=\"c445db9b9 c913cd95a caa6eb57d cab1062ad cd75bbd18\" data-mol-id=\"error-banner\" role=\"alert\">\nConnection failed\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders alert children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<p class=\"c445db9b9 c913cd95a caa6eb57d cab1062ad cd75bbd18\" data-mol-id=\"error-banner\" role=\"alert\">\nConnection failed\n</p>\n@route /",
+     "<p class=\"c445db9b9 c913cd95a caa6eb57d cab1062ad cd75bbd18\" data-mol-id=\"error-banner\" role=\"alert\">\n</p>\n@route /",
+     "<p class=\"c445db9b9 c913cd95a caa6eb57d cab1062ad cd75bbd18\" data-mol-id=\"error-banner\" role=\"alert\">\n</p>\n@route /",
+     "<p class=\"c445db9b9 c913cd95a caa6eb57d cab1062ad cd75bbd18\" data-mol-id=\"error-banner\" role=\"alert\">\nConnection failed\n</p>\n@route /"
     ],
     "calls": []
    }
@@ -445,10 +585,32 @@
     ],
     "calls": []
    },
+   "className and children are rendered": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c5f14bce3 c64210d2f c913cd95a c9566e21c ca46eac0b cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf0ca6c6e\">\n<textarea class=\"c0f638af6 c10cc0a1f c1d212117 c1f523237 c28ce3678 c2bf204c1 c445db9b9 c4b92e3a8 c8f3cd634 caa6eb57d cb5823274 cd037ccc6\" placeholder=\"Type a message…\" rows=\"1\" {value=\"\"}>\n</textarea>\n<button class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c8b4b949e c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cca586305 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"chatbot-tester-send\" disabled type=\"button\">\nSend\n</button>\n<span data-extra>\nAttach\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "empty value with the default placeholder and label, then a locale switch": {
     "snapshots": [
      "<div class=\"c42740ba6 c5f14bce3 c64210d2f c913cd95a c9566e21c ca46eac0b cc2d72006 ccae02ff2 cd9b20003 cf0ca6c6e\">\n<textarea class=\"c0f638af6 c10cc0a1f c1d212117 c1f523237 c28ce3678 c2bf204c1 c445db9b9 c4b92e3a8 c8f3cd634 caa6eb57d cb5823274 cd037ccc6\" placeholder=\"Type a message…\" rows=\"1\" {value=\"\"}>\n</textarea>\n<button class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c8b4b949e c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cca586305 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"chatbot-tester-send\" disabled type=\"button\">\nSend\n</button>\n</div>\n@route /",
      "<div class=\"c42740ba6 c5f14bce3 c64210d2f c913cd95a c9566e21c ca46eac0b cc2d72006 ccae02ff2 cd9b20003 cf0ca6c6e\">\n<textarea class=\"c0f638af6 c10cc0a1f c1d212117 c1f523237 c28ce3678 c2bf204c1 c445db9b9 c4b92e3a8 c8f3cd634 caa6eb57d cb5823274 cd037ccc6\" placeholder=\"⟦Type a message…⟧\" rows=\"1\" {value=\"\"}>\n</textarea>\n<button class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c8b4b949e c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cca586305 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"chatbot-tester-send\" disabled type=\"button\">\n⟦Send⟧\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and children are rendered, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c5f14bce3 c64210d2f c913cd95a c9566e21c ca46eac0b cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf0ca6c6e\">\n<textarea class=\"c0f638af6 c10cc0a1f c1d212117 c1f523237 c28ce3678 c2bf204c1 c445db9b9 c4b92e3a8 c8f3cd634 caa6eb57d cb5823274 cd037ccc6\" placeholder=\"Type a message…\" rows=\"1\" {value=\"\"}>\n</textarea>\n<button class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c8b4b949e c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cca586305 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"chatbot-tester-send\" disabled type=\"button\">\nSend\n</button>\n<span data-extra>\nAttach\n</span>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c5f14bce3 c64210d2f c913cd95a c9566e21c ca46eac0b cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf0ca6c6e\">\n<textarea class=\"c0f638af6 c10cc0a1f c1d212117 c1f523237 c28ce3678 c2bf204c1 c445db9b9 c4b92e3a8 c8f3cd634 caa6eb57d cb5823274 cd037ccc6\" placeholder=\"Type a message…\" rows=\"1\" {value=\"\"}>\n</textarea>\n<button class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c8b4b949e c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cca586305 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"chatbot-tester-send\" disabled type=\"button\">\nSend\n</button>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c5f14bce3 c64210d2f c913cd95a c9566e21c ca46eac0b cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf0ca6c6e\">\n<textarea class=\"c0f638af6 c10cc0a1f c1d212117 c1f523237 c28ce3678 c2bf204c1 c445db9b9 c4b92e3a8 c8f3cd634 caa6eb57d cb5823274 cd037ccc6\" placeholder=\"Type a message…\" rows=\"1\" {value=\"\"}>\n</textarea>\n<button class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c8b4b949e c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cca586305 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"chatbot-tester-send\" disabled type=\"button\">\nSend\n</button>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c5f14bce3 c64210d2f c913cd95a c9566e21c ca46eac0b cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf0ca6c6e\">\n<textarea class=\"c0f638af6 c10cc0a1f c1d212117 c1f523237 c28ce3678 c2bf204c1 c445db9b9 c4b92e3a8 c8f3cd634 caa6eb57d cb5823274 cd037ccc6\" placeholder=\"Type a message…\" rows=\"1\" {value=\"\"}>\n</textarea>\n<button class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c8b4b949e c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cca586305 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"chatbot-tester-send\" disabled type=\"button\">\nSend\n</button>\n<span data-extra>\nAttach\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and children are rendered, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c5f14bce3 c64210d2f c913cd95a c9566e21c ca46eac0b cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf0ca6c6e\">\n<textarea class=\"c0f638af6 c10cc0a1f c1d212117 c1f523237 c28ce3678 c2bf204c1 c445db9b9 c4b92e3a8 c8f3cd634 caa6eb57d cb5823274 cd037ccc6\" placeholder=\"Type a message…\" rows=\"1\" {value=\"\"}>\n</textarea>\n<button class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c8b4b949e c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cca586305 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"chatbot-tester-send\" disabled type=\"button\">\nSend\n</button>\n<span data-extra>\nAttach\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c42740ba6 c5f14bce3 c64210d2f c913cd95a c9566e21c ca46eac0b cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf0ca6c6e\">\n<textarea class=\"c0f638af6 c10cc0a1f c1d212117 c1f523237 c28ce3678 c2bf204c1 c445db9b9 c4b92e3a8 c8f3cd634 caa6eb57d cb5823274 cd037ccc6\" placeholder=\"Type a message…\" rows=\"1\" {value=\"\"}>\n</textarea>\n<button class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c8b4b949e c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cca586305 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"chatbot-tester-send\" disabled type=\"button\">\nSend\n</button>\n<span data-extra>\nAttach\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
     ],
     "calls": []
    }
@@ -535,10 +697,25 @@
     ],
     "calls": []
    },
+   "className and children are rendered in transcript": {
+    "snapshots": [
+     "<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3 cd75bbd18\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c42740ba6 cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c07a324cf c18b873b1 c445db9b9 c4f8fef6f c8f3cd634 caa6eb57d cd1dd5b6d ce6c94376\">\nHi there\n</div>\n</div>\n<div class=\"c117f3063 c2cbb8333 c42740ba6 ccae02ff2 cd9b20003\">\n<div class=\"c07a324cf c18b873b1 c445db9b9 c4f8fef6f c7f6faa75 c8f3cd634 c973b6d5b caa6eb57d\">\nHello\n<div class=\"c4647f690 c544e0d93 c99fc28ae\">\n10:00\n</div>\n</div>\n</div>\n<div data-extra>\nCustom bubble\n</div>\n<div>\n</div>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "empty transcript with no empty state, then a locale switch": {
     "snapshots": [
      "<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div>\n</div>\n</div>\n</div>\n@route /",
      "<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div>\n</div>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and children are rendered in transcript, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3 cd75bbd18\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c42740ba6 cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c07a324cf c18b873b1 c445db9b9 c4f8fef6f c8f3cd634 caa6eb57d cd1dd5b6d ce6c94376\">\nHi there\n</div>\n</div>\n<div class=\"c117f3063 c2cbb8333 c42740ba6 ccae02ff2 cd9b20003\">\n<div class=\"c07a324cf c18b873b1 c445db9b9 c4f8fef6f c7f6faa75 c8f3cd634 c973b6d5b caa6eb57d\">\nHello\n<div class=\"c4647f690 c544e0d93 c99fc28ae\">\n10:00\n</div>\n</div>\n</div>\n<div data-extra>\nCustom bubble\n</div>\n<div>\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3 cd75bbd18\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c42740ba6 cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c07a324cf c18b873b1 c445db9b9 c4f8fef6f c8f3cd634 caa6eb57d cd1dd5b6d ce6c94376\">\nHi there\n</div>\n</div>\n<div class=\"c117f3063 c2cbb8333 c42740ba6 ccae02ff2 cd9b20003\">\n<div class=\"c07a324cf c18b873b1 c445db9b9 c4f8fef6f c7f6faa75 c8f3cd634 c973b6d5b caa6eb57d\">\nHello\n<div class=\"c4647f690 c544e0d93 c99fc28ae\">\n10:00\n</div>\n</div>\n</div>\n<div>\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3 cd75bbd18\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c42740ba6 cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c07a324cf c18b873b1 c445db9b9 c4f8fef6f c8f3cd634 caa6eb57d cd1dd5b6d ce6c94376\">\nHi there\n</div>\n</div>\n<div class=\"c117f3063 c2cbb8333 c42740ba6 ccae02ff2 cd9b20003\">\n<div class=\"c07a324cf c18b873b1 c445db9b9 c4f8fef6f c7f6faa75 c8f3cd634 c973b6d5b caa6eb57d\">\nHello\n<div class=\"c4647f690 c544e0d93 c99fc28ae\">\n10:00\n</div>\n</div>\n</div>\n<div>\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3 cd75bbd18\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c42740ba6 cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c07a324cf c18b873b1 c445db9b9 c4f8fef6f c8f3cd634 caa6eb57d cd1dd5b6d ce6c94376\">\nHi there\n</div>\n</div>\n<div class=\"c117f3063 c2cbb8333 c42740ba6 ccae02ff2 cd9b20003\">\n<div class=\"c07a324cf c18b873b1 c445db9b9 c4f8fef6f c7f6faa75 c8f3cd634 c973b6d5b caa6eb57d\">\nHello\n<div class=\"c4647f690 c544e0d93 c99fc28ae\">\n10:00\n</div>\n</div>\n</div>\n<div data-extra>\nCustom bubble\n</div>\n<div>\n</div>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -569,6 +746,13 @@
     "snapshots": [
      "<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c052585d2 c4647f690 cded75210\">\n...\n</div>\n<div>\n</div>\n</div>\n</div>\n@route /",
      "<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c052585d2 c4647f690 cded75210\">\n...\n</div>\n<div>\n</div>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "className and children are rendered in transcript, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3 cd75bbd18\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c42740ba6 cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c07a324cf c18b873b1 c445db9b9 c4f8fef6f c8f3cd634 caa6eb57d cd1dd5b6d ce6c94376\">\nHi there\n</div>\n</div>\n<div class=\"c117f3063 c2cbb8333 c42740ba6 ccae02ff2 cd9b20003\">\n<div class=\"c07a324cf c18b873b1 c445db9b9 c4f8fef6f c7f6faa75 c8f3cd634 c973b6d5b caa6eb57d\">\nHello\n<div class=\"c4647f690 c544e0d93 c99fc28ae\">\n10:00\n</div>\n</div>\n</div>\n<div data-extra>\nCustom bubble\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n<div>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c913cd95a ca46eac0b cb5823274 cd4bf1eb3 cd75bbd18\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c42740ba6 cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c07a324cf c18b873b1 c445db9b9 c4f8fef6f c8f3cd634 caa6eb57d cd1dd5b6d ce6c94376\">\nHi there\n</div>\n</div>\n<div class=\"c117f3063 c2cbb8333 c42740ba6 ccae02ff2 cd9b20003\">\n<div class=\"c07a324cf c18b873b1 c445db9b9 c4f8fef6f c7f6faa75 c8f3cd634 c973b6d5b caa6eb57d\">\nHello\n<div class=\"c4647f690 c544e0d93 c99fc28ae\">\n10:00\n</div>\n</div>\n</div>\n<div data-extra>\nCustom bubble\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n<div>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
     ],
     "calls": []
    }

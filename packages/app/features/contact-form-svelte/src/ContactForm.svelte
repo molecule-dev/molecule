@@ -19,6 +19,7 @@
     submitLabel,
     successContent,
     extraFields,
+    children,
     className,
   }: ContactFormProps = $props()
 
@@ -58,7 +59,7 @@
     submitting = true
     error = null
     try {
-      await onSubmit({ name, email, message } as ContactFormValues)
+      await onSubmit?.({ name, email, message } as ContactFormValues)
       submitted = true
       name = ''
       email = ''
@@ -115,6 +116,7 @@
     {#if extraFields}
       {#if typeof extraFields === 'function'}{@render extraFields?.()}{:else}{extraFields}{/if}
     {/if}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
     <Textarea
       value={message}
       onChange={(event: Event) => (message = (event.target as HTMLTextAreaElement).value)}

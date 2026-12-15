@@ -32,6 +32,87 @@ interface NavLinkEntry {
   readonly link: NonNullable<AppHeaderNavigation['links'][string]>
 }
 
+/** Brand region for composing an {@link AppHeader}. */
+@Component({
+  selector: 'div[mol-app-header-brand]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AppHeaderBrand {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the brand container class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'xs' }), this.className)
+  }
+}
+
+/** Navigation landmark region for composing an {@link AppHeader}. */
+@Component({
+  selector: 'nav[mol-app-header-nav]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AppHeaderNav {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the navigation landmark class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm' }), this.className)
+  }
+}
+
+/** Right-side actions cluster for composing an {@link AppHeader}. */
+@Component({
+  selector: 'div[mol-app-header-actions]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class AppHeaderActions {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the actions cluster class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm' }), this.className)
+  }
+}
+
 /**
  * AppHeader component.
  *
@@ -89,44 +170,49 @@ interface NavLinkEntry {
     }
     <ng-template #inner>
       <div mol-flex [align]="'center'" [justify]="'between'" [className]="cm().h('full')">
-        <a [class]="brandClassName" [molLink]="brandToValue()">
-          <div mol-flex [align]="'center'" [gap]="'xs'">
-            <img
-              alt=""
-              [attr.src]="logoSrcValue()"
-              [attr.width]="logoSizeValue()"
-              [attr.height]="logoSizeValue()"
-            />
-            <span [class]="logoTextClasses()">{{ appName }}</span>
+        @if (showLegacy()) {
+          <a [class]="brandClassName" [molLink]="brandToValue()">
+            <div mol-flex [align]="'center'" [gap]="'xs'">
+              <img
+                alt=""
+                [attr.src]="logoSrcValue()"
+                [attr.width]="logoSizeValue()"
+                [attr.height]="logoSizeValue()"
+              />
+              <span [class]="logoTextClasses()">{{ appName }}</span>
+            </div>
+          </a>
+        }
+        <span data-mol-slot="children"><ng-content></ng-content></span>
+        @if (showLegacy()) {
+          <div mol-flex [align]="'center'" [gap]="'sm'">
+            @if (navigation; as nav) {
+              <ul [class]="nav.listClassName">
+                @for (entry of navigationLinks(); track entry.to) {
+                  <li [class]="nav.itemClassName">
+                    <a [molLink]="entry.to" [replace]="entry.link.replace" [state]="entry.link.state" [molNavLinkAttrs]="entry.link" (click)="handleLinkClick(entry.link, $event)">@if (templateOf(entry.link.children); as content) {<ng-container [ngTemplateOutlet]="content"></ng-container>}@else {{{ textOf(entry.link.children) }}}</a>
+                  </li>
+                }
+              </ul>
+            }
+            <span data-mol-slot="themeToggle"
+              ><ng-content select="[slot=themeToggle]"></ng-content
+            ></span>
+            @if (showDefaultToggle()) {
+              <button mol-theme-toggle></button>
+            }
+            <span data-mol-slot="extraActions"
+              ><ng-content select="[slot=extraActions]"></ng-content
+            ></span>
+            <span data-mol-slot="userMenu"><ng-content select="[slot=userMenu]"></ng-content></span>
           </div>
-        </a>
-        <div mol-flex [align]="'center'" [gap]="'sm'">
-          @if (navigation; as nav) {
-            <ul [class]="nav.listClassName">
-              @for (entry of navigationLinks(); track entry.to) {
-                <li [class]="nav.itemClassName">
-                  <a [molLink]="entry.to" [replace]="entry.link.replace" [state]="entry.link.state" [molNavLinkAttrs]="entry.link" (click)="handleLinkClick(entry.link, $event)">@if (templateOf(entry.link.children); as content) {<ng-container [ngTemplateOutlet]="content"></ng-container>}@else {{{ textOf(entry.link.children) }}}</a>
-                </li>
-              }
-            </ul>
-          }
-          <span data-mol-slot="themeToggle"
-            ><ng-content select="[slot=themeToggle]"></ng-content
-          ></span>
-          @if (showDefaultToggle()) {
-            <button mol-theme-toggle></button>
-          }
-          <span data-mol-slot="extraActions"
-            ><ng-content select="[slot=extraActions]"></ng-content
-          ></span>
-          <span data-mol-slot="userMenu"><ng-content select="[slot=userMenu]"></ng-content></span>
-        </div>
+        }
       </div>
     </ng-template>`,
 })
 export class AppHeader {
   /** Brand display name shown next to the logo. */
-  appName = ''
+  appName?: string
   /** Logo image source (defaults to `/logo.svg` at read time). */
   logoSrc?: string
   /** Logo size in pixels (square; defaults to 30 at read time). */
@@ -161,8 +247,8 @@ export class AppHeader {
   /** The i18n provider above the header, or null — React's `useContext(I18nContext)` probe. */
   private readonly i18nProvider = inject(I18N_PROVIDER, { optional: true })
 
-  /** Whether each slot carries projected nodes (drives the default toggle's `@if`). */
-  private readonly slots = signal({ toggle: false, extra: false, menu: false })
+  /** Whether each slot carries projected nodes (drives the default toggle and legacy shell `@if`s). */
+  private readonly slots = signal({ toggle: false, extra: false, menu: false, children: false })
 
   /**
    * The rendered capture spans, kept once a span leaves the DOM so content that
@@ -294,6 +380,22 @@ export class AppHeader {
   }
 
   /**
+   * Whether the legacy brand and right-hand action clusters render.
+   * @returns True when legacy props/slots exist or no default children are projected.
+   */
+  showLegacy(): boolean {
+    const s = this.slots()
+    const hasLegacy =
+      this.appName !== undefined ||
+      this.navigation !== undefined ||
+      this.themeToggle !== undefined ||
+      s.toggle ||
+      s.extra ||
+      s.menu
+    return hasLegacy || !s.children
+  }
+
+  /**
    * Whether the resilient default theme toggle renders: the slot is empty,
    * `themeToggle` is not `null`, and BOTH the theme provider and the i18n
    * provider are provided above the header.
@@ -321,20 +423,23 @@ export class AppHeader {
     const toggle = spans.get('themeToggle')
     const extra = spans.get('extraActions')
     const menu = spans.get('userMenu')
+    const childrenSpan = spans.get('children')
     // Read presence BEFORE relocating: the placement moves the projected nodes out.
     const state = {
       toggle: toggle ? hasContent(toggle) : false,
       extra: extra ? hasContent(extra) : false,
       menu: menu ? hasContent(menu) : false,
+      children: childrenSpan ? hasContent(childrenSpan) : false,
     }
-    for (const span of [toggle, extra, menu]) {
+    for (const span of [toggle, extra, menu, childrenSpan]) {
       if (span) this.relocate(span)
     }
     const current = this.slots()
     if (
       current.toggle !== state.toggle ||
       current.extra !== state.extra ||
-      current.menu !== state.menu
+      current.menu !== state.menu ||
+      current.children !== state.children
     ) {
       this.slots.set(state)
     }

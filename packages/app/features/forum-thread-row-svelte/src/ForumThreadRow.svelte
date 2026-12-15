@@ -28,12 +28,33 @@
     tags,
     voteControls,
     onClick,
+    children,
     className,
   }: ForumThreadRowProps = $props()
 
   const { t } = useTranslation()
 
   const cm = $derived(getClassMap())
+  let childrenPresent = $state<boolean>()
+  const hasChildren = $derived(
+    typeof children === 'function'
+      ? childrenPresent !== false
+      : children !== undefined && children !== null && children !== '',
+  )
+  const hasLegacy = $derived(
+    title !== undefined ||
+      Boolean(excerpt) ||
+      voteScore !== undefined ||
+      replyCount !== undefined ||
+      viewCount !== undefined ||
+      Boolean(pinned) ||
+      Boolean(locked) ||
+      Boolean(author) ||
+      Boolean(createdAt) ||
+      Boolean(tags) ||
+      Boolean(voteControls),
+  )
+  const showLegacy = $derived(hasLegacy || !hasChildren)
 
   // The row's own text, through the same keys React renders (each `t()` read
   // is tracked, so a locale switch re-renders).
@@ -83,74 +104,82 @@
   {#if onClick}
     <button
       type="button"
-      aria-labelledby={nameId}
+      aria-labelledby={showLegacy ? nameId : undefined}
       data-mol-id="forum-thread-row-open"
       onclick={() => onClick?.()}
       class={cm.cn(cm.position('absolute'), cm.inset0, cm.cursorPointer)}
       style="background: transparent; border: medium; padding: 0px"
     ></button>
   {/if}
-  {#if voteControls}
-    <PresentWhileContent class={cm.cn(cm.shrink0, onClick ? cm.position('relative') : undefined)}>
-      {#if typeof voteControls === 'function'}{@render voteControls?.()}{:else}{voteControls}{/if}
-    </PresentWhileContent>
-  {/if}
-  {#if voteScore !== undefined && !voteControls}
-    <div class={cm.cn(cm.shrink0, cm.textCenter, cm.stack(0))}>
-      <span class={cm.cn(cm.textSize('sm'), cm.fontWeight('bold'))}>{voteScore}</span>
-      <span class={cm.textSize('xs')}>{votesLabel()}</span>
-    </div>
-  {/if}
-  <div class={cm.cn(cm.flex1, cm.stack(1))}>
-    <header class={cm.flex({ align: 'center', gap: 'sm', wrap: 'wrap' })}>
-      {#if pinned}
-        <span role="img" aria-label={pinnedLabel()} title={pinnedLabel()}>📌</span>
-      {/if}
-      {#if locked}
-        <span role="img" aria-label={lockedLabel()} title={lockedLabel()}>🔒</span>
-      {/if}
-      <h3
-        id={onClick ? nameId : undefined}
-        class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}
-      >
-        {#if typeof title === 'function'}{@render title?.()}{:else}{title}{/if}
-      </h3>
-    </header>
-    {#if excerpt}
-      <PresentWhileContent tag="p" class={cm.textSize('sm')}>
-        {#if typeof excerpt === 'function'}{@render excerpt?.()}{:else}{excerpt}{/if}
+  {#if showLegacy}
+    {#if voteControls}
+      <PresentWhileContent class={cm.cn(cm.shrink0, onClick ? cm.position('relative') : undefined)}>
+        {#if typeof voteControls === 'function'}{@render voteControls?.()}{:else}{voteControls}{/if}
       </PresentWhileContent>
     {/if}
-    <div class={cm.flex({ align: 'center', gap: 'sm', wrap: 'wrap' })}>
-      {#if author}
-        <PresentWhileContent tag="span" class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}>
-          {#if typeof author === 'function'}{@render author?.()}{:else}{author}{/if}
+    {#if voteScore !== undefined && !voteControls}
+      <div class={cm.cn(cm.shrink0, cm.textCenter, cm.stack(0))}>
+        <span class={cm.cn(cm.textSize('sm'), cm.fontWeight('bold'))}>{voteScore}</span>
+        <span class={cm.textSize('xs')}>{votesLabel()}</span>
+      </div>
+    {/if}
+    <div class={cm.cn(cm.flex1, cm.stack(1))}>
+      <header class={cm.flex({ align: 'center', gap: 'sm', wrap: 'wrap' })}>
+        {#if pinned}
+          <span role="img" aria-label={pinnedLabel()} title={pinnedLabel()}>📌</span>
+        {/if}
+        {#if locked}
+          <span role="img" aria-label={lockedLabel()} title={lockedLabel()}>🔒</span>
+        {/if}
+        <h3
+          id={onClick ? nameId : undefined}
+          class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}
+        >
+          {#if typeof title === 'function'}{@render title?.()}{:else if title !== undefined && title !== null}{title}{/if}
+        </h3>
+      </header>
+      {#if excerpt}
+        <PresentWhileContent tag="p" class={cm.textSize('sm')}>
+          {#if typeof excerpt === 'function'}{@render excerpt?.()}{:else}{excerpt}{/if}
         </PresentWhileContent>
       {/if}
-      {#if createdAt}
-        <PresentWhileContent tag="span" class={cm.textSize('xs')} present={createdAtPresent}
-          >· <ContentOrElse bind:present={createdAtPresent}
-            >{#if typeof createdAt === 'function'}{@render createdAt?.()}{:else}{createdAt}{/if}</ContentOrElse
-          ></PresentWhileContent
+      <div class={cm.flex({ align: 'center', gap: 'sm', wrap: 'wrap' })}>
+        {#if author}
+          <PresentWhileContent
+            tag="span"
+            class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}
+          >
+            {#if typeof author === 'function'}{@render author?.()}{:else}{author}{/if}
+          </PresentWhileContent>
+        {/if}
+        {#if createdAt}
+          <PresentWhileContent tag="span" class={cm.textSize('xs')} present={createdAtPresent}
+            >· <ContentOrElse bind:present={createdAtPresent}
+              >{#if typeof createdAt === 'function'}{@render createdAt?.()}{:else}{createdAt}{/if}</ContentOrElse
+            ></PresentWhileContent
+          >
+        {/if}
+        {#if repliesText() !== undefined}
+          <span class={cm.textSize('xs')}>· {repliesText()}</span>
+        {/if}
+        {#if viewsText() !== undefined}
+          <span class={cm.textSize('xs')}>· {viewsText()}</span>
+        {/if}
+      </div>
+      {#if tags}
+        <PresentWhileContent
+          class={cm.cn(
+            cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
+            onClick ? cm.position('relative') : undefined,
+          )}
+          style="align-self: flex-start"
         >
-      {/if}
-      {#if repliesText() !== undefined}
-        <span class={cm.textSize('xs')}>· {repliesText()}</span>
-      {/if}
-      {#if viewsText() !== undefined}
-        <span class={cm.textSize('xs')}>· {viewsText()}</span>
+          {#if typeof tags === 'function'}{@render tags?.()}{:else}{tags}{/if}
+        </PresentWhileContent>
       {/if}
     </div>
-    {#if tags}
-      <PresentWhileContent
-        class={cm.cn(
-          cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
-          onClick ? cm.position('relative') : undefined,
-        )}
-        style="align-self: flex-start"
-      >
-        {#if typeof tags === 'function'}{@render tags?.()}{:else}{tags}{/if}
-      </PresentWhileContent>
-    {/if}
-  </div>
+  {/if}
+  {#if typeof children === 'function'}<ContentOrElse bind:present={childrenPresent}
+      >{@render children?.()}</ContentOrElse
+    >{:else if children !== undefined && children !== null}{children}{/if}
 </article>

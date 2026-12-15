@@ -10,8 +10,8 @@ import type { Snippet } from 'svelte'
 export interface CollapsibleSectionProps {
   /** Section heading — a snippet, or a plain string. */
   title?: Snippet | string
-  /** Body to show when expanded — the `children` snippet. */
-  children?: Snippet
+  /** Body to show when expanded — the `children` snippet or plain text. */
+  children?: Snippet | string
   /** Controlled expansion — if omitted, the component owns state. */
   expanded?: boolean
   /** Initial expanded state when uncontrolled. Defaults to false. */
@@ -55,4 +55,44 @@ export interface ShowMoreProps<T = unknown> {
   lessKey?: string
   /** Extra classes. */
   className?: string
+}
+
+/** Props accepted by the {@link CollapsibleSectionHeader} component. */
+export interface CollapsibleSectionHeaderProps {
+  /** Header row contents. */
+  children?: Snippet | string
+  /** Extra classes on the header row. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link CollapsibleSectionTitle} component. */
+export interface CollapsibleSectionTitleProps {
+  /** Section title text or nodes. */
+  children?: Snippet | string
+  /** Extra classes on the title heading. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link CollapsibleSectionActions} component. */
+export interface CollapsibleSectionActionsProps {
+  /** Action controls rendered beside the section title. */
+  children?: Snippet | string
+  /** Extra classes on the actions container. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link CollapsibleSectionBody} component. */
+export interface CollapsibleSectionBodyProps {
+  /** Collapsible section body contents. */
+  children?: Snippet | string
+  /** Extra classes on the body container. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
 }

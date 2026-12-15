@@ -30,7 +30,8 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
     createElement('button', { 'data-button': '', disabled }, children),
 }))
 
-const { EditorToolbar } = await import('../EditorToolbar.js')
+const { EditorToolbar, EditorToolbarActions, EditorToolbarGroup, EditorToolbarTitle } =
+  await import('../EditorToolbar.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -98,5 +99,47 @@ describe('EditorToolbar', () => {
     )
     expect(markup).toContain('data-mol-id="et-x"')
     expect(markup).toContain('et-cls')
+  })
+
+  it('renders composable children directly inside the toolbar', () => {
+    const markup = html(
+      createElement(
+        EditorToolbar,
+        { className: 'custom-toolbar' },
+        createElement('span', { 'data-custom': '' }, 'Custom toolbar content'),
+      ),
+    )
+    expect(markup).toContain('custom-toolbar')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom toolbar content')
+    expect(markup).not.toContain('<h1')
+  })
+
+  it('renders compound sub-components with merged className and data-mol-id', () => {
+    const markup = html(
+      createElement(
+        EditorToolbar,
+        { dataMolId: 'tb' },
+        createElement(
+          EditorToolbarGroup,
+          { className: 'grp-cls', dataMolId: 'grp' },
+          createElement(EditorToolbarTitle, { className: 'title-cls', dataMolId: 'ttl' }, 'Draft'),
+        ),
+        createElement(
+          EditorToolbarActions,
+          { className: 'act-cls', dataMolId: 'act' },
+          createElement('button', { type: 'button' }, 'Save'),
+        ),
+      ),
+    )
+    expect(markup).toContain('grp-cls')
+    expect(markup).toContain('data-mol-id="grp"')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('data-mol-id="ttl"')
+    expect(markup).toContain('<h1')
+    expect(markup).toContain('Draft')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="act"')
+    expect(markup).toContain('Save')
   })
 })

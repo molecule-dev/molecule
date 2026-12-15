@@ -29,11 +29,14 @@ import type { TimelineKindTone } from './types.js'
     '[style.left]': "'0px'",
     '[style.top]': "'0px'",
   },
-  template: `<span [class]="iconClasses()">{{ icon() }}</span>`,
+  template: `@if (tone) {
+      <span [class]="iconClasses()">{{ icon() }}</span>
+    }
+    <ng-content></ng-content>`,
 })
 export class ActivityTimelineDot {
   /** Visual treatment for the event's kind. */
-  tone!: TimelineKindTone
+  tone?: TimelineKindTone
   /** Extra classes on the dot. */
   className?: string
 

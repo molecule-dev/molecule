@@ -43,12 +43,12 @@ const TONE = (n: number): ColorVariant => (n > 0 ? 'success' : n < 0 ? 'error' :
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `<div [class]="stackClass()">
-      <span [class]="labelClass()">@if (hasLabel) {<ng-container>{{ label }}</ng-container>}<ng-content select="[slot=label]" /></span><span #periodSpan [class]="cm().textSize('xs')">@if (hasPeriodLabel) {<ng-container>{{ periodLabel }}</ng-container>}<ng-content select="[slot=periodLabel]" /></span>
+  template: `<div #leftDiv [class]="stackClass()">
+      <span #labelSpan [class]="labelClass()">@if (hasLabel) {<ng-container>{{ label }}</ng-container>}<ng-content select="[slot=label]" /></span><span #periodSpan [class]="cm().textSize('xs')">@if (hasPeriodLabel) {<ng-container>{{ periodLabel }}</ng-container>}<ng-content select="[slot=periodLabel]" /></span>
     </div>
-    <div [class]="valuesClass()">
-      <span [class]="currentClass()">@if (hasCurrent) {<ng-container>{{ current }}</ng-container>}<ng-content select="[slot=current]" /></span><span #previousSpan [class]="cm().cn(cm().textSize('xs'))" [style.text-decoration]="'line-through'" [style.opacity]="0.6">@if (hasPrevious) {<ng-container>{{ previous }}</ng-container>}<ng-content select="[slot=previous]" /></span>@if (hasDelta) {<span [class]="deltaClass()">@if (formatDelta) {<ng-container [ngTemplateOutlet]="formatDelta" [ngTemplateOutletContext]="deltaContext()" />}@else {<ng-container>{{ arrow() }} {{ pct() }}%</ng-container>}</span>}
-    </div>`,
+    <div #rightDiv [class]="valuesClass()">
+      <span #currentSpan [class]="currentClass()">@if (hasCurrent) {<ng-container>{{ current }}</ng-container>}<ng-content select="[slot=current]" /></span><span #previousSpan [class]="cm().cn(cm().textSize('xs'))" [style.text-decoration]="'line-through'" [style.opacity]="0.6">@if (hasPrevious) {<ng-container>{{ previous }}</ng-container>}<ng-content select="[slot=previous]" /></span>@if (hasDelta) {<span [class]="deltaClass()">@if (formatDelta) {<ng-container [ngTemplateOutlet]="formatDelta" [ngTemplateOutletContext]="deltaContext()" />}@else {<ng-container>{{ arrow() }} {{ pct() }}%</ng-container>}</span>}
+    </div><ng-content></ng-content>`,
 })
 export class ComparisonRow {
   /** Label for the metric (e.g. "Revenue"): text, or `[slot=label]` content. */
@@ -66,22 +66,39 @@ export class ComparisonRow {
   /** Extra classes. */
   className?: string
 
+  /** The left label/period stack (detached when empty). */
+  @ViewChild('leftDiv', { static: true }) private leftDiv?: ElementRef<HTMLDivElement>
+  /** The label span (detached when empty). */
+  @ViewChild('labelSpan', { static: true }) private labelSpan?: ElementRef<HTMLSpanElement>
   /** The period-label span (always in the label stack; detached while it has nothing to render). */
   @ViewChild('periodSpan', { static: true }) private periodSpan?: ElementRef<HTMLSpanElement>
+  /** The right values container (detached when empty). */
+  @ViewChild('rightDiv', { static: true }) private rightDiv?: ElementRef<HTMLDivElement>
+  /** The current-value span (detached when empty). */
+  @ViewChild('currentSpan', { static: true }) private currentSpan?: ElementRef<HTMLSpanElement>
   /** The previous-value span (always in the values row; detached while it has nothing to render). */
   @ViewChild('previousSpan', { static: true }) private previousSpan?: ElementRef<HTMLSpanElement>
 
   /**
-   * Keeps each optional span on the page only while it renders a text input or
-   * projected content, re-decided whenever either changes (a slot taken away
-   * and given back included).
+   * Keeps each optional span and legacy wrapper on the page only while it renders
+   * an input or projected content, re-decided whenever either changes.
    */
   constructor() {
     usePlacement((hasContent) => {
+      const label = this.labelSpan?.nativeElement
       const period = this.periodSpan?.nativeElement
-      setElementPresent(period, this.hasPeriodLabel || (period ? hasContent(period) : false))
+      const current = this.currentSpan?.nativeElement
       const previous = this.previousSpan?.nativeElement
-      setElementPresent(previous, this.hasPrevious || (previous ? hasContent(previous) : false))
+      const showLabel = this.hasLabel || (label ? hasContent(label) : false)
+      const showPeriod = this.hasPeriodLabel || (period ? hasContent(period) : false)
+      const showCurrent = this.hasCurrent || (current ? hasContent(current) : false)
+      const showPrevious = this.hasPrevious || (previous ? hasContent(previous) : false)
+      setElementPresent(label, showLabel)
+      setElementPresent(period, showPeriod)
+      setElementPresent(this.leftDiv?.nativeElement, showLabel || showPeriod)
+      setElementPresent(current, showCurrent)
+      setElementPresent(previous, showPrevious)
+      setElementPresent(this.rightDiv?.nativeElement, showCurrent || showPrevious || this.hasDelta)
     })
   }
 
@@ -153,7 +170,7 @@ export class ComparisonRow {
    * @returns True when the label input renders as text.
    */
   get hasLabel(): boolean {
-    return this.label !== undefined && this.label !== null
+    return this.label !== undefined && this.label !== null && this.label !== ''
   }
 
   /**
@@ -161,16 +178,16 @@ export class ComparisonRow {
    * @returns True when the current input renders as text.
    */
   get hasCurrent(): boolean {
-    return this.current !== undefined && this.current !== null
+    return this.current !== undefined && this.current !== null && this.current !== ''
   }
 
   /**
    * Whether the previous value renders as text: React's
-   * `previous !== undefined`.
+   * `slot(previous) !== undefined`.
    * @returns True when the struck-through value shows.
    */
   get hasPrevious(): boolean {
-    return this.previous !== undefined
+    return this.previous !== undefined && this.previous !== null && this.previous !== ''
   }
 
   /**

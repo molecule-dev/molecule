@@ -116,4 +116,15 @@ describe('Breadcrumb', () => {
     expect(markup).toContain('data-mol-id="bc-x"')
     expect(markup).toContain('bc-cls')
   })
+
+  it('renders custom children and merges className', () => {
+    const markup = render({
+      items,
+      className: 'custom-bc',
+      children: h('span', { 'data-child': 'extra' }, 'Extra'),
+    })
+    expect(markup).toContain('data-child="extra"')
+    expect(markup).toContain('Extra')
+    expect(markup).toContain('custom-bc')
+  })
 })

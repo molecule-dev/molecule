@@ -61,13 +61,13 @@ import type { TesterBotOption, TesterMessage } from './types.js'
   },
   // prettier-ignore
   template: `<div #botBar [class]="botBarClasses()"><label for="chatbot-tester-bot-select" [class]="botLabelClasses()">@if (botLabelTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (hasBotLabelText()) {<ng-container>{{ textOf(botPickerLabel) }}</ng-container>} @else {<span #botLabelDefault>{{ botLabelDefaultText() }}</span><span #botLabelSlot><ng-content select="[slot=botPickerLabel]"></ng-content></span>}</label><select #botSelect id="chatbot-tester-bot-select" (change)="handleBotChange($event)" [class]="selectClasses()">@for (bot of botsOf(); track bot.id) {<option [value]="bot.id">{{ bot.name || bot.id }}</option>}</select></div>
-<mol-chatbot-tester-messages [messages]="messages" [loading]="loading" [emptyState]="emptyState"><ng-container ngProjectAs="[slot=emptyState]"><ng-content select="[slot=emptyState]"></ng-content></ng-container></mol-chatbot-tester-messages>
+@if (hasLegacy()) {<mol-chatbot-tester-messages [messages]="messagesOf()" [loading]="loading" [emptyState]="emptyState"><ng-container ngProjectAs="[slot=emptyState]"><ng-content select="[slot=emptyState]"></ng-content></ng-container></mol-chatbot-tester-messages>}
 <p #errorRow role="alert" [class]="errorClasses()"><span #errorSlot>@if (errorTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />} @else if (hasErrorText()) {<ng-container>{{ textOf(error) }}</ng-container>}<ng-content select="[slot=error]"></ng-content></span></p>
-<div mol-chatbot-tester-input [value]="input" [onChange]="setInput" [onSend]="handleSend" [loading]="loading" [placeholder]="inputPlaceholder" [sendLabel]="sendLabel"></div>`,
+@if (hasLegacy()) {<div mol-chatbot-tester-input [value]="input" [onChange]="setInput" [onSend]="handleSend" [loading]="loading" [placeholder]="inputPlaceholder" [sendLabel]="sendLabel"></div>}<ng-content></ng-content>`,
 })
 export class ChatbotTester {
   /** The transcript, in display order. */
-  messages: TesterMessage[] = []
+  messages?: TesterMessage[]
   /** A reply is in flight: the composer and its send action are disabled. */
   loading?: boolean
   /** Called with the trimmed composer text when the user sends. */
@@ -175,6 +175,14 @@ export class ChatbotTester {
       this.cm().sp('py', 2),
       this.cm().textError,
     )
+  }
+
+  /**
+   * Whether the legacy messages + input layout renders.
+   * @returns True when `messages` or `onSend` was supplied.
+   */
+  hasLegacy(): boolean {
+    return this.messages !== undefined || this.onSend !== undefined
   }
 
   /**

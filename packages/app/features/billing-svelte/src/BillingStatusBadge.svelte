@@ -10,7 +10,7 @@
   import { useBillingStatus, useCancelSubscription } from './hooks.js'
   import type { BillingStatusBadgeProps } from './types.js'
 
-  let { onCanceled, className, showCancel = true }: BillingStatusBadgeProps = $props()
+  let { onCanceled, className, showCancel = true, children }: BillingStatusBadgeProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -53,6 +53,6 @@
           defaultValue: 'Could not cancel. Please try again.',
         })}
       </p>
-    {/if}
+    {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {/if}

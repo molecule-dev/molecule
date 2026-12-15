@@ -62,7 +62,16 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
 
 import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
-import { ChartCard } from '../ChartCard.js'
+import {
+  ChartCard,
+  ChartCardActions,
+  ChartCardBody,
+  ChartCardDescription,
+  ChartCardFooter,
+  ChartCardHeader,
+  ChartCardSummary,
+  ChartCardTitle,
+} from '../ChartCard.js'
 import { ChartLegend } from '../ChartLegend.js'
 
 afterEach(() => {
@@ -148,6 +157,78 @@ describe('ChartCard', () => {
     expect(markup).toContain('data-mol-id="chart-x"')
     expect(markup).toContain('cc-cls')
   })
+
+  it('composes freely with children and compound sub-components without requiring title', () => {
+    const markup = render(
+      ChartCard,
+      { className: 'composed-card' },
+      {
+        default: () => [
+          h(ChartCardHeader, null, {
+            default: () => [
+              h('div', null, [
+                h(ChartCardTitle, null, { default: () => ['Revenue'] }),
+                h(ChartCardDescription, null, { default: () => ['Last 12 months'] }),
+              ]),
+              h(ChartCardActions, null, {
+                default: () => [h('button', { type: 'button' }, '30d')],
+              }),
+            ],
+          }),
+          h(ChartCardSummary, null, { default: () => ['Total 12,345'] }),
+          h(
+            ChartCardBody,
+            { minChartHeight: 320 },
+            { default: () => [h('div', { 'data-plot': '' }, 'plot')] },
+          ),
+          h(ChartCardFooter, null, { default: () => ['Source: ledger'] }),
+        ],
+      },
+    )
+    expect(markup).toContain('composed-card')
+    expect(markup).toContain('<header')
+    expect(markup).toContain('Revenue')
+    expect(markup).toContain('Last 12 months')
+    expect(markup).toContain('30d')
+    expect(markup).toContain('Total 12,345')
+    expect(markup).toContain('data-plot=""')
+    expect(markup).toContain('Source: ledger')
+    expect(markup).toMatch(/min-height:\s*320px/)
+  })
+
+  it('forwards className and dataMolId on ChartCard compound sub-components', () => {
+    const markup = [
+      render(ChartCardHeader, { className: 'h-cls', dataMolId: 'cc-h' }, { default: () => ['H'] }),
+      render(ChartCardTitle, { className: 't-cls', dataMolId: 'cc-t' }, { default: () => ['T'] }),
+      render(
+        ChartCardDescription,
+        { className: 'd-cls', dataMolId: 'cc-d' },
+        { default: () => ['D'] },
+      ),
+      render(ChartCardActions, { className: 'a-cls', dataMolId: 'cc-a' }, { default: () => ['A'] }),
+      render(ChartCardSummary, { className: 's-cls', dataMolId: 'cc-s' }, { default: () => ['S'] }),
+      render(ChartCardBody, { className: 'b-cls', dataMolId: 'cc-b' }, { default: () => ['B'] }),
+      render(ChartCardFooter, { className: 'f-cls', dataMolId: 'cc-f' }, { default: () => ['F'] }),
+    ].join('')
+    for (const token of [
+      'h-cls',
+      'data-mol-id="cc-h"',
+      't-cls',
+      'data-mol-id="cc-t"',
+      'd-cls',
+      'data-mol-id="cc-d"',
+      'a-cls',
+      'data-mol-id="cc-a"',
+      's-cls',
+      'data-mol-id="cc-s"',
+      'b-cls',
+      'data-mol-id="cc-b"',
+      'f-cls',
+      'data-mol-id="cc-f"',
+    ]) {
+      expect(markup).toContain(token)
+    }
+  })
 })
 
 describe('ChartLegend', () => {
@@ -195,5 +276,15 @@ describe('ChartLegend', () => {
   it('forwards className', () => {
     const markup = render(ChartLegend, { items, className: 'leg-cls' })
     expect(markup).toContain('leg-cls')
+  })
+
+  it('renders children inside the legend', () => {
+    const markup = render(
+      ChartLegend,
+      { items },
+      { default: () => [h('span', { 'data-extra': '' }, 'Custom item')] },
+    )
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Custom item')
   })
 })

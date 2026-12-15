@@ -24,4 +24,6 @@ export interface CopyLinkFieldProps {
   size?: 'sm' | 'md'
   /** Extra classes. */
   className?: string
+  /** Optional composable child content projected below the link row. */
+  children?: unknown
 }

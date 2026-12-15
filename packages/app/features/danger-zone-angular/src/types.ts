@@ -34,6 +34,8 @@ export interface ConfirmDialogProps {
   children?: unknown
   /** Disables both buttons; the caller owns the pending state. */
   loading?: boolean
+  /** Extra classes on the modal surface. */
+  className?: string
 }
 
 /**
@@ -60,6 +62,46 @@ export interface DangerZoneSectionProps {
   /** Additional content between description and button (e.g. a confirm-text input), projected as the element's default content. */
   children?: unknown
   /** Extra classes on the Card (the host element). */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DangerZoneSectionHeader}. */
+export interface DangerZoneSectionHeaderProps {
+  /** Header content (projected as default content). */
+  children?: unknown
+  /** Extra classes on the header element. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DangerZoneSectionTitle}. */
+export interface DangerZoneSectionTitleProps {
+  /** Title content (projected as default content). */
+  children?: unknown
+  /** Extra classes on the heading element. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DangerZoneSectionDescription}. */
+export interface DangerZoneSectionDescriptionProps {
+  /** Description content (projected as default content). */
+  children?: unknown
+  /** Extra classes on the paragraph element. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link DangerZoneSectionActions}. */
+export interface DangerZoneSectionActionsProps {
+  /** Action controls (projected as default content). */
+  children?: unknown
+  /** Extra classes on the actions row. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string

@@ -82,8 +82,9 @@ export const ClassSchedule = defineComponent({
     onEventClick: Function as PropType<(event: ScheduleEvent) => void>,
     onSlotClick: Function as PropType<(slot: ScheduleSlot) => void>,
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const { t } = useTranslation()
     // Base of the day headers' ids — the columns' `aria-labelledby` names them
     // (a generated id, never one derived from data).
@@ -198,7 +199,7 @@ export const ClassSchedule = defineComponent({
         // Empty-slot click targets — one button per hour row, only while
         // `onSlotClick` is set: a focusable button that does nothing would be
         // a keyboard trap.
-        const slots: VNode[] = props.onSlotClick
+        const slotButtons: VNode[] = props.onSlotClick
           ? Array.from({ length: hourCount }).map((_, i) => {
               const slotStart = startMinutes + i * MINUTES_PER_HOUR
               return h('button', {
@@ -347,9 +348,15 @@ export const ClassSchedule = defineComponent({
             class: cm.cn(cm.position('relative')),
             style: { height: `${totalHeightPx}px` },
           },
-          [...slots, ...tiles],
+          [...slotButtons, ...tiles],
         )
       })
+
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
 
       // A named `group`, not a `grid`: the layout is a CSS grid, not an ARIA
       // grid — it has no rows and no grid keyboard model, and `role="grid"`
@@ -388,6 +395,7 @@ export const ClassSchedule = defineComponent({
               ...dayColumns,
             ],
           ),
+          ...defaultChildren,
         ],
       )
     }

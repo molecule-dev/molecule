@@ -330,6 +330,52 @@ export const dataTableUiFeature: FeatureCases = {
             rowKey,
           },
         },
+        {
+          name: 'composed with children and compound sub-components',
+          props: { className: 'parity-token', dataMolId: 'dtc-composed' },
+          children: [
+            {
+              component: 'DataTableCardHeader',
+              children: [{ component: 'DataTableCardTitle', children: ['Composed table'] }],
+            },
+            {
+              component: 'DataTableCardBody',
+              children: [
+                { tag: 'p', attrs: { 'data-custom-body': '' }, children: ['Custom body'] },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'DataTableCardHeader',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'dtc-header' },
+          children: [{ tag: 'span', children: ['Header'] }],
+        },
+      ],
+    },
+    {
+      component: 'DataTableCardTitle',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'dtc-title' },
+          children: ['Team members'],
+        },
+      ],
+    },
+    {
+      component: 'DataTableCardBody',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'dtc-body' },
+          children: [{ tag: 'div', children: ['Body'] }],
+        },
       ],
     },
     {
@@ -357,6 +403,11 @@ export const dataTableUiFeature: FeatureCases = {
           name: 'the slots arrive on a props change',
           props: { left: '5 selected' },
           interactions: [{ type: 'props', props: { right: 'Page 2' } }],
+        },
+        {
+          name: 'composed with children without legacy slots',
+          props: { className: 'parity-token' },
+          children: [{ tag: 'span', attrs: { 'data-summary': '' }, children: ['10 rows'] }],
         },
       ],
     },
@@ -386,6 +437,45 @@ export const dataTableUiFeature: FeatureCases = {
           name: 'the right slot arrives on a props change',
           props: { left: 'Members' },
           interactions: [{ type: 'props', props: { right: 'Add' } }],
+        },
+        {
+          name: 'composed with children and compound sub-components',
+          props: { className: 'parity-token' },
+          children: [
+            {
+              component: 'TableToolbarRow',
+              children: [
+                {
+                  component: 'TableToolbarGroup',
+                  children: [{ tag: 'h2', children: ['Members'] }],
+                },
+                {
+                  component: 'TableToolbarGroup',
+                  children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Add'] }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'TableToolbarRow',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'tb-row' },
+          children: [{ tag: 'span', children: ['Row'] }],
+        },
+      ],
+    },
+    {
+      component: 'TableToolbarGroup',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'tb-group' },
+          children: [{ tag: 'span', children: ['Group'] }],
         },
       ],
     },

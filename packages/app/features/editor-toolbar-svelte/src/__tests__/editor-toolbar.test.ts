@@ -39,18 +39,22 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { EditorToolbar } from '../components.js'
+import {
+  EditorToolbar,
+  EditorToolbarActions,
+  EditorToolbarGroup,
+  EditorToolbarTitle,
+} from '../components.js'
 import type { EditorToolbarProps } from '../types.js'
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
 
-/** The component mounted by the running test, torn down after each. */
-let instance: ReturnType<typeof mount> | null = null
+/** Components mounted by the running test, torn down after each. */
+const instances: Array<ReturnType<typeof mount>> = []
 
 afterEach(async () => {
-  if (instance) await unmount(instance)
-  instance = null
+  for (const inst of instances.splice(0)) await unmount(inst)
   document.body.innerHTML = ''
 })
 
@@ -63,7 +67,7 @@ afterEach(async () => {
 const render = (props: EditorToolbarProps): string => {
   const container = document.createElement('div')
   document.body.appendChild(container)
-  instance = mount(EditorToolbar, { target: container, props })
+  instances.push(mount(EditorToolbar, { target: container, props }))
   flushSync()
   return container.innerHTML
 }
@@ -120,5 +124,57 @@ describe('EditorToolbar', () => {
     const markup = render({ title: raw('T'), dataMolId: 'et-x', className: 'et-cls' })
     expect(markup).toContain('data-mol-id="et-x"')
     expect(markup).toContain('et-cls')
+  })
+
+  it('renders composable children directly inside the toolbar', () => {
+    const markup = render({
+      className: 'custom-toolbar',
+      children: raw('<span data-custom>Custom toolbar content</span>'),
+    })
+    expect(markup).toContain('custom-toolbar')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom toolbar content')
+    expect(markup).not.toContain('<h1')
+  })
+
+  it('renders compound sub-components with merged className and data-mol-id', () => {
+    const grpHost = document.createElement('div')
+    const titleHost = document.createElement('div')
+    const actHost = document.createElement('div')
+    document.body.append(grpHost, titleHost, actHost)
+
+    instances.push(
+      mount(EditorToolbarGroup, {
+        target: grpHost,
+        props: { className: 'grp-cls', dataMolId: 'grp', children: raw('<span>Group</span>') },
+      }),
+    )
+    instances.push(
+      mount(EditorToolbarTitle, {
+        target: titleHost,
+        props: { className: 'title-cls', dataMolId: 'ttl', children: 'Draft' },
+      }),
+    )
+    instances.push(
+      mount(EditorToolbarActions, {
+        target: actHost,
+        props: {
+          className: 'act-cls',
+          dataMolId: 'act',
+          children: raw('<button type="button">Save</button>'),
+        },
+      }),
+    )
+    flushSync()
+
+    expect(grpHost.innerHTML).toContain('grp-cls')
+    expect(grpHost.innerHTML).toContain('data-mol-id="grp"')
+    expect(titleHost.innerHTML).toContain('title-cls')
+    expect(titleHost.innerHTML).toContain('data-mol-id="ttl"')
+    expect(titleHost.innerHTML).toContain('<h1')
+    expect(titleHost.innerHTML).toContain('Draft')
+    expect(actHost.innerHTML).toContain('act-cls')
+    expect(actHost.innerHTML).toContain('data-mol-id="act"')
+    expect(actHost.innerHTML).toContain('Save')
   })
 })

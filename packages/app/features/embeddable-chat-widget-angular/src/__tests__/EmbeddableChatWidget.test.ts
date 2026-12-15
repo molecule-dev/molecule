@@ -32,6 +32,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { provideDomPlacement } from '@molecule/app-angular'
 import { createSimpleI18nProvider, setProvider as setI18nProvider } from '@molecule/app-i18n'
 
+import { EmbeddableChatLauncher } from '../embeddable-chat-launcher.component.js'
+import { EmbeddableChatPanel } from '../embeddable-chat-panel.component.js'
 import { EmbeddableChatWidget } from '../embeddable-chat-widget.component.js'
 import { mountEmbeddableChatWidget } from '../mount.js'
 import type { EmbeddableChatWidgetConfig } from '../types.js'
@@ -210,6 +212,84 @@ describe('<EmbeddableChatWidget>', () => {
     const launcher = host.querySelector('[data-mol-id="embeddable-chat-launcher"]') as HTMLElement
     expect(launcher.style.left).toBe('24px')
     expect(launcher.style.right).toBe('')
+  })
+
+  it('renders custom children and className on EmbeddableChatLauncher', async () => {
+    setI18nProvider(createSimpleI18nProvider('en'))
+    const Host = Component({
+      selector: 'mol-launcher-children-host',
+      standalone: true,
+      imports: [EmbeddableChatLauncher as Type<unknown>],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<mol-embeddable-chat-launcher [visible]="true" position="bottom-right" className="launcher-custom"><span data-custom-launcher>Help</span></mol-embeddable-chat-launcher>`,
+    })(class LauncherHost {})
+    const appRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    mounted.push(appRef)
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    const launcher = host.querySelector('[data-mol-id="embeddable-chat-launcher"]') as HTMLElement
+    expect(launcher.className).toContain('launcher-custom')
+    expect(launcher.querySelector('[data-custom-launcher]')?.textContent).toBe('Help')
+    expect(launcher.querySelector('svg')).toBeNull()
+  })
+
+  it('renders custom children and className on EmbeddableChatPanel and EmbeddableChatWidget', async () => {
+    setI18nProvider(createSimpleI18nProvider('en'))
+    const cfg = configWith(makeStreamingFetch([]))
+    const PanelHost = Component({
+      selector: 'mol-panel-children-host',
+      standalone: true,
+      imports: [EmbeddableChatPanel as Type<unknown>],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<mol-embeddable-chat-panel [visible]="true" position="bottom-right" [config]="config" className="panel-custom"><div data-panel-extra>Disclaimer</div></mol-embeddable-chat-panel>`,
+    })(
+      class PanelHostImpl {
+        config = cfg
+      },
+    )
+    const panelApp = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    mounted.push(panelApp)
+    const panelRef = createComponent(PanelHost, { environmentInjector: panelApp.injector })
+    const panelHost = panelRef.location.nativeElement as HTMLElement
+    document.body.appendChild(panelHost)
+    panelApp.attachView(panelRef.hostView)
+    panelApp.tick()
+    const panel = panelHost.querySelector('[data-mol-id="embeddable-chat-panel"]') as HTMLElement
+    expect(panel.className).toContain('panel-custom')
+    expect(panel.querySelector('[data-panel-extra]')?.textContent).toBe('Disclaimer')
+
+    const WidgetHost = Component({
+      selector: 'mol-widget-children-host',
+      standalone: true,
+      imports: [EmbeddableChatWidget as Type<unknown>],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<mol-embeddable-chat-widget [config]="config" [defaultOpen]="true" className="widget-custom"><div data-widget-extra>Quick replies</div></mol-embeddable-chat-widget>`,
+    })(
+      class WidgetHostImpl {
+        config = cfg
+      },
+    )
+    const widgetApp = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    mounted.push(widgetApp)
+    const widgetRef = createComponent(WidgetHost, { environmentInjector: widgetApp.injector })
+    const widgetHost = widgetRef.location.nativeElement as HTMLElement
+    document.body.appendChild(widgetHost)
+    widgetApp.attachView(widgetRef.hostView)
+    widgetApp.tick()
+    const widgetPanel = widgetHost.querySelector(
+      '[data-mol-id="embeddable-chat-panel"]',
+    ) as HTMLElement
+    expect(widgetPanel.className).toContain('widget-custom')
+    expect(widgetPanel.querySelector('[data-widget-extra]')?.textContent).toBe('Quick replies')
   })
 })
 

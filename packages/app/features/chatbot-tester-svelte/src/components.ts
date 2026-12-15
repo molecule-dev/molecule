@@ -6,5 +6,8 @@
  */
 
 export { default as ChatbotTester } from './ChatbotTester.svelte'
+export { default as ChatbotTesterBotBar } from './ChatbotTesterBotBar.svelte'
+export { default as ChatbotTesterEmptyState } from './ChatbotTesterEmptyState.svelte'
+export { default as ChatbotTesterError } from './ChatbotTesterError.svelte'
 export { default as ChatbotTesterInput } from './ChatbotTesterInput.svelte'
 export { default as ChatbotTesterMessages } from './ChatbotTesterMessages.svelte'

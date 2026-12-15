@@ -21,6 +21,8 @@ export interface EmptyStateProps {
   description?: unknown
   /** Optional action for a general empty state. */
   action?: unknown
+  /** Composable projected default content. */
+  children?: unknown
   /**
    * The selected view's translated message and required recovery element, kept
    * together so a filtered or personal list never reuses the whole
@@ -47,6 +49,52 @@ export interface EmptyStateProps {
   iconWrapperClassName?: string
 }
 
+/** Props accepted by {@link EmptyStateIcon}. */
+export interface EmptyStateIconProps {
+  /** Visual scale tier matching the parent empty state. Defaults to `'lg'`. */
+  size?: 'sm' | 'md' | 'lg'
+  /** Projected icon or visual content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link EmptyStateTitle}. */
+export interface EmptyStateTitleProps {
+  /** Visual scale tier matching the parent empty state. Defaults to `'lg'`. */
+  size?: 'sm' | 'md' | 'lg'
+  /** Semantic heading level (`h2`–`h6`). Defaults to `3`. */
+  headingLevel?: 2 | 3 | 4 | 5 | 6
+  /** Projected heading content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link EmptyStateDescription}. */
+export interface EmptyStateDescriptionProps {
+  /** Projected description copy. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link EmptyStateActions}. */
+export interface EmptyStateActionsProps {
+  /** Projected action controls. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
 /**
  * Props accepted by {@link CtaCard} — the same props
  * `@molecule/app-empty-state-react` accepts. Node props are an input (a string,
@@ -66,10 +114,72 @@ export interface CtaCardProps {
   action?: unknown
   /** Optional visual / illustration — a `TemplateRef`, or `[slot=media]`. */
   media?: unknown
+  /** Composable projected default content. */
+  children?: unknown
   /** `'horizontal'` renders media beside text; `'vertical'` stacks them. Defaults to `'vertical'`. */
   layout?: 'vertical' | 'horizontal'
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
   /** Override outer wrapper classes. */
   className?: string
+}
+
+/** Props accepted by {@link CtaCardMedia}. */
+export interface CtaCardMediaProps {
+  /** Projected visual / illustration content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link CtaCardBody}. */
+export interface CtaCardBodyProps {
+  /** Projected card body content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link CtaCardEyebrow}. */
+export interface CtaCardEyebrowProps {
+  /** Projected eyebrow content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link CtaCardTitle}. */
+export interface CtaCardTitleProps {
+  /** Projected heading content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link CtaCardDescription}. */
+export interface CtaCardDescriptionProps {
+  /** Projected description copy. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link CtaCardActions}. */
+export interface CtaCardActionsProps {
+  /** Projected call-to-action controls. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
 }

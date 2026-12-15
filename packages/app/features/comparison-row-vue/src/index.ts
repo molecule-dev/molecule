@@ -42,4 +42,5 @@
  */
 
 export * from './ComparisonRow.js'
+export * from './ComparisonRowParts.js'
 export * from './types.js'

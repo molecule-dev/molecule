@@ -33,11 +33,101 @@ const slotOrProp = (
 }
 
 /**
+ * Two-column body row for a composed {@link DetailPageLayout}.
+ *
+ * @param props - Component props (see `DetailPageLayoutBodyProps`).
+ * @returns The body component.
+ */
+export const DetailPageLayoutBody = defineComponent({
+  name: 'DetailPageLayoutBody',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(cm.flex({ align: 'start', gap: 'lg', direction: 'row' }), props.className),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Main content column for a composed {@link DetailPageLayout}.
+ *
+ * @param props - Component props (see `DetailPageLayoutMainProps`).
+ * @returns The main column component.
+ */
+export const DetailPageLayoutMain = defineComponent({
+  name: 'DetailPageLayoutMain',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'main',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(cm.flex1, props.className),
+        },
+        [h('div', { class: cm.stack(4) }, slotOrProp(slots.default, props.children))],
+      )
+  },
+})
+
+/**
+ * Sidebar column for a composed {@link DetailPageLayout}.
+ *
+ * @param props - Component props (see `DetailPageLayoutSidebarProps`).
+ * @returns The sidebar component.
+ */
+export const DetailPageLayoutSidebar = defineComponent({
+  name: 'DetailPageLayoutSidebar',
+  props: {
+    children: null,
+    width: {
+      type: String as PropType<'sm' | 'md' | 'lg'>,
+      default: 'md',
+    },
+    className: String,
+    dataMolId: String,
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'aside',
+        {
+          'data-mol-id': props.dataMolId,
+          class: props.className ? cm.cn(props.className) : undefined,
+          style: {
+            flexBasis: `${SIDEBAR_WIDTH[props.width] * 4}px`,
+            flexShrink: 0,
+          },
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
  * Two- or three-row detail-page scaffold.
  *
  * Layout: breadcrumb (optional), top bar (optional sticky), two-column
  * body with a main region and an optional sidebar on either side.
- * Apps fill the slots with their own cards/sections.
+ * Apps fill the slots with their own cards/sections, or compose freely with
+ * `children`.
  *
  * @param props - Component props (see {@link DetailPageLayoutProps}).
  * @returns The detail page layout component.
@@ -57,6 +147,7 @@ export const DetailPageLayout = defineComponent({
       type: String as PropType<'sm' | 'md' | 'lg'>,
       default: 'md',
     },
+    children: null,
     className: String,
     dataMolId: String,
   },
@@ -68,8 +159,10 @@ export const DetailPageLayout = defineComponent({
         flexBasis: `${SIDEBAR_WIDTH[props.sidebarWidth] * 4}px`,
         flexShrink: 0,
       }
+      const mainNodes = slotOrProp(slots.main, props.main)
       const sidebarLeft = slotOrProp(slots.sidebar, props.sidebar)
       const hasSidebar = sidebarLeft.length > 0
+      const hasBody = mainNodes.length > 0 || hasSidebar
       // React's two sidebar places are different elements, so moving the sidebar to the other
       // side mounts it again there. Vue's diff would move an unkeyed <aside> and keep its
       // components, so each place has its own key.
@@ -79,9 +172,7 @@ export const DetailPageLayout = defineComponent({
           : null
       const body: VNodeChild[] = [
         aside('left'),
-        h('main', { class: cm.flex1 }, [
-          h('div', { class: cm.stack(4) }, slotOrProp(slots.main, props.main)),
-        ]),
+        h('main', { class: cm.flex1 }, [h('div', { class: cm.stack(4) }, mainNodes)]),
         aside('right'),
       ]
       return h(
@@ -93,19 +184,24 @@ export const DetailPageLayout = defineComponent({
         [
           ...slotOrProp(slots.breadcrumb, props.breadcrumb),
           ...slotOrProp(slots.topBar, props.topBar),
-          h(
-            'div',
-            {
-              class: cm.cn(
-                cm.flex({
-                  align: 'start',
-                  gap: 'lg',
-                  direction: props.sidebarPosition === 'left' ? 'row' : 'row',
-                }),
-              ),
-            },
-            body,
-          ),
+          ...(hasBody
+            ? [
+                h(
+                  'div',
+                  {
+                    class: cm.cn(
+                      cm.flex({
+                        align: 'start',
+                        gap: 'lg',
+                        direction: props.sidebarPosition === 'left' ? 'row' : 'row',
+                      }),
+                    ),
+                  },
+                  body,
+                ),
+              ]
+            : []),
+          ...slotOrProp(slots.default, props.children),
         ],
       )
     }
