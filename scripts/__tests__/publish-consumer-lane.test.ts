@@ -18,7 +18,13 @@ import {
   requiredMoleculePeers,
   requiredPeerCycles,
 } from '../lib/publish-order.mjs'
-import { envPublishDelaySeconds } from '../lib/publish-pacing.mjs'
+import {
+  envPublishBurstCount,
+  envPublishBurstDelaySeconds,
+  envPublishDelaySeconds,
+  publishIntervalMs,
+  remainingIntervalMs,
+} from '../lib/publish-pacing.mjs'
 
 const pkg = (name: string, dependencies = {}, peerDependencies = {}) => ({
   name: `@molecule/${name}`,
@@ -82,6 +88,10 @@ async function publish(
     requiredMoleculePeers,
     requiredPeerCycles,
     envPublishDelaySeconds,
+    envPublishBurstCount,
+    envPublishBurstDelaySeconds,
+    publishIntervalMs,
+    remainingIntervalMs,
     withoutHeldPackages,
     HELD_CHANGESETS_FILE,
     parseHeldRecord: () => {
@@ -223,7 +233,7 @@ describe('consumer publication lane', () => {
       { phase: 'updates', delayServe: 50_000 },
     )
     expect(result.attempts).toEqual(['@molecule/new-required', '@molecule/z-fix'])
-    expect(result.delays.filter((ms) => ms === 20_000)).toHaveLength(2)
+    expect(result.delays.filter((ms) => ms === 2_000)).toHaveLength(1)
     expect(result.exitCode).toBe(0)
     expect(result.logs).toContain('moved to the end of the queue')
   })
@@ -252,7 +262,7 @@ describe('consumer publication lane', () => {
       ])
       expect(result.exitCode).toBe(1)
       expect(result.logs).toContain('RATE LIMITED')
-      expect(result.delays).toEqual([20_000, 20_000])
+      expect(result.delays).toEqual([2_000, 2_000])
     },
   )
 

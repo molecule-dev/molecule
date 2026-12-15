@@ -67,7 +67,13 @@ import {
   requiredMoleculePeers,
   requiredPeerCycles,
 } from './lib/publish-order.mjs'
-import { envPublishDelaySeconds } from './lib/publish-pacing.mjs'
+import {
+  envPublishBurstCount,
+  envPublishBurstDelaySeconds,
+  envPublishDelaySeconds,
+  publishIntervalMs,
+  remainingIntervalMs,
+} from './lib/publish-pacing.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -87,6 +93,8 @@ const flag = (name, fallback) => {
 // it, so `node script.mjs --limit 1` becomes npm's flags and fails EUNKNOWNCONFIG.
 // Env vars survive that intact.
 const DELAY_S = flag('delay', envPublishDelaySeconds(process.env.MOL_PUBLISH_DELAY))
+const BURST_COUNT = envPublishBurstCount(process.env.MOL_PUBLISH_BURST_COUNT)
+const BURST_DELAY_S = envPublishBurstDelaySeconds(process.env.MOL_PUBLISH_BURST_DELAY)
 const LIMIT = flag('limit', Number(process.env.MOL_PUBLISH_LIMIT) || Infinity)
 const DRY = args.includes('--dry-run')
 const PHASE = process.env.MOL_PUBLISH_PHASE || 'all'
@@ -659,6 +667,7 @@ for (const pkg of todo) {
     continue
   }
   attempted++
+  const publishStartedAt = now()
   let published = false
   // How this package came to count as published — a real upload or npm saying
   // the version was already there. Printed per package below.
@@ -964,7 +973,16 @@ for (const pkg of todo) {
           : ` \u2014 npm acknowledged it; the registry is not serving it yet (${availability})`) +
         ` (${done}/${todo.length - deferred.size})\n`,
     )
-    if (attempted < LIMIT) await sleep(DELAY_S * 1000)
+    if (attempted < LIMIT && pkg !== todo.at(-1)) {
+      const intervalMs = publishIntervalMs({
+        attempted,
+        delaySeconds: DELAY_S,
+        burstCount: BURST_COUNT,
+        burstDelaySeconds: BURST_DELAY_S,
+      })
+      const waitMs = remainingIntervalMs(publishStartedAt, intervalMs, now())
+      if (waitMs > 0) await sleep(waitMs)
+    }
   } else if (!failed.some((f) => f.name === pkg.name)) {
     failed.push({ name: pkg.name, error: `stopped: ${abortReason}` })
   }

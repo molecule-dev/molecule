@@ -26,6 +26,7 @@ import {
   missingDependency,
   requiredMoleculePeers,
 } from '../lib/publish-order.mjs'
+import { publishIntervalMs, remainingIntervalMs } from '../lib/publish-pacing.mjs'
 
 const source = readFileSync(new URL('../publish-paced.mjs', import.meta.url), 'utf8')
 const file = ts.createSourceFile('publish-paced.mjs', source, ts.ScriptTarget.Latest, true)
@@ -238,6 +239,11 @@ function harness(answers: Record<string, Answer | Answer[]>) {
     waitDeadlines: new Map<string, number>(),
     afterAdmit: async () => {},
     DELAY_S: 0,
+    BURST_COUNT: 0,
+    BURST_DELAY_S: 0,
+    publishStartedAt: 0,
+    publishIntervalMs,
+    remainingIntervalMs,
     inconclusive: [] as string[],
     queuedVersions,
     cycleNotes: new Map<string, string>(),
