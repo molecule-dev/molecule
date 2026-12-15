@@ -22,10 +22,11 @@ import { isMainModule } from './lib/is-main.mjs'
  */
 export function computeTestShards(filter) {
   const paths = (filter ?? '').trim().split(/\s+/).filter(Boolean)
-  let shardTotal = 8
+  let shardTotal = 12
   if (paths.length > 0 && paths.length <= 16) shardTotal = 1
   else if (paths.length > 16 && paths.length <= 48) shardTotal = 2
   else if (paths.length > 48 && paths.length <= 160) shardTotal = 4
+  else if (paths.length > 160 && paths.length <= 320) shardTotal = 8
   const shards = Array.from({ length: shardTotal }, (_, index) => index + 1)
   return { shardTotal, shards }
 }

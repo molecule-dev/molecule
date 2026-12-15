@@ -105,11 +105,12 @@ describe('CI test sharding', () => {
     }
   })
 
-  it('scales shards with affected package count and fails closed to 8 shards when filter is empty', () => {
-    expect(computeTestShards('')).toEqual({ shardTotal: 8, shards: [1, 2, 3, 4, 5, 6, 7, 8] })
+  it('scales shards with affected package count and fails closed to 12 shards when filter is empty', () => {
+    const twelve = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    expect(computeTestShards('')).toEqual({ shardTotal: 12, shards: twelve })
     expect(computeTestShards(undefined)).toEqual({
-      shardTotal: 8,
-      shards: [1, 2, 3, 4, 5, 6, 7, 8],
+      shardTotal: 12,
+      shards: twelve,
     })
     expect(computeTestShards('packages/api/core/a packages/api/core/b')).toEqual({
       shardTotal: 1,
@@ -124,5 +125,7 @@ describe('CI test sharding', () => {
       shardTotal: 8,
       shards: [1, 2, 3, 4, 5, 6, 7, 8],
     })
+    const fourHundred = Array.from({ length: 400 }, (_, i) => `packages/p${i}`).join(' ')
+    expect(computeTestShards(fourHundred)).toEqual({ shardTotal: 12, shards: twelve })
   })
 })

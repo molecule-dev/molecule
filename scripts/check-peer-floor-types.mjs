@@ -9,9 +9,10 @@
  *   npm run check:peer-floor-types -- --all
  *   npm run check:peer-floor-types -- --props-only --all
  */
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import console from 'node:console'
 import { existsSync, readFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { text } from 'node:stream/consumers'
@@ -877,6 +878,84 @@ function print(rows, propsOnly) {
   return failed ? 1 : 0
 }
 
+/**
+ * Pre-warm the published peer-floor tarball cache once in the parent, then shard TypeScript
+ * compilation across `workers` child processes so large waves (100s of packages) saturate all
+ * available CPU cores instead of compiling serially on one core.
+ *
+ * @param root - Repository root directory.
+ * @param dirs - Repo-relative package directories to check.
+ * @param options - CLI flags forwarded to each worker.
+ * @returns Merged row verdicts in deterministic package order.
+ */
+async function scanPeerFloorTypesParallel(root, dirs, { propsOnly, indexBase, propPaths }) {
+  const packages = findPackages(join(root, 'packages'))
+  const workspace = new Map()
+  const targets = []
+  const dirSet = new Set(dirs)
+  for (const dir of packages) {
+    const pkg = readManifest(dir)
+    if (isMolecule(pkg.name)) workspace.set(pkg.name, workspaceTarget(dir, pkg))
+    const rel = relative(root, dir)
+    if (pkg.private || !dirSet.has(rel)) continue
+    const ranges = peerRanges(pkg).filter(([name]) => !propsOnly || uiKitFramework(name))
+    if (ranges.length) targets.push({ dir: rel, ranges })
+  }
+  if (targets.length) {
+    const graph = publishedGraph(workspace)
+    await graph.readVersions(targets.flatMap(({ ranges }) => ranges.map(([name]) => name)))
+    const requests = []
+    for (const { ranges } of targets)
+      for (const [name, range] of ranges) {
+        const floor = graph.floor(name, range)
+        if (floor.published) requests.push([name, floor.version])
+      }
+    await graph.load(requests)
+  }
+  const workerCount = Math.max(1, Math.min(availableParallelism(), 6, Math.ceil(dirs.length / 12)))
+  const buckets = Array.from({ length: workerCount }, () => [])
+  dirs.forEach((dir, index) => buckets[index % workerCount].push(dir))
+  const scriptPath = fileURLToPath(import.meta.url)
+  const runWorker = (slice) =>
+    new Promise((resolveWorker, rejectWorker) => {
+      const workerArgs = [scriptPath, '--json', ...(propsOnly ? ['--props-only'] : []), ...slice]
+      const child = spawn(process.execPath, workerArgs, {
+        cwd: root,
+        stdio: ['pipe', 'pipe', 'pipe'],
+        env: {
+          ...process.env,
+          MOL_PRECOMMIT_BASE: indexBase,
+          ...(propPaths ? { MOL_PEER_FLOOR_PROP_PATHS: JSON.stringify(propPaths) } : {}),
+        },
+      })
+      child.stdin.end()
+      let stdout = ''
+      let stderr = ''
+      child.stdout.on('data', (chunk) => {
+        stdout += chunk
+      })
+      child.stderr.on('data', (chunk) => {
+        stderr += chunk
+      })
+      child.on('error', rejectWorker)
+      child.on('close', (code) => {
+        if (code !== 0) {
+          rejectWorker(new Error(`peer-floor worker exited ${code}: ${stderr || stdout}`))
+          return
+        }
+        try {
+          resolveWorker(JSON.parse(stdout))
+        } catch (error) {
+          rejectWorker(new Error(`invalid peer-floor worker JSON: ${error.message}\n${stderr}`))
+        }
+      })
+    })
+  const results = await Promise.all(buckets.filter((b) => b.length).map(runWorker))
+  const byDir = new Map()
+  for (const list of results) for (const row of list) byDir.set(row.dir, row)
+  return dirs.map((dir) => byDir.get(dir)).filter(Boolean)
+}
+
 if (isMainModule(import.meta.url)) {
   const { values, positionals } = parseArgs({
     options: {
@@ -884,6 +963,7 @@ if (isMainModule(import.meta.url)) {
       base: { type: 'string' },
       'paths-from-stdin': { type: 'boolean' },
       'props-only': { type: 'boolean' },
+      json: { type: 'boolean' },
     },
     allowPositionals: true,
   })
@@ -901,16 +981,49 @@ if (isMainModule(import.meta.url)) {
   const only = positionals.length
     ? new Set(positionals.map((dir) => relative(ROOT, resolve(dir))))
     : null
-  const rows = await scanPeerFloorTypes(ROOT, only, {
-    paths,
-    propPaths: values['paths-from-stdin'] && !only ? paths : undefined,
-    propBefore: (file) => fileAt(historyRepo(ROOT), indexBase, relative(ROOT, file)),
-    propsOnly: values['props-only'],
-  })
+  const envPropPaths = process.env.MOL_PEER_FLOOR_PROP_PATHS
+    ? JSON.parse(process.env.MOL_PEER_FLOOR_PROP_PATHS)
+    : undefined
+  const propPaths = values['paths-from-stdin'] && !only ? paths : envPropPaths
+  let rows
+  if (!values.json && availableParallelism() > 1) {
+    const allPackages = findPackages(join(ROOT, 'packages'))
+    const scoped =
+      only ??
+      (paths &&
+        packagesForPaths(
+          ROOT,
+          paths.map((path) => path.replace(/\/tsconfig[^/]*\.json$/, '/package.json')),
+          allPackages,
+        ))
+    const candidateDirs = allPackages
+      .map((dir) => ({ dir, rel: relative(ROOT, dir) }))
+      .filter(({ dir, rel }) => !readManifest(dir).private && (!scoped || scoped.has(rel)))
+      .map(({ rel }) => rel)
+    if (candidateDirs.length >= 24) {
+      rows = await scanPeerFloorTypesParallel(ROOT, candidateDirs, {
+        propsOnly: values['props-only'],
+        indexBase,
+        propPaths,
+      })
+    }
+  }
+  if (!rows) {
+    rows = await scanPeerFloorTypes(ROOT, only, {
+      paths,
+      propPaths,
+      propBefore: (file) => fileAt(historyRepo(ROOT), indexBase, relative(ROOT, file)),
+      propsOnly: values['props-only'],
+    })
+  }
   if (positionals.length) {
     const found = new Set(rows.map((row) => row.dir))
     for (const dir of only)
       if (!found.has(dir)) throw new Error(`${dir}: no publishable package with src/`)
   }
-  process.exitCode = print(rows, values['props-only'])
+  if (values.json) {
+    process.stdout.write(JSON.stringify(rows))
+  } else {
+    process.exitCode = print(rows, values['props-only'])
+  }
 }

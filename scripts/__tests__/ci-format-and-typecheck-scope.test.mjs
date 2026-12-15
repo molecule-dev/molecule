@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { planFormatCheck, resolveChangedFiles } from '../ci-format-check.mjs'
-import { planTestTypecheck } from '../ci-typecheck-tests.mjs'
+import { planTestTypecheck, runTypecheckParallel } from '../ci-typecheck-tests.mjs'
 
 describe('ci-format-check scoping', () => {
   it('fails closed to full check when changed files are unknown or config changed', () => {
@@ -79,6 +79,37 @@ describe('ci-typecheck-tests scoping', () => {
         mode: 'skip',
         workspaces: [],
       })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('runs workspace typecheck:tests in parallel and reports failing workspaces', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'ci-tc-parallel-'))
+    try {
+      for (const [name, script] of [
+        ['@molecule/ok1', 'node -e "process.exit(0)"'],
+        ['@molecule/ok2', 'node -e "process.exit(0)"'],
+        ['@molecule/bad', 'node -e "console.error(\'TS2322 bad\'); process.exit(1)"'],
+      ]) {
+        const dir = join(root, name.split('/')[1])
+        mkdirSync(dir, { recursive: true })
+        writeFileSync(
+          join(dir, 'package.json'),
+          JSON.stringify({ name, scripts: { 'typecheck:tests': script } }),
+        )
+      }
+      const failures = await runTypecheckParallel(
+        [
+          { name: '@molecule/ok1', dir: join(root, 'ok1') },
+          { name: '@molecule/ok2', dir: join(root, 'ok2') },
+          { name: '@molecule/bad', dir: join(root, 'bad') },
+        ],
+        3,
+      )
+      expect(failures).toHaveLength(1)
+      expect(failures[0].name).toBe('@molecule/bad')
+      expect(failures[0].output).toContain('TS2322 bad')
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
